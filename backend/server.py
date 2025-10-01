@@ -216,6 +216,25 @@ async def get_supplier_settlements(supplier_id: str):
     settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
     return [Settlement(**s) for s in settlements]
 
+@api_router.put("/settlements/{settlement_id}", response_model=Settlement)
+async def update_settlement(settlement_id: str, settlement: SettlementCreate):
+    result = await db.settlements.find_one({"id": settlement_id})
+    if not result:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+    
+    update_data = settlement.dict()
+    await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
+    
+    updated_settlement = await db.settlements.find_one({"id": settlement_id})
+    return Settlement(**updated_settlement)
+
+@api_router.delete("/settlements/{settlement_id}")
+async def delete_settlement(settlement_id: str):
+    result = await db.settlements.delete_one({"id": settlement_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+    return {"message": "Settlement deleted successfully"}
+
 
 # --- LEDGER ROUTES ---
 
