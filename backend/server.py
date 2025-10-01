@@ -314,6 +314,7 @@ async def get_supplier_ledger(supplier_id: str):
         if settlement['settlement_type'] == 'fine_metal':
             total_fine -= settlement['amount']
             settlement_details.append({
+                "id": settlement['id'],
                 "date": settlement['settlement_date'],
                 "type": "Fine Metal Payment",
                 "amount": f"{settlement['amount']}g",
@@ -325,6 +326,7 @@ async def get_supplier_ledger(supplier_id: str):
             cash_equivalent = settlement['amount'] * rate
             total_cash += cash_equivalent
             settlement_details.append({
+                "id": settlement['id'],
                 "date": settlement['settlement_date'],
                 "type": "Rate Cut",
                 "amount": f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}",
@@ -333,6 +335,7 @@ async def get_supplier_ledger(supplier_id: str):
         elif settlement['settlement_type'] == 'money':
             total_cash -= settlement['amount']
             settlement_details.append({
+                "id": settlement['id'],
                 "date": settlement['settlement_date'],
                 "type": "Cash Payment",
                 "amount": f"₹{settlement['amount']}",
