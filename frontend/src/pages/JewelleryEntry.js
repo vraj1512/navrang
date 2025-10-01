@@ -55,8 +55,8 @@ const JewelleryEntry = () => {
     const updatedItems = [...items];
     updatedItems[index][field] = value;
 
-    // Auto-copy gross to net weight
-    if (field === "gross_weight" && !updatedItems[index].net_weight) {
+    // Auto-copy gross to net weight ONLY if net_weight is empty string
+    if (field === "gross_weight" && updatedItems[index].net_weight === "") {
       updatedItems[index].net_weight = value;
     }
 
