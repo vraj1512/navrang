@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,9 +7,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+import shutil
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,38 +21,311 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create uploads directory
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+
+# Create the main app
 app = FastAPI()
+
+# Mount uploads directory
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
+# ============ MODELS ============
+
+class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    name: str
+    contact: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class SupplierCreate(BaseModel):
+    name: str
+    contact: Optional[str] = None
 
-# Add your routes to the router instead of directly to app
+class JewelleryItem(BaseModel):
+    supplier_id: str
+    supplier_name: str
+    purity: float
+    gross_weight: float
+    net_weight: float
+    wastage_percent: float
+    fine_payable: float
+    extra_charges: float = 0
+    jewellery_image: Optional[str] = None
+
+class JewelleryEntry(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    items: List[JewelleryItem]
+    voucher_image: str
+    notes: Optional[str] = None
+    status: str = "pending"  # pending, settled, dispute
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class JewelleryEntryCreate(BaseModel):
+    items: List[JewelleryItem]
+    voucher_image: str
+    notes: Optional[str] = None
+    status: str = "pending"
+
+class Settlement(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    supplier_id: str
+    supplier_name: str
+    settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    settlement_type: str  # fine_metal, rate_cut, money
+    amount: float  # grams or rupees
+    rate_per_gram: Optional[float] = None  # for rate_cut
+    notes: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class SettlementCreate(BaseModel):
+    supplier_id: str
+    supplier_name: str
+    settlement_type: str
+    amount: float
+    rate_per_gram: Optional[float] = None
+    notes: Optional[str] = None
+
+class LedgerSummary(BaseModel):
+    supplier_id: str
+    supplier_name: str
+    total_fine_pending: float
+    total_cash_pending: float
+
+
+# ============ ROUTES ============
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Navratna Jewellery Management System"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+# --- SUPPLIER ROUTES ---
+
+@api_router.post("/suppliers", response_model=Supplier)
+async def create_supplier(supplier: SupplierCreate):
+    supplier_obj = Supplier(**supplier.dict())
+    await db.suppliers.insert_one(supplier_obj.dict())
+    return supplier_obj
+
+@api_router.get("/suppliers", response_model=List[Supplier])
+async def get_suppliers():
+    suppliers = await db.suppliers.find().to_list(1000)
+    return [Supplier(**s) for s in suppliers]
+
+@api_router.put("/suppliers/{supplier_id}", response_model=Supplier)
+async def update_supplier(supplier_id: str, supplier: SupplierCreate):
+    result = await db.suppliers.find_one({"id": supplier_id})
+    if not result:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    update_data = supplier.dict()
+    await db.suppliers.update_one({"id": supplier_id}, {"$set": update_data})
+    
+    updated_supplier = await db.suppliers.find_one({"id": supplier_id})
+    return Supplier(**updated_supplier)
+
+@api_router.delete("/suppliers/{supplier_id}")
+async def delete_supplier(supplier_id: str):
+    result = await db.suppliers.delete_one({"id": supplier_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    return {"message": "Supplier deleted successfully"}
+
+
+# --- FILE UPLOAD ROUTES ---
+
+@api_router.post("/upload")
+async def upload_file(file: UploadFile = File(...)):
+    try:
+        # Generate unique filename
+        file_extension = file.filename.split('.')[-1]
+        unique_filename = f"{uuid.uuid4()}.{file_extension}"
+        file_path = UPLOAD_DIR / unique_filename
+        
+        # Save file
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        return {"filename": unique_filename, "url": f"/uploads/{unique_filename}"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- JEWELLERY ENTRY ROUTES ---
+
+@api_router.post("/jewellery-entries", response_model=JewelleryEntry)
+async def create_jewellery_entry(entry: JewelleryEntryCreate):
+    entry_obj = JewelleryEntry(**entry.dict())
+    await db.jewellery_entries.insert_one(entry_obj.dict())
+    return entry_obj
+
+@api_router.get("/jewellery-entries", response_model=List[JewelleryEntry])
+async def get_jewellery_entries():
+    entries = await db.jewellery_entries.find().sort("created_at", -1).to_list(1000)
+    return [JewelleryEntry(**e) for e in entries]
+
+@api_router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
+async def get_jewellery_entry(entry_id: str):
+    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return JewelleryEntry(**entry)
+
+@api_router.put("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
+async def update_jewellery_entry(entry_id: str, entry: JewelleryEntryCreate):
+    result = await db.jewellery_entries.find_one({"id": entry_id})
+    if not result:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    update_data = entry.dict()
+    await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
+    
+    updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
+    return JewelleryEntry(**updated_entry)
+
+@api_router.delete("/jewellery-entries/{entry_id}")
+async def delete_jewellery_entry(entry_id: str):
+    result = await db.jewellery_entries.delete_one({"id": entry_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return {"message": "Entry deleted successfully"}
+
+
+# --- SETTLEMENT ROUTES ---
+
+@api_router.post("/settlements", response_model=Settlement)
+async def create_settlement(settlement: SettlementCreate):
+    settlement_obj = Settlement(**settlement.dict())
+    await db.settlements.insert_one(settlement_obj.dict())
+    return settlement_obj
+
+@api_router.get("/settlements", response_model=List[Settlement])
+async def get_settlements():
+    settlements = await db.settlements.find().sort("created_at", -1).to_list(1000)
+    return [Settlement(**s) for s in settlements]
+
+@api_router.get("/settlements/supplier/{supplier_id}", response_model=List[Settlement])
+async def get_supplier_settlements(supplier_id: str):
+    settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
+    return [Settlement(**s) for s in settlements]
+
+
+# --- LEDGER ROUTES ---
+
+@api_router.get("/ledger", response_model=List[LedgerSummary])
+async def get_ledger():
+    suppliers = await db.suppliers.find().to_list(1000)
+    ledger = []
+    
+    for supplier in suppliers:
+        supplier_id = supplier['id']
+        
+        # Calculate total fine payable from entries
+        entries = await db.jewellery_entries.find().to_list(1000)
+        total_fine = 0
+        total_cash = 0
+        
+        for entry in entries:
+            for item in entry['items']:
+                if item['supplier_id'] == supplier_id:
+                    total_fine += item['fine_payable']
+                    total_cash += item['extra_charges']
+        
+        # Subtract settlements
+        settlements = await db.settlements.find({"supplier_id": supplier_id}).to_list(1000)
+        
+        for settlement in settlements:
+            if settlement['settlement_type'] == 'fine_metal':
+                total_fine -= settlement['amount']
+            elif settlement['settlement_type'] == 'rate_cut':
+                # Rate cut converts fine metal to cash at specified rate
+                rate = settlement.get('rate_per_gram', 11150)
+                cash_equivalent = settlement['amount'] * rate
+                total_cash += cash_equivalent
+            elif settlement['settlement_type'] == 'money':
+                total_cash -= settlement['amount']
+        
+        ledger.append(LedgerSummary(
+            supplier_id=supplier_id,
+            supplier_name=supplier['name'],
+            total_fine_pending=round(total_fine, 3),
+            total_cash_pending=round(total_cash, 2)
+        ))
+    
+    return ledger
+
+@api_router.get("/ledger/supplier/{supplier_id}")
+async def get_supplier_ledger(supplier_id: str):
+    # Get supplier
+    supplier = await db.suppliers.find_one({"id": supplier_id})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    # Calculate totals
+    entries = await db.jewellery_entries.find().to_list(1000)
+    total_fine = 0
+    total_cash = 0
+    entry_details = []
+    
+    for entry in entries:
+        for item in entry['items']:
+            if item['supplier_id'] == supplier_id:
+                total_fine += item['fine_payable']
+                total_cash += item['extra_charges']
+                entry_details.append({
+                    "entry_id": entry['id'],
+                    "entry_date": entry['entry_date'],
+                    "fine_payable": item['fine_payable'],
+                    "extra_charges": item['extra_charges']
+                })
+    
+    # Get settlements
+    settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
+    settlement_details = []
+    
+    for settlement in settlements:
+        if settlement['settlement_type'] == 'fine_metal':
+            total_fine -= settlement['amount']
+            settlement_details.append({
+                "date": settlement['settlement_date'],
+                "type": "Fine Metal Payment",
+                "amount": f"{settlement['amount']}g",
+                "notes": settlement.get('notes', '')
+            })
+        elif settlement['settlement_type'] == 'rate_cut':
+            rate = settlement.get('rate_per_gram', 11150)
+            cash_equivalent = settlement['amount'] * rate
+            total_cash += cash_equivalent
+            settlement_details.append({
+                "date": settlement['settlement_date'],
+                "type": "Rate Cut",
+                "amount": f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}",
+                "notes": settlement.get('notes', '')
+            })
+        elif settlement['settlement_type'] == 'money':
+            total_cash -= settlement['amount']
+            settlement_details.append({
+                "date": settlement['settlement_date'],
+                "type": "Cash Payment",
+                "amount": f"₹{settlement['amount']}",
+                "notes": settlement.get('notes', '')
+            })
+    
+    return {
+        "supplier": Supplier(**supplier),
+        "total_fine_pending": round(total_fine, 3),
+        "total_cash_pending": round(total_cash, 2),
+        "entries": entry_details,
+        "settlements": settlement_details
+    }
+
 
 # Include the router in the main app
 app.include_router(api_router)
