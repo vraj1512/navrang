@@ -107,9 +107,6 @@ const SettlementForm = () => {
       
       // Refresh ledger
       fetchLedger();
-
-      // Navigate to ledger after a short delay
-      setTimeout(() => navigate("/ledger"), 1500);
     } catch (error) {
       console.error("Error recording settlement:", error);
       toast.error("Failed to record settlement");
