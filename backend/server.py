@@ -246,6 +246,7 @@ async def get_ledger():
                 total_fine -= settlement['amount']
             elif settlement['settlement_type'] == 'rate_cut':
                 # Rate cut converts fine metal to cash at specified rate
+                total_fine -= settlement['amount']  # Subtract from fine metal
                 rate = settlement.get('rate_per_gram', 11150)
                 cash_equivalent = settlement['amount'] * rate
                 total_cash += cash_equivalent
