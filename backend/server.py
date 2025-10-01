@@ -301,6 +301,7 @@ async def get_supplier_ledger(supplier_id: str):
                 "notes": settlement.get('notes', '')
             })
         elif settlement['settlement_type'] == 'rate_cut':
+            total_fine -= settlement['amount']  # Subtract from fine metal
             rate = settlement.get('rate_per_gram', 11150)
             cash_equivalent = settlement['amount'] * rate
             total_cash += cash_equivalent
