@@ -66,6 +66,7 @@ const SettlementForm = () => {
     if (settlementType === "fine_metal") {
       newFine = current.fine - amountNum;
     } else if (settlementType === "rate_cut") {
+      newFine = current.fine - amountNum;  // Subtract from fine metal
       const rate = parseFloat(ratePerGram);
       const cashEquivalent = amountNum * rate;
       newCash = current.cash + cashEquivalent;
