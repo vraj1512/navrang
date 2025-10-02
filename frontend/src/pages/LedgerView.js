@@ -270,7 +270,7 @@ const LedgerView = () => {
                       {entry.voucher_image && (
                         <div className="mb-4">
                           <button
-                            onClick={() => viewImage(`${BACKEND_URL}/uploads/${entry.voucher_image}`, "Voucher Image")}
+                            onClick={() => viewImage(entry.voucher_image.startsWith('http') ? entry.voucher_image : `${BACKEND_URL}/uploads/${entry.voucher_image}`, "Voucher Image")}
                             className="btn-primary"
                           >
                             📄 View Voucher Image
