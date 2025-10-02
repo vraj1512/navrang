@@ -29,14 +29,36 @@ R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', 'YOUR_SECRET_ACCES
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
 
-# Initialize R2 client
-s3_client = boto3.client(
-    's3',
-    endpoint_url=f'https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
-    aws_access_key_id=R2_ACCESS_KEY_ID,
-    aws_secret_access_key=R2_SECRET_ACCESS_KEY,
-    region_name='auto'
-)
+# R2 client will be initialized on first use
+s3_client = None
+
+def get_r2_client():
+    """Get or create R2 client (lazy initialization)"""
+    global s3_client
+    
+    if s3_client is None:
+        # Check if credentials are configured
+        if R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID':
+            raise HTTPException(
+                status_code=500,
+                detail="Cloudflare R2 is not configured. Please add your R2 credentials to backend/.env file."
+            )
+        
+        try:
+            s3_client = boto3.client(
+                's3',
+                endpoint_url=f'https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
+                aws_access_key_id=R2_ACCESS_KEY_ID,
+                aws_secret_access_key=R2_SECRET_ACCESS_KEY,
+                region_name='auto'
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to initialize R2 client: {str(e)}"
+            )
+    
+    return s3_client
 
 # Create the main app
 app = FastAPI()
