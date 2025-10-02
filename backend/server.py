@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-import shutil
+import boto3
+from botocore.exceptions import ClientError
 
 
 ROOT_DIR = Path(__file__).parent
@@ -21,15 +22,24 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create uploads directory
-UPLOAD_DIR = ROOT_DIR / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+# Cloudflare R2 Configuration
+R2_ACCOUNT_ID = os.environ.get('R2_ACCOUNT_ID', 'YOUR_ACCOUNT_ID')
+R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', 'YOUR_ACCESS_KEY_ID')
+R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', 'YOUR_SECRET_ACCESS_KEY')
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
+R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
+
+# Initialize R2 client
+s3_client = boto3.client(
+    's3',
+    endpoint_url=f'https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
+    aws_access_key_id=R2_ACCESS_KEY_ID,
+    aws_secret_access_key=R2_SECRET_ACCESS_KEY,
+    region_name='auto'
+)
 
 # Create the main app
 app = FastAPI()
-
-# Mount uploads directory
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -64,7 +74,7 @@ class JewelleryEntry(BaseModel):
     items: List[JewelleryItem]
     voucher_image: str
     notes: Optional[str] = None
-    status: str = "pending"  # pending, settled, dispute
+    status: str = "pending"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class JewelleryEntryCreate(BaseModel):
@@ -78,9 +88,9 @@ class Settlement(BaseModel):
     supplier_id: str
     supplier_name: str
     settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    settlement_type: str  # fine_metal, rate_cut, money
-    amount: float  # grams or rupees
-    rate_per_gram: Optional[float] = None  # for rate_cut
+    settlement_type: str
+    amount: float
+    rate_per_gram: Optional[float] = None
     notes: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -99,11 +109,37 @@ class LedgerSummary(BaseModel):
     total_cash_pending: float
 
 
+# ============ HELPER FUNCTIONS ============
+
+def validate_image_file(file: UploadFile) -> bool:
+    """Validate that uploaded file is a valid image"""
+    allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    
+    if file.content_type not in allowed_types:
+        return False
+    
+    # Check file extension
+    allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    
+    if file_ext not in allowed_extensions:
+        return False
+    
+    return True
+
+def generate_unique_filename(original_filename: str) -> str:
+    """Generate unique filename for R2 storage"""
+    file_ext = os.path.splitext(original_filename)[1].lower()
+    unique_id = str(uuid.uuid4())
+    timestamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+    return f"{timestamp}_{unique_id}{file_ext}"
+
+
 # ============ ROUTES ============
 
 @api_router.get("/")
 async def root():
-    return {"message": "Navratna Jewellery Management System"}
+    return {"message": "Navratna Jewellery Management System with Cloudflare R2 Storage"}
 
 
 # --- SUPPLIER ROUTES ---
@@ -139,23 +175,59 @@ async def delete_supplier(supplier_id: str):
     return {"message": "Supplier deleted successfully"}
 
 
-# --- FILE UPLOAD ROUTES ---
+# --- FILE UPLOAD ROUTES (Cloudflare R2) ---
 
 @api_router.post("/upload")
 async def upload_file(file: UploadFile = File(...)):
     try:
+        # Validate file type
+        if not validate_image_file(file):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
+            )
+        
+        # Check file size (10MB limit)
+        file_content = await file.read()
+        file_size_mb = len(file_content) / (1024 * 1024)
+        
+        if file_size_mb > 10:
+            raise HTTPException(
+                status_code=400,
+                detail="File size exceeds 10MB limit."
+            )
+        
         # Generate unique filename
-        file_extension = file.filename.split('.')[-1]
-        unique_filename = f"{uuid.uuid4()}.{file_extension}"
-        file_path = UPLOAD_DIR / unique_filename
+        unique_filename = generate_unique_filename(file.filename)
         
-        # Save file
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        # Upload to Cloudflare R2
+        try:
+            s3_client.put_object(
+                Bucket=R2_BUCKET_NAME,
+                Key=unique_filename,
+                Body=file_content,
+                ContentType=file.content_type
+            )
+        except ClientError as e:
+            logging.error(f"R2 upload error: {str(e)}")
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to upload file to cloud storage. Please check R2 credentials."
+            )
         
-        return {"filename": unique_filename, "url": f"/uploads/{unique_filename}"}
+        # Generate public URL
+        public_url = f"{R2_PUBLIC_URL}/{unique_filename}"
+        
+        return {
+            "filename": unique_filename,
+            "url": public_url
+        }
+        
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logging.error(f"Upload error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
 
 
 # --- JEWELLERY ENTRY ROUTES ---
