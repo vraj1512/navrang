@@ -224,7 +224,8 @@ async def upload_file(file: UploadFile = File(...)):
         
         # Upload to Cloudflare R2
         try:
-            s3_client.put_object(
+            client = get_r2_client()
+            client.put_object(
                 Bucket=R2_BUCKET_NAME,
                 Key=unique_filename,
                 Body=file_content,
