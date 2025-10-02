@@ -256,7 +256,7 @@ const LedgerView = () => {
                             {/* Jewellery Image Button */}
                             {item.jewellery_image && (
                               <button
-                                onClick={() => viewImage(`${BACKEND_URL}/uploads/${item.jewellery_image}`, "Jewellery Image")}
+                                onClick={() => viewImage(item.jewellery_image.startsWith('http') ? item.jewellery_image : `${BACKEND_URL}/uploads/${item.jewellery_image}`, "Jewellery Image")}
                                 className="btn-secondary mt-3"
                               >
                                 🖼️ View Jewellery Image
