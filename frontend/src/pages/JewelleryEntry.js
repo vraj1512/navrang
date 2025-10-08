@@ -119,7 +119,7 @@ const JewelleryEntry = () => {
       const formData = new FormData();
       formData.append("file", compressedFile);
 
-      toast.info("Uploading image...");
+      toast.info("Uploading compressed image...");
       const response = await axios.post(`${API}/upload`, formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
