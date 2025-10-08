@@ -9,7 +9,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
-// Import will be done dynamically
+import imageCompression from "browser-image-compression";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
