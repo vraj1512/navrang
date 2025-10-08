@@ -237,11 +237,11 @@
 
 ## test_plan:
   current_focus:
-    - "Image compression implementation"
+    - "Cloudflare R2 configuration for image uploads"
   stuck_tasks: 
-    - "Image compression implementation"
+    - "Cloudflare R2 configuration for image uploads"
   test_all: false
-  test_priority: "stuck_first"
+  test_priority: "high_first"
 
   - task: "Image compression implementation"
     implemented: true
