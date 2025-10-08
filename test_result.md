@@ -237,15 +237,18 @@
 
   - task: "Image compression implementation"
     implemented: true
-    working: true
+    working: false
     file: "/app/frontend/src/pages/JewelleryEntry.js"
-    stuck_count: 0
+    stuck_count: 1
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Implemented client-side image compression using browser-image-compression. Reduces file size by ~60-70% (3MB to ~1MB) while maintaining high quality (85%) for jewellery details and voucher readability. Max dimensions set to 1920px."
+        - working: false
+          agent: "testing"
+          comment: "❌ CRITICAL ISSUE: browser-image-compression library is not loading in the browser. The import statement exists in JewelleryEntry.js line 12, library is installed in package.json, but typeof imageCompression returns 'undefined' in browser console. Tested multiple import syntaxes (default import, named import, require) - none work. This is a build/bundling issue preventing the core image compression feature from functioning. All other functionality works: PWA, form validation, calculations, file inputs, navigation."
 
 ## agent_communication:
     - agent: "main"
