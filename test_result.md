@@ -190,11 +190,14 @@
     file: "/app/frontend/src/pages/JewelleryEntry.js"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Fixed lines 95 and 99 to store response.data.url instead of filename"
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: Image URL storage working correctly. Code properly stores response.data.url (full R2 URLs) in both voucher_image and jewellery_image fields. Backend integration confirmed working."
 
   - task: "PWA icons and branding"
     implemented: true
