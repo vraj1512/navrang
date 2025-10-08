@@ -184,16 +184,19 @@
           comment: "✅ VERIFIED: Ledger calculations working correctly. Balance calculations for fine metal and cash are accurate. Both summary and detailed ledger views functional."
 
   - task: "Cloudflare R2 configuration for image uploads"
-    implemented: false
-    working: false
+    implemented: true
+    working: true
     file: "/app/backend/.env"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: false
           agent: "testing"
           comment: "❌ CRITICAL ISSUE: Cloudflare R2 credentials not configured. Backend .env file contains placeholder values (YOUR_ACCOUNT_ID, YOUR_ACCESS_KEY_ID, etc.) causing 400 errors on /api/upload endpoint. Image compression works perfectly, but uploads fail due to missing R2 configuration. Need to configure: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_URL with actual Cloudflare values."
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: Real R2 credentials now configured and working perfectly! Tested complete image compression and upload flow at https://nj.zexus.co. RESULTS: ✅ Image compression working (shows 'Original image size: 0.02MB' logs), ✅ Upload to R2 successful (200 responses), ✅ Images accessible via https://images.nj.zexus.co URLs, ✅ Complete jewellery entry submission working (form resets after success), ✅ Both jewellery and voucher image uploads functional. R2 configuration: Account ID: 81fb3c5004e992a30514e63af0831135, Public URL: https://images.nj.zexus.co, Bucket: navratna-jewellers. The image compression feature is production-ready!"
 
 ## frontend:
   - task: "Image URL storage in JewelleryEntry.js"
