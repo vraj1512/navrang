@@ -79,13 +79,47 @@ const JewelleryEntry = () => {
     setItems(updatedItems);
   };
 
+  // Image compression function
+  const compressImage = async (file) => {
+    const options = {
+      maxSizeMB: 1, // Maximum file size in MB (reduces 3MB to ~1MB)
+      maxWidthOrHeight: 1920, // Max dimension (good for jewellery photos)
+      useWebWorker: true, // Use web worker for better performance
+      quality: 0.85, // High quality (85%) - maintains clarity for jewellery/voucher text
+      preserveExif: false, // Remove EXIF data to save space
+    };
+
+    try {
+      const originalSize = (file.size / 1024 / 1024).toFixed(2);
+      console.log(`Original image size: ${originalSize}MB`);
+      
+      const compressedFile = await imageCompression(file, options);
+      
+      const compressedSize = (compressedFile.size / 1024 / 1024).toFixed(2);
+      console.log(`Compressed image size: ${compressedSize}MB`);
+      
+      return compressedFile;
+    } catch (error) {
+      console.error('Error compressing image:', error);
+      toast.error("Image compression failed, using original");
+      return file; // Return original file if compression fails
+    }
+  };
+
   const handleImageUpload = async (index, file, type) => {
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append("file", file);
-
     try {
+      // Show compression progress
+      toast.info("Compressing image...");
+      
+      // Compress the image
+      const compressedFile = await compressImage(file);
+      
+      const formData = new FormData();
+      formData.append("file", compressedFile);
+
+      toast.info("Uploading image...");
       const response = await axios.post(`${API}/upload`, formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
@@ -102,7 +136,7 @@ const JewelleryEntry = () => {
         setItems(updatedItems);
       }
 
-      toast.success("Image uploaded successfully");
+      toast.success("Image compressed and uploaded successfully");
     } catch (error) {
       console.error("Error uploading image:", error);
       toast.error("Failed to upload image");
