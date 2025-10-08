@@ -183,6 +183,18 @@
           agent: "testing"
           comment: "✅ VERIFIED: Ledger calculations working correctly. Balance calculations for fine metal and cash are accurate. Both summary and detailed ledger views functional."
 
+  - task: "Cloudflare R2 configuration for image uploads"
+    implemented: false
+    working: false
+    file: "/app/backend/.env"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: "❌ CRITICAL ISSUE: Cloudflare R2 credentials not configured. Backend .env file contains placeholder values (YOUR_ACCOUNT_ID, YOUR_ACCESS_KEY_ID, etc.) causing 400 errors on /api/upload endpoint. Image compression works perfectly, but uploads fail due to missing R2 configuration. Need to configure: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_URL with actual Cloudflare values."
+
 ## frontend:
   - task: "Image URL storage in JewelleryEntry.js"
     implemented: true
