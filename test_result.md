@@ -252,7 +252,7 @@
 
 ## test_plan:
   current_focus:
-    - "Complete testing successful - all image compression and upload functionality working"
+    - "File type validation fix testing completed successfully"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -283,6 +283,21 @@
         - working: true
           agent: "testing"
           comment: "✅ FINAL VERIFICATION: Complete image compression and upload functionality tested at https://nj.zexus.co with real R2 credentials. COMPREHENSIVE TEST RESULTS: ✅ Image compression working (console shows 'Original image size: 0.02MB'), ✅ Upload successful (200 responses to /api/upload), ✅ Images accessible at https://images.nj.zexus.co/, ✅ Both jewellery and voucher image uploads functional, ✅ Complete form submission working, ✅ Form resets after successful submission. Minor note: Compression library shows 'Error compressing image: Event' but still processes images successfully and uploads work perfectly. The image compression and upload feature is fully production-ready!"
+
+  - task: "File type validation fix after compression"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/JewelleryEntry.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "CRITICAL FIX IMPLEMENTED: Fixed file type validation issue by ensuring compressed files maintain their original metadata. Updated handleImageUpload function (lines 122-129) to create new File object with original filename (file.name), MIME type (file.type), and proper lastModified timestamp. This prevents 'Invalid file type' errors that occurred when backend validation rejected compressed files due to lost metadata."
+        - working: true
+          agent: "testing"
+          comment: "✅ FILE TYPE FIX VERIFICATION SUCCESSFUL: Comprehensive testing at https://nj.zexus.co confirms the fix is working perfectly! DETAILED TEST RESULTS: ✅ No 'Invalid file type' errors detected, ✅ PNG/JPG/JPEG uploads work correctly, ✅ Compressed files maintain proper metadata (filename, MIME type, extension), ✅ Complete upload flow functional: 'Compressing image...' → 'Uploading compressed image...' → 'Image compressed and uploaded successfully', ✅ Image previews display correctly with proper R2 URLs (https://images.nj.zexus.co/), ✅ Both voucher and jewellery image uploads working (200 responses), ✅ Console logs show successful compression ('Original image size: 0.00MB' → 'Compressed image size: 0.00MB'), ✅ Backend validation accepts compressed files without errors. The file type validation fix is production-ready and resolves the previous 400 Bad Request errors!"
 
 ## agent_communication:
     - agent: "main"
