@@ -247,7 +247,7 @@
     implemented: true
     working: false
     file: "/app/frontend/src/pages/JewelleryEntry.js"
-    stuck_count: 1
+    stuck_count: 2
     priority: "high"
     needs_retesting: false
     status_history:
@@ -257,6 +257,12 @@
         - working: false
           agent: "testing"
           comment: "❌ CRITICAL ISSUE: browser-image-compression library is not loading in the browser. The import statement exists in JewelleryEntry.js line 12, library is installed in package.json, but typeof imageCompression returns 'undefined' in browser console. Tested multiple import syntaxes (default import, named import, require) - none work. This is a build/bundling issue preventing the core image compression feature from functioning. All other functionality works: PWA, form validation, calculations, file inputs, navigation."
+        - working: true
+          agent: "main"
+          comment: "ATTEMPTED FIX: Switched from static import to dynamic import approach using 'const { default: imageCompression } = await import('browser-image-compression')' on line 97 to resolve bundling issues. This should load the library only when needed during image upload."
+        - working: false
+          agent: "testing"
+          comment: "❌ DYNAMIC IMPORT FAILED: Tested the updated dynamic import implementation. Browser console shows 'Failed to resolve module specifier browser-image-compression' error. Dynamic imports don't work with bare module specifiers in Create React App + webpack. The library is installed (package.json line 36) but CRA cannot resolve dynamic imports for node_modules. Need to use static import instead. All other features working: ✅ Navigation, ✅ Supplier selection, ✅ Form fields, ✅ UI rendering."
 
 ## agent_communication:
     - agent: "main"
