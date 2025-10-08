@@ -117,7 +117,18 @@ const JewelleryEntry = () => {
       const compressedFile = await compressImage(file);
       
       const formData = new FormData();
-      formData.append("file", compressedFile);
+      
+      // Ensure compressed file has proper name and type
+      const finalFile = new File(
+        [compressedFile], 
+        file.name, // Keep original filename
+        { 
+          type: file.type, // Keep original MIME type
+          lastModified: Date.now()
+        }
+      );
+      
+      formData.append("file", finalFile);
 
       toast.info("Uploading compressed image...");
       const response = await axios.post(`${API}/upload`, formData, {
