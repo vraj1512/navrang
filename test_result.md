@@ -229,7 +229,6 @@
 ## test_plan:
   current_focus:
     - "Image URL storage in JewelleryEntry.js"
-    - "Image URL storage fix"
     - "PWA icons and branding"
     - "PWA service worker registration"
   stuck_tasks: []
