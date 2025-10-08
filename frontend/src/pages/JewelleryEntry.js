@@ -139,7 +139,11 @@ const JewelleryEntry = () => {
       toast.success("Image compressed and uploaded successfully");
     } catch (error) {
       console.error("Error uploading image:", error);
-      toast.error("Failed to upload image");
+      if (error.response) {
+        toast.error(`Upload failed: ${error.response.status} - ${error.response.data.detail || 'Server error'}`);
+      } else {
+        toast.error("Failed to upload image - please check connection");
+      }
     }
   };
 
