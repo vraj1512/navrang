@@ -79,7 +79,7 @@ const JewelleryEntry = () => {
     setItems(updatedItems);
   };
 
-  // Image compression function with dynamic import
+  // Image compression function
   const compressImage = async (file) => {
     const options = {
       maxSizeMB: 1, // Maximum file size in MB (reduces 3MB to ~1MB)
@@ -92,9 +92,6 @@ const JewelleryEntry = () => {
     try {
       const originalSize = (file.size / 1024 / 1024).toFixed(2);
       console.log(`Original image size: ${originalSize}MB`);
-      
-      // Dynamic import of the compression library
-      const { default: imageCompression } = await import('browser-image-compression');
       
       const compressedFile = await imageCompression(file, options);
       
