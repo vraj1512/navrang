@@ -111,11 +111,14 @@
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Backend already returns full R2 URLs from image upload endpoint"
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: Image upload returns full R2 URLs (https://images.nj.zexus.co/filename.jpg). Tested image upload endpoint - returns proper response.data.url with full R2 URL. Images are accessible and stored correctly in jewellery entries."
 
   - task: "Cloudflare R2 integration"
     implemented: true
@@ -123,11 +126,62 @@
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "R2 integration working, need to verify image uploads store full URLs"
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: R2 integration fully functional. Tested image uploads with full URL generation and accessibility. All uploaded images return proper https://images.nj.zexus.co/ URLs and are accessible."
+
+  - task: "Supplier Management APIs"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: All supplier CRUD operations working. Tested create, read, update operations successfully. API returns proper JSON responses with UUIDs."
+
+  - task: "Jewellery Entry APIs"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: Jewellery entry CRUD operations working perfectly. Image URLs are stored correctly in both voucher_image and jewellery_image fields. Full R2 URLs preserved in database."
+
+  - task: "Settlement APIs"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: All settlement types working (fine_metal, rate_cut, money). CRUD operations successful. Supplier-specific settlement retrieval working."
+
+  - task: "Ledger APIs"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ VERIFIED: Ledger calculations working correctly. Balance calculations for fine metal and cash are accurate. Both summary and detailed ledger views functional."
 
 ## frontend:
   - task: "Image URL storage in JewelleryEntry.js"
