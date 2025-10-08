@@ -237,12 +237,11 @@
 
 ## test_plan:
   current_focus:
-    - "Image URL storage in JewelleryEntry.js"
-    - "PWA icons and branding"
-    - "PWA service worker registration"
-  stuck_tasks: []
+    - "Image compression implementation"
+  stuck_tasks: 
+    - "Image compression implementation"
   test_all: false
-  test_priority: "high_first"
+  test_priority: "stuck_first"
 
   - task: "Image compression implementation"
     implemented: true
