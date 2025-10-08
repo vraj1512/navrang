@@ -89,14 +89,14 @@ const JewelleryEntry = () => {
         headers: { "Content-Type": "multipart/form-data" }
       });
 
-      const imageUrl = `${BACKEND_URL}${response.data.url}`;
+      const imageUrl = response.data.url; // Backend returns full R2 URL
 
       if (type === "voucher") {
-        setVoucherImage(response.data.filename);
+        setVoucherImage(response.data.url); // Store full URL
         setVoucherPreview(imageUrl);
       } else {
         const updatedItems = [...items];
-        updatedItems[index].jewellery_image = response.data.filename;
+        updatedItems[index].jewellery_image = response.data.url; // Store full URL
         updatedItems[index].jewellery_preview = imageUrl;
         setItems(updatedItems);
       }
