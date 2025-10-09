@@ -1,7 +1,11 @@
 import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "sonner";
+import { AuthProvider } from "./contexts/AuthContext";
+import ProtectedRoute from "./auth/ProtectedRoute";
+import Login from "./auth/Login";
+import Dashboard from "./pages/Dashboard";
 import SupplierMaster from "./pages/SupplierMaster";
 import JewelleryEntry from "./pages/JewelleryEntry";
 import LedgerView from "./pages/LedgerView";
