@@ -43,6 +43,345 @@ class NavratnaAPITester:
         if details:
             print(f"   Details: {details}")
     
+    def set_auth_token(self, token):
+        """Set authorization header for subsequent requests"""
+        if token:
+            self.session.headers.update({"Authorization": f"Bearer {token}"})
+        else:
+            self.session.headers.pop("Authorization", None)
+    
+    def test_login_endpoint(self):
+        """Test JWT login endpoint with all three default users"""
+        print("\n=== Testing JWT Authentication System ===")
+        
+        # Default users from the backend code
+        default_users = [
+            {
+                "username": "vrajanandpara",
+                "password": "9429159819",
+                "expected_role": "admin",
+                "full_name": "Vrajan Andpara"
+            },
+            {
+                "username": "aakashm", 
+                "password": "9328888215",
+                "expected_role": "staff",
+                "full_name": "Aakash M"
+            },
+            {
+                "username": "mahendrabhai",
+                "password": "9925511841",
+                "expected_role": "karigar", 
+                "full_name": "Mahendra Bhai"
+            }
+        ]
+        
+        for user_data in default_users:
+            try:
+                login_payload = {
+                    "username": user_data["username"],
+                    "password": user_data["password"],
+                    "remember_me": False
+                }
+                
+                response = self.session.post(f"{self.base_url}/auth/login", json=login_payload)
+                
+                if response.status_code == 200:
+                    token_data = response.json()
+                    
+                    # Verify response structure
+                    required_fields = ["access_token", "token_type", "user"]
+                    missing_fields = [field for field in required_fields if field not in token_data]
+                    
+                    if missing_fields:
+                        self.log_result(f"Login - {user_data['username']}", False, 
+                                      f"Missing fields in response: {missing_fields}")
+                        continue
+                    
+                    # Verify user data
+                    user_info = token_data["user"]
+                    if user_info.get("role") == user_data["expected_role"]:
+                        self.log_result(f"Login - {user_data['username']} ({user_data['expected_role']})", True,
+                                      f"Successfully logged in with correct role: {user_info.get('role')}")
+                        
+                        # Store token for later use
+                        self.auth_tokens[user_data["username"]] = token_data["access_token"]
+                        
+                        # Verify token type
+                        if token_data.get("token_type") == "bearer":
+                            self.log_result(f"Token Type - {user_data['username']}", True, 
+                                          "Correct token type: bearer")
+                        else:
+                            self.log_result(f"Token Type - {user_data['username']}", False,
+                                          f"Incorrect token type: {token_data.get('token_type')}")
+                    else:
+                        self.log_result(f"Login - {user_data['username']}", False,
+                                      f"Role mismatch. Expected: {user_data['expected_role']}, Got: {user_info.get('role')}")
+                        
+                else:
+                    self.log_result(f"Login - {user_data['username']}", False,
+                                  f"Login failed with status {response.status_code}: {response.text}")
+                    
+            except Exception as e:
+                self.log_result(f"Login - {user_data['username']}", False, f"Exception: {str(e)}")
+        
+        return len(self.auth_tokens) > 0
+    
+    def test_invalid_credentials(self):
+        """Test login with invalid credentials"""
+        print("\n=== Testing Invalid Credentials ===")
+        
+        invalid_attempts = [
+            {
+                "username": "vrajanandpara",
+                "password": "wrongpassword",
+                "test_name": "Wrong Password"
+            },
+            {
+                "username": "nonexistentuser",
+                "password": "anypassword", 
+                "test_name": "Non-existent User"
+            },
+            {
+                "username": "aakashm",
+                "password": "9429159819",  # Wrong password for this user
+                "test_name": "Wrong Password for Valid User"
+            }
+        ]
+        
+        for attempt in invalid_attempts:
+            try:
+                login_payload = {
+                    "username": attempt["username"],
+                    "password": attempt["password"],
+                    "remember_me": False
+                }
+                
+                response = self.session.post(f"{self.base_url}/auth/login", json=login_payload)
+                
+                if response.status_code == 401:
+                    self.log_result(f"Invalid Login - {attempt['test_name']}", True,
+                                  "Correctly rejected invalid credentials with 401")
+                else:
+                    self.log_result(f"Invalid Login - {attempt['test_name']}", False,
+                                  f"Expected 401, got {response.status_code}: {response.text}")
+                    
+            except Exception as e:
+                self.log_result(f"Invalid Login - {attempt['test_name']}", False, f"Exception: {str(e)}")
+    
+    def test_token_validation(self):
+        """Test /auth/me endpoint with JWT tokens"""
+        print("\n=== Testing Token Validation (/auth/me) ===")
+        
+        for username, token in self.auth_tokens.items():
+            try:
+                # Set authorization header
+                self.set_auth_token(token)
+                
+                response = self.session.get(f"{self.base_url}/auth/me")
+                
+                if response.status_code == 200:
+                    user_data = response.json()
+                    
+                    # Verify user data structure
+                    required_fields = ["id", "username", "full_name", "role", "created_at"]
+                    missing_fields = [field for field in required_fields if field not in user_data]
+                    
+                    if missing_fields:
+                        self.log_result(f"Token Validation - {username}", False,
+                                      f"Missing fields in user data: {missing_fields}")
+                    else:
+                        if user_data.get("username") == username:
+                            self.log_result(f"Token Validation - {username}", True,
+                                          f"Token valid, user data correct: {user_data.get('role')}")
+                        else:
+                            self.log_result(f"Token Validation - {username}", False,
+                                          f"Username mismatch. Expected: {username}, Got: {user_data.get('username')}")
+                else:
+                    self.log_result(f"Token Validation - {username}", False,
+                                  f"Token validation failed with status {response.status_code}: {response.text}")
+                    
+            except Exception as e:
+                self.log_result(f"Token Validation - {username}", False, f"Exception: {str(e)}")
+        
+        # Test with invalid token
+        try:
+            self.set_auth_token("invalid_token_12345")
+            response = self.session.get(f"{self.base_url}/auth/me")
+            
+            if response.status_code == 401:
+                self.log_result("Token Validation - Invalid Token", True,
+                              "Correctly rejected invalid token with 401")
+            else:
+                self.log_result("Token Validation - Invalid Token", False,
+                              f"Expected 401 for invalid token, got {response.status_code}")
+        except Exception as e:
+            self.log_result("Token Validation - Invalid Token", False, f"Exception: {str(e)}")
+        
+        # Test without token
+        try:
+            self.set_auth_token(None)
+            response = self.session.get(f"{self.base_url}/auth/me")
+            
+            if response.status_code == 403:  # FastAPI HTTPBearer returns 403 for missing token
+                self.log_result("Token Validation - No Token", True,
+                              "Correctly rejected missing token with 403")
+            elif response.status_code == 401:
+                self.log_result("Token Validation - No Token", True,
+                              "Correctly rejected missing token with 401")
+            else:
+                self.log_result("Token Validation - No Token", False,
+                              f"Expected 401/403 for missing token, got {response.status_code}")
+        except Exception as e:
+            self.log_result("Token Validation - No Token", False, f"Exception: {str(e)}")
+    
+    def test_protected_routes(self):
+        """Test that supplier routes now require authentication"""
+        print("\n=== Testing Protected Routes ===")
+        
+        # Test without authentication first
+        self.set_auth_token(None)
+        
+        try:
+            response = self.session.get(f"{self.base_url}/suppliers")
+            
+            if response.status_code in [401, 403]:
+                self.log_result("Protected Route - Suppliers (No Auth)", True,
+                              f"Correctly blocked unauthenticated access with {response.status_code}")
+            else:
+                self.log_result("Protected Route - Suppliers (No Auth)", False,
+                              f"Expected 401/403 for unauthenticated access, got {response.status_code}")
+        except Exception as e:
+            self.log_result("Protected Route - Suppliers (No Auth)", False, f"Exception: {str(e)}")
+        
+        # Test with valid authentication
+        if "vrajanandpara" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["vrajanandpara"])
+                response = self.session.get(f"{self.base_url}/suppliers")
+                
+                if response.status_code == 200:
+                    suppliers = response.json()
+                    self.log_result("Protected Route - Suppliers (With Auth)", True,
+                                  f"Successfully accessed with valid token, got {len(suppliers)} suppliers")
+                else:
+                    self.log_result("Protected Route - Suppliers (With Auth)", False,
+                                  f"Failed to access with valid token: {response.status_code}")
+            except Exception as e:
+                self.log_result("Protected Route - Suppliers (With Auth)", False, f"Exception: {str(e)}")
+    
+    def test_role_based_access(self):
+        """Test role-based access control"""
+        print("\n=== Testing Role-Based Access Control ===")
+        
+        # Test Admin access to supplier creation
+        if "vrajanandpara" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["vrajanandpara"])
+                
+                supplier_data = {
+                    "name": "Test Supplier for Auth",
+                    "contact": "+91-9999999999"
+                }
+                
+                response = self.session.post(f"{self.base_url}/suppliers", json=supplier_data)
+                
+                if response.status_code == 200:
+                    supplier = response.json()
+                    self.created_suppliers.append(supplier['id'])
+                    self.log_result("Role Access - Admin Create Supplier", True,
+                                  "Admin successfully created supplier")
+                else:
+                    self.log_result("Role Access - Admin Create Supplier", False,
+                                  f"Admin failed to create supplier: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result("Role Access - Admin Create Supplier", False, f"Exception: {str(e)}")
+        
+        # Test Staff access to supplier creation
+        if "aakashm" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["aakashm"])
+                
+                supplier_data = {
+                    "name": "Test Supplier by Staff",
+                    "contact": "+91-8888888888"
+                }
+                
+                response = self.session.post(f"{self.base_url}/suppliers", json=supplier_data)
+                
+                if response.status_code == 200:
+                    supplier = response.json()
+                    self.created_suppliers.append(supplier['id'])
+                    self.log_result("Role Access - Staff Create Supplier", True,
+                                  "Staff successfully created supplier")
+                else:
+                    self.log_result("Role Access - Staff Create Supplier", False,
+                                  f"Staff failed to create supplier: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result("Role Access - Staff Create Supplier", False, f"Exception: {str(e)}")
+        
+        # Test Karigar access to supplier creation (should be denied)
+        if "mahendrabhai" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["mahendrabhai"])
+                
+                supplier_data = {
+                    "name": "Test Supplier by Karigar",
+                    "contact": "+91-7777777777"
+                }
+                
+                response = self.session.post(f"{self.base_url}/suppliers", json=supplier_data)
+                
+                if response.status_code == 403:
+                    self.log_result("Role Access - Karigar Create Supplier (Denied)", True,
+                                  "Karigar correctly denied access to create supplier")
+                else:
+                    self.log_result("Role Access - Karigar Create Supplier (Denied)", False,
+                                  f"Expected 403 for Karigar, got {response.status_code}")
+            except Exception as e:
+                self.log_result("Role Access - Karigar Create Supplier (Denied)", False, f"Exception: {str(e)}")
+        
+        # Test that all authenticated users can read suppliers
+        for username, token in self.auth_tokens.items():
+            try:
+                self.set_auth_token(token)
+                response = self.session.get(f"{self.base_url}/suppliers")
+                
+                if response.status_code == 200:
+                    suppliers = response.json()
+                    self.log_result(f"Role Access - {username} Read Suppliers", True,
+                                  f"{username} can read suppliers ({len(suppliers)} found)")
+                else:
+                    self.log_result(f"Role Access - {username} Read Suppliers", False,
+                                  f"{username} failed to read suppliers: {response.status_code}")
+            except Exception as e:
+                self.log_result(f"Role Access - {username} Read Suppliers", False, f"Exception: {str(e)}")
+    
+    def test_jwt_authentication_system(self):
+        """Run all JWT authentication tests"""
+        print(f"🔐 Starting JWT Authentication System Tests")
+        print(f"🌐 Testing against: {self.base_url}")
+        print("=" * 60)
+        
+        # Test login with all default users
+        if not self.test_login_endpoint():
+            self.log_result("JWT System", False, "No users could login - authentication system may be broken")
+            return False
+        
+        # Test invalid credentials
+        self.test_invalid_credentials()
+        
+        # Test token validation
+        self.test_token_validation()
+        
+        # Test protected routes
+        self.test_protected_routes()
+        
+        # Test role-based access
+        self.test_role_based_access()
+        
+        return True
+    
     def test_api_health(self):
         """Test if API is accessible"""
         try:
