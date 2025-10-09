@@ -142,19 +142,19 @@ const Dashboard = () => {
       </div>
 
       {/* Main Content */}
-      <div className="px-3 sm:px-4 py-4 sm:py-6 safe-area">
+      <div className="px-4 py-6">
         {/* Welcome Section */}
-        <div className="mb-6 sm:mb-8">
-          <div className="bg-white rounded-xl shadow-sm border border-amber-200 p-4 sm:p-6">
-            <div className="flex items-start space-x-3 sm:space-x-4">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-r from-amber-400 to-amber-500 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-xl sm:text-2xl">👋</span>
+        <div className="mb-8">
+          <div className="bg-white rounded-xl shadow-sm border border-amber-200 p-6">
+            <div className="flex items-center space-x-4 mb-4">
+              <div className="w-16 h-16 bg-gradient-to-r from-amber-400 to-amber-500 rounded-full flex items-center justify-center">
+                <span className="text-2xl">👋</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <h2 className="text-lg sm:text-2xl font-bold text-gray-900 mb-1 sm:mb-2">
-                  Welcome back, {user?.full_name?.split(' ')[0]}!
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  Welcome back, {user?.full_name}!
                 </h2>
-                <p className="text-gray-600 text-sm sm:text-base">
+                <p className="text-gray-600">
                   You have access to {accessibleModules.length} module{accessibleModules.length > 1 ? 's' : ''} based on your {user?.role} role.
                 </p>
               </div>
