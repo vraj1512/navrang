@@ -84,6 +84,40 @@ api_router = APIRouter(prefix="/api")
 
 # ============ MODELS ============
 
+# User roles
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    STAFF = "staff" 
+    KARIGAR = "karigar"
+
+# Authentication models
+class User(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    username: str
+    full_name: str
+    role: UserRole
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    full_name: str
+    role: UserRole
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+    remember_me: bool = False
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    user: User
+
+class TokenData(BaseModel):
+    username: Optional[str] = None
+    role: Optional[str] = None
+
 class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
