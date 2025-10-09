@@ -188,7 +188,7 @@ const Dashboard = () => {
                   <div className="flex items-center justify-between">
                     <div className="flex-1 min-w-0">
                       <div className="text-2xl sm:text-3xl mb-1 sm:mb-2">{module.icon}</div>
-                      <h4 className="font-bold text-sm sm:text-lg leading-tight">{module.title}</h4>
+                      <h4 className="font-bold text-sm sm:text-lg leading-tight truncate">{module.title}</h4>
                     </div>
                     <div className={`
                       px-2 py-1 rounded-full text-xs font-medium flex-shrink-0
