@@ -147,16 +147,6 @@ const Login = () => {
               )}
             </button>
           </form>
-
-          {/* Demo Credentials */}
-          <div className="mt-8 p-4 bg-amber-50 rounded-lg border border-amber-200">
-            <h3 className="text-sm font-medium text-amber-800 mb-3">Demo Credentials:</h3>
-            <div className="space-y-2 text-xs text-amber-700">
-              <div><strong>Admin:</strong> vrajanandpara / 9429159819</div>
-              <div><strong>Staff:</strong> aakashm / 9328888215</div>
-              <div><strong>Karigar:</strong> mahendrabhai / 9925511841</div>
-            </div>
-          </div>
         </div>
 
         {/* Footer */}
