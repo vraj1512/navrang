@@ -507,7 +507,7 @@ class NavratnaAPITester:
                               f"Successfully created admin user: {user['username']}")
                 
                 # Verify user data
-                if user.get('role') == 'admin' and user.get('username') == 'testadmin':
+                if user.get('role') == 'admin' and user.get('username') == admin_user_data['username']:
                     self.log_result("Create Admin User - Data Verification", True,
                                   "Admin user created with correct role and username")
                 else:
