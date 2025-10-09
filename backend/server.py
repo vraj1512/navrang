@@ -443,15 +443,31 @@ async def delete_user(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete a user (Admin only)"""
+    logging.info(f"Attempting to delete user: {user_id}")
+    
     # Prevent self-deletion
     if user_id == current_user["id"]:
+        logging.warning(f"Self-deletion attempt blocked for user: {user_id}")
         raise HTTPException(
             status_code=400,
             detail="Cannot delete your own account"
         )
     
+    # Check if user exists first
+    existing_user = await db.users.find_one({"id": user_id})
+    if existing_user:
+        logging.info(f"User found in database: {existing_user['username']}")
+    else:
+        logging.warning(f"User not found in database: {user_id}")
+        # Let's also check all users to debug
+        all_users = await db.users.find().to_list(length=None)
+        logging.info(f"Total users in database: {len(all_users)}")
+        for user in all_users:
+            logging.info(f"DB User: {user.get('id')} - {user.get('username')}")
+    
     # Find and delete user
     result = await db.users.delete_one({"id": user_id})
+    logging.info(f"Delete result: deleted_count={result.deleted_count}")
     
     if result.deleted_count == 0:
         raise HTTPException(
