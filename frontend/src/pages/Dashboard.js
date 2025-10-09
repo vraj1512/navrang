@@ -64,6 +64,16 @@ const Dashboard = () => {
       bgGradient: 'from-red-500 to-red-600',
       requiredRoles: ['admin'],
       status: 'Coming Soon'
+    },
+    {
+      id: 6,
+      title: 'User Management',
+      description: 'Manage users & roles',
+      icon: '⚙️',
+      path: '/users',
+      bgGradient: 'from-gray-500 to-gray-600',
+      requiredRoles: ['admin'],
+      status: 'Active'
     }
   ];
 
