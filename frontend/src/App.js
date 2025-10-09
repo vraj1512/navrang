@@ -154,16 +154,91 @@ const Module1Dashboard = () => {
 function App() {
   return (
     <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/suppliers" element={<SupplierMaster />} />
-          <Route path="/jewellery-entry" element={<JewelleryEntry />} />
-          <Route path="/ledger" element={<LedgerView />} />
-          <Route path="/settlement" element={<SettlementForm />} />
-          <Route path="/purge" element={<PurgeModule />} />
-        </Routes>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/login" element={<Login />} />
+            
+            {/* Protected Routes */}
+            <Route 
+              path="/dashboard" 
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* Module 1 Routes - All authenticated users */}
+            <Route 
+              path="/" 
+              element={
+                <ProtectedRoute>
+                  <Module1Dashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/suppliers" 
+              element={
+                <ProtectedRoute>
+                  <SupplierMaster />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/jewellery-entry" 
+              element={
+                <ProtectedRoute>
+                  <JewelleryEntry />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/ledger" 
+              element={
+                <ProtectedRoute>
+                  <LedgerView />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/settlement" 
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <SettlementForm />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/purge" 
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <PurgeModule />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* Default redirect */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+          
+          {/* Toast notifications */}
+          <Toaster 
+            position="top-right" 
+            richColors 
+            closeButton 
+            toastOptions={{
+              style: {
+                background: 'white',
+                border: '1px solid #f59e0b',
+                color: '#92400e'
+              }
+            }}
+          />
+        </BrowserRouter>
+      </AuthProvider>
     </div>
   );
 }
