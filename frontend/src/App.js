@@ -11,6 +11,7 @@ import JewelleryEntry from "./pages/JewelleryEntry";
 import LedgerView from "./pages/LedgerView";
 import SettlementForm from "./pages/SettlementForm";
 import PurgeModule from "./pages/PurgeModule";
+import UserManagement from "./pages/UserManagement";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
