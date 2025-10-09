@@ -284,17 +284,20 @@ p, span, div {
 /* Mobile Buttons - Touch-friendly */
 .btn-primary,
 .btn-secondary,
-.btn-danger {
+.btn-danger,
+button {
   padding: 0.875rem 1.5rem;
   font-size: 1rem;
-  min-height: 48px; /* iOS touch target */
-  width: 100%;
+  min-height: 48px !important; /* iOS touch target */
+  min-width: 48px !important; /* Minimum touch target width */
+  width: auto;
   border-radius: 0.5rem;
   font-weight: 600;
   border: none;
   cursor: pointer;
   transition: all 0.2s ease;
   -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
 }
 
 /* Mobile Input Fields - Touch-friendly */
