@@ -1,0 +1,66 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+
+const Header = ({ title, subtitle }) => {
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="bg-white border-b border-amber-200 shadow-sm sticky top-0 z-50">
+      <div className="px-4 py-3">
+        <div className="flex items-center justify-between">
+          {/* Back Button & Title */}
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="flex items-center space-x-2 text-amber-600 hover:text-amber-700 transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+              </svg>
+              <span className="font-medium">Dashboard</span>
+            </button>
+            
+            <div className="border-l border-gray-300 h-6"></div>
+            
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">{title}</h1>
+              {subtitle && <p className="text-sm text-gray-600">{subtitle}</p>}
+            </div>
+          </div>
+
+          {/* User Info & Actions */}
+          <div className="flex items-center space-x-3">
+            <div className="text-right hidden sm:block">
+              <p className="text-sm font-medium text-gray-900">{user?.full_name}</p>
+              <p className="text-xs text-gray-500 uppercase tracking-wide">{user?.role}</p>
+            </div>
+            
+            <div className="flex space-x-2">
+              <button
+                onClick={() => navigate('/')}
+                className="bg-amber-100 hover:bg-amber-200 text-amber-700 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium"
+              >
+                Module 1
+              </button>
+              <button
+                onClick={handleLogout}
+                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Header;
