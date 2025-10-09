@@ -426,8 +426,10 @@ class NavratnaAPITester:
         
         # Test 3: Create New Staff User
         self.set_auth_token(admin_token)
+        import uuid
+        unique_suffix = str(uuid.uuid4())[:8]
         staff_user_data = {
-            "username": "teststaff",
+            "username": f"teststaff_{unique_suffix}",
             "password": "testpass123",
             "full_name": "Test Staff Member",
             "role": "staff"
