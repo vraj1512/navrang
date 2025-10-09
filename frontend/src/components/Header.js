@@ -12,26 +12,26 @@ const Header = ({ title, subtitle }) => {
   };
 
   return (
-    <div className="bg-white border-b border-amber-200 shadow-sm sticky top-0 z-50">
-      <div className="px-4 py-3">
+    <div className="bg-white border-b border-amber-200 shadow-sm sticky top-0 z-50 safe-area">
+      <div className="px-3 sm:px-4 py-2 sm:py-3">
         <div className="flex items-center justify-between">
           {/* Back Button & Title */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-4 flex-1 min-w-0">
             <button
               onClick={() => navigate('/dashboard')}
-              className="flex items-center space-x-2 text-amber-600 hover:text-amber-700 transition-colors"
+              className="flex items-center space-x-1 sm:space-x-2 text-amber-600 hover:text-amber-700 transition-colors flex-shrink-0"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
               </svg>
-              <span className="font-medium">Dashboard</span>
+              <span className="font-medium text-sm sm:text-base">Dashboard</span>
             </button>
             
-            <div className="border-l border-gray-300 h-6"></div>
+            <div className="border-l border-gray-300 h-4 sm:h-6 hidden sm:block"></div>
             
-            <div>
-              <h1 className="text-xl font-bold text-gray-900">{title}</h1>
-              {subtitle && <p className="text-sm text-gray-600">{subtitle}</p>}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base sm:text-xl font-bold text-gray-900 truncate">{title}</h1>
+              {subtitle && <p className="text-xs sm:text-sm text-gray-600 truncate">{subtitle}</p>}
             </div>
           </div>
 
