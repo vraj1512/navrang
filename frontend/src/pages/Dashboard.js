@@ -172,16 +172,16 @@ const Dashboard = () => {
         </div>
 
         {/* Modules Grid */}
-        <div className="mb-8">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Available Modules</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mb-6 sm:mb-8">
+          <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4 px-1">Available Modules</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {accessibleModules.map((module) => (
               <div
                 key={module.id}
                 onClick={() => handleModuleClick(module)}
                 className={`
-                  bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-lg
-                  ${module.status === 'Active' ? 'hover:border-amber-300' : 'opacity-75'}
+                  bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden cursor-pointer transform transition-all duration-200 active:scale-95 sm:hover:scale-105 sm:hover:shadow-lg
+                  ${module.status === 'Active' ? 'sm:hover:border-amber-300' : 'opacity-75'}
                 `}
               >
                 <div className={`bg-gradient-to-r ${module.bgGradient} p-4 text-white`}>
