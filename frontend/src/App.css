@@ -245,28 +245,13 @@ body {
   background: #FFF8F0;
 }
 
-/* Mobile Typography - Prevent text overflow */
+/* Normal Typography */
 h1, h2, h3, h4, h5, h6 {
-  word-wrap: break-word;
-  word-break: break-word;
-  hyphens: auto;
-  max-width: 100%;
-  line-height: 1.3;
-  overflow-wrap: break-word;
+  line-height: 1.2;
 }
 
 p, span, div {
-  word-wrap: break-word;
-  word-break: break-word;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  overflow: hidden;
-}
-
-/* Prevent all text overflow */
-* {
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+  line-height: 1.5;
 }
 
 /* Mobile Container */
