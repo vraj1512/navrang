@@ -8,6 +8,7 @@ import { Label } from "../components/ui/label";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
+import Header from "../components/Header";
 
 const SupplierMaster = () => {
   const navigate = useNavigate();
