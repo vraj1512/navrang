@@ -445,7 +445,7 @@ class NavratnaAPITester:
                               f"Successfully created staff user: {user['username']}")
                 
                 # Verify user data
-                if user.get('role') == 'staff' and user.get('username') == 'teststaff':
+                if user.get('role') == 'staff' and user.get('username') == staff_user_data['username']:
                     self.log_result("Create Staff User - Data Verification", True,
                                   "Staff user created with correct role and username")
                 else:
