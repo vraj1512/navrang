@@ -15,7 +15,9 @@ import PurgeModule from "./pages/PurgeModule";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
-const Dashboard = () => {
+// Module 1 Dashboard Component (existing module)
+const Module1Dashboard = () => {
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const modules = [
@@ -56,102 +58,93 @@ const Dashboard = () => {
     }
   ];
 
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100">
-      {/* Elegant Header */}
+      {/* Header with User Info */}
       <div className="relative bg-gradient-to-r from-amber-900 via-yellow-800 to-orange-900 text-white shadow-2xl">
         <div className="absolute inset-0 bg-black/10"></div>
-        <div className="relative container mx-auto px-6 py-16">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="text-6xl">💎</div>
-            <div>
-              <h1 className="text-5xl font-bold mb-2 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Navratna Jewellers
-              </h1>
-              <p className="text-amber-100 text-xl font-light">Business Management System</p>
+        <div className="relative container mx-auto px-4 sm:px-6 py-8 sm:py-16">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+            <div className="flex items-center gap-4">
+              <div className="text-4xl sm:text-6xl">💎</div>
+              <div>
+                <h1 className="text-3xl sm:text-5xl font-bold mb-2 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  Navratna Jewellers
+                </h1>
+                <p className="text-amber-100 text-lg sm:text-xl font-light">Business Management System</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="text-amber-100 text-sm">Welcome back,</p>
+                <p className="text-white font-semibold">{user?.full_name}</p>
+                <p className="text-amber-200 text-xs uppercase tracking-wide">{user?.role}</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => navigate('/dashboard')}
+                  className="bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium"
+                >
+                  Dashboard
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium"
+                >
+                  Logout
+                </button>
+              </div>
             </div>
           </div>
         </div>
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-yellow-400 via-amber-300 to-orange-400"></div>
       </div>
 
-      {/* Dashboard Content */}
-      <div className="container mx-auto px-6 py-12">
-        <div className="mb-10">
-          <h2 className="text-4xl font-bold bg-gradient-to-r from-amber-800 to-orange-700 bg-clip-text text-transparent mb-3" 
+      {/* Dashboard Content - Mobile Responsive */}
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-12">
+        <div className="mb-8 sm:mb-10">
+          <h2 className="text-2xl sm:text-4xl font-bold bg-gradient-to-r from-amber-800 to-orange-700 bg-clip-text text-transparent mb-3" 
               style={{ fontFamily: "'Playfair Display', serif" }}>
             Module 1: Supplier Management
           </h2>
-          <p className="text-stone-600 text-lg">Manage your jewellery business with elegance and precision</p>
+          <p className="text-stone-600 text-base sm:text-lg">Manage your jewellery business with elegance and precision</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8">
           {modules.map((module, index) => (
             <div
               key={index}
               onClick={() => navigate(module.path)}
-              className="group relative bg-white rounded-3xl p-8 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-500 cursor-pointer border border-stone-200 hover:border-amber-300 overflow-hidden"
-              data-testid={`module-card-${index}`}
+              className="group relative bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 cursor-pointer border border-stone-200 hover:border-amber-300 overflow-hidden"
             >
-              {/* Gradient Background on Hover */}
               <div className={`absolute inset-0 bg-gradient-to-br ${module.gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`}></div>
               
               <div className="relative z-10">
-                <div className="text-6xl mb-6 transform group-hover:scale-110 transition-transform duration-300">
+                <div className="text-4xl sm:text-6xl mb-4 sm:mb-6 transform group-hover:scale-110 transition-transform duration-300">
                   {module.icon}
                 </div>
-                <h3 className="text-2xl font-bold text-stone-800 mb-3 group-hover:text-amber-900 transition-colors" 
+                <h3 className="text-lg sm:text-2xl font-bold text-stone-800 mb-2 sm:mb-3 group-hover:text-amber-900 transition-colors" 
                     style={{ fontFamily: "'Playfair Display', serif" }}>
                   {module.title}
                 </h3>
-                <p className="text-stone-600 text-base group-hover:text-stone-700">
+                <p className="text-stone-600 text-sm sm:text-base group-hover:text-stone-700">
                   {module.description}
                 </p>
                 
-                {/* Arrow Indicator */}
-                <div className="mt-6 flex items-center text-amber-600 font-semibold opacity-0 group-hover:opacity-100 transform translate-x-0 group-hover:translate-x-2 transition-all duration-300">
-                  <span>Open</span>
-                  <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="mt-4 sm:mt-6 flex items-center text-amber-600 font-semibold opacity-0 group-hover:opacity-100 transform translate-x-0 group-hover:translate-x-2 transition-all duration-300">
+                  <span className="text-sm sm:text-base">Open</span>
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </div>
               </div>
             </div>
           ))}
-        </div>
-
-        {/* Info Card */}
-        <div className="mt-16 bg-gradient-to-br from-white to-amber-50 rounded-3xl shadow-2xl p-10 border border-amber-200">
-          <div className="flex items-start gap-6">
-            <div className="text-5xl">✨</div>
-            <div>
-              <h3 className="text-3xl font-bold text-stone-800 mb-4" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Welcome to Your Business Hub
-              </h3>
-              <div className="space-y-3 text-stone-700 text-lg">
-                <p className="flex items-center gap-3">
-                  <span className="text-2xl">📋</span>
-                  <span>Start by adding suppliers in <strong>Supplier Master</strong></span>
-                </p>
-                <p className="flex items-center gap-3">
-                  <span className="text-2xl">💎</span>
-                  <span>Log jewellery entries as you receive them</span>
-                </p>
-                <p className="flex items-center gap-3">
-                  <span className="text-2xl">💰</span>
-                  <span>Track settlements with three payment modes</span>
-                </p>
-                <p className="flex items-center gap-3">
-                  <span className="text-2xl">📊</span>
-                  <span>View complete ledger and monitor balances</span>
-                </p>
-                <p className="flex items-center gap-3">
-                  <span className="text-2xl">🗄️</span>
-                  <span>Purge settled accounts to keep data clean</span>
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
