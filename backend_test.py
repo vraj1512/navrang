@@ -521,7 +521,7 @@ class NavratnaAPITester:
         
         # Test 6: Duplicate Username Prevention
         duplicate_user_data = {
-            "username": "teststaff",  # Same as created above
+            "username": f"teststaff_{unique_suffix}",  # Same as created above
             "password": "anotherpass",
             "full_name": "Another Test User",
             "role": "staff"
