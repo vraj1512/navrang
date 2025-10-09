@@ -25,6 +25,8 @@ class NavratnaAPITester:
         self.created_suppliers = []
         self.created_entries = []
         self.created_settlements = []
+        self.auth_tokens = {}  # Store tokens for different users
+        self.current_user = None
         
     def log_result(self, test_name, success, message, details=None):
         """Log test results"""
