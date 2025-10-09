@@ -195,12 +195,6 @@ async def init_default_users():
 
 # ============ MODELS ============
 
-# User roles
-class UserRole(str, Enum):
-    ADMIN = "admin"
-    STAFF = "staff" 
-    KARIGAR = "karigar"
-
 # Authentication models
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
