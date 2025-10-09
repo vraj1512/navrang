@@ -221,6 +221,16 @@ function App() {
               } 
             />
             
+            {/* User Management - Admin Only */}
+            <Route 
+              path="/users" 
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <UserManagement />
+                </ProtectedRoute>
+              } 
+            />
+            
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
