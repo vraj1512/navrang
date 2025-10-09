@@ -44,6 +44,69 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Security
 security = HTTPBearer()
 
+# ============ AUTHENTICATION UTILITIES ============
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verify a plaintext password against its hash"""
+    return pwd_context.verify(plain_password, hashed_password)
+
+def get_password_hash(password: str) -> str:
+    """Hash a plaintext password"""
+    return pwd_context.hash(password)
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Create a JWT access token"""
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+    
+    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
+    encoded_jwt = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+    return encoded_jwt
+
+def decode_token(token: str) -> dict:
+    """Decode and verify a JWT token"""
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        return payload
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+async def get_user_from_db(username: str) -> Optional[dict]:
+    """Get user from database by username"""
+    user = await db.users.find_one({"username": username})
+    return user
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+    """Get the current authenticated user"""
+    try:
+        payload = decode_token(credentials.credentials)
+        username: str = payload.get("sub")
+        if username is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        
+        user = await get_user_from_db(username)
+        if user is None:
+            raise HTTPException(status_code=401, detail="User not found")
+        
+        return user
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+def require_role(allowed_roles: List[UserRole]):
+    """Dependency to check if user has required role"""
+    async def role_dependency(current_user: dict = Depends(get_current_user)):
+        user_role = current_user.get("role")
+        if user_role not in [role.value for role in allowed_roles]:
+            raise HTTPException(
+                status_code=403, 
+                detail=f"Insufficient permissions. Required roles: {[r.value for r in allowed_roles]}"
+            )
+        return current_user
+    return role_dependency
+
 # R2 client will be initialized on first use
 s3_client = None
 
