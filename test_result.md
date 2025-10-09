@@ -252,8 +252,9 @@
 
 ## test_plan:
   current_focus:
-    - "JWT Authentication System testing completed successfully"
-  stuck_tasks: []
+    - "JWT Authentication System - CRITICAL CONFIGURATION ISSUE FOUND"
+  stuck_tasks: 
+    - "JWT Authentication System - Backend URL mismatch"
   test_all: false
   test_priority: "high_first"
 
