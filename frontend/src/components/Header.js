@@ -36,24 +36,26 @@ const Header = ({ title, subtitle }) => {
           </div>
 
           {/* User Info & Actions */}
-          <div className="flex items-center space-x-3">
-            <div className="text-right hidden sm:block">
-              <p className="text-sm font-medium text-gray-900">{user?.full_name}</p>
+          <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
+            <div className="text-right hidden md:block">
+              <p className="text-sm font-medium text-gray-900 truncate max-w-24">{user?.full_name}</p>
               <p className="text-xs text-gray-500 uppercase tracking-wide">{user?.role}</p>
             </div>
             
-            <div className="flex space-x-2">
+            <div className="flex space-x-1 sm:space-x-2">
               <button
                 onClick={() => navigate('/')}
-                className="bg-amber-100 hover:bg-amber-200 text-amber-700 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium"
+                className="bg-amber-100 hover:bg-amber-200 text-amber-700 px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
               >
-                Module 1
+                <span className="hidden sm:inline">Module 1</span>
+                <span className="sm:hidden">M1</span>
               </button>
               <button
                 onClick={handleLogout}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition-colors text-sm font-medium"
+                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
               >
-                Logout
+                <span className="hidden sm:inline">Logout</span>
+                <span className="sm:hidden">Exit</span>
               </button>
             </div>
           </div>
