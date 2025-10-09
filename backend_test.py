@@ -476,7 +476,7 @@ class NavratnaAPITester:
                               f"Successfully created karigar user: {user['username']}")
                 
                 # Verify user data
-                if user.get('role') == 'karigar' and user.get('username') == 'testkarigar':
+                if user.get('role') == 'karigar' and user.get('username') == karigar_user_data['username']:
                     self.log_result("Create Karigar User - Data Verification", True,
                                   "Karigar user created with correct role and username")
                 else:
