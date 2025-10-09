@@ -33,6 +33,17 @@ R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', 'YOUR_SECRET_ACCES
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
 
+# JWT Configuration
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'fallback-secret-key')
+JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
+
+# Password hashing
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Security
+security = HTTPBearer()
+
 # R2 client will be initialized on first use
 s3_client = None
 
