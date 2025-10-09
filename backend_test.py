@@ -356,6 +356,246 @@ class NavratnaAPITester:
                                   f"{username} failed to read suppliers: {response.status_code}")
             except Exception as e:
                 self.log_result(f"Role Access - {username} Read Suppliers", False, f"Exception: {str(e)}")
+
+    def test_user_management_crud(self):
+        """Test User Management CRUD operations (Admin only)"""
+        print("\n=== Testing User Management APIs (Admin Only) ===")
+        
+        # Ensure we have admin token
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("User Management Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        created_user_ids = []
+        
+        # Test 1: Get All Users (Admin only)
+        try:
+            self.set_auth_token(admin_token)
+            response = self.session.get(f"{self.base_url}/users")
+            
+            if response.status_code == 200:
+                users = response.json()
+                self.log_result("Get All Users - Admin", True, 
+                              f"Admin successfully retrieved {len(users)} users")
+                
+                # Verify default users exist
+                usernames = [user.get('username') for user in users]
+                expected_users = ['vrajanandpara', 'aakashm', 'mahendrabhai']
+                for expected_user in expected_users:
+                    if expected_user in usernames:
+                        self.log_result(f"Default User Check - {expected_user}", True,
+                                      f"Default user {expected_user} exists in system")
+                    else:
+                        self.log_result(f"Default User Check - {expected_user}", False,
+                                      f"Default user {expected_user} missing from system")
+            else:
+                self.log_result("Get All Users - Admin", False,
+                              f"Admin failed to get users: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Get All Users - Admin", False, f"Exception: {str(e)}")
+        
+        # Test 2: Non-Admin access to users endpoint (should be denied)
+        if "aakashm" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["aakashm"])
+                response = self.session.get(f"{self.base_url}/users")
+                
+                if response.status_code == 403:
+                    self.log_result("Get All Users - Staff (Denied)", True,
+                                  "Staff correctly denied access to users endpoint")
+                else:
+                    self.log_result("Get All Users - Staff (Denied)", False,
+                                  f"Expected 403 for staff, got {response.status_code}")
+            except Exception as e:
+                self.log_result("Get All Users - Staff (Denied)", False, f"Exception: {str(e)}")
+        
+        if "mahendrabhai" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["mahendrabhai"])
+                response = self.session.get(f"{self.base_url}/users")
+                
+                if response.status_code == 403:
+                    self.log_result("Get All Users - Karigar (Denied)", True,
+                                  "Karigar correctly denied access to users endpoint")
+                else:
+                    self.log_result("Get All Users - Karigar (Denied)", False,
+                                  f"Expected 403 for karigar, got {response.status_code}")
+            except Exception as e:
+                self.log_result("Get All Users - Karigar (Denied)", False, f"Exception: {str(e)}")
+        
+        # Test 3: Create New Staff User
+        self.set_auth_token(admin_token)
+        staff_user_data = {
+            "username": "teststaff",
+            "password": "testpass123",
+            "full_name": "Test Staff Member",
+            "role": "staff"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/users", json=staff_user_data)
+            
+            if response.status_code == 200:
+                user = response.json()
+                created_user_ids.append(user['id'])
+                self.log_result("Create Staff User", True,
+                              f"Successfully created staff user: {user['username']}")
+                
+                # Verify user data
+                if user.get('role') == 'staff' and user.get('username') == 'teststaff':
+                    self.log_result("Create Staff User - Data Verification", True,
+                                  "Staff user created with correct role and username")
+                else:
+                    self.log_result("Create Staff User - Data Verification", False,
+                                  f"User data incorrect: role={user.get('role')}, username={user.get('username')}")
+            else:
+                self.log_result("Create Staff User", False,
+                              f"Failed to create staff user: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Create Staff User", False, f"Exception: {str(e)}")
+        
+        # Test 4: Create Karigar User
+        karigar_user_data = {
+            "username": "testkarigar",
+            "password": "karigarpass123",
+            "full_name": "Test Karigar Member",
+            "role": "karigar"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/users", json=karigar_user_data)
+            
+            if response.status_code == 200:
+                user = response.json()
+                created_user_ids.append(user['id'])
+                self.log_result("Create Karigar User", True,
+                              f"Successfully created karigar user: {user['username']}")
+                
+                # Verify user data
+                if user.get('role') == 'karigar' and user.get('username') == 'testkarigar':
+                    self.log_result("Create Karigar User - Data Verification", True,
+                                  "Karigar user created with correct role and username")
+                else:
+                    self.log_result("Create Karigar User - Data Verification", False,
+                                  f"User data incorrect: role={user.get('role')}, username={user.get('username')}")
+            else:
+                self.log_result("Create Karigar User", False,
+                              f"Failed to create karigar user: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Create Karigar User", False, f"Exception: {str(e)}")
+        
+        # Test 5: Create Another Admin User
+        admin_user_data = {
+            "username": "testadmin",
+            "password": "adminpass123",
+            "full_name": "Test Admin Member",
+            "role": "admin"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/users", json=admin_user_data)
+            
+            if response.status_code == 200:
+                user = response.json()
+                created_user_ids.append(user['id'])
+                self.log_result("Create Admin User", True,
+                              f"Successfully created admin user: {user['username']}")
+                
+                # Verify user data
+                if user.get('role') == 'admin' and user.get('username') == 'testadmin':
+                    self.log_result("Create Admin User - Data Verification", True,
+                                  "Admin user created with correct role and username")
+                else:
+                    self.log_result("Create Admin User - Data Verification", False,
+                                  f"User data incorrect: role={user.get('role')}, username={user.get('username')}")
+            else:
+                self.log_result("Create Admin User", False,
+                              f"Failed to create admin user: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Create Admin User", False, f"Exception: {str(e)}")
+        
+        # Test 6: Duplicate Username Prevention
+        duplicate_user_data = {
+            "username": "teststaff",  # Same as created above
+            "password": "anotherpass",
+            "full_name": "Another Test User",
+            "role": "staff"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/users", json=duplicate_user_data)
+            
+            if response.status_code == 400:
+                self.log_result("Duplicate Username Prevention", True,
+                              "Correctly prevented duplicate username creation")
+            else:
+                self.log_result("Duplicate Username Prevention", False,
+                              f"Expected 400 for duplicate username, got {response.status_code}")
+        except Exception as e:
+            self.log_result("Duplicate Username Prevention", False, f"Exception: {str(e)}")
+        
+        # Test 7: Self-Deletion Prevention
+        # Get current admin user ID
+        try:
+            response = self.session.get(f"{self.base_url}/auth/me")
+            if response.status_code == 200:
+                current_user = response.json()
+                admin_user_id = current_user['id']
+                
+                # Try to delete own account
+                response = self.session.delete(f"{self.base_url}/users/{admin_user_id}")
+                
+                if response.status_code == 400:
+                    self.log_result("Self-Deletion Prevention", True,
+                                  "Correctly prevented admin from deleting own account")
+                else:
+                    self.log_result("Self-Deletion Prevention", False,
+                                  f"Expected 400 for self-deletion, got {response.status_code}")
+            else:
+                self.log_result("Self-Deletion Prevention", False,
+                              "Failed to get current user info for self-deletion test")
+        except Exception as e:
+            self.log_result("Self-Deletion Prevention", False, f"Exception: {str(e)}")
+        
+        # Test 8: Delete Created Users (except if we want to keep them)
+        for user_id in created_user_ids:
+            try:
+                response = self.session.delete(f"{self.base_url}/users/{user_id}")
+                
+                if response.status_code == 200:
+                    self.log_result(f"Delete User - {user_id}", True,
+                                  "Successfully deleted test user")
+                else:
+                    self.log_result(f"Delete User - {user_id}", False,
+                                  f"Failed to delete user: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result(f"Delete User - {user_id}", False, f"Exception: {str(e)}")
+        
+        # Test 9: Non-Admin User Creation (should be denied)
+        if "aakashm" in self.auth_tokens:
+            try:
+                self.set_auth_token(self.auth_tokens["aakashm"])
+                
+                unauthorized_user_data = {
+                    "username": "unauthorizeduser",
+                    "password": "testpass",
+                    "full_name": "Unauthorized User",
+                    "role": "staff"
+                }
+                
+                response = self.session.post(f"{self.base_url}/users", json=unauthorized_user_data)
+                
+                if response.status_code == 403:
+                    self.log_result("User Creation - Staff (Denied)", True,
+                                  "Staff correctly denied access to create users")
+                else:
+                    self.log_result("User Creation - Staff (Denied)", False,
+                                  f"Expected 403 for staff user creation, got {response.status_code}")
+            except Exception as e:
+                self.log_result("User Creation - Staff (Denied)", False, f"Exception: {str(e)}")
+        
+        return True
     
     def test_jwt_authentication_system(self):
         """Run all JWT authentication tests"""
