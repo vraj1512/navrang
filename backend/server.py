@@ -382,9 +382,12 @@ async def create_user(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Create a new user (Admin only)"""
+    logging.info(f"Creating user: {user_data.username}")
+    
     # Check if user already exists
     existing_user = await get_user_from_db(user_data.username)
     if existing_user:
+        logging.warning(f"User {user_data.username} already exists")
         raise HTTPException(
             status_code=400,
             detail="Username already exists"
@@ -402,7 +405,22 @@ async def create_user(
     user_dict = user_obj.dict()
     user_dict["password_hash"] = password_hash
     
-    await db.users.insert_one(user_dict)
+    logging.info(f"Inserting user to database: {user_dict['id']}")
+    try:
+        result = await db.users.insert_one(user_dict)
+        logging.info(f"User inserted with MongoDB ID: {result.inserted_id}")
+        
+        # Verify insertion
+        inserted_user = await db.users.find_one({"id": user_dict["id"]})
+        if inserted_user:
+            logging.info(f"User verified in database: {inserted_user['username']}")
+        else:
+            logging.error(f"User NOT found in database after insertion: {user_dict['id']}")
+            
+    except Exception as e:
+        logging.error(f"Error inserting user: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create user: {str(e)}")
+    
     return user_obj
 
 @api_router.get("/users", response_model=List[User])
