@@ -106,19 +106,19 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b border-amber-200">
-        <div className="px-4 py-4">
+      <div className="bg-white shadow-sm border-b border-amber-200 safe-area">
+        <div className="px-3 sm:px-4 py-3 sm:py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-r from-amber-500 to-amber-600 rounded-lg flex items-center justify-center">
-                  <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <div className="flex items-center space-x-2 sm:space-x-4 flex-1 min-w-0">
+              <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-r from-amber-500 to-amber-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <svg className="w-4 h-4 sm:w-6 sm:h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
                   </svg>
                 </div>
-                <div>
-                  <h1 className="text-xl font-bold text-gray-900">Navratna Jewellers</h1>
-                  <p className="text-sm text-gray-600">Business Management System</p>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-base sm:text-xl font-bold text-gray-900 truncate">Navratna Jewellers</h1>
+                  <p className="text-xs sm:text-sm text-gray-600 truncate">Business Management System</p>
                 </div>
               </div>
             </div>
