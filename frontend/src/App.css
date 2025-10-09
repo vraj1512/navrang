@@ -307,8 +307,8 @@ select,
 textarea {
   width: 100%;
   padding: 0.875rem;
-  font-size: 1rem;
-  min-height: 48px;
+  font-size: 16px !important; /* Prevent zoom on iOS */
+  min-height: 48px !important;
   border: 2px solid #FDE68A;
   border-radius: 0.5rem;
   font-family: 'Inter', sans-serif;
@@ -318,6 +318,16 @@ textarea {
   -moz-appearance: none;
   appearance: none;
   max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Checkbox and radio inputs */
+input[type="checkbox"],
+input[type="radio"] {
+  min-width: 20px !important;
+  min-height: 20px !important;
+  width: 20px;
+  height: 20px;
 }
 
 /* Mobile Labels */
