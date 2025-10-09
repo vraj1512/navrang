@@ -390,7 +390,7 @@ async def create_supplier(
     return supplier_obj
 
 @api_router.get("/suppliers", response_model=List[Supplier])
-async def get_suppliers():
+async def get_suppliers(_: dict = Depends(get_current_user)):
     suppliers = await db.suppliers.find().to_list(1000)
     return [Supplier(**s) for s in suppliers]
 
