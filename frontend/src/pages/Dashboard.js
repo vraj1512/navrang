@@ -123,18 +123,27 @@ const Dashboard = () => {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-medium text-gray-900">{user?.full_name}</p>
+            <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
+              <div className="text-right hidden md:block">
+                <p className="text-sm font-medium text-gray-900 truncate max-w-24">{user?.full_name}</p>
                 <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(user?.role)}`}>
                   {user?.role?.toUpperCase()}
                 </div>
               </div>
+              
+              {/* Mobile user info */}
+              <div className="md:hidden">
+                <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(user?.role)}`}>
+                  {user?.role?.toUpperCase()}
+                </div>
+              </div>
+              
               <button
                 onClick={handleLogout}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg transition-colors text-sm font-medium"
+                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 sm:px-4 py-2 rounded-lg transition-colors text-xs sm:text-sm font-medium"
               >
-                Logout
+                <span className="hidden sm:inline">Logout</span>
+                <span className="sm:hidden">Exit</span>
               </button>
             </div>
           </div>
