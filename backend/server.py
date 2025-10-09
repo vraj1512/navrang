@@ -276,6 +276,108 @@ async def root():
     return {"message": "Navratna Jewellery Management System with Cloudflare R2 Storage"}
 
 
+# --- AUTHENTICATION ROUTES ---
+
+@api_router.post("/auth/login", response_model=Token)
+async def login(user_data: UserLogin):
+    """Authenticate user and return access token"""
+    # Get user from database
+    user = await get_user_from_db(user_data.username)
+    
+    if not user or not verify_password(user_data.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password"
+        )
+    
+    # Create access token
+    token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    if user_data.remember_me:
+        token_expires = timedelta(days=7)  # Extended for remember me
+    
+    access_token = create_access_token(
+        data={"sub": user["username"], "role": user["role"]},
+        expires_delta=token_expires
+    )
+    
+    # Return user data (excluding password hash)
+    user_response = User(
+        id=user["id"],
+        username=user["username"],
+        full_name=user["full_name"],
+        role=user["role"],
+        created_at=user["created_at"]
+    )
+    
+    return Token(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_response
+    )
+
+@api_router.get("/auth/me", response_model=User)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    """Get current user information"""
+    return User(
+        id=current_user["id"],
+        username=current_user["username"],
+        full_name=current_user["full_name"],
+        role=current_user["role"],
+        created_at=current_user["created_at"]
+    )
+
+@api_router.post("/auth/logout")
+async def logout():
+    """Logout user (client should clear token)"""
+    return {"message": "Successfully logged out"}
+
+
+# --- USER MANAGEMENT ROUTES (Admin only) ---
+
+@api_router.post("/users", response_model=User)
+async def create_user(
+    user_data: UserCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Create a new user (Admin only)"""
+    # Check if user already exists
+    existing_user = await get_user_from_db(user_data.username)
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Username already exists"
+        )
+    
+    # Hash password and create user
+    password_hash = get_password_hash(user_data.password)
+    user_obj = User(
+        username=user_data.username,
+        full_name=user_data.full_name,
+        role=user_data.role
+    )
+    
+    # Store in database with password hash
+    user_dict = user_obj.dict()
+    user_dict["password_hash"] = password_hash
+    
+    await db.users.insert_one(user_dict)
+    return user_obj
+
+@api_router.get("/users", response_model=List[User])
+async def get_users(_: dict = Depends(require_role([UserRole.ADMIN]))):
+    """Get all users (Admin only)"""
+    users = await db.users.find().to_list(length=None)
+    return [
+        User(
+            id=user["id"],
+            username=user["username"], 
+            full_name=user["full_name"],
+            role=user["role"],
+            created_at=user["created_at"]
+        ) for user in users
+    ]
+
+
 # --- SUPPLIER ROUTES ---
 
 @api_router.post("/suppliers", response_model=Supplier)
