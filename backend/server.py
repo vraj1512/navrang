@@ -38,8 +38,8 @@ JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'fallback-secret-key')
 JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+# Password hashing - using sha256_crypt as fallback due to bcrypt issues
+pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
 
 # Security
 security = HTTPBearer()
