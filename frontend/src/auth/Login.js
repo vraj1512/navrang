@@ -60,10 +60,10 @@ const Login = () => {
         </div>
 
         {/* Login Form */}
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 md:p-8 border border-amber-100 mx-2 sm:mx-0">
-          <div className="mb-4 sm:mb-6">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">Welcome Back</h2>
-            <p className="text-gray-600 text-sm sm:text-base">Sign in to access your dashboard</p>
+        <div className="bg-white rounded-2xl shadow-xl p-6 sm:p-8 border border-amber-100">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome Back</h2>
+            <p className="text-gray-600">Sign in to access your dashboard</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
