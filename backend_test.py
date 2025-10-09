@@ -489,8 +489,9 @@ class NavratnaAPITester:
             self.log_result("Create Karigar User", False, f"Exception: {str(e)}")
         
         # Test 5: Create Another Admin User
+        unique_suffix3 = str(uuid.uuid4())[:8]
         admin_user_data = {
-            "username": "testadmin",
+            "username": f"testadmin_{unique_suffix3}",
             "password": "adminpass123",
             "full_name": "Test Admin Member",
             "role": "admin"
