@@ -539,6 +539,60 @@ img {
   height: auto;
 }
 
+/* Mobile-specific container fixes */
+.container,
+.max-w-md,
+.max-w-lg,
+.max-w-xl,
+.max-w-2xl,
+.max-w-3xl,
+.max-w-4xl,
+.max-w-5xl,
+.max-w-6xl,
+.max-w-7xl {
+  max-width: 100% !important;
+  overflow-x: hidden;
+}
+
+/* Text container fixes */
+.text-container {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Card content fixes */
+.card-content {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* Module card specific fixes */
+.module-card {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.module-card h4,
+.module-card p,
+.module-card span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dashboard grid fixes */
+.dashboard-grid {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.dashboard-grid > * {
+  max-width: 100%;
+  min-width: 0;
+}
+
 /* Safe area for devices with notches */
 .safe-area {
   padding-top: env(safe-area-inset-top);
