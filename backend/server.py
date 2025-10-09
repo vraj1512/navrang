@@ -419,6 +419,30 @@ async def get_users(_: dict = Depends(require_role([UserRole.ADMIN]))):
         ) for user in users
     ]
 
+@api_router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete a user (Admin only)"""
+    # Prevent self-deletion
+    if user_id == current_user["id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete your own account"
+        )
+    
+    # Find and delete user
+    result = await db.users.delete_one({"id": user_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+    
+    return {"message": "User deleted successfully"}
+
 
 # --- SUPPLIER ROUTES ---
 
