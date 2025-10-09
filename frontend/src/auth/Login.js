@@ -46,17 +46,17 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 flex items-center justify-center safe-area">
+      <div className="w-full max-w-md mx-auto px-4">
         {/* Logo and Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-r from-amber-500 to-amber-600 rounded-xl mb-4 shadow-lg">
-            <svg className="w-10 h-10 text-white" viewBox="0 0 24 24" fill="currentColor">
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-r from-amber-500 to-amber-600 rounded-xl mb-3 sm:mb-4 shadow-lg">
+            <svg className="w-8 h-8 sm:w-10 sm:h-10 text-white" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
             </svg>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Navratna Jewellers</h1>
-          <p className="text-gray-600">Business Management System</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2 px-4">Navratna Jewellers</h1>
+          <p className="text-gray-600 text-sm sm:text-base px-4">Business Management System</p>
         </div>
 
         {/* Login Form */}
