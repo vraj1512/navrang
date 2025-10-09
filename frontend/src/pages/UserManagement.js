@@ -1,0 +1,298 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'sonner';
+import Header from '../components/Header';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Card } from '../components/ui/card';
+import axios from 'axios';
+import { API } from '../App';
+
+const UserManagement = () => {
+  const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [formData, setFormData] = useState({
+    username: '',
+    password: '',
+    full_name: '',
+    role: 'staff'
+  });
+
+  // Redirect if not admin
+  useEffect(() => {
+    if (!isAdmin()) {
+      toast.error('Access denied. Admin privileges required.');
+      navigate('/dashboard');
+    }
+  }, [user, navigate, isAdmin]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const response = await axios.get(`${API}/users`);
+      setUsers(response.data);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      toast.error('Failed to load users');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!formData.username || !formData.password || !formData.full_name) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      const response = await axios.post(`${API}/users`, formData);
+      
+      toast.success(`User ${formData.full_name} created successfully`);
+      setUsers(prev => [...prev, response.data]);
+      setFormData({ username: '', password: '', full_name: '', role: 'staff' });
+      setShowAddForm(false);
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast.error(error.response?.data?.detail || 'Failed to create user');
+    }
+  };
+
+  const handleDeleteUser = async (userId, userName) => {
+    if (userId === user?.id) {
+      toast.error('You cannot delete your own account');
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to delete user "${userName}"?`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API}/users/${userId}`);
+      toast.success(`User ${userName} deleted successfully`);
+      setUsers(prev => prev.filter(u => u.id !== userId));
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete user');
+    }
+  };
+
+  const getRoleBadgeColor = (role) => {
+    switch (role) {
+      case 'admin': return 'bg-red-100 text-red-800 border-red-200';
+      case 'staff': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'karigar': return 'bg-green-100 text-green-800 border-green-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  if (!isAdmin()) {
+    return null; // Prevent render if not admin
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+      <Header title="User Management" subtitle="Manage system users and roles" />
+      
+      <div className="container mx-auto px-4 py-6">
+        {/* Add User Button */}
+        <div className="mb-6 flex justify-between items-center">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">System Users</h2>
+            <p className="text-gray-600">Manage user accounts and permissions</p>
+          </div>
+          <Button
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="bg-amber-600 hover:bg-amber-700 text-white font-medium px-6 py-2 rounded-lg transition-colors"
+          >
+            {showAddForm ? 'Cancel' : 'Add New User'}
+          </Button>
+        </div>
+
+        {/* Add User Form */}
+        {showAddForm && (
+          <Card className="mb-6 p-6 border border-amber-200 shadow-sm">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Create New User</h3>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value={formData.username}
+                    onChange={handleInputChange}
+                    placeholder="Enter username"
+                    required
+                    className="focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="full_name">Full Name</Label>
+                  <Input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    value={formData.full_name}
+                    onChange={handleInputChange}
+                    placeholder="Enter full name"
+                    required
+                    className="focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    type="password"
+                    id="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    placeholder="Enter password"
+                    required
+                    className="focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="role">Role</Label>
+                  <select
+                    id="role"
+                    name="role"
+                    value={formData.role}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-colors"
+                  >
+                    <option value="karigar">Karigar</option>
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  type="submit"
+                  className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                >
+                  Create User
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setShowAddForm(false);
+                    setFormData({ username: '', password: '', full_name: '', role: 'staff' });
+                  }}
+                  className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        {/* Users List */}
+        {isLoading ? (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Loading users...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {users.map((userData) => (
+              <Card key={userData.id} className="p-4 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-gray-900">{userData.full_name}</h3>
+                    <p className="text-sm text-gray-600">@{userData.username}</p>
+                  </div>
+                  <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
+                    {userData.role.toUpperCase()}
+                  </div>
+                </div>
+                
+                <div className="text-xs text-gray-500 mb-4">
+                  Created: {new Date(userData.created_at).toLocaleDateString()}
+                </div>
+
+                <div className="flex gap-2">
+                  {userData.id !== user?.id && (
+                    <>
+                      <Button
+                        onClick={() => handleDeleteUser(userData.id, userData.full_name)}
+                        className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                  {userData.id === user?.id && (
+                    <div className="flex-1 bg-amber-100 text-amber-800 py-1 px-3 rounded text-sm font-medium text-center">
+                      Current User
+                    </div>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {users.length === 0 && !isLoading && (
+          <div className="text-center py-8 bg-white rounded-lg border border-amber-200">
+            <p className="text-gray-600">No users found. Create your first user above.</p>
+          </div>
+        )}
+
+        {/* Role Information */}
+        <Card className="mt-8 p-6 border border-amber-200 shadow-sm">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Role Permissions</h3>
+          <div className="space-y-3">
+            <div className="flex items-center space-x-3">
+              <div className="w-4 h-4 bg-red-500 rounded-full"></div>
+              <div>
+                <span className="font-medium text-red-800">Admin:</span>
+                <span className="text-gray-600 ml-2">Full access to all modules and user management</span>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3">
+              <div className="w-4 h-4 bg-blue-500 rounded-full"></div>
+              <div>
+                <span className="font-medium text-blue-800">Staff:</span>
+                <span className="text-gray-600 ml-2">Access to Modules 1-4 (no Staff Management)</span>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3">
+              <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+              <div>
+                <span className="font-medium text-green-800">Karigar:</span>
+                <span className="text-gray-600 ml-2">Access to Module 1 only (Supplier & Jewellery Entry)</span>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default UserManagement;
