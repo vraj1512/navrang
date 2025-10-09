@@ -94,21 +94,10 @@ const SupplierMaster = () => {
       <Toaster position="top-right" />
       
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-800 to-orange-900 text-white py-6 shadow-lg">
-        <div className="container mx-auto px-4">
-          <button
-            onClick={() => navigate("/")}
-            className="back-button mb-4"
-            data-testid="back-to-dashboard-btn"
-          >
-            ← Back to Dashboard
-          </button>
-          <h1 className="text-4xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Supplier Master
-          </h1>
-          <p className="text-amber-100 mt-2">Manage your suppliers and karigars</p>
-        </div>
-      </div>
+      <Header 
+        title="Supplier Master" 
+        subtitle="Manage your suppliers and karigars" 
+      />
 
       <div className="container mx-auto px-4 py-8">
         {/* Add Supplier Button */}
