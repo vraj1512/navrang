@@ -381,7 +381,10 @@ async def get_users(_: dict = Depends(require_role([UserRole.ADMIN]))):
 # --- SUPPLIER ROUTES ---
 
 @api_router.post("/suppliers", response_model=Supplier)
-async def create_supplier(supplier: SupplierCreate):
+async def create_supplier(
+    supplier: SupplierCreate, 
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
     supplier_obj = Supplier(**supplier.dict())
     await db.suppliers.insert_one(supplier_obj.dict())
     return supplier_obj
