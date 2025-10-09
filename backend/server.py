@@ -145,6 +145,48 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 
+# ============ DATABASE INITIALIZATION ============
+
+async def init_default_users():
+    """Initialize default users if they don't exist"""
+    default_users = [
+        {
+            "username": "vrajanandpara",
+            "password": "9429159819",
+            "full_name": "Vrajan Andpara", 
+            "role": "admin"
+        },
+        {
+            "username": "aakashm",
+            "password": "9328888215",
+            "full_name": "Aakash M",
+            "role": "staff"
+        },
+        {
+            "username": "mahendrabhai",
+            "password": "9925511841", 
+            "full_name": "Mahendra Bhai",
+            "role": "karigar"
+        }
+    ]
+    
+    for user_data in default_users:
+        existing_user = await db.users.find_one({"username": user_data["username"]})
+        if not existing_user:
+            user_obj = User(
+                username=user_data["username"],
+                full_name=user_data["full_name"],
+                role=user_data["role"]
+            )
+            
+            # Store with password hash
+            user_dict = user_obj.dict()
+            user_dict["password_hash"] = get_password_hash(user_data["password"])
+            
+            await db.users.insert_one(user_dict)
+            logging.info(f"Created default user: {user_data['username']} ({user_data['role']})")
+
+
 # ============ MODELS ============
 
 # User roles
