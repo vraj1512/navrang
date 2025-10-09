@@ -20,8 +20,8 @@ export const AuthProvider = ({ children }) => {
 
   // Check for existing token on mount
   useEffect(() => {
-    const savedToken = localStorage.getItem('nj_token');
-    const savedUser = localStorage.getItem('nj_user');
+    const savedToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+    const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
     
     if (savedToken && savedUser) {
       try {
