@@ -46,6 +46,12 @@ security = HTTPBearer()
 
 # ============ AUTHENTICATION UTILITIES ============
 
+# User roles (defined early for use in authentication functions)
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    STAFF = "staff" 
+    KARIGAR = "karigar"
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a plaintext password against its hash"""
     return pwd_context.verify(plain_password, hashed_password)
