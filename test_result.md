@@ -264,10 +264,12 @@
 
 ## test_plan:
   current_focus:
-    - "Mobile Responsiveness Improvements - Critical Issues Found"
+    - "Frontend Deployment Configuration - Critical Blocking Issue"
+    - "Mobile Responsiveness Improvements - Pending Deployment Fix"
   stuck_tasks: 
     - "User delete functionality - Database consistency issue"
     - "Mobile text overflow and touch target sizing"
+    - "Frontend deployment at https://nj.zexus.co - Returns 'Not Found'"
   test_all: false
   test_priority: "high_first"
 
