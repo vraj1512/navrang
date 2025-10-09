@@ -458,8 +458,9 @@ class NavratnaAPITester:
             self.log_result("Create Staff User", False, f"Exception: {str(e)}")
         
         # Test 4: Create Karigar User
+        unique_suffix2 = str(uuid.uuid4())[:8]
         karigar_user_data = {
-            "username": "testkarigar",
+            "username": f"testkarigar_{unique_suffix2}",
             "password": "karigarpass123",
             "full_name": "Test Karigar Member",
             "role": "karigar"
