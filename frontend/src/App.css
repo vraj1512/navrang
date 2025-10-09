@@ -225,21 +225,302 @@ select.input-field {
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
+/* Mobile-First Responsive Design */
+
+/* Base mobile styles (320px and up) */
+html {
+  font-size: 14px; /* Smaller base font for mobile */
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden; /* Prevent horizontal scroll */
+}
+
+.App {
+  min-height: 100vh;
+  background: #FFF8F0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+/* Mobile Typography - Prevent text overflow */
+h1, h2, h3, h4, h5, h6 {
+  word-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+  max-width: 100%;
+  line-height: 1.3;
+}
+
+p, span, div {
+  word-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* Mobile Container */
+.container {
+  width: 100%;
+  max-width: 100vw;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+/* Mobile Buttons - Touch-friendly */
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  padding: 0.875rem 1.5rem;
+  font-size: 1rem;
+  min-height: 48px; /* iOS touch target */
+  width: 100%;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mobile Input Fields - Touch-friendly */
+.input-field,
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.875rem;
+  font-size: 1rem;
+  min-height: 48px;
+  border: 2px solid #FDE68A;
+  border-radius: 0.5rem;
+  font-family: 'Inter', sans-serif;
+  transition: all 0.2s ease;
+  background: white;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  max-width: 100%;
+}
+
+/* Mobile Labels */
+.label-text,
+label {
+  display: block;
+  font-weight: 600;
+  color: #78350F;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+/* Mobile Cards */
+.jewellery-card {
+  background: white;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  box-shadow: 0 2px 4px rgba(212, 175, 55, 0.1);
+  border: 1px solid #FDE68A;
+  transition: all 0.2s ease;
+  margin-bottom: 1rem;
+  width: 100%;
+}
+
+/* Mobile Grid Adjustments */
+.grid {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+}
+
+.grid-cols-1 {
+  grid-template-columns: 1fr;
+}
+
+/* Small Mobile (320px - 480px) */
+@media (max-width: 480px) {
+  html {
+    font-size: 13px;
+  }
+  
+  .container {
+    padding: 0 0.75rem;
+  }
+  
+  h1 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  
+  h2 {
+    font-size: 1.3rem;
+    line-height: 1.2;
+  }
+  
+  h3 {
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+  
   .btn-primary,
   .btn-secondary,
   .btn-danger {
-    padding: 1rem 2rem;
-    font-size: 1.25rem;
-  }
-
-  .input-field {
     padding: 1rem;
-    font-size: 1.25rem;
+    font-size: 1rem;
   }
+  
+  .input-field {
+    font-size: 1rem;
+    padding: 0.875rem;
+  }
+}
 
-  .label-text {
-    font-size: 1.25rem;
+/* Large Mobile (481px - 768px) */
+@media (min-width: 481px) and (max-width: 768px) {
+  html {
+    font-size: 15px;
   }
+  
+  .grid-cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  h1 {
+    font-size: 1.8rem;
+  }
+  
+  h2 {
+    font-size: 1.5rem;
+  }
+}
+
+/* Tablet (769px - 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+  html {
+    font-size: 16px;
+  }
+  
+  .container {
+    padding: 0 2rem;
+  }
+  
+  .grid-cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .grid-cols-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    width: auto;
+    min-width: 120px;
+  }
+}
+
+/* Desktop (1025px and up) */
+@media (min-width: 1025px) {
+  html {
+    font-size: 16px;
+  }
+  
+  .container {
+    max-width: 1200px;
+    padding: 0 2rem;
+  }
+  
+  .grid-cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .grid-cols-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    width: auto;
+    min-width: 120px;
+  }
+}
+
+/* Foldable Devices (Samsung Z Fold, etc.) */
+@media (min-width: 1024px) and (max-width: 1366px) and (orientation: landscape) {
+  .grid-cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .grid-cols-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  
+  .container {
+    max-width: 90%;
+  }
+}
+
+/* iPhone 16 Pro Max and similar large phones */
+@media (min-width: 428px) and (max-width: 932px) {
+  .container {
+    padding: 0 1.5rem;
+  }
+  
+  h1 {
+    font-size: 2rem;
+  }
+}
+
+/* Prevent zoom on input focus (iOS) */
+@media screen and (-webkit-min-device-pixel-ratio:0) {
+  select,
+  textarea,
+  input[type="text"],
+  input[type="password"],
+  input[type="datetime"],
+  input[type="datetime-local"],
+  input[type="date"],
+  input[type="month"],
+  input[type="time"],
+  input[type="week"],
+  input[type="number"],
+  input[type="email"],
+  input[type="url"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="color"] {
+    font-size: 16px !important;
+  }
+}
+
+/* Fix for overlapping content */
+.fixed,
+.sticky {
+  z-index: 50;
+}
+
+/* Prevent horizontal scroll */
+* {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Safe area for devices with notches */
+.safe-area {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
