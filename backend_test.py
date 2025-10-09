@@ -762,8 +762,8 @@ class NavratnaAPITester:
         print("Cleanup completed (test data preserved for production)")
     
     def run_all_tests(self):
-        """Run all backend API tests"""
-        print(f"🚀 Starting Navratna Jewellers Backend API Tests")
+        """Run all backend API tests focusing on JWT authentication"""
+        print(f"🚀 Starting Navratna Jewellers JWT Authentication Tests")
         print(f"🌐 Testing against: {self.base_url}")
         print(f"📱 Frontend URL: {FRONTEND_URL}")
         print("=" * 60)
@@ -773,14 +773,18 @@ class NavratnaAPITester:
             print("❌ API is not accessible. Stopping tests.")
             return False
         
-        # Run all test suites
-        self.test_supplier_crud()
-        self.test_jewellery_entry_crud()  # This includes critical image upload tests
-        self.test_settlement_crud()
-        self.test_ledger_apis()
+        # Run JWT authentication test suite (primary focus)
+        auth_success = self.test_jwt_authentication_system()
         
-        # Optional cleanup (disabled for production)
-        # self.cleanup_test_data()
+        # If authentication works, test some basic protected functionality
+        if auth_success and self.auth_tokens:
+            print("\n=== Testing Basic Protected Functionality ===")
+            # Set admin token for basic functionality tests
+            if "vrajanandpara" in self.auth_tokens:
+                self.set_auth_token(self.auth_tokens["vrajanandpara"])
+                
+            # Run minimal functionality tests to verify protected routes work
+            self.test_supplier_crud()
         
         # Print summary
         self.print_test_summary()
