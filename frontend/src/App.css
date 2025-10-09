@@ -275,34 +275,16 @@ p, span, div {
   transition: all 0.3s ease;
 }
 
-/* Mobile Input Fields - Touch-friendly */
-.input-field,
-input,
-select,
-textarea {
+/* Normal Input Fields */
+.input-field {
   width: 100%;
-  padding: 0.875rem;
-  font-size: 16px !important; /* Prevent zoom on iOS */
-  min-height: 48px !important;
+  padding: 0.875rem 1rem;
   border: 2px solid #FDE68A;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
+  font-size: 1.125rem;
   font-family: 'Inter', sans-serif;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
   background: white;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-/* Checkbox and radio inputs */
-input[type="checkbox"],
-input[type="radio"] {
-  min-width: 20px !important;
-  min-height: 20px !important;
-  width: 20px;
-  height: 20px;
 }
 
 /* Mobile Labels */
