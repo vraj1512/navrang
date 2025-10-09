@@ -620,6 +620,9 @@ class NavratnaAPITester:
         # Test role-based access
         self.test_role_based_access()
         
+        # Test user management CRUD (NEW - Primary focus)
+        self.test_user_management_crud()
+        
         return True
     
     def test_api_health(self):
