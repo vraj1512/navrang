@@ -723,6 +723,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database and default users"""
+    await init_default_users()
+    logging.info("FastAPI server started with authentication system")
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
