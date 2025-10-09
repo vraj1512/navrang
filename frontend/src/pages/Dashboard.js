@@ -202,11 +202,11 @@ const Dashboard = () => {
                   </div>
                 </div>
                 <div className="p-3 sm:p-4">
-                  <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">{module.description}</p>
+                  <p className="text-gray-600 text-xs sm:text-sm leading-relaxed truncate">{module.description}</p>
                   {module.status === 'Active' && (
                     <div className="mt-2 sm:mt-3 flex items-center text-amber-600 text-xs sm:text-sm font-medium">
-                      <span>Open Module</span>
-                      <svg className="w-3 h-3 sm:w-4 sm:h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <span className="truncate">Open Module</span>
+                      <svg className="w-3 h-3 sm:w-4 sm:h-4 ml-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/>
                       </svg>
                     </div>
