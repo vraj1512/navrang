@@ -1739,12 +1739,17 @@ class NavratnaAPITester:
         """Test Payment Reminders API (NEW FEATURE)"""
         print("\n=== Testing Payment Reminders API (NEW FEATURE) ===")
         
-        if "vrajanandpara" not in self.auth_tokens:
+        # Use local auth tokens for new features
+        admin_token = self.local_auth_tokens.get("vrajanandpara")
+        staff_token = self.local_auth_tokens.get("aakashm")
+        
+        if not admin_token:
             self.log_result("Payment Reminders Setup", False, "Admin token not available")
             return False
         
-        admin_token = self.auth_tokens["vrajanandpara"]
-        staff_token = self.auth_tokens.get("aakashm")
+        # Use local base URL for new features
+        original_base_url = self.base_url
+        self.base_url = self.local_base_url
         
         # Get existing customer (should exist from previous test)
         self.set_auth_token(admin_token)
