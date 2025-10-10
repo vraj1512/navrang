@@ -194,7 +194,7 @@ const NotificationSystem = () => {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-medium text-amber-600">
-                          {formatAmount(approval.data)}
+                          {formatAmount(approval.data, approval.type)}
                         </p>
                       </div>
                     </div>
