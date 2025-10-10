@@ -218,6 +218,10 @@ class UserLogin(BaseModel):
     password: str
     remember_me: bool = False
 
+class UserPermissionsUpdate(BaseModel):
+    allowed_modules: List[str]
+    requires_approval: bool
+
 class Token(BaseModel):
     access_token: str
     token_type: str
