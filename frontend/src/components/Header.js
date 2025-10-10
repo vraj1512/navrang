@@ -43,7 +43,8 @@ const Header = ({ title, subtitle }) => {
               <p className="text-xs text-gray-500 uppercase tracking-wide">{user?.role}</p>
             </div>
             
-            <div className="flex space-x-1 sm:space-x-2">
+            <div className="flex items-center space-x-1 sm:space-x-2">
+              <NotificationSystem />
               <button
                 onClick={() => navigate('/')}
                 className="bg-amber-100 hover:bg-amber-200 text-amber-700 px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
