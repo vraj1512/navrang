@@ -854,8 +854,24 @@ async def upload_file(file: UploadFile = File(...)):
 # --- JEWELLERY ENTRY ROUTES ---
 
 @api_router.post("/jewellery-entries", response_model=JewelleryEntry)
-async def create_jewellery_entry(entry: JewelleryEntryCreate):
+async def create_jewellery_entry(
+    entry: JewelleryEntryCreate,
+    current_user: dict = Depends(get_current_user)
+):
     entry_obj = JewelleryEntry(**entry.dict())
+    
+    # If staff user, submit for approval instead of direct creation
+    if current_user["role"] == "staff":
+        approval = PendingApproval(
+            type="jewellery_entry",
+            data=entry_obj.dict(),
+            submitted_by=current_user["username"],
+            submitted_by_name=current_user["full_name"]
+        )
+        await db.pending_approvals.insert_one(approval.dict())
+        return {"message": "Jewellery entry submitted for admin approval", "approval_id": approval.id}
+    
+    # Admin can create directly
     await db.jewellery_entries.insert_one(entry_obj.dict())
     return entry_obj
 
