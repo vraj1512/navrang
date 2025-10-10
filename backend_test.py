@@ -23,12 +23,14 @@ LOCAL_BASE_URL = "http://localhost:8001/api"
 class NavratnaAPITester:
     def __init__(self):
         self.base_url = BASE_URL
+        self.local_base_url = LOCAL_BASE_URL
         self.session = requests.Session()
         self.test_results = []
         self.created_suppliers = []
         self.created_entries = []
         self.created_settlements = []
         self.auth_tokens = {}  # Store tokens for different users
+        self.local_auth_tokens = {}  # Store tokens for local testing
         self.current_user = None
         
     def log_result(self, test_name, success, message, details=None):
