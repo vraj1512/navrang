@@ -90,6 +90,42 @@ const UserManagement = () => {
     }
   };
 
+  const fetchUserPermissions = async (userId) => {
+    try {
+      const response = await axios.get(`${API}/users/${userId}/permissions`);
+      setUserPermissions(response.data);
+    } catch (error) {
+      console.error('Error fetching user permissions:', error);
+      toast.error('Failed to load user permissions');
+    }
+  };
+
+  const handleEditPermissions = async (user) => {
+    setEditingPermissions(user);
+    await fetchUserPermissions(user.id);
+  };
+
+  const updateUserPermissions = async () => {
+    try {
+      await axios.put(`${API}/users/${editingPermissions.id}/permissions`, userPermissions);
+      toast.success('User permissions updated successfully');
+      setEditingPermissions(null);
+      fetchUsers();
+    } catch (error) {
+      console.error('Error updating user permissions:', error);
+      toast.error('Failed to update user permissions');
+    }
+  };
+
+  const toggleModuleForUser = (moduleId) => {
+    setUserPermissions(prev => ({
+      ...prev,
+      allowed_modules: prev.allowed_modules.includes(moduleId)
+        ? prev.allowed_modules.filter(id => id !== moduleId)
+        : [...prev.allowed_modules, moduleId]
+    }));
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
