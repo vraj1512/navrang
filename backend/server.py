@@ -282,6 +282,50 @@ class SalesEntryCreate(BaseModel):
     amount: float
     description: str
 
+# Installment and Payment Reminder Models
+class InstallmentPlan(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    total_amount: float
+    installment_amount: float
+    frequency: str  # "monthly", "weekly", "yearly"
+    due_day: int  # Day of month (1-31) or week (1-7)
+    start_date: str
+    end_date: Optional[str] = None
+    is_active: bool = True
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class InstallmentPlanCreate(BaseModel):
+    customer_id: str
+    total_amount: float
+    installment_amount: float
+    frequency: str
+    due_day: int
+    start_date: str
+    end_date: Optional[str] = None
+
+class PaymentReminder(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    installment_plan_id: Optional[str] = None
+    due_date: str
+    amount: float
+    reminder_type: str  # "installment", "overdue", "custom"
+    status: str = "pending"  # "pending", "sent", "paid", "skipped"
+    whatsapp_sent: bool = False
+    push_sent: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class PaymentReminderCreate(BaseModel):
+    customer_id: str
+    installment_plan_id: Optional[str] = None
+    due_date: str
+    amount: float
+    reminder_type: str
+
 class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
