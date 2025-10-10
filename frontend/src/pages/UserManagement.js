@@ -327,22 +327,37 @@ const UserManagement = () => {
                   Created: {new Date(userData.created_at).toLocaleDateString()}
                 </div>
 
-                <div className="flex gap-2">
-                  {userData.id !== user?.id && (
-                    <>
+                <div className="space-y-2">
+                  {/* Permission status */}
+                  <div className="text-xs text-gray-600">
+                    Modules: {userData.allowed_modules?.length || 0} assigned | 
+                    Approval: {userData.requires_approval !== false ? 
+                      <span className="text-orange-600">Required</span> : 
+                      <span className="text-green-600">Trusted</span>
+                    }
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => handleEditPermissions(userData)}
+                      className="flex-1 bg-blue-100 hover:bg-blue-200 text-blue-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                    >
+                      Edit Permissions
+                    </Button>
+                    {userData.id !== user?.id && (
                       <Button
                         onClick={() => handleDeleteUser(userData.id, userData.full_name)}
                         className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 py-1 px-3 rounded text-sm font-medium transition-colors"
                       >
                         Delete
                       </Button>
-                    </>
-                  )}
-                  {userData.id === user?.id && (
-                    <div className="flex-1 bg-amber-100 text-amber-800 py-1 px-3 rounded text-sm font-medium text-center">
-                      Current User
-                    </div>
-                  )}
+                    )}
+                    {userData.id === user?.id && (
+                      <div className="flex-1 bg-amber-100 text-amber-800 py-1 px-3 rounded text-sm font-medium text-center">
+                        Current User
+                      </div>
+                    )}
+                  </div>
                 </div>
               </Card>
             ))}
