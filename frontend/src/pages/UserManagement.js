@@ -285,7 +285,14 @@ const UserManagement = () => {
                   type="button"
                   onClick={() => {
                     setShowAddForm(false);
-                    setFormData({ username: '', password: '', full_name: '', role: 'staff' });
+                    setFormData({ 
+                      username: '', 
+                      password: '', 
+                      full_name: '', 
+                      role: 'staff',
+                      allowed_modules: [],
+                      requires_approval: true
+                    });
                   }}
                   className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-medium transition-colors"
                 >
