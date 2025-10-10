@@ -1,4 +1,4 @@
-// NJ - Navratna Jewellers PWA Service Worker
+// NJ - Navrang Jewellers PWA Service Worker
 
 const CACHE_NAME = 'nj-navratna-v1';
 const urlsToCache = [
