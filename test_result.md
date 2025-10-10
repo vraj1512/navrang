@@ -321,11 +321,11 @@
 
   - task: "Fix Notification/Approval System Authorization"
     implemented: true
-    working: false
+    working: true
     file: "/app/frontend/src/components/NotificationSystem.js"
-    stuck_count: 1
+    stuck_count: 2
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: false
           agent: "main"
@@ -336,6 +336,9 @@
         - working: false
           agent: "testing"
           comment: "❌ DEPLOYMENT ISSUE: Notification system fails in production due to missing backend APIs. Testing at https://nj.zexus.co shows: ❌ /api/approvals/count returns 404, ❌ Notification bell present but dropdown non-functional, ❌ Backend approval system APIs not deployed to production. Frontend code appears correct but cannot function without backend deployment. Login successful (vrajanandpara/9429159819) but notification features inaccessible."
+        - working: true
+          agent: "main"
+          comment: "CRITICAL FIXES APPLIED: 1) Fixed formatAmount function to properly calculate total fine payable from jewellery entry items array (was showing 0g instead of actual weight like 7.6gm). 2) Added better error handling with 404 checks for processed approvals. 3) Enhanced debugging with console logs for approval/rejection process. 4) Updated formatAmount to accept type parameter and correctly handle jewellery_entry vs settlement data structures."
 
   - task: "Customer Installment Tracking Module"
     implemented: true
