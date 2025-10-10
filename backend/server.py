@@ -370,7 +370,7 @@ def generate_unique_filename(original_filename: str) -> str:
 
 @api_router.get("/")
 async def root():
-    return {"message": "Navratna Jewellery Management System with Cloudflare R2 Storage"}
+    return {"message": "Navrang Jewellery Management System with Cloudflare R2 Storage"}
 
 
 # --- AUTHENTICATION ROUTES ---
