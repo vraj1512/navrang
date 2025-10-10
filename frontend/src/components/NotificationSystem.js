@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { API } from '../App';
 
 const NotificationSystem = () => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, token } = useAuth();
   const [notificationCount, setNotificationCount] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
