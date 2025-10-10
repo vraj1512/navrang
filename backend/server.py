@@ -857,7 +857,7 @@ async def upload_file(file: UploadFile = File(...)):
 
 # --- JEWELLERY ENTRY ROUTES ---
 
-@api_router.post("/jewellery-entries", response_model=JewelleryEntry)
+@api_router.post("/jewellery-entries", response_model=Union[JewelleryEntry, ApprovalResponse])
 async def create_jewellery_entry(
     entry: JewelleryEntryCreate,
     current_user: dict = Depends(get_current_user)
