@@ -201,6 +201,8 @@ class User(BaseModel):
     username: str
     full_name: str
     role: UserRole
+    allowed_modules: List[str] = Field(default_factory=list)  # Individual module permissions
+    requires_approval: bool = True  # Whether this user's entries need approval
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class UserCreate(BaseModel):
