@@ -1363,12 +1363,22 @@ class NavratnaAPITester:
         """Test the new customer sales system"""
         print("\n=== Testing Customer Sales System (NEW FEATURE) ===")
         
-        if "vrajanandpara" not in self.auth_tokens:
+        # Get local auth tokens for new features
+        if not hasattr(self, 'local_auth_tokens') or not self.local_auth_tokens:
+            if not self.get_local_auth_tokens():
+                self.log_result("Customer Sales Setup", False, "Failed to get local auth tokens")
+                return False
+        
+        admin_token = self.local_auth_tokens.get("vrajanandpara")
+        staff_token = self.local_auth_tokens.get("aakashm")
+        
+        if not admin_token:
             self.log_result("Customer Sales Setup", False, "Admin token not available")
             return False
         
-        admin_token = self.auth_tokens["vrajanandpara"]
-        staff_token = self.auth_tokens.get("aakashm")
+        # Use local base URL for new features
+        original_base_url = self.base_url
+        self.base_url = self.local_base_url
         
         created_customers = []
         
