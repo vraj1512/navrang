@@ -12,6 +12,14 @@ const NotificationSystem = () => {
   const audioRef = useRef(null);
   const intervalRef = useRef(null);
 
+  // Helper function to create axios config with proper headers
+  const getAxiosConfig = () => ({
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  });
+
   // Notification sound (WhatsApp-style ting)
   const playNotificationSound = () => {
     if (audioRef.current) {
