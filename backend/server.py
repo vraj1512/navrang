@@ -806,6 +806,137 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
         "status": "owes" if balance > 0 else "paid" if balance == 0 else "advance"
     }
 
+# --- INSTALLMENT PLAN ROUTES ---
+
+@api_router.post("/installment-plans", response_model=InstallmentPlan)
+async def create_installment_plan(
+    plan: InstallmentPlanCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create installment plan for customer"""
+    # Get customer name
+    customer = await db.customers.find_one({"id": plan.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    plan_obj = InstallmentPlan(
+        customer_id=plan.customer_id,
+        customer_name=customer["name"],
+        total_amount=plan.total_amount,
+        installment_amount=plan.installment_amount,
+        frequency=plan.frequency,
+        due_day=plan.due_day,
+        start_date=plan.start_date,
+        end_date=plan.end_date,
+        created_by=current_user["username"]
+    )
+    
+    await db.installment_plans.insert_one(plan_obj.dict())
+    return plan_obj
+
+@api_router.get("/installment-plans/{customer_id}")
+async def get_customer_installment_plans(
+    customer_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get installment plans for customer"""
+    plans = await db.installment_plans.find({"customer_id": customer_id, "is_active": True}).to_list(length=None)
+    return [InstallmentPlan(**plan) for plan in plans]
+
+@api_router.put("/installment-plans/{plan_id}/deactivate")
+async def deactivate_installment_plan(
+    plan_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Deactivate installment plan"""
+    result = await db.installment_plans.update_one(
+        {"id": plan_id},
+        {"$set": {"is_active": False}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+    return {"message": "Installment plan deactivated"}
+
+# --- PAYMENT REMINDER ROUTES ---
+
+@api_router.post("/payment-reminders", response_model=PaymentReminder)
+async def create_payment_reminder(
+    reminder: PaymentReminderCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create payment reminder for customer"""
+    # Get customer name
+    customer = await db.customers.find_one({"id": reminder.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    reminder_obj = PaymentReminder(
+        customer_id=reminder.customer_id,
+        customer_name=customer["name"],
+        installment_plan_id=reminder.installment_plan_id,
+        due_date=reminder.due_date,
+        amount=reminder.amount,
+        reminder_type=reminder.reminder_type
+    )
+    
+    await db.payment_reminders.insert_one(reminder_obj.dict())
+    return reminder_obj
+
+@api_router.get("/payment-reminders")
+async def get_pending_reminders(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get all pending payment reminders"""
+    reminders = await db.payment_reminders.find({"status": "pending"}).sort("due_date", 1).to_list(length=None)
+    return [PaymentReminder(**reminder) for reminder in reminders]
+
+@api_router.get("/payment-reminders/due-today")
+async def get_due_today_reminders(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get payment reminders due today"""
+    today = datetime.now(timezone.utc).date().isoformat()
+    reminders = await db.payment_reminders.find({
+        "due_date": {"$lte": today},
+        "status": "pending"
+    }).sort("due_date", 1).to_list(length=None)
+    return [PaymentReminder(**reminder) for reminder in reminders]
+
+@api_router.put("/payment-reminders/{reminder_id}/mark-sent")
+async def mark_reminder_sent(
+    reminder_id: str,
+    notification_type: str,  # "whatsapp" or "push"
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Mark reminder as sent"""
+    update_data = {"status": "sent"}
+    if notification_type == "whatsapp":
+        update_data["whatsapp_sent"] = True
+    elif notification_type == "push":
+        update_data["push_sent"] = True
+    
+    result = await db.payment_reminders.update_one(
+        {"id": reminder_id},
+        {"$set": update_data}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    return {"message": "Reminder marked as sent"}
+
+@api_router.put("/payment-reminders/{reminder_id}/mark-paid")
+async def mark_reminder_paid(
+    reminder_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Mark reminder as paid"""
+    result = await db.payment_reminders.update_one(
+        {"id": reminder_id},
+        {"$set": {"status": "paid"}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    return {"message": "Reminder marked as paid"}
+
 
 # --- SUPPLIER ROUTES ---
 
