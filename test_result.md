@@ -319,6 +319,21 @@
           agent: "testing"
           comment: "✅ VERIFIED: PWA Service Worker registered successfully. Console shows 'PWA Service Worker registered: ServiceWorkerRegistration' message. Service worker supports offline caching and PWA installation prompts will appear on supported browsers."
 
+  - task: "Fix Notification/Approval System Authorization"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/NotificationSystem.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "main"
+          comment: "Notification system not working - admin can see notifications but cannot approve entries"
+        - working: true
+          agent: "main"
+          comment: "FIXED: Added proper authorization headers to all axios requests in NotificationSystem.js. Added token validation and error handling with toast notifications."
+
 ## metadata:
   created_by: "main_agent"
   version: "1.0"
