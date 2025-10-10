@@ -657,6 +657,108 @@ async def toggle_module(
     return {"module_id": module_id, "is_enabled": new_status}
 
 
+# --- CUSTOMER SALES ROUTES ---
+
+@api_router.post("/customers", response_model=Customer)
+async def create_customer(
+    customer: CustomerCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create a new customer (Admin/Staff only)"""
+    customer_obj = Customer(**customer.dict())
+    await db.customers.insert_one(customer_obj.dict())
+    return customer_obj
+
+@api_router.get("/customers", response_model=List[Customer])
+async def get_customers(_: dict = Depends(get_current_user)):
+    """Get all customers"""
+    customers = await db.customers.find().sort("name", 1).to_list(1000)
+    return [Customer(**c) for c in customers]
+
+@api_router.get("/customers/{customer_id}", response_model=Customer)
+async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
+    """Get customer by ID"""
+    customer = await db.customers.find_one({"id": customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return Customer(**customer)
+
+@api_router.put("/customers/{customer_id}", response_model=Customer)
+async def update_customer(
+    customer_id: str,
+    customer: CustomerCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update customer (Admin/Staff only)"""
+    result = await db.customers.find_one({"id": customer_id})
+    if not result:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    update_data = customer.dict()
+    await db.customers.update_one({"id": customer_id}, {"$set": update_data})
+    
+    updated_customer = await db.customers.find_one({"id": customer_id})
+    return Customer(**updated_customer)
+
+@api_router.delete("/customers/{customer_id}")
+async def delete_customer(
+    customer_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete customer (Admin only)"""
+    result = await db.customers.delete_one({"id": customer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"message": "Customer deleted successfully"}
+
+@api_router.post("/sales-entries", response_model=SalesEntry)
+async def create_sales_entry(
+    entry: SalesEntryCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create a new sales entry (Admin/Staff only)"""
+    # Get customer name
+    customer = await db.customers.find_one({"id": entry.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    entry_obj = SalesEntry(
+        customer_id=entry.customer_id,
+        customer_name=customer["name"],
+        transaction_type=entry.transaction_type,
+        amount=entry.amount,
+        description=entry.description,
+        created_by=current_user["username"]
+    )
+    
+    await db.sales_entries.insert_one(entry_obj.dict())
+    return entry_obj
+
+@api_router.get("/sales-entries/{customer_id}")
+async def get_customer_sales_entries(customer_id: str, _: dict = Depends(get_current_user)):
+    """Get all sales entries for a customer"""
+    entries = await db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).to_list(length=None)
+    return [SalesEntry(**entry) for entry in entries]
+
+@api_router.get("/customers/{customer_id}/balance")
+async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
+    """Get customer balance (CR/DR)"""
+    entries = await db.sales_entries.find({"customer_id": customer_id}).to_list(length=None)
+    
+    total_credit = sum(entry["amount"] for entry in entries if entry["transaction_type"] == "credit")
+    total_debit = sum(entry["amount"] for entry in entries if entry["transaction_type"] == "debit")
+    
+    balance = total_credit - total_debit  # Positive = customer owes, Negative = we owe customer
+    
+    return {
+        "customer_id": customer_id,
+        "total_credit": total_credit,  # Customer bought on credit
+        "total_debit": total_debit,    # Customer paid money
+        "balance": balance,            # Net amount
+        "status": "owes" if balance > 0 else "paid" if balance == 0 else "advance"
+    }
+
+
 # --- SUPPLIER ROUTES ---
 
 @api_router.post("/suppliers", response_model=Supplier)
