@@ -1914,6 +1914,8 @@ class NavratnaAPITester:
             except Exception as e:
                 self.log_result("Create Payment Reminder - Staff", False, f"Exception: {str(e)}")
         
+        # Restore original base URL
+        self.base_url = original_base_url
         return True
     
     def test_enhanced_customer_module(self):
