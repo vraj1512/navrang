@@ -241,6 +241,10 @@ class PendingApproval(BaseModel):
     reviewed_at: Optional[str] = None
     rejection_reason: Optional[str] = None
 
+class ApprovalResponse(BaseModel):
+    message: str
+    approval_id: str
+
 # Module settings model
 class ModuleSettings(BaseModel):
     module_id: str
