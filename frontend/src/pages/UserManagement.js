@@ -51,6 +51,27 @@ const UserManagement = () => {
     }
   };
 
+  const fetchModuleSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/modules/settings`);
+      setModuleSettings(response.data);
+    } catch (error) {
+      console.error('Error fetching module settings:', error);
+      toast.error('Failed to load module settings');
+    }
+  };
+
+  const toggleModule = async (moduleId) => {
+    try {
+      await axios.post(`${API}/modules/${moduleId}/toggle`);
+      toast.success('Module setting updated');
+      fetchModuleSettings();
+    } catch (error) {
+      console.error('Error toggling module:', error);
+      toast.error('Failed to update module setting');
+    }
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
