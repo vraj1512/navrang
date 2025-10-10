@@ -117,7 +117,7 @@ const Dashboard = () => {
                   </svg>
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-gray-900">Navratna Jewellers</h1>
+                  <h1 className="text-xl font-bold text-gray-900">Navrang Jewellers</h1>
                   <p className="text-sm text-gray-600">Business Management System</p>
                 </div>
               </div>
