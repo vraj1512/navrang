@@ -574,6 +574,44 @@ async def delete_user(
     
     return {"message": "User deleted successfully"}
 
+@api_router.put("/users/{user_id}/permissions")
+async def update_user_permissions(
+    user_id: str,
+    permissions: UserPermissionsUpdate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Update user's module permissions and approval settings (Admin only)"""
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {
+            "allowed_modules": permissions.allowed_modules,
+            "requires_approval": permissions.requires_approval
+        }}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {"message": "User permissions updated successfully"}
+
+@api_router.get("/users/{user_id}/permissions")
+async def get_user_permissions(
+    user_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get user's current permissions (Admin only)"""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {
+        "user_id": user_id,
+        "username": user["username"],
+        "full_name": user["full_name"],
+        "allowed_modules": user.get("allowed_modules", []),
+        "requires_approval": user.get("requires_approval", True)
+    }
+
 
 # --- APPROVAL SYSTEM ROUTES ---
 
