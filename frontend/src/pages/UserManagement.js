@@ -36,6 +36,7 @@ const UserManagement = () => {
 
   useEffect(() => {
     fetchUsers();
+    fetchModuleSettings();
   }, []);
 
   const fetchUsers = async () => {
