@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-## user_problem_statement: "Push recent fixes to GitHub and verify deployment: PWA icons, image URL fix, yarn.lock removal, and ensure everything works correctly in production."
+## user_problem_statement: "Test all the newly implemented features in the Navrang Jewellers backend system. The backend has been enhanced with approval system, module management, customer sales, and notifications."
 
 ## backend:
   - task: "Image URL storage fix"
