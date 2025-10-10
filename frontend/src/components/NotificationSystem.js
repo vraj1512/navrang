@@ -52,13 +52,16 @@ const NotificationSystem = () => {
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
-    if (!isAdmin()) return;
+    if (!isAdmin() || !token) return;
     
     try {
-      const response = await axios.get(`${API}/approvals`);
+      const response = await axios.get(`${API}/approvals`, getAxiosConfig());
       setPendingApprovals(response.data);
     } catch (error) {
       console.error('Error fetching pending approvals:', error);
+      if (error.response?.status === 401) {
+        toast.error('Authentication failed. Please login again.');
+      }
     }
   };
 
