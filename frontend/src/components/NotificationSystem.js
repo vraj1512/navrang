@@ -125,10 +125,17 @@ const NotificationSystem = () => {
     return type === 'jewellery_entry' ? 'Jewellery Entry' : 'Settlement';
   };
 
-  const formatAmount = (data) => {
-    if (data.type === 'settlement') {
+  const formatAmount = (data, type) => {
+    if (type === 'settlement') {
       return `₹${data.amount || 0}`;
     }
+    
+    // For jewellery entries, calculate total fine payable from all items
+    if (type === 'jewellery_entry' && data.items && Array.isArray(data.items)) {
+      const totalFine = data.items.reduce((total, item) => total + (item.fine_payable || 0), 0);
+      return `${totalFine.toFixed(2)}g fine`;
+    }
+    
     return `${data.fine_payable || 0}g fine`;
   };
 
