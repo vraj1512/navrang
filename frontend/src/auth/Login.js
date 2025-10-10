@@ -55,7 +55,7 @@ const Login = () => {
               <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
             </svg>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Navratna Jewellers</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Navrang Jewellers</h1>
           <p className="text-gray-600">Business Management System</p>
         </div>
 
