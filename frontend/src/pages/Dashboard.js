@@ -124,6 +124,7 @@ const Dashboard = () => {
             </div>
             
             <div className="flex items-center space-x-3">
+              <NotificationSystem />
               <div className="text-right hidden sm:block">
                 <p className="text-sm font-medium text-gray-900">{user?.full_name}</p>
                 <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(user?.role)}`}>
