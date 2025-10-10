@@ -1281,11 +1281,17 @@ class NavratnaAPITester:
         """Test module management system (Admin only)"""
         print("\n=== Testing Module Management (NEW FEATURE) ===")
         
-        if "vrajanandpara" not in self.auth_tokens:
+        # Use local auth tokens for new features
+        admin_token = self.local_auth_tokens.get("vrajanandpara")
+        
+        if not admin_token:
             self.log_result("Module Management Setup", False, "Admin token not available")
             return False
         
-        admin_token = self.auth_tokens["vrajanandpara"]
+        # Use local base URL for new features
+        original_base_url = self.base_url
+        self.base_url = self.local_base_url
+        
         self.set_auth_token(admin_token)
         
         # Test 1: Get module settings
