@@ -232,6 +232,16 @@ function App() {
               } 
             />
             
+            {/* Customer Sales - Admin & Staff */}
+            <Route 
+              path="/customers" 
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <CustomerSales />
+                </ProtectedRoute>
+              } 
+            />
+            
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
