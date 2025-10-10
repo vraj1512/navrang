@@ -1590,12 +1590,21 @@ class NavratnaAPITester:
         """Test Installment Plans API (NEW FEATURE)"""
         print("\n=== Testing Installment Plans API (NEW FEATURE) ===")
         
-        if "vrajanandpara" not in self.auth_tokens:
+        # Get local auth tokens for new features
+        if not self.get_local_auth_tokens():
+            self.log_result("Installment Plans Setup", False, "Failed to get local auth tokens")
+            return False
+        
+        admin_token = self.local_auth_tokens.get("vrajanandpara")
+        staff_token = self.local_auth_tokens.get("aakashm")
+        
+        if not admin_token:
             self.log_result("Installment Plans Setup", False, "Admin token not available")
             return False
         
-        admin_token = self.auth_tokens["vrajanandpara"]
-        staff_token = self.auth_tokens.get("aakashm")
+        # Use local base URL for new features
+        original_base_url = self.base_url
+        self.base_url = self.local_base_url
         
         # Ensure we have a customer for testing
         self.set_auth_token(admin_token)
