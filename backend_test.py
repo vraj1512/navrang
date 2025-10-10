@@ -2078,6 +2078,8 @@ class NavratnaAPITester:
         except Exception as e:
             self.log_result("Create Installment Plan for Customer", False, f"Exception: {str(e)}")
         
+        # Restore original base URL
+        self.base_url = original_base_url
         return True
 
     def run_all_tests(self):
