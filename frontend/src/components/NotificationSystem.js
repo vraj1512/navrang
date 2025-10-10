@@ -91,16 +91,21 @@ const NotificationSystem = () => {
   // Approve/Reject functions
   const handleApprove = async (approvalId) => {
     try {
+      console.log('Approving entry with ID:', approvalId);
       const response = await axios.post(`${API}/approvals/${approvalId}/approve`, {}, getAxiosConfig());
+      console.log('Approval response:', response.data);
       toast.success('Entry approved successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();
     } catch (error) {
       console.error('Error approving entry:', error);
+      console.error('Error details:', error.response?.data);
       if (error.response?.status === 401) {
         toast.error('Authentication failed. Please login again.');
+      } else if (error.response?.status === 404) {
+        toast.error('Approval entry not found. It may have been processed already.');
       } else {
-        toast.error('Failed to approve entry. Please try again.');
+        toast.error(`Failed to approve entry: ${error.response?.data?.detail || error.message}`);
       }
     }
   };
