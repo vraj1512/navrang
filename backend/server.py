@@ -223,6 +223,61 @@ class TokenData(BaseModel):
     username: Optional[str] = None
     role: Optional[str] = None
 
+# Approval system models
+class ApprovalStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+class PendingApproval(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    type: str  # "jewellery_entry" or "settlement"
+    data: dict  # The actual entry data
+    submitted_by: str  # Username who submitted
+    submitted_by_name: str  # Full name
+    submitted_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    status: ApprovalStatus = ApprovalStatus.PENDING
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    rejection_reason: Optional[str] = None
+
+# Module settings model
+class ModuleSettings(BaseModel):
+    module_id: str
+    module_name: str
+    is_enabled: bool = True
+    updated_by: str
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+# Customer models for new sales module
+class Customer(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    contact: Optional[str] = None
+    address: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class CustomerCreate(BaseModel):
+    name: str
+    contact: Optional[str] = None
+    address: Optional[str] = None
+
+class SalesEntry(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    transaction_type: str  # "credit" (customer owes) or "debit" (customer paid)
+    amount: float
+    description: str
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class SalesEntryCreate(BaseModel):
+    customer_id: str
+    transaction_type: str
+    amount: float
+    description: str
+
 class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
