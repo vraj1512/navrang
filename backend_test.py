@@ -14,8 +14,8 @@ import uuid
 from datetime import datetime
 
 # Production URLs from frontend/.env
-BASE_URL = "https://jewel-mgmt.preview.emergentagent.com/api"
-FRONTEND_URL = "https://jewel-mgmt.preview.emergentagent.com"
+BASE_URL = "https://api.nj.zexus.co/api"
+FRONTEND_URL = "https://nj.zexus.co"
 
 class NavratnaAPITester:
     def __init__(self):
