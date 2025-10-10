@@ -2046,6 +2046,15 @@ class NavratnaAPITester:
         # 3. Test Customer Sales System
         self.test_customer_sales_system()
         
+        # 4. Test NEW Installment Plans API
+        self.test_installment_plans_api()
+        
+        # 5. Test NEW Payment Reminders API
+        self.test_payment_reminders_api()
+        
+        # 6. Test Enhanced Customer Module
+        self.test_enhanced_customer_module()
+        
         # 4. Test existing functionality still works
         print("\n=== Testing Existing Functionality ===")
         if "vrajanandpara" in self.auth_tokens:
