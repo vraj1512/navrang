@@ -509,7 +509,9 @@ async def create_user(
     user_obj = User(
         username=user_data.username,
         full_name=user_data.full_name,
-        role=user_data.role
+        role=user_data.role,
+        allowed_modules=user_data.allowed_modules,
+        requires_approval=user_data.requires_approval
     )
     
     # Store in database with password hash
