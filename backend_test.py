@@ -1008,9 +1008,541 @@ class NavratnaAPITester:
         
         print("Cleanup completed (test data preserved for production)")
     
+    def test_approval_system(self):
+        """Test the new approval system for staff submissions"""
+        print("\n=== Testing Approval System (NEW FEATURE) ===")
+        
+        # Ensure we have both admin and staff tokens
+        if "vrajanandpara" not in self.auth_tokens or "aakashm" not in self.auth_tokens:
+            self.log_result("Approval System Setup", False, "Missing required tokens (admin/staff)")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        staff_token = self.auth_tokens["aakashm"]
+        
+        # Test 1: Staff submits jewellery entry for approval
+        self.set_auth_token(staff_token)
+        
+        # First create a supplier for the test
+        self.set_auth_token(admin_token)
+        supplier_data = {
+            "name": "Approval Test Supplier",
+            "contact": "+91-9999999999"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/suppliers", json=supplier_data)
+            if response.status_code == 200:
+                supplier = response.json()
+                supplier_id = supplier['id']
+                self.created_suppliers.append(supplier_id)
+            else:
+                self.log_result("Approval System - Supplier Setup", False, "Failed to create test supplier")
+                return False
+        except Exception as e:
+            self.log_result("Approval System - Supplier Setup", False, f"Exception: {str(e)}")
+            return False
+        
+        # Switch back to staff token for submission
+        self.set_auth_token(staff_token)
+        
+        # Upload test image first
+        voucher_image_url = self.test_image_upload()
+        if not voucher_image_url:
+            voucher_image_url = "https://images.nj.zexus.co/test_voucher.jpg"  # Fallback
+        
+        # Staff submits jewellery entry (should go to approval)
+        entry_data = {
+            "items": [
+                {
+                    "supplier_id": supplier_id,
+                    "supplier_name": "Approval Test Supplier",
+                    "purity": 22.0,
+                    "gross_weight": 5.0,
+                    "net_weight": 4.5,
+                    "wastage_percent": 10.0,
+                    "fine_payable": 4.1,
+                    "extra_charges": 200.0,
+                    "jewellery_image": voucher_image_url
+                }
+            ],
+            "voucher_image": voucher_image_url,
+            "notes": "Staff submission for approval test",
+            "status": "pending"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/jewellery-entries", json=entry_data)
+            if response.status_code == 200:
+                result = response.json()
+                if "approval_id" in result:
+                    approval_id = result["approval_id"]
+                    self.log_result("Staff Jewellery Submission", True, 
+                                  f"Staff submission went to approval system: {approval_id}")
+                else:
+                    self.log_result("Staff Jewellery Submission", False, 
+                                  "Staff submission should go to approval but created directly")
+            else:
+                self.log_result("Staff Jewellery Submission", False, 
+                              f"Staff submission failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Staff Jewellery Submission", False, f"Exception: {str(e)}")
+        
+        # Test 2: Staff submits settlement for approval
+        settlement_data = {
+            "supplier_id": supplier_id,
+            "supplier_name": "Approval Test Supplier",
+            "settlement_type": "fine_metal",
+            "amount": 2.5,
+            "notes": "Staff settlement for approval test"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/settlements", json=settlement_data)
+            if response.status_code == 200:
+                result = response.json()
+                if "approval_id" in result:
+                    settlement_approval_id = result["approval_id"]
+                    self.log_result("Staff Settlement Submission", True, 
+                                  f"Staff settlement went to approval system: {settlement_approval_id}")
+                else:
+                    self.log_result("Staff Settlement Submission", False, 
+                                  "Staff settlement should go to approval but created directly")
+            else:
+                self.log_result("Staff Settlement Submission", False, 
+                              f"Staff settlement failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            self.log_result("Staff Settlement Submission", False, f"Exception: {str(e)}")
+        
+        # Test 3: Admin views pending approvals
+        self.set_auth_token(admin_token)
+        
+        try:
+            response = self.session.get(f"{self.base_url}/approvals")
+            if response.status_code == 200:
+                approvals = response.json()
+                self.log_result("Admin View Pending Approvals", True, 
+                              f"Admin retrieved {len(approvals)} pending approvals")
+                
+                # Store approval IDs for further testing
+                approval_ids = [approval["id"] for approval in approvals if approval.get("status") == "pending"]
+                
+            else:
+                self.log_result("Admin View Pending Approvals", False, 
+                              f"Failed to get approvals: {response.status_code}")
+                approval_ids = []
+        except Exception as e:
+            self.log_result("Admin View Pending Approvals", False, f"Exception: {str(e)}")
+            approval_ids = []
+        
+        # Test 4: Admin approves an entry
+        if approval_ids:
+            try:
+                approval_id = approval_ids[0]
+                response = self.session.post(f"{self.base_url}/approvals/{approval_id}/approve")
+                if response.status_code == 200:
+                    self.log_result("Admin Approve Entry", True, 
+                                  f"Admin successfully approved entry: {approval_id}")
+                else:
+                    self.log_result("Admin Approve Entry", False, 
+                                  f"Failed to approve: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result("Admin Approve Entry", False, f"Exception: {str(e)}")
+        
+        # Test 5: Admin rejects an entry (if we have more)
+        if len(approval_ids) > 1:
+            try:
+                approval_id = approval_ids[1]
+                rejection_data = {"reason": "Test rejection for approval system"}
+                response = self.session.post(f"{self.base_url}/approvals/{approval_id}/reject", json=rejection_data)
+                if response.status_code == 200:
+                    self.log_result("Admin Reject Entry", True, 
+                                  f"Admin successfully rejected entry: {approval_id}")
+                else:
+                    self.log_result("Admin Reject Entry", False, 
+                                  f"Failed to reject: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result("Admin Reject Entry", False, f"Exception: {str(e)}")
+        
+        # Test 6: Get approval count for notifications
+        try:
+            response = self.session.get(f"{self.base_url}/approvals/count")
+            if response.status_code == 200:
+                count_data = response.json()
+                count = count_data.get("count", 0)
+                self.log_result("Approval Count Notifications", True, 
+                              f"Approval count endpoint working: {count} pending")
+            else:
+                self.log_result("Approval Count Notifications", False, 
+                              f"Failed to get count: {response.status_code}")
+        except Exception as e:
+            self.log_result("Approval Count Notifications", False, f"Exception: {str(e)}")
+        
+        # Test 7: Admin direct creation (should bypass approval)
+        self.set_auth_token(admin_token)
+        
+        admin_entry_data = {
+            "items": [
+                {
+                    "supplier_id": supplier_id,
+                    "supplier_name": "Approval Test Supplier",
+                    "purity": 18.0,
+                    "gross_weight": 3.0,
+                    "net_weight": 2.8,
+                    "wastage_percent": 6.7,
+                    "fine_payable": 2.1,
+                    "extra_charges": 100.0,
+                    "jewellery_image": voucher_image_url
+                }
+            ],
+            "voucher_image": voucher_image_url,
+            "notes": "Admin direct creation test",
+            "status": "pending"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/jewellery-entries", json=admin_entry_data)
+            if response.status_code == 200:
+                result = response.json()
+                if "id" in result and "approval_id" not in result:
+                    entry_id = result["id"]
+                    self.created_entries.append(entry_id)
+                    self.log_result("Admin Direct Creation", True, 
+                                  f"Admin created entry directly: {entry_id}")
+                else:
+                    self.log_result("Admin Direct Creation", False, 
+                                  "Admin submission went to approval instead of direct creation")
+            else:
+                self.log_result("Admin Direct Creation", False, 
+                              f"Admin direct creation failed: {response.status_code}")
+        except Exception as e:
+            self.log_result("Admin Direct Creation", False, f"Exception: {str(e)}")
+        
+        return True
+    
+    def test_module_management(self):
+        """Test module management system (Admin only)"""
+        print("\n=== Testing Module Management (NEW FEATURE) ===")
+        
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("Module Management Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        self.set_auth_token(admin_token)
+        
+        # Test 1: Get module settings
+        try:
+            response = self.session.get(f"{self.base_url}/modules/settings")
+            if response.status_code == 200:
+                modules = response.json()
+                self.log_result("Get Module Settings", True, 
+                              f"Retrieved {len(modules)} module settings")
+                
+                # Verify expected modules exist
+                module_ids = [module.get("module_id") for module in modules]
+                expected_modules = ["module1", "module2", "module3", "module4", "module5", "customers"]
+                
+                for expected_module in expected_modules:
+                    if expected_module in module_ids:
+                        self.log_result(f"Module Check - {expected_module}", True, 
+                                      f"Module {expected_module} exists in settings")
+                    else:
+                        self.log_result(f"Module Check - {expected_module}", False, 
+                                      f"Module {expected_module} missing from settings")
+                
+            else:
+                self.log_result("Get Module Settings", False, 
+                              f"Failed to get modules: {response.status_code}")
+                return False
+        except Exception as e:
+            self.log_result("Get Module Settings", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 2: Toggle module on/off (test with module1)
+        try:
+            response = self.session.post(f"{self.base_url}/modules/module1/toggle")
+            if response.status_code == 200:
+                result = response.json()
+                new_status = result.get("is_enabled")
+                self.log_result("Toggle Module - module1", True, 
+                              f"Module1 toggled to: {new_status}")
+                
+                # Toggle back to original state
+                response2 = self.session.post(f"{self.base_url}/modules/module1/toggle")
+                if response2.status_code == 200:
+                    result2 = response2.json()
+                    final_status = result2.get("is_enabled")
+                    self.log_result("Toggle Module - module1 (back)", True, 
+                                  f"Module1 toggled back to: {final_status}")
+                
+            else:
+                self.log_result("Toggle Module - module1", False, 
+                              f"Failed to toggle module: {response.status_code}")
+        except Exception as e:
+            self.log_result("Toggle Module - module1", False, f"Exception: {str(e)}")
+        
+        # Test 3: Test with new customer module
+        try:
+            response = self.session.post(f"{self.base_url}/modules/customers/toggle")
+            if response.status_code == 200:
+                result = response.json()
+                new_status = result.get("is_enabled")
+                self.log_result("Toggle Module - customers", True, 
+                              f"Customers module toggled to: {new_status}")
+            else:
+                self.log_result("Toggle Module - customers", False, 
+                              f"Failed to toggle customers module: {response.status_code}")
+        except Exception as e:
+            self.log_result("Toggle Module - customers", False, f"Exception: {str(e)}")
+        
+        # Test 4: Non-admin access (should be denied)
+        if "aakashm" in self.auth_tokens:
+            self.set_auth_token(self.auth_tokens["aakashm"])
+            
+            try:
+                response = self.session.post(f"{self.base_url}/modules/module1/toggle")
+                if response.status_code == 403:
+                    self.log_result("Module Toggle - Staff (Denied)", True, 
+                                  "Staff correctly denied module toggle access")
+                else:
+                    self.log_result("Module Toggle - Staff (Denied)", False, 
+                                  f"Expected 403 for staff, got {response.status_code}")
+            except Exception as e:
+                self.log_result("Module Toggle - Staff (Denied)", False, f"Exception: {str(e)}")
+        
+        return True
+    
+    def test_customer_sales_system(self):
+        """Test the new customer sales system"""
+        print("\n=== Testing Customer Sales System (NEW FEATURE) ===")
+        
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("Customer Sales Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        staff_token = self.auth_tokens.get("aakashm")
+        
+        created_customers = []
+        
+        # Test 1: Create customers (Admin)
+        self.set_auth_token(admin_token)
+        
+        customers_data = [
+            {
+                "name": "Ramesh Patel",
+                "contact": "+91-9876543210",
+                "address": "123 Gold Street, Ahmedabad"
+            },
+            {
+                "name": "Priya Shah", 
+                "contact": "+91-9876543211",
+                "address": "456 Silver Lane, Surat"
+            },
+            {
+                "name": "Kiran Modi",
+                "contact": "+91-9876543212"
+                # No address - testing optional field
+            }
+        ]
+        
+        for customer_data in customers_data:
+            try:
+                response = self.session.post(f"{self.base_url}/customers", json=customer_data)
+                if response.status_code == 200:
+                    customer = response.json()
+                    created_customers.append(customer["id"])
+                    self.log_result(f"Create Customer - {customer_data['name']}", True, 
+                                  f"Created customer: {customer['id']}")
+                else:
+                    self.log_result(f"Create Customer - {customer_data['name']}", False, 
+                                  f"Failed: {response.status_code} - {response.text}")
+            except Exception as e:
+                self.log_result(f"Create Customer - {customer_data['name']}", False, f"Exception: {str(e)}")
+        
+        # Test 2: Get all customers
+        try:
+            response = self.session.get(f"{self.base_url}/customers")
+            if response.status_code == 200:
+                customers = response.json()
+                self.log_result("Get All Customers", True, 
+                              f"Retrieved {len(customers)} customers")
+            else:
+                self.log_result("Get All Customers", False, 
+                              f"Failed: {response.status_code}")
+        except Exception as e:
+            self.log_result("Get All Customers", False, f"Exception: {str(e)}")
+        
+        # Test 3: Create sales entries (CR/DR transactions)
+        if created_customers:
+            customer_id = created_customers[0]
+            
+            sales_entries = [
+                {
+                    "customer_id": customer_id,
+                    "transaction_type": "credit",
+                    "amount": 50000.0,
+                    "description": "Gold necklace purchase"
+                },
+                {
+                    "customer_id": customer_id,
+                    "transaction_type": "debit", 
+                    "amount": 20000.0,
+                    "description": "Partial payment received"
+                },
+                {
+                    "customer_id": customer_id,
+                    "transaction_type": "credit",
+                    "amount": 15000.0,
+                    "description": "Gold earrings purchase"
+                }
+            ]
+            
+            for entry_data in sales_entries:
+                try:
+                    response = self.session.post(f"{self.base_url}/sales-entries", json=entry_data)
+                    if response.status_code == 200:
+                        entry = response.json()
+                        self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", True, 
+                                      f"Created {entry_data['transaction_type']} entry: ₹{entry_data['amount']}")
+                    else:
+                        self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", False, 
+                                      f"Failed: {response.status_code} - {response.text}")
+                except Exception as e:
+                    self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", False, f"Exception: {str(e)}")
+        
+        # Test 4: Get customer balance
+        if created_customers:
+            customer_id = created_customers[0]
+            
+            try:
+                response = self.session.get(f"{self.base_url}/customers/{customer_id}/balance")
+                if response.status_code == 200:
+                    balance_data = response.json()
+                    balance = balance_data.get("balance", 0)
+                    balance_type = balance_data.get("balance_type", "unknown")
+                    
+                    # Expected: 50000 + 15000 - 20000 = 45000 (customer owes)
+                    expected_balance = 45000.0
+                    if abs(balance - expected_balance) < 0.01:  # Allow for floating point precision
+                        self.log_result("Customer Balance Calculation", True, 
+                                      f"Correct balance: ₹{balance} ({balance_type})")
+                    else:
+                        self.log_result("Customer Balance Calculation", False, 
+                                      f"Incorrect balance: ₹{balance}, expected: ₹{expected_balance}")
+                else:
+                    self.log_result("Customer Balance Calculation", False, 
+                                  f"Failed: {response.status_code}")
+            except Exception as e:
+                self.log_result("Customer Balance Calculation", False, f"Exception: {str(e)}")
+        
+        # Test 5: Staff access to customer operations
+        if staff_token:
+            self.set_auth_token(staff_token)
+            
+            # Staff should be able to create customers
+            staff_customer_data = {
+                "name": "Staff Created Customer",
+                "contact": "+91-9999999999"
+            }
+            
+            try:
+                response = self.session.post(f"{self.base_url}/customers", json=staff_customer_data)
+                if response.status_code == 200:
+                    customer = response.json()
+                    created_customers.append(customer["id"])
+                    self.log_result("Staff Create Customer", True, 
+                                  f"Staff created customer: {customer['id']}")
+                else:
+                    self.log_result("Staff Create Customer", False, 
+                                  f"Staff failed to create customer: {response.status_code}")
+            except Exception as e:
+                self.log_result("Staff Create Customer", False, f"Exception: {str(e)}")
+            
+            # Staff should be able to create sales entries
+            if created_customers:
+                staff_entry_data = {
+                    "customer_id": created_customers[-1],  # Use the staff-created customer
+                    "transaction_type": "credit",
+                    "amount": 25000.0,
+                    "description": "Staff recorded sale"
+                }
+                
+                try:
+                    response = self.session.post(f"{self.base_url}/sales-entries", json=staff_entry_data)
+                    if response.status_code == 200:
+                        self.log_result("Staff Create Sales Entry", True, 
+                                      "Staff created sales entry successfully")
+                    else:
+                        self.log_result("Staff Create Sales Entry", False, 
+                                      f"Staff failed to create sales entry: {response.status_code}")
+                except Exception as e:
+                    self.log_result("Staff Create Sales Entry", False, f"Exception: {str(e)}")
+        
+        # Test 6: Karigar access (should be limited)
+        if "mahendrabhai" in self.auth_tokens:
+            self.set_auth_token(self.auth_tokens["mahendrabhai"])
+            
+            # Karigar should NOT be able to create customers
+            karigar_customer_data = {
+                "name": "Karigar Attempt Customer",
+                "contact": "+91-8888888888"
+            }
+            
+            try:
+                response = self.session.post(f"{self.base_url}/customers", json=karigar_customer_data)
+                if response.status_code == 403:
+                    self.log_result("Karigar Create Customer (Denied)", True, 
+                                  "Karigar correctly denied customer creation")
+                else:
+                    self.log_result("Karigar Create Customer (Denied)", False, 
+                                  f"Expected 403 for karigar, got {response.status_code}")
+            except Exception as e:
+                self.log_result("Karigar Create Customer (Denied)", False, f"Exception: {str(e)}")
+            
+            # But Karigar should be able to read customers
+            try:
+                response = self.session.get(f"{self.base_url}/customers")
+                if response.status_code == 200:
+                    customers = response.json()
+                    self.log_result("Karigar Read Customers", True, 
+                                  f"Karigar can read {len(customers)} customers")
+                else:
+                    self.log_result("Karigar Read Customers", False, 
+                                  f"Karigar failed to read customers: {response.status_code}")
+            except Exception as e:
+                self.log_result("Karigar Read Customers", False, f"Exception: {str(e)}")
+        
+        return True
+    
+    def test_branding_update(self):
+        """Test that branding has been updated to Navrang Jewellers"""
+        print("\n=== Testing Branding Update ===")
+        
+        try:
+            response = self.session.get(f"{self.base_url}/")
+            if response.status_code == 200:
+                data = response.json()
+                message = data.get("message", "")
+                
+                if "Navrang" in message:
+                    self.log_result("Branding Update", True, 
+                                  f"Branding updated correctly: {message}")
+                else:
+                    self.log_result("Branding Update", False, 
+                                  f"Branding not updated. Message: {message}")
+            else:
+                self.log_result("Branding Update", False, 
+                              f"Failed to get root message: {response.status_code}")
+        except Exception as e:
+            self.log_result("Branding Update", False, f"Exception: {str(e)}")
+        
+        return True
+
     def run_all_tests(self):
-        """Run all backend API tests focusing on JWT authentication"""
-        print(f"🚀 Starting Navratna Jewellers JWT Authentication Tests")
+        """Run all backend API tests focusing on NEW FEATURES"""
+        print(f"🚀 Starting Navrang Jewellers Enhanced Backend Tests")
         print(f"🌐 Testing against: {self.base_url}")
         print(f"📱 Frontend URL: {FRONTEND_URL}")
         print("=" * 60)
@@ -1020,18 +1552,38 @@ class NavratnaAPITester:
             print("❌ API is not accessible. Stopping tests.")
             return False
         
-        # Run JWT authentication test suite (primary focus)
+        # Test branding update
+        self.test_branding_update()
+        
+        # Run JWT authentication test suite (required for other tests)
         auth_success = self.test_jwt_authentication_system()
         
-        # If authentication works, test some basic protected functionality
-        if auth_success and self.auth_tokens:
-            print("\n=== Testing Basic Protected Functionality ===")
-            # Set admin token for basic functionality tests
-            if "vrajanandpara" in self.auth_tokens:
-                self.set_auth_token(self.auth_tokens["vrajanandpara"])
-                
-            # Run minimal functionality tests to verify protected routes work
+        if not auth_success or not self.auth_tokens:
+            print("❌ Authentication failed. Cannot test protected features.")
+            return False
+        
+        # Test NEW FEATURES (main focus)
+        print("\n" + "=" * 60)
+        print("🆕 TESTING NEW FEATURES")
+        print("=" * 60)
+        
+        # 1. Test Approval System
+        self.test_approval_system()
+        
+        # 2. Test Module Management
+        self.test_module_management()
+        
+        # 3. Test Customer Sales System
+        self.test_customer_sales_system()
+        
+        # 4. Test existing functionality still works
+        print("\n=== Testing Existing Functionality ===")
+        if "vrajanandpara" in self.auth_tokens:
+            self.set_auth_token(self.auth_tokens["vrajanandpara"])
             self.test_supplier_crud()
+            self.test_jewellery_entry_crud()
+            self.test_settlement_crud()
+            self.test_ledger_apis()
         
         # Print summary
         self.print_test_summary()
