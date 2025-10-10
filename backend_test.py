@@ -132,6 +132,47 @@ class NavratnaAPITester:
         
         return len(self.auth_tokens) > 0
     
+    def get_local_auth_tokens(self):
+        """Get auth tokens for local testing"""
+        print("\n=== Getting Local Auth Tokens for New Features ===")
+        
+        # Default users from the backend code
+        default_users = [
+            {
+                "username": "vrajanandpara",
+                "password": "9429159819",
+                "expected_role": "admin"
+            },
+            {
+                "username": "aakashm", 
+                "password": "9328888215",
+                "expected_role": "staff"
+            }
+        ]
+        
+        for user_data in default_users:
+            try:
+                login_payload = {
+                    "username": user_data["username"],
+                    "password": user_data["password"],
+                    "remember_me": False
+                }
+                
+                response = self.session.post(f"{self.local_base_url}/auth/login", json=login_payload)
+                
+                if response.status_code == 200:
+                    token_data = response.json()
+                    self.local_auth_tokens[user_data["username"]] = token_data["access_token"]
+                    self.log_result(f"Local Login - {user_data['username']}", True, 
+                                  f"Got local auth token for new features testing")
+                else:
+                    self.log_result(f"Local Login - {user_data['username']}", False, 
+                                  f"Failed to get local token: {response.status_code}")
+            except Exception as e:
+                self.log_result(f"Local Login - {user_data['username']}", False, f"Exception: {str(e)}")
+        
+        return len(self.local_auth_tokens) > 0
+    
     def test_invalid_credentials(self):
         """Test login with invalid credentials"""
         print("\n=== Testing Invalid Credentials ===")
