@@ -417,7 +417,7 @@
 
 ## agent_communication:
     - agent: "main"
-      message: "App is live at https://nj.zexus.co with professional design. Need to test image upload functionality to verify full URL storage, PWA installation capability, and overall functionality after recent fixes. All recent changes appear to be implemented in codebase."
+      message: "CURRENT PROGRESS: Fixed notification system authorization headers, updated branding to Navrang Jewellers, redesigned Customer module for installment tracking. Added new backend APIs for installment plans and payment reminders. Ready for comprehensive testing before deployment to GitHub."
     - agent: "testing"
       message: "✅ BACKEND TESTING COMPLETE: All 22 backend API tests passed (100% success rate). CRITICAL VERIFICATION: Image uploads return full R2 URLs (https://images.nj.zexus.co/filename.jpg) and are properly stored in database. All CRUD operations for suppliers, jewellery entries, settlements, and ledger calculations are working perfectly. Backend is production-ready. Only frontend testing remains."
     - agent: "main"
