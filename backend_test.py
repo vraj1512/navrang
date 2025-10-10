@@ -1058,13 +1058,22 @@ class NavratnaAPITester:
         """Test the new approval system for staff submissions"""
         print("\n=== Testing Approval System (NEW FEATURE) ===")
         
-        # Ensure we have both admin and staff tokens
-        if "vrajanandpara" not in self.auth_tokens or "aakashm" not in self.auth_tokens:
+        # Get local auth tokens for new features
+        if not hasattr(self, 'local_auth_tokens') or not self.local_auth_tokens:
+            if not self.get_local_auth_tokens():
+                self.log_result("Approval System Setup", False, "Failed to get local auth tokens")
+                return False
+        
+        admin_token = self.local_auth_tokens.get("vrajanandpara")
+        staff_token = self.local_auth_tokens.get("aakashm")
+        
+        if not admin_token or not staff_token:
             self.log_result("Approval System Setup", False, "Missing required tokens (admin/staff)")
             return False
         
-        admin_token = self.auth_tokens["vrajanandpara"]
-        staff_token = self.auth_tokens["aakashm"]
+        # Use local base URL for new features
+        original_base_url = self.base_url
+        self.base_url = self.local_base_url
         
         # Test 1: Staff submits jewellery entry for approval
         self.set_auth_token(staff_token)
