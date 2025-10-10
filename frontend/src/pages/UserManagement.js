@@ -17,14 +17,32 @@ const UserManagement = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [editingPermissions, setEditingPermissions] = useState(null);
   const [moduleSettings, setModuleSettings] = useState([]);
   const [showModuleSettings, setShowModuleSettings] = useState(false);
   const [formData, setFormData] = useState({
     username: '',
     password: '',
     full_name: '',
-    role: 'staff'
+    role: 'staff',
+    allowed_modules: [],
+    requires_approval: true
   });
+  const [userPermissions, setUserPermissions] = useState({
+    allowed_modules: [],
+    requires_approval: true
+  });
+
+  // Available modules for assignment
+  const availableModules = [
+    { id: 'module1', name: 'Supplier Management', description: 'Manage suppliers & karigars' },
+    { id: 'module2', name: 'Jewellery Entry', description: 'Add jewellery entries' },
+    { id: 'module3', name: 'Settlement Form', description: 'Create settlements' },
+    { id: 'module4', name: 'Ledger View', description: 'View balances & entries' },
+    { id: 'module5', name: 'Purge Module', description: 'Archive settled accounts' },
+    { id: 'module6', name: 'Customer Sales', description: 'Customer CR/DR management' },
+    { id: 'module7', name: 'Customer Installments', description: 'Installment plans & reminders' }
+  ];
 
   // Redirect if not admin
   useEffect(() => {
