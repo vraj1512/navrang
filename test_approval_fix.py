@@ -8,7 +8,7 @@ import json
 from PIL import Image
 import io
 
-BASE_URL = "https://gold-manager.preview.emergentagent.com/api"
+BASE_URL = "https://jewel-mgmt.preview.emergentagent.com/api"
 
 def create_test_image():
     """Create a test image for upload testing"""
