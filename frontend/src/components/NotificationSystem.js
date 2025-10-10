@@ -112,16 +112,21 @@ const NotificationSystem = () => {
 
   const handleReject = async (approvalId, reason) => {
     try {
+      console.log('Rejecting entry with ID:', approvalId, 'Reason:', reason);
       const response = await axios.post(`${API}/approvals/${approvalId}/reject`, { reason }, getAxiosConfig());
+      console.log('Rejection response:', response.data);
       toast.success('Entry rejected successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();
     } catch (error) {
       console.error('Error rejecting entry:', error);
+      console.error('Error details:', error.response?.data);
       if (error.response?.status === 401) {
         toast.error('Authentication failed. Please login again.');
+      } else if (error.response?.status === 404) {
+        toast.error('Approval entry not found. It may have been processed already.');
       } else {
-        toast.error('Failed to reject entry. Please try again.');
+        toast.error(`Failed to reject entry: ${error.response?.data?.detail || error.message}`);
       }
     }
   };
