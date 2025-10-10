@@ -210,6 +210,8 @@ class UserCreate(BaseModel):
     password: str
     full_name: str
     role: UserRole
+    allowed_modules: List[str] = Field(default_factory=list)
+    requires_approval: bool = True
 
 class UserLogin(BaseModel):
     username: str
