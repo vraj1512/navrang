@@ -1255,17 +1255,8 @@ async def get_supplier_ledger(supplier_id: str):
     }
 
 
-# --- CUSTOMER SALES ROUTES ---
-
-@api_router.post("/customers", response_model=Customer)
-async def create_customer(
-    customer: CustomerCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
-):
-    """Create a new customer (Admin/Staff only)"""
-    customer_obj = Customer(**customer.dict())
-    await db.customers.insert_one(customer_obj.dict())
-    return customer_obj
+# Include the router in the main app
+app.include_router(api_router)
 
 @api_router.get("/customers", response_model=List[Customer])
 async def get_customers(_: dict = Depends(get_current_user)):
