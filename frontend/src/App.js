@@ -76,7 +76,7 @@ const Module1Dashboard = () => {
               <div className="text-4xl sm:text-6xl">💎</div>
               <div>
                 <h1 className="text-3xl sm:text-5xl font-bold mb-2 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Navratna Jewellers
+                  Navrang Jewellers
                 </h1>
                 <p className="text-amber-100 text-lg sm:text-xl font-light">Business Management System</p>
               </div>
