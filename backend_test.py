@@ -17,6 +17,9 @@ from datetime import datetime
 BASE_URL = "https://api.nj.zexus.co/api"
 FRONTEND_URL = "https://nj.zexus.co"
 
+# Local URL for new features (due to routing issue with external URL)
+LOCAL_BASE_URL = "http://localhost:8001/api"
+
 class NavratnaAPITester:
     def __init__(self):
         self.base_url = BASE_URL
