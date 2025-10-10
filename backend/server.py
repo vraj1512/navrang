@@ -498,31 +498,15 @@ async def delete_user(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete a user (Admin only)"""
-    logging.info(f"Attempting to delete user: {user_id}")
-    
     # Prevent self-deletion
     if user_id == current_user["id"]:
-        logging.warning(f"Self-deletion attempt blocked for user: {user_id}")
         raise HTTPException(
             status_code=400,
             detail="Cannot delete your own account"
         )
     
-    # Check if user exists first
-    existing_user = await db.users.find_one({"id": user_id})
-    if existing_user:
-        logging.info(f"User found in database: {existing_user['username']}")
-    else:
-        logging.warning(f"User not found in database: {user_id}")
-        # Let's also check all users to debug
-        all_users = await db.users.find().to_list(length=None)
-        logging.info(f"Total users in database: {len(all_users)}")
-        for user in all_users:
-            logging.info(f"DB User: {user.get('id')} - {user.get('username')}")
-    
     # Find and delete user
     result = await db.users.delete_one({"id": user_id})
-    logging.info(f"Delete result: deleted_count={result.deleted_count}")
     
     if result.deleted_count == 0:
         raise HTTPException(
@@ -531,6 +515,146 @@ async def delete_user(
         )
     
     return {"message": "User deleted successfully"}
+
+
+# --- APPROVAL SYSTEM ROUTES ---
+
+@api_router.post("/approvals")
+async def submit_for_approval(
+    approval_data: dict,
+    current_user: dict = Depends(require_role([UserRole.STAFF]))
+):
+    """Submit entry for admin approval (Staff only)"""
+    approval = PendingApproval(
+        type=approval_data["type"],
+        data=approval_data["data"],
+        submitted_by=current_user["username"],
+        submitted_by_name=current_user["full_name"]
+    )
+    
+    await db.pending_approvals.insert_one(approval.dict())
+    return {"message": "Submitted for approval", "approval_id": approval.id}
+
+@api_router.get("/approvals", response_model=List[PendingApproval])
+async def get_pending_approvals(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
+    """Get all pending approvals (Admin only)"""
+    approvals = await db.pending_approvals.find({"status": "pending"}).to_list(length=None)
+    return [PendingApproval(**approval) for approval in approvals]
+
+@api_router.post("/approvals/{approval_id}/approve")
+async def approve_entry(
+    approval_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Approve a pending entry (Admin only)"""
+    approval = await db.pending_approvals.find_one({"id": approval_id})
+    if not approval:
+        raise HTTPException(status_code=404, detail="Approval not found")
+    
+    # Process the approved entry
+    if approval["type"] == "jewellery_entry":
+        # Add to jewellery_entries collection
+        await db.jewellery_entries.insert_one(approval["data"])
+    elif approval["type"] == "settlement":
+        # Add to settlements collection
+        await db.settlements.insert_one(approval["data"])
+    
+    # Mark as approved
+    await db.pending_approvals.update_one(
+        {"id": approval_id},
+        {
+            "$set": {
+                "status": "approved",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    return {"message": "Entry approved and processed"}
+
+@api_router.post("/approvals/{approval_id}/reject")
+async def reject_entry(
+    approval_id: str,
+    rejection_data: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reject a pending entry (Admin only)"""
+    await db.pending_approvals.update_one(
+        {"id": approval_id},
+        {
+            "$set": {
+                "status": "rejected",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "rejection_reason": rejection_data.get("reason", "No reason provided")
+            }
+        }
+    )
+    
+    return {"message": "Entry rejected"}
+
+@api_router.get("/approvals/count")
+async def get_approval_count(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
+    """Get count of pending approvals for notifications"""
+    count = await db.pending_approvals.count_documents({"status": "pending"})
+    return {"count": count}
+
+
+# --- MODULE MANAGEMENT ROUTES ---
+
+@api_router.get("/modules/settings")
+async def get_module_settings(current_user: dict = Depends(get_current_user)):
+    """Get module enable/disable status"""
+    settings = await db.module_settings.find().to_list(length=None)
+    
+    # Default modules if not configured
+    default_modules = [
+        {"module_id": "module1", "module_name": "Supplier Management", "is_enabled": True},
+        {"module_id": "module2", "module_name": "Inventory Management", "is_enabled": True},
+        {"module_id": "module3", "module_name": "Sales & Customer", "is_enabled": True},
+        {"module_id": "module4", "module_name": "Reports & Analytics", "is_enabled": True},
+        {"module_id": "module5", "module_name": "Staff Management", "is_enabled": True},
+        {"module_id": "customers", "module_name": "Customer Sales", "is_enabled": True}
+    ]
+    
+    if not settings:
+        return default_modules
+    
+    return [ModuleSettings(**setting) for setting in settings]
+
+@api_router.post("/modules/{module_id}/toggle")
+async def toggle_module(
+    module_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Toggle module on/off (Admin only)"""
+    existing = await db.module_settings.find_one({"module_id": module_id})
+    
+    if existing:
+        new_status = not existing["is_enabled"]
+        await db.module_settings.update_one(
+            {"module_id": module_id},
+            {
+                "$set": {
+                    "is_enabled": new_status,
+                    "updated_by": current_user["username"],
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+            }
+        )
+    else:
+        # Create new setting
+        module_setting = ModuleSettings(
+            module_id=module_id,
+            module_name=f"Module {module_id}",
+            is_enabled=False,
+            updated_by=current_user["username"]
+        )
+        await db.module_settings.insert_one(module_setting.dict())
+        new_status = False
+    
+    return {"module_id": module_id, "is_enabled": new_status}
 
 
 # --- SUPPLIER ROUTES ---
