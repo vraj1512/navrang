@@ -396,15 +396,17 @@
 
 ## test_plan:
   current_focus:
-    - "Fix Notification/Approval System Authorization"
-    - "Deploy Navrang Jewellers Rebrand"
-    - "Redesign Customer Sales Module for Installment Tracking"
-    - "Implement Payment Reminder System"
-    - "WhatsApp & Push Notification Integration"
+    - "URGENT: Deploy latest backend code to production"
+    - "Fix Customer Installment Tracking Module deployment"
+    - "Fix Notification/Approval System Authorization deployment"
+    - "Complete Navrang Jewellers Rebranding deployment"
+    - "Resolve frontend deployment issues"
   stuck_tasks: 
-    - "Notification system not working (admin can see but can't approve)"
+    - "Customer Installment Tracking Module - deployment failure"
+    - "Fix Notification/Approval System Authorization - missing backend APIs"
+    - "Navrang Jewellers Rebranding - incomplete deployment"
   test_all: false
-  test_priority: "high_first"
+  test_priority: "deployment_critical"
 
   - task: "Image compression implementation"
     implemented: true
