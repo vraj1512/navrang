@@ -1731,6 +1731,8 @@ class NavratnaAPITester:
             except Exception as e:
                 self.log_result("Deactivate Installment Plan", False, f"Exception: {str(e)}")
         
+        # Restore original base URL
+        self.base_url = original_base_url
         return True
     
     def test_payment_reminders_api(self):
