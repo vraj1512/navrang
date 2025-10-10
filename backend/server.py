@@ -913,7 +913,7 @@ async def delete_jewellery_entry(entry_id: str):
 
 # --- SETTLEMENT ROUTES ---
 
-@api_router.post("/settlements", response_model=Settlement)
+@api_router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
 async def create_settlement(
     settlement: SettlementCreate,
     current_user: dict = Depends(get_current_user)
