@@ -68,6 +68,16 @@ const Dashboard = () => {
     },
     {
       id: 6,
+      title: 'Customer Sales',
+      description: 'Customer CR/DR management',
+      icon: '🛒',
+      path: '/customers',
+      bgGradient: 'from-indigo-500 to-indigo-600',
+      requiredRoles: ['admin', 'staff'],
+      status: 'Active'
+    },
+    {
+      id: 7,
       title: 'User Management',
       description: 'Manage users & roles',
       icon: '⚙️',
