@@ -929,7 +929,7 @@ async def create_settlement(
             submitted_by_name=current_user["full_name"]
         )
         await db.pending_approvals.insert_one(approval.dict())
-        return {"message": "Settlement submitted for admin approval", "approval_id": approval.id}
+        return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
     
     # Admin can create directly
     await db.settlements.insert_one(settlement_obj.dict())
