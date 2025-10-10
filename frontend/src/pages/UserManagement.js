@@ -17,6 +17,8 @@ const UserManagement = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [moduleSettings, setModuleSettings] = useState([]);
+  const [showModuleSettings, setShowModuleSettings] = useState(false);
   const [formData, setFormData] = useState({
     username: '',
     password: '',
