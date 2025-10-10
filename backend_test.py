@@ -1539,6 +1539,476 @@ class NavratnaAPITester:
             self.log_result("Branding Update", False, f"Exception: {str(e)}")
         
         return True
+    
+    def test_installment_plans_api(self):
+        """Test Installment Plans API (NEW FEATURE)"""
+        print("\n=== Testing Installment Plans API (NEW FEATURE) ===")
+        
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("Installment Plans Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        staff_token = self.auth_tokens.get("aakashm")
+        
+        # Ensure we have a customer for testing
+        self.set_auth_token(admin_token)
+        
+        # Create test customer (Mahipat Bhai as mentioned in requirements)
+        customer_data = {
+            "name": "Mahipat Bhai",
+            "contact": "+91-9876543210",
+            "address": "Jewellery Market, Ahmedabad"
+        }
+        
+        customer_id = None
+        try:
+            response = self.session.post(f"{self.base_url}/customers", json=customer_data)
+            if response.status_code == 200:
+                customer = response.json()
+                customer_id = customer["id"]
+                self.log_result("Create Test Customer - Mahipat Bhai", True, 
+                              f"Created customer for installment testing: {customer['name']}")
+            else:
+                self.log_result("Create Test Customer - Mahipat Bhai", False, 
+                              f"Failed to create customer: {response.status_code}")
+                return False
+        except Exception as e:
+            self.log_result("Create Test Customer - Mahipat Bhai", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 1: Create Installment Plan (₹3,00,000 total, ₹50,000 monthly as per requirements)
+        installment_data = {
+            "customer_id": customer_id,
+            "total_amount": 300000.0,  # ₹3,00,000
+            "installment_amount": 50000.0,  # ₹50,000 monthly
+            "frequency": "monthly",
+            "due_day": 15,  # 15th of each month
+            "start_date": "2024-01-15",
+            "end_date": "2024-07-15"  # 6 months plan
+        }
+        
+        installment_plan_id = None
+        try:
+            response = self.session.post(f"{self.base_url}/installment-plans", json=installment_data)
+            if response.status_code == 200:
+                plan = response.json()
+                installment_plan_id = plan["id"]
+                self.log_result("Create Installment Plan - Mahipat Bhai", True, 
+                              f"Created installment plan: ₹{plan['total_amount']} total, ₹{plan['installment_amount']} monthly")
+                
+                # Verify plan details
+                if (plan["total_amount"] == 300000.0 and 
+                    plan["installment_amount"] == 50000.0 and 
+                    plan["frequency"] == "monthly"):
+                    self.log_result("Installment Plan - Data Verification", True, 
+                                  "Plan created with correct amounts and frequency")
+                else:
+                    self.log_result("Installment Plan - Data Verification", False, 
+                                  f"Plan data mismatch: total={plan['total_amount']}, installment={plan['installment_amount']}")
+            else:
+                self.log_result("Create Installment Plan - Mahipat Bhai", False, 
+                              f"Failed to create plan: {response.status_code} - {response.text}")
+                return False
+        except Exception as e:
+            self.log_result("Create Installment Plan - Mahipat Bhai", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 2: Get Customer Installment Plans
+        try:
+            response = self.session.get(f"{self.base_url}/installment-plans/{customer_id}")
+            if response.status_code == 200:
+                plans = response.json()
+                self.log_result("Get Customer Installment Plans", True, 
+                              f"Retrieved {len(plans)} installment plans for customer")
+                
+                # Verify our plan is in the list
+                plan_found = any(plan["id"] == installment_plan_id for plan in plans)
+                if plan_found:
+                    self.log_result("Installment Plan - Retrieval Verification", True, 
+                                  "Created plan found in customer's installment plans")
+                else:
+                    self.log_result("Installment Plan - Retrieval Verification", False, 
+                                  "Created plan not found in customer's installment plans")
+            else:
+                self.log_result("Get Customer Installment Plans", False, 
+                              f"Failed to get plans: {response.status_code}")
+        except Exception as e:
+            self.log_result("Get Customer Installment Plans", False, f"Exception: {str(e)}")
+        
+        # Test 3: Staff can also create installment plans
+        if staff_token:
+            self.set_auth_token(staff_token)
+            
+            staff_plan_data = {
+                "customer_id": customer_id,
+                "total_amount": 150000.0,  # ₹1,50,000
+                "installment_amount": 25000.0,  # ₹25,000 monthly
+                "frequency": "monthly",
+                "due_day": 10,  # 10th of each month
+                "start_date": "2024-02-10"
+            }
+            
+            try:
+                response = self.session.post(f"{self.base_url}/installment-plans", json=staff_plan_data)
+                if response.status_code == 200:
+                    staff_plan = response.json()
+                    self.log_result("Create Installment Plan - Staff", True, 
+                                  f"Staff created installment plan: ₹{staff_plan['total_amount']} total")
+                else:
+                    self.log_result("Create Installment Plan - Staff", False, 
+                                  f"Staff failed to create plan: {response.status_code}")
+            except Exception as e:
+                self.log_result("Create Installment Plan - Staff", False, f"Exception: {str(e)}")
+        
+        # Test 4: Deactivate Installment Plan
+        self.set_auth_token(admin_token)
+        
+        if installment_plan_id:
+            try:
+                response = self.session.put(f"{self.base_url}/installment-plans/{installment_plan_id}/deactivate")
+                if response.status_code == 200:
+                    self.log_result("Deactivate Installment Plan", True, 
+                                  "Successfully deactivated installment plan")
+                else:
+                    self.log_result("Deactivate Installment Plan", False, 
+                                  f"Failed to deactivate plan: {response.status_code}")
+            except Exception as e:
+                self.log_result("Deactivate Installment Plan", False, f"Exception: {str(e)}")
+        
+        return True
+    
+    def test_payment_reminders_api(self):
+        """Test Payment Reminders API (NEW FEATURE)"""
+        print("\n=== Testing Payment Reminders API (NEW FEATURE) ===")
+        
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("Payment Reminders Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        staff_token = self.auth_tokens.get("aakashm")
+        
+        # Get existing customer (should exist from previous test)
+        self.set_auth_token(admin_token)
+        
+        customer_id = None
+        try:
+            response = self.session.get(f"{self.base_url}/customers")
+            if response.status_code == 200:
+                customers = response.json()
+                if customers:
+                    customer_id = customers[0]["id"]  # Use first customer
+                    self.log_result("Payment Reminders - Customer Setup", True, 
+                                  f"Using customer: {customers[0]['name']}")
+                else:
+                    self.log_result("Payment Reminders - Customer Setup", False, "No customers available")
+                    return False
+            else:
+                self.log_result("Payment Reminders - Customer Setup", False, "Failed to get customers")
+                return False
+        except Exception as e:
+            self.log_result("Payment Reminders - Customer Setup", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 1: Create Payment Reminder
+        from datetime import datetime, timedelta
+        due_date = (datetime.now() + timedelta(days=7)).date().isoformat()  # Due in 7 days
+        
+        reminder_data = {
+            "customer_id": customer_id,
+            "due_date": due_date,
+            "amount": 50000.0,  # ₹50,000
+            "reminder_type": "installment"
+        }
+        
+        reminder_id = None
+        try:
+            response = self.session.post(f"{self.base_url}/payment-reminders", json=reminder_data)
+            if response.status_code == 200:
+                reminder = response.json()
+                reminder_id = reminder["id"]
+                self.log_result("Create Payment Reminder", True, 
+                              f"Created payment reminder: ₹{reminder['amount']} due on {reminder['due_date']}")
+                
+                # Verify reminder details
+                if (reminder["amount"] == 50000.0 and 
+                    reminder["reminder_type"] == "installment" and
+                    reminder["status"] == "pending"):
+                    self.log_result("Payment Reminder - Data Verification", True, 
+                                  "Reminder created with correct amount and status")
+                else:
+                    self.log_result("Payment Reminder - Data Verification", False, 
+                                  f"Reminder data incorrect: amount={reminder['amount']}, status={reminder['status']}")
+            else:
+                self.log_result("Create Payment Reminder", False, 
+                              f"Failed to create reminder: {response.status_code} - {response.text}")
+                return False
+        except Exception as e:
+            self.log_result("Create Payment Reminder", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 2: Get All Pending Reminders
+        try:
+            response = self.session.get(f"{self.base_url}/payment-reminders")
+            if response.status_code == 200:
+                reminders = response.json()
+                self.log_result("Get Pending Payment Reminders", True, 
+                              f"Retrieved {len(reminders)} pending payment reminders")
+                
+                # Verify our reminder is in the list
+                reminder_found = any(reminder["id"] == reminder_id for reminder in reminders)
+                if reminder_found:
+                    self.log_result("Payment Reminder - Retrieval Verification", True, 
+                                  "Created reminder found in pending reminders list")
+                else:
+                    self.log_result("Payment Reminder - Retrieval Verification", False, 
+                                  "Created reminder not found in pending reminders list")
+            else:
+                self.log_result("Get Pending Payment Reminders", False, 
+                              f"Failed to get reminders: {response.status_code}")
+        except Exception as e:
+            self.log_result("Get Pending Payment Reminders", False, f"Exception: {str(e)}")
+        
+        # Test 3: Get Due Today Reminders
+        today_due_date = datetime.now().date().isoformat()
+        
+        # Create a reminder due today
+        today_reminder_data = {
+            "customer_id": customer_id,
+            "due_date": today_due_date,
+            "amount": 25000.0,
+            "reminder_type": "overdue"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/payment-reminders", json=today_reminder_data)
+            if response.status_code == 200:
+                today_reminder = response.json()
+                self.log_result("Create Today Due Reminder", True, 
+                              f"Created reminder due today: ₹{today_reminder['amount']}")
+        except Exception as e:
+            self.log_result("Create Today Due Reminder", False, f"Exception: {str(e)}")
+        
+        # Get due today reminders
+        try:
+            response = self.session.get(f"{self.base_url}/payment-reminders/due-today")
+            if response.status_code == 200:
+                due_today = response.json()
+                self.log_result("Get Due Today Reminders", True, 
+                              f"Retrieved {len(due_today)} reminders due today")
+            else:
+                self.log_result("Get Due Today Reminders", False, 
+                              f"Failed to get due today reminders: {response.status_code}")
+        except Exception as e:
+            self.log_result("Get Due Today Reminders", False, f"Exception: {str(e)}")
+        
+        # Test 4: Mark Reminder as Sent (WhatsApp)
+        if reminder_id:
+            try:
+                response = self.session.put(f"{self.base_url}/payment-reminders/{reminder_id}/mark-sent?notification_type=whatsapp")
+                if response.status_code == 200:
+                    self.log_result("Mark Reminder Sent - WhatsApp", True, 
+                                  "Successfully marked reminder as sent via WhatsApp")
+                else:
+                    self.log_result("Mark Reminder Sent - WhatsApp", False, 
+                                  f"Failed to mark as sent: {response.status_code}")
+            except Exception as e:
+                self.log_result("Mark Reminder Sent - WhatsApp", False, f"Exception: {str(e)}")
+        
+        # Test 5: Mark Reminder as Paid
+        if reminder_id:
+            try:
+                response = self.session.put(f"{self.base_url}/payment-reminders/{reminder_id}/mark-paid")
+                if response.status_code == 200:
+                    self.log_result("Mark Reminder Paid", True, 
+                                  "Successfully marked reminder as paid")
+                else:
+                    self.log_result("Mark Reminder Paid", False, 
+                                  f"Failed to mark as paid: {response.status_code}")
+            except Exception as e:
+                self.log_result("Mark Reminder Paid", False, f"Exception: {str(e)}")
+        
+        # Test 6: Staff can also create reminders
+        if staff_token:
+            self.set_auth_token(staff_token)
+            
+            staff_reminder_data = {
+                "customer_id": customer_id,
+                "due_date": (datetime.now() + timedelta(days=14)).date().isoformat(),
+                "amount": 30000.0,
+                "reminder_type": "custom"
+            }
+            
+            try:
+                response = self.session.post(f"{self.base_url}/payment-reminders", json=staff_reminder_data)
+                if response.status_code == 200:
+                    staff_reminder = response.json()
+                    self.log_result("Create Payment Reminder - Staff", True, 
+                                  f"Staff created payment reminder: ₹{staff_reminder['amount']}")
+                else:
+                    self.log_result("Create Payment Reminder - Staff", False, 
+                                  f"Staff failed to create reminder: {response.status_code}")
+            except Exception as e:
+                self.log_result("Create Payment Reminder - Staff", False, f"Exception: {str(e)}")
+        
+        return True
+    
+    def test_enhanced_customer_module(self):
+        """Test Enhanced Customer Module with Installment Tracking"""
+        print("\n=== Testing Enhanced Customer Module (NEW FEATURE) ===")
+        
+        if "vrajanandpara" not in self.auth_tokens:
+            self.log_result("Enhanced Customer Setup", False, "Admin token not available")
+            return False
+        
+        admin_token = self.auth_tokens["vrajanandpara"]
+        self.set_auth_token(admin_token)
+        
+        # Test 1: Create customer with installment tracking capability
+        customer_data = {
+            "name": "Installment Test Customer",
+            "contact": "+91-9999888777",
+            "address": "Test Address for Installments"
+        }
+        
+        customer_id = None
+        try:
+            response = self.session.post(f"{self.base_url}/customers", json=customer_data)
+            if response.status_code == 200:
+                customer = response.json()
+                customer_id = customer["id"]
+                self.log_result("Create Enhanced Customer", True, 
+                              f"Created customer for installment tracking: {customer['name']}")
+            else:
+                self.log_result("Create Enhanced Customer", False, 
+                              f"Failed to create customer: {response.status_code}")
+                return False
+        except Exception as e:
+            self.log_result("Create Enhanced Customer", False, f"Exception: {str(e)}")
+            return False
+        
+        # Test 2: Create multiple sales entries to test balance calculation
+        sales_entries = [
+            {
+                "customer_id": customer_id,
+                "transaction_type": "credit",  # Customer owes money
+                "amount": 100000.0,
+                "description": "Gold necklace purchase"
+            },
+            {
+                "customer_id": customer_id,
+                "transaction_type": "credit",  # Customer owes more money
+                "amount": 75000.0,
+                "description": "Diamond earrings purchase"
+            },
+            {
+                "customer_id": customer_id,
+                "transaction_type": "debit",   # Customer paid money
+                "amount": 50000.0,
+                "description": "Partial payment received"
+            }
+        ]
+        
+        for entry_data in sales_entries:
+            try:
+                response = self.session.post(f"{self.base_url}/sales-entries", json=entry_data)
+                if response.status_code == 200:
+                    entry = response.json()
+                    self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", True, 
+                                  f"Created {entry_data['transaction_type']} entry: ₹{entry_data['amount']}")
+                else:
+                    self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", False, 
+                                  f"Failed to create entry: {response.status_code}")
+            except Exception as e:
+                self.log_result(f"Create Sales Entry - {entry_data['transaction_type']}", False, f"Exception: {str(e)}")
+        
+        # Test 3: Get Customer Balance (should be ₹100,000 + ₹75,000 - ₹50,000 = ₹125,000)
+        try:
+            response = self.session.get(f"{self.base_url}/customers/{customer_id}/balance")
+            if response.status_code == 200:
+                balance_data = response.json()
+                balance = balance_data.get("balance", 0)
+                expected_balance = 125000.0  # 100000 + 75000 - 50000
+                
+                if abs(balance - expected_balance) < 0.01:  # Allow for floating point precision
+                    self.log_result("Customer Balance Calculation", True, 
+                                  f"Correct balance calculated: ₹{balance} (expected ₹{expected_balance})")
+                else:
+                    self.log_result("Customer Balance Calculation", False, 
+                                  f"Incorrect balance: ₹{balance} (expected ₹{expected_balance})")
+                
+                # Verify balance type
+                balance_type = balance_data.get("balance_type")
+                if balance_type == "owes":
+                    self.log_result("Customer Balance Type", True, 
+                                  f"Correct balance type: {balance_type}")
+                else:
+                    self.log_result("Customer Balance Type", False, 
+                                  f"Incorrect balance type: {balance_type} (expected 'owes')")
+            else:
+                self.log_result("Customer Balance Calculation", False, 
+                              f"Failed to get balance: {response.status_code}")
+        except Exception as e:
+            self.log_result("Customer Balance Calculation", False, f"Exception: {str(e)}")
+        
+        # Test 4: Get Customer Sales Entries
+        try:
+            response = self.session.get(f"{self.base_url}/sales-entries/customer/{customer_id}")
+            if response.status_code == 200:
+                entries = response.json()
+                self.log_result("Get Customer Sales Entries", True, 
+                              f"Retrieved {len(entries)} sales entries for customer")
+                
+                # Verify entries are sorted by created_at (newest first)
+                if len(entries) >= 2:
+                    first_entry_time = entries[0]["created_at"]
+                    second_entry_time = entries[1]["created_at"]
+                    if first_entry_time >= second_entry_time:
+                        self.log_result("Sales Entries Sorting", True, 
+                                      "Sales entries correctly sorted by date (newest first)")
+                    else:
+                        self.log_result("Sales Entries Sorting", False, 
+                                      "Sales entries not properly sorted")
+            else:
+                self.log_result("Get Customer Sales Entries", False, 
+                              f"Failed to get entries: {response.status_code}")
+        except Exception as e:
+            self.log_result("Get Customer Sales Entries", False, f"Exception: {str(e)}")
+        
+        # Test 5: Create installment plan for this customer
+        installment_data = {
+            "customer_id": customer_id,
+            "total_amount": 125000.0,  # Match the outstanding balance
+            "installment_amount": 25000.0,  # ₹25,000 monthly
+            "frequency": "monthly",
+            "due_day": 5,  # 5th of each month
+            "start_date": "2024-02-05"
+        }
+        
+        try:
+            response = self.session.post(f"{self.base_url}/installment-plans", json=installment_data)
+            if response.status_code == 200:
+                plan = response.json()
+                self.log_result("Create Installment Plan for Customer", True, 
+                              f"Created installment plan matching customer balance: ₹{plan['total_amount']}")
+                
+                # Test 6: Get customer's installment plans
+                response2 = self.session.get(f"{self.base_url}/installment-plans/{customer_id}")
+                if response2.status_code == 200:
+                    plans = response2.json()
+                    self.log_result("Get Customer Installment Plans", True, 
+                                  f"Customer has {len(plans)} active installment plans")
+                else:
+                    self.log_result("Get Customer Installment Plans", False, 
+                                  f"Failed to get plans: {response2.status_code}")
+            else:
+                self.log_result("Create Installment Plan for Customer", False, 
+                              f"Failed to create plan: {response.status_code}")
+        except Exception as e:
+            self.log_result("Create Installment Plan for Customer", False, f"Exception: {str(e)}")
+        
+        return True
 
     def run_all_tests(self):
         """Run all backend API tests focusing on NEW FEATURES"""
