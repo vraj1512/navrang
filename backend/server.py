@@ -1047,8 +1047,8 @@ async def create_jewellery_entry(
 ):
     entry_obj = JewelleryEntry(**entry.dict())
     
-    # If staff user, submit for approval instead of direct creation
-    if current_user["role"] == "staff":
+    # Check if user requires approval (individual setting, not role-based)
+    if current_user.get("requires_approval", True) and current_user["role"] != "admin":
         approval = PendingApproval(
             type="jewellery_entry",
             data=entry_obj.dict(),
