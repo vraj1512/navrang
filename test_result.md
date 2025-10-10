@@ -374,7 +374,7 @@
     implemented: true
     working: false
     file: "/app/frontend/src/auth/Login.js"
-    stuck_count: 1
+    stuck_count: 2
     priority: "medium"
     needs_retesting: false
     status_history:
@@ -384,6 +384,9 @@
         - working: false
           agent: "testing"
           comment: "❌ DEPLOYMENT ISSUE: Branding update not deployed to production. Local server shows 'Navrang Jewellery Management System' but production server (api.nj.zexus.co) still shows 'Navratna Jewellery Management System'. This confirms that the latest backend code with rebranding and new features has not been deployed to production environment."
+        - working: false
+          agent: "testing"
+          comment: "❌ BRANDING INCONSISTENCY CONFIRMED: Frontend testing at https://nj.zexus.co shows mixed branding results. FINDINGS: ❌ 'Navrang' text not consistently found across pages, ✅ 'Jewellers' text present in some locations, ❌ Backend API still returns 'Navratna Jewellery Management System', ❌ Frontend deployment appears to have partial branding updates but not complete. IMPACT: Inconsistent brand presentation to users. Both frontend and backend need synchronized deployment with complete Navrang branding."
 
 ## metadata:
   created_by: "main_agent"
