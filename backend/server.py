@@ -1103,8 +1103,8 @@ async def create_settlement(
 ):
     settlement_obj = Settlement(**settlement.dict())
     
-    # If staff user, submit for approval instead of direct creation
-    if current_user["role"] == "staff":
+    # Check if user requires approval (individual setting, not role-based)
+    if current_user.get("requires_approval", True) and current_user["role"] != "admin":
         approval = PendingApproval(
             type="settlement",
             data=settlement_obj.dict(),
