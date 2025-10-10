@@ -147,7 +147,14 @@ const UserManagement = () => {
       
       toast.success(`User ${formData.full_name} created successfully`);
       setUsers(prev => [...prev, response.data]);
-      setFormData({ username: '', password: '', full_name: '', role: 'staff' });
+      setFormData({ 
+        username: '', 
+        password: '', 
+        full_name: '', 
+        role: 'staff',
+        allowed_modules: [],
+        requires_approval: true
+      });
       setShowAddForm(false);
     } catch (error) {
       console.error('Error creating user:', error);
