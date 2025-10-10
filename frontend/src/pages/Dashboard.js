@@ -77,6 +77,16 @@ const Dashboard = () => {
       status: 'Active'
     },
     {
+      id: 8,
+      title: 'Customer Installments',
+      description: 'Installment plans & payment reminders',
+      icon: '💳',
+      path: '/customer-installments',
+      bgGradient: 'from-purple-500 to-purple-600',
+      requiredRoles: ['admin', 'staff'],
+      status: 'Active'
+    },
+    {
       id: 7,
       title: 'User Management',
       description: 'Manage users & roles',
