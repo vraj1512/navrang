@@ -30,10 +30,10 @@ const NotificationSystem = () => {
 
   // Fetch notification count
   const fetchNotificationCount = async () => {
-    if (!isAdmin()) return;
+    if (!isAdmin() || !token) return;
     
     try {
-      const response = await axios.get(`${API}/approvals/count`);
+      const response = await axios.get(`${API}/approvals/count`, getAxiosConfig());
       const newCount = response.data.count;
       
       // Play sound if count increased
@@ -44,6 +44,9 @@ const NotificationSystem = () => {
       setNotificationCount(newCount);
     } catch (error) {
       console.error('Error fetching notification count:', error);
+      if (error.response?.status === 401) {
+        toast.error('Authentication failed. Please login again.');
+      }
     }
   };
 
