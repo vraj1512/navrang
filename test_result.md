@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-## user_problem_statement: "Test all the newly implemented features in the Navrang Jewellers backend system. The backend has been enhanced with approval system, module management, customer sales, and notifications."
+## user_problem_statement: "Deploy all pending changes to live site and redesign Customer Module for installment tracking with payment reminders. Fix notification/approval system bugs and implement WhatsApp/push notification integrations. User needs customer installment management like Mahipat Bhai who owes ₹3,00,000 and pays ₹50,000 monthly on specific dates."
 
 ## backend:
   - task: "Image URL storage fix"
