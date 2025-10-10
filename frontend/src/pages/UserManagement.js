@@ -426,6 +426,100 @@ const UserManagement = () => {
           )}
         </Card>
 
+        {/* User Permissions Editor */}
+        {editingPermissions && (
+          <Card className="mt-8 p-6 border border-blue-200 shadow-lg bg-blue-50">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Edit Permissions: {editingPermissions.full_name}
+              </h3>
+              <Button
+                onClick={() => setEditingPermissions(null)}
+                className="bg-gray-500 hover:bg-gray-600 text-white text-sm px-4 py-2"
+              >
+                Cancel
+              </Button>
+            </div>
+
+            <div className="space-y-6">
+              {/* Approval Setting */}
+              <div className="bg-white p-4 rounded-lg border">
+                <h4 className="font-medium text-gray-900 mb-3">Approval Requirement</h4>
+                <div className="space-y-2">
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="approval"
+                      checked={userPermissions.requires_approval === false}
+                      onChange={() => setUserPermissions(prev => ({ ...prev, requires_approval: false }))}
+                      className="mr-2"
+                    />
+                    <span className="text-green-700 font-medium">Trusted User</span>
+                    <span className="text-sm text-gray-600 ml-2">(No approval needed)</span>
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="approval"
+                      checked={userPermissions.requires_approval === true}
+                      onChange={() => setUserPermissions(prev => ({ ...prev, requires_approval: true }))}
+                      className="mr-2"
+                    />
+                    <span className="text-orange-700 font-medium">Requires Approval</span>
+                    <span className="text-sm text-gray-600 ml-2">(Admin must approve entries)</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Module Assignment */}
+              <div className="bg-white p-4 rounded-lg border">
+                <h4 className="font-medium text-gray-900 mb-3">Module Access</h4>
+                <p className="text-sm text-gray-600 mb-4">
+                  Select which modules this user can access. Admin users always have full access.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {availableModules.map((module) => (
+                    <label key={module.id} className="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                      <input
+                        type="checkbox"
+                        checked={userPermissions.allowed_modules?.includes(module.id) || false}
+                        onChange={() => toggleModuleForUser(module.id)}
+                        disabled={editingPermissions?.role === 'admin'}
+                        className="mr-3 mt-1"
+                      />
+                      <div>
+                        <div className="font-medium text-gray-900">{module.name}</div>
+                        <div className="text-sm text-gray-600">{module.description}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                {editingPermissions?.role === 'admin' && (
+                  <p className="text-sm text-amber-600 mt-2 font-medium">
+                    Admin users have access to all modules automatically.
+                  </p>
+                )}
+              </div>
+
+              {/* Save Button */}
+              <div className="flex gap-3">
+                <Button
+                  onClick={updateUserPermissions}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2"
+                >
+                  Save Permissions
+                </Button>
+                <Button
+                  onClick={() => setEditingPermissions(null)}
+                  className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {/* Role Information */}
         <Card className="mt-8 p-6 border border-amber-200 shadow-sm">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Role Permissions</h3>
