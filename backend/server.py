@@ -910,8 +910,24 @@ async def delete_jewellery_entry(entry_id: str):
 # --- SETTLEMENT ROUTES ---
 
 @api_router.post("/settlements", response_model=Settlement)
-async def create_settlement(settlement: SettlementCreate):
+async def create_settlement(
+    settlement: SettlementCreate,
+    current_user: dict = Depends(get_current_user)
+):
     settlement_obj = Settlement(**settlement.dict())
+    
+    # If staff user, submit for approval instead of direct creation
+    if current_user["role"] == "staff":
+        approval = PendingApproval(
+            type="settlement",
+            data=settlement_obj.dict(),
+            submitted_by=current_user["username"],
+            submitted_by_name=current_user["full_name"]
+        )
+        await db.pending_approvals.insert_one(approval.dict())
+        return {"message": "Settlement submitted for admin approval", "approval_id": approval.id}
+    
+    # Admin can create directly
     await db.settlements.insert_one(settlement_obj.dict())
     return settlement_obj
 
