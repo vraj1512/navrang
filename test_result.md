@@ -340,6 +340,18 @@
           agent: "main"
           comment: "CRITICAL FIXES APPLIED: 1) Fixed formatAmount function to properly calculate total fine payable from jewellery entry items array (was showing 0g instead of actual weight like 7.6gm). 2) Added better error handling with 404 checks for processed approvals. 3) Enhanced debugging with console logs for approval/rejection process. 4) Updated formatAmount to accept type parameter and correctly handle jewellery_entry vs settlement data structures."
 
+  - task: "Module On/Off System for User Management"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/UserManagement.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "IMPLEMENTED: Added complete Module On/Off system to UserManagement.js. Admin can now control which modules are accessible to Staff and Karigar users through the User Management page. Includes toggle buttons, module status display, and integration with backend /api/modules/settings endpoints."
+
   - task: "Customer Installment Tracking Module"
     implemented: true
     working: false
