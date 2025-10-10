@@ -873,7 +873,7 @@ async def create_jewellery_entry(
             submitted_by_name=current_user["full_name"]
         )
         await db.pending_approvals.insert_one(approval.dict())
-        return {"message": "Jewellery entry submitted for admin approval", "approval_id": approval.id}
+        return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
     
     # Admin can create directly
     await db.jewellery_entries.insert_one(entry_obj.dict())
