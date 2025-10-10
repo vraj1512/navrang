@@ -13,6 +13,7 @@ import SettlementForm from "./pages/SettlementForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerSales from "./pages/CustomerSales";
+import CustomerInstallments from "./pages/CustomerInstallments";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
