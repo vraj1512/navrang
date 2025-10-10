@@ -327,14 +327,14 @@
 
 ## test_plan:
   current_focus:
-    - "Approval System Implementation"
-    - "Module Management System"
-    - "Customer Sales System"
-    - "Updated Jewellery/Settlement Routes with Approval"
-    - "Branding Update to Navrang Jewellers"
+    - "Fix Notification/Approval System Authorization"
+    - "Deploy Navrang Jewellers Rebrand"
+    - "Redesign Customer Sales Module for Installment Tracking"
+    - "Implement Payment Reminder System"
+    - "WhatsApp & Push Notification Integration"
   stuck_tasks: 
-    - "Module settings default display logic (minor implementation issue)"
-  test_all: true
+    - "Notification system not working (admin can see but can't approve)"
+  test_all: false
   test_priority: "high_first"
 
   - task: "Image compression implementation"
