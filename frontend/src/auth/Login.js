@@ -152,7 +152,7 @@ const Login = () => {
         {/* Footer */}
         <div className="text-center mt-8">
           <p className="text-sm text-gray-500">
-            © 2024 Navratna Jewellers. All rights reserved.
+            © 2024 Navrang Jewellers. All rights reserved.
           </p>
         </div>
       </div>
