@@ -363,6 +363,71 @@ class InstallmentPaymentCreate(BaseModel):
     payment_type: str = "regular"
     notes: Optional[str] = None
 
+# Helper functions for installment management
+def generate_installment_schedule(plan_data):
+    """Generate installment schedule based on plan details"""
+    schedules = []
+    start_date = datetime.fromisoformat(plan_data["start_date"]).date()
+    current_date = start_date
+    installment_number = 1
+    
+    # Calculate total installments if not specified
+    total_installments = plan_data.get("total_installments")
+    if not total_installments:
+        total_installments = int(plan_data["total_amount"] / plan_data["installment_amount"])
+        if plan_data["total_amount"] % plan_data["installment_amount"] > 0:
+            total_installments += 1
+    
+    for i in range(total_installments):
+        # Calculate due date
+        if plan_data["frequency"] == "monthly":
+            # Set to specific day of month
+            due_date = current_date.replace(day=min(plan_data["due_day"], calendar.monthrange(current_date.year, current_date.month)[1]))
+            if i == 0 and due_date <= start_date:
+                # If first installment due date is before start date, move to next month
+                due_date = (due_date.replace(day=1) + relativedelta(months=1)).replace(day=min(plan_data["due_day"], calendar.monthrange(due_date.year, due_date.month)[1]))
+        else:
+            # For weekly/yearly, add the interval
+            if plan_data["frequency"] == "weekly":
+                due_date = current_date + relativedelta(weeks=i)
+            else:  # yearly
+                due_date = current_date + relativedelta(years=i)
+        
+        # Calculate installment amount (last installment might be different)
+        if i == total_installments - 1:
+            # Last installment - pay remaining amount
+            remaining = plan_data["total_amount"] - (plan_data["installment_amount"] * (total_installments - 1))
+            installment_amt = remaining if remaining > 0 else plan_data["installment_amount"]
+        else:
+            installment_amt = plan_data["installment_amount"]
+        
+        schedule = InstallmentSchedule(
+            plan_id=plan_data["id"],
+            customer_id=plan_data["customer_id"],
+            installment_number=installment_number,
+            due_date=due_date.isoformat(),
+            due_amount=installment_amt
+        )
+        schedules.append(schedule)
+        
+        # Move to next period
+        if plan_data["frequency"] == "monthly":
+            current_date = (current_date.replace(day=1) + relativedelta(months=1))
+        elif plan_data["frequency"] == "weekly":
+            current_date = current_date + relativedelta(weeks=1)
+        else:  # yearly
+            current_date = current_date + relativedelta(years=1)
+            
+        installment_number += 1
+    
+    return schedules
+
+def update_schedule_status():
+    """Update overdue status for installment schedules"""
+    today = date.today()
+    # This would be called periodically to update overdue installments
+    pass
+
 class PaymentReminder(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
