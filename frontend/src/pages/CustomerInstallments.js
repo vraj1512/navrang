@@ -106,10 +106,14 @@ const CustomerInstallments = () => {
 
   const fetchDueReminders = async () => {
     try {
-      const response = await axios.get(`${API}/payment-reminders/due-today`, getAxiosConfig());
+      const response = await get('/payment-reminders/due-today');
       setPaymentReminders(response.data);
     } catch (error) {
       console.error('Error fetching due reminders:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      }
     }
   };
 
