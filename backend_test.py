@@ -38,7 +38,7 @@ KARIGAR_CREDENTIALS = {
     "password": "9925511841"
 }
 
-class NotificationSystemTester:
+class WhatsAppIntegrationTester:
     def __init__(self):
         self.admin_token = None
         self.staff_token = None
