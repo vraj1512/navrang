@@ -203,12 +203,17 @@ const UserManagement = () => {
     }
 
     try {
-      await axios.delete(`${API}/users/${userId}`);
+      await del(`/users/${userId}`);
       toast.success(`User ${userName} deleted successfully`);
       setUsers(prev => prev.filter(u => u.id !== userId));
     } catch (error) {
       console.error('Error deleting user:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete user');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to delete user');
+      }
     }
   };
 
