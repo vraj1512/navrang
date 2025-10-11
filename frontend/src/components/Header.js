@@ -43,13 +43,21 @@ const Header = ({ title, subtitle }) => {
             </div>
             
             <div className="flex items-center space-x-1 sm:space-x-2">
-              <NotificationSystem />
+              {user?.role === 'admin' && (
+                <button
+                  onClick={() => navigate('/notifications')}
+                  className="bg-red-100 hover:bg-red-200 text-red-700 px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
+                >
+                  <span className="hidden sm:inline">🔔 Notifications</span>
+                  <span className="sm:hidden">🔔</span>
+                </button>
+              )}
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/suppliers')}
                 className="bg-amber-100 hover:bg-amber-200 text-amber-700 px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
               >
-                <span className="hidden sm:inline">Module 1</span>
-                <span className="sm:hidden">M1</span>
+                <span className="hidden sm:inline">Suppliers</span>
+                <span className="sm:hidden">Sup</span>
               </button>
               <button
                 onClick={handleLogout}
