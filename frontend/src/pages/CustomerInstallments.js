@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
-import axios from 'axios';
+import { get, post, put } from '../utils/api';
 import { API } from '../App';
 
 const CustomerInstallments = () => {
