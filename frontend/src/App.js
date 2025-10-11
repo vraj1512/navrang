@@ -186,14 +186,6 @@ function App() {
             
             {/* Module 1 Routes - All authenticated users */}
             <Route 
-              path="/" 
-              element={
-                <ProtectedRoute>
-                  <Module1Dashboard />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
               path="/suppliers" 
               element={
                 <ProtectedRoute>
