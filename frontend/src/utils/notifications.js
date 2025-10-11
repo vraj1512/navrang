@@ -3,6 +3,30 @@ class NotificationManager {
   constructor() {
     this.registration = null;
     this.permission = 'default';
+    this.backgroundSyncInterval = null;
+    this.isInitialized = false;
+  }
+
+  // Initialize notification manager
+  async initialize() {
+    if (this.isInitialized) return;
+
+    try {
+      if ('serviceWorker' in navigator) {
+        this.registration = await navigator.serviceWorker.register('/service-worker.js');
+        console.log('Service worker registered successfully');
+      }
+      
+      this.permission = Notification.permission;
+      this.isInitialized = true;
+      
+      // Start background sync if permission granted
+      if (this.permission === 'granted') {
+        this.startBackgroundSync();
+      }
+    } catch (error) {
+      console.warn('Failed to initialize notification manager:', error);
+    }
   }
 
   // Request notification permission
@@ -15,16 +39,142 @@ class NotificationManager {
       throw new Error('This browser does not support service workers');
     }
 
+    // Initialize if not done
+    await this.initialize();
+
     // Request permission
     this.permission = await Notification.requestPermission();
     
     if (this.permission === 'granted') {
-      // Register service worker
-      this.registration = await navigator.serviceWorker.register('/service-worker.js');
+      this.startBackgroundSync();
       return true;
     }
     
     return false;
+  }
+
+  // Start background notification sync
+  startBackgroundSync() {
+    // Clear any existing interval
+    if (this.backgroundSyncInterval) {
+      clearInterval(this.backgroundSyncInterval);
+    }
+
+    // Check for notifications every 30 seconds
+    this.backgroundSyncInterval = setInterval(() => {
+      this.checkForNotifications();
+    }, 30000); // 30 seconds
+  }
+
+  // Stop background sync
+  stopBackgroundSync() {
+    if (this.backgroundSyncInterval) {
+      clearInterval(this.backgroundSyncInterval);
+      this.backgroundSyncInterval = null;
+    }
+  }
+
+  // Check for new notifications (simulate server-side push)
+  async checkForNotifications() {
+    try {
+      // Only check if user is logged in and has token
+      const token = localStorage.getItem('token');
+      const userStr = localStorage.getItem('user');
+      
+      if (!token || !userStr) return;
+      
+      const user = JSON.parse(userStr);
+      
+      // Role-based notification checking
+      if (!this.shouldReceiveNotifications(user.role)) return;
+
+      // Check for new approvals (Admin only)
+      if (user.role === 'admin') {
+        await this.checkApprovals();
+      }
+
+      // Check for payment reminders (Admin & Staff)
+      if (user.role === 'admin' || user.role === 'staff') {
+        await this.checkPaymentReminders();
+      }
+      
+    } catch (error) {
+      console.warn('Background notification check failed:', error);
+    }
+  }
+
+  // Check for new approvals
+  async checkApprovals() {
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/approvals/count`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const currentCount = localStorage.getItem('lastApprovalCount') || '0';
+        
+        if (data.count > parseInt(currentCount)) {
+          await this.showNotification(
+            'New Approval Required',
+            {
+              body: `${data.count} pending approval${data.count > 1 ? 's' : ''} need your attention`,
+              tag: 'approval-notification',
+              data: { url: '/notifications' }
+            }
+          );
+          localStorage.setItem('lastApprovalCount', data.count.toString());
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to check approvals:', error);
+    }
+  }
+
+  // Check for payment reminders
+  async checkPaymentReminders() {
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment-reminders/due-today`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const reminders = data.data || [];
+        
+        if (reminders.length > 0) {
+          const lastCheck = localStorage.getItem('lastPaymentReminderCheck');
+          const now = new Date().getTime();
+          
+          // Send reminder every 2 hours maximum
+          if (!lastCheck || (now - parseInt(lastCheck)) > 2 * 60 * 60 * 1000) {
+            await this.showNotification(
+              'Payment Reminders',
+              {
+                body: `${reminders.length} payment${reminders.length > 1 ? 's' : ''} due today`,
+                tag: 'payment-reminder',
+                data: { url: '/customer-installments' }
+              }
+            );
+            localStorage.setItem('lastPaymentReminderCheck', now.toString());
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to check payment reminders:', error);
+    }
+  }
+
+  // Check if user role should receive notifications
+  shouldReceiveNotifications(userRole) {
+    const notificationRoles = ['admin', 'staff'];
+    return notificationRoles.includes(userRole);
   }
 
   // Check if notifications are supported and permitted
