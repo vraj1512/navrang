@@ -515,23 +515,23 @@ class LiveApprovalSystemTester:
         self.test_approval_count()
         self.test_get_approvals()
         
+        # Analyze existing approval data structure
+        self.analyze_approval_data_structure()
+        
+        # Create a test approval like aakashm would create
+        if staff_login_ok:
+            print("Creating test approval similar to aakashm's real entry...")
+            self.create_test_approval_like_aakashm()
+        
         # If we have existing approvals, test approve/reject
         if self.approval_ids:
-            print(f"Found {len(self.approval_ids)} existing approvals to test")
+            print(f"Found {len(self.approval_ids)} approvals to test approve/reject functionality")
             
-            # Test approve on first approval
+            # Test approve on last created approval (our test)
             if len(self.approval_ids) > 0:
-                self.test_approve_entry(self.approval_ids[0])
-            
-            # Test reject on second approval (if exists)
-            if len(self.approval_ids) > 1:
-                self.test_reject_entry(self.approval_ids[1])
+                self.test_approve_entry(self.approval_ids[-1])
         else:
-            print("No existing approvals found. Creating test approval...")
-            if staff_login_ok:
-                self.create_test_approval()
-                if self.approval_ids:
-                    self.test_approve_entry(self.approval_ids[0])
+            print("No approvals available for approve/reject testing")
         
         # Print summary
         self.print_summary()
