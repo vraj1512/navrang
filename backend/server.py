@@ -836,6 +836,44 @@ async def get_customer_sales_entries(customer_id: str, _: dict = Depends(get_cur
     entries = await db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).to_list(length=None)
     return [SalesEntry(**entry) for entry in entries]
 
+@api_router.put("/sales-entries/{entry_id}", response_model=SalesEntry)
+async def update_sales_entry(
+    entry_id: str,
+    entry: SalesEntryCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update sales entry (Admin/Staff only)"""
+    # Check if entry exists
+    existing_entry = await db.sales_entries.find_one({"id": entry_id})
+    if not existing_entry:
+        raise HTTPException(status_code=404, detail="Sales entry not found")
+    
+    # Verify customer exists
+    customer = await db.customers.find_one({"id": entry.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    # Update entry
+    update_data = entry.dict()
+    update_data["created_by"] = current_user["username"]
+    update_data["created_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.sales_entries.update_one({"id": entry_id}, {"$set": update_data})
+    
+    updated_entry = await db.sales_entries.find_one({"id": entry_id})
+    return SalesEntry(**updated_entry)
+
+@api_router.delete("/sales-entries/{entry_id}")
+async def delete_sales_entry(
+    entry_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete sales entry (Admin/Staff only)"""
+    result = await db.sales_entries.delete_one({"id": entry_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Sales entry not found")
+    return {"message": "Sales entry deleted successfully"}
+
 @api_router.get("/customers/{customer_id}/balance")
 async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
     """Get customer balance (CR/DR)"""
