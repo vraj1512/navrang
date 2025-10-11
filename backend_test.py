@@ -1331,33 +1331,27 @@ class WhatsAppIntegrationTester:
         else:
             print("   ❌ Karigar JWT authentication FAILED")
         
-        # Priority 4: Role-Based Access Control
+        # Priority 5: WhatsApp Data Structure
+        print("\n📊 WHATSAPP DATA STRUCTURE:")
+        whatsapp_structure_result = next((r for r in self.test_results if r["test"] == "WhatsApp Data Structure"), None)
+        if whatsapp_structure_result and "✅ PASS" in whatsapp_structure_result["status"]:
+            print("   ✅ API responses contain correct data for WhatsApp integration")
+        else:
+            print("   ❌ WhatsApp data structure issues found")
+        
+        data_structure_result = next((r for r in self.test_results if r["test"] == "Notification Data Structure"), None)
+        if data_structure_result and "✅ PASS" in data_structure_result["status"]:
+            print("   ✅ API responses contain correct data for notifications")
+        else:
+            print("   ❌ API data structure issues found")
+        
+        # Role-Based Access Control
         print("\n🛡️ ROLE-BASED ACCESS CONTROL:")
         payment_blocked_result = next((r for r in self.test_results if r["test"] == "Payment Reminders Blocked (Karigar)"), None)
         if payment_blocked_result and "✅ PASS" in payment_blocked_result["status"]:
             print("   ✅ Karigar blocked from payment reminders")
         else:
             print("   ❌ Karigar access control FAILED")
-        
-        approval_count_blocked_result = next((r for r in self.test_results if r["test"] == "Approval Count Blocked (Karigar)"), None)
-        if approval_count_blocked_result and "✅ PASS" in approval_count_blocked_result["status"]:
-            print("   ✅ Karigar blocked from approval count")
-        else:
-            print("   ❌ Karigar approval count access control FAILED")
-        
-        approval_list_blocked_result = next((r for r in self.test_results if r["test"] == "Approvals List Blocked (Karigar)"), None)
-        if approval_list_blocked_result and "✅ PASS" in approval_list_blocked_result["status"]:
-            print("   ✅ Karigar blocked from approvals list")
-        else:
-            print("   ❌ Karigar approvals list access control FAILED")
-        
-        # Priority 5: Data Structure
-        print("\n📊 NOTIFICATION DATA STRUCTURE:")
-        data_structure_result = next((r for r in self.test_results if r["test"] == "Notification Data Structure"), None)
-        if data_structure_result and "✅ PASS" in data_structure_result["status"]:
-            print("   ✅ API responses contain correct data for notifications")
-        else:
-            print("   ❌ API data structure issues found")
         
         # Approve/Reject functionality
         print("\n✅ APPROVE/REJECT FUNCTIONALITY:")
