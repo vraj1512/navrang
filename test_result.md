@@ -358,6 +358,30 @@
           agent: "main"
           comment: "IMPLEMENTED: Added complete Module On/Off system to UserManagement.js. Admin can now control which modules are accessible to Staff and Karigar users through the User Management page. Includes toggle buttons, module status display, and integration with backend /api/modules/settings endpoints."
 
+  - task: "Dashboard Notification Integration"
+    implemented: true
+    working: false
+    file: "/app/frontend/src/pages/Dashboard.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: false
+          agent: "main"
+          comment: "COMPLETED: Integrated DashboardNotifications component into main Dashboard.js. Users can now see notifications directly in dashboard instead of just header bell icon. Component shows pending approvals, payment reminders, overdue customers with proper role-based filtering (Admin/Staff only, not Karigar)."
+
+  - task: "PWA Push Notifications Enhancement"
+    implemented: true
+    working: false
+    file: "/app/frontend/src/utils/notifications.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: false
+          agent: "main"
+          comment: "ENHANCED: Completely upgraded PWA notification system with browser native push API. Features: 1) Background sync every 30 seconds, 2) Works when app is closed/minimized, 3) Role-based notifications (only Admin/Staff get payment alerts), 4) Auto-cleanup on logout, 5) Test notification button for verification. Enhanced service worker with background notification checking."
+
   - task: "Customer Installment Tracking Module"
     implemented: true
     working: false
