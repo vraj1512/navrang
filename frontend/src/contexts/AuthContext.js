@@ -29,7 +29,7 @@ export const AuthProvider = ({ children }) => {
         setToken(savedToken);
         setUser(JSON.parse(savedUser));
         // Set default authorization header
-        axios.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
+        setAuthToken(savedToken);
       } catch (error) {
         console.error('Error parsing saved user data:', error);
         logout();
