@@ -564,7 +564,9 @@ const CustomerInstallments = () => {
                 {/* Add Transaction Form */}
                 {showAddTransaction && (
                   <Card className="p-6 border border-blue-200 bg-blue-50">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Payment/Transaction</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                      {editingTransaction ? 'Edit Transaction' : 'Add Payment/Transaction'}
+                    </h3>
                     <form onSubmit={handleAddTransaction} className="space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -584,10 +586,15 @@ const CustomerInstallments = () => {
                             type="number"
                             step="0.01"
                             value={transactionForm.amount}
-                            onChange={(e) => setTransactionForm(prev => ({ ...prev, amount: e.target.value }))}
+                            onChange={handleAmountChange}
                             placeholder="Enter amount"
                             required
                           />
+                          {amountInWords && (
+                            <p className="text-sm text-green-700 mt-1 font-medium">
+                              ₹ {amountInWords}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div>
@@ -601,11 +608,15 @@ const CustomerInstallments = () => {
                       </div>
                       <div className="flex gap-3">
                         <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
-                          Add Transaction
+                          {editingTransaction ? 'Update Transaction' : 'Add Transaction'}
                         </Button>
                         <Button
                           type="button"
-                          onClick={() => setShowAddTransaction(false)}
+                          onClick={() => {
+                            setShowAddTransaction(false);
+                            setEditingTransaction(null);
+                            setAmountInWords('');
+                          }}
                           className="bg-gray-500 hover:bg-gray-600 text-white"
                         >
                           Cancel
