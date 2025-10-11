@@ -443,12 +443,10 @@
   current_focus:
     - "URGENT: Deploy latest backend code to production"
     - "Fix Customer Installment Tracking Module deployment"
-    - "Fix Notification/Approval System Authorization deployment"
     - "Complete Navrang Jewellers Rebranding deployment"
     - "Resolve frontend deployment issues"
   stuck_tasks: 
     - "Customer Installment Tracking Module - deployment failure"
-    - "Fix Notification/Approval System Authorization - missing backend APIs"
     - "Navrang Jewellers Rebranding - incomplete deployment"
   test_all: false
   test_priority: "deployment_critical"
