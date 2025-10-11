@@ -9,7 +9,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import { formatCurrency } from '../utils/numberToWords';
-import { generateVoucherImage, generateWhatsAppLink } from '../utils/voucherGenerator';
+import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
