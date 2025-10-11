@@ -290,7 +290,7 @@ class SalesEntryCreate(BaseModel):
     amount: float
     description: str
 
-# Installment and Payment Reminder Models
+# Enhanced Installment Models
 class InstallmentPlan(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
@@ -301,6 +301,9 @@ class InstallmentPlan(BaseModel):
     due_day: int  # Day of month (1-31) or week (1-7)
     start_date: str
     end_date: Optional[str] = None
+    total_installments: Optional[int] = None
+    paid_amount: float = 0.0
+    remaining_amount: float = 0.0
     is_active: bool = True
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -313,6 +316,50 @@ class InstallmentPlanCreate(BaseModel):
     due_day: int
     start_date: str
     end_date: Optional[str] = None
+
+class InstallmentPlanUpdate(BaseModel):
+    total_amount: Optional[float] = None
+    installment_amount: Optional[float] = None
+    frequency: Optional[str] = None
+    due_day: Optional[int] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_active: Optional[bool] = None
+
+# Installment Schedule (generated installments)
+class InstallmentSchedule(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    plan_id: str
+    customer_id: str
+    installment_number: int
+    due_date: str
+    due_amount: float
+    status: str = "pending"  # "pending", "paid", "overdue", "partial"
+    paid_amount: float = 0.0
+    paid_date: Optional[str] = None
+    days_overdue: int = 0
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+# Installment Payment (actual payments)
+class InstallmentPayment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    plan_id: str
+    schedule_id: Optional[str] = None  # Can be linked to specific installment or advance payment
+    customer_id: str
+    amount: float
+    payment_date: str
+    payment_type: str = "regular"  # "regular", "advance", "late", "partial"
+    notes: Optional[str] = None
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class InstallmentPaymentCreate(BaseModel):
+    plan_id: str
+    schedule_id: Optional[str] = None
+    amount: float
+    payment_date: str
+    payment_type: str = "regular"
+    notes: Optional[str] = None
 
 class PaymentReminder(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
