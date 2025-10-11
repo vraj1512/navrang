@@ -981,60 +981,70 @@ const CustomerInstallments = () => {
 
               {/* Action Buttons */}
               <div className="space-y-4">
-                {/* Enhanced WhatsApp Sharing */}
-                <div className="grid grid-cols-1 gap-2">
+                {/* Primary WhatsApp Sharing - OKCredit Style */}
+                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
                   <Button
                     onClick={sendVoucherWhatsApp}
-                    className="bg-green-600 hover:bg-green-700 text-white font-medium py-3 relative"
+                    className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 text-lg relative"
                     disabled={!selectedCustomer.contact}
                   >
-                    <span className="flex items-center justify-center gap-2">
-                      📱 Share to WhatsApp 
-                      <span className="text-xs bg-green-800 px-2 py-1 rounded-full">
-                        Image + Text
+                    <span className="flex items-center justify-center gap-3">
+                      <span className="text-2xl">📱</span>
+                      Share to WhatsApp
+                      <span className="text-sm bg-green-800 px-3 py-1 rounded-full ml-2">
+                        SMART SHARE
                       </span>
                     </span>
                   </Button>
                   
-                  <p className="text-xs text-gray-600 text-center">
-                    📋 Opens WhatsApp with message and downloads voucher image automatically
-                  </p>
+                  <div className="mt-2 text-center">
+                    <p className="text-sm text-green-700 font-medium">
+                      🚀 Opens WhatsApp app directly with message + image (like OKCredit)
+                    </p>
+                    <p className="text-xs text-green-600 mt-1">
+                      {whatsappIntegration.isMobile ? '📱 Mobile optimized - works like installed apps!' : '💻 Desktop version - opens WhatsApp Web'}
+                    </p>
+                  </div>
                 </div>
 
-                {/* Additional Options */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <Button
-                    onClick={copyImageToClipboard}
-                    className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 text-sm"
-                  >
-                    📋 Copy Image
-                  </Button>
+                {/* Alternative Methods */}
+                <div className="bg-gray-50 p-3 rounded-lg">
+                  <p className="text-sm font-medium text-gray-700 mb-3">Alternative sharing options:</p>
                   
-                  <Button
-                    onClick={downloadVoucher}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 text-sm"
-                  >
-                    💾 Download
-                  </Button>
-                  
-                  <Button
-                    onClick={() => {
-                      if (selectedCustomer.contact) {
-                        const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
-                        window.open(whatsappLink, '_blank');
-                        toast.success('WhatsApp opened with text message!');
-                      }
-                    }}
-                    className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 text-sm"
-                    disabled={!selectedCustomer.contact}
-                  >
-                    💬 Text Only
-                  </Button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <Button
+                      onClick={copyImageToClipboard}
+                      className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 text-sm"
+                      title="Copy image to clipboard for pasting in WhatsApp"
+                    >
+                      📋 Copy & Paste
+                    </Button>
+                    
+                    <Button
+                      onClick={downloadVoucher}
+                      className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 text-sm"
+                      title="Download image to share manually"
+                    >
+                      💾 Download
+                    </Button>
+                    
+                    <Button
+                      onClick={quickWhatsAppShare}
+                      className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 text-sm"
+                      disabled={!selectedCustomer.contact}
+                      title="Send only text message via WhatsApp"
+                    >
+                      💬 Text Only
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="text-center">
-                  <p className="text-xs text-gray-500">
-                    💡 <strong>Tip:</strong> Copy image, then paste directly in WhatsApp chat for best results!
+                {/* Help Text */}
+                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                  <p className="text-xs text-blue-700">
+                    <strong>💡 How it works:</strong> The smart share button will open WhatsApp app directly on your device, 
+                    navigate to the customer's contact, and include both the payment message and receipt image - 
+                    just like OKCredit and other professional apps!
                   </p>
                 </div>
               </div>
