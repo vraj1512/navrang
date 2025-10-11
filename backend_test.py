@@ -1317,8 +1317,8 @@ class WhatsAppIntegrationTester:
         else:
             print("   ❌ GET /api/customers/{id}/balance FAILED")
         
-        # Priority 3: Authentication
-        print("\n🔐 JWT AUTHENTICATION:")
+        # Priority 4: Authentication for WhatsApp APIs
+        print("\n🔐 JWT AUTHENTICATION FOR WHATSAPP APIs:")
         staff_login_result = next((r for r in self.test_results if r["test"] == "Staff Login (aakashm)"), None)
         if staff_login_result and "✅ PASS" in staff_login_result["status"]:
             print("   ✅ Staff JWT authentication working")
