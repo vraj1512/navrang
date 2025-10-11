@@ -164,7 +164,17 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             
-            {/* Protected Routes */}
+            {/* Main Dashboard - Homepage for authenticated users */}
+            <Route 
+              path="/" 
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* Dashboard alternate route */}
             <Route 
               path="/dashboard" 
               element={
