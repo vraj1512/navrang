@@ -227,6 +227,11 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* Dashboard Notifications */}
+        <div className="mb-8">
+          <DashboardNotifications />
+        </div>
+
         {/* Quick Stats */}
         <div className="bg-white rounded-xl shadow-sm border border-amber-200 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">System Overview</h3>
