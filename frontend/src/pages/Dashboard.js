@@ -68,18 +68,8 @@ const Dashboard = () => {
     },
     {
       id: 6,
-      title: 'Customer Sales',
-      description: 'Customer CR/DR management',
-      icon: '🛒',
-      path: '/customers',
-      bgGradient: 'from-indigo-500 to-indigo-600',
-      requiredRoles: ['admin', 'staff'],
-      status: 'Active'
-    },
-    {
-      id: 8,
       title: 'Customer Installments',
-      description: 'Installment plans & payment reminders',
+      description: 'Manage customer payments & vouchers',
       icon: '💳',
       path: '/customer-installments',
       bgGradient: 'from-purple-500 to-purple-600',
