@@ -87,6 +87,9 @@ export const AuthProvider = ({ children }) => {
     
     // Remove authorization header
     setAuthToken(null);
+    
+    // Cleanup notifications
+    cleanupNotifications();
   };
 
   const hasRole = (requiredRoles) => {
