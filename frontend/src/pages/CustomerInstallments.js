@@ -229,12 +229,17 @@ const CustomerInstallments = () => {
 
   const markReminderAsPaid = async (reminderId) => {
     try {
-      await axios.put(`${API}/payment-reminders/${reminderId}/mark-paid`, {}, getAxiosConfig());
+      await put(`/payment-reminders/${reminderId}/mark-paid`, {});
       toast.success('Reminder marked as paid');
       fetchDueReminders();
     } catch (error) {
       console.error('Error marking reminder as paid:', error);
-      toast.error('Failed to mark reminder as paid');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to mark reminder as paid');
+      }
     }
   };
 
