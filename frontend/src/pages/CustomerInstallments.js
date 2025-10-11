@@ -945,21 +945,50 @@ const CustomerInstallments = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Button
-                  onClick={sendVoucherWhatsApp}
-                  className="bg-green-600 hover:bg-green-700 text-white font-medium py-3"
-                  disabled={!selectedCustomer.contact}
-                >
-                  📱 Send via WhatsApp
-                </Button>
-                
-                <Button
-                  onClick={downloadVoucher}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3"
-                >
-                  💾 Download Voucher
-                </Button>
+              <div className="space-y-4">
+                {/* Enhanced WhatsApp Sharing */}
+                <div className="grid grid-cols-1 gap-2">
+                  <Button
+                    onClick={sendVoucherWhatsApp}
+                    className="bg-green-600 hover:bg-green-700 text-white font-medium py-3 relative"
+                    disabled={!selectedCustomer.contact}
+                  >
+                    <span className="flex items-center justify-center gap-2">
+                      📱 Share to WhatsApp 
+                      <span className="text-xs bg-green-800 px-2 py-1 rounded-full">
+                        Image + Text
+                      </span>
+                    </span>
+                  </Button>
+                  
+                  <p className="text-xs text-gray-600 text-center">
+                    📋 Opens WhatsApp with message and downloads voucher image automatically
+                  </p>
+                </div>
+
+                {/* Download Button */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button
+                    onClick={downloadVoucher}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2"
+                  >
+                    💾 Download Image
+                  </Button>
+                  
+                  <Button
+                    onClick={() => {
+                      if (selectedCustomer.contact) {
+                        const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
+                        window.open(whatsappLink, '_blank');
+                        toast.success('WhatsApp opened with text message!');
+                      }
+                    }}
+                    className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2"
+                    disabled={!selectedCustomer.contact}
+                  >
+                    💬 Text Only
+                  </Button>
+                </div>
               </div>
 
               {!selectedCustomer.contact && (
