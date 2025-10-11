@@ -190,6 +190,14 @@ function App() {
               path="/suppliers" 
               element={
                 <ProtectedRoute>
+                  <Module1Dashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/supplier-master" 
+              element={
+                <ProtectedRoute>
                   <SupplierMaster />
                 </ProtectedRoute>
               } 
