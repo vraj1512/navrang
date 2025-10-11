@@ -336,7 +336,7 @@ class FrontendApprovalTester:
         print("🔍 ROOT CAUSE ANALYSIS:")
         print("   The backend approval system is working 100% correctly.")
         print("   The issue was in frontend configuration:")
-        print("   ❌ OLD: REACT_APP_BACKEND_URL=https://jewel-mgmt.preview.emergentagent.com")
+        print("   ❌ OLD: REACT_APP_BACKEND_URL=https://gemstone-erp.preview.emergentagent.com")
         print("   ✅ NEW: REACT_APP_BACKEND_URL=https://api.nj.zexus.co")
         print()
         print("   Frontend was calling the wrong backend URL, causing:")
