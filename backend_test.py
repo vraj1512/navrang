@@ -880,7 +880,7 @@ class NotificationSystemTester:
     def print_summary(self):
         """Print test summary"""
         print("\n" + "=" * 80)
-        print("🔍 LIVE PRODUCTION APPROVAL SYSTEM DEBUG SUMMARY")
+        print("🔔 NOTIFICATION AND APPROVAL SYSTEM TEST SUMMARY")
         print("=" * 80)
         
         passed = sum(1 for result in self.test_results if "✅ PASS" in result["status"])
@@ -901,48 +901,98 @@ class NotificationSystemTester:
                 print(f"   ❌ {result['test']}: {result['details']}")
             print()
         
-        # Show critical findings
-        print("🔍 CRITICAL FINDINGS:")
+        # Show critical findings by priority
+        print("🔍 PRIORITY TEST RESULTS:")
         
-        # Check authentication
+        # Priority 1: Approval System APIs
+        print("\n📋 APPROVAL SYSTEM APIs:")
         admin_login_result = next((r for r in self.test_results if r["test"] == "Admin Login"), None)
         if admin_login_result and "✅ PASS" in admin_login_result["status"]:
             print("   ✅ Admin authentication working")
         else:
             print("   ❌ Admin authentication FAILED")
         
-        # Check approval endpoints
         approval_count_result = next((r for r in self.test_results if r["test"] == "Approval Count"), None)
         if approval_count_result and "✅ PASS" in approval_count_result["status"]:
-            print("   ✅ Approval count endpoint working")
+            print("   ✅ GET /api/approvals/count working")
         else:
-            print("   ❌ Approval count endpoint FAILED")
+            print("   ❌ GET /api/approvals/count FAILED")
         
         get_approvals_result = next((r for r in self.test_results if r["test"] == "Get Approvals"), None)
         if get_approvals_result and "✅ PASS" in get_approvals_result["status"]:
-            print("   ✅ Get approvals endpoint working")
+            print("   ✅ GET /api/approvals working")
         else:
-            print("   ❌ Get approvals endpoint FAILED")
+            print("   ❌ GET /api/approvals FAILED")
         
-        # Check approve/reject functionality
+        # Priority 2: Payment Reminder APIs
+        print("\n💰 PAYMENT REMINDER APIs:")
+        payment_admin_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Admin)"), None)
+        if payment_admin_result and "✅ PASS" in payment_admin_result["status"]:
+            print("   ✅ GET /api/payment-reminders/due-today (Admin) working")
+        else:
+            print("   ❌ GET /api/payment-reminders/due-today (Admin) FAILED")
+        
+        payment_staff_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Staff)"), None)
+        if payment_staff_result and "✅ PASS" in payment_staff_result["status"]:
+            print("   ✅ GET /api/payment-reminders/due-today (Staff) working")
+        else:
+            print("   ❌ GET /api/payment-reminders/due-today (Staff) FAILED")
+        
+        # Priority 3: Authentication
+        print("\n🔐 JWT AUTHENTICATION:")
+        staff_login_result = next((r for r in self.test_results if r["test"] == "Staff Login (aakashm)"), None)
+        if staff_login_result and "✅ PASS" in staff_login_result["status"]:
+            print("   ✅ Staff JWT authentication working")
+        else:
+            print("   ❌ Staff JWT authentication FAILED")
+        
+        karigar_login_result = next((r for r in self.test_results if r["test"] == "Karigar Login (mahendrabhai)"), None)
+        if karigar_login_result and "✅ PASS" in karigar_login_result["status"]:
+            print("   ✅ Karigar JWT authentication working")
+        else:
+            print("   ❌ Karigar JWT authentication FAILED")
+        
+        # Priority 4: Role-Based Access Control
+        print("\n🛡️ ROLE-BASED ACCESS CONTROL:")
+        payment_blocked_result = next((r for r in self.test_results if r["test"] == "Payment Reminders Blocked (Karigar)"), None)
+        if payment_blocked_result and "✅ PASS" in payment_blocked_result["status"]:
+            print("   ✅ Karigar blocked from payment reminders")
+        else:
+            print("   ❌ Karigar access control FAILED")
+        
+        approval_count_blocked_result = next((r for r in self.test_results if r["test"] == "Approval Count Blocked (Karigar)"), None)
+        if approval_count_blocked_result and "✅ PASS" in approval_count_blocked_result["status"]:
+            print("   ✅ Karigar blocked from approval count")
+        else:
+            print("   ❌ Karigar approval count access control FAILED")
+        
+        approval_list_blocked_result = next((r for r in self.test_results if r["test"] == "Approvals List Blocked (Karigar)"), None)
+        if approval_list_blocked_result and "✅ PASS" in approval_list_blocked_result["status"]:
+            print("   ✅ Karigar blocked from approvals list")
+        else:
+            print("   ❌ Karigar approvals list access control FAILED")
+        
+        # Priority 5: Data Structure
+        print("\n📊 NOTIFICATION DATA STRUCTURE:")
+        data_structure_result = next((r for r in self.test_results if r["test"] == "Notification Data Structure"), None)
+        if data_structure_result and "✅ PASS" in data_structure_result["status"]:
+            print("   ✅ API responses contain correct data for notifications")
+        else:
+            print("   ❌ API data structure issues found")
+        
+        # Approve/Reject functionality
+        print("\n✅ APPROVE/REJECT FUNCTIONALITY:")
         approve_results = [r for r in self.test_results if "Approve Entry" in r["test"]]
-        reject_results = [r for r in self.test_results if "Reject Entry" in r["test"]]
-        
         if approve_results:
             approve_success = any("✅ PASS" in r["status"] for r in approve_results)
             if approve_success:
                 print("   ✅ Approve functionality working")
             else:
                 print("   ❌ Approve functionality FAILED")
+        else:
+            print("   ⚠️ Approve functionality not tested (no approvals available)")
         
-        if reject_results:
-            reject_success = any("✅ PASS" in r["status"] for r in reject_results)
-            if reject_success:
-                print("   ✅ Reject functionality working")
-            else:
-                print("   ❌ Reject functionality FAILED")
-        
-        # Check CORS
+        # CORS
         cors_result = next((r for r in self.test_results if r["test"] == "CORS Configuration"), None)
         if cors_result and "✅ PASS" in cors_result["status"]:
             print("   ✅ CORS configuration allows nj.zexus.co")
@@ -950,6 +1000,22 @@ class NotificationSystemTester:
             print("   ❌ CORS configuration may block nj.zexus.co")
         
         print("\n" + "=" * 80)
+        
+        # PWA Notification System Status
+        print("🔔 PWA NOTIFICATION SYSTEM STATUS:")
+        critical_apis_working = all([
+            approval_count_result and "✅ PASS" in approval_count_result["status"],
+            get_approvals_result and "✅ PASS" in get_approvals_result["status"],
+            payment_admin_result and "✅ PASS" in payment_admin_result["status"],
+            data_structure_result and "✅ PASS" in data_structure_result["status"]
+        ])
+        
+        if critical_apis_working:
+            print("✅ PWA notification system APIs are READY for 30-second background polling")
+        else:
+            print("❌ PWA notification system has CRITICAL ISSUES that need fixing")
+        
+        print("=" * 80)
 
 if __name__ == "__main__":
     tester = LiveApprovalSystemTester()
