@@ -1006,14 +1006,14 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
         "status": "owes" if balance > 0 else "paid" if balance == 0 else "advance"
     }
 
-# --- INSTALLMENT PLAN ROUTES ---
+# --- ENHANCED INSTALLMENT PLAN ROUTES ---
 
 @api_router.post("/installment-plans", response_model=InstallmentPlan)
 async def create_installment_plan(
     plan: InstallmentPlanCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Create installment plan for customer"""
+    """Create installment plan for customer with auto-generated schedule"""
     # Get customer name
     customer = await db.customers.find_one({"id": plan.customer_id})
     if not customer:
@@ -1028,34 +1028,187 @@ async def create_installment_plan(
         due_day=plan.due_day,
         start_date=plan.start_date,
         end_date=plan.end_date,
+        remaining_amount=plan.total_amount,
         created_by=current_user["username"]
     )
     
+    # Save plan
     await db.installment_plans.insert_one(plan_obj.dict())
+    
+    # Generate installment schedule
+    schedules = generate_installment_schedule(plan_obj.dict())
+    for schedule in schedules:
+        await db.installment_schedules.insert_one(schedule.dict())
+    
     return plan_obj
+
+@api_router.put("/installment-plans/{plan_id}", response_model=InstallmentPlan)
+async def update_installment_plan(
+    plan_id: str,
+    plan_update: InstallmentPlanUpdate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update installment plan"""
+    # Get existing plan
+    existing_plan = await db.installment_plans.find_one({"id": plan_id})
+    if not existing_plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+    
+    # Update plan
+    update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
+    if update_data:
+        await db.installment_plans.update_one({"id": plan_id}, {"$set": update_data})
+        
+        # If schedule-affecting fields changed, regenerate schedule
+        schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
+        if any(field in update_data for field in schedule_fields):
+            # Delete existing unpaid schedules
+            await db.installment_schedules.delete_many({"plan_id": plan_id, "status": "pending"})
+            
+            # Get updated plan
+            updated_plan = await db.installment_plans.find_one({"id": plan_id})
+            
+            # Regenerate schedule
+            schedules = generate_installment_schedule(updated_plan)
+            for schedule in schedules:
+                await db.installment_schedules.insert_one(schedule.dict())
+    
+    updated_plan = await db.installment_plans.find_one({"id": plan_id})
+    return InstallmentPlan(**updated_plan)
 
 @api_router.get("/installment-plans/{customer_id}")
 async def get_customer_installment_plans(
     customer_id: str,
     _: dict = Depends(get_current_user)
 ):
-    """Get installment plans for customer"""
-    plans = await db.installment_plans.find({"customer_id": customer_id, "is_active": True}).to_list(length=None)
+    """Get installment plans for customer with payment summary"""
+    plans = await db.installment_plans.find({"customer_id": customer_id}).to_list(length=None)
+    
+    for plan in plans:
+        # Calculate paid amount
+        payments = await db.installment_payments.find({"plan_id": plan["id"]}).to_list(length=None)
+        total_paid = sum(payment["amount"] for payment in payments)
+        plan["paid_amount"] = total_paid
+        plan["remaining_amount"] = plan["total_amount"] - total_paid
+    
     return [InstallmentPlan(**plan) for plan in plans]
 
-@api_router.put("/installment-plans/{plan_id}/deactivate")
-async def deactivate_installment_plan(
+@api_router.get("/installment-plans/{plan_id}/schedule")
+async def get_installment_schedule(
+    plan_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get installment schedule with payment status"""
+    schedules = await db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=None)
+    
+    # Update overdue status
+    today = date.today().isoformat()
+    for schedule in schedules:
+        if schedule["status"] == "pending" and schedule["due_date"] < today:
+            due_date = datetime.fromisoformat(schedule["due_date"]).date()
+            days_overdue = (date.today() - due_date).days
+            await db.installment_schedules.update_one(
+                {"id": schedule["id"]}, 
+                {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+            )
+            schedule["status"] = "overdue"
+            schedule["days_overdue"] = days_overdue
+    
+    return [InstallmentSchedule(**schedule) for schedule in schedules]
+
+@api_router.post("/installment-payments", response_model=InstallmentPayment)
+async def record_installment_payment(
+    payment: InstallmentPaymentCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Record payment against installment plan"""
+    # Verify plan exists
+    plan = await db.installment_plans.find_one({"id": payment.plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+    
+    payment_obj = InstallmentPayment(
+        plan_id=payment.plan_id,
+        schedule_id=payment.schedule_id,
+        customer_id=plan["customer_id"],
+        amount=payment.amount,
+        payment_date=payment.payment_date,
+        payment_type=payment.payment_type,
+        notes=payment.notes,
+        created_by=current_user["username"]
+    )
+    
+    # Save payment
+    await db.installment_payments.insert_one(payment_obj.dict())
+    
+    # Update schedule if linked to specific installment
+    if payment.schedule_id:
+        schedule = await db.installment_schedules.find_one({"id": payment.schedule_id})
+        if schedule:
+            new_paid_amount = schedule.get("paid_amount", 0) + payment.amount
+            
+            if new_paid_amount >= schedule["due_amount"]:
+                # Fully paid
+                await db.installment_schedules.update_one(
+                    {"id": payment.schedule_id},
+                    {"$set": {
+                        "status": "paid",
+                        "paid_amount": new_paid_amount,
+                        "paid_date": payment.payment_date
+                    }}
+                )
+            else:
+                # Partially paid
+                await db.installment_schedules.update_one(
+                    {"id": payment.schedule_id},
+                    {"$set": {
+                        "status": "partial",
+                        "paid_amount": new_paid_amount,
+                        "paid_date": payment.payment_date
+                    }}
+                )
+    
+    # Update plan totals
+    total_payments = await db.installment_payments.find({"plan_id": payment.plan_id}).to_list(length=None)
+    total_paid = sum(p["amount"] for p in total_payments)
+    remaining = plan["total_amount"] - total_paid
+    
+    await db.installment_plans.update_one(
+        {"id": payment.plan_id},
+        {"$set": {
+            "paid_amount": total_paid,
+            "remaining_amount": remaining,
+            "is_active": remaining > 0
+        }}
+    )
+    
+    return payment_obj
+
+@api_router.get("/installment-plans/{plan_id}/payments")
+async def get_installment_payments(
+    plan_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get all payments for installment plan"""
+    payments = await db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=None)
+    return [InstallmentPayment(**payment) for payment in payments]
+
+@api_router.delete("/installment-plans/{plan_id}")
+async def delete_installment_plan(
     plan_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Deactivate installment plan"""
-    result = await db.installment_plans.update_one(
-        {"id": plan_id},
-        {"$set": {"is_active": False}}
-    )
-    if result.modified_count == 0:
+    """Delete installment plan and related data"""
+    # Delete plan
+    result = await db.installment_plans.delete_one({"id": plan_id})
+    if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Installment plan not found")
-    return {"message": "Installment plan deactivated"}
+    
+    # Delete related schedules and payments
+    await db.installment_schedules.delete_many({"plan_id": plan_id})
+    await db.installment_payments.delete_many({"plan_id": plan_id})
+    
+    return {"message": "Installment plan deleted successfully"}
 
 # --- PAYMENT REMINDER ROUTES ---
 
