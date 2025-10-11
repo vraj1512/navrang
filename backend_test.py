@@ -807,6 +807,344 @@ class WhatsAppIntegrationTester:
         except Exception as e:
             self.log_test("Analyze Approval Data Structure", False, f"Exception: {str(e)}")
             return False
+
+    # ============ WHATSAPP INTEGRATION TESTS ============
+    
+    def test_create_customer_with_phone(self):
+        """Test customer creation with phone field for WhatsApp integration"""
+        if not self.admin_token:
+            self.log_test("Create Customer with Phone", False, "No admin token available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create test customer with phone number for WhatsApp
+            customer_data = {
+                "name": "Mahipat Bhai",
+                "contact": "+919429159819",  # Phone field for WhatsApp
+                "address": "Rajkot, Gujarat"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/customers",
+                headers=headers,
+                json=customer_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                customer_id = data.get("id")
+                
+                self.log_test(
+                    "Create Customer with Phone",
+                    True,
+                    f"Customer created successfully. Name: {data.get('name')}, Contact: {data.get('contact')}, ID: {customer_id}",
+                    {"status_code": response.status_code, "customer_id": customer_id, "contact": data.get('contact')}
+                )
+                return customer_id
+            else:
+                self.log_test(
+                    "Create Customer with Phone",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Create Customer with Phone", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_create_installment_plan(self, customer_id):
+        """Test installment plan creation for WhatsApp payment reminders"""
+        if not self.admin_token or not customer_id:
+            self.log_test("Create Installment Plan", False, "No admin token or customer ID available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create installment plan like Mahipat Bhai scenario (₹3,00,000 total, ₹50,000 monthly)
+            plan_data = {
+                "customer_id": customer_id,
+                "total_amount": 300000.0,  # ₹3,00,000
+                "installment_amount": 50000.0,  # ₹50,000 monthly
+                "frequency": "monthly",
+                "due_day": 15,  # 15th of each month
+                "start_date": "2024-01-15"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/installment-plans",
+                headers=headers,
+                json=plan_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                plan_id = data.get("id")
+                
+                self.log_test(
+                    "Create Installment Plan",
+                    True,
+                    f"Installment plan created. Total: ₹{data.get('total_amount')}, Monthly: ₹{data.get('installment_amount')}, Plan ID: {plan_id}",
+                    {"status_code": response.status_code, "plan_id": plan_id, "total_amount": data.get('total_amount')}
+                )
+                return plan_id
+            else:
+                self.log_test(
+                    "Create Installment Plan",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Create Installment Plan", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_record_payment(self, plan_id, customer_id):
+        """Test payment recording to generate voucher data for WhatsApp sharing"""
+        if not self.admin_token or not plan_id:
+            self.log_test("Record Payment", False, "No admin token or plan ID available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Record a payment to generate voucher data
+            payment_data = {
+                "plan_id": plan_id,
+                "amount": 50000.0,  # ₹50,000 payment
+                "payment_date": "2024-01-15",
+                "payment_type": "regular",
+                "notes": "Monthly installment payment - WhatsApp voucher test"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/installment-payments",
+                headers=headers,
+                json=payment_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                payment_id = data.get("id")
+                
+                self.log_test(
+                    "Record Payment",
+                    True,
+                    f"Payment recorded successfully. Amount: ₹{data.get('amount')}, Date: {data.get('payment_date')}, Payment ID: {payment_id}",
+                    {"status_code": response.status_code, "payment_id": payment_id, "amount": data.get('amount')}
+                )
+                return payment_id
+            else:
+                self.log_test(
+                    "Record Payment",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Record Payment", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_get_installment_schedule(self, plan_id):
+        """Test installment schedule retrieval for WhatsApp reminder data"""
+        if not self.admin_token or not plan_id:
+            self.log_test("Get Installment Schedule", False, "No admin token or plan ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = requests.get(f"{BASE_URL}/installment-plans/{plan_id}/schedule", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                schedule_count = len(data)
+                
+                # Analyze schedule data for WhatsApp integration
+                details = f"Retrieved {schedule_count} installment schedules"
+                if schedule_count > 0:
+                    first_schedule = data[0]
+                    due_date = first_schedule.get("due_date")
+                    due_amount = first_schedule.get("due_amount")
+                    status = first_schedule.get("status")
+                    details += f". First installment: Due {due_date}, Amount ₹{due_amount}, Status: {status}"
+                
+                self.log_test(
+                    "Get Installment Schedule",
+                    True,
+                    details,
+                    {"status_code": response.status_code, "schedule_count": schedule_count}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Get Installment Schedule",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Get Installment Schedule", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_get_payment_history(self, plan_id):
+        """Test payment history retrieval for voucher generation"""
+        if not self.admin_token or not plan_id:
+            self.log_test("Get Payment History", False, "No admin token or plan ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = requests.get(f"{BASE_URL}/installment-plans/{plan_id}/payments", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                payment_count = len(data)
+                
+                # Analyze payment data for voucher generation
+                details = f"Retrieved {payment_count} payment records"
+                if payment_count > 0:
+                    latest_payment = data[0]  # Sorted by payment_date desc
+                    amount = latest_payment.get("amount")
+                    payment_date = latest_payment.get("payment_date")
+                    payment_type = latest_payment.get("payment_type")
+                    details += f". Latest payment: ₹{amount} on {payment_date} ({payment_type})"
+                
+                self.log_test(
+                    "Get Payment History",
+                    True,
+                    details,
+                    {"status_code": response.status_code, "payment_count": payment_count}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Get Payment History",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Get Payment History", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_customer_balance_calculation(self, customer_id):
+        """Test customer balance calculation for WhatsApp payment status"""
+        if not self.admin_token or not customer_id:
+            self.log_test("Customer Balance Calculation", False, "No admin token or customer ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = requests.get(f"{BASE_URL}/customers/{customer_id}/balance", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                balance = data.get("balance", 0)
+                total_credit = data.get("total_credit", 0)
+                total_debit = data.get("total_debit", 0)
+                status = data.get("status", "unknown")
+                
+                self.log_test(
+                    "Customer Balance Calculation",
+                    True,
+                    f"Balance calculated successfully. Total Credit: ₹{total_credit}, Total Debit: ₹{total_debit}, Balance: ₹{balance}, Status: {status}",
+                    {"status_code": response.status_code, "balance": balance, "status": status}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Customer Balance Calculation",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Customer Balance Calculation", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_whatsapp_data_structure(self):
+        """Test that all APIs return proper data structure for WhatsApp integration"""
+        if not self.admin_token:
+            self.log_test("WhatsApp Data Structure", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test customer list structure
+            customers_response = requests.get(f"{BASE_URL}/customers", headers=headers, timeout=10)
+            reminders_response = requests.get(f"{BASE_URL}/payment-reminders/due-today", headers=headers, timeout=10)
+            
+            structure_issues = []
+            
+            # Check customers structure for WhatsApp contact info
+            if customers_response.status_code == 200:
+                customers_data = customers_response.json()
+                if not isinstance(customers_data, list):
+                    structure_issues.append("Customers endpoint should return array")
+                elif len(customers_data) > 0:
+                    customer = customers_data[0]
+                    required_fields = ["id", "name", "contact"]  # contact field needed for WhatsApp
+                    for field in required_fields:
+                        if field not in customer:
+                            structure_issues.append(f"Customer missing required field for WhatsApp: {field}")
+            else:
+                structure_issues.append(f"Customers endpoint failed ({customers_response.status_code})")
+            
+            # Check payment reminders structure for WhatsApp notifications
+            if reminders_response.status_code == 200:
+                reminders_data = reminders_response.json()
+                if not isinstance(reminders_data, list):
+                    structure_issues.append("Payment reminders endpoint should return array")
+                elif len(reminders_data) > 0:
+                    reminder = reminders_data[0]
+                    required_fields = ["id", "customer_name", "due_date", "amount", "whatsapp_sent", "customer_id"]
+                    for field in required_fields:
+                        if field not in reminder:
+                            structure_issues.append(f"Payment reminder missing required field for WhatsApp: {field}")
+            else:
+                structure_issues.append(f"Payment reminders endpoint failed ({reminders_response.status_code})")
+            
+            if not structure_issues:
+                self.log_test(
+                    "WhatsApp Data Structure",
+                    True,
+                    "All APIs return proper data structure for WhatsApp integration",
+                    {
+                        "customers_status": customers_response.status_code,
+                        "reminders_status": reminders_response.status_code
+                    }
+                )
+                return True
+            else:
+                self.log_test(
+                    "WhatsApp Data Structure",
+                    False,
+                    f"WhatsApp data structure issues found: {'; '.join(structure_issues)}",
+                    {"issues": structure_issues}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("WhatsApp Data Structure", False, f"Exception: {str(e)}")
+            return False
     
     def run_comprehensive_test(self):
         """Run comprehensive notification and approval system test"""
