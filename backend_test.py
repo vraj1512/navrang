@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-URGENT LIVE PRODUCTION APPROVAL SYSTEM DEBUG
-Testing approval system at https://api.nj.zexus.co for reported issue:
-- Staff 'aakashm' added jewellery entry
-- Admin can see notification but cannot approve/decline
+NOTIFICATION AND APPROVAL SYSTEM API TESTING
+Testing enhanced PWA notification system APIs for proper functionality:
+
+PRIORITY TESTING:
+1. Approval System APIs - GET /api/approvals/count and GET /api/approvals for admin users
+2. Payment Reminder APIs - GET /api/payment-reminders/due-today for admin/staff users  
+3. Authentication - Verify JWT tokens work correctly for API calls
+4. Role-Based Access - Ensure Karigar users cannot access admin-only notification endpoints
+5. Data Structure - Verify API responses contain correct data for notification display
+
+The enhanced notification system polls these APIs every 30 seconds in background.
 """
 
 import requests
@@ -11,10 +18,10 @@ import json
 import sys
 from datetime import datetime
 
-# LIVE PRODUCTION BACKEND URL
+# Backend URL from frontend/.env (corrected)
 BASE_URL = "https://api.nj.zexus.co/api"
 
-# Test credentials
+# Test credentials for all user roles
 ADMIN_CREDENTIALS = {
     "username": "vrajanandpara", 
     "password": "9429159819"
@@ -23,6 +30,11 @@ ADMIN_CREDENTIALS = {
 STAFF_CREDENTIALS = {
     "username": "aakashm",
     "password": "9328888215"
+}
+
+KARIGAR_CREDENTIALS = {
+    "username": "mahendrabhai",
+    "password": "9925511841"
 }
 
 class LiveApprovalSystemTester:
