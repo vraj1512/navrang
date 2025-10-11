@@ -59,11 +59,16 @@ const UserManagement = () => {
 
   const fetchUsers = async () => {
     try {
-      const response = await axios.get(`${API}/users`);
+      const response = await get('/users');
       setUsers(response.data);
     } catch (error) {
       console.error('Error fetching users:', error);
-      toast.error('Failed to load users');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load users');
+      }
     } finally {
       setIsLoading(false);
     }
