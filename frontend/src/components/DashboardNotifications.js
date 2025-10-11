@@ -263,14 +263,30 @@ const DashboardNotifications = () => {
           )}
         </h3>
         
-        {notificationPermission !== 'granted' && (
-          <Button
-            onClick={enableNotifications}
-            className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1"
-          >
-            Enable Push Notifications
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {notificationPermission !== 'granted' && (
+            <Button
+              onClick={enableNotifications}
+              className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1"
+            >
+              Enable Push Notifications
+            </Button>
+          )}
+          {notificationPermission === 'granted' && (
+            <Button
+              onClick={async () => {
+                await notificationManager.showNotification('Test Notification', {
+                  body: 'PWA notifications are working! You will receive alerts even when the app is closed.',
+                  requireInteraction: false
+                });
+                toast.success('Test notification sent!');
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1"
+            >
+              Test Notification
+            </Button>
+          )}
+        </div>
       </div>
 
       {notificationPermission === 'granted' && (
