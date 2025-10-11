@@ -450,7 +450,7 @@
     - "URGENT: Deploy latest backend code to production"
     - "Fix Customer Installment Tracking Module deployment"
     - "Complete Navrang Jewellers Rebranding deployment"
-    - "Resolve frontend deployment issues"
+    - "Fix Notification Center page routing (/notifications 404 error)"
   stuck_tasks: 
     - "Customer Installment Tracking Module - deployment failure"
     - "Navrang Jewellers Rebranding - incomplete deployment"
