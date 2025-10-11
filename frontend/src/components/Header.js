@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import NotificationSystem from './NotificationSystem';
 
 const Header = ({ title, subtitle }) => {
   const navigate = useNavigate();
