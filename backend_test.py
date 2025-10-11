@@ -1233,7 +1233,7 @@ class WhatsAppIntegrationTester:
     def print_summary(self):
         """Print test summary"""
         print("\n" + "=" * 80)
-        print("🔔 NOTIFICATION AND APPROVAL SYSTEM TEST SUMMARY")
+        print("📱 WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS TEST SUMMARY")
         print("=" * 80)
         
         passed = sum(1 for result in self.test_results if "✅ PASS" in result["status"])
