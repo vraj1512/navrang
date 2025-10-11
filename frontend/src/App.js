@@ -256,6 +256,16 @@ function App() {
               } 
             />
             
+            {/* Notification Center - Admin Only */}
+            <Route 
+              path="/notifications" 
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <NotificationCenter />
+                </ProtectedRoute>
+              } 
+            />
+            
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
