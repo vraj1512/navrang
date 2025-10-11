@@ -13,7 +13,6 @@ import LedgerView from "./pages/LedgerView";
 import SettlementForm from "./pages/SettlementForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
-import CustomerSales from "./pages/CustomerSales";
 import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
 
