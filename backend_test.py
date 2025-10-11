@@ -19,7 +19,7 @@ import json
 import sys
 from datetime import datetime
 
-# Backend URL from frontend/.env (corrected)
+# Backend URL - using correct production URL based on test_result.md
 BASE_URL = "https://api.nj.zexus.co/api"
 
 # Test credentials for all user roles
