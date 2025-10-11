@@ -1257,25 +1257,31 @@ class WhatsAppIntegrationTester:
         # Show critical findings by priority
         print("🔍 PRIORITY TEST RESULTS:")
         
-        # Priority 1: Approval System APIs
-        print("\n📋 APPROVAL SYSTEM APIs:")
+        # Priority 1: Customer Installment APIs
+        print("\n👥 CUSTOMER INSTALLMENT APIs:")
         admin_login_result = next((r for r in self.test_results if r["test"] == "Admin Login"), None)
         if admin_login_result and "✅ PASS" in admin_login_result["status"]:
             print("   ✅ Admin authentication working")
         else:
             print("   ❌ Admin authentication FAILED")
         
-        approval_count_result = next((r for r in self.test_results if r["test"] == "Approval Count"), None)
-        if approval_count_result and "✅ PASS" in approval_count_result["status"]:
-            print("   ✅ GET /api/approvals/count working")
+        customer_create_result = next((r for r in self.test_results if r["test"] == "Create Customer with Phone"), None)
+        if customer_create_result and "✅ PASS" in customer_create_result["status"]:
+            print("   ✅ POST /api/customers (with phone) working")
         else:
-            print("   ❌ GET /api/approvals/count FAILED")
+            print("   ❌ POST /api/customers (with phone) FAILED")
         
-        get_approvals_result = next((r for r in self.test_results if r["test"] == "Get Approvals"), None)
-        if get_approvals_result and "✅ PASS" in get_approvals_result["status"]:
-            print("   ✅ GET /api/approvals working")
+        plan_create_result = next((r for r in self.test_results if r["test"] == "Create Installment Plan"), None)
+        if plan_create_result and "✅ PASS" in plan_create_result["status"]:
+            print("   ✅ POST /api/installment-plans working")
         else:
-            print("   ❌ GET /api/approvals FAILED")
+            print("   ❌ POST /api/installment-plans FAILED")
+        
+        payment_record_result = next((r for r in self.test_results if r["test"] == "Record Payment"), None)
+        if payment_record_result and "✅ PASS" in payment_record_result["status"]:
+            print("   ✅ POST /api/installment-payments working")
+        else:
+            print("   ❌ POST /api/installment-payments FAILED")
         
         # Priority 2: Payment Reminder APIs
         print("\n💰 PAYMENT REMINDER APIs:")
