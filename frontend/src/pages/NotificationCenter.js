@@ -97,11 +97,7 @@ const NotificationCenter = () => {
     try {
       console.log('Rejecting entry with ID:', selectedApproval.id, 'Reason:', rejectReason);
       
-      const response = await axios.post(
-        `${API}/approvals/${selectedApproval.id}/reject`, 
-        { reason: rejectReason }, 
-        getAxiosConfig()
-      );
+      const response = await post(`/approvals/${selectedApproval.id}/reject`, { reason: rejectReason });
       console.log('Rejection response:', response.data);
       
       toast.success('Entry rejected successfully!');
@@ -114,7 +110,8 @@ const NotificationCenter = () => {
       console.error('Error details:', error.response?.data);
       
       if (error.response?.status === 401) {
-        toast.error('Authentication failed. Please login again.');
+        toast.error('Session expired. Please login again.');
+        navigate('/');
       } else if (error.response?.status === 404) {
         toast.error('Approval entry not found. It may have been processed already.');
         fetchPendingApprovals(); // Refresh to remove stale data
