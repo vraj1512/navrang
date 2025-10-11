@@ -738,18 +738,34 @@ const CustomerInstallments = () => {
                       <p className="text-gray-500 text-center py-4">No transactions found</p>
                     ) : (
                       salesEntries.map((entry) => (
-                        <div key={entry.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                          <div>
+                        <div key={entry.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100">
+                          <div className="flex-1">
                             <p className="font-medium text-gray-900">{entry.description}</p>
                             <p className="text-sm text-gray-600">
                               {formatDate(entry.created_at)} • by {entry.created_by}
                             </p>
                           </div>
-                          <div className="text-right">
-                            <p className={`font-bold ${entry.transaction_type === 'credit' ? 'text-red-600' : 'text-green-600'}`}>
-                              {entry.transaction_type === 'credit' ? '+' : '-'}₹{entry.amount.toFixed(2)}
-                            </p>
-                            <p className="text-xs text-gray-500 capitalize">{entry.transaction_type}</p>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <p className={`font-bold ${entry.transaction_type === 'credit' ? 'text-red-600' : 'text-green-600'}`}>
+                                {entry.transaction_type === 'credit' ? '+' : '-'}₹{entry.amount.toFixed(2)}
+                              </p>
+                              <p className="text-xs text-gray-500 capitalize">{entry.transaction_type}</p>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                onClick={() => handleEditTransaction(entry)}
+                                className="bg-blue-500 hover:bg-blue-600 text-white text-xs px-2 py-1 h-auto"
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                onClick={() => handleDeleteTransaction(entry.id)}
+                                className="bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1 h-auto"
+                              >
+                                Delete
+                              </Button>
+                            </div>
                           </div>
                         </div>
                       ))
