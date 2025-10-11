@@ -1283,8 +1283,8 @@ class WhatsAppIntegrationTester:
         else:
             print("   ❌ POST /api/installment-payments FAILED")
         
-        # Priority 2: Payment Reminder APIs
-        print("\n💰 PAYMENT REMINDER APIs:")
+        # Priority 2: Payment Reminder APIs for WhatsApp
+        print("\n💰 PAYMENT REMINDER APIs FOR WHATSAPP:")
         payment_admin_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Admin)"), None)
         if payment_admin_result and "✅ PASS" in payment_admin_result["status"]:
             print("   ✅ GET /api/payment-reminders/due-today (Admin) working")
@@ -1296,6 +1296,26 @@ class WhatsAppIntegrationTester:
             print("   ✅ GET /api/payment-reminders/due-today (Staff) working")
         else:
             print("   ❌ GET /api/payment-reminders/due-today (Staff) FAILED")
+        
+        # Priority 3: Voucher Generation
+        print("\n🧾 VOUCHER GENERATION FOR WHATSAPP:")
+        schedule_result = next((r for r in self.test_results if r["test"] == "Get Installment Schedule"), None)
+        if schedule_result and "✅ PASS" in schedule_result["status"]:
+            print("   ✅ GET /api/installment-plans/{id}/schedule working")
+        else:
+            print("   ❌ GET /api/installment-plans/{id}/schedule FAILED")
+        
+        payment_history_result = next((r for r in self.test_results if r["test"] == "Get Payment History"), None)
+        if payment_history_result and "✅ PASS" in payment_history_result["status"]:
+            print("   ✅ GET /api/installment-plans/{id}/payments working")
+        else:
+            print("   ❌ GET /api/installment-plans/{id}/payments FAILED")
+        
+        balance_result = next((r for r in self.test_results if r["test"] == "Customer Balance Calculation"), None)
+        if balance_result and "✅ PASS" in balance_result["status"]:
+            print("   ✅ GET /api/customers/{id}/balance working")
+        else:
+            print("   ❌ GET /api/customers/{id}/balance FAILED")
         
         # Priority 3: Authentication
         print("\n🔐 JWT AUTHENTICATION:")
