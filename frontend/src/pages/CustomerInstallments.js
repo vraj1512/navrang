@@ -786,6 +786,68 @@ const CustomerInstallments = () => {
             )}
           </div>
         </div>
+
+        {/* Voucher Modal */}
+        {showVoucherModal && generatedVoucher && voucherData && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-2xl p-6 bg-white max-h-screen overflow-y-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-semibold text-gray-900">
+                  Payment Voucher Generated! 🎉
+                </h3>
+                <Button
+                  onClick={() => setShowVoucherModal(false)}
+                  className="bg-gray-500 hover:bg-gray-600 text-white text-sm px-3 py-1"
+                >
+                  ✕
+                </Button>
+              </div>
+
+              {/* Voucher Preview */}
+              <div className="mb-6 text-center">
+                <img 
+                  src={generatedVoucher} 
+                  alt="Payment Voucher" 
+                  className="mx-auto border-2 border-amber-300 rounded-lg shadow-lg max-w-full h-auto"
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Button
+                  onClick={sendVoucherWhatsApp}
+                  className="bg-green-600 hover:bg-green-700 text-white font-medium py-3"
+                  disabled={!selectedCustomer.contact}
+                >
+                  📱 Send via WhatsApp
+                </Button>
+                
+                <Button
+                  onClick={downloadVoucher}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3"
+                >
+                  💾 Download Voucher
+                </Button>
+              </div>
+
+              {!selectedCustomer.contact && (
+                <p className="text-red-600 text-sm mt-2 text-center">
+                  ⚠️ Add customer contact number to enable WhatsApp sharing
+                </p>
+              )}
+
+              <div className="mt-4 p-3 bg-amber-50 rounded-lg">
+                <p className="text-sm text-amber-800">
+                  <strong>Receipt Details:</strong><br/>
+                  Customer: {voucherData.customerName}<br/>
+                  Amount: ₹{voucherData.amountReceived.toLocaleString('en-IN')}<br/>
+                  Remaining: {voucherData.remainingBalance === 0 ? 'FULLY PAID ✓' : `₹${voucherData.remainingBalance.toLocaleString('en-IN')}`}<br/>
+                  Receipt No: {voucherData.receiptNo}
+                </p>
+              </div>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );
