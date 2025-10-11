@@ -85,9 +85,9 @@ const CustomerInstallments = () => {
   const fetchCustomerData = async (customerId) => {
     try {
       const [balanceResponse, entriesResponse, plansResponse] = await Promise.all([
-        axios.get(`${API}/customers/${customerId}/balance`, getAxiosConfig()),
-        axios.get(`${API}/sales-entries/${customerId}`, getAxiosConfig()),
-        axios.get(`${API}/installment-plans/${customerId}`, getAxiosConfig())
+        get(`/customers/${customerId}/balance`),
+        get(`/sales-entries/${customerId}`),
+        get(`/installment-plans/${customerId}`)
       ]);
       
       setCustomerBalance(balanceResponse.data);
@@ -95,7 +95,12 @@ const CustomerInstallments = () => {
       setInstallmentPlans(plansResponse.data);
     } catch (error) {
       console.error('Error fetching customer data:', error);
-      toast.error('Failed to load customer data');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load customer data');
+      }
     }
   };
 
