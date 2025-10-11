@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-NOTIFICATION AND APPROVAL SYSTEM API TESTING
-Testing enhanced PWA notification system APIs for proper functionality:
+WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS API TESTING
+Testing enhanced WhatsApp integration functionality for Customer Installments module:
 
 PRIORITY TESTING:
-1. Approval System APIs - GET /api/approvals/count and GET /api/approvals for admin users
-2. Payment Reminder APIs - GET /api/payment-reminders/due-today for admin/staff users  
-3. Authentication - Verify JWT tokens work correctly for API calls
-4. Role-Based Access - Ensure Karigar users cannot access admin-only notification endpoints
-5. Data Structure - Verify API responses contain correct data for notification display
+1. Customer Installment APIs - Test customer creation, installment plan creation, and payment recording
+2. Payment Reminder APIs - Test GET /api/payment-reminders/due-today for WhatsApp integration
+3. Voucher Generation - Ensure payment vouchers are being generated correctly for WhatsApp sharing
+4. Authentication - Verify JWT tokens work for all WhatsApp-related API calls
+5. Data Structure - Verify APIs return proper data structure needed for enhanced WhatsApp sharing
 
-The enhanced notification system polls these APIs every 30 seconds in background.
+The enhanced WhatsApp integration provides OKCredit-style functionality where clicking "Share to WhatsApp" 
+opens device's WhatsApp app directly, goes to customer contact, and includes both image and text.
 """
 
 import requests
