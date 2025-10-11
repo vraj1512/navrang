@@ -165,29 +165,50 @@ const CustomerInstallments = () => {
     }
 
     try {
-      const response = await post('/sales-entries', {
-        ...transactionForm,
-        amount: parseFloat(transactionForm.amount)
-      });
+      const amount = parseFloat(transactionForm.amount);
       
-      toast.success('Transaction added successfully');
+      if (editingTransaction) {
+        // Update existing transaction
+        await put(`/sales-entries/${editingTransaction.id}`, {
+          ...transactionForm,
+          amount: amount
+        });
+        toast.success('Transaction updated successfully');
+        setEditingTransaction(null);
+      } else {
+        // Add new transaction
+        await post('/sales-entries', {
+          ...transactionForm,
+          amount: amount
+        });
+        toast.success('Transaction added successfully');
+        
+        // Generate voucher for debit transactions (payments received)
+        if (transactionForm.transaction_type === 'debit') {
+          // Calculate new remaining balance
+          const newBalance = Math.max(0, customerBalance.balance - amount);
+          generatePaymentVoucher(amount, newBalance);
+        }
+      }
+      
       setTransactionForm({ 
         customer_id: selectedCustomer.id, 
         transaction_type: 'credit', 
         amount: '', 
         description: '' 
       });
+      setAmountInWords('');
       setShowAddTransaction(false);
       
       // Refresh customer data
       await fetchCustomerData(selectedCustomer.id);
     } catch (error) {
-      console.error('Error adding transaction:', error);
+      console.error('Error processing transaction:', error);
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error(error.response?.data?.detail || 'Failed to add transaction');
+        toast.error(error.response?.data?.detail || 'Failed to process transaction');
       }
     }
   };
