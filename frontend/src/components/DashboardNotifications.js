@@ -24,6 +24,16 @@ const DashboardNotifications = () => {
     return () => clearInterval(interval);
   }, [user]);
 
+  // Initialize notifications when component mounts
+  useEffect(() => {
+    if (user && (isAdmin() || isStaff())) {
+      // Start background monitoring
+      notificationManager.initialize().then(() => {
+        notificationManager.checkForNotifications();
+      });
+    }
+  }, [user, isAdmin, isStaff]);
+
   const initializeNotifications = async () => {
     try {
       const granted = await notificationManager.requestPermission();
