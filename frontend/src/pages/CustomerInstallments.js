@@ -133,14 +133,19 @@ const CustomerInstallments = () => {
     }
 
     try {
-      const response = await axios.post(`${API}/customers`, customerForm, getAxiosConfig());
+      const response = await post('/customers', customerForm);
       toast.success('Customer added successfully');
       setCustomers(prev => [...prev, response.data]);
       setCustomerForm({ name: '', contact: '', address: '' });
       setShowAddCustomer(false);
     } catch (error) {
       console.error('Error adding customer:', error);
-      toast.error(error.response?.data?.detail || 'Failed to add customer');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to add customer');
+      }
     }
   };
 
