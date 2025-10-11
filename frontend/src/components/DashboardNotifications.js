@@ -1,0 +1,341 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { Card } from './ui/card';
+import { Button } from './ui/button';
+import { get, post } from '../utils/api';
+import { notificationManager, NotificationTypes, sendNotification } from '../utils/notifications';
+import { toast } from 'sonner';
+
+const DashboardNotifications = () => {
+  const { user, isAdmin, isStaff } = useAuth();
+  const [notifications, setNotifications] = useState([]);
+  const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [overduePlans, setOverduePlans] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [notificationPermission, setNotificationPermission] = useState('default');
+
+  useEffect(() => {
+    initializeNotifications();
+    fetchDashboardNotifications();
+    
+    // Set up periodic refresh
+    const interval = setInterval(fetchDashboardNotifications, 30000); // 30 seconds
+    
+    return () => clearInterval(interval);
+  }, [user]);
+
+  const initializeNotifications = async () => {
+    try {
+      const granted = await notificationManager.requestPermission();
+      setNotificationPermission(granted ? 'granted' : 'denied');
+    } catch (error) {
+      console.warn('Notification initialization failed:', error);
+      setNotificationPermission('denied');
+    }
+  };
+
+  const fetchDashboardNotifications = async () => {
+    try {
+      const promises = [];
+      
+      // Fetch based on user role
+      if (isAdmin()) {
+        promises.push(
+          get('/approvals'),
+          get('/payment-reminders/due-today'),
+          fetchOverdueInstallments()
+        );
+      } else if (isStaff()) {
+        promises.push(
+          get('/payment-reminders/due-today'),
+          fetchOverdueInstallments()
+        );
+      }
+
+      const results = await Promise.all(promises.filter(Boolean));
+      
+      if (isAdmin()) {
+        setPendingApprovals(results[0]?.data || []);
+        processNotifications(results);
+      } else if (isStaff()) {
+        processNotifications(results);
+      }
+
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const fetchOverdueInstallments = async () => {
+    try {
+      const response = await get('/customers');
+      const customers = response.data;
+      const overdue = [];
+      
+      for (const customer of customers) {
+        const plansResponse = await get(`/installment-plans/${customer.id}`);
+        const plans = plansResponse.data;
+        
+        for (const plan of plans) {
+          if (plan.is_active && plan.remaining_amount > 0) {
+            const scheduleResponse = await get(`/installment-plans/${plan.id}/schedule`);
+            const schedules = scheduleResponse.data;
+            
+            const overdueSchedules = schedules.filter(s => 
+              s.status === 'overdue' || (s.status === 'pending' && new Date(s.due_date) < new Date())
+            );
+            
+            if (overdueSchedules.length > 0) {
+              overdue.push({
+                customer: customer.name,
+                plan: plan,
+                overdueCount: overdueSchedules.length,
+                totalOverdue: overdueSchedules.reduce((sum, s) => sum + (s.due_amount - s.paid_amount), 0)
+              });
+            }
+          }
+        }
+      }
+      
+      return { data: overdue };
+    } catch (error) {
+      console.error('Error fetching overdue installments:', error);
+      return { data: [] };
+    }
+  };
+
+  const processNotifications = (results) => {
+    const allNotifications = [];
+    
+    // Process approvals (admin only)
+    if (isAdmin() && results[0]) {
+      const approvals = results[0].data || [];
+      approvals.forEach(approval => {
+        allNotifications.push({
+          id: `approval-${approval.id}`,
+          type: NotificationTypes.APPROVAL_NEEDED,
+          title: 'Approval Required',
+          message: `${approval.submitted_by_name} submitted ${approval.type === 'jewellery_entry' ? 'jewellery entry' : 'settlement'} for approval`,
+          timestamp: approval.created_at,
+          priority: 'high',
+          action: () => window.location.href = '/notifications'
+        });
+      });
+      
+      // Send push notifications for new approvals
+      if (approvals.length > 0 && notificationManager.isSupported()) {
+        sendNotification(
+          user.role,
+          NotificationTypes.APPROVAL_NEEDED,
+          `${approvals.length} Approval${approvals.length > 1 ? 's' : ''} Pending`,
+          `${approvals.length} entries need your approval`,
+          { url: '/notifications' }
+        );
+      }
+    }
+
+    // Process payment reminders (admin & staff)
+    if ((isAdmin() || isStaff()) && results[isAdmin() ? 1 : 0]) {
+      const reminders = results[isAdmin() ? 1 : 0].data || [];
+      reminders.forEach(reminder => {
+        allNotifications.push({
+          id: `reminder-${reminder.id}`,
+          type: NotificationTypes.PAYMENT_REMINDER,
+          title: 'Payment Due Today',
+          message: `${reminder.customer_name} - ₹${reminder.amount.toLocaleString('en-IN')} due today`,
+          timestamp: reminder.created_at,
+          priority: 'medium',
+          action: () => window.location.href = '/customer-installments'
+        });
+      });
+    }
+
+    // Process overdue installments (admin & staff)
+    if ((isAdmin() || isStaff()) && results[isAdmin() ? 2 : 1]) {
+      const overdue = results[isAdmin() ? 2 : 1].data || [];
+      setOverduePlans(overdue);
+      
+      overdue.forEach(item => {
+        allNotifications.push({
+          id: `overdue-${item.plan.id}`,
+          type: NotificationTypes.PAYMENT_REMINDER,
+          title: 'Overdue Payment',
+          message: `${item.customer} - ₹${item.totalOverdue.toLocaleString('en-IN')} overdue (${item.overdueCount} installments)`,
+          timestamp: new Date().toISOString(),
+          priority: 'high',
+          action: () => window.location.href = '/customer-installments'
+        });
+      });
+
+      // Send push notifications for overdue payments
+      if (overdue.length > 0 && notificationManager.isSupported()) {
+        sendNotification(
+          user.role,
+          NotificationTypes.PAYMENT_REMINDER,
+          'Overdue Payments Alert',
+          `${overdue.length} customer${overdue.length > 1 ? 's have' : ' has'} overdue payments`,
+          { url: '/customer-installments' }
+        );
+      }
+    }
+
+    // Sort by priority and timestamp
+    allNotifications.sort((a, b) => {
+      const priorityOrder = { 'high': 3, 'medium': 2, 'low': 1 };
+      if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
+        return priorityOrder[b.priority] - priorityOrder[a.priority];
+      }
+      return new Date(b.timestamp) - new Date(a.timestamp);
+    });
+
+    setNotifications(allNotifications.slice(0, 10)); // Keep latest 10
+  };
+
+  const handleNotificationClick = (notification) => {
+    if (notification.action) {
+      notification.action();
+    }
+  };
+
+  const enableNotifications = async () => {
+    try {
+      const granted = await notificationManager.requestPermission();
+      setNotificationPermission(granted ? 'granted' : 'denied');
+      if (granted) {
+        toast.success('Notifications enabled! You will receive alerts even when the app is closed.');
+      } else {
+        toast.error('Notification permission denied. You can enable it in your browser settings.');
+      }
+    } catch (error) {
+      toast.error('Failed to enable notifications. Please check your browser settings.');
+    }
+  };
+
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case 'high': return 'border-red-200 bg-red-50';
+      case 'medium': return 'border-yellow-200 bg-yellow-50';
+      default: return 'border-blue-200 bg-blue-50';
+    }
+  };
+
+  const getTypeIcon = (type) => {
+    switch (type) {
+      case NotificationTypes.APPROVAL_NEEDED: return '⚠️';
+      case NotificationTypes.PAYMENT_REMINDER: return '💰';
+      case NotificationTypes.SYSTEM_ALERT: return '🔔';
+      default: return '📢';
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <Card className="p-4 border border-amber-200">
+        <div className="flex items-center justify-center py-4">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-amber-600"></div>
+          <span className="ml-2 text-gray-600">Loading notifications...</span>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-4 border border-amber-200">
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="text-lg font-semibold text-gray-900 flex items-center">
+          🔔 Notification Center
+          {notifications.length > 0 && (
+            <span className="ml-2 bg-red-500 text-white text-xs rounded-full px-2 py-1">
+              {notifications.length}
+            </span>
+          )}
+        </h3>
+        
+        {notificationPermission !== 'granted' && (
+          <Button
+            onClick={enableNotifications}
+            className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1"
+          >
+            Enable Push Notifications
+          </Button>
+        )}
+      </div>
+
+      {notificationPermission === 'granted' && (
+        <div className="mb-3 p-2 bg-green-50 border border-green-200 rounded text-sm text-green-700">
+          ✅ Push notifications enabled - You'll receive alerts even when the app is closed
+        </div>
+      )}
+
+      <div className="space-y-2 max-h-96 overflow-y-auto">
+        {notifications.length === 0 ? (
+          <div className="text-center py-8 text-gray-500">
+            <svg className="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-5 5v-5zM11 17H6l5 5v-5zM12 12a4 4 0 108 0 4 4 0 00-8 0z" />
+            </svg>
+            <p className="font-medium">All caught up!</p>
+            <p className="text-sm">No pending notifications at this time.</p>
+          </div>
+        ) : (
+          notifications.map((notification) => (
+            <div
+              key={notification.id}
+              onClick={() => handleNotificationClick(notification)}
+              className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)}`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="text-lg">{getTypeIcon(notification.type)}</span>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-medium text-gray-900 truncate">{notification.title}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+                  <p className="text-xs text-gray-400 mt-1">
+                    {new Date(notification.timestamp).toLocaleString('en-IN')}
+                  </p>
+                </div>
+                <div className="flex-shrink-0">
+                  <span className={`px-2 py-1 text-xs rounded-full ${
+                    notification.priority === 'high' ? 'bg-red-100 text-red-800' :
+                    notification.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-blue-100 text-blue-800'
+                  }`}>
+                    {notification.priority}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Quick Summary */}
+      <div className="mt-4 pt-3 border-t border-amber-200">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+          {isAdmin() && (
+            <div>
+              <div className="text-2xl font-bold text-red-600">{pendingApprovals.length}</div>
+              <div className="text-xs text-gray-600">Pending Approvals</div>
+            </div>
+          )}
+          <div>
+            <div className="text-2xl font-bold text-yellow-600">{overduePlans.length}</div>
+            <div className="text-xs text-gray-600">Overdue Customers</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-green-600">
+              {notifications.filter(n => n.type === NotificationTypes.PAYMENT_REMINDER).length}
+            </div>
+            <div className="text-xs text-gray-600">Payment Reminders</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-blue-600">{notifications.length}</div>
+            <div className="text-xs text-gray-600">Total Notifications</div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
+export default DashboardNotifications;
