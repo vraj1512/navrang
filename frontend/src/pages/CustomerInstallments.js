@@ -7,7 +7,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
-import { get, post, put } from '../utils/api';
+import { get, post, put, del } from '../utils/api';
+import { formatCurrency } from '../utils/numberToWords';
+import { generateVoucherImage, generateWhatsAppLink } from '../utils/voucherGenerator';
 import { API } from '../App';
 
 const CustomerInstallments = () => {
