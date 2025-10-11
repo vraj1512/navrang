@@ -367,22 +367,27 @@ const CustomerInstallments = () => {
     if (!generatedVoucher) return;
     
     try {
-      // Convert base64 to blob
-      const response = await fetch(generatedVoucher);
-      const blob = await response.blob();
-      
-      // Copy to clipboard
-      await navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': blob })
-      ]);
-      
-      toast.success('Image copied! You can now paste it directly in WhatsApp chat.');
+      const result = await whatsappIntegration.copyImageToClipboard(generatedVoucher);
+      if (result.success) {
+        toast.success('📋 Image copied! Open WhatsApp and paste it in the customer chat.', { duration: 5000 });
+        toast.info('💡 Tip: Open WhatsApp → Go to customer chat → Long press → Paste', { duration: 7000 });
+      }
     } catch (error) {
       console.error('Copy failed:', error);
       // Fallback: download the image
       downloadVoucher();
-      toast.success('Copy not supported. Image downloaded instead!');
+      toast.success('Copy not supported on this device. Image downloaded instead!');
     }
+  };
+
+  const quickWhatsAppShare = () => {
+    if (!selectedCustomer.contact || !voucherData) {
+      toast.error('Customer contact required');
+      return;
+    }
+    
+    const result = whatsappIntegration.quickShareText(selectedCustomer.contact, voucherData);
+    toast.success(result.message);
   };
 
   const formatDate = (dateString) => {
