@@ -299,15 +299,50 @@ const CustomerInstallments = () => {
     }
   };
 
-  const sendVoucherWhatsApp = () => {
+  const sendVoucherWhatsApp = async () => {
     if (!selectedCustomer.contact || !voucherData) {
       toast.error('Customer contact number required');
       return;
     }
 
-    const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
-    window.open(whatsappLink, '_blank');
-    toast.success('WhatsApp opened with voucher message!');
+    if (!generatedVoucher) {
+      toast.error('Please generate voucher first');
+      return;
+    }
+
+    try {
+      toast.loading('Opening WhatsApp...', { duration: 2000 });
+
+      // Try enhanced sharing with image and text
+      const result = await shareToWhatsAppWithImage(selectedCustomer.contact, generatedVoucher, voucherData);
+
+      if (result.success) {
+        if (result.method === 'native_share') {
+          toast.success('Voucher shared to WhatsApp with image and text!');
+        } else if (result.method === 'mobile_app') {
+          toast.success('WhatsApp opened! Image will be available in downloads if needed.');
+          // Also download the image for easy access
+          downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
+        } else {
+          toast.success('WhatsApp opened with message! Download the image below to share manually.');
+          // Automatically download image for manual sharing
+          downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
+        }
+      } else {
+        // Fallback to original method
+        console.log('Enhanced sharing failed, using fallback:', result.error);
+        const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
+        window.open(whatsappLink, '_blank');
+        downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
+        toast.success('WhatsApp opened! Image downloaded for manual sharing.');
+      }
+    } catch (error) {
+      console.error('WhatsApp sharing error:', error);
+      // Ultimate fallback
+      const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
+      window.open(whatsappLink, '_blank');
+      toast.success('WhatsApp opened with message text!');
+    }
   };
 
   const downloadVoucher = () => {
