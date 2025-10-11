@@ -312,37 +312,44 @@ const CustomerInstallments = () => {
     }
 
     try {
-      toast.loading('Opening WhatsApp...', { duration: 2000 });
+      // Show loading state
+      toast.loading('Opening WhatsApp...', { id: 'whatsapp-share', duration: 3000 });
 
-      // Try enhanced sharing with image and text
-      const result = await shareToWhatsAppWithImage(selectedCustomer.contact, generatedVoucher, voucherData);
+      // Use the enhanced WhatsApp integration
+      const result = await shareToWhatsApp(selectedCustomer.contact, generatedVoucher, voucherData);
+
+      // Dismiss loading toast
+      toast.dismiss('whatsapp-share');
 
       if (result.success) {
-        if (result.method === 'native_share') {
-          toast.success('Voucher shared to WhatsApp with image and text!');
-        } else if (result.method === 'mobile_app') {
-          toast.success('WhatsApp opened! Image will be available in downloads if needed.');
-          // Also download the image for easy access
-          downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
-        } else {
-          toast.success('WhatsApp opened with message! Download the image below to share manually.');
-          // Automatically download image for manual sharing
-          downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
+        // Show success message based on method used
+        toast.success(result.message, { duration: 4000 });
+        
+        // Add helpful tips based on method
+        if (result.method === 'native_complete') {
+          // Perfect! Nothing more needed
+        } else if (result.method === 'whatsapp_plus_clipboard') {
+          toast.info('💡 Tip: Long press in WhatsApp chat and select "Paste" to add the image!', { duration: 6000 });
+        } else if (result.method === 'whatsapp_plus_download') {
+          toast.info('💡 Tip: Look in your downloads folder for the receipt image to share!', { duration: 6000 });
         }
       } else {
-        // Fallback to original method
-        console.log('Enhanced sharing failed, using fallback:', result.error);
+        // Fallback to basic method
+        console.log('Enhanced WhatsApp sharing failed:', result.error);
         const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
         window.open(whatsappLink, '_blank');
         downloadVoucherForWhatsApp(generatedVoucher, selectedCustomer.name, voucherData);
-        toast.success('WhatsApp opened! Image downloaded for manual sharing.');
+        toast.success('WhatsApp opened! Check downloads for the receipt image.');
       }
+      
     } catch (error) {
+      toast.dismiss('whatsapp-share');
       console.error('WhatsApp sharing error:', error);
+      
       // Ultimate fallback
       const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
       window.open(whatsappLink, '_blank');
-      toast.success('WhatsApp opened with message text!');
+      toast.error('WhatsApp sharing failed, opened with basic link. Please share image manually.');
     }
   };
 
