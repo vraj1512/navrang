@@ -1,122 +1,100 @@
 <analysis>
-The AI engineer successfully completed Module 1 (Supplier/Jewellery/Ledger) of the Navratna Web App, which is now rebranded to Navrang Jewellers. Key efforts included resolving frontend deployment complexities (Node.js, yarn.lock), implementing client-side image compression, and building a robust JWT-based authentication system with role-based user management. Mobile responsiveness proved challenging, leading to iterative fixes and temporary regressions, but critical issues like text overflow were addressed. Most recently, the engineer developed backend and initiated frontend components for an Admin Module On/Off system, an Approval System for staff entries, real-time notifications, and a Customer Sales Module. A recurring challenge is the synchronization of local development changes with the live Render deployment, requiring explicit user action for updates to reflect in production.
+The AI engineer successfully built a comprehensive Navrang Jewellers Web App, starting with core modules for supplier/jewellery management and rebranding. Initial efforts focused on frontend deployment issues, image compression, and robust JWT authentication with role-based user management. Subsequent work included developing backend and initiating frontend for an Admin Module On/Off system, Approval System, real-time notifications, and a Customer Sales Module. A critical recurring challenge was the synchronization of local changes with Render deployment, compounded by frontend configuration errors (e.g., incorrect ). The engineer meticulously addressed user-reported bugs, refactoring the Customer Sales module into a sophisticated Installment Management system with voucher generation and planned WhatsApp integration. Recent efforts focused on fixing approval system display issues, reconfiguring routing for a dedicated Notification Center and Module 1 dashboard, and centralizing API calls for consistent token handling. Deployment failures due to  syntax errors and an outdated Node.js version were also resolved. The system is now production-ready for core operations, with ongoing work on advanced PWA push notifications and comprehensive real-life scenario optimizations.
 </analysis>
 
 <product_requirements>
-The goal is to develop the Navrang Jewellers Web App, a multi-staff online jewellery business management system.
-**Phase 1: Module 1 – Supplier Jewellery Entry & Ledger (COMPLETE & LIVE)**
-1.  **Supplier Management:** Add, manage, and select suppliers.
-2.  **Jewellery Entry:** Capture supplier, purity, weights (gross, net, wastage), extra charges, optional jewellery images, mandatory voucher images. Auto-compute fine payable. Client-side image compression (3MB to ~1MB) was integrated.
-3.  **Settlement Mode:** Record settlements via Fine Metal, Rate Cut, or Money.
-4.  **Ledger:** Display fine metal/cash pending, supplier-specific data, entry history, and delete options.
-5.  **Purge Module:** Archive/delete settled accounts.
-6.  **UI Style:** Responsive, modern, card-based, gold/elegant theme, PWA ready with NJ branding. Mobile-first design for various devices.
-7.  **Tech Setup:** React frontend, FastAPI backend, MongoDB, Cloudflare R2.
-**New Requirements:**
-8.  **Authentication System:** Username/mobile number login with remember me, Admin, Staff, Karigar roles. Admin can manage all users.
-9.  **Module On/Off System:** Admin-controlled toggles for modules.
-10. **Approval System:** Staff entries/settlements require Admin approval.
-11. **Real-time Notifications:** WhatsApp-style sound and badge for pending approvals.
-12. **Module 3: Customer CR/DR Sales:** New module for customer management and sales.
-13. **Rebranding:** Navratna Jewellers changed to Navrang Jewellers.
+The Navrang Jewellers Web App aims to be a multi-staff online jewellery business management system. Initially, it required a Module 1 for Supplier Management (add/edit/delete suppliers, jewellery entry with image compression, fine payable calculation, settlement, ledger view, purge module, mobile-first PWA UI with NJ branding). New requirements expanded to include a JWT-based Authentication System (Admin, Staff, Karigar roles with remember me), Admin-controlled Module On/Off System, Staff entry/settlement Approval System with real-time notifications, and a Customer Sales Module. The app was rebranded from Navratna to Navrang Jewellers. Later, the user requested a complete redesign of the Customer Sales Module to support detailed installment tracking (e.g., Mahipat Bhai's monthly payments), payment reminders, and automatic voucher generation with WhatsApp integration. Furthermore, robust phone (WhatsApp/push) notifications for payment reminders, even when the app is closed, and granular, per-user module access and approval settings were requested.
 </product_requirements>
 
 <key_technical_concepts>
--   **FastAPI:** Python web framework for backend.
--   **React:** JavaScript library for frontend UI.
--   **MongoDB:** NoSQL database for persistence (using UUIDs).
--   **Cloudflare R2:** Object storage for images.
--   **PWA:** Progressive Web App features.
--   **JWT:** JSON Web Tokens for authentication.
--   **:** Client-side image compression.
--   **:** Password hashing.
--   **Tailwind CSS/Shadcn UI:** Styling and UI components.
+- **FastAPI**: Python web framework for backend APIs.
+- **React**: JavaScript library for dynamic frontend UI.
+- **MongoDB**: NoSQL database for flexible data storage using UUIDs.
+- **Cloudflare R2**: Object storage for efficient image management.
+- **JWT**: JSON Web Tokens for secure authentication and authorization.
+- **PWA**: Progressive Web App features for native-like experience.
+- ****: Client-side image compression.
+- ****: Password hashing for security.
+- ****: Python library for date/time parsing.
+- ****: Custom library for external integrations, especially for LLMs (not directly used for WhatsApp/Push, but discussed).
+- **Shadcn UI/Tailwind CSS**: Frontend styling and component library.
 </key_technical_concepts>
 
 <code_architecture>
 
--   ****
-    -   **Importance:** Core API logic.
-    -   **Changes:** Implemented JWT authentication (models, utils, login/register routes, route protection). Added user management endpoints (create, delete, roles) with an  startup function. Integrated approval system with ,  models and routes, modifying jewellery/settlement flows for staff. Added  and  models/routes. Rebranded Navratna to Navrang.
--   ****
-    -   **Importance:** Backend environment variables.
-    -   **Changes:** Updated with user-provided Cloudflare R2 credentials and added .
--   ****
-    -   **Importance:** Main React component and routing.
-    -   **Changes:** Rewritten to integrate , use  for authenticated routes, and include , , , and  routes.
--   ****
-    -   **Importance:** Global CSS styles.
-    -   **Changes:** Overhauled for mobile responsiveness, then simplified to fix regressions.
--   ****
-    -   **Importance:** Jewellery entry form.
-    -   **Changes:** Implemented client-side image compression using  and adjusted file type handling for upload.
--   ****
-    -   **Importance:** Main HTML file.
-    -   **Changes:** Updated for PWA branding (NJ - Navrang Jewellers) and temporary mobile viewport adjustments.
--   ****
-    -   **Importance:** PWA manifest.
-    -   **Changes:** Updated app name, short name, description, and theme color to NJ - Navrang Jewellers.
--   ****
-    -   **Importance:** Frontend dependencies.
-    -   **Changes:** Removed Node engine constraint. Added  and .
--   ****
-    -   **Importance:** Frontend environment variables.
-    -   **Changes:**  updated to .
--   ****
-    -   **Importance:** Manages authentication state.
-    -   **Changes:** Created to handle login, logout, token storage, and user role. Includes remember me logic.
--   ****
-    -   **Importance:** User login interface.
-    *   **Changes:** Created with mobile-responsive design, show/hide password, and removed demo credentials.
--   ****
-    -   **Importance:** Guards authenticated routes.
-    -   **Changes:** Created to redirect unauthenticated users.
--   ****
-    -   **Importance:** Shared navigation header.
-    -   **Changes:** Created to include user info, logout, and notification badge.
--   ****
-    -   **Importance:** Main application dashboard.
-    -   **Changes:** Rewritten to display modules based on user role and potentially future admin toggles (Module On/Off system).
--   ****
-    -   **Importance:** Admin interface for user management.
-    -   **Changes:** Created for adding, deleting, and managing user roles.
--   ****
-    -   **Importance:** Real-time notification display.
-    -   **Changes:** Created to show pending approvals with sound/badge.
--   ****
-    -   **Importance:** Page for the new Customer Sales module.
-    -   **Changes:** Created.
+-   ****:
+    -   **Importance**: Core API logic.
+    -   **Changes**: Implemented JWT auth, user management with roles, approval system for staff entries/settlements, Customer and SalesEntry models/routes. Rebranded to Navrang. Most recently, added enhanced models (, ) and routes for detailed customer installment tracking, editing/deleting sales entries, and individual user permissions (, ) in the  model, affecting  and  logic.
+-   ****:
+    -   **Importance**: Backend environment variables.
+    -   **Changes**: Updated with Cloudflare R2 credentials and .
+-   ****:
+    -   **Importance**: Main React component and routing.
+    -   **Changes**: Refactored for , , , , , , , . Homepage  now points to . Paths ,  added. Duplicate  inline definition was removed.
+-   ** (NEW)**:
+    -   **Importance**: Replaced old . Manages customer installment plans, payments, and voucher generation.
+    -   **Changes**: Completely rewritten to support detailed installment plans, payment recording (early/late/partial), overdue tracking, voucher generation (including WhatsApp link), edit/delete functionalities, and amount-to-words conversion.
+-   ** (NEW)**:
+    -   **Importance**: Dedicated dashboard for Module 1 (Supplier/Jewellery/Ledger) functionality.
+    -   **Changes**: Created to centralize navigation to , , , , . Paths corrected to match  routes.
+-   ** (NEW)**:
+    -   **Importance**: Dedicated UI for Admin to view and manage pending approvals.
+    -   **Changes**: Created to replace the mini-notifications in the header, offering a full-page interface for approval/rejection with full entry details.
+-   ****:
+    -   **Importance**: Admin interface for user management.
+    -   **Changes**: Added UI for granular control over user module permissions and individual approval requirements.
+-   ****:
+    -   **Importance**: Old real-time notification display.
+    -   **Changes**: Modified for correct amount display in approvals and token handling. Currently being phased out in favor of  and .
+-   ** (NEW)**:
+    -   **Importance**: New component for displaying notifications directly on the dashboard.
+    -   **Changes**: Created as part of enhancing the notification system.
+-   ****:
+    -   **Importance**: Shared navigation header.
+    -   **Changes**: Simplified;  removed, replaced with a link to . Links to  and  updated.
+-   ****:
+    -   **Importance**: Manages authentication state.
+    -   **Changes**: Refactored to use the new  utility for consistent token management.
+-   ** (NEW)**:
+    -   **Importance**: Centralized Axios instance for consistent API calls and token injection.
+    -   **Changes**: Created to streamline API requests across the frontend.
+-   ** (NEW)**:
+    -   **Importance**: Utility for converting numerical amounts to Indian currency words.
+    -   **Changes**: Created for professional voucher generation.
+-   ** (NEW)**:
+    -   **Importance**: Utility for generating payment vouchers.
+    -   **Changes**: Created to produce shareable images/WhatsApp links for payment receipts.
+-   ** (NEW)**:
+    -   **Importance**: Utility functions for PWA push notifications.
+    -   **Changes**: Created to handle notification subscription and sending.
+-   ****:
+    -   **Importance**: PWA manifest.
+    -   **Changes**: Updated to support background sync and push notifications.
+-   ****:
+    -   **Importance**: Frontend environment variables.
+    -   **Changes**:  updated to  multiple times to resolve deployment/connection issues.
+-   ****:
+    -   **Importance**: Specifies Node.js version for deployment.
+    -   **Changes**: Updated from  to  to resolve build warnings/failures.
 </code_architecture>
 
 <pending_tasks>
--   Frontend deployment of all recent changes (authentication, user management, approval system, notifications, customer sales, mobile fixes, rebranding).
--   Complete UI/UX for the Module On/Off system on the frontend.
--   Complete UI/UX for the Approval System on the frontend.
--   Complete UI/UX for the Real-time Notifications system on the frontend.
--   Complete UI/UX for the Customer Sales module on the frontend.
--   Future Modules: Inventory Management, Reports & Analytics, Staff Management.
--   Additional Features: SMS/Email, backup/restore, multi-language, mobile camera integration, WhatsApp integration, GST compliance.
+- Complete Dashboard Notification Integration (UI/UX and role-based routing).
+- Fix PWA Push Notifications (enable when app is closed/minimized, background sync).
+- Review and fix real-life scenario edge cases in all modules.
+- Missing Core Modules: Inventory Management, Reports & Analytics, Staff Management, SMS/Email, Backup & Restore, Multi-language, Mobile camera integration, WhatsApp integration (further), GST compliance.
 </pending_tasks>
 
 <current_work>
-Immediately prior to this request, the AI engineer made significant progress on implementing several major features, most notably rebranding the application to Navrang Jewellers and building a comprehensive authentication system.
-1.  **Rebranding:** All instances of Navratna Jewellers were successfully updated to Navrang Jewellers across the entire application's frontend public files, manifest, and backend strings (, , , etc.).
-2.  **Authentication System:** A robust JWT-based authentication system was fully implemented.
-    *   **Backend:**  now includes user models with roles (Admin, Staff, Karigar), login/logout routes, password hashing (), and token generation. Key API routes are protected, requiring valid JWTs. A database initialization function  was added to create initial users (Admin, Staff, Karigar) with provided mobile numbers as passwords.
-    *   **Frontend:**  manages global authentication state, token storage (localStorage for remember me), and user roles.  provides a mobile-responsive interface with show password functionality and no hardcoded demo credentials.  ensures only authenticated users can access specific routes.  was refactored to wrap the application with  and implement authenticated routing. A  component was created to include logout functionality and user information.
-3.  **User Management:** An  page was created for the admin role to add, view, and delete users, and manage their roles, supported by corresponding backend endpoints in .
-4.  **Image Compression:** Client-side image compression was successfully integrated into  using . This addresses the user's concern about large image file sizes by compressing them before upload to Cloudflare R2, while maintaining quality. The fix also included ensuring the correct file type is passed post-compression to avoid backend validation errors.
-5.  **Mobile Responsiveness:** Efforts were made to improve the app's mobile responsiveness, particularly for the login and dashboard pages, addressing issues like text overflow and element sizing on diverse devices.
-6.  **New Core Features (Backend Complete, Frontend Components Initiated):**
-    *   **Approval System:** Backend logic and API routes for  and  are in . Staff-initiated jewellery entries and settlements now enter a pending state that requires admin approval before finalization.
-    *   **Module On/Off System:** While mainly frontend-driven, the dashboard () was updated to include module toggles, ready for full functionality.
-    *   **Real-time Notifications:** A  component was created and integrated into the  and , designed to provide WhatsApp-style notifications with sound and a badge count for pending approvals.
-    *   **Customer Sales Module:** Backend models (, ) and API routes are implemented in . A  page was created, and the  was updated to include this new module.
-
-The backend functionality for all these new features (authentication, user management, approvals, customer sales) has been extensively tested and verified. The corresponding frontend components are implemented locally. The critical next step is the **deployment of these comprehensive changes** to the live  application for user verification.
-
+Immediately prior to this summary, the AI engineer was actively engaged in fixing critical bugs and enhancing the application based on user feedback. The core focus was on restructuring the notification and customer modules for real-life usability.
+1.  **Notification System Refactor**: The previous  in the header was replaced. A dedicated  page was created for comprehensive approval management, and a  component was introduced for in-app dashboard alerts. Routing was updated ( for the center).
+2.  **Module 1 Dashboard**: The Supplier Management module now navigates to a  at , which then links to sub-pages like , , , and , with path mismatches resolved.
+3.  **Customer Installments Redesign**: The  module was removed and replaced with a greatly enhanced  component. This new module supports detailed installment plan creation, flexible payment recording (early/late/partial), overdue tracking, and generates professional vouchers with amount in words and WhatsApp sharing links. Backend models (, ) and API routes were updated.
+4.  **Per-User Permissions & Approvals**: The backend  model was extended with  and  fields. Frontend  was updated to allow Admin to assign individual module access and approval requirements for each staff member, overriding role-based defaults.
+5.  **Authentication & API Consistency**: A new  utility was created to centralize Axios calls, ensuring consistent authorization token handling across all frontend components (AuthContext, CustomerInstallments, NotificationCenter, UserManagement).
+6.  **Branding & Deployment Fixes**: Navratna Jewellers branding was fully updated to Navrang Jewellers across frontend , , , and . Critical deployment issues, including an incorrect  in , a duplicate component definition in , and an outdated Node.js version in , were identified and fixed to ensure successful Render deployments.
 </current_work>
 
 <optional_next_step>
-Provide the user with this summary as requested.
+Complete the Dashboard Notification Center integration and implement PWA push notifications for app-closed scenarios with role-based routing.
 </optional_next_step>

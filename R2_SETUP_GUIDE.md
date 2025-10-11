@@ -95,7 +95,7 @@ sudo supervisorctl restart backend
 
 ## ✅ Test It!
 
-1. Go to your app: https://jewel-mgmt.preview.emergentagent.com
+1. Go to your app: https://gemstone-erp.preview.emergentagent.com
 2. Add a supplier
 3. Create a jewellery entry
 4. Upload an image
