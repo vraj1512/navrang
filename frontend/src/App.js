@@ -108,16 +108,6 @@ function App() {
               } 
             />
             
-            {/* Customer Sales - Admin & Staff */}
-            <Route 
-              path="/customers" 
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <CustomerSales />
-                </ProtectedRoute>
-              } 
-            />
-            
             {/* Customer Installments - Admin & Staff */}
             <Route 
               path="/customer-installments" 
