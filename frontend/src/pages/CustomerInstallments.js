@@ -196,12 +196,12 @@ const CustomerInstallments = () => {
     }
 
     try {
-      const response = await axios.post(`${API}/installment-plans`, {
+      const response = await post('/installment-plans', {
         ...installmentForm,
         total_amount: parseFloat(installmentForm.total_amount),
         installment_amount: parseFloat(installmentForm.installment_amount),
         due_day: parseInt(installmentForm.due_day)
-      }, getAxiosConfig());
+      });
       
       toast.success('Installment plan created successfully');
       setInstallmentForm({ 
@@ -218,7 +218,12 @@ const CustomerInstallments = () => {
       await fetchCustomerData(selectedCustomer.id);
     } catch (error) {
       console.error('Error creating installment plan:', error);
-      toast.error(error.response?.data?.detail || 'Failed to create installment plan');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to create installment plan');
+      }
     }
   };
 
