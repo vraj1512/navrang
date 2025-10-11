@@ -85,7 +85,7 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.removeItem('nj_user');
     
     // Remove authorization header
-    delete axios.defaults.headers.common['Authorization'];
+    setAuthToken(null);
   };
 
   const hasRole = (requiredRoles) => {
