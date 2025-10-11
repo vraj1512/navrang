@@ -1,0 +1,418 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'sonner';
+import Header from '../components/Header';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Card } from '../components/ui/card';
+import axios from 'axios';
+import { API } from '../App';
+
+const NotificationCenter = () => {
+  const navigate = useNavigate();
+  const { user, isAdmin, token } = useAuth();
+  const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedApproval, setSelectedApproval] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const audioRef = useRef(null);
+
+  // Helper function to create axios config with proper headers
+  const getAxiosConfig = () => ({
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Check access
+  useEffect(() => {
+    if (!isAdmin()) {
+      toast.error('Access denied. Admin privileges required.');
+      navigate('/dashboard');
+    }
+  }, [user, navigate, isAdmin]);
+
+  // Fetch pending approvals
+  useEffect(() => {
+    if (isAdmin() && token) {
+      fetchPendingApprovals();
+    }
+  }, [isAdmin, token]);
+
+  const fetchPendingApprovals = async () => {
+    try {
+      console.log('Fetching approvals with token:', token ? 'Present' : 'Missing');
+      const response = await axios.get(`${API}/approvals`, getAxiosConfig());
+      console.log('Approvals response:', response.data);
+      setPendingApprovals(response.data);
+      
+      // Play sound if there are new approvals
+      if (response.data.length > 0 && audioRef.current) {
+        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+      }
+    } catch (error) {
+      console.error('Error fetching pending approvals:', error);
+      console.error('Error details:', error.response?.data);
+      if (error.response?.status === 401) {
+        toast.error('Authentication failed. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load pending approvals');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleApprove = async (approvalId) => {
+    try {
+      console.log('Approving entry with ID:', approvalId);
+      console.log('Using API URL:', `${API}/approvals/${approvalId}/approve`);
+      console.log('Auth config:', getAxiosConfig());
+      
+      const response = await axios.post(`${API}/approvals/${approvalId}/approve`, {}, getAxiosConfig());
+      console.log('Approval response:', response.data);
+      
+      toast.success('Entry approved successfully!');
+      fetchPendingApprovals(); // Refresh the list
+    } catch (error) {
+      console.error('Error approving entry:', error);
+      console.error('Error response:', error.response?.data);
+      console.error('Error status:', error.response?.status);
+      
+      if (error.response?.status === 401) {
+        toast.error('Authentication failed. Please login again.');
+      } else if (error.response?.status === 404) {
+        toast.error('Approval entry not found. It may have been processed already.');
+        fetchPendingApprovals(); // Refresh to remove stale data
+      } else {
+        toast.error(`Failed to approve entry: ${error.response?.data?.detail || error.message}`);
+      }
+    }
+  };
+
+  const handleReject = async () => {
+    if (!selectedApproval || !rejectReason.trim()) {
+      toast.error('Please provide a reason for rejection');
+      return;
+    }
+
+    try {
+      console.log('Rejecting entry with ID:', selectedApproval.id, 'Reason:', rejectReason);
+      
+      const response = await axios.post(
+        `${API}/approvals/${selectedApproval.id}/reject`, 
+        { reason: rejectReason }, 
+        getAxiosConfig()
+      );
+      console.log('Rejection response:', response.data);
+      
+      toast.success('Entry rejected successfully!');
+      setShowRejectModal(false);
+      setSelectedApproval(null);
+      setRejectReason('');
+      fetchPendingApprovals(); // Refresh the list
+    } catch (error) {
+      console.error('Error rejecting entry:', error);
+      console.error('Error details:', error.response?.data);
+      
+      if (error.response?.status === 401) {
+        toast.error('Authentication failed. Please login again.');
+      } else if (error.response?.status === 404) {
+        toast.error('Approval entry not found. It may have been processed already.');
+        fetchPendingApprovals(); // Refresh to remove stale data
+      } else {
+        toast.error(`Failed to reject entry: ${error.response?.data?.detail || error.message}`);
+      }
+    }
+  };
+
+  const formatAmount = (data, type) => {
+    if (type === 'settlement') {
+      return `₹${data.amount || 0}`;
+    }
+    
+    // For jewellery entries, calculate total fine payable from all items
+    if (type === 'jewellery_entry' && data.items && Array.isArray(data.items)) {
+      const totalFine = data.items.reduce((total, item) => total + (item.fine_payable || 0), 0);
+      return `${totalFine.toFixed(2)}g fine`;
+    }
+    
+    return `${data.fine_payable || 0}g fine`;
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-IN', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getEntryTypeLabel = (type) => {
+    const types = {
+      'jewellery_entry': 'Jewellery Entry',
+      'settlement': 'Settlement'
+    };
+    return types[type] || type;
+  };
+
+  const viewImage = (imageUrl) => {
+    if (imageUrl) {
+      window.open(imageUrl, '_blank');
+    } else {
+      toast.error('No image available');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+      <Header 
+        title="Notification Center" 
+        subtitle="Review and approve pending entries & settlements" 
+      />
+      
+      {/* Notification Sound */}
+      <audio ref={audioRef} preload="auto">
+        <source src="data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFTb25vdGhlcXVlLm9yZwBURU5DAAAALQAAAGM=" type="audio/mpeg" />
+      </audio>
+
+      <div className="container mx-auto px-4 py-6">
+        {isLoading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Loading pending approvals...</p>
+          </div>
+        ) : pendingApprovals.length === 0 ? (
+          <Card className="p-8 text-center border border-amber-200">
+            <div className="text-center py-8">
+              <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">All Caught Up!</h3>
+              <p className="text-gray-600">No pending approvals at this time.</p>
+            </div>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            <div className="bg-amber-100 border border-amber-300 rounded-lg p-4 mb-6">
+              <h3 className="font-semibold text-amber-800">
+                🔔 {pendingApprovals.length} Pending Approval{pendingApprovals.length !== 1 ? 's' : ''}
+              </h3>
+              <p className="text-sm text-amber-700 mt-1">
+                Review each entry carefully before approving or rejecting.
+              </p>
+            </div>
+
+            {pendingApprovals.map((approval) => (
+              <Card key={approval.id} className="p-6 border border-amber-200 shadow-sm">
+                <div className="flex flex-col lg:flex-row gap-6">
+                  {/* Left side - Entry Details */}
+                  <div className="flex-1">
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          {getEntryTypeLabel(approval.type)}
+                        </h3>
+                        <p className="text-sm text-gray-600">
+                          Submitted by: <span className="font-medium">{approval.submitted_by_name}</span>
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {formatDate(approval.created_at)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-amber-600">
+                          {formatAmount(approval.data, approval.type)}
+                        </p>
+                        <span className="inline-block px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded-full">
+                          Pending Approval
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Entry Details */}
+                    {approval.type === 'jewellery_entry' && approval.data.items && (
+                      <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                        <h4 className="font-medium text-gray-900 mb-3">Jewellery Items:</h4>
+                        <div className="space-y-3">
+                          {approval.data.items.map((item, index) => (
+                            <div key={index} className="bg-white p-3 rounded border">
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+                                <div>
+                                  <span className="font-medium text-gray-700">Supplier:</span>
+                                  <p className="text-gray-900">{item.supplier_name}</p>
+                                </div>
+                                <div>
+                                  <span className="font-medium text-gray-700">Net Weight:</span>
+                                  <p className="text-gray-900">{item.net_weight}g</p>
+                                </div>
+                                <div>
+                                  <span className="font-medium text-gray-700">Purity:</span>
+                                  <p className="text-gray-900">{item.purity}K</p>
+                                </div>
+                                <div>
+                                  <span className="font-medium text-gray-700">Fine Payable:</span>
+                                  <p className="text-amber-600 font-medium">{item.fine_payable}g</p>
+                                </div>
+                                {item.extra_charges > 0 && (
+                                  <div>
+                                    <span className="font-medium text-gray-700">Extra Charges:</span>
+                                    <p className="text-gray-900">₹{item.extra_charges}</p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {approval.type === 'settlement' && (
+                      <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                        <h4 className="font-medium text-gray-900 mb-3">Settlement Details:</h4>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                          <div>
+                            <span className="font-medium text-gray-700">Amount:</span>
+                            <p className="text-gray-900">₹{approval.data.amount}</p>
+                          </div>
+                          <div>
+                            <span className="font-medium text-gray-700">Mode:</span>
+                            <p className="text-gray-900">{approval.data.mode}</p>
+                          </div>
+                          {approval.data.description && (
+                            <div className="md:col-span-3">
+                              <span className="font-medium text-gray-700">Description:</span>
+                              <p className="text-gray-900">{approval.data.description}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Notes */}
+                    {approval.data.notes && (
+                      <div className="bg-blue-50 p-3 rounded-lg mb-4">
+                        <span className="font-medium text-blue-900">Notes:</span>
+                        <p className="text-blue-800 mt-1">{approval.data.notes}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right side - Images & Actions */}
+                  <div className="lg:w-80">
+                    {/* Image Actions */}
+                    <div className="space-y-3 mb-6">
+                      {approval.data.voucher_image && (
+                        <Button
+                          onClick={() => viewImage(approval.data.voucher_image)}
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                        >
+                          📄 View Voucher Image
+                        </Button>
+                      )}
+                      
+                      {approval.type === 'jewellery_entry' && approval.data.items && 
+                       approval.data.items.some(item => item.jewellery_image) && (
+                        <Button
+                          onClick={() => {
+                            const item = approval.data.items.find(item => item.jewellery_image);
+                            viewImage(item.jewellery_image);
+                          }}
+                          className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                        >
+                          💎 View Jewellery Image
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Approval Actions */}
+                    <div className="space-y-3">
+                      <Button
+                        onClick={() => handleApprove(approval.id)}
+                        className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3"
+                      >
+                        ✅ Approve Entry
+                      </Button>
+                      
+                      <Button
+                        onClick={() => {
+                          setSelectedApproval(approval);
+                          setShowRejectModal(true);
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3"
+                      >
+                        ❌ Reject Entry
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Reject Modal */}
+        {showRejectModal && selectedApproval && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                Reject Entry: {getEntryTypeLabel(selectedApproval.type)}
+              </h3>
+              
+              <div className="mb-4">
+                <Label htmlFor="rejectReason">Reason for Rejection *</Label>
+                <textarea
+                  id="rejectReason"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Please provide a clear reason for rejecting this entry..."
+                  className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 min-h-[100px]"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <Button
+                  onClick={handleReject}
+                  disabled={!rejectReason.trim()}
+                  className="flex-1 bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+                >
+                  Confirm Rejection
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowRejectModal(false);
+                    setSelectedApproval(null);
+                    setRejectReason('');
+                  }}
+                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Refresh Button */}
+        <div className="text-center mt-8">
+          <Button
+            onClick={fetchPendingApprovals}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2"
+          >
+            🔄 Refresh Approvals
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default NotificationCenter;
