@@ -87,6 +87,16 @@ const Dashboard = () => {
       status: 'Active'
     },
     {
+      id: 9,
+      title: 'Notification Center',
+      description: 'Approve/Reject pending entries & settlements',
+      icon: '🔔',
+      path: '/notifications',
+      bgGradient: 'from-red-500 to-red-600',
+      requiredRoles: ['admin'],
+      status: 'Active'
+    },
+    {
       id: 7,
       title: 'User Management',
       description: 'Manage users & roles',
