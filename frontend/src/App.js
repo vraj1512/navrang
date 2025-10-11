@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
+import Module1Dashboard from "./pages/Module1Dashboard";
 import SupplierMaster from "./pages/SupplierMaster";
 import JewelleryEntry from "./pages/JewelleryEntry";
 import LedgerView from "./pages/LedgerView";
