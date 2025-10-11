@@ -250,6 +250,89 @@ const CustomerInstallments = () => {
     }
   };
 
+  const handleEditTransaction = (entry) => {
+    setEditingTransaction(entry);
+    setTransactionForm({
+      customer_id: entry.customer_id,
+      transaction_type: entry.transaction_type,
+      amount: entry.amount.toString(),
+      description: entry.description
+    });
+    setShowAddTransaction(true);
+  };
+
+  const handleDeleteTransaction = async (entryId) => {
+    if (!window.confirm('Are you sure you want to delete this transaction?')) return;
+    
+    try {
+      await del(`/sales-entries/${entryId}`);
+      toast.success('Transaction deleted successfully');
+      await fetchCustomerData(selectedCustomer.id);
+    } catch (error) {
+      console.error('Error deleting transaction:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to delete transaction');
+      }
+    }
+  };
+
+  const generatePaymentVoucher = async (paymentAmount, remainingBalance) => {
+    try {
+      const receiptNo = `NJ${Date.now()}`;
+      const paymentData = {
+        customerName: selectedCustomer.name,
+        amountReceived: parseFloat(paymentAmount),
+        remainingBalance: remainingBalance,
+        date: new Date().toLocaleDateString('en-IN'),
+        receiptNo: receiptNo
+      };
+
+      const voucherImageUrl = await generateVoucherImage(paymentData);
+      setGeneratedVoucher(voucherImageUrl);
+      setVoucherData(paymentData);
+      setShowVoucherModal(true);
+    } catch (error) {
+      console.error('Error generating voucher:', error);
+      toast.error('Failed to generate voucher');
+    }
+  };
+
+  const handleAmountChange = (e) => {
+    const amount = e.target.value;
+    setTransactionForm(prev => ({ ...prev, amount }));
+    
+    if (amount && !isNaN(amount)) {
+      const { words } = formatCurrency(parseFloat(amount));
+      setAmountInWords(words);
+    } else {
+      setAmountInWords('');
+    }
+  };
+
+  const sendVoucherWhatsApp = () => {
+    if (!selectedCustomer.contact || !voucherData) {
+      toast.error('Customer contact number required');
+      return;
+    }
+
+    const whatsappLink = generateWhatsAppLink(selectedCustomer.contact, generatedVoucher, voucherData);
+    window.open(whatsappLink, '_blank');
+    toast.success('WhatsApp opened with voucher message!');
+  };
+
+  const downloadVoucher = () => {
+    if (!generatedVoucher) return;
+    
+    const link = document.createElement('a');
+    link.download = `payment-voucher-${voucherData.receiptNo}.png`;
+    link.href = generatedVoucher;
+    link.click();
+    toast.success('Voucher downloaded!');
+  };
+
   const getBalanceStatus = (balance) => {
     if (balance > 0) return { text: 'Owes', color: 'text-red-600 bg-red-50 border-red-200' };
     if (balance < 0) return { text: 'Advance', color: 'text-green-600 bg-green-50 border-green-200' };
