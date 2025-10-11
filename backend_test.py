@@ -479,6 +479,277 @@ class NotificationSystemTester:
             self.log_test("Create Test Approval (aakashm style)", False, f"Exception: {str(e)}")
             return False
     
+    def test_payment_reminders_admin(self):
+        """Test GET /api/payment-reminders/due-today for admin users"""
+        if not self.admin_token:
+            self.log_test("Payment Reminders (Admin)", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = requests.get(f"{BASE_URL}/payment-reminders/due-today", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                reminder_count = len(data)
+                
+                details = f"Admin can access payment reminders. Found {reminder_count} due today"
+                if reminder_count > 0:
+                    first_reminder = data[0]
+                    customer_name = first_reminder.get("customer_name", "unknown")
+                    amount = first_reminder.get("amount", 0)
+                    details += f". First reminder: {customer_name} - ₹{amount}"
+                
+                self.log_test(
+                    "Payment Reminders (Admin)",
+                    True,
+                    details,
+                    {"status_code": response.status_code, "reminder_count": reminder_count}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Payment Reminders (Admin)",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Payment Reminders (Admin)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_payment_reminders_staff(self):
+        """Test GET /api/payment-reminders/due-today for staff users"""
+        if not self.staff_token:
+            self.log_test("Payment Reminders (Staff)", False, "No staff token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.staff_token}"}
+            response = requests.get(f"{BASE_URL}/payment-reminders/due-today", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                reminder_count = len(data)
+                
+                self.log_test(
+                    "Payment Reminders (Staff)",
+                    True,
+                    f"Staff can access payment reminders. Found {reminder_count} due today",
+                    {"status_code": response.status_code, "reminder_count": reminder_count}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Payment Reminders (Staff)",
+                    False,
+                    f"Staff access failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Payment Reminders (Staff)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_payment_reminders_karigar_blocked(self):
+        """Test that Karigar users cannot access payment reminder endpoints"""
+        if not self.karigar_token:
+            self.log_test("Payment Reminders Blocked (Karigar)", False, "No karigar token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.karigar_token}"}
+            response = requests.get(f"{BASE_URL}/payment-reminders/due-today", headers=headers, timeout=10)
+            
+            if response.status_code == 403:
+                self.log_test(
+                    "Payment Reminders Blocked (Karigar)",
+                    True,
+                    "Karigar correctly denied access to payment reminders (403 Forbidden)",
+                    {"status_code": response.status_code}
+                )
+                return True
+            elif response.status_code == 200:
+                self.log_test(
+                    "Payment Reminders Blocked (Karigar)",
+                    False,
+                    "SECURITY ISSUE: Karigar can access payment reminders (should be blocked)",
+                    {"status_code": response.status_code, "response": response.json()}
+                )
+                return False
+            else:
+                self.log_test(
+                    "Payment Reminders Blocked (Karigar)",
+                    False,
+                    f"Unexpected status {response.status_code} (expected 403)",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Payment Reminders Blocked (Karigar)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_approval_count_karigar_blocked(self):
+        """Test that Karigar users cannot access approval count endpoint"""
+        if not self.karigar_token:
+            self.log_test("Approval Count Blocked (Karigar)", False, "No karigar token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.karigar_token}"}
+            response = requests.get(f"{BASE_URL}/approvals/count", headers=headers, timeout=10)
+            
+            if response.status_code == 403:
+                self.log_test(
+                    "Approval Count Blocked (Karigar)",
+                    True,
+                    "Karigar correctly denied access to approval count (403 Forbidden)",
+                    {"status_code": response.status_code}
+                )
+                return True
+            elif response.status_code == 200:
+                self.log_test(
+                    "Approval Count Blocked (Karigar)",
+                    False,
+                    "SECURITY ISSUE: Karigar can access approval count (should be blocked)",
+                    {"status_code": response.status_code, "response": response.json()}
+                )
+                return False
+            else:
+                self.log_test(
+                    "Approval Count Blocked (Karigar)",
+                    False,
+                    f"Unexpected status {response.status_code} (expected 403)",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Approval Count Blocked (Karigar)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_approvals_list_karigar_blocked(self):
+        """Test that Karigar users cannot access approvals list endpoint"""
+        if not self.karigar_token:
+            self.log_test("Approvals List Blocked (Karigar)", False, "No karigar token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.karigar_token}"}
+            response = requests.get(f"{BASE_URL}/approvals", headers=headers, timeout=10)
+            
+            if response.status_code == 403:
+                self.log_test(
+                    "Approvals List Blocked (Karigar)",
+                    True,
+                    "Karigar correctly denied access to approvals list (403 Forbidden)",
+                    {"status_code": response.status_code}
+                )
+                return True
+            elif response.status_code == 200:
+                self.log_test(
+                    "Approvals List Blocked (Karigar)",
+                    False,
+                    "SECURITY ISSUE: Karigar can access approvals list (should be blocked)",
+                    {"status_code": response.status_code, "response": response.json()}
+                )
+                return False
+            else:
+                self.log_test(
+                    "Approvals List Blocked (Karigar)",
+                    False,
+                    f"Unexpected status {response.status_code} (expected 403)",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Approvals List Blocked (Karigar)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_notification_data_structure(self):
+        """Test that notification APIs return proper data structure for PWA notifications"""
+        if not self.admin_token:
+            self.log_test("Notification Data Structure", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test approval count structure
+            count_response = requests.get(f"{BASE_URL}/approvals/count", headers=headers, timeout=10)
+            approvals_response = requests.get(f"{BASE_URL}/approvals", headers=headers, timeout=10)
+            reminders_response = requests.get(f"{BASE_URL}/payment-reminders/due-today", headers=headers, timeout=10)
+            
+            structure_issues = []
+            
+            # Check approval count structure
+            if count_response.status_code == 200:
+                count_data = count_response.json()
+                if "count" not in count_data:
+                    structure_issues.append("Approval count missing 'count' field")
+                elif not isinstance(count_data["count"], int):
+                    structure_issues.append("Approval count 'count' field is not integer")
+            else:
+                structure_issues.append(f"Approval count endpoint failed ({count_response.status_code})")
+            
+            # Check approvals list structure
+            if approvals_response.status_code == 200:
+                approvals_data = approvals_response.json()
+                if not isinstance(approvals_data, list):
+                    structure_issues.append("Approvals endpoint should return array")
+                elif len(approvals_data) > 0:
+                    approval = approvals_data[0]
+                    required_fields = ["id", "type", "data", "submitted_by", "submitted_by_name", "submitted_at", "status"]
+                    for field in required_fields:
+                        if field not in approval:
+                            structure_issues.append(f"Approval missing required field: {field}")
+            else:
+                structure_issues.append(f"Approvals list endpoint failed ({approvals_response.status_code})")
+            
+            # Check payment reminders structure
+            if reminders_response.status_code == 200:
+                reminders_data = reminders_response.json()
+                if not isinstance(reminders_data, list):
+                    structure_issues.append("Payment reminders endpoint should return array")
+                elif len(reminders_data) > 0:
+                    reminder = reminders_data[0]
+                    required_fields = ["id", "customer_name", "due_date", "amount", "reminder_type"]
+                    for field in required_fields:
+                        if field not in reminder:
+                            structure_issues.append(f"Payment reminder missing required field: {field}")
+            else:
+                structure_issues.append(f"Payment reminders endpoint failed ({reminders_response.status_code})")
+            
+            if not structure_issues:
+                self.log_test(
+                    "Notification Data Structure",
+                    True,
+                    "All notification APIs return proper data structure for PWA notifications",
+                    {
+                        "approval_count_status": count_response.status_code,
+                        "approvals_status": approvals_response.status_code,
+                        "reminders_status": reminders_response.status_code
+                    }
+                )
+                return True
+            else:
+                self.log_test(
+                    "Notification Data Structure",
+                    False,
+                    f"Data structure issues found: {'; '.join(structure_issues)}",
+                    {"issues": structure_issues}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Notification Data Structure", False, f"Exception: {str(e)}")
+            return False
+    
     def analyze_approval_data_structure(self):
         """Analyze the data structure of existing approvals to debug notification display"""
         if not self.admin_token:
