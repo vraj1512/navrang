@@ -364,30 +364,30 @@ class LiveApprovalSystemTester:
             self.log_test("Backend Connectivity", False, f"Exception: {str(e)}")
             return False
     
-    def create_test_approval(self):
-        """Create a test jewellery entry for approval testing"""
+    def create_test_approval_like_aakashm(self):
+        """Create a test jewellery entry similar to what aakashm would create"""
         if not self.staff_token:
-            self.log_test("Create Test Approval", False, "No staff token available")
+            self.log_test("Create Test Approval (aakashm style)", False, "No staff token available")
             return False
             
         try:
             headers = {"Authorization": f"Bearer {self.staff_token}"}
             
-            # Create test jewellery entry that should go to approval
+            # Create realistic jewellery entry like aakashm would submit
             test_entry = {
                 "items": [{
-                    "supplier_id": "test-supplier-id",
-                    "supplier_name": "Test Supplier",
+                    "supplier_id": "real-supplier-123",
+                    "supplier_name": "Mahipat Bhai Supplier",
                     "purity": 22.0,
                     "gross_weight": 8.0,
-                    "net_weight": 7.6,
+                    "net_weight": 7.6,  # This should show as 7.6g in notifications
                     "wastage_percent": 5.0,
-                    "fine_payable": 6.95,
-                    "extra_charges": 100.0,
-                    "jewellery_image": "https://images.nj.zexus.co/test-image.jpg"
+                    "fine_payable": 6.95,  # This should show as 6.95g fine
+                    "extra_charges": 150.0,
+                    "jewellery_image": "https://images.nj.zexus.co/real-jewellery.jpg"
                 }],
-                "voucher_image": "https://images.nj.zexus.co/test-voucher.jpg",
-                "notes": "Test entry for debugging approval system",
+                "voucher_image": "https://images.nj.zexus.co/real-voucher.jpg",
+                "notes": "Real jewellery entry by aakashm - testing notification display",
                 "status": "pending"
             }
             
@@ -404,15 +404,15 @@ class LiveApprovalSystemTester:
                     approval_id = data["approval_id"]
                     self.approval_ids.append(approval_id)
                     self.log_test(
-                        "Create Test Approval",
+                        "Create Test Approval (aakashm style)",
                         True,
-                        f"Test approval created successfully. Approval ID: {approval_id}",
-                        {"status_code": response.status_code, "approval_id": approval_id}
+                        f"Test approval created with 7.6g net weight. Approval ID: {approval_id}. This should display as '6.95g fine' in notifications.",
+                        {"status_code": response.status_code, "approval_id": approval_id, "net_weight": "7.6g", "fine_payable": "6.95g"}
                     )
                     return True
                 else:
                     self.log_test(
-                        "Create Test Approval",
+                        "Create Test Approval (aakashm style)",
                         False,
                         "Entry created directly instead of going to approval system",
                         {"status_code": response.status_code, "response": data}
@@ -420,7 +420,7 @@ class LiveApprovalSystemTester:
                     return False
             else:
                 self.log_test(
-                    "Create Test Approval",
+                    "Create Test Approval (aakashm style)",
                     False,
                     f"Failed to create test entry with status {response.status_code}",
                     {"status_code": response.status_code, "response": response.text}
@@ -428,7 +428,64 @@ class LiveApprovalSystemTester:
                 return False
                 
         except Exception as e:
-            self.log_test("Create Test Approval", False, f"Exception: {str(e)}")
+            self.log_test("Create Test Approval (aakashm style)", False, f"Exception: {str(e)}")
+            return False
+    
+    def analyze_approval_data_structure(self):
+        """Analyze the data structure of existing approvals to debug notification display"""
+        if not self.admin_token:
+            self.log_test("Analyze Approval Data", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = requests.get(f"{BASE_URL}/approvals", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                analysis = []
+                for i, approval in enumerate(data):
+                    approval_type = approval.get("type", "unknown")
+                    submitted_by = approval.get("submitted_by", "unknown")
+                    approval_data = approval.get("data", {})
+                    
+                    if approval_type == "jewellery_entry":
+                        items = approval_data.get("items", [])
+                        if items:
+                            item = items[0]
+                            net_weight = item.get("net_weight", 0)
+                            fine_payable = item.get("fine_payable", 0)
+                            analysis.append(f"Approval {i+1}: {approval_type} by {submitted_by} - net_weight: {net_weight}g, fine_payable: {fine_payable}g")
+                        else:
+                            analysis.append(f"Approval {i+1}: {approval_type} by {submitted_by} - NO ITEMS ARRAY")
+                    elif approval_type == "settlement":
+                        amount = approval_data.get("amount", 0)
+                        settlement_type = approval_data.get("settlement_type", "unknown")
+                        analysis.append(f"Approval {i+1}: {approval_type} by {submitted_by} - {settlement_type}: {amount}")
+                    else:
+                        analysis.append(f"Approval {i+1}: {approval_type} by {submitted_by} - unknown structure")
+                
+                details = f"Analyzed {len(data)} approvals. " + "; ".join(analysis)
+                
+                self.log_test(
+                    "Analyze Approval Data Structure",
+                    True,
+                    details,
+                    {"status_code": response.status_code, "analysis": analysis}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Analyze Approval Data Structure",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Analyze Approval Data Structure", False, f"Exception: {str(e)}")
             return False
     
     def run_comprehensive_test(self):
