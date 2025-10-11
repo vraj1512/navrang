@@ -808,11 +808,11 @@ class NotificationSystemTester:
             return False
     
     def run_comprehensive_test(self):
-        """Run comprehensive approval system test"""
+        """Run comprehensive notification and approval system test"""
         print("=" * 80)
-        print("🚨 URGENT LIVE PRODUCTION APPROVAL SYSTEM DEBUG")
-        print("Testing at: https://api.nj.zexus.co")
-        print("Issue: Admin can see notifications but cannot approve/decline entries")
+        print("🔔 NOTIFICATION AND APPROVAL SYSTEM API TESTING")
+        print("Testing enhanced PWA notification system at: https://api.nj.zexus.co")
+        print("Focus: APIs that PWA polls every 30 seconds for background notifications")
         print("=" * 80)
         print()
         
@@ -822,35 +822,57 @@ class NotificationSystemTester:
         # Test CORS configuration
         self.test_cors_headers()
         
-        # Test authentication
+        # Test authentication for all user roles
+        print("🔐 TESTING AUTHENTICATION FOR ALL USER ROLES...")
         admin_login_ok = self.test_admin_login()
         staff_login_ok = self.test_staff_login()
+        karigar_login_ok = self.test_karigar_login()
         
         if not admin_login_ok:
-            print("❌ CRITICAL: Admin login failed - cannot proceed with approval testing")
+            print("❌ CRITICAL: Admin login failed - cannot proceed with notification testing")
             return
         
-        # Test approval endpoints
+        # Test approval system APIs (Priority 1)
+        print("\n📋 TESTING APPROVAL SYSTEM APIs...")
         self.test_approval_count()
         self.test_get_approvals()
+        
+        # Test payment reminder APIs (Priority 2)
+        print("\n💰 TESTING PAYMENT REMINDER APIs...")
+        if admin_login_ok:
+            self.test_payment_reminders_admin()
+        if staff_login_ok:
+            self.test_payment_reminders_staff()
+        
+        # Test role-based access control (Priority 4)
+        print("\n🛡️ TESTING ROLE-BASED ACCESS CONTROL...")
+        if karigar_login_ok:
+            self.test_payment_reminders_karigar_blocked()
+            self.test_approval_count_karigar_blocked()
+            self.test_approvals_list_karigar_blocked()
+        
+        # Test notification data structure (Priority 5)
+        print("\n📊 TESTING NOTIFICATION DATA STRUCTURE...")
+        self.test_notification_data_structure()
         
         # Analyze existing approval data structure
         self.analyze_approval_data_structure()
         
-        # Create a test approval like aakashm would create
+        # Create a test approval for testing approve/reject functionality
         if staff_login_ok:
-            print("Creating test approval similar to aakashm's real entry...")
+            print("\n🧪 CREATING TEST APPROVAL...")
             self.create_test_approval_like_aakashm()
         
-        # If we have existing approvals, test approve/reject
+        # Test approve/reject functionality
         if self.approval_ids:
-            print(f"Found {len(self.approval_ids)} approvals to test approve/reject functionality")
+            print(f"\n✅ TESTING APPROVE/REJECT FUNCTIONALITY...")
+            print(f"Found {len(self.approval_ids)} approvals to test")
             
             # Test approve on last created approval (our test)
             if len(self.approval_ids) > 0:
                 self.test_approve_entry(self.approval_ids[-1])
         else:
-            print("No approvals available for approve/reject testing")
+            print("\n⚠️ No approvals available for approve/reject testing")
         
         # Print summary
         self.print_summary()
