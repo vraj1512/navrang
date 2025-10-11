@@ -49,13 +49,7 @@ const CustomerInstallments = () => {
     start_date: ''
   });
 
-  // Helper function to create axios config with proper headers
-  const getAxiosConfig = () => ({
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    }
-  });
+  // No longer needed - using centralized API utility
 
   // Check access
   useEffect(() => {
