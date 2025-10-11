@@ -37,10 +37,11 @@ KARIGAR_CREDENTIALS = {
     "password": "9925511841"
 }
 
-class LiveApprovalSystemTester:
+class NotificationSystemTester:
     def __init__(self):
         self.admin_token = None
         self.staff_token = None
+        self.karigar_token = None
         self.test_results = []
         self.approval_ids = []
         
