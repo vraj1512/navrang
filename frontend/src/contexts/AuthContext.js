@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import axios from 'axios';
 import { setAuthToken } from '../utils/api';
+import { cleanupNotifications, notificationManager } from '../utils/notifications';
 
 const AuthContext = createContext();
 
