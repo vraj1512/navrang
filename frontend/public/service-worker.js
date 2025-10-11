@@ -129,8 +129,127 @@ self.addEventListener('notificationclick', (event) => {
 self.addEventListener('sync', (event) => {
   if (event.tag === 'background-sync') {
     event.waitUntil(
-      // Handle background sync tasks
-      console.log('Background sync triggered')
+      handleBackgroundSync()
     );
   }
 });
+
+// Handle background sync tasks
+async function handleBackgroundSync() {
+  try {
+    console.log('Background sync triggered - checking for notifications');
+    
+    // Get stored user data
+    const token = await getStoredValue('token');
+    const userStr = await getStoredValue('user');
+    
+    if (!token || !userStr) return;
+    
+    const user = JSON.parse(userStr);
+    
+    // Only check for admin and staff
+    if (!['admin', 'staff'].includes(user.role)) return;
+    
+    const baseUrl = await getBackendUrl();
+    
+    // Check for approvals (admin only)
+    if (user.role === 'admin') {
+      await checkBackgroundApprovals(baseUrl, token);
+    }
+    
+    // Check for payment reminders (admin & staff)
+    if (['admin', 'staff'].includes(user.role)) {
+      await checkBackgroundPayments(baseUrl, token);
+    }
+    
+  } catch (error) {
+    console.warn('Background sync failed:', error);
+  }
+}
+
+// Helper function to get stored values (works in service worker)
+async function getStoredValue(key) {
+  return new Promise((resolve) => {
+    // For service worker, we'll need to communicate with main thread
+    // For now, we'll use a simple approach
+    resolve(null); // This would need proper implementation
+  });
+}
+
+// Get backend URL
+async function getBackendUrl() {
+  // This would typically come from environment or configuration
+  return 'https://api.nj.zexus.co/api';
+}
+
+// Check for approvals in background
+async function checkBackgroundApprovals(baseUrl, token) {
+  try {
+    const response = await fetch(`${baseUrl}/approvals/count`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      
+      if (data.count > 0) {
+        self.registration.showNotification(
+          'Navrang Jewellers - New Approvals',
+          {
+            body: `${data.count} pending approval${data.count > 1 ? 's' : ''} need your attention`,
+            icon: '/logo192.png',
+            badge: '/logo192.png',
+            tag: 'approval-background',
+            requireInteraction: true,
+            data: { url: '/notifications' }
+          }
+        );
+      }
+    }
+  } catch (error) {
+    console.warn('Background approval check failed:', error);
+  }
+}
+
+// Check for payment reminders in background
+async function checkBackgroundPayments(baseUrl, token) {
+  try {
+    const response = await fetch(`${baseUrl}/payment-reminders/due-today`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      const reminders = data.data || [];
+      
+      if (reminders.length > 0) {
+        self.registration.showNotification(
+          'Navrang Jewellers - Payment Reminders',
+          {
+            body: `${reminders.length} payment${reminders.length > 1 ? 's' : ''} due today`,
+            icon: '/logo192.png',
+            badge: '/logo192.png',
+            tag: 'payment-background',
+            requireInteraction: false,
+            data: { url: '/customer-installments' }
+          }
+        );
+      }
+    }
+  } catch (error) {
+    console.warn('Background payment check failed:', error);
+  }
+}
+
+// Periodic background sync (every 5 minutes when app is closed)
+setInterval(() => {
+  if (self.registration && self.registration.sync) {
+    self.registration.sync.register('background-sync').catch(console.warn);
+  }
+}, 5 * 60 * 1000); // 5 minutes
