@@ -132,6 +132,41 @@ class NotificationSystemTester:
             self.log_test("Staff Login (aakashm)", False, f"Exception: {str(e)}")
             return False
     
+    def test_karigar_login(self):
+        """Test karigar login to verify karigar user exists"""
+        try:
+            response = requests.post(
+                f"{BASE_URL}/auth/login",
+                json=KARIGAR_CREDENTIALS,
+                headers={"Content-Type": "application/json"},
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.karigar_token = data.get("access_token")
+                user_info = data.get("user", {})
+                
+                self.log_test(
+                    "Karigar Login (mahendrabhai)",
+                    True,
+                    f"Karigar login successful. User: {user_info.get('full_name')} ({user_info.get('role')})",
+                    {"status_code": response.status_code}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Karigar Login (mahendrabhai)", 
+                    False,
+                    f"Karigar login failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Karigar Login (mahendrabhai)", False, f"Exception: {str(e)}")
+            return False
+    
     def test_approval_count(self):
         """Test GET /api/approvals/count endpoint"""
         if not self.admin_token:
