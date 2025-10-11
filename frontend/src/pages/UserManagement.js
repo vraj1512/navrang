@@ -168,7 +168,7 @@ const UserManagement = () => {
     }
 
     try {
-      const response = await axios.post(`${API}/users`, formData);
+      const response = await post('/users', formData);
       
       toast.success(`User ${formData.full_name} created successfully`);
       setUsers(prev => [...prev, response.data]);
@@ -183,7 +183,12 @@ const UserManagement = () => {
       setShowAddForm(false);
     } catch (error) {
       console.error('Error creating user:', error);
-      toast.error(error.response?.data?.detail || 'Failed to create user');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to create user');
+      }
     }
   };
 
