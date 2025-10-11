@@ -20,13 +20,7 @@ const NotificationCenter = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const audioRef = useRef(null);
 
-  // Helper function to create axios config with proper headers
-  const getAxiosConfig = () => ({
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    }
-  });
+  // Using centralized API utility - no need for manual config
 
   // Check access
   useEffect(() => {
