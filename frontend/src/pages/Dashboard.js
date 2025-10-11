@@ -124,11 +124,7 @@ const Dashboard = () => {
 
   const handleModuleClick = (module) => {
     if (module.status === 'Active') {
-      if (module.id === 1) {
-        navigate('/'); // Navigate to existing Module 1
-      } else {
-        navigate(module.path);
-      }
+      navigate(module.path);
     } else {
       toast.info(`${module.title} is coming soon!`);
     }
