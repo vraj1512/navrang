@@ -28,6 +28,11 @@ const CustomerInstallments = () => {
   const [showAddTransaction, setShowAddTransaction] = useState(false);
   const [showAddInstallmentPlan, setShowAddInstallmentPlan] = useState(false);
   const [showDueReminders, setShowDueReminders] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState(null);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [generatedVoucher, setGeneratedVoucher] = useState(null);
+  const [voucherData, setVoucherData] = useState(null);
+  const [amountInWords, setAmountInWords] = useState('');
 
   const [customerForm, setCustomerForm] = useState({
     name: '',
