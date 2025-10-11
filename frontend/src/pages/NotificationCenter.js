@@ -39,8 +39,8 @@ const NotificationCenter = () => {
 
   const fetchPendingApprovals = async () => {
     try {
-      console.log('Fetching approvals with token:', token ? 'Present' : 'Missing');
-      const response = await axios.get(`${API}/approvals`, getAxiosConfig());
+      console.log('Fetching approvals...');
+      const response = await get('/approvals');
       console.log('Approvals response:', response.data);
       setPendingApprovals(response.data);
       
@@ -52,7 +52,7 @@ const NotificationCenter = () => {
       console.error('Error fetching pending approvals:', error);
       console.error('Error details:', error.response?.data);
       if (error.response?.status === 401) {
-        toast.error('Authentication failed. Please login again.');
+        toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
         toast.error('Failed to load pending approvals');
