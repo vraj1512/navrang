@@ -1147,11 +1147,11 @@ class WhatsAppIntegrationTester:
             return False
     
     def run_comprehensive_test(self):
-        """Run comprehensive notification and approval system test"""
+        """Run comprehensive WhatsApp integration and customer installments test"""
         print("=" * 80)
-        print("🔔 NOTIFICATION AND APPROVAL SYSTEM API TESTING")
-        print("Testing enhanced PWA notification system at: https://api.nj.zexus.co")
-        print("Focus: APIs that PWA polls every 30 seconds for background notifications")
+        print("📱 WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS API TESTING")
+        print("Testing enhanced WhatsApp integration functionality at: https://api.nj.zexus.co")
+        print("Focus: Customer installments, payment reminders, and voucher generation for WhatsApp sharing")
         print("=" * 80)
         print()
         
@@ -1162,40 +1162,54 @@ class WhatsAppIntegrationTester:
         self.test_cors_headers()
         
         # Test authentication for all user roles
-        print("🔐 TESTING AUTHENTICATION FOR ALL USER ROLES...")
+        print("🔐 TESTING AUTHENTICATION FOR WHATSAPP-RELATED API CALLS...")
         admin_login_ok = self.test_admin_login()
         staff_login_ok = self.test_staff_login()
         karigar_login_ok = self.test_karigar_login()
         
         if not admin_login_ok:
-            print("❌ CRITICAL: Admin login failed - cannot proceed with notification testing")
+            print("❌ CRITICAL: Admin login failed - cannot proceed with WhatsApp integration testing")
             return
         
-        # Test approval system APIs (Priority 1)
-        print("\n📋 TESTING APPROVAL SYSTEM APIs...")
-        self.test_approval_count()
-        self.test_get_approvals()
+        # Test Customer Installment APIs (Priority 1)
+        print("\n👥 TESTING CUSTOMER INSTALLMENT APIs...")
+        customer_id = self.test_create_customer_with_phone()
+        plan_id = None
+        payment_id = None
         
-        # Test payment reminder APIs (Priority 2)
-        print("\n💰 TESTING PAYMENT REMINDER APIs...")
+        if customer_id:
+            plan_id = self.test_create_installment_plan(customer_id)
+            if plan_id:
+                payment_id = self.test_record_payment(plan_id, customer_id)
+                self.test_get_installment_schedule(plan_id)
+                self.test_get_payment_history(plan_id)
+            self.test_customer_balance_calculation(customer_id)
+        
+        # Test Payment Reminder APIs for WhatsApp integration (Priority 2)
+        print("\n💰 TESTING PAYMENT REMINDER APIs FOR WHATSAPP...")
         if admin_login_ok:
             self.test_payment_reminders_admin()
         if staff_login_ok:
             self.test_payment_reminders_staff()
         
-        # Test role-based access control (Priority 4)
-        print("\n🛡️ TESTING ROLE-BASED ACCESS CONTROL...")
+        # Test WhatsApp data structure (Priority 4)
+        print("\n📊 TESTING WHATSAPP DATA STRUCTURE...")
+        self.test_whatsapp_data_structure()
+        
+        # Test role-based access control for WhatsApp features
+        print("\n🛡️ TESTING ROLE-BASED ACCESS CONTROL FOR WHATSAPP...")
         if karigar_login_ok:
             self.test_payment_reminders_karigar_blocked()
             self.test_approval_count_karigar_blocked()
             self.test_approvals_list_karigar_blocked()
         
-        # Test notification data structure (Priority 5)
-        print("\n📊 TESTING NOTIFICATION DATA STRUCTURE...")
-        self.test_notification_data_structure()
+        # Test existing approval system APIs (for completeness)
+        print("\n📋 TESTING APPROVAL SYSTEM APIs...")
+        self.test_approval_count()
+        self.test_get_approvals()
         
-        # Analyze existing approval data structure
-        self.analyze_approval_data_structure()
+        # Test notification data structure
+        self.test_notification_data_structure()
         
         # Create a test approval for testing approve/reject functionality
         if staff_login_ok:
