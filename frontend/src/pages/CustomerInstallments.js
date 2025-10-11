@@ -67,11 +67,16 @@ const CustomerInstallments = () => {
 
   const fetchCustomers = async () => {
     try {
-      const response = await axios.get(`${API}/customers`, getAxiosConfig());
+      const response = await get('/customers');
       setCustomers(response.data);
     } catch (error) {
       console.error('Error fetching customers:', error);
-      toast.error('Failed to load customers');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load customers');
+      }
     } finally {
       setIsLoading(false);
     }
