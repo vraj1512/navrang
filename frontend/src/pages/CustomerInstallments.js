@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import { formatCurrency } from '../utils/numberToWords';
 import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
+import { whatsappIntegration, shareToWhatsApp } from '../utils/whatsappIntegration';
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
