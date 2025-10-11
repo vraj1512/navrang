@@ -76,32 +76,47 @@ const UserManagement = () => {
 
   const fetchModuleSettings = async () => {
     try {
-      const response = await axios.get(`${API}/modules/settings`);
+      const response = await get('/modules/settings');
       setModuleSettings(response.data);
     } catch (error) {
       console.error('Error fetching module settings:', error);
-      toast.error('Failed to load module settings');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load module settings');
+      }
     }
   };
 
   const toggleModule = async (moduleId) => {
     try {
-      await axios.post(`${API}/modules/${moduleId}/toggle`);
+      await post(`/modules/${moduleId}/toggle`);
       toast.success('Module setting updated');
       fetchModuleSettings();
     } catch (error) {
       console.error('Error toggling module:', error);
-      toast.error('Failed to update module setting');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to update module setting');
+      }
     }
   };
 
   const fetchUserPermissions = async (userId) => {
     try {
-      const response = await axios.get(`${API}/users/${userId}/permissions`);
+      const response = await get(`/users/${userId}/permissions`);
       setUserPermissions(response.data);
     } catch (error) {
       console.error('Error fetching user permissions:', error);
-      toast.error('Failed to load user permissions');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to load user permissions');
+      }
     }
   };
 
@@ -112,13 +127,18 @@ const UserManagement = () => {
 
   const updateUserPermissions = async () => {
     try {
-      await axios.put(`${API}/users/${editingPermissions.id}/permissions`, userPermissions);
+      await put(`/users/${editingPermissions.id}/permissions`, userPermissions);
       toast.success('User permissions updated successfully');
       setEditingPermissions(null);
       fetchUsers();
     } catch (error) {
       console.error('Error updating user permissions:', error);
-      toast.error('Failed to update user permissions');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error('Failed to update user permissions');
+      }
     }
   };
 
