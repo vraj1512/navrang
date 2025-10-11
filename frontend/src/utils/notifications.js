@@ -287,12 +287,26 @@ class NotificationManager {
 
 export const notificationManager = new NotificationManager();
 
-// Auto-initialize on load
-document.addEventListener('DOMContentLoaded', () => {
-  if ('serviceWorker' in navigator) {
-    notificationManager.requestPermission().catch(console.warn);
-  }
+// Auto-initialize when module loads
+if (typeof window !== 'undefined') {
+  notificationManager.initialize().catch(console.warn);
+}
+
+// Initialize on page load
+window.addEventListener('load', () => {
+  notificationManager.initialize();
 });
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+  // Don't cleanup on page unload to maintain background notifications
+  // notificationManager.cleanup(); 
+});
+
+// Clean up only on logout
+export const cleanupNotifications = () => {
+  notificationManager.cleanup();
+};
 
 // Notification types for different scenarios
 export const NotificationTypes = {
@@ -306,5 +320,16 @@ export const NotificationTypes = {
 
 // Helper function to send notifications based on user role
 export const sendNotification = async (userRole, type, title, message, options = {}) => {
+  // Role-based filtering
+  if (!notificationManager.shouldReceiveNotifications(userRole)) {
+    console.log(`Notification blocked for role: ${userRole}`);
+    return;
+  }
+  
   await notificationManager.sendRoleBasedNotification(userRole, type, title, message, options);
+};
+
+// Force check for notifications (for manual refresh)
+export const forceNotificationCheck = async () => {
+  await notificationManager.checkForNotifications();
 };
