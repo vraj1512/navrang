@@ -1374,19 +1374,22 @@ class WhatsAppIntegrationTester:
         
         print("\n" + "=" * 80)
         
-        # PWA Notification System Status
-        print("🔔 PWA NOTIFICATION SYSTEM STATUS:")
-        critical_apis_working = all([
-            approval_count_result and "✅ PASS" in approval_count_result["status"],
-            get_approvals_result and "✅ PASS" in get_approvals_result["status"],
+        # WhatsApp Integration System Status
+        print("📱 WHATSAPP INTEGRATION SYSTEM STATUS:")
+        critical_whatsapp_apis_working = all([
+            customer_create_result and "✅ PASS" in customer_create_result["status"],
+            plan_create_result and "✅ PASS" in plan_create_result["status"],
+            payment_record_result and "✅ PASS" in payment_record_result["status"],
             payment_admin_result and "✅ PASS" in payment_admin_result["status"],
-            data_structure_result and "✅ PASS" in data_structure_result["status"]
+            whatsapp_structure_result and "✅ PASS" in whatsapp_structure_result["status"]
         ])
         
-        if critical_apis_working:
-            print("✅ PWA notification system APIs are READY for 30-second background polling")
+        if critical_whatsapp_apis_working:
+            print("✅ WhatsApp integration APIs are READY for OKCredit-style functionality")
+            print("✅ Customer installments, payment reminders, and voucher generation working")
         else:
-            print("❌ PWA notification system has CRITICAL ISSUES that need fixing")
+            print("❌ WhatsApp integration has CRITICAL ISSUES that need fixing")
+            print("❌ Customer installment tracking may not work properly")
         
         print("=" * 80)
 
