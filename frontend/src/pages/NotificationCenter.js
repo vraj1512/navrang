@@ -65,10 +65,8 @@ const NotificationCenter = () => {
   const handleApprove = async (approvalId) => {
     try {
       console.log('Approving entry with ID:', approvalId);
-      console.log('Using API URL:', `${API}/approvals/${approvalId}/approve`);
-      console.log('Auth config:', getAxiosConfig());
       
-      const response = await axios.post(`${API}/approvals/${approvalId}/approve`, {}, getAxiosConfig());
+      const response = await post(`/approvals/${approvalId}/approve`, {});
       console.log('Approval response:', response.data);
       
       toast.success('Entry approved successfully!');
@@ -79,7 +77,8 @@ const NotificationCenter = () => {
       console.error('Error status:', error.response?.status);
       
       if (error.response?.status === 401) {
-        toast.error('Authentication failed. Please login again.');
+        toast.error('Session expired. Please login again.');
+        navigate('/');
       } else if (error.response?.status === 404) {
         toast.error('Approval entry not found. It may have been processed already.');
         fetchPendingApprovals(); // Refresh to remove stale data
