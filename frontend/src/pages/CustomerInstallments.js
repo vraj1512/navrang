@@ -158,10 +158,10 @@ const CustomerInstallments = () => {
     }
 
     try {
-      const response = await axios.post(`${API}/sales-entries`, {
+      const response = await post('/sales-entries', {
         ...transactionForm,
         amount: parseFloat(transactionForm.amount)
-      }, getAxiosConfig());
+      });
       
       toast.success('Transaction added successfully');
       setTransactionForm({ 
@@ -176,7 +176,12 @@ const CustomerInstallments = () => {
       await fetchCustomerData(selectedCustomer.id);
     } catch (error) {
       console.error('Error adding transaction:', error);
-      toast.error(error.response?.data?.detail || 'Failed to add transaction');
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to add transaction');
+      }
     }
   };
 
