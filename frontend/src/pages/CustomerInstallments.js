@@ -355,6 +355,28 @@ const CustomerInstallments = () => {
     toast.success('Voucher downloaded!');
   };
 
+  const copyImageToClipboard = async () => {
+    if (!generatedVoucher) return;
+    
+    try {
+      // Convert base64 to blob
+      const response = await fetch(generatedVoucher);
+      const blob = await response.blob();
+      
+      // Copy to clipboard
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': blob })
+      ]);
+      
+      toast.success('Image copied! You can now paste it directly in WhatsApp chat.');
+    } catch (error) {
+      console.error('Copy failed:', error);
+      // Fallback: download the image
+      downloadVoucher();
+      toast.success('Copy not supported. Image downloaded instead!');
+    }
+  };
+
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-IN');
   };
