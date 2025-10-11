@@ -988,13 +988,20 @@ const CustomerInstallments = () => {
                   </p>
                 </div>
 
-                {/* Download Button */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Additional Options */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Button
+                    onClick={copyImageToClipboard}
+                    className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 text-sm"
+                  >
+                    📋 Copy Image
+                  </Button>
+                  
                   <Button
                     onClick={downloadVoucher}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 text-sm"
                   >
-                    💾 Download Image
+                    💾 Download
                   </Button>
                   
                   <Button
@@ -1005,11 +1012,17 @@ const CustomerInstallments = () => {
                         toast.success('WhatsApp opened with text message!');
                       }
                     }}
-                    className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2"
+                    className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 text-sm"
                     disabled={!selectedCustomer.contact}
                   >
                     💬 Text Only
                   </Button>
+                </div>
+
+                <div className="text-center">
+                  <p className="text-xs text-gray-500">
+                    💡 <strong>Tip:</strong> Copy image, then paste directly in WhatsApp chat for best results!
+                  </p>
                 </div>
               </div>
 
