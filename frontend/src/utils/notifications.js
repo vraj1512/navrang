@@ -212,22 +212,41 @@ class NotificationManager {
       ],
       data: {
         url: options.url || '/',
-        timestamp: Date.now()
-      }
+        timestamp: Date.now(),
+        ...options.data
+      },
+      // Auto close after 8 seconds if not requireInteraction
+      ...(!options.requireInteraction && { silent: false })
     };
 
     const notificationOptions = { ...defaultOptions, ...options };
 
+    // Always use service worker for better background support
     if (this.registration && this.registration.showNotification) {
-      // Use service worker notification (works when app is closed)
       await this.registration.showNotification(title, notificationOptions);
-    } else {
+    } else if ('Notification' in window) {
       // Fallback to browser notification
-      new Notification(title, notificationOptions);
+      const notification = new Notification(title, notificationOptions);
+      
+      // Auto close after 8 seconds for browser notifications
+      if (!notificationOptions.requireInteraction) {
+        setTimeout(() => {
+          notification.close();
+        }, 8000);
+      }
     }
 
     // Play notification sound
     this.playNotificationSound();
+  }
+
+  // Clean up resources
+  cleanup() {
+    this.stopBackgroundSync();
+    
+    // Clear stored notification states
+    localStorage.removeItem('lastApprovalCount');
+    localStorage.removeItem('lastPaymentReminderCheck');
   }
 
   // Play notification sound
