@@ -21,7 +21,7 @@ const Dashboard = () => {
       title: 'Supplier Management',
       description: 'Manage suppliers & jewellery entries',
       icon: '💎',
-      path: '/module1',
+      path: '/suppliers',
       bgGradient: 'from-blue-500 to-blue-600',
       requiredRoles: ['admin', 'staff', 'karigar'],
       status: 'Active'
