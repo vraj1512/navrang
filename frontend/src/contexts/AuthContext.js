@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       
       // Set authorization header for future requests
-      axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+      setAuthToken(access_token);
       
       // Store in localStorage if remember me is checked
       if (rememberMe) {
