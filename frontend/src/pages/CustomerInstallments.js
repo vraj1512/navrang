@@ -949,6 +949,44 @@ const CustomerInstallments = () => {
                         </div>
                       ))}
                     </div>
+
+                    {/* Payment History */}
+                    {installmentPayments.length > 0 && (
+                      <div className="mt-6 pt-4 border-t border-blue-200">
+                        <h4 className="text-sm font-semibold text-gray-900 mb-3">Payment History</h4>
+                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                          {installmentPayments.map((payment) => (
+                            <div key={payment.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-2 bg-blue-100 rounded border gap-2">
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-gray-900">
+                                  ₹{payment.amount.toLocaleString('en-IN')}
+                                </p>
+                                <p className="text-xs text-gray-600">
+                                  {formatDate(payment.payment_date)} • {payment.payment_type}
+                                </p>
+                                {payment.notes && (
+                                  <p className="text-xs text-gray-500">{payment.notes}</p>
+                                )}
+                              </div>
+                              <div className="flex gap-1">
+                                <Button
+                                  onClick={() => handleEditPayment(payment)}
+                                  className="bg-yellow-600 hover:bg-yellow-700 text-white text-xs px-2 py-1"
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  onClick={() => handleDeletePayment(payment.id)}
+                                  className="bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1"
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </Card>
                 )}
               </div>
