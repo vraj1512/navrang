@@ -299,6 +299,145 @@ const CustomerInstallments = () => {
     }
   };
 
+  // Edit Payment operations
+  const handleEditPayment = async (payment) => {
+    setEditingPayment(payment);
+    setEditPaymentForm({
+      amount: payment.amount.toString(),
+      payment_date: payment.payment_date,
+      payment_method: payment.payment_method || 'cash',
+      notes: payment.notes || ''
+    });
+    setShowEditPayment(true);
+  };
+
+  const handleUpdatePayment = async (e) => {
+    e.preventDefault();
+    
+    if (!editingPayment || !editPaymentForm.amount || !editPaymentForm.payment_date) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      await updateInstallmentPayment(editingPayment.id, {
+        amount: parseFloat(editPaymentForm.amount),
+        payment_date: editPaymentForm.payment_date,
+        payment_method: editPaymentForm.payment_method,
+        notes: editPaymentForm.notes
+      });
+      
+      toast.success('Payment updated successfully');
+      setShowEditPayment(false);
+      setEditingPayment(null);
+      
+      // Refresh data
+      await fetchCustomerData(selectedCustomer.id);
+      await fetchPlanDetails(selectedPlan.id);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  const handleDeletePayment = async (paymentId) => {
+    if (!window.confirm('Are you sure you want to delete this payment?')) return;
+    
+    try {
+      await deleteInstallmentPayment(paymentId);
+      toast.success('Payment deleted successfully');
+      
+      // Refresh data
+      await fetchCustomerData(selectedCustomer.id);
+      await fetchPlanDetails(selectedPlan.id);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  // Customer Debit operations
+  const fetchCustomerDebits = async (customerId) => {
+    try {
+      const response = await getCustomerDebits(customerId);
+      setCustomerDebits(response.data);
+    } catch (error) {
+      console.error('Error fetching customer debits:', error);
+      handleApiError(error);
+    }
+  };
+
+  const handleAddDebit = async (e) => {
+    e.preventDefault();
+    
+    if (!debitForm.customer_id || !debitForm.debit_amount || !debitForm.description) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      await createCustomerDebit({
+        ...debitForm,
+        debit_amount: parseFloat(debitForm.debit_amount)
+      });
+      
+      toast.success('Customer debit added successfully');
+      setDebitForm({
+        customer_id: selectedCustomer.id,
+        debit_amount: '',
+        description: '',
+        due_date: '',
+        payment_method: 'cash'
+      });
+      setShowAddDebit(false);
+      await fetchCustomerDebits(selectedCustomer.id);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  const handleDebitPayment = async (e) => {
+    e.preventDefault();
+    
+    if (!selectedDebit || !debitPaymentForm.payment_amount || !debitPaymentForm.payment_date) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      await recordDebitPayment(selectedDebit.id, {
+        payment_amount: parseFloat(debitPaymentForm.payment_amount),
+        payment_date: debitPaymentForm.payment_date,
+        payment_method: debitPaymentForm.payment_method,
+        notes: debitPaymentForm.notes
+      });
+      
+      toast.success('Debit payment recorded successfully');
+      setShowDebitPayment(false);
+      setSelectedDebit(null);
+      setDebitPaymentForm({
+        payment_amount: '',
+        payment_date: new Date().toISOString().split('T')[0],
+        payment_method: 'cash',
+        notes: ''
+      });
+      
+      await fetchCustomerDebits(selectedCustomer.id);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  const handleDeleteDebit = async (debitId) => {
+    if (!window.confirm('Are you sure you want to delete this debit record?')) return;
+    
+    try {
+      await deleteCustomerDebit(debitId);
+      toast.success('Debit record deleted successfully');
+      await fetchCustomerDebits(selectedCustomer.id);
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
   // Voucher generation
   const generatePaymentVoucher = async (paymentAmount) => {
     try {
