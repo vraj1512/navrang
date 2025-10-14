@@ -1140,7 +1140,7 @@ async def get_installment_schedule(
     
     return [InstallmentSchedule(**schedule) for schedule in schedules]
 
-@api_router.get("/installment-plans/customer/{customer_id}")
+@api_router.get("/customers/{customer_id}/installment-plans")
 async def get_customer_installment_plans(
     customer_id: str,
     _: dict = Depends(get_current_user)
