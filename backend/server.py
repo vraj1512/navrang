@@ -1364,6 +1364,211 @@ async def delete_installment_plan(
     
     return {"message": "Installment plan deleted successfully"}
 
+# --- CUSTOMER DEBIT ROUTES ---
+
+@api_router.post("/customer-debits", response_model=CustomerDebit)
+async def create_customer_debit(
+    debit: CustomerDebitCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create customer debit entry (when customer owes money)"""
+    
+    # Get customer info
+    customer = await db.customers.find_one({"id": debit.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    debit_data = debit.dict()
+    debit_data.update({
+        "id": str(uuid.uuid4()),
+        "customer_name": customer["name"],
+        "remaining_amount": debit.debit_amount,
+        "created_by": current_user["username"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "due_date": debit.due_date.isoformat() if debit.due_date else None
+    })
+    
+    await db.customer_debits.insert_one(debit_data)
+    return CustomerDebit(**debit_data)
+
+@api_router.get("/customer-debits")
+async def get_customer_debits(
+    customer_id: Optional[str] = None,
+    status: Optional[str] = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get customer debits with optional filters"""
+    
+    query = {}
+    if customer_id:
+        query["customer_id"] = customer_id
+    if status:
+        query["status"] = status
+    
+    debits = await db.customer_debits.find(query).sort("created_at", -1).to_list(length=None)
+    
+    # Update overdue status
+    today = date.today().isoformat()
+    for debit in debits:
+        if debit["status"] == "pending" and debit.get("due_date") and debit["due_date"] < today:
+            days_overdue = (date.today() - datetime.fromisoformat(debit["due_date"]).date()).days
+            await db.customer_debits.update_one(
+                {"id": debit["id"]}, 
+                {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+            )
+            debit["status"] = "overdue"
+            debit["days_overdue"] = days_overdue
+    
+    return [CustomerDebit(**debit) for debit in debits]
+
+@api_router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
+async def record_debit_payment(
+    debit_id: str,
+    payment: CustomerDebitPaymentCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Record payment against customer debit"""
+    
+    # Get debit
+    debit = await db.customer_debits.find_one({"id": debit_id})
+    if not debit:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+    
+    if payment.payment_amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than 0")
+    
+    if payment.payment_amount > debit["remaining_amount"]:
+        raise HTTPException(status_code=400, detail="Payment amount exceeds remaining debit amount")
+    
+    # Create payment record
+    payment_data = payment.dict()
+    payment_data.update({
+        "id": str(uuid.uuid4()),
+        "debit_id": debit_id,
+        "customer_id": debit["customer_id"],
+        "created_by": current_user["username"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "payment_date": payment.payment_date.isoformat()
+    })
+    
+    await db.customer_debit_payments.insert_one(payment_data)
+    
+    # Update debit status
+    new_paid_amount = debit["paid_amount"] + payment.payment_amount
+    new_remaining = debit["debit_amount"] - new_paid_amount
+    
+    status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
+    
+    await db.customer_debits.update_one(
+        {"id": debit_id},
+        {"$set": {
+            "paid_amount": new_paid_amount,
+            "remaining_amount": new_remaining,
+            "status": status,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return CustomerDebitPayment(**payment_data)
+
+@api_router.get("/customer-debits/{debit_id}/payments")
+async def get_debit_payments(
+    debit_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get all payments for a customer debit"""
+    payments = await db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=None)
+    return [CustomerDebitPayment(**payment) for payment in payments]
+
+@api_router.put("/customer-debits/{debit_id}", response_model=CustomerDebit)
+async def update_customer_debit(
+    debit_id: str,
+    debit_update: CustomerDebitCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update customer debit entry"""
+    
+    existing_debit = await db.customer_debits.find_one({"id": debit_id})
+    if not existing_debit:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+    
+    # Get customer info
+    customer = await db.customers.find_one({"id": debit_update.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    update_data = {
+        "customer_id": debit_update.customer_id,
+        "customer_name": customer["name"],
+        "debit_amount": debit_update.debit_amount,
+        "description": debit_update.description,
+        "due_date": debit_update.due_date.isoformat() if debit_update.due_date else None,
+        "payment_method": debit_update.payment_method,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Recalculate remaining amount
+    new_remaining = debit_update.debit_amount - existing_debit["paid_amount"]
+    update_data["remaining_amount"] = new_remaining
+    
+    # Update status
+    if new_remaining <= 0:
+        update_data["status"] = "paid"
+    elif existing_debit["paid_amount"] > 0:
+        update_data["status"] = "partial"
+    else:
+        update_data["status"] = "pending"
+    
+    await db.customer_debits.update_one({"id": debit_id}, {"$set": update_data})
+    
+    updated_debit = await db.customer_debits.find_one({"id": debit_id})
+    return CustomerDebit(**updated_debit)
+
+@api_router.delete("/customer-debits/{debit_id}")
+async def delete_customer_debit(
+    debit_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete customer debit entry (Admin/Staff only, with approval for non-admin)"""
+    
+    # Check if user needs approval for this operation
+    if current_user["role"] != UserRole.ADMIN.value:
+        # For staff, create approval request
+        user_doc = await db.users.find_one({"username": current_user["username"]})
+        if user_doc and user_doc.get("requires_approval", True):
+            # Create approval request for deletion
+            approval_data = {
+                "id": str(uuid.uuid4()),
+                "type": "debit_deletion",
+                "data": {"debit_id": debit_id},
+                "submitted_by": current_user["user_id"],
+                "submitted_by_name": current_user.get("full_name", current_user["username"]),
+                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "status": "pending"
+            }
+            
+            await db.approval_requests.insert_one(approval_data)
+            return {
+                "message": "Debit deletion request submitted for admin approval",
+                "approval_id": approval_data["id"],
+                "requires_approval": True
+            }
+    
+    # Admin or approved user can delete directly
+    debit = await db.customer_debits.find_one({"id": debit_id})
+    if not debit:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+    
+    # Delete debit and related payments
+    result = await db.customer_debits.delete_one({"id": debit_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+    
+    # Delete related payments
+    await db.customer_debit_payments.delete_many({"debit_id": debit_id})
+    
+    return {"message": "Customer debit deleted successfully"}
+
 # --- PAYMENT REMINDER ROUTES ---
 
 @api_router.post("/payment-reminders", response_model=PaymentReminder)
