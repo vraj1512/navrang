@@ -61,6 +61,33 @@ const CustomerInstallments = () => {
     payment_type: 'regular',
     notes: ''
   });
+
+  // Edit payment state
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [editPaymentForm, setEditPaymentForm] = useState({
+    amount: '',
+    payment_date: '',
+    payment_method: 'cash',
+    notes: ''
+  });
+
+  // Customer debit states  
+  const [debitForm, setDebitForm] = useState({
+    customer_id: '',
+    debit_amount: '',
+    description: '',
+    due_date: '',
+    payment_method: 'cash'
+  });
+
+  const [debitPaymentForm, setDebitPaymentForm] = useState({
+    payment_amount: '',
+    payment_date: new Date().toISOString().split('T')[0],
+    payment_method: 'cash',
+    notes: ''
+  });
+
+  const [selectedDebit, setSelectedDebit] = useState(null);
   
   // Voucher state
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
