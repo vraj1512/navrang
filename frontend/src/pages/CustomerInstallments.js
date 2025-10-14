@@ -1367,6 +1367,220 @@ const CustomerInstallments = () => {
             </Card>
           </div>
         )}
+
+        {/* Edit Payment Modal */}
+        {showEditPayment && editingPayment && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white max-h-screen overflow-y-auto">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Payment</h3>
+              <form onSubmit={handleUpdatePayment} className="space-y-4">
+                <div>
+                  <Label>Payment Amount *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editPaymentForm.amount}
+                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, amount: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Payment Date *</Label>
+                  <Input
+                    type="date"
+                    value={editPaymentForm.payment_date}
+                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, payment_date: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Payment Method</Label>
+                  <select
+                    value={editPaymentForm.payment_method}
+                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cheque">Cheque</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Notes</Label>
+                  <textarea
+                    value={editPaymentForm.notes}
+                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Payment notes"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 min-h-[60px]"
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <Button type="submit" className="bg-yellow-600 hover:bg-yellow-700 text-white flex-1">
+                    Update Payment
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowEditPayment(false);
+                      setEditingPayment(null);
+                    }}
+                    className="bg-gray-500 hover:bg-gray-600 text-white flex-1"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {/* Add Debit Modal */}
+        {showAddDebit && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white max-h-screen overflow-y-auto">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Customer Debit</h3>
+              <form onSubmit={handleAddDebit} className="space-y-4">
+                <div>
+                  <Label>Debit Amount *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={debitForm.debit_amount}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, debit_amount: e.target.value }))}
+                    placeholder="Enter debit amount"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Description *</Label>
+                  <Input
+                    value={debitForm.description}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, description: e.target.value }))}
+                    placeholder="e.g., Gold purchase, Repair charges"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Due Date</Label>
+                  <Input
+                    type="date"
+                    value={debitForm.due_date}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, due_date: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label>Payment Method</Label>
+                  <select
+                    value={debitForm.payment_method}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, payment_method: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cheque">Cheque</option>
+                  </select>
+                </div>
+                <div className="flex gap-3">
+                  <Button type="submit" className="bg-purple-600 hover:bg-purple-700 text-white flex-1">
+                    Add Debit
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setShowAddDebit(false)}
+                    className="bg-gray-500 hover:bg-gray-600 text-white flex-1"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {/* Debit Payment Modal */}
+        {showDebitPayment && selectedDebit && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white max-h-screen overflow-y-auto">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                Record Debit Payment - {selectedDebit.description}
+              </h3>
+              <form onSubmit={handleDebitPayment} className="space-y-4">
+                <div>
+                  <Label>Payment Amount *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={debitPaymentForm.payment_amount}
+                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_amount: e.target.value }))}
+                    placeholder="Enter payment amount"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Payment Date *</Label>
+                  <Input
+                    type="date"
+                    value={debitPaymentForm.payment_date}
+                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_date: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Payment Method</Label>
+                  <select
+                    value={debitPaymentForm.payment_method}
+                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cheque">Cheque</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Notes</Label>
+                  <textarea
+                    value={debitPaymentForm.notes}
+                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Payment notes"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 min-h-[60px]"
+                  />
+                </div>
+                
+                <div className="bg-purple-50 p-3 rounded-lg text-sm">
+                  <p className="text-purple-800">
+                    <strong>Debit Details:</strong><br/>
+                    Total: ₹{selectedDebit.debit_amount.toLocaleString('en-IN')}<br/>
+                    Paid: ₹{selectedDebit.paid_amount.toLocaleString('en-IN')}<br/>
+                    Remaining: ₹{(selectedDebit.debit_amount - selectedDebit.paid_amount).toLocaleString('en-IN')}
+                  </p>
+                </div>
+
+                <div className="flex gap-3">
+                  <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white flex-1">
+                    Record Payment
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowDebitPayment(false);
+                      setSelectedDebit(null);
+                    }}
+                    className="bg-gray-500 hover:bg-gray-600 text-white flex-1"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );
