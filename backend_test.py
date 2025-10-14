@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
 """
-COMPREHENSIVE CUSTOMER INSTALLMENTS SYSTEM TESTING
-Testing the rebuilt Customer Installments system with all new features:
+FIXED BACKEND APIs TESTING - 500 Internal Server Error Resolution
+Testing the FIXED backend APIs to verify all 500 Internal Server Errors are resolved:
 
-PRIORITY TESTING:
-1. **Customer CRUD Operations** - Test customer creation, selection, and data retrieval
-2. **Installment Plan Management** - Test plan creation, editing, progress tracking
-3. **Payment Operations** - Test payment recording, editing, and deletion with approval system
-4. **Customer Debit System** - Test debit creation, payment recording, status tracking
-5. **Voucher Generation** - Test payment voucher creation for WhatsApp integration
-6. **Role-Based Permissions** - Verify Staff/Admin access controls for edit/delete operations
+PRIORITY TESTING - FIXED FEATURES:
+1. **Payment Edit functionality** - Test PUT /api/installment-payments/{payment_id} with proper date handling
+2. **Staff deletion approval workflow** - Test DELETE /api/installment-payments/{payment_id} for Staff users (should create approval request)
+3. **Customer debit operations** - Test POST /api/customer-debits and POST /api/customer-debits/{id}/payments
+4. **Debit payment recording** - Test partial payments against customer debits
+5. **Date field handling** - Verify all date fields are properly processed
 
 SPECIFIC TEST SCENARIOS:
-- Create test customer with contact information
-- Create installment plan (₹50,000 total, ₹10,000 monthly)
-- Record multiple payments and test edit functionality
-- Test payment deletion with approval workflow for Staff users
-- Create customer debit record (₹25,000 advance payment)
-- Record partial debit payments and verify status updates
-- Test overdue tracking and status calculations
-- Verify voucher generation works for WhatsApp sharing
+- Login as Admin and create test payment, then edit the payment amount
+- Login as Staff user and attempt to delete a payment (should create approval request)
+- Create customer debit record (₹25,000) and record partial payment (₹10,000)
+- Test date handling in all operations (payment_date, due_date fields)
+- Verify approval workflow creates proper approval records in database
 
-REAL-LIFE SCENARIOS:
-- Mahipat Bhai scenario: ₹3,00,000 plan with ₹50,000 monthly payments
-- Test editing payment amounts (e.g., ₹10,000 instead of ₹15,000)
-- Customer advance payments and tracking
-- Staff user trying to delete entries (should require approval)
+REGRESSION TESTING:
+- Ensure existing functionality still works after fixes
+- Verify customer creation, installment plans, basic payments still functional
+- Test authorization and role-based access control
+
+The backend fixes addressed:
+- Date field .isoformat() errors by adding hasattr() checks
+- current_user["user_id"] KeyError by using .get() with fallback to username
+- All date inputs now handle both string and date object types
 """
 
 import requests
