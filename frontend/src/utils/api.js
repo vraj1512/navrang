@@ -75,4 +75,19 @@ export const post = (url, data) => apiCall('POST', url, data);
 export const put = (url, data) => apiCall('PUT', url, data);
 export const del = (url) => apiCall('DELETE', url);
 
+// Customer Debit API functions
+export const createCustomerDebit = (data) => post('/customer-debits', data);
+export const getCustomerDebits = (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return get(`/customer-debits${query ? '?' + query : ''}`);
+};
+export const updateCustomerDebit = (debitId, data) => put(`/customer-debits/${debitId}`, data);
+export const deleteCustomerDebit = (debitId) => del(`/customer-debits/${debitId}`);
+export const recordDebitPayment = (debitId, data) => post(`/customer-debits/${debitId}/payments`, data);
+export const getDebitPayments = (debitId) => get(`/customer-debits/${debitId}/payments`);
+
+// Enhanced Installment API functions
+export const updateInstallmentPayment = (paymentId, data) => put(`/installment-payments/${paymentId}`, data);
+export const deleteInstallmentPayment = (paymentId) => del(`/installment-payments/${paymentId}`);
+
 export default apiClient;
