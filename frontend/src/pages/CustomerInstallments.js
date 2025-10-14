@@ -7,7 +7,11 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
-import { get, post, put, del } from '../utils/api';
+import { 
+  get, post, put, del,
+  createCustomerDebit, getCustomerDebits, updateCustomerDebit, deleteCustomerDebit,
+  recordDebitPayment, getDebitPayments, updateInstallmentPayment, deleteInstallmentPayment
+} from '../utils/api';
 import { formatCurrency } from '../utils/numberToWords';
 import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
 import { whatsappIntegration, shareToWhatsApp } from '../utils/whatsappIntegration';
