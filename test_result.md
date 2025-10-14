@@ -465,14 +465,19 @@
 
 ## test_plan:
   current_focus:
-    - "WhatsApp Integration Testing - COMPLETED ✅"
-    - "Customer Installment APIs - WORKING ✅"
-    - "Payment Reminder APIs - WORKING ✅"
+    - "Comprehensive Customer Installments System - TESTED ✅"
+    - "Customer CRUD Operations - WORKING ✅"
+    - "Installment Plan Management - WORKING ✅"
+    - "Payment Operations - MOSTLY WORKING ⚠️"
+    - "Customer Debit System - MOSTLY WORKING ⚠️"
     - "Voucher Generation - WORKING ✅"
+    - "Role-Based Permissions - WORKING ✅"
   stuck_tasks: 
-    - "None - All WhatsApp integration features working"
+    - "Payment editing functionality (500 Internal Server Error)"
+    - "Staff payment deletion approval (500 Internal Server Error)"
+    - "Partial debit payments (500 Internal Server Error)"
   test_all: false
-  test_priority: "whatsapp_integration_complete"
+  test_priority: "customer_installments_comprehensive_testing_complete"
 
   - task: "Image compression implementation"
     implemented: true
