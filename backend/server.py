@@ -1258,7 +1258,7 @@ async def update_installment_payment(
     # Update payment
     update_data = {
         "amount": payment_update.amount,
-        "payment_date": payment_update.payment_date.isoformat(),
+        "payment_date": payment_update.payment_date.isoformat() if hasattr(payment_update.payment_date, 'isoformat') else payment_update.payment_date,
         "notes": payment_update.notes,
         "payment_method": payment_update.payment_method,
         "updated_by": current_user["username"],
