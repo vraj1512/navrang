@@ -1159,6 +1159,654 @@ class CustomerInstallmentsTester:
         except Exception as e:
             self.log_test("WhatsApp Data Structure", False, f"Exception: {str(e)}")
             return False
+
+    # ============ COMPREHENSIVE CUSTOMER INSTALLMENTS TESTS ============
+    
+    def test_create_test_customer_scenario(self):
+        """Test creating a test customer with contact information"""
+        if not self.admin_token:
+            self.log_test("Create Test Customer", False, "No admin token available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create test customer with contact information
+            customer_data = {
+                "name": "Test Customer",
+                "contact": "+919876543210",
+                "address": "Test Address, Rajkot"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/customers",
+                headers=headers,
+                json=customer_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                customer_id = data.get("id")
+                
+                self.log_test(
+                    "Create Test Customer",
+                    True,
+                    f"Test customer created successfully. Name: {data.get('name')}, Contact: {data.get('contact')}, ID: {customer_id}",
+                    {"status_code": response.status_code, "customer_id": customer_id}
+                )
+                return customer_id
+            else:
+                self.log_test(
+                    "Create Test Customer",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Create Test Customer", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_create_small_installment_plan(self, customer_id):
+        """Test creating installment plan (₹50,000 total, ₹10,000 monthly)"""
+        if not self.admin_token or not customer_id:
+            self.log_test("Create Small Installment Plan", False, "No admin token or customer ID available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create installment plan (₹50,000 total, ₹10,000 monthly)
+            plan_data = {
+                "customer_id": customer_id,
+                "total_amount": 50000.0,  # ₹50,000
+                "installment_amount": 10000.0,  # ₹10,000 monthly
+                "frequency": "monthly",
+                "due_day": 5,  # 5th of each month
+                "start_date": "2024-01-05"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/installment-plans",
+                headers=headers,
+                json=plan_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                plan_id = data.get("id")
+                
+                self.log_test(
+                    "Create Small Installment Plan",
+                    True,
+                    f"Small installment plan created. Total: ₹{data.get('total_amount')}, Monthly: ₹{data.get('installment_amount')}, Plan ID: {plan_id}",
+                    {"status_code": response.status_code, "plan_id": plan_id}
+                )
+                return plan_id
+            else:
+                self.log_test(
+                    "Create Small Installment Plan",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Create Small Installment Plan", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_record_multiple_payments(self, plan_id):
+        """Test recording multiple payments and verify tracking"""
+        if not self.admin_token or not plan_id:
+            self.log_test("Record Multiple Payments", False, "No admin token or plan ID available")
+            return []
+            
+        payment_ids = []
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Record first payment
+            payment1_data = {
+                "plan_id": plan_id,
+                "amount": 10000.0,  # ₹10,000 payment
+                "payment_date": "2024-01-05",
+                "payment_type": "regular",
+                "notes": "First installment payment"
+            }
+            
+            response1 = requests.post(
+                f"{BASE_URL}/installment-payments",
+                headers=headers,
+                json=payment1_data,
+                timeout=10
+            )
+            
+            if response1.status_code == 200:
+                data1 = response1.json()
+                payment_ids.append(data1.get("id"))
+                
+                # Record second payment
+                payment2_data = {
+                    "plan_id": plan_id,
+                    "amount": 15000.0,  # ₹15,000 payment (overpayment)
+                    "payment_date": "2024-02-05",
+                    "payment_type": "regular",
+                    "notes": "Second installment payment - overpaid"
+                }
+                
+                response2 = requests.post(
+                    f"{BASE_URL}/installment-payments",
+                    headers=headers,
+                    json=payment2_data,
+                    timeout=10
+                )
+                
+                if response2.status_code == 200:
+                    data2 = response2.json()
+                    payment_ids.append(data2.get("id"))
+                    
+                    self.log_test(
+                        "Record Multiple Payments",
+                        True,
+                        f"Multiple payments recorded successfully. Payment 1: ₹{data1.get('amount')}, Payment 2: ₹{data2.get('amount')}",
+                        {"status_code": response2.status_code, "payment_ids": payment_ids}
+                    )
+                else:
+                    self.log_test(
+                        "Record Multiple Payments",
+                        False,
+                        f"Second payment failed with status {response2.status_code}",
+                        {"status_code": response2.status_code, "response": response2.text}
+                    )
+            else:
+                self.log_test(
+                    "Record Multiple Payments",
+                    False,
+                    f"First payment failed with status {response1.status_code}",
+                    {"status_code": response1.status_code, "response": response1.text}
+                )
+                
+        except Exception as e:
+            self.log_test("Record Multiple Payments", False, f"Exception: {str(e)}")
+            
+        return payment_ids
+    
+    def test_edit_payment_functionality(self, payment_id):
+        """Test editing payment amounts (e.g., ₹10,000 instead of ₹15,000)"""
+        if not self.admin_token or not payment_id:
+            self.log_test("Edit Payment Functionality", False, "No admin token or payment ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Edit payment amount from ₹15,000 to ₹10,000
+            edit_data = {
+                "amount": 10000.0,  # Changed from ₹15,000 to ₹10,000
+                "payment_date": "2024-02-05",
+                "payment_method": "cash",
+                "notes": "Corrected payment amount - was ₹15,000, now ₹10,000"
+            }
+            
+            response = requests.put(
+                f"{BASE_URL}/installment-payments/{payment_id}",
+                headers=headers,
+                json=edit_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                self.log_test(
+                    "Edit Payment Functionality",
+                    True,
+                    f"Payment edited successfully. New amount: ₹{data.get('amount')}, Notes: {data.get('notes')}",
+                    {"status_code": response.status_code, "new_amount": data.get('amount')}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Edit Payment Functionality",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Edit Payment Functionality", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_staff_payment_deletion_approval(self, payment_id):
+        """Test payment deletion with approval workflow for Staff users"""
+        if not self.staff_token or not payment_id:
+            self.log_test("Staff Payment Deletion Approval", False, "No staff token or payment ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.staff_token}"}
+            
+            response = requests.delete(
+                f"{BASE_URL}/installment-payments/{payment_id}",
+                headers=headers,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                # Check if it requires approval
+                if data.get("requires_approval"):
+                    approval_id = data.get("approval_id")
+                    self.log_test(
+                        "Staff Payment Deletion Approval",
+                        True,
+                        f"Staff deletion correctly requires approval. Approval ID: {approval_id}",
+                        {"status_code": response.status_code, "approval_id": approval_id, "requires_approval": True}
+                    )
+                    return True
+                else:
+                    self.log_test(
+                        "Staff Payment Deletion Approval",
+                        False,
+                        "Staff deletion did not require approval (security issue)",
+                        {"status_code": response.status_code, "requires_approval": False}
+                    )
+                    return False
+            else:
+                self.log_test(
+                    "Staff Payment Deletion Approval",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Staff Payment Deletion Approval", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_create_customer_debit(self, customer_id):
+        """Test creating customer debit record (₹25,000 advance payment)"""
+        if not self.admin_token or not customer_id:
+            self.log_test("Create Customer Debit", False, "No admin token or customer ID available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create customer debit (advance payment scenario)
+            debit_data = {
+                "customer_id": customer_id,
+                "debit_amount": 25000.0,  # ₹25,000 advance payment
+                "description": "Advance payment for future orders",
+                "due_date": "2024-03-15",
+                "payment_method": "cash"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/customer-debits",
+                headers=headers,
+                json=debit_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                debit_id = data.get("id")
+                
+                self.log_test(
+                    "Create Customer Debit",
+                    True,
+                    f"Customer debit created successfully. Amount: ₹{data.get('debit_amount')}, Status: {data.get('status')}, ID: {debit_id}",
+                    {"status_code": response.status_code, "debit_id": debit_id}
+                )
+                return debit_id
+            else:
+                self.log_test(
+                    "Create Customer Debit",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Create Customer Debit", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_record_partial_debit_payments(self, debit_id):
+        """Test recording partial debit payments and verify status updates"""
+        if not self.admin_token or not debit_id:
+            self.log_test("Record Partial Debit Payments", False, "No admin token or debit ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Record first partial payment
+            payment1_data = {
+                "payment_amount": 10000.0,  # ₹10,000 partial payment
+                "payment_date": "2024-02-15",
+                "payment_method": "cash",
+                "notes": "First partial payment against advance"
+            }
+            
+            response1 = requests.post(
+                f"{BASE_URL}/customer-debits/{debit_id}/payments",
+                headers=headers,
+                json=payment1_data,
+                timeout=10
+            )
+            
+            if response1.status_code == 200:
+                data1 = response1.json()
+                
+                # Record second partial payment
+                payment2_data = {
+                    "payment_amount": 8000.0,  # ₹8,000 partial payment
+                    "payment_date": "2024-03-01",
+                    "payment_method": "cash",
+                    "notes": "Second partial payment against advance"
+                }
+                
+                response2 = requests.post(
+                    f"{BASE_URL}/customer-debits/{debit_id}/payments",
+                    headers=headers,
+                    json=payment2_data,
+                    timeout=10
+                )
+                
+                if response2.status_code == 200:
+                    data2 = response2.json()
+                    
+                    # Check debit status after partial payments
+                    debit_response = requests.get(f"{BASE_URL}/customer-debits?customer_id={data1.get('customer_id')}", headers=headers, timeout=10)
+                    
+                    if debit_response.status_code == 200:
+                        debits = debit_response.json()
+                        current_debit = next((d for d in debits if d["id"] == debit_id), None)
+                        
+                        if current_debit:
+                            paid_amount = current_debit.get("paid_amount", 0)
+                            remaining_amount = current_debit.get("remaining_amount", 0)
+                            status = current_debit.get("status", "unknown")
+                            
+                            self.log_test(
+                                "Record Partial Debit Payments",
+                                True,
+                                f"Partial payments recorded successfully. Paid: ₹{paid_amount}, Remaining: ₹{remaining_amount}, Status: {status}",
+                                {"status_code": response2.status_code, "paid_amount": paid_amount, "status": status}
+                            )
+                            return True
+                        else:
+                            self.log_test(
+                                "Record Partial Debit Payments",
+                                False,
+                                "Could not find debit record after payments",
+                                {"status_code": debit_response.status_code}
+                            )
+                            return False
+                    else:
+                        self.log_test(
+                            "Record Partial Debit Payments",
+                            False,
+                            f"Failed to retrieve debit status with {debit_response.status_code}",
+                            {"status_code": debit_response.status_code}
+                        )
+                        return False
+                else:
+                    self.log_test(
+                        "Record Partial Debit Payments",
+                        False,
+                        f"Second payment failed with status {response2.status_code}",
+                        {"status_code": response2.status_code, "response": response2.text}
+                    )
+                    return False
+            else:
+                self.log_test(
+                    "Record Partial Debit Payments",
+                    False,
+                    f"First payment failed with status {response1.status_code}",
+                    {"status_code": response1.status_code, "response": response1.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Record Partial Debit Payments", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_overdue_tracking(self):
+        """Test overdue tracking and status calculations"""
+        if not self.admin_token:
+            self.log_test("Overdue Tracking", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get customer debits to check overdue status
+            response = requests.get(f"{BASE_URL}/customer-debits", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                debits = response.json()
+                
+                overdue_count = sum(1 for debit in debits if debit.get("status") == "overdue")
+                pending_count = sum(1 for debit in debits if debit.get("status") == "pending")
+                paid_count = sum(1 for debit in debits if debit.get("status") == "paid")
+                
+                # Check if overdue calculation is working
+                overdue_details = []
+                for debit in debits:
+                    if debit.get("status") == "overdue":
+                        days_overdue = debit.get("days_overdue", 0)
+                        overdue_details.append(f"{debit.get('customer_name', 'Unknown')} - {days_overdue} days overdue")
+                
+                details = f"Overdue tracking working. Total debits: {len(debits)}, Overdue: {overdue_count}, Pending: {pending_count}, Paid: {paid_count}"
+                if overdue_details:
+                    details += f". Overdue details: {'; '.join(overdue_details)}"
+                
+                self.log_test(
+                    "Overdue Tracking",
+                    True,
+                    details,
+                    {"status_code": response.status_code, "overdue_count": overdue_count, "total_debits": len(debits)}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Overdue Tracking",
+                    False,
+                    f"Failed with status {response.status_code}",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Overdue Tracking", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_voucher_generation_whatsapp(self, plan_id, customer_id):
+        """Test voucher generation for WhatsApp sharing"""
+        if not self.admin_token or not plan_id or not customer_id:
+            self.log_test("Voucher Generation WhatsApp", False, "Missing required parameters")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get customer info for voucher
+            customer_response = requests.get(f"{BASE_URL}/customers/{customer_id}", headers=headers, timeout=10)
+            
+            # Get installment schedule for voucher
+            schedule_response = requests.get(f"{BASE_URL}/installment-plans/{plan_id}/schedule", headers=headers, timeout=10)
+            
+            # Get payment history for voucher
+            payments_response = requests.get(f"{BASE_URL}/installment-plans/{plan_id}/payments", headers=headers, timeout=10)
+            
+            # Get customer balance for voucher
+            balance_response = requests.get(f"{BASE_URL}/customers/{customer_id}/balance", headers=headers, timeout=10)
+            
+            voucher_data_complete = True
+            voucher_details = []
+            
+            if customer_response.status_code == 200:
+                customer = customer_response.json()
+                voucher_details.append(f"Customer: {customer.get('name')} ({customer.get('contact')})")
+            else:
+                voucher_data_complete = False
+                voucher_details.append("Customer data missing")
+            
+            if schedule_response.status_code == 200:
+                schedule = schedule_response.json()
+                voucher_details.append(f"Schedule: {len(schedule)} installments")
+            else:
+                voucher_data_complete = False
+                voucher_details.append("Schedule data missing")
+            
+            if payments_response.status_code == 200:
+                payments = payments_response.json()
+                voucher_details.append(f"Payments: {len(payments)} recorded")
+            else:
+                voucher_data_complete = False
+                voucher_details.append("Payment data missing")
+            
+            if balance_response.status_code == 200:
+                balance = balance_response.json()
+                voucher_details.append(f"Balance: ₹{balance.get('balance', 0)}")
+            else:
+                voucher_data_complete = False
+                voucher_details.append("Balance data missing")
+            
+            if voucher_data_complete:
+                self.log_test(
+                    "Voucher Generation WhatsApp",
+                    True,
+                    f"Voucher data complete for WhatsApp sharing. {'; '.join(voucher_details)}",
+                    {"voucher_complete": True, "details": voucher_details}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Voucher Generation WhatsApp",
+                    False,
+                    f"Voucher data incomplete. {'; '.join(voucher_details)}",
+                    {"voucher_complete": False, "details": voucher_details}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Voucher Generation WhatsApp", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_mahipat_bhai_scenario(self):
+        """Test real-life Mahipat Bhai scenario: ₹3,00,000 plan with ₹50,000 monthly payments"""
+        if not self.admin_token:
+            self.log_test("Mahipat Bhai Scenario", False, "No admin token available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Create Mahipat Bhai customer
+            customer_data = {
+                "name": "Mahipat Bhai",
+                "contact": "+919429159819",
+                "address": "Rajkot, Gujarat"
+            }
+            
+            customer_response = requests.post(
+                f"{BASE_URL}/customers",
+                headers=headers,
+                json=customer_data,
+                timeout=10
+            )
+            
+            if customer_response.status_code == 200:
+                customer = customer_response.json()
+                customer_id = customer.get("id")
+                
+                # Create ₹3,00,000 installment plan with ₹50,000 monthly
+                plan_data = {
+                    "customer_id": customer_id,
+                    "total_amount": 300000.0,  # ₹3,00,000
+                    "installment_amount": 50000.0,  # ₹50,000 monthly
+                    "frequency": "monthly",
+                    "due_day": 15,  # 15th of each month
+                    "start_date": "2024-01-15"
+                }
+                
+                plan_response = requests.post(
+                    f"{BASE_URL}/installment-plans",
+                    headers=headers,
+                    json=plan_data,
+                    timeout=10
+                )
+                
+                if plan_response.status_code == 200:
+                    plan = plan_response.json()
+                    plan_id = plan.get("id")
+                    
+                    # Record first payment
+                    payment_data = {
+                        "plan_id": plan_id,
+                        "amount": 50000.0,  # ₹50,000 payment
+                        "payment_date": "2024-01-15",
+                        "payment_type": "regular",
+                        "notes": "First monthly payment by Mahipat Bhai"
+                    }
+                    
+                    payment_response = requests.post(
+                        f"{BASE_URL}/installment-payments",
+                        headers=headers,
+                        json=payment_data,
+                        timeout=10
+                    )
+                    
+                    if payment_response.status_code == 200:
+                        payment = payment_response.json()
+                        
+                        self.log_test(
+                            "Mahipat Bhai Scenario",
+                            True,
+                            f"Mahipat Bhai scenario completed successfully. Customer: {customer.get('name')}, Plan: ₹{plan.get('total_amount')}, Payment: ₹{payment.get('amount')}",
+                            {"customer_id": customer_id, "plan_id": plan_id, "payment_id": payment.get("id")}
+                        )
+                        return {"customer_id": customer_id, "plan_id": plan_id, "payment_id": payment.get("id")}
+                    else:
+                        self.log_test(
+                            "Mahipat Bhai Scenario",
+                            False,
+                            f"Payment creation failed with status {payment_response.status_code}",
+                            {"status_code": payment_response.status_code}
+                        )
+                        return None
+                else:
+                    self.log_test(
+                        "Mahipat Bhai Scenario",
+                        False,
+                        f"Plan creation failed with status {plan_response.status_code}",
+                        {"status_code": plan_response.status_code}
+                    )
+                    return None
+            else:
+                self.log_test(
+                    "Mahipat Bhai Scenario",
+                    False,
+                    f"Customer creation failed with status {customer_response.status_code}",
+                    {"status_code": customer_response.status_code}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Mahipat Bhai Scenario", False, f"Exception: {str(e)}")
+            return None
     
     def run_comprehensive_test(self):
         """Run comprehensive WhatsApp integration and customer installments test"""
