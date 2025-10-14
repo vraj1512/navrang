@@ -1502,7 +1502,7 @@ async def update_customer_debit(
         "customer_name": customer["name"],
         "debit_amount": debit_update.debit_amount,
         "description": debit_update.description,
-        "due_date": debit_update.due_date.isoformat() if debit_update.due_date else None,
+        "due_date": debit_update.due_date.isoformat() if debit_update.due_date and hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date,
         "payment_method": debit_update.payment_method,
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
