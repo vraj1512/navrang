@@ -468,8 +468,8 @@
     - "Comprehensive Customer Installments System - TESTED ✅"
     - "Customer CRUD Operations - WORKING ✅"
     - "Installment Plan Management - WORKING ✅"
-    - "Payment Operations - MOSTLY WORKING ⚠️"
-    - "Customer Debit System - MOSTLY WORKING ⚠️"
+    - "Payment Operations - WORKING ✅"
+    - "Customer Debit System - WORKING ✅"
     - "Voucher Generation - WORKING ✅"
     - "Role-Based Permissions - WORKING ✅"
   stuck_tasks: []
