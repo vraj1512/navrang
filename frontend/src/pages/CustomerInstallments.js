@@ -818,6 +818,77 @@ const CustomerInstallments = () => {
                   )}
                 </Card>
 
+                {/* Customer Debits Section */}
+                {showCustomerDebits && (
+                  <Card className="p-3 sm:p-6 border border-purple-200 bg-purple-50">
+                    <div className="flex flex-col sm:flex-row justify-between items-start mb-4 gap-2">
+                      <h3 className="text-base sm:text-lg font-semibold text-gray-900">Customer Debits</h3>
+                      <Button
+                        onClick={() => setShowCustomerDebits(false)}
+                        className="bg-gray-500 hover:bg-gray-600 text-white text-sm w-full sm:w-auto"
+                      >
+                        Close
+                      </Button>
+                    </div>
+
+                    {customerDebits.length === 0 ? (
+                      <p className="text-gray-500 text-center py-8 text-sm">No debit records found.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {customerDebits.map((debit) => (
+                          <div key={debit.id} className="p-3 bg-white rounded-lg border border-purple-200 hover:border-purple-300 transition-colors">
+                            <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                              <div className="flex-1">
+                                <p className="font-medium text-gray-900 text-sm">{debit.description}</p>
+                                <p className="text-xs text-gray-600">
+                                  Amount: ₹{debit.debit_amount.toLocaleString('en-IN')}
+                                </p>
+                                <p className="text-xs text-gray-600">
+                                  Paid: ₹{debit.paid_amount.toLocaleString('en-IN')} | 
+                                  Remaining: ₹{(debit.debit_amount - debit.paid_amount).toLocaleString('en-IN')}
+                                </p>
+                                {debit.due_date && (
+                                  <p className="text-xs text-gray-600">Due: {formatDate(debit.due_date)}</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <span className={`px-2 py-1 rounded-full text-xs ${
+                                  debit.paid_amount >= debit.debit_amount 
+                                    ? 'bg-green-100 text-green-800' 
+                                    : 'bg-red-100 text-red-800'
+                                }`}>
+                                  {debit.paid_amount >= debit.debit_amount ? 'Paid' : 'Pending'}
+                                </span>
+                                {debit.paid_amount < debit.debit_amount && (
+                                  <Button
+                                    onClick={() => {
+                                      setSelectedDebit(debit);
+                                      setDebitPaymentForm(prev => ({
+                                        ...prev,
+                                        payment_amount: (debit.debit_amount - debit.paid_amount).toString()
+                                      }));
+                                      setShowDebitPayment(true);
+                                    }}
+                                    className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 py-1"
+                                  >
+                                    Pay
+                                  </Button>
+                                )}
+                                <Button
+                                  onClick={() => handleDeleteDebit(debit.id)}
+                                  className="bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1"
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                )}
+
                 {/* Schedule View Modal */}
                 {showScheduleView && selectedPlan && (
                   <Card className="p-3 sm:p-6 border border-blue-200 bg-blue-50">
