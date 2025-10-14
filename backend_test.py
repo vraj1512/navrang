@@ -2115,5 +2115,5 @@ class CustomerInstallmentsTester:
         print("=" * 80)
 
 if __name__ == "__main__":
-    tester = WhatsAppIntegrationTester()
+    tester = CustomerInstallmentsTester()
     tester.run_comprehensive_test()
