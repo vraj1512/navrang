@@ -1809,11 +1809,11 @@ class CustomerInstallmentsTester:
             return None
     
     def run_comprehensive_test(self):
-        """Run comprehensive WhatsApp integration and customer installments test"""
+        """Run comprehensive Customer Installments system testing"""
         print("=" * 80)
-        print("📱 WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS API TESTING")
-        print("Testing enhanced WhatsApp integration functionality at: https://api.nj.zexus.co")
-        print("Focus: Customer installments, payment reminders, and voucher generation for WhatsApp sharing")
+        print("💎 COMPREHENSIVE CUSTOMER INSTALLMENTS SYSTEM TESTING")
+        print("Testing the rebuilt Customer Installments system with all new features")
+        print("Backend URL: https://api.nj.zexus.co")
         print("=" * 80)
         print()
         
@@ -1824,56 +1824,78 @@ class CustomerInstallmentsTester:
         self.test_cors_headers()
         
         # Test authentication for all user roles
-        print("🔐 TESTING AUTHENTICATION FOR WHATSAPP-RELATED API CALLS...")
+        print("🔐 TESTING AUTHENTICATION...")
         admin_login_ok = self.test_admin_login()
         staff_login_ok = self.test_staff_login()
         karigar_login_ok = self.test_karigar_login()
         
         if not admin_login_ok:
-            print("❌ CRITICAL: Admin login failed - cannot proceed with WhatsApp integration testing")
+            print("❌ CRITICAL: Admin login failed - cannot proceed with testing")
             return
         
-        # Test Customer Installment APIs (Priority 1)
-        print("\n👥 TESTING CUSTOMER INSTALLMENT APIs...")
-        customer_id = self.test_create_customer_with_phone()
-        plan_id = None
-        payment_id = None
+        # PRIORITY 1: Customer CRUD Operations
+        print("\n👥 PRIORITY 1: CUSTOMER CRUD OPERATIONS...")
+        test_customer_id = self.test_create_test_customer_scenario()
         
-        if customer_id:
-            plan_id = self.test_create_installment_plan(customer_id)
-            if plan_id:
-                payment_id = self.test_record_payment(plan_id, customer_id)
-                self.test_get_installment_schedule(plan_id)
-                self.test_get_payment_history(plan_id)
-            self.test_customer_balance_calculation(customer_id)
+        # PRIORITY 2: Installment Plan Management
+        print("\n📋 PRIORITY 2: INSTALLMENT PLAN MANAGEMENT...")
+        small_plan_id = None
+        if test_customer_id:
+            small_plan_id = self.test_create_small_installment_plan(test_customer_id)
+            if small_plan_id:
+                self.test_get_installment_schedule(small_plan_id)
         
-        # Test Payment Reminder APIs for WhatsApp integration (Priority 2)
-        print("\n💰 TESTING PAYMENT REMINDER APIs FOR WHATSAPP...")
+        # PRIORITY 3: Payment Operations
+        print("\n💰 PRIORITY 3: PAYMENT OPERATIONS...")
+        payment_ids = []
+        if small_plan_id:
+            payment_ids = self.test_record_multiple_payments(small_plan_id)
+            if payment_ids and len(payment_ids) > 1:
+                # Test editing the second payment (overpayment correction)
+                self.test_edit_payment_functionality(payment_ids[1])
+                
+                # Test staff deletion approval workflow
+                if staff_login_ok:
+                    self.test_staff_payment_deletion_approval(payment_ids[0])
+        
+        # PRIORITY 4: Customer Debit System
+        print("\n🏦 PRIORITY 4: CUSTOMER DEBIT SYSTEM...")
+        debit_id = None
+        if test_customer_id:
+            debit_id = self.test_create_customer_debit(test_customer_id)
+            if debit_id:
+                self.test_record_partial_debit_payments(debit_id)
+        
+        # Test overdue tracking
+        self.test_overdue_tracking()
+        
+        # PRIORITY 5: Voucher Generation
+        print("\n🧾 PRIORITY 5: VOUCHER GENERATION...")
+        if small_plan_id and test_customer_id:
+            self.test_voucher_generation_whatsapp(small_plan_id, test_customer_id)
+        
+        # PRIORITY 6: Role-Based Permissions
+        print("\n🛡️ PRIORITY 6: ROLE-BASED PERMISSIONS...")
         if admin_login_ok:
             self.test_payment_reminders_admin()
         if staff_login_ok:
             self.test_payment_reminders_staff()
-        
-        # Test WhatsApp data structure (Priority 4)
-        print("\n📊 TESTING WHATSAPP DATA STRUCTURE...")
-        self.test_whatsapp_data_structure()
-        
-        # Test role-based access control for WhatsApp features
-        print("\n🛡️ TESTING ROLE-BASED ACCESS CONTROL FOR WHATSAPP...")
         if karigar_login_ok:
             self.test_payment_reminders_karigar_blocked()
             self.test_approval_count_karigar_blocked()
             self.test_approvals_list_karigar_blocked()
         
-        # Test existing approval system APIs (for completeness)
-        print("\n📋 TESTING APPROVAL SYSTEM APIs...")
+        # REAL-LIFE SCENARIO: Mahipat Bhai
+        print("\n🌟 REAL-LIFE SCENARIO: MAHIPAT BHAI...")
+        mahipat_scenario = self.test_mahipat_bhai_scenario()
+        
+        # Test existing approval system APIs
+        print("\n📋 TESTING APPROVAL SYSTEM...")
         self.test_approval_count()
         self.test_get_approvals()
-        
-        # Test notification data structure
         self.test_notification_data_structure()
         
-        # Create a test approval for testing approve/reject functionality
+        # Create test approval for approve/reject testing
         if staff_login_ok:
             print("\n🧪 CREATING TEST APPROVAL...")
             self.create_test_approval_like_aakashm()
@@ -1881,16 +1903,15 @@ class CustomerInstallmentsTester:
         # Test approve/reject functionality
         if self.approval_ids:
             print(f"\n✅ TESTING APPROVE/REJECT FUNCTIONALITY...")
-            print(f"Found {len(self.approval_ids)} approvals to test")
-            
-            # Test approve on last created approval (our test)
             if len(self.approval_ids) > 0:
                 self.test_approve_entry(self.approval_ids[-1])
-        else:
-            print("\n⚠️ No approvals available for approve/reject testing")
         
-        # Print summary
-        self.print_summary()
+        # Test WhatsApp data structure
+        print("\n📱 TESTING WHATSAPP INTEGRATION DATA...")
+        self.test_whatsapp_data_structure()
+        
+        # Print comprehensive summary
+        self.print_comprehensive_summary()
     
     def print_summary(self):
         """Print test summary"""
