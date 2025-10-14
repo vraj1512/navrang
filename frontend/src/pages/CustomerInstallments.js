@@ -104,7 +104,7 @@ const CustomerInstallments = () => {
   const fetchCustomerData = async (customerId) => {
     try {
       const [plansResponse, balanceResponse] = await Promise.all([
-        get(`/installment-plans/customer/${customerId}`),
+        get(`/customers/${customerId}/installment-plans`),
         get(`/customers/${customerId}/balance`)
       ]);
       setInstallmentPlans(plansResponse.data);
