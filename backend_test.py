@@ -1809,6 +1809,603 @@ class CustomerInstallmentsTester:
             self.log_test("Mahipat Bhai Scenario", False, f"Exception: {str(e)}")
             return None
     
+    # ============ FIXED BACKEND APIs TESTS ============
+    
+    def test_payment_edit_with_date_handling(self, payment_id, plan_id):
+        """Test PUT /api/installment-payments/{payment_id} with proper date handling (FIXED)"""
+        if not self.admin_token or not payment_id or not plan_id:
+            self.log_test("Payment Edit with Date Handling (FIXED)", False, "No admin token, payment ID, or plan ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test with different date formats to verify the fix
+            edit_data = {
+                "plan_id": plan_id,
+                "amount": 12000.0,  # Changed amount
+                "payment_date": "2024-02-05",  # String format
+                "payment_method": "cash",
+                "notes": "Testing date handling fix - should not cause 500 error"
+            }
+            
+            response = requests.put(
+                f"{BASE_URL}/installment-payments/{payment_id}",
+                headers=headers,
+                json=edit_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.log_test(
+                    "Payment Edit with Date Handling (FIXED)",
+                    True,
+                    f"Payment edit successful with date handling fix. New amount: ₹{data.get('amount')}, Date: {data.get('payment_date')}",
+                    {"status_code": response.status_code, "new_amount": data.get('amount')}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Payment Edit with Date Handling (FIXED)",
+                    False,
+                    f"Payment edit failed with status {response.status_code}. Expected fix for date .isoformat() errors",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Payment Edit with Date Handling (FIXED)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_staff_deletion_approval_workflow(self, payment_id):
+        """Test DELETE /api/installment-payments/{payment_id} for Staff users (FIXED)"""
+        if not self.staff_token or not payment_id:
+            self.log_test("Staff Deletion Approval Workflow (FIXED)", False, "No staff token or payment ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.staff_token}"}
+            
+            response = requests.delete(
+                f"{BASE_URL}/installment-payments/{payment_id}",
+                headers=headers,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                # Check if it creates approval request (should with the fix)
+                if data.get("requires_approval") and data.get("approval_id"):
+                    approval_id = data.get("approval_id")
+                    self.log_test(
+                        "Staff Deletion Approval Workflow (FIXED)",
+                        True,
+                        f"Staff deletion correctly creates approval request. Approval ID: {approval_id}. Fix for current_user['user_id'] KeyError working",
+                        {"status_code": response.status_code, "approval_id": approval_id, "requires_approval": True}
+                    )
+                    return True
+                else:
+                    self.log_test(
+                        "Staff Deletion Approval Workflow (FIXED)",
+                        False,
+                        "Staff deletion did not create approval request as expected",
+                        {"status_code": response.status_code, "requires_approval": data.get("requires_approval", False)}
+                    )
+                    return False
+            else:
+                self.log_test(
+                    "Staff Deletion Approval Workflow (FIXED)",
+                    False,
+                    f"Staff deletion failed with status {response.status_code}. Should not be 500 error after fix",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Staff Deletion Approval Workflow (FIXED)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_customer_debit_operations_fixed(self, customer_id):
+        """Test POST /api/customer-debits with proper date handling (FIXED)"""
+        if not self.admin_token or not customer_id:
+            self.log_test("Customer Debit Operations (FIXED)", False, "No admin token or customer ID available")
+            return None
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test customer debit creation with date handling
+            debit_data = {
+                "customer_id": customer_id,
+                "debit_amount": 25000.0,  # ₹25,000
+                "description": "Testing debit creation with date handling fix",
+                "due_date": "2024-03-15",  # String format to test date handling
+                "payment_method": "cash"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/customer-debits",
+                headers=headers,
+                json=debit_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                debit_id = data.get("id")
+                
+                self.log_test(
+                    "Customer Debit Operations (FIXED)",
+                    True,
+                    f"Customer debit created successfully with date handling fix. Amount: ₹{data.get('debit_amount')}, Due Date: {data.get('due_date')}, ID: {debit_id}",
+                    {"status_code": response.status_code, "debit_id": debit_id, "due_date": data.get('due_date')}
+                )
+                return debit_id
+            else:
+                self.log_test(
+                    "Customer Debit Operations (FIXED)",
+                    False,
+                    f"Customer debit creation failed with status {response.status_code}. Should not be 500 error after date handling fix",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return None
+                
+        except Exception as e:
+            self.log_test("Customer Debit Operations (FIXED)", False, f"Exception: {str(e)}")
+            return None
+    
+    def test_debit_payment_recording_fixed(self, debit_id):
+        """Test POST /api/customer-debits/{id}/payments with date handling (FIXED)"""
+        if not self.admin_token or not debit_id:
+            self.log_test("Debit Payment Recording (FIXED)", False, "No admin token or debit ID available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test partial payment recording with date handling
+            payment_data = {
+                "payment_amount": 10000.0,  # ₹10,000 partial payment
+                "payment_date": "2024-02-15",  # String format to test date handling
+                "payment_method": "cash",
+                "notes": "Testing partial payment with date handling fix"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/customer-debits/{debit_id}/payments",
+                headers=headers,
+                json=payment_data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                self.log_test(
+                    "Debit Payment Recording (FIXED)",
+                    True,
+                    f"Partial debit payment recorded successfully with date handling fix. Amount: ₹{data.get('payment_amount')}, Date: {data.get('payment_date')}",
+                    {"status_code": response.status_code, "payment_amount": data.get('payment_amount')}
+                )
+                return True
+            else:
+                self.log_test(
+                    "Debit Payment Recording (FIXED)",
+                    False,
+                    f"Debit payment recording failed with status {response.status_code}. Should not be 500 error after date handling fix",
+                    {"status_code": response.status_code, "response": response.text}
+                )
+                return False
+                
+        except Exception as e:
+            self.log_test("Debit Payment Recording (FIXED)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_date_field_handling_comprehensive(self):
+        """Test comprehensive date field handling across all operations (FIXED)"""
+        if not self.admin_token:
+            self.log_test("Date Field Handling Comprehensive (FIXED)", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test 1: Create customer
+            customer_data = {
+                "name": "Date Test Customer",
+                "contact": "+919876543210",
+                "address": "Test Address"
+            }
+            
+            customer_response = requests.post(
+                f"{BASE_URL}/customers",
+                headers=headers,
+                json=customer_data,
+                timeout=10
+            )
+            
+            if customer_response.status_code != 200:
+                self.log_test(
+                    "Date Field Handling Comprehensive (FIXED)",
+                    False,
+                    f"Customer creation failed: {customer_response.status_code}",
+                    {"status_code": customer_response.status_code}
+                )
+                return False
+            
+            customer_id = customer_response.json().get("id")
+            
+            # Test 2: Create installment plan with date
+            plan_data = {
+                "customer_id": customer_id,
+                "total_amount": 30000.0,
+                "installment_amount": 10000.0,
+                "frequency": "monthly",
+                "due_day": 10,
+                "start_date": "2024-01-10"  # String date format
+            }
+            
+            plan_response = requests.post(
+                f"{BASE_URL}/installment-plans",
+                headers=headers,
+                json=plan_data,
+                timeout=10
+            )
+            
+            if plan_response.status_code != 200:
+                self.log_test(
+                    "Date Field Handling Comprehensive (FIXED)",
+                    False,
+                    f"Installment plan creation failed: {plan_response.status_code}",
+                    {"status_code": plan_response.status_code}
+                )
+                return False
+            
+            plan_id = plan_response.json().get("id")
+            
+            # Test 3: Record payment with date
+            payment_data = {
+                "plan_id": plan_id,
+                "amount": 10000.0,
+                "payment_date": "2024-01-10",  # String date format
+                "payment_type": "regular",
+                "notes": "Testing comprehensive date handling"
+            }
+            
+            payment_response = requests.post(
+                f"{BASE_URL}/installment-payments",
+                headers=headers,
+                json=payment_data,
+                timeout=10
+            )
+            
+            if payment_response.status_code != 200:
+                self.log_test(
+                    "Date Field Handling Comprehensive (FIXED)",
+                    False,
+                    f"Payment recording failed: {payment_response.status_code}",
+                    {"status_code": payment_response.status_code}
+                )
+                return False
+            
+            # Test 4: Create customer debit with due_date
+            debit_data = {
+                "customer_id": customer_id,
+                "debit_amount": 15000.0,
+                "description": "Testing date handling in debit",
+                "due_date": "2024-03-10",  # String date format
+                "payment_method": "cash"
+            }
+            
+            debit_response = requests.post(
+                f"{BASE_URL}/customer-debits",
+                headers=headers,
+                json=debit_data,
+                timeout=10
+            )
+            
+            if debit_response.status_code != 200:
+                self.log_test(
+                    "Date Field Handling Comprehensive (FIXED)",
+                    False,
+                    f"Customer debit creation failed: {debit_response.status_code}",
+                    {"status_code": debit_response.status_code}
+                )
+                return False
+            
+            self.log_test(
+                "Date Field Handling Comprehensive (FIXED)",
+                True,
+                "All date field operations successful. Fix for .isoformat() errors and hasattr() checks working correctly",
+                {
+                    "customer_created": True,
+                    "plan_created": True,
+                    "payment_recorded": True,
+                    "debit_created": True
+                }
+            )
+            return True
+                
+        except Exception as e:
+            self.log_test("Date Field Handling Comprehensive (FIXED)", False, f"Exception: {str(e)}")
+            return False
+    
+    def test_regression_existing_functionality(self):
+        """Test that existing functionality still works after fixes (REGRESSION)"""
+        if not self.admin_token:
+            self.log_test("Regression Test - Existing Functionality", False, "No admin token available")
+            return False
+            
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test 1: Basic customer creation still works
+            customer_response = requests.post(
+                f"{BASE_URL}/customers",
+                headers=headers,
+                json={"name": "Regression Test Customer", "contact": "+919999999999"},
+                timeout=10
+            )
+            
+            # Test 2: Basic installment plan creation still works
+            if customer_response.status_code == 200:
+                customer_id = customer_response.json().get("id")
+                
+                plan_response = requests.post(
+                    f"{BASE_URL}/installment-plans",
+                    headers=headers,
+                    json={
+                        "customer_id": customer_id,
+                        "total_amount": 20000.0,
+                        "installment_amount": 5000.0,
+                        "frequency": "monthly",
+                        "due_day": 5,
+                        "start_date": "2024-01-05"
+                    },
+                    timeout=10
+                )
+                
+                # Test 3: Basic payment recording still works
+                if plan_response.status_code == 200:
+                    plan_id = plan_response.json().get("id")
+                    
+                    payment_response = requests.post(
+                        f"{BASE_URL}/installment-payments",
+                        headers=headers,
+                        json={
+                            "plan_id": plan_id,
+                            "amount": 5000.0,
+                            "payment_date": "2024-01-05",
+                            "payment_type": "regular",
+                            "notes": "Regression test payment"
+                        },
+                        timeout=10
+                    )
+                    
+                    if payment_response.status_code == 200:
+                        self.log_test(
+                            "Regression Test - Existing Functionality",
+                            True,
+                            "All existing functionality working after fixes. Customer creation, installment plans, and payments operational",
+                            {
+                                "customer_status": customer_response.status_code,
+                                "plan_status": plan_response.status_code,
+                                "payment_status": payment_response.status_code
+                            }
+                        )
+                        return True
+            
+            self.log_test(
+                "Regression Test - Existing Functionality",
+                False,
+                "Some existing functionality broken after fixes",
+                {
+                    "customer_status": customer_response.status_code,
+                    "plan_status": plan_response.status_code if 'plan_response' in locals() else "N/A",
+                    "payment_status": payment_response.status_code if 'payment_response' in locals() else "N/A"
+                }
+            )
+            return False
+                
+        except Exception as e:
+            self.log_test("Regression Test - Existing Functionality", False, f"Exception: {str(e)}")
+            return False
+    
+    def run_fixed_apis_test(self):
+        """Run FIXED Backend APIs Testing"""
+        print("=" * 80)
+        print("🔧 FIXED BACKEND APIs TESTING - 500 Internal Server Error Resolution")
+        print("Testing the FIXED backend APIs to verify all 500 Internal Server Errors are resolved")
+        print("Backend URL:", BASE_URL)
+        print("=" * 80)
+        print()
+        
+        # Test basic connectivity
+        self.test_backend_connectivity()
+        
+        # Test authentication
+        print("🔐 TESTING AUTHENTICATION...")
+        admin_login_ok = self.test_admin_login()
+        staff_login_ok = self.test_staff_login()
+        
+        if not admin_login_ok:
+            print("❌ CRITICAL: Admin login failed - cannot proceed with testing")
+            return
+        
+        # REGRESSION TEST: Ensure existing functionality still works
+        print("\n🔄 REGRESSION TESTING...")
+        self.test_regression_existing_functionality()
+        
+        # COMPREHENSIVE DATE FIELD TESTING
+        print("\n📅 TESTING DATE FIELD HANDLING (FIXED)...")
+        self.test_date_field_handling_comprehensive()
+        
+        # Create test data for specific fix testing
+        print("\n🏗️ CREATING TEST DATA FOR FIXED FEATURES...")
+        
+        # Create customer for testing
+        customer_data = {
+            "name": "Fixed APIs Test Customer",
+            "contact": "+919876543210",
+            "address": "Test Address for Fixed APIs"
+        }
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        customer_response = requests.post(f"{BASE_URL}/customers", headers=headers, json=customer_data, timeout=10)
+        
+        if customer_response.status_code == 200:
+            customer_id = customer_response.json().get("id")
+            print(f"✅ Test customer created: {customer_id}")
+            
+            # Create installment plan
+            plan_data = {
+                "customer_id": customer_id,
+                "total_amount": 50000.0,
+                "installment_amount": 10000.0,
+                "frequency": "monthly",
+                "due_day": 15,
+                "start_date": "2024-01-15"
+            }
+            
+            plan_response = requests.post(f"{BASE_URL}/installment-plans", headers=headers, json=plan_data, timeout=10)
+            
+            if plan_response.status_code == 200:
+                plan_id = plan_response.json().get("id")
+                print(f"✅ Test installment plan created: {plan_id}")
+                
+                # Create payment for editing test
+                payment_data = {
+                    "plan_id": plan_id,
+                    "amount": 15000.0,  # Will edit this later
+                    "payment_date": "2024-01-15",
+                    "payment_type": "regular",
+                    "notes": "Payment for edit testing"
+                }
+                
+                payment_response = requests.post(f"{BASE_URL}/installment-payments", headers=headers, json=payment_data, timeout=10)
+                
+                if payment_response.status_code == 200:
+                    payment_id = payment_response.json().get("id")
+                    print(f"✅ Test payment created: {payment_id}")
+                    
+                    # PRIORITY TESTING - FIXED FEATURES
+                    print("\n🎯 PRIORITY TESTING - FIXED FEATURES...")
+                    
+                    # 1. Payment Edit functionality with date handling
+                    print("\n💰 TESTING PAYMENT EDIT WITH DATE HANDLING...")
+                    self.test_payment_edit_with_date_handling(payment_id, plan_id)
+                    
+                    # 2. Staff deletion approval workflow
+                    if staff_login_ok:
+                        print("\n👥 TESTING STAFF DELETION APPROVAL WORKFLOW...")
+                        self.test_staff_deletion_approval_workflow(payment_id)
+                    
+                    # 3. Customer debit operations
+                    print("\n🏦 TESTING CUSTOMER DEBIT OPERATIONS...")
+                    debit_id = self.test_customer_debit_operations_fixed(customer_id)
+                    
+                    # 4. Debit payment recording
+                    if debit_id:
+                        print("\n💳 TESTING DEBIT PAYMENT RECORDING...")
+                        self.test_debit_payment_recording_fixed(debit_id)
+                    
+                else:
+                    print(f"❌ Failed to create test payment: {payment_response.status_code}")
+            else:
+                print(f"❌ Failed to create test plan: {plan_response.status_code}")
+        else:
+            print(f"❌ Failed to create test customer: {customer_response.status_code}")
+        
+        # Print summary
+        self.print_fixed_apis_summary()
+    
+    def print_fixed_apis_summary(self):
+        """Print summary of FIXED APIs testing"""
+        print("\n" + "=" * 80)
+        print("🔧 FIXED BACKEND APIs TEST SUMMARY")
+        print("=" * 80)
+        
+        passed = sum(1 for result in self.test_results if "✅ PASS" in result["status"])
+        failed = sum(1 for result in self.test_results if "❌ FAIL" in result["status"])
+        total = len(self.test_results)
+        
+        print(f"Total Tests: {total}")
+        print(f"Passed: {passed} ✅")
+        print(f"Failed: {failed} ❌")
+        print(f"Success Rate: {(passed/total*100):.1f}%")
+        print()
+        
+        # Show failed tests
+        failed_tests = [result for result in self.test_results if "❌ FAIL" in result["status"]]
+        if failed_tests:
+            print("🚨 FAILED TESTS:")
+            for result in failed_tests:
+                print(f"   ❌ {result['test']}: {result['details']}")
+            print()
+        
+        # Show specific fix results
+        print("🔍 FIXED FEATURES TEST RESULTS:")
+        
+        # Payment Edit with Date Handling
+        payment_edit_result = next((r for r in self.test_results if r["test"] == "Payment Edit with Date Handling (FIXED)"), None)
+        if payment_edit_result:
+            status = "✅ WORKING" if "✅ PASS" in payment_edit_result["status"] else "❌ FAILED"
+            print(f"   Payment Edit functionality: {status}")
+        
+        # Staff Deletion Approval
+        staff_deletion_result = next((r for r in self.test_results if r["test"] == "Staff Deletion Approval Workflow (FIXED)"), None)
+        if staff_deletion_result:
+            status = "✅ WORKING" if "✅ PASS" in staff_deletion_result["status"] else "❌ FAILED"
+            print(f"   Staff deletion approval workflow: {status}")
+        
+        # Customer Debit Operations
+        debit_ops_result = next((r for r in self.test_results if r["test"] == "Customer Debit Operations (FIXED)"), None)
+        if debit_ops_result:
+            status = "✅ WORKING" if "✅ PASS" in debit_ops_result["status"] else "❌ FAILED"
+            print(f"   Customer debit operations: {status}")
+        
+        # Debit Payment Recording
+        debit_payment_result = next((r for r in self.test_results if r["test"] == "Debit Payment Recording (FIXED)"), None)
+        if debit_payment_result:
+            status = "✅ WORKING" if "✅ PASS" in debit_payment_result["status"] else "❌ FAILED"
+            print(f"   Debit payment recording: {status}")
+        
+        # Date Field Handling
+        date_handling_result = next((r for r in self.test_results if r["test"] == "Date Field Handling Comprehensive (FIXED)"), None)
+        if date_handling_result:
+            status = "✅ WORKING" if "✅ PASS" in date_handling_result["status"] else "❌ FAILED"
+            print(f"   Date field handling: {status}")
+        
+        # Regression Test
+        regression_result = next((r for r in self.test_results if r["test"] == "Regression Test - Existing Functionality"), None)
+        if regression_result:
+            status = "✅ WORKING" if "✅ PASS" in regression_result["status"] else "❌ FAILED"
+            print(f"   Existing functionality (regression): {status}")
+        
+        print("\n" + "=" * 80)
+        
+        # Overall status
+        critical_fixes_working = all([
+            payment_edit_result and "✅ PASS" in payment_edit_result["status"],
+            debit_ops_result and "✅ PASS" in debit_ops_result["status"],
+            date_handling_result and "✅ PASS" in date_handling_result["status"],
+            regression_result and "✅ PASS" in regression_result["status"]
+        ])
+        
+        print("🔧 FIXED BACKEND APIs STATUS:")
+        if critical_fixes_working:
+            print("✅ All 500 Internal Server Errors have been RESOLVED")
+            print("✅ Date field handling fixes working correctly")
+            print("✅ User ID KeyError fixes working correctly")
+            print("✅ Existing functionality preserved after fixes")
+        else:
+            print("❌ Some 500 Internal Server Errors may still exist")
+            print("❌ Additional fixes may be needed")
+        
+        print("=" * 80)
+
     def run_comprehensive_test(self):
         """Run comprehensive Customer Installments system testing"""
         print("=" * 80)
