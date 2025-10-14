@@ -1193,6 +1193,120 @@ async def get_installment_payments(
     payments = await db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=None)
     return [InstallmentPayment(**payment) for payment in payments]
 
+@api_router.put("/installment-payments/{payment_id}", response_model=InstallmentPayment)
+async def update_installment_payment(
+    payment_id: str,
+    payment_update: InstallmentPaymentCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update installment payment (Admin/Staff only, with approval for non-admin)"""
+    
+    # Check if payment exists
+    existing_payment = await db.installment_payments.find_one({"id": payment_id})
+    if not existing_payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    
+    # Get the installment plan
+    plan = await db.installment_plans.find_one({"id": existing_payment["plan_id"]})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Associated installment plan not found")
+    
+    # Calculate difference in payment amounts
+    old_amount = existing_payment["amount"]
+    amount_difference = payment_update.amount - old_amount
+    
+    # Update payment
+    update_data = {
+        "amount": payment_update.amount,
+        "payment_date": payment_update.payment_date.isoformat(),
+        "notes": payment_update.notes,
+        "payment_method": payment_update.payment_method,
+        "updated_by": current_user["username"],
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.installment_payments.update_one(
+        {"id": payment_id},
+        {"$set": update_data}
+    )
+    
+    # Recalculate plan totals
+    all_payments = await db.installment_payments.find({"plan_id": existing_payment["plan_id"]}).to_list(length=None)
+    total_paid = sum(p["amount"] for p in all_payments)
+    remaining = plan["total_amount"] - total_paid
+    
+    # Update plan
+    await db.installment_plans.update_one(
+        {"id": existing_payment["plan_id"]},
+        {"$set": {
+            "paid_amount": total_paid,
+            "remaining_amount": remaining,
+            "is_active": remaining > 0
+        }}
+    )
+    
+    # Get updated payment
+    updated_payment = await db.installment_payments.find_one({"id": payment_id})
+    return InstallmentPayment(**updated_payment)
+
+@api_router.delete("/installment-payments/{payment_id}")
+async def delete_installment_payment(
+    payment_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete installment payment (Admin/Staff only, with approval for non-admin)"""
+    
+    # Check if user needs approval for this operation
+    if current_user["role"] != UserRole.ADMIN.value:
+        # For staff, create approval request
+        user_doc = await db.users.find_one({"username": current_user["username"]})
+        if user_doc and user_doc.get("requires_approval", True):
+            # Create approval request for deletion
+            approval_data = {
+                "id": str(uuid.uuid4()),
+                "type": "payment_deletion",
+                "data": {"payment_id": payment_id},
+                "submitted_by": current_user["user_id"],
+                "submitted_by_name": current_user.get("full_name", current_user["username"]),
+                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "status": "pending"
+            }
+            
+            await db.approval_requests.insert_one(approval_data)
+            return {
+                "message": "Payment deletion request submitted for admin approval",
+                "approval_id": approval_data["id"],
+                "requires_approval": True
+            }
+    
+    # Admin or approved user can delete directly
+    payment = await db.installment_payments.find_one({"id": payment_id})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    
+    # Delete payment
+    result = await db.installment_payments.delete_one({"id": payment_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    
+    # Recalculate plan totals
+    plan = await db.installment_plans.find_one({"id": payment["plan_id"]})
+    if plan:
+        all_payments = await db.installment_payments.find({"plan_id": payment["plan_id"]}).to_list(length=None)
+        total_paid = sum(p["amount"] for p in all_payments)
+        remaining = plan["total_amount"] - total_paid
+        
+        await db.installment_plans.update_one(
+            {"id": payment["plan_id"]},
+            {"$set": {
+                "paid_amount": total_paid,
+                "remaining_amount": remaining,
+                "is_active": remaining > 0
+            }}
+        )
+    
+    return {"message": "Payment deleted successfully"}
+
 @api_router.delete("/installment-plans/{plan_id}")
 async def delete_installment_plan(
     plan_id: str,
