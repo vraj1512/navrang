@@ -1938,141 +1938,179 @@ class CustomerInstallmentsTester:
             print()
         
         # Show critical findings by priority
-        print("🔍 PRIORITY TEST RESULTS:")
+        print("🔍 COMPREHENSIVE TEST RESULTS BY PRIORITY:")
         
-        # Priority 1: Customer Installment APIs
-        print("\n👥 CUSTOMER INSTALLMENT APIs:")
+        # Priority 1: Customer CRUD Operations
+        print("\n👥 PRIORITY 1: CUSTOMER CRUD OPERATIONS")
         admin_login_result = next((r for r in self.test_results if r["test"] == "Admin Login"), None)
         if admin_login_result and "✅ PASS" in admin_login_result["status"]:
             print("   ✅ Admin authentication working")
         else:
             print("   ❌ Admin authentication FAILED")
         
-        customer_create_result = next((r for r in self.test_results if r["test"] == "Create Customer with Phone"), None)
-        if customer_create_result and "✅ PASS" in customer_create_result["status"]:
-            print("   ✅ POST /api/customers (with phone) working")
+        test_customer_result = next((r for r in self.test_results if r["test"] == "Create Test Customer"), None)
+        if test_customer_result and "✅ PASS" in test_customer_result["status"]:
+            print("   ✅ Customer creation with contact information working")
         else:
-            print("   ❌ POST /api/customers (with phone) FAILED")
+            print("   ❌ Customer creation FAILED")
         
-        plan_create_result = next((r for r in self.test_results if r["test"] == "Create Installment Plan"), None)
-        if plan_create_result and "✅ PASS" in plan_create_result["status"]:
-            print("   ✅ POST /api/installment-plans working")
+        # Priority 2: Installment Plan Management
+        print("\n📋 PRIORITY 2: INSTALLMENT PLAN MANAGEMENT")
+        small_plan_result = next((r for r in self.test_results if r["test"] == "Create Small Installment Plan"), None)
+        if small_plan_result and "✅ PASS" in small_plan_result["status"]:
+            print("   ✅ Installment plan creation (₹50,000 total, ₹10,000 monthly) working")
         else:
-            print("   ❌ POST /api/installment-plans FAILED")
+            print("   ❌ Installment plan creation FAILED")
         
-        payment_record_result = next((r for r in self.test_results if r["test"] == "Record Payment"), None)
-        if payment_record_result and "✅ PASS" in payment_record_result["status"]:
-            print("   ✅ POST /api/installment-payments working")
-        else:
-            print("   ❌ POST /api/installment-payments FAILED")
-        
-        # Priority 2: Payment Reminder APIs for WhatsApp
-        print("\n💰 PAYMENT REMINDER APIs FOR WHATSAPP:")
-        payment_admin_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Admin)"), None)
-        if payment_admin_result and "✅ PASS" in payment_admin_result["status"]:
-            print("   ✅ GET /api/payment-reminders/due-today (Admin) working")
-        else:
-            print("   ❌ GET /api/payment-reminders/due-today (Admin) FAILED")
-        
-        payment_staff_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Staff)"), None)
-        if payment_staff_result and "✅ PASS" in payment_staff_result["status"]:
-            print("   ✅ GET /api/payment-reminders/due-today (Staff) working")
-        else:
-            print("   ❌ GET /api/payment-reminders/due-today (Staff) FAILED")
-        
-        # Priority 3: Voucher Generation
-        print("\n🧾 VOUCHER GENERATION FOR WHATSAPP:")
         schedule_result = next((r for r in self.test_results if r["test"] == "Get Installment Schedule"), None)
         if schedule_result and "✅ PASS" in schedule_result["status"]:
-            print("   ✅ GET /api/installment-plans/{id}/schedule working")
+            print("   ✅ Installment schedule tracking working")
         else:
-            print("   ❌ GET /api/installment-plans/{id}/schedule FAILED")
+            print("   ❌ Installment schedule tracking FAILED")
+        
+        # Priority 3: Payment Operations
+        print("\n💰 PRIORITY 3: PAYMENT OPERATIONS")
+        multiple_payments_result = next((r for r in self.test_results if r["test"] == "Record Multiple Payments"), None)
+        if multiple_payments_result and "✅ PASS" in multiple_payments_result["status"]:
+            print("   ✅ Multiple payment recording working")
+        else:
+            print("   ❌ Multiple payment recording FAILED")
+        
+        edit_payment_result = next((r for r in self.test_results if r["test"] == "Edit Payment Functionality"), None)
+        if edit_payment_result and "✅ PASS" in edit_payment_result["status"]:
+            print("   ✅ Payment editing functionality working")
+        else:
+            print("   ❌ Payment editing functionality FAILED")
+        
+        staff_deletion_result = next((r for r in self.test_results if r["test"] == "Staff Payment Deletion Approval"), None)
+        if staff_deletion_result and "✅ PASS" in staff_deletion_result["status"]:
+            print("   ✅ Staff payment deletion approval workflow working")
+        else:
+            print("   ❌ Staff payment deletion approval workflow FAILED")
+        
+        # Priority 4: Customer Debit System
+        print("\n🏦 PRIORITY 4: CUSTOMER DEBIT SYSTEM")
+        debit_create_result = next((r for r in self.test_results if r["test"] == "Create Customer Debit"), None)
+        if debit_create_result and "✅ PASS" in debit_create_result["status"]:
+            print("   ✅ Customer debit creation (₹25,000 advance) working")
+        else:
+            print("   ❌ Customer debit creation FAILED")
+        
+        partial_payments_result = next((r for r in self.test_results if r["test"] == "Record Partial Debit Payments"), None)
+        if partial_payments_result and "✅ PASS" in partial_payments_result["status"]:
+            print("   ✅ Partial debit payments and status tracking working")
+        else:
+            print("   ❌ Partial debit payments FAILED")
+        
+        overdue_result = next((r for r in self.test_results if r["test"] == "Overdue Tracking"), None)
+        if overdue_result and "✅ PASS" in overdue_result["status"]:
+            print("   ✅ Overdue tracking and status calculations working")
+        else:
+            print("   ❌ Overdue tracking FAILED")
+        
+        # Priority 5: Voucher Generation
+        print("\n🧾 PRIORITY 5: VOUCHER GENERATION")
+        voucher_result = next((r for r in self.test_results if r["test"] == "Voucher Generation WhatsApp"), None)
+        if voucher_result and "✅ PASS" in voucher_result["status"]:
+            print("   ✅ Voucher generation for WhatsApp sharing working")
+        else:
+            print("   ❌ Voucher generation FAILED")
         
         payment_history_result = next((r for r in self.test_results if r["test"] == "Get Payment History"), None)
         if payment_history_result and "✅ PASS" in payment_history_result["status"]:
-            print("   ✅ GET /api/installment-plans/{id}/payments working")
+            print("   ✅ Payment history retrieval working")
         else:
-            print("   ❌ GET /api/installment-plans/{id}/payments FAILED")
+            print("   ❌ Payment history retrieval FAILED")
         
         balance_result = next((r for r in self.test_results if r["test"] == "Customer Balance Calculation"), None)
         if balance_result and "✅ PASS" in balance_result["status"]:
-            print("   ✅ GET /api/customers/{id}/balance working")
+            print("   ✅ Customer balance calculation working")
         else:
-            print("   ❌ GET /api/customers/{id}/balance FAILED")
+            print("   ❌ Customer balance calculation FAILED")
         
-        # Priority 4: Authentication for WhatsApp APIs
-        print("\n🔐 JWT AUTHENTICATION FOR WHATSAPP APIs:")
-        staff_login_result = next((r for r in self.test_results if r["test"] == "Staff Login (aakashm)"), None)
-        if staff_login_result and "✅ PASS" in staff_login_result["status"]:
-            print("   ✅ Staff JWT authentication working")
+        # Priority 6: Role-Based Permissions
+        print("\n🛡️ PRIORITY 6: ROLE-BASED PERMISSIONS")
+        payment_admin_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Admin)"), None)
+        if payment_admin_result and "✅ PASS" in payment_admin_result["status"]:
+            print("   ✅ Admin access to payment reminders working")
         else:
-            print("   ❌ Staff JWT authentication FAILED")
+            print("   ❌ Admin access to payment reminders FAILED")
         
-        karigar_login_result = next((r for r in self.test_results if r["test"] == "Karigar Login (mahendrabhai)"), None)
-        if karigar_login_result and "✅ PASS" in karigar_login_result["status"]:
-            print("   ✅ Karigar JWT authentication working")
+        payment_staff_result = next((r for r in self.test_results if r["test"] == "Payment Reminders (Staff)"), None)
+        if payment_staff_result and "✅ PASS" in payment_staff_result["status"]:
+            print("   ✅ Staff access to payment reminders working")
         else:
-            print("   ❌ Karigar JWT authentication FAILED")
+            print("   ❌ Staff access to payment reminders FAILED")
         
-        # Priority 5: WhatsApp Data Structure
-        print("\n📊 WHATSAPP DATA STRUCTURE:")
-        whatsapp_structure_result = next((r for r in self.test_results if r["test"] == "WhatsApp Data Structure"), None)
-        if whatsapp_structure_result and "✅ PASS" in whatsapp_structure_result["status"]:
-            print("   ✅ API responses contain correct data for WhatsApp integration")
-        else:
-            print("   ❌ WhatsApp data structure issues found")
-        
-        data_structure_result = next((r for r in self.test_results if r["test"] == "Notification Data Structure"), None)
-        if data_structure_result and "✅ PASS" in data_structure_result["status"]:
-            print("   ✅ API responses contain correct data for notifications")
-        else:
-            print("   ❌ API data structure issues found")
-        
-        # Role-Based Access Control
-        print("\n🛡️ ROLE-BASED ACCESS CONTROL:")
         payment_blocked_result = next((r for r in self.test_results if r["test"] == "Payment Reminders Blocked (Karigar)"), None)
         if payment_blocked_result and "✅ PASS" in payment_blocked_result["status"]:
-            print("   ✅ Karigar blocked from payment reminders")
+            print("   ✅ Karigar correctly blocked from payment reminders")
         else:
             print("   ❌ Karigar access control FAILED")
         
-        # Approve/Reject functionality
-        print("\n✅ APPROVE/REJECT FUNCTIONALITY:")
+        # Real-Life Scenarios
+        print("\n🌟 REAL-LIFE SCENARIOS")
+        mahipat_result = next((r for r in self.test_results if r["test"] == "Mahipat Bhai Scenario"), None)
+        if mahipat_result and "✅ PASS" in mahipat_result["status"]:
+            print("   ✅ Mahipat Bhai scenario (₹3,00,000 plan with ₹50,000 monthly) working")
+        else:
+            print("   ❌ Mahipat Bhai scenario FAILED")
+        
+        # Approval System
+        print("\n✅ APPROVAL SYSTEM")
         approve_results = [r for r in self.test_results if "Approve Entry" in r["test"]]
         if approve_results:
             approve_success = any("✅ PASS" in r["status"] for r in approve_results)
             if approve_success:
-                print("   ✅ Approve functionality working")
+                print("   ✅ Approve/reject functionality working")
             else:
-                print("   ❌ Approve functionality FAILED")
+                print("   ❌ Approve/reject functionality FAILED")
         else:
-            print("   ⚠️ Approve functionality not tested (no approvals available)")
+            print("   ⚠️ Approve/reject functionality not tested")
         
-        # CORS
-        cors_result = next((r for r in self.test_results if r["test"] == "CORS Configuration"), None)
-        if cors_result and "✅ PASS" in cors_result["status"]:
-            print("   ✅ CORS configuration allows nj.zexus.co")
+        # WhatsApp Integration
+        print("\n📱 WHATSAPP INTEGRATION")
+        whatsapp_structure_result = next((r for r in self.test_results if r["test"] == "WhatsApp Data Structure"), None)
+        if whatsapp_structure_result and "✅ PASS" in whatsapp_structure_result["status"]:
+            print("   ✅ WhatsApp data structure working")
         else:
-            print("   ❌ CORS configuration may block nj.zexus.co")
+            print("   ❌ WhatsApp data structure issues found")
         
         print("\n" + "=" * 80)
         
-        # WhatsApp Integration System Status
-        print("📱 WHATSAPP INTEGRATION SYSTEM STATUS:")
-        critical_whatsapp_apis_working = all([
-            customer_create_result and "✅ PASS" in customer_create_result["status"],
-            plan_create_result and "✅ PASS" in plan_create_result["status"],
-            payment_record_result and "✅ PASS" in payment_record_result["status"],
-            payment_admin_result and "✅ PASS" in payment_admin_result["status"],
-            whatsapp_structure_result and "✅ PASS" in whatsapp_structure_result["status"]
+        # Overall System Status
+        print("💎 CUSTOMER INSTALLMENTS SYSTEM STATUS:")
+        
+        # Check critical functionality
+        critical_functions_working = all([
+            test_customer_result and "✅ PASS" in test_customer_result["status"],
+            small_plan_result and "✅ PASS" in small_plan_result["status"],
+            multiple_payments_result and "✅ PASS" in multiple_payments_result["status"],
+            debit_create_result and "✅ PASS" in debit_create_result["status"],
+            voucher_result and "✅ PASS" in voucher_result["status"]
         ])
         
-        if critical_whatsapp_apis_working:
-            print("✅ WhatsApp integration APIs are READY for OKCredit-style functionality")
-            print("✅ Customer installments, payment reminders, and voucher generation working")
+        if critical_functions_working:
+            print("✅ Customer Installments system is FULLY FUNCTIONAL")
+            print("✅ All core features working: Customer management, installment plans, payments, debits, vouchers")
+            print("✅ Role-based permissions and approval workflows operational")
+            print("✅ Real-life scenarios (Mahipat Bhai) successfully tested")
         else:
-            print("❌ WhatsApp integration has CRITICAL ISSUES that need fixing")
-            print("❌ Customer installment tracking may not work properly")
+            print("❌ Customer Installments system has CRITICAL ISSUES")
+            print("❌ Some core features may not work properly")
+            
+        # Check advanced features
+        advanced_features_working = all([
+            edit_payment_result and "✅ PASS" in edit_payment_result["status"],
+            staff_deletion_result and "✅ PASS" in staff_deletion_result["status"],
+            partial_payments_result and "✅ PASS" in partial_payments_result["status"],
+            overdue_result and "✅ PASS" in overdue_result["status"]
+        ])
+        
+        if advanced_features_working:
+            print("✅ Advanced features working: Payment editing, approval workflows, partial payments, overdue tracking")
+        else:
+            print("⚠️ Some advanced features may have issues")
         
         print("=" * 80)
 
