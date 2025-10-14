@@ -183,7 +183,9 @@ const CustomerInstallments = () => {
     setSelectedCustomer(customer);
     setPlanForm(prev => ({ ...prev, customer_id: customer.id }));
     setPaymentForm(prev => ({ ...prev, plan_id: '' }));
+    setDebitForm(prev => ({ ...prev, customer_id: customer.id }));
     await fetchCustomerData(customer.id);
+    await fetchCustomerDebits(customer.id);
     setSelectedPlan(null);
     setShowScheduleView(false);
   };
