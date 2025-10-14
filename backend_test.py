@@ -1913,10 +1913,10 @@ class CustomerInstallmentsTester:
         # Print comprehensive summary
         self.print_comprehensive_summary()
     
-    def print_summary(self):
-        """Print test summary"""
+    def print_comprehensive_summary(self):
+        """Print comprehensive test summary"""
         print("\n" + "=" * 80)
-        print("📱 WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS TEST SUMMARY")
+        print("💎 COMPREHENSIVE CUSTOMER INSTALLMENTS SYSTEM TEST SUMMARY")
         print("=" * 80)
         
         passed = sum(1 for result in self.test_results if "✅ PASS" in result["status"])
