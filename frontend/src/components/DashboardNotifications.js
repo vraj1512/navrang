@@ -275,15 +275,23 @@ const DashboardNotifications = () => {
           {notificationPermission === 'granted' && (
             <Button
               onClick={async () => {
-                await notificationManager.showNotification('Test Notification', {
-                  body: 'PWA notifications are working! You will receive alerts even when the app is closed.',
-                  requireInteraction: false
-                });
-                toast.success('Test notification sent!');
+                try {
+                  await notificationManager.showNotification('Test Notification - Navrang Jewellers', {
+                    body: 'PWA notifications are working! You will receive alerts even when the app is closed.',
+                    requireInteraction: false,
+                    icon: '/logo192.png',
+                    tag: 'test-notification',
+                    data: { url: '/dashboard' }
+                  });
+                  toast.success('Test notification sent! Check your browser/device notifications.');
+                } catch (error) {
+                  console.error('Test notification failed:', error);
+                  toast.error('Test notification failed. Please check browser permissions.');
+                }
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1"
             >
-              Test Notification
+              🔔 Test Notification
             </Button>
           )}
         </div>
