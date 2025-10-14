@@ -33,7 +33,7 @@ import json
 import sys
 from datetime import datetime
 
-# Backend URL - trying alternative URL for missing endpoints
+# Backend URL - using URL from frontend/.env
 BASE_URL = "https://gemstone-erp.preview.emergentagent.com/api"
 
 # Test credentials for all user roles
