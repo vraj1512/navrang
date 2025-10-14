@@ -1336,10 +1336,10 @@ class CustomerInstallmentsTester:
             
         return payment_ids
     
-    def test_edit_payment_functionality(self, payment_id):
+    def test_edit_payment_functionality(self, payment_id, plan_id):
         """Test editing payment amounts (e.g., ₹10,000 instead of ₹15,000)"""
-        if not self.admin_token or not payment_id:
-            self.log_test("Edit Payment Functionality", False, "No admin token or payment ID available")
+        if not self.admin_token or not payment_id or not plan_id:
+            self.log_test("Edit Payment Functionality", False, "No admin token, payment ID, or plan ID available")
             return False
             
         try:
@@ -1347,9 +1347,10 @@ class CustomerInstallmentsTester:
             
             # Edit payment amount from ₹15,000 to ₹10,000
             edit_data = {
+                "plan_id": plan_id,  # Required field
                 "amount": 10000.0,  # Changed from ₹15,000 to ₹10,000
                 "payment_date": "2024-02-05",
-                "payment_method": "cash",
+                "payment_type": "regular",
                 "notes": "Corrected payment amount - was ₹15,000, now ₹10,000"
             }
             
