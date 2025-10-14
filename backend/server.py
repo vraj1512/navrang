@@ -292,6 +292,46 @@ class SalesEntryCreate(BaseModel):
     amount: float
     description: str
 
+# Customer Debit/Advance Models (for when customers owe money)
+class CustomerDebit(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    debit_amount: float  # Amount customer owes
+    description: str
+    due_date: Optional[date] = None  # When customer promised to pay
+    payment_method: Optional[str] = "cash"  # Expected payment method
+    status: str = "pending"  # pending, partial, paid
+    paid_amount: float = 0.0
+    remaining_amount: float = 0.0
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: Optional[str] = None
+
+class CustomerDebitCreate(BaseModel):
+    customer_id: str
+    debit_amount: float
+    description: str
+    due_date: Optional[date] = None
+    payment_method: Optional[str] = "cash"
+
+class CustomerDebitPayment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    debit_id: str
+    customer_id: str
+    payment_amount: float
+    payment_date: date = Field(default_factory=date.today)
+    payment_method: str = "cash"
+    notes: Optional[str] = None
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class CustomerDebitPaymentCreate(BaseModel):
+    payment_amount: float
+    payment_date: date = Field(default_factory=date.today)
+    payment_method: str = "cash"
+    notes: Optional[str] = None
+
 # Enhanced Installment Models
 class InstallmentPlan(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
