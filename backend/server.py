@@ -1306,7 +1306,7 @@ async def delete_installment_payment(
                 "id": str(uuid.uuid4()),
                 "type": "payment_deletion",
                 "data": {"payment_id": payment_id},
-                "submitted_by": current_user["user_id"],
+                "submitted_by": current_user.get("user_id", current_user["username"]),
                 "submitted_by_name": current_user.get("full_name", current_user["username"]),
                 "submitted_at": datetime.now(timezone.utc).isoformat(),
                 "status": "pending"
@@ -1541,7 +1541,7 @@ async def delete_customer_debit(
                 "id": str(uuid.uuid4()),
                 "type": "debit_deletion",
                 "data": {"debit_id": debit_id},
-                "submitted_by": current_user["user_id"],
+                "submitted_by": current_user.get("user_id", current_user["username"]),
                 "submitted_by_name": current_user.get("full_name", current_user["username"]),
                 "submitted_at": datetime.now(timezone.utc).isoformat(),
                 "status": "pending"
