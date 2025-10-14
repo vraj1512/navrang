@@ -1385,7 +1385,7 @@ async def create_customer_debit(
         "remaining_amount": debit.debit_amount,
         "created_by": current_user["username"],
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "due_date": debit.due_date.isoformat() if debit.due_date else None
+        "due_date": debit.due_date.isoformat() if debit.due_date and hasattr(debit.due_date, 'isoformat') else debit.due_date
     })
     
     await db.customer_debits.insert_one(debit_data)
