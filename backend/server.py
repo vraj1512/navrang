@@ -1117,7 +1117,7 @@ async def update_installment_plan(
     updated_plan = await db.installment_plans.find_one({"id": plan_id})
     return InstallmentPlan(**updated_plan)
 
-@api_router.get("/installment-plans/{customer_id}")
+@api_router.get("/installment-plans/customer/{customer_id}")
 async def get_customer_installment_plans(
     customer_id: str,
     _: dict = Depends(get_current_user)
