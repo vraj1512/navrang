@@ -1455,7 +1455,8 @@ async def record_debit_payment(
     await db.customer_debit_payments.insert_one(payment_data)
     
     # Update debit status
-    new_paid_amount = debit["paid_amount"] + payment.payment_amount
+    current_paid_amount = debit.get("paid_amount", 0.0)  # Default to 0 if not set
+    new_paid_amount = current_paid_amount + payment.payment_amount
     new_remaining = debit["debit_amount"] - new_paid_amount
     
     status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
