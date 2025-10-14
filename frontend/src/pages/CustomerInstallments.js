@@ -24,6 +24,7 @@ const CustomerInstallments = () => {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [installmentSchedule, setInstallmentSchedule] = useState([]);
   const [installmentPayments, setInstallmentPayments] = useState([]);
+  const [customerDebits, setCustomerDebits] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
   // Modal states
