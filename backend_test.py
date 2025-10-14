@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
 """
-WHATSAPP INTEGRATION & CUSTOMER INSTALLMENTS API TESTING
-Testing enhanced WhatsApp integration functionality for Customer Installments module:
+COMPREHENSIVE CUSTOMER INSTALLMENTS SYSTEM TESTING
+Testing the rebuilt Customer Installments system with all new features:
 
 PRIORITY TESTING:
-1. Customer Installment APIs - Test customer creation, installment plan creation, and payment recording
-2. Payment Reminder APIs - Test GET /api/payment-reminders/due-today for WhatsApp integration
-3. Voucher Generation - Ensure payment vouchers are being generated correctly for WhatsApp sharing
-4. Authentication - Verify JWT tokens work for all WhatsApp-related API calls
-5. Data Structure - Verify APIs return proper data structure needed for enhanced WhatsApp sharing
+1. **Customer CRUD Operations** - Test customer creation, selection, and data retrieval
+2. **Installment Plan Management** - Test plan creation, editing, progress tracking
+3. **Payment Operations** - Test payment recording, editing, and deletion with approval system
+4. **Customer Debit System** - Test debit creation, payment recording, status tracking
+5. **Voucher Generation** - Test payment voucher creation for WhatsApp integration
+6. **Role-Based Permissions** - Verify Staff/Admin access controls for edit/delete operations
 
-The enhanced WhatsApp integration provides OKCredit-style functionality where clicking "Share to WhatsApp" 
-opens device's WhatsApp app directly, goes to customer contact, and includes both image and text.
+SPECIFIC TEST SCENARIOS:
+- Create test customer with contact information
+- Create installment plan (₹50,000 total, ₹10,000 monthly)
+- Record multiple payments and test edit functionality
+- Test payment deletion with approval workflow for Staff users
+- Create customer debit record (₹25,000 advance payment)
+- Record partial debit payments and verify status updates
+- Test overdue tracking and status calculations
+- Verify voucher generation works for WhatsApp sharing
+
+REAL-LIFE SCENARIOS:
+- Mahipat Bhai scenario: ₹3,00,000 plan with ₹50,000 monthly payments
+- Test editing payment amounts (e.g., ₹10,000 instead of ₹15,000)
+- Customer advance payments and tracking
+- Staff user trying to delete entries (should require approval)
 """
 
 import requests
