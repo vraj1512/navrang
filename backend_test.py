@@ -33,8 +33,8 @@ import json
 import sys
 from datetime import datetime
 
-# Backend URL - using correct production URL based on test_result.md
-BASE_URL = "https://api.nj.zexus.co/api"
+# Backend URL - trying alternative URL for missing endpoints
+BASE_URL = "https://gemstone-erp.preview.emergentagent.com/api"
 
 # Test credentials for all user roles
 ADMIN_CREDENTIALS = {
