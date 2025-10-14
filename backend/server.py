@@ -402,6 +402,7 @@ class InstallmentPaymentCreate(BaseModel):
     payment_date: str
     payment_type: str = "regular"
     notes: Optional[str] = None
+    payment_method: Optional[str] = "cash"
 
 # Helper functions for installment management
 def generate_installment_schedule(plan_data):
