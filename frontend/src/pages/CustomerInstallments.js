@@ -34,6 +34,10 @@ const CustomerInstallments = () => {
   const [showRecordPayment, setShowRecordPayment] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showScheduleView, setShowScheduleView] = useState(false);
+  const [showEditPayment, setShowEditPayment] = useState(false);
+  const [showAddDebit, setShowAddDebit] = useState(false);
+  const [showDebitPayment, setShowDebitPayment] = useState(false);
+  const [showCustomerDebits, setShowCustomerDebits] = useState(false);
   
   // Form states
   const [customerForm, setCustomerForm] = useState({
