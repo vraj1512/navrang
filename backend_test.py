@@ -1853,7 +1853,7 @@ class CustomerInstallmentsTester:
             payment_ids = self.test_record_multiple_payments(small_plan_id)
             if payment_ids and len(payment_ids) > 1:
                 # Test editing the second payment (overpayment correction)
-                self.test_edit_payment_functionality(payment_ids[1])
+                self.test_edit_payment_functionality(payment_ids[1], small_plan_id)
                 
                 # Test staff deletion approval workflow
                 if staff_login_ok:
