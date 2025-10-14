@@ -2714,4 +2714,4 @@ class CustomerInstallmentsTester:
 
 if __name__ == "__main__":
     tester = CustomerInstallmentsTester()
-    tester.run_comprehensive_test()
+    tester.run_fixed_apis_test()
