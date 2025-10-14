@@ -1448,7 +1448,7 @@ async def record_debit_payment(
         "customer_id": debit["customer_id"],
         "created_by": current_user["username"],
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "payment_date": payment.payment_date.isoformat()
+        "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date
     })
     
     await db.customer_debit_payments.insert_one(payment_data)
