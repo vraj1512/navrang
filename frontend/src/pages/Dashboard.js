@@ -73,7 +73,7 @@ const Dashboard = () => {
       description: 'Manage customer payments & vouchers',
       icon: '💳',
       path: '/customer-installments',
-      bgGradient: 'from-purple-500 to-purple-600',
+      bgGradient: 'from-indigo-500 to-indigo-600',
       requiredRoles: ['admin', 'staff'],
       status: 'Active'
     },
