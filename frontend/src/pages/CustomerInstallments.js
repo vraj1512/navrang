@@ -702,12 +702,26 @@ const CustomerInstallments = () => {
                         <p className="text-gray-600 text-sm">📍 {selectedCustomer.address}</p>
                       )}
                     </div>
-                    <Button
-                      onClick={() => setShowAddPlan(true)}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-sm w-full sm:w-auto"
-                    >
-                      Create Installment Plan
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <Button
+                        onClick={() => setShowAddPlan(true)}
+                        className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
+                      >
+                        Create Installment Plan
+                      </Button>
+                      <Button
+                        onClick={() => setShowAddDebit(true)}
+                        className="bg-purple-600 hover:bg-purple-700 text-white text-sm"
+                      >
+                        Add Debit
+                      </Button>
+                      <Button
+                        onClick={() => setShowCustomerDebits(!showCustomerDebits)}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm"
+                      >
+                        View Debits ({customerDebits.length})
+                      </Button>
+                    </div>
                   </div>
                 </Card>
 
