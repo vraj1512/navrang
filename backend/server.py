@@ -1117,23 +1117,6 @@ async def update_installment_plan(
     updated_plan = await db.installment_plans.find_one({"id": plan_id})
     return InstallmentPlan(**updated_plan)
 
-@api_router.get("/installment-plans/customer/{customer_id}")
-async def get_customer_installment_plans(
-    customer_id: str,
-    _: dict = Depends(get_current_user)
-):
-    """Get installment plans for customer with payment summary"""
-    plans = await db.installment_plans.find({"customer_id": customer_id}).to_list(length=None)
-    
-    for plan in plans:
-        # Calculate paid amount
-        payments = await db.installment_payments.find({"plan_id": plan["id"]}).to_list(length=None)
-        total_paid = sum(payment["amount"] for payment in payments)
-        plan["paid_amount"] = total_paid
-        plan["remaining_amount"] = plan["total_amount"] - total_paid
-    
-    return [InstallmentPlan(**plan) for plan in plans]
-
 @api_router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
     plan_id: str,
