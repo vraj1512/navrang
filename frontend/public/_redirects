@@ -1,0 +1,8 @@
+# Redirects for Navrang Jewellers SPA routing
+# This file ensures that all routes are handled by the React app
+
+# Handle all routes by serving index.html (SPA routing)
+/*    /index.html   200
+
+# API routes should go to backend (already handled by server)
+/api/*  https://api.nj.zexus.co/api/:splat  200
