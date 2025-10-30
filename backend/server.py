@@ -36,12 +36,14 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
 
 # JWT Configuration
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'fallback-secret-key')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+if not JWT_SECRET_KEY or JWT_SECRET_KEY == 'fallback-secret-key':
+    raise ValueError("JWT_SECRET_KEY must be set in environment variables. Generate with: openssl rand -hex 32")
 JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
 
-# Password hashing - using sha256_crypt as fallback due to bcrypt issues
-pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
+# Password hashing - using bcrypt (secure for passwords)
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Security
 security = HTTPBearer()
@@ -147,7 +149,25 @@ def get_r2_client():
     return s3_client
 
 # Create the main app
-app = FastAPI()
+app = FastAPI(
+    title="Navrang Jewellers API",
+    description="Business Management System for Jewellery Operations",
+    version="1.0.0",
+    docs_url="/api/docs",  # Enable API documentation
+    redoc_url="/api/redoc"
+)
+
+# Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    # Add security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -156,43 +176,37 @@ api_router = APIRouter(prefix="/api")
 # ============ DATABASE INITIALIZATION ============
 
 async def init_default_users():
-    """Initialize default users if they don't exist"""
-    default_users = [
-        {
-            "username": "vrajanandpara",
-            "password": "9429159819",
-            "full_name": "Vrajan Andpara", 
-            "role": "admin"
-        },
-        {
-            "username": "aakashm",
-            "password": "9328888215",
-            "full_name": "Aakash M",
-            "role": "staff"
-        },
-        {
-            "username": "mahendrabhai",
-            "password": "9925511841", 
-            "full_name": "Mahendra Bhai",
-            "role": "karigar"
-        }
-    ]
-    
-    for user_data in default_users:
-        existing_user = await db.users.find_one({"username": user_data["username"]})
-        if not existing_user:
-            user_obj = User(
-                username=user_data["username"],
-                full_name=user_data["full_name"],
-                role=user_data["role"]
-            )
-            
-            # Store with password hash
-            user_dict = user_obj.dict()
-            user_dict["password_hash"] = get_password_hash(user_data["password"])
-            
-            await db.users.insert_one(user_dict)
-            logging.info(f"Created default user: {user_data['username']} ({user_data['role']})")
+    """Initialize default admin user if no users exist"""
+    # Check if any admin user exists
+    admin_user = await db.users.find_one({"role": "admin"})
+
+    if not admin_user:
+        # Create initial admin user with TEMPORARY password
+        # IMPORTANT: User MUST change this password on first login
+        import secrets
+        temp_password = secrets.token_urlsafe(16)  # Generate random temporary password
+
+        user_obj = User(
+            username="admin",
+            full_name="System Administrator",
+            role="admin",
+            allowed_modules=[],
+            requires_approval=False
+        )
+
+        user_dict = user_obj.dict()
+        user_dict["password_hash"] = get_password_hash(temp_password)
+        user_dict["must_change_password"] = True  # Force password change
+        user_dict["temp_password"] = temp_password  # Store temporarily (will be removed after first login)
+
+        await db.users.insert_one(user_dict)
+        logging.warning("=" * 80)
+        logging.warning("INITIAL ADMIN ACCOUNT CREATED")
+        logging.warning(f"Username: admin")
+        logging.warning(f"Temporary Password: {temp_password}")
+        logging.warning("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
+        logging.warning("⚠️  You MUST change this password on first login!")
+        logging.warning("=" * 80)
 
 
 # ============ MODELS ============
@@ -553,20 +567,39 @@ class LedgerSummary(BaseModel):
 
 # ============ HELPER FUNCTIONS ============
 
-def validate_image_file(file: UploadFile) -> bool:
-    """Validate that uploaded file is a valid image"""
+def validate_image_file(file: UploadFile, file_content: bytes = None) -> bool:
+    """Validate that uploaded file is a valid image using magic bytes"""
     allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
-    
+
     if file.content_type not in allowed_types:
         return False
-    
+
     # Check file extension
     allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp']
     file_ext = os.path.splitext(file.filename)[1].lower()
-    
+
     if file_ext not in allowed_extensions:
         return False
-    
+
+    # Magic byte validation (if file content provided)
+    if file_content:
+        # Check magic bytes (file signatures)
+        magic_bytes = {
+            b'\xFF\xD8\xFF': 'jpeg',  # JPEG
+            b'\x89PNG\r\n\x1a\n': 'png',  # PNG
+            b'RIFF': 'webp',  # WebP (starts with RIFF)
+        }
+
+        is_valid = False
+        for magic, file_type in magic_bytes.items():
+            if file_content.startswith(magic):
+                is_valid = True
+                break
+
+        if not is_valid:
+            logging.warning(f"File validation failed: Magic bytes don't match image format")
+            return False
+
     return True
 
 def generate_unique_filename(original_filename: str) -> str:
@@ -582,6 +615,21 @@ def generate_unique_filename(original_filename: str) -> str:
 @api_router.get("/")
 async def root():
     return {"message": "Navrang Jewellery Management System with Cloudflare R2 Storage"}
+
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint for monitoring"""
+    try:
+        # Check database connection
+        await db.command('ping')
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Health check failed: {str(e)}")
+        raise HTTPException(status_code=503, detail="Service unhealthy")
 
 
 # --- AUTHENTICATION ROUTES ---
@@ -1691,23 +1739,26 @@ async def delete_supplier(supplier_id: str):
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
 
 @api_router.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)  # Require authentication
+):
     try:
-        # Validate file type
-        if not validate_image_file(file):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
-            )
-        
-        # Check file size (10MB limit)
+        # Check file size (10MB limit) - do this first before reading content
         file_content = await file.read()
         file_size_mb = len(file_content) / (1024 * 1024)
-        
+
         if file_size_mb > 10:
             raise HTTPException(
                 status_code=400,
                 detail="File size exceeds 10MB limit."
+            )
+
+        # Validate file type with magic byte checking
+        if not validate_image_file(file, file_content):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
             )
         
         # Generate unique filename
@@ -1972,12 +2023,25 @@ async def get_supplier_ledger(supplier_id: str):
 # Include the router in the main app
 app.include_router(api_router)
 
+# CORS Configuration - Secure Setup
+cors_origins = os.environ.get('CORS_ORIGINS', '').split(',')
+# Remove empty strings and whitespace
+cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
+
+# Validate CORS configuration
+if not cors_origins or '*' in cors_origins:
+    logging.warning("⚠️  CORS_ORIGINS not properly configured. Using default.")
+    cors_origins = ["http://localhost:3000", "http://localhost:5000"]  # Safe defaults for development
+
+logging.info(f"CORS allowed origins: {cors_origins}")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+    max_age=600,  # Cache preflight requests for 10 minutes
 )
 
 # Configure logging
