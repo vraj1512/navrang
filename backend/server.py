@@ -1,9 +1,12 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 import os
 import logging
 from pathlib import Path
@@ -156,6 +159,11 @@ app = FastAPI(
     docs_url="/api/docs",  # Enable API documentation
     redoc_url="/api/redoc"
 )
+
+# Rate Limiting Setup
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # Security Headers Middleware
 @app.middleware("http")
@@ -635,7 +643,8 @@ async def health_check():
 # --- AUTHENTICATION ROUTES ---
 
 @api_router.post("/auth/login", response_model=Token)
-async def login(user_data: UserLogin):
+@limiter.limit("5/minute")  # Max 5 login attempts per minute
+async def login(request: Request, user_data: UserLogin):
     """Authenticate user and return access token"""
     # Get user from database
     user = await get_user_from_db(user_data.username)
@@ -1739,7 +1748,9 @@ async def delete_supplier(supplier_id: str):
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
 
 @api_router.post("/upload")
+@limiter.limit("20/minute")  # Max 20 uploads per minute
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user)  # Require authentication
 ):
