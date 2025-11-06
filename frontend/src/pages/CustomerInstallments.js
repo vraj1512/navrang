@@ -43,7 +43,7 @@ const CustomerInstallments = () => {
   const [loading, setLoading] = useState(false);
 
   // UI state
-  const [activeTab, setActiveTab] = useState('installments'); // installments, debits, history
+  const [activeTab, setActiveTab] = useState('installments'); // installments, debits, pending_bills
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [showEditCustomer, setShowEditCustomer] = useState(false);
   const [showAddPlan, setShowAddPlan] = useState(false);
@@ -51,6 +51,8 @@ const CustomerInstallments = () => {
   const [showEditPayment, setShowEditPayment] = useState(false);
   const [showAddDebit, setShowAddDebit] = useState(false);
   const [showDebitPayment, setShowDebitPayment] = useState(false);
+  const [showAddPendingBill, setShowAddPendingBill] = useState(false);
+  const [showPendingBillPayment, setShowPendingBillPayment] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   
   // Form state
@@ -81,7 +83,19 @@ const CustomerInstallments = () => {
     payment_method: 'cash', notes: ''
   });
 
+  const [pendingBillForm, setPendingBillForm] = useState({
+    customer_id: '', bill_amount: '', paid_amount: '',
+    due_date: '', bill_details: '', payment_method: 'cash'
+  });
+
+  const [pendingBillPaymentForm, setPendingBillPaymentForm] = useState({
+    payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
+    payment_method: 'cash', notes: ''
+  });
+
   // Selection state
+  const [pendingBills, setPendingBills] = useState([]);
+  const [selectedPendingBill, setSelectedPendingBill] = useState(null);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [editingPayment, setEditingPayment] = useState(null);
   const [selectedDebit, setSelectedDebit] = useState(null);
@@ -317,29 +331,37 @@ const CustomerInstallments = () => {
     }
 
     try {
+      // Step 1: Record the payment
       const response = await post('/installment-payments', {
         ...paymentForm,
         amount: parseFloat(paymentForm.amount)
       });
 
-      toast.success('Payment recorded successfully');
+      toast.success('Payment recorded successfully! Generating voucher...');
+
+      // Step 2: Generate voucher (mandatory - don't close modal until done)
+      await generatePaymentVoucher(response.data);
+
+      // Step 3: Close modal only after voucher is generated
       setShowRecordPayment(false);
 
-      // Generate voucher - separate try-catch so it doesn't fail the payment
+      // Step 4: Refresh data in background (errors here won't affect payment)
       try {
-        await generatePaymentVoucher(response.data);
-      } catch (voucherError) {
-        console.error('Voucher generation failed:', voucherError);
-        // Voucher error is already handled in generatePaymentVoucher
+        await Promise.all([
+          fetchCustomerData(selectedCustomer.id),
+          fetchPlanDetails(selectedPlan.id)
+        ]);
+      } catch (refreshError) {
+        console.error('Data refresh error:', refreshError);
+        // Silently fail - payment and voucher are already done
       }
 
-      // Refresh data
-      await fetchCustomerData(selectedCustomer.id);
-      await fetchPlanDetails(selectedPlan.id);
-
     } catch (error) {
-      console.error('Payment recording error:', error);
-      toast.error('Failed to record payment');
+      console.error('Payment error:', error);
+      // Only show this error if payment itself failed (not voucher)
+      if (error.message && !error.message.includes('voucher')) {
+        toast.error('Failed to record payment');
+      }
     }
   };
 
@@ -715,7 +737,7 @@ const CustomerInstallments = () => {
                         : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
-                    Debits ({customerDebits.length})
+                    Pending Bills ({customerDebits.length})
                   </button>
                 </div>
 
@@ -724,13 +746,13 @@ const CustomerInstallments = () => {
                     onClick={() => setShowAddPlan(true)}
                     className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
                   >
-                    New Plan
+                    New Installment
                   </Button>
                   <Button
                     onClick={() => setShowAddDebit(true)}
                     className="bg-purple-600 hover:bg-purple-700 text-white text-sm"
                   >
-                    New Debit
+                    Add Pending Bill
                   </Button>
                 </div>
               </div>
@@ -862,19 +884,27 @@ const CustomerInstallments = () => {
               </div>
             )}
 
-            {/* Debits Tab */}
+            {/* Pending Bills / Receivables Tab */}
             {activeTab === 'debits' && (
               <Card className="p-6 border border-purple-200">
-                <h4 className="text-lg font-semibold text-gray-900 mb-4">Customer Debits</h4>
-                
+                <div className="mb-4">
+                  <h4 className="text-lg font-semibold text-gray-900">Pending Bills & Receivables</h4>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Track jewelry sales with partial payments - know who owes money and when to collect
+                  </p>
+                </div>
+
                 {customerDebits.length === 0 ? (
                   <div className="text-center py-8">
-                    <p className="text-gray-500 mb-4">No debit records found</p>
+                    <p className="text-gray-500 mb-2">No pending bills found</p>
+                    <p className="text-sm text-gray-400 mb-4">
+                      Example: Customer bought jewelry worth ₹2,00,000, paid ₹1,90,000 today, owes ₹10,000
+                    </p>
                     <Button
                       onClick={() => setShowAddDebit(true)}
                       className="bg-purple-600 hover:bg-purple-700 text-white"
                     >
-                      Add First Debit
+                      Add First Pending Bill
                     </Button>
                   </div>
                 ) : (
@@ -1259,41 +1289,51 @@ const CustomerInstallments = () => {
           </div>
         )}
 
-        {/* Add Debit Modal */}
+        {/* Add Pending Bill Modal */}
         {showAddDebit && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Customer Debit</h3>
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+            <Card className="w-full max-w-md p-6 bg-white my-8">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Pending Bill / Receivable</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Example: Customer bought jewelry for ₹2L, paid ₹1.9L today, owes ₹10K
+              </p>
               <form onSubmit={handleAddDebit} className="space-y-4">
                 <div>
-                  <Label htmlFor="debitAmount">Debit Amount *</Label>
+                  <Label htmlFor="debitAmount">Total Bill Amount *</Label>
                   <Input
                     id="debitAmount"
                     type="number"
                     step="0.01"
                     value={debitForm.debit_amount}
                     onChange={(e) => setDebitForm(prev => ({ ...prev, debit_amount: e.target.value }))}
+                    placeholder="200000"
                     required
                   />
+                  <p className="text-xs text-gray-500 mt-1">Total amount of jewelry purchased</p>
                 </div>
                 <div>
-                  <Label htmlFor="debitDescription">Description *</Label>
-                  <Input
+                  <Label htmlFor="debitDescription">Bill Details / Items *</Label>
+                  <textarea
                     id="debitDescription"
                     value={debitForm.description}
                     onChange={(e) => setDebitForm(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder="e.g., Advance payment received"
+                    placeholder="Gold necklace 22K, earrings set, etc."
                     required
+                    rows="2"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   />
+                  <p className="text-xs text-gray-500 mt-1">What items were purchased</p>
                 </div>
                 <div>
-                  <Label htmlFor="debitDueDate">Due Date (Optional)</Label>
+                  <Label htmlFor="debitDueDate">When to Collect Payment *</Label>
                   <Input
                     id="debitDueDate"
                     type="date"
                     value={debitForm.due_date}
                     onChange={(e) => setDebitForm(prev => ({ ...prev, due_date: e.target.value }))}
+                    required
                   />
+                  <p className="text-xs text-gray-500 mt-1">Customer will pay remaining amount by this date</p>
                 </div>
                 <div>
                   <Label htmlFor="debitPaymentMethod">Expected Payment Method</Label>
@@ -1310,9 +1350,18 @@ const CustomerInstallments = () => {
                     <option value="cheque">Cheque</option>
                   </select>
                 </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  <p className="text-sm font-medium text-amber-900 mb-1">💡 Pro Tip:</p>
+                  <p className="text-xs text-amber-700">
+                    After saving, click "Record Payment" to enter how much they paid today (e.g., ₹1,90,000).
+                    The system will track the remaining ₹10,000 automatically.
+                  </p>
+                </div>
+
                 <div className="flex gap-3">
                   <Button type="submit" className="flex-1 bg-purple-600 hover:bg-purple-700 text-white">
-                    Add Debit
+                    Save Pending Bill
                   </Button>
                   <Button
                     type="button"
