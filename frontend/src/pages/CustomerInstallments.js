@@ -570,9 +570,9 @@ const CustomerInstallments = () => {
     }
 
     try {
-      console.log('📱 Sharing to WhatsApp (OKCredit style)...');
+      console.log('📱 Opening WhatsApp directly (no dialogs)...');
 
-      // Use the proper share function from voucherGenerator
+      // Use the direct share function
       const result = await shareToWhatsAppWithImage(
         selectedCustomer.contact,
         generatedVoucher,
@@ -582,15 +582,9 @@ const CustomerInstallments = () => {
       console.log('Share result:', result);
 
       if (result.success) {
-        if (result.method === 'native_share') {
-          toast.success('✅ Shared to WhatsApp successfully!');
-        } else if (result.method === 'mobile_app') {
-          toast.success('✅ Opening WhatsApp...', { duration: 3000 });
-        } else {
-          toast.success('✅ WhatsApp opened with message!', { duration: 3000 });
-        }
+        toast.success('📱 WhatsApp opened! Image downloaded - attach it to the chat', { duration: 5000 });
       } else {
-        toast.error('Failed to open WhatsApp. Please try downloading the voucher instead.');
+        toast.error('Failed to open WhatsApp');
       }
 
     } catch (error) {
@@ -1560,10 +1554,10 @@ const CustomerInstallments = () => {
 
                   <div className="mt-2 text-center">
                     <p className="text-sm text-green-700 font-medium">
-                      ✅ Select WhatsApp → Image + text ready → Send!
+                      ✅ Opens WhatsApp chat → Image downloads → Attach & send!
                     </p>
                     <p className="text-xs text-green-600 mt-1">
-                      Works like OKCredit - Native share API
+                      No dialogs - Direct to chat like OKCredit
                     </p>
                   </div>
                 </div>
