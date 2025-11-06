@@ -342,17 +342,22 @@ const CustomerInstallments = () => {
       // Close modal
       setShowRecordPayment(false);
 
-      // Fetch FRESH plan data if we have a selected plan
+      // CRITICAL FIX: Use plan_id from paymentForm (not selectedPlan which might be null)
       let freshPlan = null;
-      if (selectedPlan && selectedPlan.id) {
+      const planId = paymentForm.plan_id;
+
+      if (planId) {
         try {
-          const freshPlanResponse = await get(`/installment-plans/${selectedPlan.id}`);
+          console.log('🔄 Fetching fresh plan data for plan_id:', planId);
+          const freshPlanResponse = await get(`/installment-plans/${planId}`);
           freshPlan = freshPlanResponse.data;
           console.log('✅ Fresh plan data fetched:', freshPlan);
+          console.log('✅ Fresh remaining_amount:', freshPlan.remaining_amount);
         } catch (error) {
-          console.error('Could not fetch fresh plan data:', error);
-          // Continue without fresh data
+          console.error('❌ Could not fetch fresh plan data:', error);
         }
+      } else {
+        console.error('❌ No plan_id available in paymentForm');
       }
 
       // Generate voucher with FRESH data
