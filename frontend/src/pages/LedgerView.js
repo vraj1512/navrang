@@ -51,18 +51,26 @@ const LedgerView = () => {
     try {
       const [ledgerRes, entriesRes] = await Promise.all([
         axios.get(`${API}/ledger/supplier/${supplierId}`),
-        // Fetch entries for specific supplier with pagination (large page size)
-        axios.get(`${API}/jewellery-entries?supplier_id=${supplierId}&page=1&page_size=100`)
+        // Try with pagination parameters
+        axios.get(`${API}/jewellery-entries?page=1&page_size=1000`)
       ]);
 
       setSupplierDetails(ledgerRes.data);
 
-      // Handle paginated response for entries
-      const entries = entriesRes.data.items || entriesRes.data;
+      // Handle both paginated and non-paginated response
+      let allEntries = [];
+      if (entriesRes.data.items && Array.isArray(entriesRes.data.items)) {
+        // New paginated format
+        allEntries = entriesRes.data.items;
+      } else if (Array.isArray(entriesRes.data)) {
+        // Old non-paginated format
+        allEntries = entriesRes.data;
+      }
 
-      // Filter entries for this supplier (if not already filtered by API)
-      const supplierEntries = entries.filter(entry =>
-        entry.items && entry.items.some(item => item.supplier_id === supplierId)
+      // Filter entries for this supplier
+      const supplierEntries = allEntries.filter(entry =>
+        entry.supplier_id === supplierId ||
+        (entry.items && Array.isArray(entry.items) && entry.items.some(item => item.supplier_id === supplierId))
       );
       setFullEntries(supplierEntries);
     } catch (error) {
