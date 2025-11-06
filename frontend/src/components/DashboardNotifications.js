@@ -37,32 +37,61 @@ const DashboardNotifications = () => {
   }, [user]);
 
   const checkOneSignalInitialization = async () => {
-    try {
-      // Wait a bit for OneSignal to initialize
-      await new Promise(resolve => setTimeout(resolve, 1000));
+    // Try to initialize OneSignal with retries over 10 seconds max
+    const maxRetries = 10;
+    const retryDelay = 1000; // 1 second between retries
 
-      // Check if OneSignal is available
-      if (window.OneSignal) {
-        setOneSignalReady(true);
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        console.log(`OneSignal check attempt ${attempt + 1}/${maxRetries}`);
 
-        // Check current permission status
-        const isPushSupported = await OneSignal.Notifications.isPushSupported();
-        if (isPushSupported) {
-          const permission = await OneSignal.Notifications.permission;
-          setNotificationPermission(permission ? 'granted' : 'default');
+        // Check if OneSignal is available on window object
+        if (window.OneSignal) {
+          console.log('OneSignal found on window object');
 
-          // Tag user with role if permission granted
-          if (permission && user) {
-            await OneSignal.User.addTag('role', user.role);
-            await OneSignal.User.addTag('userId', user.id);
-            console.log('User tagged with role:', user.role);
+          // Try to check if it's actually ready
+          const isPushSupported = await OneSignal.Notifications.isPushSupported();
+          console.log('Push supported:', isPushSupported);
+
+          if (isPushSupported) {
+            const permission = await OneSignal.Notifications.permission;
+            setNotificationPermission(permission ? 'granted' : 'default');
+            console.log('Permission status:', permission);
+
+            // Tag user with role if permission granted
+            if (permission && user) {
+              await OneSignal.User.addTag('role', user.role);
+              await OneSignal.User.addTag('userId', user.id);
+              console.log('User tagged with role:', user.role);
+            }
           }
+
+          setOneSignalReady(true);
+          console.log('OneSignal ready!');
+          return; // Success! Exit the retry loop
+        }
+
+        // OneSignal not ready yet, wait before retry
+        await new Promise(resolve => setTimeout(resolve, retryDelay));
+
+      } catch (error) {
+        console.warn(`OneSignal check attempt ${attempt + 1} failed:`, error);
+
+        // If this is the last attempt, give up
+        if (attempt === maxRetries - 1) {
+          console.error('OneSignal initialization failed after all retries');
+          setOneSignalReady(false);
+          toast.error('Notification service unavailable. App will work without push notifications.');
+        } else {
+          // Wait before next retry
+          await new Promise(resolve => setTimeout(resolve, retryDelay));
         }
       }
-    } catch (error) {
-      console.warn('OneSignal check failed:', error);
-      setOneSignalReady(false);
     }
+
+    // If we get here, all retries failed
+    console.warn('OneSignal not available after 10 seconds, continuing without it');
+    setOneSignalReady(false);
   };
 
   const fetchDashboardNotifications = async () => {
@@ -343,7 +372,7 @@ const DashboardNotifications = () => {
 
       {!oneSignalReady && (
         <div className="mb-3 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-700">
-          ⏳ Initializing notification service...
+          ⚠️ Push notifications unavailable. Check browser console for details or continue using the app normally.
         </div>
       )}
 

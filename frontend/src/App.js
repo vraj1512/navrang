@@ -29,8 +29,12 @@ function App() {
 
   // Initialize OneSignal when app loads
   useEffect(() => {
+    console.log('=== OneSignal Initialization Start ===');
+    console.log('App ID from env:', ONESIGNAL_APP_ID);
+    console.log('App ID valid:', ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here');
+
     if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
-      console.log('Initializing OneSignal with App ID:', ONESIGNAL_APP_ID);
+      console.log('Starting OneSignal.init() with App ID:', ONESIGNAL_APP_ID);
 
       OneSignal.init({
         appId: ONESIGNAL_APP_ID,
@@ -42,13 +46,17 @@ function App() {
           enable: false, // We use our own bell icon
         },
       }).then(() => {
-        console.log('OneSignal initialized successfully!');
+        console.log('✅ OneSignal initialized successfully!');
+        console.log('window.OneSignal available:', !!window.OneSignal);
         setOneSignalInitialized(true);
       }).catch((error) => {
-        console.error('OneSignal initialization error:', error);
+        console.error('❌ OneSignal initialization error:', error);
+        console.error('Error details:', JSON.stringify(error, null, 2));
       });
     } else {
-      console.warn('OneSignal App ID not configured. Add REACT_APP_ONESIGNAL_APP_ID to your .env file');
+      console.warn('⚠️ OneSignal App ID not configured or invalid');
+      console.warn('Expected format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
+      console.warn('Current value:', ONESIGNAL_APP_ID);
     }
   }, []);
   return (
