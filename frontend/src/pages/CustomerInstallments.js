@@ -570,6 +570,8 @@ const CustomerInstallments = () => {
     }
 
     try {
+      console.log('📱 Opening WhatsApp (OKCredit style)...');
+
       // Create message text
       const message = `*Payment Received - Navrang Jewellers*\n\nDear ${voucherData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${voucherData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${voucherData.date}\n\n${voucherData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${voucherData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!`;
 
@@ -579,49 +581,53 @@ const CustomerInstallments = () => {
         phoneNumber = '91' + phoneNumber;
       }
 
-      // BUG FIX: Use Web Share API on mobile (NO DOWNLOADS - like OKCredit!)
-      if (navigator.share) {
-        try {
-          // Convert voucher image to blob
-          const response = await fetch(generatedVoucher);
-          const blob = await response.blob();
-          const file = new File([blob], `Navrang_Receipt_${voucherData.receiptNo}.png`, { type: 'image/png' });
+      // Step 1: Copy image to clipboard (so user can paste in WhatsApp)
+      try {
+        const response = await fetch(generatedVoucher);
+        const blob = await response.blob();
 
-          // Try to share with image
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: 'Payment Receipt',
-              text: message,
-              files: [file]
-            });
-            toast.success('✅ Shared successfully!');
-            return;
-          }
-        } catch (shareError) {
-          // User cancelled or share failed, continue to fallback
-          if (shareError.name !== 'AbortError') {
-            console.log('Web Share failed:', shareError);
-          }
+        // Try to copy image to clipboard
+        if (navigator.clipboard && navigator.clipboard.write) {
+          const item = new ClipboardItem({ 'image/png': blob });
+          await navigator.clipboard.write([item]);
+          console.log('✅ Image copied to clipboard');
+          toast.success('📋 Voucher image copied! Opening WhatsApp...', { duration: 2000 });
         }
+      } catch (clipboardError) {
+        console.log('⚠️ Clipboard copy failed:', clipboardError);
+        // Continue anyway - user can download manually
       }
 
-      // Fallback: Open WhatsApp with message (old method)
-      const result = await shareToWhatsApp(phoneNumber, generatedVoucher, voucherData);
+      // Step 2: Open WhatsApp IMMEDIATELY with message (no dialogs!)
+      const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
-      if (result.success) {
-        toast.success(result.message, { duration: 4000 });
+      // Check if mobile
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-        if (result.method === 'whatsapp_plus_clipboard') {
-          toast.info('💡 Tip: Long press in WhatsApp chat and select "Paste" to add the image!', { duration: 6000 });
-        } else if (result.method === 'whatsapp_plus_download') {
-          toast.info('💡 Tip: Look in your downloads folder for the receipt image to share!', { duration: 6000 });
-        }
+      if (isMobile) {
+        // Mobile: Try app scheme first, then web
+        const appUrl = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent(message)}`;
+
+        // Open WhatsApp app directly
+        window.location.href = appUrl;
+
+        // Fallback to web version after 1 second
+        setTimeout(() => {
+          window.open(whatsappUrl, '_blank');
+        }, 1000);
+
+        toast.info('💡 Paste the voucher image in WhatsApp chat (already copied!)', { duration: 5000 });
       } else {
-        toast.error('Failed to share to WhatsApp');
+        // Desktop: Open WhatsApp Web
+        window.open(whatsappUrl, '_blank');
+        toast.info('💡 Right-click in WhatsApp and paste the voucher image!', { duration: 5000 });
       }
+
+      console.log('✅ WhatsApp opened with message');
+
     } catch (error) {
-      console.error('WhatsApp share error:', error);
-      toast.error('WhatsApp sharing failed');
+      console.error('❌ WhatsApp share error:', error);
+      toast.error('Failed to share to WhatsApp');
     }
   };
 
