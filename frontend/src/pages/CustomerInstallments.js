@@ -517,30 +517,28 @@ const CustomerInstallments = () => {
   const generatePaymentVoucher = async (paymentData) => {
     try {
       console.log('=== VOUCHER GENERATION ===');
-      console.log('Payment data received:', paymentData);
+      console.log('Payment data:', paymentData);
+      console.log('Selected plan data:', selectedPlan);
 
-      // Try to get remaining balance from payment response (backend returns this)
+      // Backend doesn't return remaining balance in payment response
+      // So we calculate it manually: (remaining BEFORE payment) - (amount paid)
       let remainingBalance = 0;
 
-      // Check different possible locations for remaining balance in payment response
-      if (paymentData.remaining_balance !== undefined && paymentData.remaining_balance !== null) {
-        remainingBalance = paymentData.remaining_balance;
-        console.log('✅ Found remaining_balance in payment response:', remainingBalance);
-      } else if (paymentData.plan?.remaining_amount !== undefined) {
-        remainingBalance = paymentData.plan.remaining_amount;
-        console.log('✅ Found plan.remaining_amount in payment response:', remainingBalance);
-      } else if (selectedPlan?.remaining_amount !== undefined) {
-        // Calculate manually as fallback
-        const currentRemaining = selectedPlan.remaining_amount || selectedPlan.total_amount || 0;
-        remainingBalance = Math.max(0, currentRemaining - (paymentData.amount || 0));
-        console.log('⚠️ Calculating manually from selectedPlan:', remainingBalance);
+      if (selectedPlan && selectedPlan.remaining_amount !== undefined && selectedPlan.remaining_amount !== null) {
+        const beforePayment = selectedPlan.remaining_amount;
+        const paidNow = paymentData.amount || 0;
+        remainingBalance = Math.max(0, beforePayment - paidNow);
+
+        console.log('✅ CALCULATION:');
+        console.log('  - Remaining BEFORE payment:', beforePayment);
+        console.log('  - Amount paid NOW:', paidNow);
+        console.log('  - Remaining AFTER payment:', remainingBalance);
+      } else {
+        console.log('❌ selectedPlan.remaining_amount not available');
+        console.log('   selectedPlan:', selectedPlan);
       }
 
       const paidAmount = paymentData.amount || 0;
-
-      console.log('Voucher Balance:');
-      console.log('- Remaining balance (AFTER payment):', remainingBalance);
-      console.log('- Amount received in this payment:', paidAmount);
 
       const voucherInfo = {
         customerName: selectedCustomer?.name || 'Customer',
@@ -903,6 +901,7 @@ const CustomerInstallments = () => {
                             <Button
                               onClick={() => {
                                 setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
+                                setSelectedPlan(plan); // CRITICAL FIX: Store plan data for voucher calculation
                                 setShowRecordPayment(true);
                               }}
                               className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm"
