@@ -4,7 +4,6 @@ import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
-import OneSignal from 'react-onesignal';
 
 // Notification types
 const NotificationTypes = {
@@ -50,18 +49,18 @@ const DashboardNotifications = () => {
           console.log('OneSignal found on window object');
 
           // Try to check if it's actually ready
-          const isPushSupported = await OneSignal.Notifications.isPushSupported();
+          const isPushSupported = await window.OneSignal.Notifications.isPushSupported();
           console.log('Push supported:', isPushSupported);
 
           if (isPushSupported) {
-            const permission = await OneSignal.Notifications.permission;
+            const permission = await window.OneSignal.Notifications.permission;
             setNotificationPermission(permission ? 'granted' : 'default');
             console.log('Permission status:', permission);
 
             // Tag user with role if permission granted
             if (permission && user) {
-              await OneSignal.User.addTag('role', user.role);
-              await OneSignal.User.addTag('userId', user.id);
+              await window.OneSignal.User.addTag('role', user.role);
+              await window.OneSignal.User.addTag('userId', user.id);
               console.log('User tagged with role:', user.role);
             }
           }
@@ -268,26 +267,26 @@ const DashboardNotifications = () => {
 
   const enableNotifications = async () => {
     try {
-      if (!oneSignalReady) {
+      if (!oneSignalReady || !window.OneSignal) {
         toast.error('OneSignal is not initialized yet. Please wait a moment and try again.');
         return;
       }
 
       // Request permission using OneSignal
-      await OneSignal.Slidedown.promptPush();
+      await window.OneSignal.Slidedown.promptPush();
 
       // Wait a bit for permission to be processed
       await new Promise(resolve => setTimeout(resolve, 1000));
 
       // Check permission status
-      const permission = await OneSignal.Notifications.permission;
+      const permission = await window.OneSignal.Notifications.permission;
       setNotificationPermission(permission ? 'granted' : 'denied');
 
       if (permission) {
         // Tag user with their role for targeted notifications
         if (user) {
-          await OneSignal.User.addTag('role', user.role);
-          await OneSignal.User.addTag('userId', user.id);
+          await window.OneSignal.User.addTag('role', user.role);
+          await window.OneSignal.User.addTag('userId', user.id);
           console.log('User tagged successfully');
         }
         toast.success('Notifications enabled! You will receive alerts even when the app is closed.');
@@ -302,20 +301,18 @@ const DashboardNotifications = () => {
 
   const sendTestNotification = async () => {
     try {
-      if (!oneSignalReady) {
+      if (!oneSignalReady || !window.OneSignal) {
         toast.error('OneSignal is not initialized yet. Please wait a moment and try again.');
         return;
       }
 
-      const permission = await OneSignal.Notifications.permission;
+      const permission = await window.OneSignal.Notifications.permission;
       if (!permission) {
         toast.error('Please enable notifications first.');
         return;
       }
 
-      // Send a test notification using OneSignal SDK
-      // Note: This requires the REST API to actually send notifications
-      // For now, we'll use browser's Notification API as a test
+      // Send a test notification using browser's Notification API
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('Test Notification - Navrang Jewellers', {
           body: 'Push notifications are working! You will receive alerts even when the app is closed.',

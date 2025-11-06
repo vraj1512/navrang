@@ -16,7 +16,6 @@ import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
-import OneSignal from 'react-onesignal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -27,31 +26,36 @@ const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 function App() {
   const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
 
-  // Initialize OneSignal when app loads
+  // Initialize OneSignal when app loads using native Web SDK
   useEffect(() => {
     console.log('=== OneSignal Initialization Start ===');
     console.log('App ID from env:', ONESIGNAL_APP_ID);
     console.log('App ID valid:', ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here');
 
     if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
-      console.log('Starting OneSignal.init() with App ID:', ONESIGNAL_APP_ID);
+      console.log('Initializing OneSignal with native Web SDK approach');
 
-      OneSignal.init({
-        appId: ONESIGNAL_APP_ID,
-        allowLocalhostAsSecureOrigin: true,
-        // Don't auto-prompt - we'll handle this in the component
-        autoRegister: false,
-        autoResubscribe: true,
-        notifyButton: {
-          enable: false, // We use our own bell icon
-        },
-      }).then(() => {
-        console.log('✅ OneSignal initialized successfully!');
-        console.log('window.OneSignal available:', !!window.OneSignal);
-        setOneSignalInitialized(true);
-      }).catch((error) => {
-        console.error('❌ OneSignal initialization error:', error);
-        console.error('Error details:', JSON.stringify(error, null, 2));
+      // Use OneSignalDeferred pattern (recommended by OneSignal for web)
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          console.log('OneSignal SDK loaded, starting init...');
+
+          await OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            allowLocalhostAsSecureOrigin: true,
+            serviceWorkerParam: { scope: '/' },
+            serviceWorkerPath: 'OneSignalSDKWorker.js',
+          });
+
+          console.log('✅ OneSignal initialized successfully!');
+          console.log('window.OneSignal available:', !!window.OneSignal);
+          setOneSignalInitialized(true);
+
+        } catch (error) {
+          console.error('❌ OneSignal initialization error:', error);
+          console.error('Error details:', error);
+        }
       });
     } else {
       console.warn('⚠️ OneSignal App ID not configured or invalid');
