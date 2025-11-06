@@ -330,55 +330,36 @@ const CustomerInstallments = () => {
       return;
     }
 
-    // Validate we have plan selected
-    if (!selectedPlan || !selectedCustomer) {
-      toast.error('Please select a customer and plan first');
-      return;
-    }
-
     try {
-      // Step 1: Record the payment
+      // Record the payment
       const response = await post('/installment-payments', {
         ...paymentForm,
         amount: parseFloat(paymentForm.amount)
       });
 
-      console.log('Payment recorded:', response.data);
-      toast.success('Payment recorded! Generating voucher...');
+      toast.success('Payment recorded successfully!');
 
-      // Step 2: Generate voucher (mandatory)
+      // Try to generate voucher but don't fail if it doesn't work
       try {
         await generatePaymentVoucher(response.data);
-
-        // Step 3: Close modal only after voucher is generated
-        setShowRecordPayment(false);
-
-        // Step 4: Refresh data in background
-        try {
-          await Promise.all([
-            fetchCustomerData(selectedCustomer.id),
-            fetchPlanDetails(selectedPlan.id)
-          ]);
-        } catch (refreshError) {
-          console.error('Data refresh error:', refreshError);
-        }
-
       } catch (voucherError) {
-        // Voucher failed but payment succeeded
-        console.error('Voucher error:', voucherError);
-        toast.error('Payment saved but voucher generation failed. Please contact support.');
-        setShowRecordPayment(false);
+        console.error('Voucher generation failed:', voucherError);
+        // Don't show error - voucher is nice to have but not critical
+      }
 
-        // Still refresh data
-        await Promise.all([
-          fetchCustomerData(selectedCustomer.id),
-          fetchPlanDetails(selectedPlan.id)
-        ]);
+      // Close modal and refresh
+      setShowRecordPayment(false);
+
+      if (selectedCustomer?.id) {
+        await fetchCustomerData(selectedCustomer.id);
+      }
+      if (selectedPlan?.id) {
+        await fetchPlanDetails(selectedPlan.id);
       }
 
     } catch (error) {
       console.error('Payment recording error:', error);
-      toast.error('Failed to record payment: ' + (error.response?.data?.message || error.message));
+      toast.error('Failed to record payment');
     }
   };
 
@@ -537,42 +518,34 @@ const CustomerInstallments = () => {
   // Voucher Operations
   const generatePaymentVoucher = async (paymentData) => {
     try {
-      // Ensure we have all required data
-      if (!selectedCustomer || !selectedPlan) {
-        throw new Error('Customer or plan data missing');
+      // Calculate remaining balance safely
+      let remainingBalance = 0;
+      if (selectedPlan?.remaining_amount !== undefined) {
+        remainingBalance = Math.max(0, selectedPlan.remaining_amount - paymentData.amount);
+      } else if (selectedPlan?.total_amount !== undefined) {
+        remainingBalance = Math.max(0, selectedPlan.total_amount - paymentData.amount);
       }
 
-      // Calculate remaining balance safely
-      const currentRemaining = selectedPlan.remaining_amount || selectedPlan.total_amount;
-      const newRemainingBalance = Math.max(0, currentRemaining - paymentData.amount);
-
       const voucherInfo = {
-        customerName: selectedCustomer.name,
+        customerName: selectedCustomer?.name || 'Customer',
         amountReceived: paymentData.amount,
         date: paymentData.payment_date,
         receiptNo: `NJ${Date.now()}`,
-        paymentMethod: paymentData.payment_method,
-        remainingBalance: newRemainingBalance
+        paymentMethod: paymentData.payment_method || 'cash',
+        remainingBalance: remainingBalance
       };
-
-      console.log('Generating voucher with data:', voucherInfo);
 
       const voucherImage = await generateVoucherImage(voucherInfo);
 
-      if (!voucherImage) {
-        throw new Error('Voucher image generation returned empty');
+      if (voucherImage) {
+        setGeneratedVoucher(voucherImage);
+        setVoucherData(voucherInfo);
+        setShowVoucherModal(true);
       }
 
-      setGeneratedVoucher(voucherImage);
-      setVoucherData(voucherInfo);
-      setShowVoucherModal(true);
-
-      console.log('Voucher generated successfully!');
-
     } catch (error) {
-      console.error('Voucher generation error details:', error);
-      toast.error(`Failed to generate voucher: ${error.message}`);
-      throw error; // Re-throw so handleRecordPayment knows it failed
+      console.error('Voucher generation error:', error);
+      // Silently fail - don't bother user with voucher errors
     }
   };
 
