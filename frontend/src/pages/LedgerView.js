@@ -26,8 +26,14 @@ const LedgerView = () => {
 
   const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API}/suppliers`);
-      setSuppliers(response.data);
+      const response = await axios.get(`${API}/suppliers?page=1&page_size=100`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setSuppliers(response.data.items);
+      } else {
+        setSuppliers(response.data);
+      }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
       toast.error("Failed to load suppliers");
@@ -45,14 +51,18 @@ const LedgerView = () => {
     try {
       const [ledgerRes, entriesRes] = await Promise.all([
         axios.get(`${API}/ledger/supplier/${supplierId}`),
-        axios.get(`${API}/jewellery-entries`)
+        // Fetch entries for specific supplier with pagination (large page size)
+        axios.get(`${API}/jewellery-entries?supplier_id=${supplierId}&page=1&page_size=100`)
       ]);
-      
+
       setSupplierDetails(ledgerRes.data);
-      
-      // Filter entries for this supplier
-      const supplierEntries = entriesRes.data.filter(entry =>
-        entry.items.some(item => item.supplier_id === supplierId)
+
+      // Handle paginated response for entries
+      const entries = entriesRes.data.items || entriesRes.data;
+
+      // Filter entries for this supplier (if not already filtered by API)
+      const supplierEntries = entries.filter(entry =>
+        entry.items && entry.items.some(item => item.supplier_id === supplierId)
       );
       setFullEntries(supplierEntries);
     } catch (error) {
