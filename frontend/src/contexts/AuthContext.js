@@ -1,7 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import axios from 'axios';
 import { setAuthToken } from '../utils/api';
-import { cleanupNotifications, notificationManager } from '../utils/notifications';
 
 const AuthContext = createContext();
 
@@ -84,12 +83,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('nj_user');
     sessionStorage.removeItem('nj_token');
     sessionStorage.removeItem('nj_user');
-    
+
     // Remove authorization header
     setAuthToken(null);
-    
-    // Cleanup notifications
-    cleanupNotifications();
   };
 
   const hasRole = (requiredRoles) => {
