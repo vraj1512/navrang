@@ -36,12 +36,6 @@ html, body {
   position: relative;
 }
 
-/* 🔧 Fix for iOS Keyboard pushing content */
-body.keyboard-open {
-  height: 100vh;
-  overflow: hidden;
-}
-
 /* Prevent text resize on orientation change in iOS */
 html {
   -webkit-text-size-adjust: 100%;
@@ -282,11 +276,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-.App {
-  min-height: 100vh;
-  background: #FFF8F0;
-}
-
 /* Normal Typography */
 h1, h2, h3, h4, h5, h6 {
   line-height: 1.2;
@@ -329,16 +318,4 @@ p, span, div {
 img {
   max-width: 100%;
   height: auto;
-}
-
-/* 📱 CRITICAL: Add padding for bottom navigation */
-/* This ensures content isn't hidden by the bottom nav bar */
-.container, main, .page-content {
-  padding-bottom: calc(80px + env(safe-area-inset-bottom));
-}
-
-@media (max-width: 768px) {
-  .container, main, .page-content {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
-  }
 }
