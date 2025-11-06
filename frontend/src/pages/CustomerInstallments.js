@@ -337,31 +337,15 @@ const CustomerInstallments = () => {
         amount: parseFloat(paymentForm.amount)
       });
 
+      console.log('💰 Payment response:', response.data);
+
       toast.success('Payment recorded successfully!');
 
       // Close modal
       setShowRecordPayment(false);
 
-      // CRITICAL FIX: Use plan_id from paymentForm (not selectedPlan which might be null)
-      let freshPlan = null;
-      const planId = paymentForm.plan_id;
-
-      if (planId) {
-        try {
-          console.log('🔄 Fetching fresh plan data for plan_id:', planId);
-          const freshPlanResponse = await get(`/installment-plans/${planId}`);
-          freshPlan = freshPlanResponse.data;
-          console.log('✅ Fresh plan data fetched:', freshPlan);
-          console.log('✅ Fresh remaining_amount:', freshPlan.remaining_amount);
-        } catch (error) {
-          console.error('❌ Could not fetch fresh plan data:', error);
-        }
-      } else {
-        console.error('❌ No plan_id available in paymentForm');
-      }
-
-      // Generate voucher with FRESH data
-      await generatePaymentVoucher(response.data, freshPlan);
+      // Generate voucher using payment response data (has updated plan info)
+      await generatePaymentVoucher(response.data);
 
       // Refresh data
       if (selectedCustomer?.id) {
@@ -530,28 +514,32 @@ const CustomerInstallments = () => {
   };
 
   // Voucher Operations
-  const generatePaymentVoucher = async (paymentData, freshPlan = null) => {
+  const generatePaymentVoucher = async (paymentData) => {
     try {
-      // Use FRESH plan data if provided, otherwise use selectedPlan (old stale data)
-      const planToUse = freshPlan || selectedPlan;
-
       console.log('=== VOUCHER GENERATION ===');
-      console.log('Using fresh plan data:', freshPlan ? 'YES ✅' : 'NO (using stale selectedPlan)');
-      console.log('Plan data:', planToUse);
+      console.log('Payment data received:', paymentData);
 
-      // Get remaining balance from FRESH plan data (AFTER payment was recorded)
+      // Try to get remaining balance from payment response (backend returns this)
       let remainingBalance = 0;
 
-      if (planToUse?.remaining_amount !== undefined && planToUse?.remaining_amount !== null) {
-        remainingBalance = planToUse.remaining_amount;
-      } else if (planToUse?.total_amount !== undefined) {
-        remainingBalance = planToUse.total_amount;
+      // Check different possible locations for remaining balance in payment response
+      if (paymentData.remaining_balance !== undefined && paymentData.remaining_balance !== null) {
+        remainingBalance = paymentData.remaining_balance;
+        console.log('✅ Found remaining_balance in payment response:', remainingBalance);
+      } else if (paymentData.plan?.remaining_amount !== undefined) {
+        remainingBalance = paymentData.plan.remaining_amount;
+        console.log('✅ Found plan.remaining_amount in payment response:', remainingBalance);
+      } else if (selectedPlan?.remaining_amount !== undefined) {
+        // Calculate manually as fallback
+        const currentRemaining = selectedPlan.remaining_amount || selectedPlan.total_amount || 0;
+        remainingBalance = Math.max(0, currentRemaining - (paymentData.amount || 0));
+        console.log('⚠️ Calculating manually from selectedPlan:', remainingBalance);
       }
 
       const paidAmount = paymentData.amount || 0;
 
       console.log('Voucher Balance:');
-      console.log('- Remaining balance (AFTER payment recorded):', remainingBalance);
+      console.log('- Remaining balance (AFTER payment):', remainingBalance);
       console.log('- Amount received in this payment:', paidAmount);
 
       const voucherInfo = {
