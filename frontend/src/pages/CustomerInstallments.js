@@ -570,60 +570,28 @@ const CustomerInstallments = () => {
     }
 
     try {
-      console.log('📱 Opening WhatsApp (OKCredit style)...');
+      console.log('📱 Sharing to WhatsApp (OKCredit style)...');
 
-      // Create message text
-      const message = `*Payment Received - Navrang Jewellers*\n\nDear ${voucherData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${voucherData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${voucherData.date}\n\n${voucherData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${voucherData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!`;
+      // Use the proper share function from voucherGenerator
+      const result = await shareToWhatsAppWithImage(
+        selectedCustomer.contact,
+        generatedVoucher,
+        voucherData
+      );
 
-      // Clean phone number
-      let phoneNumber = selectedCustomer.contact.replace(/\D/g, '');
-      if (!phoneNumber.startsWith('91') && phoneNumber.length === 10) {
-        phoneNumber = '91' + phoneNumber;
-      }
+      console.log('Share result:', result);
 
-      // Step 1: Copy image to clipboard (so user can paste in WhatsApp)
-      try {
-        const response = await fetch(generatedVoucher);
-        const blob = await response.blob();
-
-        // Try to copy image to clipboard
-        if (navigator.clipboard && navigator.clipboard.write) {
-          const item = new ClipboardItem({ 'image/png': blob });
-          await navigator.clipboard.write([item]);
-          console.log('✅ Image copied to clipboard');
-          toast.success('📋 Voucher image copied! Opening WhatsApp...', { duration: 2000 });
+      if (result.success) {
+        if (result.method === 'native_share') {
+          toast.success('✅ Shared to WhatsApp successfully!');
+        } else if (result.method === 'mobile_app') {
+          toast.success('✅ Opening WhatsApp...', { duration: 3000 });
+        } else {
+          toast.success('✅ WhatsApp opened with message!', { duration: 3000 });
         }
-      } catch (clipboardError) {
-        console.log('⚠️ Clipboard copy failed:', clipboardError);
-        // Continue anyway - user can download manually
-      }
-
-      // Step 2: Open WhatsApp IMMEDIATELY with message (no dialogs!)
-      const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-
-      // Check if mobile
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-
-      if (isMobile) {
-        // Mobile: Try app scheme first, then web
-        const appUrl = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent(message)}`;
-
-        // Open WhatsApp app directly
-        window.location.href = appUrl;
-
-        // Fallback to web version after 1 second
-        setTimeout(() => {
-          window.open(whatsappUrl, '_blank');
-        }, 1000);
-
-        toast.info('💡 Paste the voucher image in WhatsApp chat (already copied!)', { duration: 5000 });
       } else {
-        // Desktop: Open WhatsApp Web
-        window.open(whatsappUrl, '_blank');
-        toast.info('💡 Right-click in WhatsApp and paste the voucher image!', { duration: 5000 });
+        toast.error('Failed to open WhatsApp. Please try downloading the voucher instead.');
       }
-
-      console.log('✅ WhatsApp opened with message');
 
     } catch (error) {
       console.error('❌ WhatsApp share error:', error);
@@ -1585,14 +1553,17 @@ const CustomerInstallments = () => {
                       <span className="text-2xl">📱</span>
                       Share to WhatsApp
                       <span className="text-sm bg-green-800 px-3 py-1 rounded-full ml-2">
-                        SMART SHARE
+                        ONE CLICK
                       </span>
                     </span>
                   </Button>
-                  
+
                   <div className="mt-2 text-center">
                     <p className="text-sm text-green-700 font-medium">
-                      🚀 Opens WhatsApp app directly with message + image (like OKCredit)
+                      ✅ Select WhatsApp → Image + text ready → Send!
+                    </p>
+                    <p className="text-xs text-green-600 mt-1">
+                      Works like OKCredit - Native share API
                     </p>
                   </div>
                 </div>

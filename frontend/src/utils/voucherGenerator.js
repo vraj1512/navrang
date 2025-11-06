@@ -141,6 +141,8 @@ export const generateWhatsAppLink = (phoneNumber, voucherImage, paymentData) => 
 // Enhanced WhatsApp sharing with image and text (OKCredit style)
 export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl, paymentData) => {
   try {
+    console.log('🚀 Starting WhatsApp share process...');
+
     // Create the message text
     const message = `*Payment Received - Navrang Jewellers*\n\nDear ${paymentData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${paymentData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${paymentData.date}\n\n${paymentData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${paymentData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!\n\n_This is an automated receipt._`;
 
@@ -152,13 +154,28 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
       cleanNumber = '91' + cleanNumber;
     }
 
-    // Method 1: Try Web Share API (works on mobile devices)
-    if (navigator.share && navigator.canShare) {
+    console.log('📞 Clean number:', cleanNumber);
+
+    // Check if it's a mobile device
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    console.log('📱 Is mobile:', isMobile);
+    console.log('🔍 Share API available:', !!navigator.share);
+    console.log('🔍 Can share check available:', !!navigator.canShare);
+
+    // Try Web Share API (this is how OKCredit does it on mobile)
+    if (navigator.share) {
       try {
+        console.log('📤 Converting image to file...');
+
         // Convert base64 to blob
         const response = await fetch(voucherImageDataUrl);
         const blob = await response.blob();
-        const file = new File([blob], 'payment-voucher.png', { type: 'image/png' });
+        const file = new File([blob], `Navrang_Receipt_${paymentData.receiptNo}.png`, {
+          type: 'image/png',
+          lastModified: Date.now()
+        });
+
+        console.log('📦 File created:', file.name, file.size, 'bytes');
 
         const shareData = {
           title: 'Payment Receipt - Navrang Jewellers',
@@ -166,48 +183,92 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
           files: [file]
         };
 
-        if (navigator.canShare(shareData)) {
+        // Check if this device can share files
+        if (navigator.canShare && navigator.canShare(shareData)) {
+          console.log('✅ Device supports file sharing via Web Share API');
+          console.log('📤 Opening share sheet...');
+
+          await navigator.share(shareData);
+
+          console.log('✅ Share completed successfully');
+          return { success: true, method: 'native_share' };
+        } else if (navigator.canShare && !navigator.canShare(shareData)) {
+          console.log('⚠️ Device does not support file sharing, trying text + URL fallback...');
+
+          // Some devices don't support file sharing, try text only
+          const textOnlyShareData = {
+            title: 'Payment Receipt - Navrang Jewellers',
+            text: message
+          };
+
+          await navigator.share(textOnlyShareData);
+          console.log('✅ Text-only share completed');
+
+          // Also download the image
+          const link = document.createElement('a');
+          link.download = `Navrang_Receipt_${paymentData.receiptNo}.png`;
+          link.href = voucherImageDataUrl;
+          link.click();
+
+          return { success: true, method: 'text_share_with_download' };
+        } else {
+          console.log('⚠️ canShare not available, attempting share anyway...');
           await navigator.share(shareData);
           return { success: true, method: 'native_share' };
         }
       } catch (shareError) {
-        console.log('Native share failed, trying alternative methods:', shareError);
+        console.error('❌ Share API error:', shareError);
+
+        // If user cancelled, that's okay
+        if (shareError.name === 'AbortError') {
+          console.log('ℹ️ User cancelled share');
+          return { success: false, error: 'User cancelled', cancelled: true };
+        }
+
+        console.log('⚠️ Share API failed, trying fallback method...');
       }
     }
 
-    // Method 2: WhatsApp Web/Mobile Deep Link (fallback)
-    // For mobile devices, this will open WhatsApp app directly
+    // Fallback: Download image + open WhatsApp with text
+    console.log('📥 Fallback: Downloading image and opening WhatsApp...');
+
+    // Download the image
+    const link = document.createElement('a');
+    link.download = `Navrang_Receipt_${paymentData.receiptNo}.png`;
+    link.href = voucherImageDataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    console.log('✅ Image downloaded');
+
+    // Open WhatsApp
     const whatsappUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
-    
-    // Check if it's a mobile device
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
+
     if (isMobile) {
-      // Try WhatsApp app first, fallback to web
+      // Try app URL first
       const whatsappAppUrl = `whatsapp://send?phone=${cleanNumber}&text=${encodeURIComponent(message)}`;
-      
-      // Create a temporary link to trigger app opening
-      const link = document.createElement('a');
-      link.href = whatsappAppUrl;
-      link.target = '_blank';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      
-      // Fallback to web version after a short delay
+      window.location.href = whatsappAppUrl;
+
+      // Fallback to web version
       setTimeout(() => {
         window.open(whatsappUrl, '_blank');
-      }, 2000);
-      
-      return { success: true, method: 'mobile_app', note: 'Image needs to be shared manually' };
+      }, 1500);
+
+      console.log('✅ WhatsApp opened (mobile)');
     } else {
-      // Desktop - open WhatsApp Web
       window.open(whatsappUrl, '_blank');
-      return { success: true, method: 'web_fallback', note: 'Image needs to be shared manually' };
+      console.log('✅ WhatsApp Web opened');
     }
 
+    return {
+      success: true,
+      method: 'download_and_open',
+      note: 'Image downloaded, please attach it manually in WhatsApp'
+    };
+
   } catch (error) {
-    console.error('WhatsApp sharing failed:', error);
+    console.error('❌ Complete failure in WhatsApp sharing:', error);
     return { success: false, error: error.message };
   }
 };
