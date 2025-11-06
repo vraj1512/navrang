@@ -16,10 +16,14 @@ class NotificationManager {
         this.registration = await navigator.serviceWorker.register('/service-worker.js');
         console.log('Service worker registered successfully');
       }
-      
-      this.permission = Notification.permission;
+
+      // Sync permission from browser
+      if ('Notification' in window) {
+        this.permission = Notification.permission;
+      }
+
       this.isInitialized = true;
-      
+
       // Start background sync if permission granted
       if (this.permission === 'granted') {
         this.startBackgroundSync();
@@ -182,62 +186,71 @@ class NotificationManager {
     return (
       'Notification' in window &&
       'serviceWorker' in navigator &&
-      this.permission === 'granted'
+      Notification.permission === 'granted'
     );
   }
 
   // Show local notification
   async showNotification(title, options = {}) {
-    if (!this.isSupported()) {
-      console.warn('Notifications not supported or not permitted');
-      return;
+    // Check browser support
+    if (!('Notification' in window)) {
+      throw new Error('This browser does not support notifications');
+    }
+
+    // Check permission
+    if (Notification.permission !== 'granted') {
+      console.warn('Notification permission not granted. Current permission:', Notification.permission);
+      throw new Error('Notification permission not granted. Please enable notifications in your browser settings.');
     }
 
     const defaultOptions = {
       icon: '/logo192.png',
       badge: '/logo192.png',
       vibrate: [200, 100, 200],
-      requireInteraction: true,
-      actions: [
-        {
-          action: 'view',
-          title: 'View Details',
-          icon: '/logo192.png'
-        },
-        {
-          action: 'dismiss',
-          title: 'Dismiss',
-          icon: '/logo192.png'
-        }
-      ],
+      requireInteraction: false,
       data: {
         url: options.url || '/',
         timestamp: Date.now(),
         ...options.data
-      },
-      // Auto close after 8 seconds if not requireInteraction
-      ...(!options.requireInteraction && { silent: false })
+      }
     };
 
     const notificationOptions = { ...defaultOptions, ...options };
 
-    // Always use service worker for better background support
-    if (this.registration && this.registration.showNotification) {
-      await this.registration.showNotification(title, notificationOptions);
-    } else if ('Notification' in window) {
-      // Fallback to browser notification
-      const notification = new Notification(title, notificationOptions);
-      
-      // Auto close after 8 seconds for browser notifications
-      if (!notificationOptions.requireInteraction) {
-        setTimeout(() => {
-          notification.close();
-        }, 8000);
-      }
-    }
+    try {
+      // Try service worker first for better background support
+      if (this.registration && this.registration.showNotification) {
+        // Wait a bit to ensure service worker is fully ready
+        await this.registration.showNotification(title, notificationOptions);
+        console.log('Notification shown via service worker');
+      } else {
+        // Fallback to browser notification API
+        console.log('Service worker not available, using browser Notification API');
+        const notification = new Notification(title, notificationOptions);
 
-    // Play notification sound
-    this.playNotificationSound();
+        // Handle notification click
+        notification.onclick = (event) => {
+          event.preventDefault();
+          if (notificationOptions.data?.url) {
+            window.open(notificationOptions.data.url, '_blank');
+          }
+          notification.close();
+        };
+
+        // Auto close after 8 seconds for browser notifications
+        if (!notificationOptions.requireInteraction) {
+          setTimeout(() => {
+            notification.close();
+          }, 8000);
+        }
+      }
+
+      // Play notification sound
+      this.playNotificationSound();
+    } catch (error) {
+      console.error('Failed to show notification:', error);
+      throw error;
+    }
   }
 
   // Clean up resources
