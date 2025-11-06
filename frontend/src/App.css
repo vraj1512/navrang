@@ -6,15 +6,45 @@
   box-sizing: border-box;
 }
 
-body {
+/* 🚀 MOBILE-FIRST: iPhone & Android Optimization */
+html, body {
   font-family: 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Prevent bounce/overscroll on iOS */
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+
+  /* Fix for iOS Safari bottom bar */
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
 }
 
 .App {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   background: #FFF8F0;
+
+  /* 📱 CRITICAL: Safe Area for iPhone Notch & Home Bar */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+
+  /* Ensure content doesn't get hidden */
+  position: relative;
+}
+
+/* 🔧 Fix for iOS Keyboard pushing content */
+body.keyboard-open {
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Prevent text resize on orientation change in iOS */
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 /* Custom Scrollbar */
@@ -101,11 +131,13 @@ body {
   border-color: #D4AF37;
 }
 
-/* Button Styles */
+/* Button Styles - Mobile Optimized (44x44px minimum for iPhone) */
 .btn-primary {
   background: linear-gradient(135deg, #D4AF37 0%, #C9A961 100%);
   color: white;
   padding: 0.75rem 2rem;
+  min-height: 44px; /* Apple's minimum touch target */
+  min-width: 44px;
   border-radius: 0.75rem;
   font-weight: 600;
   font-size: 1.125rem;
@@ -113,12 +145,22 @@ body {
   cursor: pointer;
   transition: all 0.3s ease;
   box-shadow: 0 4px 6px -1px rgba(212, 175, 55, 0.3);
+
+  /* Better tap on mobile */
+  -webkit-tap-highlight-color: rgba(212, 175, 55, 0.3);
+  touch-action: manipulation;
+  user-select: none;
 }
 
 .btn-primary:hover {
   background: linear-gradient(135deg, #C9A961 0%, #B8964E 100%);
   transform: translateY(-2px);
   box-shadow: 0 10px 15px -3px rgba(212, 175, 55, 0.4);
+}
+
+.btn-primary:active {
+  transform: scale(0.95);
+  box-shadow: 0 2px 4px -1px rgba(212, 175, 55, 0.3);
 }
 
 .btn-secondary {
@@ -287,4 +329,16 @@ p, span, div {
 img {
   max-width: 100%;
   height: auto;
+}
+
+/* 📱 CRITICAL: Add padding for bottom navigation */
+/* This ensures content isn't hidden by the bottom nav bar */
+.container, main, .page-content {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 768px) {
+  .container, main, .page-content {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
 }
