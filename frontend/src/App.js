@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Toaster } from "sonner";
@@ -16,7 +16,7 @@ import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
-import { initializeOneSignal } from "./utils/oneSignalConfig";
+import OneSignal from 'react-onesignal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -25,11 +25,28 @@ export const API = `${BACKEND_URL}/api`;
 const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 
 function App() {
+  const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
+
   // Initialize OneSignal when app loads
   useEffect(() => {
     if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
-      console.log('Initializing OneSignal...');
-      initializeOneSignal(ONESIGNAL_APP_ID);
+      console.log('Initializing OneSignal with App ID:', ONESIGNAL_APP_ID);
+
+      OneSignal.init({
+        appId: ONESIGNAL_APP_ID,
+        allowLocalhostAsSecureOrigin: true,
+        // Don't auto-prompt - we'll handle this in the component
+        autoRegister: false,
+        autoResubscribe: true,
+        notifyButton: {
+          enable: false, // We use our own bell icon
+        },
+      }).then(() => {
+        console.log('OneSignal initialized successfully!');
+        setOneSignalInitialized(true);
+      }).catch((error) => {
+        console.error('OneSignal initialization error:', error);
+      });
     } else {
       console.warn('OneSignal App ID not configured. Add REACT_APP_ONESIGNAL_APP_ID to your .env file');
     }
