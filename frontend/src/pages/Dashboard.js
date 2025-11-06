@@ -1,18 +1,70 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import DashboardNotifications from '../components/DashboardNotifications';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Card } from '../components/ui/card';
+import { post } from '../utils/api';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, hasRole } = useAuth();
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [passwordData, setPasswordData] = useState({
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+  });
 
   const handleLogout = () => {
     logout();
     toast.success('Logged out successfully');
     navigate('/login');
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+
+    if (!passwordData.current_password || !passwordData.new_password) {
+      toast.error('Please fill in all fields');
+      return;
+    }
+
+    if (passwordData.new_password.length < 8) {
+      toast.error('New password must be at least 8 characters long');
+      return;
+    }
+
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      toast.error('New passwords do not match');
+      return;
+    }
+
+    try {
+      await post('/users/change-password', {
+        current_password: passwordData.current_password,
+        new_password: passwordData.new_password
+      });
+      toast.success('Password changed successfully!');
+      setShowChangePassword(false);
+      setPasswordData({
+        current_password: '',
+        new_password: '',
+        confirm_password: ''
+      });
+    } catch (error) {
+      console.error('Error changing password:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/login');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to change password');
+      }
+    }
   };
 
   // Define all modules with their access requirements
@@ -150,6 +202,13 @@ const Dashboard = () => {
                 </div>
               </div>
               <button
+                onClick={() => setShowChangePassword(true)}
+                className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-2 rounded-lg transition-colors text-sm font-medium"
+                title="Change Password"
+              >
+                🔑 Change Password
+              </button>
+              <button
                 onClick={handleLogout}
                 className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg transition-colors text-sm font-medium"
               >
@@ -250,6 +309,103 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* Change Password Modal */}
+        {showChangePassword && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="max-w-md w-full p-6 border border-blue-200 shadow-xl bg-blue-50">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
+                <Button
+                  onClick={() => {
+                    setShowChangePassword(false);
+                    setPasswordData({ current_password: '', new_password: '', confirm_password: '' });
+                  }}
+                  className="bg-gray-500 hover:bg-gray-600 text-white text-sm px-4 py-2"
+                >
+                  Cancel
+                </Button>
+              </div>
+
+              <form onSubmit={handleChangePassword} className="space-y-4">
+                <div className="bg-white p-4 rounded-lg border">
+                  <Label htmlFor="currentPassword" className="text-gray-900 font-medium mb-2 block">
+                    Current Password
+                  </Label>
+                  <Input
+                    id="currentPassword"
+                    type="password"
+                    value={passwordData.current_password}
+                    onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})}
+                    placeholder="Enter current password"
+                    className="w-full"
+                    autoComplete="current-password"
+                  />
+                </div>
+
+                <div className="bg-white p-4 rounded-lg border">
+                  <Label htmlFor="newPassword" className="text-gray-900 font-medium mb-2 block">
+                    New Password
+                  </Label>
+                  <Input
+                    id="newPassword"
+                    type="password"
+                    value={passwordData.new_password}
+                    onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})}
+                    placeholder="Enter new password (min 8 characters)"
+                    className="w-full"
+                    autoComplete="new-password"
+                  />
+                </div>
+
+                <div className="bg-white p-4 rounded-lg border">
+                  <Label htmlFor="confirmPassword" className="text-gray-900 font-medium mb-2 block">
+                    Confirm New Password
+                  </Label>
+                  <Input
+                    id="confirmPassword"
+                    type="password"
+                    value={passwordData.confirm_password}
+                    onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})}
+                    placeholder="Confirm new password"
+                    className="w-full"
+                    autoComplete="new-password"
+                  />
+                </div>
+
+                <p className="text-sm text-gray-600">
+                  Password must be at least 8 characters long.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <Button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2"
+                    disabled={
+                      !passwordData.current_password ||
+                      !passwordData.new_password ||
+                      !passwordData.confirm_password ||
+                      passwordData.new_password.length < 8 ||
+                      passwordData.new_password !== passwordData.confirm_password
+                    }
+                  >
+                    Change Password
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePassword(false);
+                      setPasswordData({ current_password: '', new_password: '', confirm_password: '' });
+                    }}
+                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-6 py-2"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );
