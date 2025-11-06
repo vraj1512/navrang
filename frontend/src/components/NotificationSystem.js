@@ -31,62 +31,68 @@ const NotificationSystem = () => {
   // Fetch notification count
   const fetchNotificationCount = async () => {
     if (!isAdmin() || !token) return;
-    
+
     try {
       const response = await axios.get(`${API}/approvals/count`, getAxiosConfig());
       const newCount = response.data.count;
-      
+
       // Play sound if count increased
       if (newCount > notificationCount && notificationCount !== 0) {
         playNotificationSound();
       }
-      
+
       setNotificationCount(newCount);
     } catch (error) {
       console.error('Error fetching notification count:', error);
-      if (error.response?.status === 401) {
-        toast.error('Authentication failed. Please login again.');
-      }
+      // Don't show error toast - just silently fail
     }
   };
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
     if (!isAdmin() || !token) return;
-    
+
     try {
-      const response = await axios.get(`${API}/approvals`, getAxiosConfig());
-      setPendingApprovals(response.data);
+      // Add pagination parameters to avoid errors
+      const response = await axios.get(`${API}/approvals?page=1&page_size=50&status=pending`, getAxiosConfig());
+
+      // Handle paginated response
+      if (response.data && response.data.items) {
+        setPendingApprovals(response.data.items);
+      } else if (Array.isArray(response.data)) {
+        setPendingApprovals(response.data);
+      } else {
+        setPendingApprovals([]);
+      }
     } catch (error) {
       console.error('Error fetching pending approvals:', error);
-      if (error.response?.status === 401) {
-        toast.error('Authentication failed. Please login again.');
-      }
+      // Don't show error toast for bell icon - just log it
+      setPendingApprovals([]);
     }
   };
 
   // Real-time polling for notifications
   useEffect(() => {
-    if (isAdmin()) {
+    if (isAdmin() && token) {
       fetchNotificationCount();
-      
+
       // Poll every 10 seconds for real-time updates
       intervalRef.current = setInterval(fetchNotificationCount, 10000);
-      
+
       return () => {
         if (intervalRef.current) {
           clearInterval(intervalRef.current);
         }
       };
     }
-  }, [user, isAdmin, notificationCount]);
+  }, [user, isAdmin, token]); // Added token to dependencies
 
   // Fetch details when dropdown opens
   useEffect(() => {
-    if (showDropdown && isAdmin()) {
+    if (showDropdown && isAdmin() && token) {
       fetchPendingApprovals();
     }
-  }, [showDropdown, isAdmin]);
+  }, [showDropdown, isAdmin, token]); // Added token to dependencies
 
   // Approve/Reject functions
   const handleApprove = async (approvalId) => {
@@ -99,13 +105,14 @@ const NotificationSystem = () => {
       fetchNotificationCount();
     } catch (error) {
       console.error('Error approving entry:', error);
-      console.error('Error details:', error.response?.data);
-      if (error.response?.status === 401) {
+      console.error('Error details:', error.response);
+      if (error.response && error.response.status === 401) {
         toast.error('Authentication failed. Please login again.');
-      } else if (error.response?.status === 404) {
+      } else if (error.response && error.response.status === 404) {
         toast.error('Approval entry not found. It may have been processed already.');
       } else {
-        toast.error(`Failed to approve entry: ${error.response?.data?.detail || error.message}`);
+        const detail = error.response && error.response.data && error.response.data.detail;
+        toast.error(`Failed to approve entry: ${detail || error.message}`);
       }
     }
   };
@@ -120,13 +127,14 @@ const NotificationSystem = () => {
       fetchNotificationCount();
     } catch (error) {
       console.error('Error rejecting entry:', error);
-      console.error('Error details:', error.response?.data);
-      if (error.response?.status === 401) {
+      console.error('Error details:', error.response);
+      if (error.response && error.response.status === 401) {
         toast.error('Authentication failed. Please login again.');
-      } else if (error.response?.status === 404) {
+      } else if (error.response && error.response.status === 404) {
         toast.error('Approval entry not found. It may have been processed already.');
       } else {
-        toast.error(`Failed to reject entry: ${error.response?.data?.detail || error.message}`);
+        const detail = error.response && error.response.data && error.response.data.detail;
+        toast.error(`Failed to reject entry: ${detail || error.message}`);
       }
     }
   };
@@ -139,13 +147,13 @@ const NotificationSystem = () => {
     if (type === 'settlement') {
       return `₹${data.amount || 0}`;
     }
-    
+
     // For jewellery entries, calculate total fine payable from all items
     if (type === 'jewellery_entry' && data.items && Array.isArray(data.items)) {
       const totalFine = data.items.reduce((total, item) => total + (item.fine_payable || 0), 0);
       return `${totalFine.toFixed(2)}g fine`;
     }
-    
+
     return `${data.fine_payable || 0}g fine`;
   };
 
@@ -166,11 +174,12 @@ const NotificationSystem = () => {
         <button
           onClick={() => setShowDropdown(!showDropdown)}
           className="relative p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
+          aria-label="Notifications"
         >
           <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
-          
+
           {/* Notification Badge */}
           {notificationCount > 0 && (
             <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold animate-pulse">
@@ -185,7 +194,7 @@ const NotificationSystem = () => {
             <div className="p-4 border-b border-gray-200">
               <h3 className="font-semibold text-gray-900">Pending Approvals ({notificationCount})</h3>
             </div>
-            
+
             {pendingApprovals.length === 0 ? (
               <div className="p-4 text-center text-gray-500">
                 No pending approvals
@@ -208,7 +217,7 @@ const NotificationSystem = () => {
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleApprove(approval.id)}
@@ -236,8 +245,8 @@ const NotificationSystem = () => {
 
       {/* Close dropdown when clicking outside */}
       {showDropdown && (
-        <div 
-          className="fixed inset-0 z-40" 
+        <div
+          className="fixed inset-0 z-40"
           onClick={() => setShowDropdown(false)}
         />
       )}
