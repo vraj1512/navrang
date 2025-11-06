@@ -141,7 +141,7 @@ export const generateWhatsAppLink = (phoneNumber, voucherImage, paymentData) => 
 // Enhanced WhatsApp sharing with image and text (OKCredit style)
 export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl, paymentData) => {
   try {
-    console.log('🚀 Starting WhatsApp share process...');
+    console.log('🚀 Starting WhatsApp direct share (no dialogs)...');
 
     // Create the message text
     const message = `*Payment Received - Navrang Jewellers*\n\nDear ${paymentData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${paymentData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${paymentData.date}\n\n${paymentData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${paymentData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!\n\n_This is an automated receipt._`;
@@ -159,116 +159,48 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
     // Check if it's a mobile device
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     console.log('📱 Is mobile:', isMobile);
-    console.log('🔍 Share API available:', !!navigator.share);
-    console.log('🔍 Can share check available:', !!navigator.canShare);
 
-    // Try Web Share API (this is how OKCredit does it on mobile)
-    if (navigator.share) {
-      try {
-        console.log('📤 Converting image to file...');
-
-        // Convert base64 to blob
-        const response = await fetch(voucherImageDataUrl);
-        const blob = await response.blob();
-        const file = new File([blob], `Navrang_Receipt_${paymentData.receiptNo}.png`, {
-          type: 'image/png',
-          lastModified: Date.now()
-        });
-
-        console.log('📦 File created:', file.name, file.size, 'bytes');
-
-        const shareData = {
-          title: 'Payment Receipt - Navrang Jewellers',
-          text: message,
-          files: [file]
-        };
-
-        // Check if this device can share files
-        if (navigator.canShare && navigator.canShare(shareData)) {
-          console.log('✅ Device supports file sharing via Web Share API');
-          console.log('📤 Opening share sheet...');
-
-          await navigator.share(shareData);
-
-          console.log('✅ Share completed successfully');
-          return { success: true, method: 'native_share' };
-        } else if (navigator.canShare && !navigator.canShare(shareData)) {
-          console.log('⚠️ Device does not support file sharing, trying text + URL fallback...');
-
-          // Some devices don't support file sharing, try text only
-          const textOnlyShareData = {
-            title: 'Payment Receipt - Navrang Jewellers',
-            text: message
-          };
-
-          await navigator.share(textOnlyShareData);
-          console.log('✅ Text-only share completed');
-
-          // Also download the image
-          const link = document.createElement('a');
-          link.download = `Navrang_Receipt_${paymentData.receiptNo}.png`;
-          link.href = voucherImageDataUrl;
-          link.click();
-
-          return { success: true, method: 'text_share_with_download' };
-        } else {
-          console.log('⚠️ canShare not available, attempting share anyway...');
-          await navigator.share(shareData);
-          return { success: true, method: 'native_share' };
-        }
-      } catch (shareError) {
-        console.error('❌ Share API error:', shareError);
-
-        // If user cancelled, that's okay
-        if (shareError.name === 'AbortError') {
-          console.log('ℹ️ User cancelled share');
-          return { success: false, error: 'User cancelled', cancelled: true };
-        }
-
-        console.log('⚠️ Share API failed, trying fallback method...');
-      }
-    }
-
-    // Fallback: Download image + open WhatsApp with text
-    console.log('📥 Fallback: Downloading image and opening WhatsApp...');
-
-    // Download the image
+    // STEP 1: Download the image in background (silent download)
+    console.log('📥 Downloading voucher image in background...');
     const link = document.createElement('a');
-    link.download = `Navrang_Receipt_${paymentData.receiptNo}.png`;
+    link.download = `Receipt_${paymentData.receiptNo}.png`;
     link.href = voucherImageDataUrl;
+    link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    console.log('✅ Image downloaded to device');
 
-    console.log('✅ Image downloaded');
+    // STEP 2: Small delay to ensure download starts
+    await new Promise(resolve => setTimeout(resolve, 300));
 
-    // Open WhatsApp
+    // STEP 3: Open WhatsApp immediately with text message (NO DIALOGS!)
     const whatsappUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
 
     if (isMobile) {
-      // Try app URL first
+      console.log('📱 Opening WhatsApp app directly...');
+      // Use whatsapp:// URL scheme to open app directly
       const whatsappAppUrl = `whatsapp://send?phone=${cleanNumber}&text=${encodeURIComponent(message)}`;
+
+      // Open WhatsApp app immediately
       window.location.href = whatsappAppUrl;
 
-      // Fallback to web version
-      setTimeout(() => {
-        window.open(whatsappUrl, '_blank');
-      }, 1500);
-
-      console.log('✅ WhatsApp opened (mobile)');
+      console.log('✅ WhatsApp app opened with message');
     } else {
+      console.log('💻 Opening WhatsApp Web...');
       window.open(whatsappUrl, '_blank');
       console.log('✅ WhatsApp Web opened');
     }
 
     return {
       success: true,
-      method: 'download_and_open',
-      note: 'Image downloaded, please attach it manually in WhatsApp'
+      method: 'direct_open',
+      downloaded: true,
+      note: 'Image downloaded, attach it in WhatsApp chat'
     };
 
   } catch (error) {
-    console.error('❌ Complete failure in WhatsApp sharing:', error);
+    console.error('❌ WhatsApp sharing error:', error);
     return { success: false, error: error.message };
   }
 };
