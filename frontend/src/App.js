@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Toaster } from "sonner";
@@ -16,11 +16,24 @@ import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
+import { initializeOneSignal } from "./utils/oneSignalConfig";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
+// OneSignal App ID from environment variable
+const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
+
 function App() {
+  // Initialize OneSignal when app loads
+  useEffect(() => {
+    if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
+      console.log('Initializing OneSignal...');
+      initializeOneSignal(ONESIGNAL_APP_ID);
+    } else {
+      console.warn('OneSignal App ID not configured. Add REACT_APP_ONESIGNAL_APP_ID to your .env file');
+    }
+  }, []);
   return (
     <ErrorBoundary>
       <div className="App">
