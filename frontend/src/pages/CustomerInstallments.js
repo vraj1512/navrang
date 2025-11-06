@@ -342,12 +342,18 @@ const CustomerInstallments = () => {
       // Close modal
       setShowRecordPayment(false);
 
-      // CRITICAL: Fetch FRESH plan data after payment to get correct remaining balance
-      const freshPlanResponse = await get(`/installment-plans/${selectedPlan.id}`);
-      const freshPlan = freshPlanResponse.data;
-
-      console.log('Fresh plan data after payment:', freshPlan);
-      console.log('Fresh remaining_amount:', freshPlan.remaining_amount);
+      // Fetch FRESH plan data if we have a selected plan
+      let freshPlan = null;
+      if (selectedPlan && selectedPlan.id) {
+        try {
+          const freshPlanResponse = await get(`/installment-plans/${selectedPlan.id}`);
+          freshPlan = freshPlanResponse.data;
+          console.log('✅ Fresh plan data fetched:', freshPlan);
+        } catch (error) {
+          console.error('Could not fetch fresh plan data:', error);
+          // Continue without fresh data
+        }
+      }
 
       // Generate voucher with FRESH data
       await generatePaymentVoucher(response.data, freshPlan);
