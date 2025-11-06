@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
+import BottomNavigation from "./components/BottomNavigation";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
 import Module1Dashboard from "./pages/Module1Dashboard";
@@ -175,7 +176,10 @@ function App() {
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-          
+
+          {/* 📱 BOTTOM NAVIGATION BAR - Makes app feel native! */}
+          <BottomNavigation />
+
           {/* Toast notifications */}
           <Toaster 
             position="top-right" 

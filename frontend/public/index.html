@@ -2,21 +2,54 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <!-- OPTIMIZED VIEWPORT: Prevents zoom, perfect for iPhone 16 Pro Max & S22 Ultra -->
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+
+        <!-- Theme Colors (matches your gold branding) -->
         <meta name="theme-color" content="#D4AF37" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="description" content="NJ - Navrang Jewellers Management System" />
-        
+
         <!-- PWA Icons -->
         <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
         <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-        
-        <!-- PWA Mobile App -->
+
+        <!-- iOS PWA Configuration -->
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="NJ" />
         <meta name="mobile-web-app-capable" content="yes" />
-        
+
+        <!-- iOS Splash Screens for ALL iPhone Models -->
+        <!-- iPhone 16 Pro Max (user) -->
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="%PUBLIC_URL%/splash/iphone-16-pro-max-portrait.png" />
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="%PUBLIC_URL%/splash/iphone-16-pro-max-landscape.png" />
+
+        <!-- iPhone 12 Pro Max (staff) -->
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="%PUBLIC_URL%/splash/iphone-12-pro-max-portrait.png" />
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="%PUBLIC_URL%/splash/iphone-12-pro-max-landscape.png" />
+
+        <!-- iPhone X/11/12/13/14 (common sizes) -->
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="%PUBLIC_URL%/splash/iphone-13-portrait.png" />
+        <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="%PUBLIC_URL%/splash/iphone-13-landscape.png" />
+
+        <!-- Disable bounce/rubber-banding on iOS -->
+        <style>
+            /* Prevent iOS bounce/overscroll */
+            html, body {
+                overscroll-behavior: none;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            /* Safe Area for iPhone notch and home bar */
+            :root {
+                --safe-area-top: env(safe-area-inset-top);
+                --safe-area-bottom: env(safe-area-inset-bottom);
+                --safe-area-left: env(safe-area-inset-left);
+                --safe-area-right: env(safe-area-inset-right);
+            }
+        </style>
+
         <!-- Mobile optimizations -->
 
         <!-- OneSignal Web SDK -->

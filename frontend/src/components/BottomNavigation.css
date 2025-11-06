@@ -1,0 +1,176 @@
+/* 📱 BOTTOM NAVIGATION - Native App Feel */
+.bottom-navigation {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+
+  /* 🚀 CRITICAL: Safe Area for iPhone Home Bar */
+  padding-bottom: env(safe-area-inset-bottom);
+
+  /* Beautiful gradient background */
+  background: linear-gradient(
+    180deg,
+    rgba(212, 175, 55, 0.95) 0%,
+    rgba(201, 169, 97, 0.98) 100%
+  );
+
+  /* Glass morphism effect */
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+
+  /* Elegant shadow */
+  box-shadow:
+    0 -4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 -2px 4px -1px rgba(0, 0, 0, 0.06),
+    0 0 0 1px rgba(212, 175, 55, 0.1);
+
+  /* Smooth animations */
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.bottom-nav-container {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 0.5rem 0.5rem;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* Navigation Items */
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+
+  /* Touch target size (Apple guideline: 44x44px minimum) */
+  min-width: 60px;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+
+  /* Styling */
+  background: transparent;
+  border: none;
+  border-radius: 1rem;
+  cursor: pointer;
+
+  /* Smooth transitions */
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Better tap response */
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+
+  /* Text */
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+}
+
+/* Icon */
+.nav-icon {
+  font-size: 1.5rem;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Label */
+.nav-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Active State */
+.nav-item.active {
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.nav-item.active .nav-icon {
+  transform: scale(1.1);
+}
+
+/* Hover/Touch State (for devices that support hover) */
+@media (hover: hover) {
+  .nav-item:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: white;
+    transform: translateY(-2px);
+  }
+}
+
+/* Touch/Active State (for mobile) */
+.nav-item:active {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 📱 RESPONSIVE: Larger touch targets on mobile */
+@media (max-width: 768px) {
+  .bottom-nav-container {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .nav-item {
+    min-width: 64px;
+    min-height: 60px;
+    padding: 0.625rem 1rem;
+  }
+
+  .nav-icon {
+    font-size: 1.65rem;
+  }
+
+  .nav-label {
+    font-size: 0.75rem;
+  }
+}
+
+/* 📱 RESPONSIVE: Extra small screens */
+@media (max-width: 360px) {
+  .nav-item {
+    min-width: 52px;
+    padding: 0.5rem 0.5rem;
+  }
+
+  .nav-icon {
+    font-size: 1.4rem;
+  }
+
+  .nav-label {
+    font-size: 0.65rem;
+  }
+}
+
+/* 🌙 Dark Mode Support (if needed later) */
+@media (prefers-color-scheme: dark) {
+  .bottom-navigation {
+    background: linear-gradient(
+      180deg,
+      rgba(30, 30, 30, 0.95) 0%,
+      rgba(20, 20, 20, 0.98) 100%
+    );
+  }
+}
+
+/* Animation for entrance */
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.bottom-navigation {
+  animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
