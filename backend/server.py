@@ -309,6 +309,25 @@ class UserPermissionsUpdate(BaseModel):
     allowed_modules: List[str]
     requires_approval: bool
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+    @validator('new_password')
+    def validate_new_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('New password must be at least 8 characters long')
+        return v
+
+class AdminPasswordChange(BaseModel):
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+    @validator('new_password')
+    def validate_new_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('New password must be at least 8 characters long')
+        return v
+
 class Token(BaseModel):
     access_token: str
     token_type: str
@@ -911,13 +930,77 @@ async def get_user_permissions(
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
+
     return {
         "user_id": user_id,
         "username": user["username"],
         "full_name": user["full_name"],
         "allowed_modules": user.get("allowed_modules", []),
         "requires_approval": user.get("requires_approval", True)
+    }
+
+@api_router.post("/users/change-password")
+async def change_own_password(
+    password_data: PasswordChange,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change own password (All authenticated users)"""
+    # Get user from database
+    user = await db.users.find_one({"id": current_user["id"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Verify current password
+    if not verify_password(password_data.current_password, user["password_hash"]):
+        raise HTTPException(
+            status_code=400,
+            detail="Current password is incorrect"
+        )
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": current_user["id"]},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to update password")
+
+    logging.info(f"User {current_user['username']} changed their password")
+    return {"message": "Password changed successfully"}
+
+@api_router.post("/users/{user_id}/reset-password")
+async def admin_reset_user_password(
+    user_id: str,
+    password_data: AdminPasswordChange,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reset any user's password (Admin only)"""
+    # Find user
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to reset password")
+
+    logging.info(f"Admin {current_user['username']} reset password for user {user['username']}")
+    return {
+        "message": f"Password reset successfully for user {user['username']}",
+        "user_id": user_id,
+        "username": user["username"]
     }
 
 
