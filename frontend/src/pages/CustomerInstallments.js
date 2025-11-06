@@ -45,6 +45,7 @@ const CustomerInstallments = () => {
   // UI state
   const [activeTab, setActiveTab] = useState('installments'); // installments, debits, history
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [showEditCustomer, setShowEditCustomer] = useState(false);
   const [showAddPlan, setShowAddPlan] = useState(false);
   const [showRecordPayment, setShowRecordPayment] = useState(false);
   const [showEditPayment, setShowEditPayment] = useState(false);
@@ -81,6 +82,7 @@ const CustomerInstallments = () => {
   });
 
   // Selection state
+  const [editingCustomer, setEditingCustomer] = useState(null);
   const [editingPayment, setEditingPayment] = useState(null);
   const [selectedDebit, setSelectedDebit] = useState(null);
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
@@ -210,8 +212,68 @@ const CustomerInstallments = () => {
       setCustomerForm({ name: '', contact: '', address: '' });
       setShowAddCustomer(false);
       toast.success('Customer added successfully');
+      await fetchCustomers(); // Refresh the list
     } catch (error) {
       toast.error('Failed to add customer');
+    }
+  };
+
+  const handleEditCustomer = (customer) => {
+    setEditingCustomer(customer);
+    setCustomerForm({
+      name: customer.name,
+      contact: customer.contact || '',
+      address: customer.address || ''
+    });
+    setShowEditCustomer(true);
+  };
+
+  const handleUpdateCustomer = async (e) => {
+    e.preventDefault();
+    if (!customerForm.name) {
+      toast.error('Customer name is required');
+      return;
+    }
+
+    try {
+      await put(`/customers/${editingCustomer.id}`, customerForm);
+      toast.success('Customer updated successfully');
+      setShowEditCustomer(false);
+      setEditingCustomer(null);
+      setCustomerForm({ name: '', contact: '', address: '' });
+
+      // Refresh customer list
+      await fetchCustomers();
+
+      // If this was the selected customer, refresh their data
+      if (selectedCustomer?.id === editingCustomer.id) {
+        setSelectedCustomer({ ...editingCustomer, ...customerForm });
+      }
+    } catch (error) {
+      toast.error('Failed to update customer');
+    }
+  };
+
+  const handleDeleteCustomer = async (customerId) => {
+    if (!window.confirm('Are you sure you want to delete this customer? This will also delete all their installment plans and payment history.')) {
+      return;
+    }
+
+    try {
+      await del(`/customers/${customerId}`);
+      toast.success('Customer deleted successfully');
+
+      // Clear selection if deleted customer was selected
+      if (selectedCustomer?.id === customerId) {
+        setSelectedCustomer(null);
+        setInstallmentPlans([]);
+        setCustomerDebits([]);
+      }
+
+      // Refresh customer list
+      await fetchCustomers();
+    } catch (error) {
+      toast.error('Failed to delete customer');
     }
   };
 
@@ -262,15 +324,21 @@ const CustomerInstallments = () => {
 
       toast.success('Payment recorded successfully');
       setShowRecordPayment(false);
-      
-      // Generate voucher
-      await generatePaymentVoucher(response.data);
-      
+
+      // Generate voucher - separate try-catch so it doesn't fail the payment
+      try {
+        await generatePaymentVoucher(response.data);
+      } catch (voucherError) {
+        console.error('Voucher generation failed:', voucherError);
+        // Voucher error is already handled in generatePaymentVoucher
+      }
+
       // Refresh data
       await fetchCustomerData(selectedCustomer.id);
       await fetchPlanDetails(selectedPlan.id);
-      
+
     } catch (error) {
+      console.error('Payment recording error:', error);
       toast.error('Failed to record payment');
     }
   };
@@ -540,20 +608,48 @@ const CustomerInstallments = () => {
             <div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto">
                 {customers.map((customer) => (
-                  <button
+                  <div
                     key={customer.id}
-                    onClick={() => handleCustomerSelect(customer)}
-                    className={`p-3 text-left rounded-lg border transition-all ${
+                    className={`p-3 rounded-lg border transition-all ${
                       selectedCustomer?.id === customer.id
                         ? 'bg-amber-100 border-amber-500 shadow-md'
                         : 'bg-white border-gray-200 hover:border-amber-300'
                     }`}
                   >
-                    <p className="font-medium text-gray-900">{customer.name}</p>
-                    {customer.contact && (
-                      <p className="text-sm text-gray-600">📱 {customer.contact}</p>
-                    )}
-                  </button>
+                    <div className="flex justify-between items-start gap-2">
+                      <button
+                        onClick={() => handleCustomerSelect(customer)}
+                        className="flex-1 text-left"
+                      >
+                        <p className="font-medium text-gray-900">{customer.name}</p>
+                        {customer.contact && (
+                          <p className="text-sm text-gray-600">📱 {customer.contact}</p>
+                        )}
+                      </button>
+                      <div className="flex gap-1">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditCustomer(customer);
+                          }}
+                          className="p-1 text-blue-600 hover:bg-blue-100 rounded"
+                          title="Edit customer"
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteCustomer(customer.id);
+                          }}
+                          className="p-1 text-red-600 hover:bg-red-100 rounded"
+                          title="Delete customer"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
 
@@ -886,7 +982,63 @@ const CustomerInstallments = () => {
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => setShowAddCustomer(false)}
+                    onClick={() => {
+                      setShowAddCustomer(false);
+                      setCustomerForm({ name: '', contact: '', address: '' });
+                    }}
+                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {/* Edit Customer Modal */}
+        {showEditCustomer && editingCustomer && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Customer</h3>
+              <form onSubmit={handleUpdateCustomer} className="space-y-4">
+                <div>
+                  <Label htmlFor="editCustomerName">Customer Name *</Label>
+                  <Input
+                    id="editCustomerName"
+                    value={customerForm.name}
+                    onChange={(e) => setCustomerForm(prev => ({ ...prev, name: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="editCustomerContact">Contact Number</Label>
+                  <Input
+                    id="editCustomerContact"
+                    value={customerForm.contact}
+                    onChange={(e) => setCustomerForm(prev => ({ ...prev, contact: e.target.value }))}
+                    placeholder="+91 XXXXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="editCustomerAddress">Address</Label>
+                  <Input
+                    id="editCustomerAddress"
+                    value={customerForm.address}
+                    onChange={(e) => setCustomerForm(prev => ({ ...prev, address: e.target.value }))}
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
+                    Update Customer
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowEditCustomer(false);
+                      setEditingCustomer(null);
+                      setCustomerForm({ name: '', contact: '', address: '' });
+                    }}
                     className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
                   >
                     Cancel
