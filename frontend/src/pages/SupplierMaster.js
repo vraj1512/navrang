@@ -9,6 +9,8 @@ import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import Header from "../components/Header";
+import Pagination from "../components/Pagination";
+import { Search } from "lucide-react";
 
 const SupplierMaster = () => {
   const navigate = useNavigate();
@@ -20,18 +22,57 @@ const SupplierMaster = () => {
     contact: ""
   });
 
+  // Pagination and search state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [loading, setLoading] = useState(false);
+
   useEffect(() => {
     fetchSuppliers();
-  }, []);
+  }, [currentPage, searchTerm]);
 
   const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API}/suppliers`);
-      setSuppliers(response.data);
+      setLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString(),
+        ...(searchTerm && { search: searchTerm })
+      });
+
+      const response = await axios.get(`${API}/suppliers?${params.toString()}`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setSuppliers(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+      } else {
+        // Fallback for old non-paginated response
+        setSuppliers(response.data);
+      }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
       toast.error("Failed to load suppliers");
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setSearchTerm(searchInput);
+    setCurrentPage(1); // Reset to first page on search
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearchTerm("");
+    setCurrentPage(1);
   };
 
   const handleSubmit = async (e) => {
@@ -169,13 +210,52 @@ const SupplierMaster = () => {
           </div>
         )}
 
+        {/* Search Bar */}
+        {!showForm && (
+          <div className="mb-6">
+            <Card className="bg-white p-4 rounded-lg shadow">
+              <form onSubmit={handleSearch} className="flex gap-2">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                  <Input
+                    type="text"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Search suppliers by name or contact..."
+                    className="pl-10"
+                  />
+                </div>
+                <Button type="submit" disabled={loading}>
+                  Search
+                </Button>
+                {searchTerm && (
+                  <Button type="button" variant="outline" onClick={handleClearSearch}>
+                    Clear
+                  </Button>
+                )}
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {/* Loading State */}
+        {loading && (
+          <div className="text-center py-12">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-amber-500 border-t-transparent"></div>
+            <p className="mt-4 text-amber-700">Loading suppliers...</p>
+          </div>
+        )}
+
         {/* Suppliers List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {suppliers.length === 0 ? (
-            <div className="col-span-full text-center py-12">
-              <p className="text-xl text-amber-700">No suppliers added yet. Click "Add New Supplier" to get started.</p>
-            </div>
-          ) : (
+        {!loading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {suppliers.length === 0 ? (
+              <div className="col-span-full text-center py-12">
+                <p className="text-xl text-amber-700">
+                  {searchTerm ? "No suppliers found matching your search." : "No suppliers added yet. Click \"Add New Supplier\" to get started."}
+                </p>
+              </div>
+            ) : (
             suppliers.map((supplier) => (
               <div
                 key={supplier.id}
@@ -218,7 +298,22 @@ const SupplierMaster = () => {
               </div>
             ))
           )}
-        </div>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              loading={loading}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
