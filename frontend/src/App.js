@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-route
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
 import Module1Dashboard from "./pages/Module1Dashboard";
@@ -21,10 +22,11 @@ export const API = `${BACKEND_URL}/api`;
 
 function App() {
   return (
-    <div className="App">
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
+    <ErrorBoundary>
+      <div className="App">
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             
@@ -148,6 +150,7 @@ function App() {
         </BrowserRouter>
       </AuthProvider>
     </div>
+    </ErrorBoundary>
   );
 }
 

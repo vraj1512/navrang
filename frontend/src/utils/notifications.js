@@ -207,26 +207,12 @@ class NotificationManager {
       icon: '/logo192.png',
       badge: '/logo192.png',
       vibrate: [200, 100, 200],
-      requireInteraction: true,
-      actions: [
-        {
-          action: 'view',
-          title: 'View Details',
-          icon: '/logo192.png'
-        },
-        {
-          action: 'dismiss',
-          title: 'Dismiss',
-          icon: '/logo192.png'
-        }
-      ],
+      requireInteraction: false,
       data: {
         url: options.url || '/',
         timestamp: Date.now(),
         ...options.data
-      },
-      // Auto close after 8 seconds if not requireInteraction
-      ...(!options.requireInteraction && { silent: false })
+      }
     };
 
     const notificationOptions = { ...defaultOptions, ...options };
@@ -234,10 +220,22 @@ class NotificationManager {
     try {
       // Try service worker first for better background support
       if (this.registration && this.registration.showNotification) {
+        // Wait a bit to ensure service worker is fully ready
         await this.registration.showNotification(title, notificationOptions);
-      } else if ('Notification' in window) {
-        // Fallback to browser notification
+        console.log('Notification shown via service worker');
+      } else {
+        // Fallback to browser notification API
+        console.log('Service worker not available, using browser Notification API');
         const notification = new Notification(title, notificationOptions);
+
+        // Handle notification click
+        notification.onclick = (event) => {
+          event.preventDefault();
+          if (notificationOptions.data?.url) {
+            window.open(notificationOptions.data.url, '_blank');
+          }
+          notification.close();
+        };
 
         // Auto close after 8 seconds for browser notifications
         if (!notificationOptions.requireInteraction) {
