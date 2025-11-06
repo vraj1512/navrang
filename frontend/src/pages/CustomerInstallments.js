@@ -342,8 +342,15 @@ const CustomerInstallments = () => {
       // Close modal
       setShowRecordPayment(false);
 
-      // Generate voucher
-      await generatePaymentVoucher(response.data);
+      // CRITICAL: Fetch FRESH plan data after payment to get correct remaining balance
+      const freshPlanResponse = await get(`/installment-plans/${selectedPlan.id}`);
+      const freshPlan = freshPlanResponse.data;
+
+      console.log('Fresh plan data after payment:', freshPlan);
+      console.log('Fresh remaining_amount:', freshPlan.remaining_amount);
+
+      // Generate voucher with FRESH data
+      await generatePaymentVoucher(response.data, freshPlan);
 
       // Refresh data
       if (selectedCustomer?.id) {
@@ -512,30 +519,29 @@ const CustomerInstallments = () => {
   };
 
   // Voucher Operations
-  const generatePaymentVoucher = async (paymentData) => {
+  const generatePaymentVoucher = async (paymentData, freshPlan = null) => {
     try {
-      // BUG FIX: Calculate remaining balance correctly
-      // Before payment: Plan has remaining_amount (e.g. 90k after paying 10k before)
-      // User pays now: paymentData.amount (e.g. 10k today)
-      // After payment should show: 90k - 10k = 80k remaining
+      // Use FRESH plan data if provided, otherwise use selectedPlan (old stale data)
+      const planToUse = freshPlan || selectedPlan;
 
-      let currentRemaining = 0;
+      console.log('=== VOUCHER GENERATION ===');
+      console.log('Using fresh plan data:', freshPlan ? 'YES ✅' : 'NO (using stale selectedPlan)');
+      console.log('Plan data:', planToUse);
 
-      // Try to get remaining amount from plan
-      if (selectedPlan?.remaining_amount !== undefined && selectedPlan?.remaining_amount !== null) {
-        currentRemaining = selectedPlan.remaining_amount;
-      } else if (selectedPlan?.total_amount !== undefined) {
-        // Fallback: if no remaining_amount, use total_amount
-        currentRemaining = selectedPlan.total_amount;
+      // Get remaining balance from FRESH plan data (AFTER payment was recorded)
+      let remainingBalance = 0;
+
+      if (planToUse?.remaining_amount !== undefined && planToUse?.remaining_amount !== null) {
+        remainingBalance = planToUse.remaining_amount;
+      } else if (planToUse?.total_amount !== undefined) {
+        remainingBalance = planToUse.total_amount;
       }
 
       const paidAmount = paymentData.amount || 0;
-      const remainingBalance = Math.max(0, currentRemaining - paidAmount);
 
-      console.log('Voucher Balance Calculation:');
-      console.log('- Current remaining before payment:', currentRemaining);
-      console.log('- Amount paid now:', paidAmount);
-      console.log('- Remaining balance after payment:', remainingBalance);
+      console.log('Voucher Balance:');
+      console.log('- Remaining balance (AFTER payment recorded):', remainingBalance);
+      console.log('- Amount received in this payment:', paidAmount);
 
       const voucherInfo = {
         customerName: selectedCustomer?.name || 'Customer',
@@ -551,6 +557,8 @@ const CustomerInstallments = () => {
       setGeneratedVoucher(voucherImage);
       setVoucherData(voucherInfo);
       setShowVoucherModal(true);
+
+      console.log('✅ Voucher generated with balance:', remainingBalance);
 
     } catch (error) {
       console.error('Voucher error:', error);
