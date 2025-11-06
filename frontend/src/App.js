@@ -5,8 +5,6 @@ import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
-import BottomNavigation from "./components/BottomNavigation";
-import { initMobileOptimizations } from "./utils/mobileUtils";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
 import Module1Dashboard from "./pages/Module1Dashboard";
@@ -27,18 +25,6 @@ const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 
 function App() {
   const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
-
-  // 📱 Initialize Mobile Optimizations (Keyboard, Haptic, Device Detection)
-  useEffect(() => {
-    const keyboardManager = initMobileOptimizations();
-
-    // Cleanup on unmount
-    return () => {
-      if (keyboardManager) {
-        keyboardManager.destroy();
-      }
-    };
-  }, []);
 
   // Initialize OneSignal when app loads using native Web SDK
   useEffect(() => {
@@ -189,9 +175,6 @@ function App() {
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-
-          {/* 📱 BOTTOM NAVIGATION BAR - Makes app feel native! */}
-          <BottomNavigation />
 
           {/* Toast notifications */}
           <Toaster 
