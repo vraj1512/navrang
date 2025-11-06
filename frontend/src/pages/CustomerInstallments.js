@@ -15,6 +15,8 @@ import {
 import { formatCurrency } from '../utils/numberToWords';
 import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
 import { whatsappIntegration, shareToWhatsApp } from '../utils/whatsappIntegration';
+import Pagination from '../components/Pagination';
+import { Search } from 'lucide-react';
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
@@ -30,7 +32,16 @@ const CustomerInstallments = () => {
   const [installmentPayments, setInstallmentPayments] = useState([]);
   const [customerDebits, setCustomerDebits] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  
+
+  // Pagination and search state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [loading, setLoading] = useState(false);
+
   // UI state
   const [activeTab, setActiveTab] = useState('installments'); // installments, debits, history
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -83,22 +94,51 @@ const CustomerInstallments = () => {
     }
   }, [user, navigate, isAdmin, isStaff]);
 
-  // Initial load
+  // Initial load and pagination
   useEffect(() => {
     fetchCustomers();
-  }, []);
+  }, [currentPage, searchTerm]);
 
   // API Functions
   const fetchCustomers = async () => {
     try {
-      const response = await get('/customers');
-      setCustomers(response.data);
+      setLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString(),
+        ...(searchTerm && { search: searchTerm })
+      });
+
+      const response = await get(`/customers?${params.toString()}`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setCustomers(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+      } else {
+        // Fallback for old non-paginated response
+        setCustomers(response.data);
+      }
     } catch (error) {
       console.error('Error fetching customers:', error);
       toast.error('Failed to load customers');
     } finally {
       setIsLoading(false);
+      setLoading(false);
     }
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setSearchTerm(searchInput);
+    setCurrentPage(1); // Reset to first page on search
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearchTerm("");
+    setCurrentPage(1);
   };
 
   const fetchCustomerData = async (customerId) => {
@@ -453,10 +493,52 @@ const CustomerInstallments = () => {
         
         {/* Customer Selection */}
         <Card className="p-6 border border-amber-200">
-          <div className="flex flex-col lg:flex-row justify-between items-start gap-4">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-4 mb-4">
+            <h2 className="text-xl font-bold text-gray-900">Select Customer</h2>
+            <Button
+              onClick={() => setShowAddCustomer(true)}
+              className="bg-green-600 hover:bg-green-700 text-white w-full lg:w-auto"
+            >
+              Add New Customer
+            </Button>
+          </div>
+
+          {/* Search Bar */}
+          <div className="mb-4">
+            <form onSubmit={handleSearch} className="flex gap-2">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <Input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search customers by name or contact..."
+                  className="pl-10"
+                />
+              </div>
+              <Button type="submit" disabled={loading} className="bg-amber-600 hover:bg-amber-700">
+                Search
+              </Button>
+              {searchTerm && (
+                <Button type="button" variant="outline" onClick={handleClearSearch}>
+                  Clear
+                </Button>
+              )}
+            </form>
+          </div>
+
+          {/* Loading State */}
+          {loading && (
+            <div className="text-center py-8">
+              <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-amber-500 border-t-transparent"></div>
+              <p className="mt-2 text-amber-700">Loading customers...</p>
+            </div>
+          )}
+
+          {/* Customer List */}
+          {!loading && (
             <div>
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Select Customer</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto">
                 {customers.map((customer) => (
                   <button
                     key={customer.id}
@@ -474,14 +556,29 @@ const CustomerInstallments = () => {
                   </button>
                 ))}
               </div>
+
+              {/* Empty State */}
+              {customers.length === 0 && (
+                <div className="text-center py-8 text-gray-500">
+                  <p>No customers found{searchTerm && ` matching "${searchTerm}"`}</p>
+                </div>
+              )}
+
+              {/* Pagination */}
+              {!loading && totalPages > 1 && (
+                <div className="mt-4">
+                  <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={totalItems}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    loading={loading}
+                  />
+                </div>
+              )}
             </div>
-            <Button
-              onClick={() => setShowAddCustomer(true)}
-              className="bg-green-600 hover:bg-green-700 text-white w-full lg:w-auto"
-            >
-              Add New Customer
-            </Button>
-          </div>
+          )}
         </Card>
 
         {/* Selected Customer Details */}
