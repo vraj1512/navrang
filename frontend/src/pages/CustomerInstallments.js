@@ -342,10 +342,16 @@ const CustomerInstallments = () => {
       // Step 2: Close payment modal first
       setShowRecordPayment(false);
 
-      // Step 3: Generate voucher (MANDATORY - this opens voucher modal)
-      await generatePaymentVoucher(response.data);
+      // Step 3: Fetch FRESH plan data to get updated remaining amount
+      const freshPlanResponse = await get(`/installment-plans/${selectedPlan.id}`);
+      const freshPlanData = freshPlanResponse.data;
 
-      // Step 4: Refresh data in background
+      console.log('Fresh plan data after payment:', freshPlanData);
+
+      // Step 4: Generate voucher with FRESH data (correct remaining balance)
+      await generatePaymentVoucher(response.data, freshPlanData);
+
+      // Step 5: Refresh data in background
       if (selectedCustomer?.id) {
         fetchCustomerData(selectedCustomer.id);
       }
@@ -512,20 +518,21 @@ const CustomerInstallments = () => {
   };
 
   // Voucher Operations - MANDATORY for WhatsApp sharing
-  const generatePaymentVoucher = async (paymentData) => {
+  const generatePaymentVoucher = async (paymentData, freshPlanData = null) => {
     try {
       console.log('=== VOUCHER GENERATION START ===');
       console.log('Payment data:', paymentData);
+      console.log('Fresh plan data:', freshPlanData);
       console.log('Selected customer:', selectedCustomer);
-      console.log('Selected plan:', selectedPlan);
 
-      // Calculate remaining balance
-      let remainingBalance = 0;
-      if (selectedPlan?.remaining_amount !== undefined) {
-        remainingBalance = Math.max(0, selectedPlan.remaining_amount - paymentData.amount);
-      } else if (selectedPlan?.total_amount !== undefined) {
-        remainingBalance = Math.max(0, selectedPlan.total_amount - paymentData.amount);
-      }
+      // Use FRESH plan data if available, otherwise fall back to selectedPlan
+      const planToUse = freshPlanData || selectedPlan;
+
+      console.log('Plan data being used:', planToUse);
+      console.log('Remaining amount from plan:', planToUse?.remaining_amount);
+
+      // Get remaining balance from FRESH data
+      const remainingBalance = planToUse?.remaining_amount || 0;
 
       const voucherInfo = {
         customerName: selectedCustomer?.name || 'Customer',
@@ -536,7 +543,8 @@ const CustomerInstallments = () => {
         remainingBalance: remainingBalance
       };
 
-      console.log('Voucher info prepared:', voucherInfo);
+      console.log('✅ Voucher info prepared:', voucherInfo);
+      console.log('💰 Remaining Balance:', remainingBalance);
       console.log('Calling generateVoucherImage...');
 
       const voucherImage = await generateVoucherImage(voucherInfo);
@@ -572,26 +580,77 @@ const CustomerInstallments = () => {
     }
 
     try {
-      toast.loading('Opening WhatsApp...', { id: 'whatsapp-share', duration: 3000 });
-      
-      const result = await shareToWhatsApp(selectedCustomer.contact, generatedVoucher, voucherData);
-      
-      toast.dismiss('whatsapp-share');
-      
-      if (result.success) {
-        toast.success(result.message, { duration: 4000 });
-        
-        if (result.method === 'whatsapp_plus_clipboard') {
-          toast.info('💡 Tip: Long press in WhatsApp chat and select "Paste" to add the image!', { duration: 6000 });
-        } else if (result.method === 'whatsapp_plus_download') {
-          toast.info('💡 Tip: Look in your downloads folder for the receipt image to share!', { duration: 6000 });
-        }
-      } else {
-        toast.error('Failed to share to WhatsApp');
+      console.log('🚀 Starting WhatsApp share (OKCredit style)...');
+
+      // Create the message text
+      const message = `*Payment Received - Navrang Jewellers*\n\nDear ${voucherData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${voucherData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${voucherData.date}\n\n${voucherData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${voucherData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!`;
+
+      // Clean phone number
+      let cleanNumber = selectedCustomer.contact.replace(/\D/g, '');
+      if (!cleanNumber.startsWith('91') && cleanNumber.length === 10) {
+        cleanNumber = '91' + cleanNumber;
       }
+
+      // METHOD 1: Try Web Share API (WORKS ON MOBILE - NO DOWNLOADS!)
+      if (navigator.share) {
+        try {
+          console.log('✅ Web Share API available - using native share (OKCredit style)');
+
+          // Convert base64 to blob
+          const response = await fetch(generatedVoucher);
+          const blob = await response.blob();
+          const file = new File([blob], `Navrang_Receipt_${voucherData.receiptNo}.png`, { type: 'image/png' });
+
+          const shareData = {
+            title: 'Payment Receipt - Navrang Jewellers',
+            text: message,
+            files: [file]
+          };
+
+          // Check if files can be shared
+          if (navigator.canShare && navigator.canShare(shareData)) {
+            console.log('📱 Sharing with files support...');
+            await navigator.share(shareData);
+            toast.success('✅ Shared to WhatsApp successfully!');
+            return;
+          } else {
+            console.log('⚠️ Files not supported, trying text only...');
+            await navigator.share({ text: message });
+            toast.success('✅ Message sent! Please attach the downloaded image manually.');
+          }
+        } catch (shareError) {
+          if (shareError.name === 'AbortError') {
+            console.log('❌ User cancelled share');
+            return;
+          }
+          console.log('⚠️ Web Share failed:', shareError);
+        }
+      }
+
+      // METHOD 2: Fallback - Open WhatsApp Web/App with message only
+      console.log('📲 Using WhatsApp URL fallback...');
+      const whatsappUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
+
+      // On mobile, try to open WhatsApp app first
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+      if (isMobile) {
+        // Try app scheme first
+        window.location.href = `whatsapp://send?phone=${cleanNumber}&text=${encodeURIComponent(message)}`;
+
+        // Fallback to web after delay
+        setTimeout(() => {
+          window.open(whatsappUrl, '_blank');
+        }, 1500);
+      } else {
+        window.open(whatsappUrl, '_blank');
+      }
+
+      toast.success('✅ WhatsApp opened! Please attach the voucher image from the voucher modal.');
+
     } catch (error) {
-      toast.dismiss('whatsapp-share');
-      toast.error('WhatsApp sharing failed');
+      console.error('❌ WhatsApp share error:', error);
+      toast.error('Failed to share to WhatsApp');
     }
   };
 
