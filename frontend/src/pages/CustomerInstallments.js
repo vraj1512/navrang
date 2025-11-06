@@ -75,7 +75,7 @@ const CustomerInstallments = () => {
   });
 
   const [debitForm, setDebitForm] = useState({
-    customer_id: '', debit_amount: '', description: '', due_date: '', payment_method: 'cash'
+    customer_id: '', total_amount: '', owed_amount: '', description: '', due_date: ''
   });
 
   const [debitPaymentForm, setDebitPaymentForm] = useState({
@@ -330,6 +330,12 @@ const CustomerInstallments = () => {
       return;
     }
 
+    // Validate we have plan selected
+    if (!selectedPlan || !selectedCustomer) {
+      toast.error('Please select a customer and plan first');
+      return;
+    }
+
     try {
       // Step 1: Record the payment
       const response = await post('/installment-payments', {
@@ -337,31 +343,42 @@ const CustomerInstallments = () => {
         amount: parseFloat(paymentForm.amount)
       });
 
-      toast.success('Payment recorded successfully! Generating voucher...');
+      console.log('Payment recorded:', response.data);
+      toast.success('Payment recorded! Generating voucher...');
 
-      // Step 2: Generate voucher (mandatory - don't close modal until done)
-      await generatePaymentVoucher(response.data);
-
-      // Step 3: Close modal only after voucher is generated
-      setShowRecordPayment(false);
-
-      // Step 4: Refresh data in background (errors here won't affect payment)
+      // Step 2: Generate voucher (mandatory)
       try {
+        await generatePaymentVoucher(response.data);
+
+        // Step 3: Close modal only after voucher is generated
+        setShowRecordPayment(false);
+
+        // Step 4: Refresh data in background
+        try {
+          await Promise.all([
+            fetchCustomerData(selectedCustomer.id),
+            fetchPlanDetails(selectedPlan.id)
+          ]);
+        } catch (refreshError) {
+          console.error('Data refresh error:', refreshError);
+        }
+
+      } catch (voucherError) {
+        // Voucher failed but payment succeeded
+        console.error('Voucher error:', voucherError);
+        toast.error('Payment saved but voucher generation failed. Please contact support.');
+        setShowRecordPayment(false);
+
+        // Still refresh data
         await Promise.all([
           fetchCustomerData(selectedCustomer.id),
           fetchPlanDetails(selectedPlan.id)
         ]);
-      } catch (refreshError) {
-        console.error('Data refresh error:', refreshError);
-        // Silently fail - payment and voucher are already done
       }
 
     } catch (error) {
-      console.error('Payment error:', error);
-      // Only show this error if payment itself failed (not voucher)
-      if (error.message && !error.message.includes('voucher')) {
-        toast.error('Failed to record payment');
-      }
+      console.error('Payment recording error:', error);
+      toast.error('Failed to record payment: ' + (error.response?.data?.message || error.message));
     }
   };
 
@@ -424,29 +441,55 @@ const CustomerInstallments = () => {
     }
   };
 
-  // Customer Debit Operations
+  // Customer Debit Operations (Pending Bills)
   const handleAddDebit = async (e) => {
     e.preventDefault();
-    if (!debitForm.debit_amount || !debitForm.description) {
+
+    const totalAmount = parseFloat(debitForm.total_amount);
+    const owedAmount = parseFloat(debitForm.owed_amount);
+
+    if (!totalAmount || !owedAmount || !debitForm.due_date) {
       toast.error('Please fill all required fields');
       return;
     }
 
+    if (owedAmount > totalAmount) {
+      toast.error('Owed amount cannot be more than total amount');
+      return;
+    }
+
     try {
-      await createCustomerDebit({
-        ...debitForm,
-        debit_amount: parseFloat(debitForm.debit_amount)
+      // Calculate already paid amount
+      const alreadyPaid = totalAmount - owedAmount;
+
+      // Create the pending bill
+      const debitResponse = await createCustomerDebit({
+        customer_id: selectedCustomer.id,
+        debit_amount: totalAmount,
+        description: debitForm.description || 'Jewelry purchase',
+        due_date: debitForm.due_date
       });
-      
+
+      // If they already paid something, record that payment
+      if (alreadyPaid > 0) {
+        await recordDebitPayment(debitResponse.data.id, {
+          payment_amount: alreadyPaid,
+          payment_date: new Date().toISOString().split('T')[0],
+          payment_method: 'cash',
+          notes: 'Initial payment'
+        });
+      }
+
       setDebitForm({
         customer_id: selectedCustomer?.id || '',
-        debit_amount: '', description: '', due_date: '', payment_method: 'cash'
+        total_amount: '', owed_amount: '', description: '', due_date: ''
       });
       setShowAddDebit(false);
-      toast.success('Customer debit added successfully');
+      toast.success(`Pending bill saved! Customer owes ₹${owedAmount.toLocaleString('en-IN')}`);
       await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
-      toast.error('Failed to add customer debit');
+      console.error('Error adding pending bill:', error);
+      toast.error('Failed to add pending bill');
     }
   };
 
@@ -494,22 +537,42 @@ const CustomerInstallments = () => {
   // Voucher Operations
   const generatePaymentVoucher = async (paymentData) => {
     try {
+      // Ensure we have all required data
+      if (!selectedCustomer || !selectedPlan) {
+        throw new Error('Customer or plan data missing');
+      }
+
+      // Calculate remaining balance safely
+      const currentRemaining = selectedPlan.remaining_amount || selectedPlan.total_amount;
+      const newRemainingBalance = Math.max(0, currentRemaining - paymentData.amount);
+
       const voucherInfo = {
         customerName: selectedCustomer.name,
         amountReceived: paymentData.amount,
         date: paymentData.payment_date,
         receiptNo: `NJ${Date.now()}`,
         paymentMethod: paymentData.payment_method,
-        remainingBalance: selectedPlan.remaining_amount - paymentData.amount
+        remainingBalance: newRemainingBalance
       };
 
+      console.log('Generating voucher with data:', voucherInfo);
+
       const voucherImage = await generateVoucherImage(voucherInfo);
+
+      if (!voucherImage) {
+        throw new Error('Voucher image generation returned empty');
+      }
+
       setGeneratedVoucher(voucherImage);
       setVoucherData(voucherInfo);
       setShowVoucherModal(true);
+
+      console.log('Voucher generated successfully!');
+
     } catch (error) {
-      console.error('Error generating voucher:', error);
-      toast.error('Failed to generate voucher');
+      console.error('Voucher generation error details:', error);
+      toast.error(`Failed to generate voucher: ${error.message}`);
+      throw error; // Re-throw so handleRecordPayment knows it failed
     }
   };
 
@@ -1289,83 +1352,93 @@ const CustomerInstallments = () => {
           </div>
         )}
 
-        {/* Add Pending Bill Modal */}
+        {/* Add Pending Bill Modal - SIMPLIFIED */}
         {showAddDebit && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-            <Card className="w-full max-w-md p-6 bg-white my-8">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Pending Bill / Receivable</h3>
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Pending Bill</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Example: Customer bought jewelry for ₹2L, paid ₹1.9L today, owes ₹10K
+                Track customers who owe you money
               </p>
               <form onSubmit={handleAddDebit} className="space-y-4">
+                {/* Total Amount */}
                 <div>
-                  <Label htmlFor="debitAmount">Total Bill Amount *</Label>
+                  <Label htmlFor="totalAmount">Total Bill Amount *</Label>
                   <Input
-                    id="debitAmount"
+                    id="totalAmount"
                     type="number"
                     step="0.01"
-                    value={debitForm.debit_amount}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, debit_amount: e.target.value }))}
+                    value={debitForm.total_amount}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, total_amount: e.target.value }))}
                     placeholder="200000"
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-1">Total amount of jewelry purchased</p>
+                  <p className="text-xs text-gray-500 mt-1">Example: ₹2,00,000</p>
                 </div>
+
+                {/* Owed Amount */}
                 <div>
-                  <Label htmlFor="debitDescription">Bill Details / Items *</Label>
-                  <textarea
-                    id="debitDescription"
-                    value={debitForm.description}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder="Gold necklace 22K, earrings set, etc."
-                    required
-                    rows="2"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">What items were purchased</p>
-                </div>
-                <div>
-                  <Label htmlFor="debitDueDate">When to Collect Payment *</Label>
+                  <Label htmlFor="owedAmount">How Much They Still Owe *</Label>
                   <Input
-                    id="debitDueDate"
+                    id="owedAmount"
+                    type="number"
+                    step="0.01"
+                    value={debitForm.owed_amount}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, owed_amount: e.target.value }))}
+                    placeholder="10000"
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Example: ₹10,000</p>
+                </div>
+
+                {/* Auto-calculated display */}
+                {debitForm.total_amount && debitForm.owed_amount && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <p className="text-sm text-green-900">
+                      <strong>Already Paid:</strong> ₹{(parseFloat(debitForm.total_amount) - parseFloat(debitForm.owed_amount)).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                )}
+
+                {/* Due Date */}
+                <div>
+                  <Label htmlFor="dueDate">When Will They Pay? *</Label>
+                  <Input
+                    id="dueDate"
                     type="date"
                     value={debitForm.due_date}
                     onChange={(e) => setDebitForm(prev => ({ ...prev, due_date: e.target.value }))}
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-1">Customer will pay remaining amount by this date</p>
-                </div>
-                <div>
-                  <Label htmlFor="debitPaymentMethod">Expected Payment Method</Label>
-                  <select
-                    id="debitPaymentMethod"
-                    value={debitForm.payment_method}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, payment_method: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  >
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="upi">UPI</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="cheque">Cheque</option>
-                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Set reminder to call customer</p>
                 </div>
 
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                  <p className="text-sm font-medium text-amber-900 mb-1">💡 Pro Tip:</p>
-                  <p className="text-xs text-amber-700">
-                    After saving, click "Record Payment" to enter how much they paid today (e.g., ₹1,90,000).
-                    The system will track the remaining ₹10,000 automatically.
-                  </p>
+                {/* Optional: Bill Details */}
+                <div>
+                  <Label htmlFor="description">Bill Details (Optional)</Label>
+                  <textarea
+                    id="description"
+                    value={debitForm.description}
+                    onChange={(e) => setDebitForm(prev => ({ ...prev, description: e.target.value }))}
+                    placeholder="Gold necklace, earrings..."
+                    rows="2"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                  />
                 </div>
 
                 <div className="flex gap-3">
                   <Button type="submit" className="flex-1 bg-purple-600 hover:bg-purple-700 text-white">
-                    Save Pending Bill
+                    Save
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => setShowAddDebit(false)}
+                    onClick={() => {
+                      setShowAddDebit(false);
+                      setDebitForm({
+                        customer_id: selectedCustomer?.id || '',
+                        total_amount: '', owed_amount: '', description: '', due_date: ''
+                      });
+                    }}
                     className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
                   >
                     Cancel
