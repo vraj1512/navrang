@@ -9,6 +9,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import { API } from '../App';
+import Pagination from '../components/Pagination';
 
 const UserManagement = () => {
   const navigate = useNavigate();
@@ -20,6 +21,13 @@ const UserManagement = () => {
   const [editingPermissions, setEditingPermissions] = useState(null);
   const [moduleSettings, setModuleSettings] = useState([]);
   const [showModuleSettings, setShowModuleSettings] = useState(false);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
+
   const [formData, setFormData] = useState({
     username: '',
     password: '',
@@ -55,12 +63,27 @@ const UserManagement = () => {
   useEffect(() => {
     fetchUsers();
     fetchModuleSettings();
-  }, []);
+  }, [currentPage]);
 
   const fetchUsers = async () => {
     try {
-      const response = await get('/users');
-      setUsers(response.data);
+      setIsLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString()
+      });
+
+      const response = await get(`/users?${params.toString()}`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setUsers(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+      } else {
+        // Fallback for old non-paginated response
+        setUsers(response.data);
+      }
     } catch (error) {
       console.error('Error fetching users:', error);
       if (error.response?.status === 401) {
@@ -553,6 +576,20 @@ const UserManagement = () => {
               </div>
             </div>
           </Card>
+        )}
+
+        {/* Pagination */}
+        {!isLoading && totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              loading={isLoading}
+            />
+          </div>
         )}
 
         {/* Role Information */}

@@ -91,8 +91,15 @@ const CustomerInstallments = () => {
   // API Functions
   const fetchCustomers = async () => {
     try {
-      const response = await get('/customers');
-      setCustomers(response.data);
+      // Fetch with large page size for dropdown/selection (could implement full pagination later)
+      const response = await get('/customers?page=1&page_size=100');
+
+      // Handle paginated response
+      if (response.data.items) {
+        setCustomers(response.data.items);
+      } else {
+        setCustomers(response.data);
+      }
     } catch (error) {
       console.error('Error fetching customers:', error);
       toast.error('Failed to load customers');

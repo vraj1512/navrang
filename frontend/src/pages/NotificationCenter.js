@@ -9,6 +9,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post } from '../utils/api';
 import { API } from '../App';
+import Pagination from '../components/Pagination';
 
 const NotificationCenter = () => {
   const navigate = useNavigate();
@@ -19,6 +20,12 @@ const NotificationCenter = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const audioRef = useRef(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
 
   // Using centralized API utility - no need for manual config
 
@@ -35,18 +42,40 @@ const NotificationCenter = () => {
     if (isAdmin() && token) {
       fetchPendingApprovals();
     }
-  }, [isAdmin, token]);
+  }, [isAdmin, token, currentPage]);
 
   const fetchPendingApprovals = async () => {
     try {
+      setIsLoading(true);
       console.log('Fetching approvals...');
-      const response = await get('/approvals');
+
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString(),
+        status: 'pending'
+      });
+
+      const response = await get(`/approvals?${params.toString()}`);
       console.log('Approvals response:', response.data);
-      setPendingApprovals(response.data);
-      
-      // Play sound if there are new approvals
-      if (response.data.length > 0 && audioRef.current) {
-        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+
+      // Handle paginated response
+      if (response.data.items) {
+        setPendingApprovals(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+
+        // Play sound if there are new approvals
+        if (response.data.items.length > 0 && audioRef.current) {
+          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+        }
+      } else {
+        // Fallback for old non-paginated response
+        setPendingApprovals(response.data);
+
+        // Play sound if there are new approvals
+        if (response.data.length > 0 && audioRef.current) {
+          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+        }
       }
     } catch (error) {
       console.error('Error fetching pending approvals:', error);
@@ -388,6 +417,20 @@ const NotificationCenter = () => {
                 </Button>
               </div>
             </Card>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!isLoading && totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              loading={isLoading}
+            />
           </div>
         )}
 
