@@ -10,7 +10,7 @@ from slowapi.errors import RateLimitExceeded
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, validator
 from typing import List, Optional, Union
 import uuid
 from datetime import datetime, timezone, timedelta, date
@@ -151,6 +151,55 @@ def get_r2_client():
     
     return s3_client
 
+# ============ PAGINATION HELPER ============
+
+async def paginate_results(
+    collection,
+    query: dict = {},
+    page: int = 1,
+    page_size: int = 50,
+    sort_by: str = "created_at",
+    sort_order: int = -1  # -1 for descending, 1 for ascending
+) -> dict:
+    """
+    Paginate MongoDB query results
+
+    Args:
+        collection: MongoDB collection object
+        query: MongoDB query filter
+        page: Page number (1-indexed)
+        page_size: Number of items per page (max 100)
+        sort_by: Field to sort by
+        sort_order: Sort order (-1 descending, 1 ascending)
+
+    Returns:
+        dict with total, items, page, page_size, total_pages
+    """
+    # Validate and limit page_size
+    page_size = min(max(1, page_size), 100)  # Between 1 and 100
+    page = max(1, page)  # At least page 1
+
+    # Calculate skip
+    skip = (page - 1) * page_size
+
+    # Get total count
+    total = await collection.count_documents(query)
+
+    # Get paginated results
+    cursor = collection.find(query).sort(sort_by, sort_order).skip(skip).limit(page_size)
+    items = await cursor.to_list(length=page_size)
+
+    # Calculate total pages
+    total_pages = (total + page_size - 1) // page_size  # Ceiling division
+
+    return {
+        "total": total,
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages
+    }
+
 # Create the main app
 app = FastAPI(
     title="Navrang Jewellers API",
@@ -219,23 +268,37 @@ async def init_default_users():
 
 # ============ MODELS ============
 
+# Pagination models
+class PaginatedResponse(BaseModel):
+    total: int
+    items: List[dict]
+    page: int
+    page_size: int
+    total_pages: int
+
 # Authentication models
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    username: str
-    full_name: str
+    username: str = Field(..., min_length=3, max_length=50)
+    full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)  # Individual module permissions
     requires_approval: bool = True  # Whether this user's entries need approval
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class UserCreate(BaseModel):
-    username: str
-    password: str
-    full_name: str
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=8, max_length=100)
+    full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
+
+    @validator('password')
+    def validate_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('Password must be at least 8 characters long')
+        return v
 
 class UserLogin(BaseModel):
     username: str
@@ -288,63 +351,81 @@ class ModuleSettings(BaseModel):
 # Customer models for new sales module
 class Customer(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    name: str
-    contact: Optional[str] = None
-    address: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class CustomerCreate(BaseModel):
-    name: str
-    contact: Optional[str] = None
-    address: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
+
+    @validator('contact')
+    def validate_contact(cls, v):
+        if v and not v.replace('+', '').replace('-', '').replace(' ', '').isdigit():
+            raise ValueError('Contact must contain only digits, +, -, and spaces')
+        return v
 
 class SalesEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     customer_name: str
     transaction_type: str  # "credit" (customer owes) or "debit" (customer paid)
-    amount: float
-    description: str
+    amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class SalesEntryCreate(BaseModel):
     customer_id: str
     transaction_type: str
-    amount: float
-    description: str
+    amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
+
+    @validator('transaction_type')
+    def validate_transaction_type(cls, v):
+        if v not in ['credit', 'debit']:
+            raise ValueError('transaction_type must be either "credit" or "debit"')
+        return v
 
 # Customer Debit/Advance Models (for when customers owe money)
 class CustomerDebit(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     customer_name: str
-    debit_amount: float  # Amount customer owes
-    description: str
+    debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None  # When customer promised to pay
     payment_method: Optional[str] = "cash"  # Expected payment method
     status: str = "pending"  # pending, partial, paid
-    paid_amount: float = 0.0
-    remaining_amount: float = 0.0
+    paid_amount: float = Field(default=0.0, ge=0)
+    remaining_amount: float = Field(default=0.0, ge=0)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: Optional[str] = None
 
 class CustomerDebitCreate(BaseModel):
     customer_id: str
-    debit_amount: float
-    description: str
+    debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None
     payment_method: Optional[str] = "cash"
+
+    @validator('due_date')
+    def validate_due_date(cls, v):
+        if v and v < date.today():
+            raise ValueError('Due date cannot be in the past')
+        return v
 
 class CustomerDebitPayment(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     debit_id: str
     customer_id: str
-    payment_amount: float
+    payment_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
     payment_date: date = Field(default_factory=date.today)
     payment_method: str = "cash"
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -748,19 +829,34 @@ async def create_user(
     
     return user_obj
 
-@api_router.get("/users", response_model=List[User])
-async def get_users(_: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Get all users (Admin only)"""
-    users = await db.users.find().to_list(length=None)
-    return [
+@api_router.get("/users")
+async def get_users(
+    page: int = 1,
+    page_size: int = 50,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get all users with pagination (Admin only)"""
+    result = await paginate_results(
+        collection=db.users,
+        query={},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform users to User model
+    result["items"] = [
         User(
             id=user["id"],
-            username=user["username"], 
+            username=user["username"],
             full_name=user["full_name"],
             role=user["role"],
             created_at=user["created_at"]
-        ) for user in users
+        ).dict() for user in result["items"]
     ]
+
+    return result
 
 @api_router.delete("/users/{user_id}")
 async def delete_user(
@@ -843,11 +939,27 @@ async def submit_for_approval(
     await db.pending_approvals.insert_one(approval.dict())
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
-@api_router.get("/approvals", response_model=List[PendingApproval])
-async def get_pending_approvals(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Get all pending approvals (Admin only)"""
-    approvals = await db.pending_approvals.find({"status": "pending"}).to_list(length=None)
-    return [PendingApproval(**approval) for approval in approvals]
+@api_router.get("/approvals")
+async def get_pending_approvals(
+    page: int = 1,
+    page_size: int = 50,
+    status: str = "pending",
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get pending approvals with pagination (Admin only)"""
+    query = {"status": status} if status else {}
+    result = await paginate_results(
+        collection=db.pending_approvals,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="submitted_at",
+        sort_order=-1
+    )
+
+    # Transform to PendingApproval models
+    result["items"] = [PendingApproval(**approval).dict() for approval in result["items"]]
+    return result
 
 @api_router.post("/approvals/{approval_id}/approve")
 async def approve_entry(
@@ -977,11 +1089,33 @@ async def create_customer(
     await db.customers.insert_one(customer_obj.dict())
     return customer_obj
 
-@api_router.get("/customers", response_model=List[Customer])
-async def get_customers(_: dict = Depends(get_current_user)):
-    """Get all customers"""
-    customers = await db.customers.find().sort("name", 1).to_list(1000)
-    return [Customer(**c) for c in customers]
+@api_router.get("/customers")
+async def get_customers(
+    page: int = 1,
+    page_size: int = 50,
+    search: str = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get all customers with pagination and optional search"""
+    query = {}
+    if search:
+        query = {"$or": [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"contact": {"$regex": search, "$options": "i"}}
+        ]}
+
+    result = await paginate_results(
+        collection=db.customers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="name",
+        sort_order=1  # Ascending for names
+    )
+
+    # Transform to Customer models
+    result["items"] = [Customer(**c).dict() for c in result["items"]]
+    return result
 
 @api_router.get("/customers/{customer_id}", response_model=Customer)
 async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
@@ -1451,33 +1585,46 @@ async def create_customer_debit(
 
 @api_router.get("/customer-debits")
 async def get_customer_debits(
+    page: int = 1,
+    page_size: int = 50,
     customer_id: Optional[str] = None,
     status: Optional[str] = None,
     _: dict = Depends(get_current_user)
 ):
-    """Get customer debits with optional filters"""
-    
+    """Get customer debits with pagination and optional filters"""
+
     query = {}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
         query["status"] = status
-    
-    debits = await db.customer_debits.find(query).sort("created_at", -1).to_list(length=None)
-    
+
+    result = await paginate_results(
+        collection=db.customer_debits,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    debits = result["items"]
+
     # Update overdue status
     today = date.today().isoformat()
     for debit in debits:
         if debit["status"] == "pending" and debit.get("due_date") and debit["due_date"] < today:
             days_overdue = (date.today() - datetime.fromisoformat(debit["due_date"]).date()).days
             await db.customer_debits.update_one(
-                {"id": debit["id"]}, 
+                {"id": debit["id"]},
                 {"$set": {"status": "overdue", "days_overdue": days_overdue}}
             )
             debit["status"] = "overdue"
             debit["days_overdue"] = days_overdue
-    
-    return [CustomerDebit(**debit) for debit in debits]
+
+    # Transform to CustomerDebit models
+    result["items"] = [CustomerDebit(**debit).dict() for debit in debits]
+    return result
 
 @api_router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
 async def record_debit_payment(
@@ -1655,11 +1802,26 @@ async def create_payment_reminder(
 
 @api_router.get("/payment-reminders")
 async def get_pending_reminders(
+    page: int = 1,
+    page_size: int = 50,
+    status: str = "pending",
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Get all pending payment reminders"""
-    reminders = await db.payment_reminders.find({"status": "pending"}).sort("due_date", 1).to_list(length=None)
-    return [PaymentReminder(**reminder) for reminder in reminders]
+    """Get payment reminders with pagination and status filter"""
+    query = {"status": status} if status else {}
+
+    result = await paginate_results(
+        collection=db.payment_reminders,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="due_date",
+        sort_order=1  # Ascending - earliest due dates first
+    )
+
+    # Transform to PaymentReminder models
+    result["items"] = [PaymentReminder(**reminder).dict() for reminder in result["items"]]
+    return result
 
 @api_router.get("/payment-reminders/due-today")
 async def get_due_today_reminders(
@@ -1720,10 +1882,33 @@ async def create_supplier(
     await db.suppliers.insert_one(supplier_obj.dict())
     return supplier_obj
 
-@api_router.get("/suppliers", response_model=List[Supplier])
-async def get_suppliers(_: dict = Depends(get_current_user)):
-    suppliers = await db.suppliers.find().to_list(1000)
-    return [Supplier(**s) for s in suppliers]
+@api_router.get("/suppliers")
+async def get_suppliers(
+    page: int = 1,
+    page_size: int = 50,
+    search: str = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get all suppliers with pagination and optional search"""
+    query = {}
+    if search:
+        query = {"$or": [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"contact_person": {"$regex": search, "$options": "i"}}
+        ]}
+
+    result = await paginate_results(
+        collection=db.suppliers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="name",
+        sort_order=1
+    )
+
+    # Transform to Supplier models
+    result["items"] = [Supplier(**s).dict() for s in result["items"]]
+    return result
 
 @api_router.put("/suppliers/{supplier_id}", response_model=Supplier)
 async def update_supplier(supplier_id: str, supplier: SupplierCreate):
@@ -1830,10 +2015,29 @@ async def create_jewellery_entry(
     await db.jewellery_entries.insert_one(entry_obj.dict())
     return entry_obj
 
-@api_router.get("/jewellery-entries", response_model=List[JewelleryEntry])
-async def get_jewellery_entries():
-    entries = await db.jewellery_entries.find().sort("created_at", -1).to_list(1000)
-    return [JewelleryEntry(**e) for e in entries]
+@api_router.get("/jewellery-entries")
+async def get_jewellery_entries(
+    page: int = 1,
+    page_size: int = 50,
+    supplier_id: str = None
+):
+    """Get jewellery entries with pagination and optional supplier filter"""
+    query = {}
+    if supplier_id:
+        query["supplier_id"] = supplier_id
+
+    result = await paginate_results(
+        collection=db.jewellery_entries,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to JewelleryEntry models
+    result["items"] = [JewelleryEntry(**e).dict() for e in result["items"]]
+    return result
 
 @api_router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
 async def get_jewellery_entry(entry_id: str):
@@ -1886,15 +2090,44 @@ async def create_settlement(
     await db.settlements.insert_one(settlement_obj.dict())
     return settlement_obj
 
-@api_router.get("/settlements", response_model=List[Settlement])
-async def get_settlements():
-    settlements = await db.settlements.find().sort("created_at", -1).to_list(1000)
-    return [Settlement(**s) for s in settlements]
+@api_router.get("/settlements")
+async def get_settlements(
+    page: int = 1,
+    page_size: int = 50
+):
+    """Get all settlements with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
 
-@api_router.get("/settlements/supplier/{supplier_id}", response_model=List[Settlement])
-async def get_supplier_settlements(supplier_id: str):
-    settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
-    return [Settlement(**s) for s in settlements]
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
+
+@api_router.get("/settlements/supplier/{supplier_id}")
+async def get_supplier_settlements(
+    supplier_id: str,
+    page: int = 1,
+    page_size: int = 50
+):
+    """Get settlements for a specific supplier with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={"supplier_id": supplier_id},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
 
 @api_router.put("/settlements/{settlement_id}", response_model=Settlement)
 async def update_settlement(settlement_id: str, settlement: SettlementCreate):
