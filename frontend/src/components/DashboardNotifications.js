@@ -131,17 +131,38 @@ const DashboardNotifications = () => {
   const fetchOverdueInstallments = async () => {
     try {
       const response = await get('/customers');
-      const customers = response.data;
+      // Handle both paginated and non-paginated responses
+      const customers = response.data?.items || response.data || [];
       const overdue = [];
+
+      // Ensure customers is an array
+      if (!Array.isArray(customers)) {
+        console.warn('Customers response is not an array:', customers);
+        return { data: [] };
+      }
 
       for (const customer of customers) {
         const plansResponse = await get(`/installment-plans/${customer.id}`);
-        const plans = plansResponse.data;
+        // Handle both paginated and non-paginated responses
+        const plans = plansResponse.data?.items || plansResponse.data || [];
+
+        // Ensure plans is an array
+        if (!Array.isArray(plans)) {
+          console.warn('Plans response is not an array:', plans);
+          continue;
+        }
 
         for (const plan of plans) {
           if (plan.is_active && plan.remaining_amount > 0) {
             const scheduleResponse = await get(`/installment-plans/${plan.id}/schedule`);
-            const schedules = scheduleResponse.data;
+            // Handle both paginated and non-paginated responses
+            const schedules = scheduleResponse.data?.items || scheduleResponse.data || [];
+
+            // Ensure schedules is an array
+            if (!Array.isArray(schedules)) {
+              console.warn('Schedules response is not an array:', schedules);
+              continue;
+            }
 
             const overdueSchedules = schedules.filter(s =>
               s.status === 'overdue' || (s.status === 'pending' && new Date(s.due_date) < new Date())
@@ -171,7 +192,10 @@ const DashboardNotifications = () => {
 
     // Process approvals (admin only)
     if (isAdmin() && results[0]) {
-      const approvals = results[0].data || [];
+      // Handle both paginated and non-paginated responses
+      const approvalsData = results[0].data?.items || results[0].data || [];
+      const approvals = Array.isArray(approvalsData) ? approvalsData : [];
+
       approvals.forEach(approval => {
         allNotifications.push({
           id: `approval-${approval.id}`,
@@ -187,7 +211,10 @@ const DashboardNotifications = () => {
 
     // Process payment reminders (admin & staff)
     if ((isAdmin() || isStaff()) && results[isAdmin() ? 1 : 0]) {
-      const reminders = results[isAdmin() ? 1 : 0].data || [];
+      // Handle both paginated and non-paginated responses
+      const remindersData = results[isAdmin() ? 1 : 0].data?.items || results[isAdmin() ? 1 : 0].data || [];
+      const reminders = Array.isArray(remindersData) ? remindersData : [];
+
       reminders.forEach(reminder => {
         allNotifications.push({
           id: `reminder-${reminder.id}`,
@@ -203,7 +230,9 @@ const DashboardNotifications = () => {
 
     // Process overdue installments (admin & staff)
     if ((isAdmin() || isStaff()) && results[isAdmin() ? 2 : 1]) {
-      const overdue = results[isAdmin() ? 2 : 1].data || [];
+      // Handle both paginated and non-paginated responses
+      const overdueData = results[isAdmin() ? 2 : 1].data?.items || results[isAdmin() ? 2 : 1].data || [];
+      const overdue = Array.isArray(overdueData) ? overdueData : [];
       setOverduePlans(overdue);
 
       overdue.forEach(item => {
