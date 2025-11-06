@@ -1,13 +1,16 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, validator
 from typing import List, Optional, Union
 import uuid
 from datetime import datetime, timezone, timedelta, date
@@ -36,12 +39,14 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
 
 # JWT Configuration
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'fallback-secret-key')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+if not JWT_SECRET_KEY or JWT_SECRET_KEY == 'fallback-secret-key':
+    raise ValueError("JWT_SECRET_KEY must be set in environment variables. Generate with: openssl rand -hex 32")
 JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
 
-# Password hashing - using sha256_crypt as fallback due to bcrypt issues
-pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
+# Password hashing - using bcrypt (secure for passwords)
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Security
 security = HTTPBearer()
@@ -146,8 +151,80 @@ def get_r2_client():
     
     return s3_client
 
+# ============ PAGINATION HELPER ============
+
+async def paginate_results(
+    collection,
+    query: dict = {},
+    page: int = 1,
+    page_size: int = 50,
+    sort_by: str = "created_at",
+    sort_order: int = -1  # -1 for descending, 1 for ascending
+) -> dict:
+    """
+    Paginate MongoDB query results
+
+    Args:
+        collection: MongoDB collection object
+        query: MongoDB query filter
+        page: Page number (1-indexed)
+        page_size: Number of items per page (max 100)
+        sort_by: Field to sort by
+        sort_order: Sort order (-1 descending, 1 ascending)
+
+    Returns:
+        dict with total, items, page, page_size, total_pages
+    """
+    # Validate and limit page_size
+    page_size = min(max(1, page_size), 100)  # Between 1 and 100
+    page = max(1, page)  # At least page 1
+
+    # Calculate skip
+    skip = (page - 1) * page_size
+
+    # Get total count
+    total = await collection.count_documents(query)
+
+    # Get paginated results
+    cursor = collection.find(query).sort(sort_by, sort_order).skip(skip).limit(page_size)
+    items = await cursor.to_list(length=page_size)
+
+    # Calculate total pages
+    total_pages = (total + page_size - 1) // page_size  # Ceiling division
+
+    return {
+        "total": total,
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages
+    }
+
 # Create the main app
-app = FastAPI()
+app = FastAPI(
+    title="Navrang Jewellers API",
+    description="Business Management System for Jewellery Operations",
+    version="1.0.0",
+    docs_url="/api/docs",  # Enable API documentation
+    redoc_url="/api/redoc"
+)
+
+# Rate Limiting Setup
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    # Add security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -156,64 +233,72 @@ api_router = APIRouter(prefix="/api")
 # ============ DATABASE INITIALIZATION ============
 
 async def init_default_users():
-    """Initialize default users if they don't exist"""
-    default_users = [
-        {
-            "username": "vrajanandpara",
-            "password": "9429159819",
-            "full_name": "Vrajan Andpara", 
-            "role": "admin"
-        },
-        {
-            "username": "aakashm",
-            "password": "9328888215",
-            "full_name": "Aakash M",
-            "role": "staff"
-        },
-        {
-            "username": "mahendrabhai",
-            "password": "9925511841", 
-            "full_name": "Mahendra Bhai",
-            "role": "karigar"
-        }
-    ]
-    
-    for user_data in default_users:
-        existing_user = await db.users.find_one({"username": user_data["username"]})
-        if not existing_user:
-            user_obj = User(
-                username=user_data["username"],
-                full_name=user_data["full_name"],
-                role=user_data["role"]
-            )
-            
-            # Store with password hash
-            user_dict = user_obj.dict()
-            user_dict["password_hash"] = get_password_hash(user_data["password"])
-            
-            await db.users.insert_one(user_dict)
-            logging.info(f"Created default user: {user_data['username']} ({user_data['role']})")
+    """Initialize default admin user if no users exist"""
+    # Check if any admin user exists
+    admin_user = await db.users.find_one({"role": "admin"})
+
+    if not admin_user:
+        # Create initial admin user with TEMPORARY password
+        # IMPORTANT: User MUST change this password on first login
+        import secrets
+        temp_password = secrets.token_urlsafe(16)  # Generate random temporary password
+
+        user_obj = User(
+            username="admin",
+            full_name="System Administrator",
+            role="admin",
+            allowed_modules=[],
+            requires_approval=False
+        )
+
+        user_dict = user_obj.dict()
+        user_dict["password_hash"] = get_password_hash(temp_password)
+        user_dict["must_change_password"] = True  # Force password change
+        user_dict["temp_password"] = temp_password  # Store temporarily (will be removed after first login)
+
+        await db.users.insert_one(user_dict)
+        logging.warning("=" * 80)
+        logging.warning("INITIAL ADMIN ACCOUNT CREATED")
+        logging.warning(f"Username: admin")
+        logging.warning(f"Temporary Password: {temp_password}")
+        logging.warning("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
+        logging.warning("⚠️  You MUST change this password on first login!")
+        logging.warning("=" * 80)
 
 
 # ============ MODELS ============
 
+# Pagination models
+class PaginatedResponse(BaseModel):
+    total: int
+    items: List[dict]
+    page: int
+    page_size: int
+    total_pages: int
+
 # Authentication models
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    username: str
-    full_name: str
+    username: str = Field(..., min_length=3, max_length=50)
+    full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)  # Individual module permissions
     requires_approval: bool = True  # Whether this user's entries need approval
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class UserCreate(BaseModel):
-    username: str
-    password: str
-    full_name: str
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=8, max_length=100)
+    full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
+
+    @validator('password')
+    def validate_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('Password must be at least 8 characters long')
+        return v
 
 class UserLogin(BaseModel):
     username: str
@@ -223,6 +308,25 @@ class UserLogin(BaseModel):
 class UserPermissionsUpdate(BaseModel):
     allowed_modules: List[str]
     requires_approval: bool
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+    @validator('new_password')
+    def validate_new_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('New password must be at least 8 characters long')
+        return v
+
+class AdminPasswordChange(BaseModel):
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+    @validator('new_password')
+    def validate_new_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('New password must be at least 8 characters long')
+        return v
 
 class Token(BaseModel):
     access_token: str
@@ -266,63 +370,81 @@ class ModuleSettings(BaseModel):
 # Customer models for new sales module
 class Customer(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    name: str
-    contact: Optional[str] = None
-    address: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class CustomerCreate(BaseModel):
-    name: str
-    contact: Optional[str] = None
-    address: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
+
+    @validator('contact')
+    def validate_contact(cls, v):
+        if v and not v.replace('+', '').replace('-', '').replace(' ', '').isdigit():
+            raise ValueError('Contact must contain only digits, +, -, and spaces')
+        return v
 
 class SalesEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     customer_name: str
     transaction_type: str  # "credit" (customer owes) or "debit" (customer paid)
-    amount: float
-    description: str
+    amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class SalesEntryCreate(BaseModel):
     customer_id: str
     transaction_type: str
-    amount: float
-    description: str
+    amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
+
+    @validator('transaction_type')
+    def validate_transaction_type(cls, v):
+        if v not in ['credit', 'debit']:
+            raise ValueError('transaction_type must be either "credit" or "debit"')
+        return v
 
 # Customer Debit/Advance Models (for when customers owe money)
 class CustomerDebit(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     customer_name: str
-    debit_amount: float  # Amount customer owes
-    description: str
+    debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None  # When customer promised to pay
     payment_method: Optional[str] = "cash"  # Expected payment method
     status: str = "pending"  # pending, partial, paid
-    paid_amount: float = 0.0
-    remaining_amount: float = 0.0
+    paid_amount: float = Field(default=0.0, ge=0)
+    remaining_amount: float = Field(default=0.0, ge=0)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: Optional[str] = None
 
 class CustomerDebitCreate(BaseModel):
     customer_id: str
-    debit_amount: float
-    description: str
+    debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
+    description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None
     payment_method: Optional[str] = "cash"
+
+    @validator('due_date')
+    def validate_due_date(cls, v):
+        if v and v < date.today():
+            raise ValueError('Due date cannot be in the past')
+        return v
 
 class CustomerDebitPayment(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     debit_id: str
     customer_id: str
-    payment_amount: float
+    payment_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
     payment_date: date = Field(default_factory=date.today)
     payment_method: str = "cash"
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -553,20 +675,39 @@ class LedgerSummary(BaseModel):
 
 # ============ HELPER FUNCTIONS ============
 
-def validate_image_file(file: UploadFile) -> bool:
-    """Validate that uploaded file is a valid image"""
+def validate_image_file(file: UploadFile, file_content: bytes = None) -> bool:
+    """Validate that uploaded file is a valid image using magic bytes"""
     allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
-    
+
     if file.content_type not in allowed_types:
         return False
-    
+
     # Check file extension
     allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp']
     file_ext = os.path.splitext(file.filename)[1].lower()
-    
+
     if file_ext not in allowed_extensions:
         return False
-    
+
+    # Magic byte validation (if file content provided)
+    if file_content:
+        # Check magic bytes (file signatures)
+        magic_bytes = {
+            b'\xFF\xD8\xFF': 'jpeg',  # JPEG
+            b'\x89PNG\r\n\x1a\n': 'png',  # PNG
+            b'RIFF': 'webp',  # WebP (starts with RIFF)
+        }
+
+        is_valid = False
+        for magic, file_type in magic_bytes.items():
+            if file_content.startswith(magic):
+                is_valid = True
+                break
+
+        if not is_valid:
+            logging.warning(f"File validation failed: Magic bytes don't match image format")
+            return False
+
     return True
 
 def generate_unique_filename(original_filename: str) -> str:
@@ -583,11 +724,27 @@ def generate_unique_filename(original_filename: str) -> str:
 async def root():
     return {"message": "Navrang Jewellery Management System with Cloudflare R2 Storage"}
 
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint for monitoring"""
+    try:
+        # Check database connection
+        await db.command('ping')
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Health check failed: {str(e)}")
+        raise HTTPException(status_code=503, detail="Service unhealthy")
+
 
 # --- AUTHENTICATION ROUTES ---
 
 @api_router.post("/auth/login", response_model=Token)
-async def login(user_data: UserLogin):
+@limiter.limit("5/minute")  # Max 5 login attempts per minute
+async def login(request: Request, user_data: UserLogin):
     """Authenticate user and return access token"""
     # Get user from database
     user = await get_user_from_db(user_data.username)
@@ -691,19 +848,34 @@ async def create_user(
     
     return user_obj
 
-@api_router.get("/users", response_model=List[User])
-async def get_users(_: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Get all users (Admin only)"""
-    users = await db.users.find().to_list(length=None)
-    return [
+@api_router.get("/users")
+async def get_users(
+    page: int = 1,
+    page_size: int = 50,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get all users with pagination (Admin only)"""
+    result = await paginate_results(
+        collection=db.users,
+        query={},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform users to User model
+    result["items"] = [
         User(
             id=user["id"],
-            username=user["username"], 
+            username=user["username"],
             full_name=user["full_name"],
             role=user["role"],
             created_at=user["created_at"]
-        ) for user in users
+        ).dict() for user in result["items"]
     ]
+
+    return result
 
 @api_router.delete("/users/{user_id}")
 async def delete_user(
@@ -758,13 +930,77 @@ async def get_user_permissions(
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
+
     return {
         "user_id": user_id,
         "username": user["username"],
         "full_name": user["full_name"],
         "allowed_modules": user.get("allowed_modules", []),
         "requires_approval": user.get("requires_approval", True)
+    }
+
+@api_router.post("/users/change-password")
+async def change_own_password(
+    password_data: PasswordChange,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change own password (All authenticated users)"""
+    # Get user from database
+    user = await db.users.find_one({"id": current_user["id"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Verify current password
+    if not verify_password(password_data.current_password, user["password_hash"]):
+        raise HTTPException(
+            status_code=400,
+            detail="Current password is incorrect"
+        )
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": current_user["id"]},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to update password")
+
+    logging.info(f"User {current_user['username']} changed their password")
+    return {"message": "Password changed successfully"}
+
+@api_router.post("/users/{user_id}/reset-password")
+async def admin_reset_user_password(
+    user_id: str,
+    password_data: AdminPasswordChange,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reset any user's password (Admin only)"""
+    # Find user
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to reset password")
+
+    logging.info(f"Admin {current_user['username']} reset password for user {user['username']}")
+    return {
+        "message": f"Password reset successfully for user {user['username']}",
+        "user_id": user_id,
+        "username": user["username"]
     }
 
 
@@ -786,11 +1022,27 @@ async def submit_for_approval(
     await db.pending_approvals.insert_one(approval.dict())
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
-@api_router.get("/approvals", response_model=List[PendingApproval])
-async def get_pending_approvals(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Get all pending approvals (Admin only)"""
-    approvals = await db.pending_approvals.find({"status": "pending"}).to_list(length=None)
-    return [PendingApproval(**approval) for approval in approvals]
+@api_router.get("/approvals")
+async def get_pending_approvals(
+    page: int = 1,
+    page_size: int = 50,
+    status: str = "pending",
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get pending approvals with pagination (Admin only)"""
+    query = {"status": status} if status else {}
+    result = await paginate_results(
+        collection=db.pending_approvals,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="submitted_at",
+        sort_order=-1
+    )
+
+    # Transform to PendingApproval models
+    result["items"] = [PendingApproval(**approval).dict() for approval in result["items"]]
+    return result
 
 @api_router.post("/approvals/{approval_id}/approve")
 async def approve_entry(
@@ -920,11 +1172,33 @@ async def create_customer(
     await db.customers.insert_one(customer_obj.dict())
     return customer_obj
 
-@api_router.get("/customers", response_model=List[Customer])
-async def get_customers(_: dict = Depends(get_current_user)):
-    """Get all customers"""
-    customers = await db.customers.find().sort("name", 1).to_list(1000)
-    return [Customer(**c) for c in customers]
+@api_router.get("/customers")
+async def get_customers(
+    page: int = 1,
+    page_size: int = 50,
+    search: str = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get all customers with pagination and optional search"""
+    query = {}
+    if search:
+        query = {"$or": [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"contact": {"$regex": search, "$options": "i"}}
+        ]}
+
+    result = await paginate_results(
+        collection=db.customers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="name",
+        sort_order=1  # Ascending for names
+    )
+
+    # Transform to Customer models
+    result["items"] = [Customer(**c).dict() for c in result["items"]]
+    return result
 
 @api_router.get("/customers/{customer_id}", response_model=Customer)
 async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
@@ -1394,33 +1668,46 @@ async def create_customer_debit(
 
 @api_router.get("/customer-debits")
 async def get_customer_debits(
+    page: int = 1,
+    page_size: int = 50,
     customer_id: Optional[str] = None,
     status: Optional[str] = None,
     _: dict = Depends(get_current_user)
 ):
-    """Get customer debits with optional filters"""
-    
+    """Get customer debits with pagination and optional filters"""
+
     query = {}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
         query["status"] = status
-    
-    debits = await db.customer_debits.find(query).sort("created_at", -1).to_list(length=None)
-    
+
+    result = await paginate_results(
+        collection=db.customer_debits,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    debits = result["items"]
+
     # Update overdue status
     today = date.today().isoformat()
     for debit in debits:
         if debit["status"] == "pending" and debit.get("due_date") and debit["due_date"] < today:
             days_overdue = (date.today() - datetime.fromisoformat(debit["due_date"]).date()).days
             await db.customer_debits.update_one(
-                {"id": debit["id"]}, 
+                {"id": debit["id"]},
                 {"$set": {"status": "overdue", "days_overdue": days_overdue}}
             )
             debit["status"] = "overdue"
             debit["days_overdue"] = days_overdue
-    
-    return [CustomerDebit(**debit) for debit in debits]
+
+    # Transform to CustomerDebit models
+    result["items"] = [CustomerDebit(**debit).dict() for debit in debits]
+    return result
 
 @api_router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
 async def record_debit_payment(
@@ -1598,11 +1885,26 @@ async def create_payment_reminder(
 
 @api_router.get("/payment-reminders")
 async def get_pending_reminders(
+    page: int = 1,
+    page_size: int = 50,
+    status: str = "pending",
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Get all pending payment reminders"""
-    reminders = await db.payment_reminders.find({"status": "pending"}).sort("due_date", 1).to_list(length=None)
-    return [PaymentReminder(**reminder) for reminder in reminders]
+    """Get payment reminders with pagination and status filter"""
+    query = {"status": status} if status else {}
+
+    result = await paginate_results(
+        collection=db.payment_reminders,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="due_date",
+        sort_order=1  # Ascending - earliest due dates first
+    )
+
+    # Transform to PaymentReminder models
+    result["items"] = [PaymentReminder(**reminder).dict() for reminder in result["items"]]
+    return result
 
 @api_router.get("/payment-reminders/due-today")
 async def get_due_today_reminders(
@@ -1663,10 +1965,33 @@ async def create_supplier(
     await db.suppliers.insert_one(supplier_obj.dict())
     return supplier_obj
 
-@api_router.get("/suppliers", response_model=List[Supplier])
-async def get_suppliers(_: dict = Depends(get_current_user)):
-    suppliers = await db.suppliers.find().to_list(1000)
-    return [Supplier(**s) for s in suppliers]
+@api_router.get("/suppliers")
+async def get_suppliers(
+    page: int = 1,
+    page_size: int = 50,
+    search: str = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get all suppliers with pagination and optional search"""
+    query = {}
+    if search:
+        query = {"$or": [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"contact_person": {"$regex": search, "$options": "i"}}
+        ]}
+
+    result = await paginate_results(
+        collection=db.suppliers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="name",
+        sort_order=1
+    )
+
+    # Transform to Supplier models
+    result["items"] = [Supplier(**s).dict() for s in result["items"]]
+    return result
 
 @api_router.put("/suppliers/{supplier_id}", response_model=Supplier)
 async def update_supplier(supplier_id: str, supplier: SupplierCreate):
@@ -1691,23 +2016,28 @@ async def delete_supplier(supplier_id: str):
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
 
 @api_router.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
+@limiter.limit("20/minute")  # Max 20 uploads per minute
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)  # Require authentication
+):
     try:
-        # Validate file type
-        if not validate_image_file(file):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
-            )
-        
-        # Check file size (10MB limit)
+        # Check file size (10MB limit) - do this first before reading content
         file_content = await file.read()
         file_size_mb = len(file_content) / (1024 * 1024)
-        
+
         if file_size_mb > 10:
             raise HTTPException(
                 status_code=400,
                 detail="File size exceeds 10MB limit."
+            )
+
+        # Validate file type with magic byte checking
+        if not validate_image_file(file, file_content):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
             )
         
         # Generate unique filename
@@ -1768,10 +2098,29 @@ async def create_jewellery_entry(
     await db.jewellery_entries.insert_one(entry_obj.dict())
     return entry_obj
 
-@api_router.get("/jewellery-entries", response_model=List[JewelleryEntry])
-async def get_jewellery_entries():
-    entries = await db.jewellery_entries.find().sort("created_at", -1).to_list(1000)
-    return [JewelleryEntry(**e) for e in entries]
+@api_router.get("/jewellery-entries")
+async def get_jewellery_entries(
+    page: int = 1,
+    page_size: int = 50,
+    supplier_id: str = None
+):
+    """Get jewellery entries with pagination and optional supplier filter"""
+    query = {}
+    if supplier_id:
+        query["supplier_id"] = supplier_id
+
+    result = await paginate_results(
+        collection=db.jewellery_entries,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to JewelleryEntry models
+    result["items"] = [JewelleryEntry(**e).dict() for e in result["items"]]
+    return result
 
 @api_router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
 async def get_jewellery_entry(entry_id: str):
@@ -1824,15 +2173,44 @@ async def create_settlement(
     await db.settlements.insert_one(settlement_obj.dict())
     return settlement_obj
 
-@api_router.get("/settlements", response_model=List[Settlement])
-async def get_settlements():
-    settlements = await db.settlements.find().sort("created_at", -1).to_list(1000)
-    return [Settlement(**s) for s in settlements]
+@api_router.get("/settlements")
+async def get_settlements(
+    page: int = 1,
+    page_size: int = 50
+):
+    """Get all settlements with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
 
-@api_router.get("/settlements/supplier/{supplier_id}", response_model=List[Settlement])
-async def get_supplier_settlements(supplier_id: str):
-    settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
-    return [Settlement(**s) for s in settlements]
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
+
+@api_router.get("/settlements/supplier/{supplier_id}")
+async def get_supplier_settlements(
+    supplier_id: str,
+    page: int = 1,
+    page_size: int = 50
+):
+    """Get settlements for a specific supplier with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={"supplier_id": supplier_id},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
 
 @api_router.put("/settlements/{settlement_id}", response_model=Settlement)
 async def update_settlement(settlement_id: str, settlement: SettlementCreate):
@@ -1972,12 +2350,25 @@ async def get_supplier_ledger(supplier_id: str):
 # Include the router in the main app
 app.include_router(api_router)
 
+# CORS Configuration - Secure Setup
+cors_origins = os.environ.get('CORS_ORIGINS', '').split(',')
+# Remove empty strings and whitespace
+cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
+
+# Validate CORS configuration
+if not cors_origins or '*' in cors_origins:
+    logging.warning("⚠️  CORS_ORIGINS not properly configured. Using default.")
+    cors_origins = ["http://localhost:3000", "http://localhost:5000"]  # Safe defaults for development
+
+logging.info(f"CORS allowed origins: {cors_origins}")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+    max_age=600,  # Cache preflight requests for 10 minutes
 )
 
 # Configure logging

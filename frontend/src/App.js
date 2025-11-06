@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
 import Module1Dashboard from "./pages/Module1Dashboard";
@@ -19,12 +20,55 @@ import NotificationCenter from "./pages/NotificationCenter";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
+// OneSignal App ID from environment variable
+const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
+
 function App() {
+  const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
+
+  // Initialize OneSignal when app loads using native Web SDK
+  useEffect(() => {
+    console.log('=== OneSignal Initialization Start ===');
+    console.log('App ID from env:', ONESIGNAL_APP_ID);
+    console.log('App ID valid:', ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here');
+
+    if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
+      console.log('Initializing OneSignal with native Web SDK approach');
+
+      // Use OneSignalDeferred pattern (recommended by OneSignal for web)
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          console.log('OneSignal SDK loaded, starting init...');
+
+          await OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            allowLocalhostAsSecureOrigin: true,
+            serviceWorkerParam: { scope: '/' },
+            serviceWorkerPath: 'OneSignalSDKWorker.js',
+          });
+
+          console.log('✅ OneSignal initialized successfully!');
+          console.log('window.OneSignal available:', !!window.OneSignal);
+          setOneSignalInitialized(true);
+
+        } catch (error) {
+          console.error('❌ OneSignal initialization error:', error);
+          console.error('Error details:', error);
+        }
+      });
+    } else {
+      console.warn('⚠️ OneSignal App ID not configured or invalid');
+      console.warn('Expected format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
+      console.warn('Current value:', ONESIGNAL_APP_ID);
+    }
+  }, []);
   return (
-    <div className="App">
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
+    <ErrorBoundary>
+      <div className="App">
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             
@@ -148,6 +192,7 @@ function App() {
         </BrowserRouter>
       </AuthProvider>
     </div>
+    </ErrorBoundary>
   );
 }
 

@@ -9,6 +9,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post } from '../utils/api';
 import { API } from '../App';
+import Pagination from '../components/Pagination';
 
 const NotificationCenter = () => {
   const navigate = useNavigate();
@@ -18,7 +19,15 @@ const NotificationCenter = () => {
   const [selectedApproval, setSelectedApproval] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [expandedApprovals, setExpandedApprovals] = useState({});
   const audioRef = useRef(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
 
   // Using centralized API utility - no need for manual config
 
@@ -35,18 +44,40 @@ const NotificationCenter = () => {
     if (isAdmin() && token) {
       fetchPendingApprovals();
     }
-  }, [isAdmin, token]);
+  }, [isAdmin, token, currentPage]);
 
   const fetchPendingApprovals = async () => {
     try {
+      setIsLoading(true);
       console.log('Fetching approvals...');
-      const response = await get('/approvals');
+
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString(),
+        status: 'pending'
+      });
+
+      const response = await get(`/approvals?${params.toString()}`);
       console.log('Approvals response:', response.data);
-      setPendingApprovals(response.data);
-      
-      // Play sound if there are new approvals
-      if (response.data.length > 0 && audioRef.current) {
-        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+
+      // Handle paginated response
+      if (response.data.items) {
+        setPendingApprovals(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+
+        // Play sound if there are new approvals
+        if (response.data.items.length > 0 && audioRef.current) {
+          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+        }
+      } else {
+        // Fallback for old non-paginated response
+        setPendingApprovals(response.data);
+
+        // Play sound if there are new approvals
+        if (response.data.length > 0 && audioRef.current) {
+          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+        }
       }
     } catch (error) {
       console.error('Error fetching pending approvals:', error);
@@ -161,6 +192,18 @@ const NotificationCenter = () => {
     }
   };
 
+  const toggleExpanded = (approvalId) => {
+    setExpandedApprovals(prev => ({
+      ...prev,
+      [approvalId]: !prev[approvalId]
+    }));
+  };
+
+  const viewFullDetails = (approval) => {
+    setSelectedApproval(approval);
+    setShowDetailModal(true);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
       <Header 
@@ -201,15 +244,23 @@ const NotificationCenter = () => {
             </div>
 
             {pendingApprovals.map((approval) => (
-              <Card key={approval.id} className="p-6 border border-amber-200 shadow-sm">
+              <Card key={approval.id} className="p-6 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Left side - Entry Details */}
                   <div className="flex-1">
                     <div className="flex items-start justify-between mb-4">
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          {getEntryTypeLabel(approval.type)}
-                        </h3>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="text-lg font-semibold text-gray-900">
+                            {getEntryTypeLabel(approval.type)}
+                          </h3>
+                          <Button
+                            onClick={() => viewFullDetails(approval)}
+                            className="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-xs px-3 py-1"
+                          >
+                            👁️ View Full Details
+                          </Button>
+                        </div>
                         <p className="text-sm text-gray-600">
                           Submitted by: <span className="font-medium">{approval.submitted_by_name}</span>
                         </p>
@@ -217,7 +268,7 @@ const NotificationCenter = () => {
                           {formatDate(approval.created_at)}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right ml-4">
                         <p className="text-lg font-bold text-amber-600">
                           {formatAmount(approval.data, approval.type)}
                         </p>
@@ -227,10 +278,36 @@ const NotificationCenter = () => {
                       </div>
                     </div>
 
-                    {/* Entry Details */}
-                    {approval.type === 'jewellery_entry' && approval.data.items && (
+                    {/* Quick Summary - Always Visible */}
+                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-lg mb-3 border border-blue-200">
+                      <div className="flex items-center justify-between">
+                        <div className="text-sm">
+                          {approval.type === 'jewellery_entry' && approval.data.items && (
+                            <span className="font-medium text-gray-900">
+                              {approval.data.items.length} item{approval.data.items.length > 1 ? 's' : ''} •
+                              {approval.data.items.length === 1 && approval.data.items[0].supplier_name ?
+                                ` ${approval.data.items[0].supplier_name}` : ' Multiple suppliers'}
+                            </span>
+                          )}
+                          {approval.type === 'settlement' && (
+                            <span className="font-medium text-gray-900">
+                              ₹{approval.data.amount} via {approval.data.mode}
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          onClick={() => toggleExpanded(approval.id)}
+                          className="bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs px-2 py-1"
+                        >
+                          {expandedApprovals[approval.id] ? '▲ Less' : '▼ More'}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Entry Details - Expandable */}
+                    {expandedApprovals[approval.id] && approval.type === 'jewellery_entry' && approval.data.items && (
                       <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                        <h4 className="font-medium text-gray-900 mb-3">Jewellery Items:</h4>
+                        <h4 className="font-medium text-gray-900 mb-3">📋 Detailed Jewellery Items:</h4>
                         <div className="space-y-3">
                           {approval.data.items.map((item, index) => (
                             <div key={index} className="bg-white p-3 rounded border">
@@ -264,9 +341,9 @@ const NotificationCenter = () => {
                       </div>
                     )}
 
-                    {approval.type === 'settlement' && (
+                    {expandedApprovals[approval.id] && approval.type === 'settlement' && (
                       <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                        <h4 className="font-medium text-gray-900 mb-3">Settlement Details:</h4>
+                        <h4 className="font-medium text-gray-900 mb-3">💰 Settlement Details:</h4>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                           <div>
                             <span className="font-medium text-gray-700">Amount:</span>
@@ -348,6 +425,178 @@ const NotificationCenter = () => {
           </div>
         )}
 
+        {/* Full Details Modal */}
+        {showDetailModal && selectedApproval && (
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 overflow-y-auto">
+            <Card className="w-full max-w-4xl p-6 bg-white my-8 max-h-[90vh] overflow-y-auto">
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-2">
+                    {getEntryTypeLabel(selectedApproval.type)} - Full Details
+                  </h3>
+                  <p className="text-sm text-gray-600">
+                    Submitted by: <span className="font-semibold">{selectedApproval.submitted_by_name}</span>
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {formatDate(selectedApproval.submitted_at)}
+                  </p>
+                </div>
+                <Button
+                  onClick={() => setShowDetailModal(false)}
+                  className="bg-gray-500 hover:bg-gray-600 text-white"
+                >
+                  ✕ Close
+                </Button>
+              </div>
+
+              {/* Entry Type Badge */}
+              <div className="mb-6 flex gap-3 items-center">
+                <span className="px-4 py-2 bg-amber-100 text-amber-800 text-sm font-medium rounded-full">
+                  {getEntryTypeLabel(selectedApproval.type)}
+                </span>
+                <span className="px-4 py-2 bg-orange-100 text-orange-800 text-sm font-medium rounded-full">
+                  Pending Approval
+                </span>
+                <span className="text-lg font-bold text-amber-600">
+                  {formatAmount(selectedApproval.data, selectedApproval.type)}
+                </span>
+              </div>
+
+              {/* Jewellery Entry Details */}
+              {selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items && (
+                <div className="mb-6">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-4">💎 Jewellery Items ({selectedApproval.data.items.length})</h4>
+                  <div className="space-y-4">
+                    {selectedApproval.data.items.map((item, index) => (
+                      <Card key={index} className="p-4 border border-gray-200">
+                        <div className="flex items-start justify-between mb-3">
+                          <h5 className="font-semibold text-gray-900">Item #{index + 1}</h5>
+                          {item.jewellery_image && (
+                            <Button
+                              onClick={() => viewImage(item.jewellery_image)}
+                              className="bg-purple-100 hover:bg-purple-200 text-purple-700 text-xs px-3 py-1"
+                            >
+                              🖼️ View Image
+                            </Button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 text-sm">
+                          <div>
+                            <span className="font-medium text-gray-600">Supplier:</span>
+                            <p className="text-gray-900 font-semibold">{item.supplier_name}</p>
+                          </div>
+                          <div>
+                            <span className="font-medium text-gray-600">Net Weight:</span>
+                            <p className="text-gray-900">{item.net_weight}g</p>
+                          </div>
+                          <div>
+                            <span className="font-medium text-gray-600">Purity:</span>
+                            <p className="text-gray-900">{item.purity}K</p>
+                          </div>
+                          <div>
+                            <span className="font-medium text-gray-600">Fine Payable:</span>
+                            <p className="text-amber-600 font-bold">{item.fine_payable}g</p>
+                          </div>
+                          {item.extra_charges > 0 && (
+                            <div>
+                              <span className="font-medium text-gray-600">Extra Charges:</span>
+                              <p className="text-gray-900">₹{item.extra_charges}</p>
+                            </div>
+                          )}
+                          {item.notes && (
+                            <div className="col-span-full">
+                              <span className="font-medium text-gray-600">Notes:</span>
+                              <p className="text-gray-900">{item.notes}</p>
+                            </div>
+                          )}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Settlement Details */}
+              {selectedApproval.type === 'settlement' && (
+                <div className="mb-6">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-4">💰 Settlement Information</h4>
+                  <Card className="p-4 border border-gray-200">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                      <div>
+                        <span className="font-medium text-gray-600">Amount:</span>
+                        <p className="text-gray-900 font-bold text-lg">₹{selectedApproval.data.amount}</p>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Payment Mode:</span>
+                        <p className="text-gray-900">{selectedApproval.data.mode}</p>
+                      </div>
+                      {selectedApproval.data.description && (
+                        <div className="col-span-full">
+                          <span className="font-medium text-gray-600">Description:</span>
+                          <p className="text-gray-900">{selectedApproval.data.description}</p>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {/* Notes */}
+              {selectedApproval.data.notes && (
+                <div className="mb-6">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-2">📝 Additional Notes</h4>
+                  <Card className="p-4 bg-blue-50 border border-blue-200">
+                    <p className="text-blue-900">{selectedApproval.data.notes}</p>
+                  </Card>
+                </div>
+              )}
+
+              {/* Images Section */}
+              <div className="mb-6">
+                <h4 className="text-lg font-semibold text-gray-900 mb-3">🖼️ Attachments</h4>
+                <div className="flex gap-3 flex-wrap">
+                  {selectedApproval.data.voucher_image && (
+                    <Button
+                      onClick={() => viewImage(selectedApproval.data.voucher_image)}
+                      className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3"
+                    >
+                      📄 View Voucher Image
+                    </Button>
+                  )}
+                  {selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items &&
+                   selectedApproval.data.items.filter(item => item.jewellery_image).length > 0 && (
+                    <span className="text-sm text-gray-600 flex items-center">
+                      💎 {selectedApproval.data.items.filter(item => item.jewellery_image).length} jewellery image(s) available (view from items above)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3 pt-4 border-t">
+                <Button
+                  onClick={() => {
+                    setShowDetailModal(false);
+                    handleApprove(selectedApproval.id);
+                  }}
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-3 text-lg"
+                >
+                  ✅ Approve Entry
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowDetailModal(false);
+                    setShowRejectModal(true);
+                  }}
+                  className="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-3 text-lg"
+                >
+                  ❌ Reject Entry
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
+
         {/* Reject Modal */}
         {showRejectModal && selectedApproval && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -388,6 +637,20 @@ const NotificationCenter = () => {
                 </Button>
               </div>
             </Card>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!isLoading && totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              loading={isLoading}
+            />
           </div>
         )}
 

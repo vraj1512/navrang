@@ -9,6 +9,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import { API } from '../App';
+import Pagination from '../components/Pagination';
 
 const UserManagement = () => {
   const navigate = useNavigate();
@@ -20,6 +21,15 @@ const UserManagement = () => {
   const [editingPermissions, setEditingPermissions] = useState(null);
   const [moduleSettings, setModuleSettings] = useState([]);
   const [showModuleSettings, setShowModuleSettings] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [pageSize] = useState(50);
+
   const [formData, setFormData] = useState({
     username: '',
     password: '',
@@ -55,12 +65,27 @@ const UserManagement = () => {
   useEffect(() => {
     fetchUsers();
     fetchModuleSettings();
-  }, []);
+  }, [currentPage]);
 
   const fetchUsers = async () => {
     try {
-      const response = await get('/users');
-      setUsers(response.data);
+      setIsLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        page_size: pageSize.toString()
+      });
+
+      const response = await get(`/users?${params.toString()}`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setUsers(response.data.items);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+      } else {
+        // Fallback for old non-paginated response
+        setUsers(response.data);
+      }
     } catch (error) {
       console.error('Error fetching users:', error);
       if (error.response?.status === 401) {
@@ -213,6 +238,30 @@ const UserManagement = () => {
         navigate('/');
       } else {
         toast.error(error.response?.data?.detail || 'Failed to delete user');
+      }
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!newPassword || newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters long');
+      return;
+    }
+
+    try {
+      const response = await post(`/users/${resettingPassword.id}/reset-password`, {
+        new_password: newPassword
+      });
+      toast.success(response.data.message || 'Password reset successfully');
+      setResettingPassword(null);
+      setNewPassword('');
+    } catch (error) {
+      console.error('Error resetting password:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to reset password');
       }
     }
   };
@@ -372,12 +421,21 @@ const UserManagement = () => {
                     }
                   </div>
                   
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <Button
                       onClick={() => handleEditPermissions(userData)}
                       className="flex-1 bg-blue-100 hover:bg-blue-200 text-blue-700 py-1 px-3 rounded text-sm font-medium transition-colors"
                     >
                       Edit Permissions
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setResettingPassword(userData);
+                        setNewPassword('');
+                      }}
+                      className="flex-1 bg-green-100 hover:bg-green-200 text-green-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                    >
+                      Reset Password
                     </Button>
                     {userData.id !== user?.id && (
                       <Button
@@ -388,8 +446,8 @@ const UserManagement = () => {
                       </Button>
                     )}
                     {userData.id === user?.id && (
-                      <div className="flex-1 bg-amber-100 text-amber-800 py-1 px-3 rounded text-sm font-medium text-center">
-                        Current User
+                      <div className="flex-1 bg-amber-50 text-amber-700 py-1 px-3 rounded text-xs font-medium text-center border border-amber-200">
+                        (You)
                       </div>
                     )}
                   </div>
@@ -553,6 +611,79 @@ const UserManagement = () => {
               </div>
             </div>
           </Card>
+        )}
+
+        {/* Password Reset Modal */}
+        {resettingPassword && (
+          <Card className="mt-8 p-6 border border-green-200 shadow-lg bg-green-50">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Reset Password: {resettingPassword.full_name}
+              </h3>
+              <Button
+                onClick={() => {
+                  setResettingPassword(null);
+                  setNewPassword('');
+                }}
+                className="bg-gray-500 hover:bg-gray-600 text-white text-sm px-4 py-2"
+              >
+                Cancel
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-lg border">
+                <Label htmlFor="newPassword" className="text-gray-900 font-medium mb-2 block">
+                  New Password
+                </Label>
+                <Input
+                  id="newPassword"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (min 8 characters)"
+                  className="w-full"
+                  autoComplete="new-password"
+                />
+                <p className="text-sm text-gray-600 mt-2">
+                  Password must be at least 8 characters long.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <Button
+                  onClick={handleResetPassword}
+                  className="bg-green-600 hover:bg-green-700 text-white px-6 py-2"
+                  disabled={!newPassword || newPassword.length < 8}
+                >
+                  Reset Password
+                </Button>
+                <Button
+                  onClick={() => {
+                    setResettingPassword(null);
+                    setNewPassword('');
+                  }}
+                  className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Pagination */}
+        {!isLoading && totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              loading={isLoading}
+            />
+          </div>
         )}
 
         {/* Role Information */}

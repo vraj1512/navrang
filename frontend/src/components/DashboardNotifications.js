@@ -2,9 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
-import { get, post } from '../utils/api';
-import { notificationManager, NotificationTypes, sendNotification } from '../utils/notifications';
+import { get } from '../utils/api';
 import { toast } from 'sonner';
+
+// Notification types
+const NotificationTypes = {
+  PAYMENT_RECEIVED: 'payment',
+  APPROVAL_NEEDED: 'approval',
+  PAYMENT_REMINDER: 'reminder',
+  SYSTEM_ALERT: 'system',
+  JEWELLERY_ENTRY: 'jewellery',
+  SETTLEMENT_CREATED: 'settlement'
+};
 
 const DashboardNotifications = () => {
   const { user, isAdmin, isStaff } = useAuth();
@@ -13,41 +22,81 @@ const DashboardNotifications = () => {
   const [overduePlans, setOverduePlans] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notificationPermission, setNotificationPermission] = useState('default');
+  const [oneSignalReady, setOneSignalReady] = useState(false);
 
   useEffect(() => {
-    initializeNotifications();
+    // Check if OneSignal is initialized
+    checkOneSignalInitialization();
     fetchDashboardNotifications();
-    
+
     // Set up periodic refresh
     const interval = setInterval(fetchDashboardNotifications, 30000); // 30 seconds
-    
+
     return () => clearInterval(interval);
   }, [user]);
 
-  // Initialize notifications when component mounts
-  useEffect(() => {
-    if (user && (isAdmin() || isStaff())) {
-      // Start background monitoring
-      notificationManager.initialize().then(() => {
-        notificationManager.checkForNotifications();
-      });
-    }
-  }, [user, isAdmin, isStaff]);
+  const checkOneSignalInitialization = async () => {
+    // Try to initialize OneSignal with retries over 10 seconds max
+    const maxRetries = 10;
+    const retryDelay = 1000; // 1 second between retries
 
-  const initializeNotifications = async () => {
-    try {
-      const granted = await notificationManager.requestPermission();
-      setNotificationPermission(granted ? 'granted' : 'denied');
-    } catch (error) {
-      console.warn('Notification initialization failed:', error);
-      setNotificationPermission('denied');
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        console.log(`OneSignal check attempt ${attempt + 1}/${maxRetries}`);
+
+        // Check if OneSignal is available on window object
+        if (window.OneSignal) {
+          console.log('OneSignal found on window object');
+
+          // Try to check if it's actually ready
+          const isPushSupported = await window.OneSignal.Notifications.isPushSupported();
+          console.log('Push supported:', isPushSupported);
+
+          if (isPushSupported) {
+            const permission = await window.OneSignal.Notifications.permission;
+            setNotificationPermission(permission ? 'granted' : 'default');
+            console.log('Permission status:', permission);
+
+            // Tag user with role if permission granted
+            if (permission && user) {
+              await window.OneSignal.User.addTag('role', user.role);
+              await window.OneSignal.User.addTag('userId', user.id);
+              console.log('User tagged with role:', user.role);
+            }
+          }
+
+          setOneSignalReady(true);
+          console.log('OneSignal ready!');
+          return; // Success! Exit the retry loop
+        }
+
+        // OneSignal not ready yet, wait before retry
+        await new Promise(resolve => setTimeout(resolve, retryDelay));
+
+      } catch (error) {
+        console.warn(`OneSignal check attempt ${attempt + 1} failed:`, error);
+
+        // If this is the last attempt, give up
+        if (attempt === maxRetries - 1) {
+          console.error('OneSignal initialization failed after all retries');
+          setOneSignalReady(false);
+          toast.error('Notification service unavailable. App will work without push notifications.');
+        } else {
+          // Wait before next retry
+          await new Promise(resolve => setTimeout(resolve, retryDelay));
+        }
+      }
     }
+
+    // If we get here, all retries failed
+    console.warn('OneSignal not available after 10 seconds, continuing without it');
+    setOneSignalReady(false);
   };
 
   const fetchDashboardNotifications = async () => {
     try {
       const promises = [];
-      
+
       // Fetch based on user role
       if (isAdmin()) {
         promises.push(
@@ -63,7 +112,7 @@ const DashboardNotifications = () => {
       }
 
       const results = await Promise.all(promises.filter(Boolean));
-      
+
       if (isAdmin()) {
         setPendingApprovals(results[0]?.data || []);
         processNotifications(results);
@@ -81,22 +130,43 @@ const DashboardNotifications = () => {
   const fetchOverdueInstallments = async () => {
     try {
       const response = await get('/customers');
-      const customers = response.data;
+      // Handle both paginated and non-paginated responses
+      const customers = response.data?.items || response.data || [];
       const overdue = [];
-      
+
+      // Ensure customers is an array
+      if (!Array.isArray(customers)) {
+        console.warn('Customers response is not an array:', customers);
+        return { data: [] };
+      }
+
       for (const customer of customers) {
         const plansResponse = await get(`/installment-plans/${customer.id}`);
-        const plans = plansResponse.data;
-        
+        // Handle both paginated and non-paginated responses
+        const plans = plansResponse.data?.items || plansResponse.data || [];
+
+        // Ensure plans is an array
+        if (!Array.isArray(plans)) {
+          console.warn('Plans response is not an array:', plans);
+          continue;
+        }
+
         for (const plan of plans) {
           if (plan.is_active && plan.remaining_amount > 0) {
             const scheduleResponse = await get(`/installment-plans/${plan.id}/schedule`);
-            const schedules = scheduleResponse.data;
-            
-            const overdueSchedules = schedules.filter(s => 
+            // Handle both paginated and non-paginated responses
+            const schedules = scheduleResponse.data?.items || scheduleResponse.data || [];
+
+            // Ensure schedules is an array
+            if (!Array.isArray(schedules)) {
+              console.warn('Schedules response is not an array:', schedules);
+              continue;
+            }
+
+            const overdueSchedules = schedules.filter(s =>
               s.status === 'overdue' || (s.status === 'pending' && new Date(s.due_date) < new Date())
             );
-            
+
             if (overdueSchedules.length > 0) {
               overdue.push({
                 customer: customer.name,
@@ -108,7 +178,7 @@ const DashboardNotifications = () => {
           }
         }
       }
-      
+
       return { data: overdue };
     } catch (error) {
       console.error('Error fetching overdue installments:', error);
@@ -118,10 +188,13 @@ const DashboardNotifications = () => {
 
   const processNotifications = (results) => {
     const allNotifications = [];
-    
+
     // Process approvals (admin only)
     if (isAdmin() && results[0]) {
-      const approvals = results[0].data || [];
+      // Handle both paginated and non-paginated responses
+      const approvalsData = results[0].data?.items || results[0].data || [];
+      const approvals = Array.isArray(approvalsData) ? approvalsData : [];
+
       approvals.forEach(approval => {
         allNotifications.push({
           id: `approval-${approval.id}`,
@@ -133,22 +206,14 @@ const DashboardNotifications = () => {
           action: () => window.location.href = '/notifications'
         });
       });
-      
-      // Send push notifications for new approvals
-      if (approvals.length > 0 && notificationManager.isSupported()) {
-        sendNotification(
-          user.role,
-          NotificationTypes.APPROVAL_NEEDED,
-          `${approvals.length} Approval${approvals.length > 1 ? 's' : ''} Pending`,
-          `${approvals.length} entries need your approval`,
-          { url: '/notifications' }
-        );
-      }
     }
 
     // Process payment reminders (admin & staff)
     if ((isAdmin() || isStaff()) && results[isAdmin() ? 1 : 0]) {
-      const reminders = results[isAdmin() ? 1 : 0].data || [];
+      // Handle both paginated and non-paginated responses
+      const remindersData = results[isAdmin() ? 1 : 0].data?.items || results[isAdmin() ? 1 : 0].data || [];
+      const reminders = Array.isArray(remindersData) ? remindersData : [];
+
       reminders.forEach(reminder => {
         allNotifications.push({
           id: `reminder-${reminder.id}`,
@@ -164,9 +229,11 @@ const DashboardNotifications = () => {
 
     // Process overdue installments (admin & staff)
     if ((isAdmin() || isStaff()) && results[isAdmin() ? 2 : 1]) {
-      const overdue = results[isAdmin() ? 2 : 1].data || [];
+      // Handle both paginated and non-paginated responses
+      const overdueData = results[isAdmin() ? 2 : 1].data?.items || results[isAdmin() ? 2 : 1].data || [];
+      const overdue = Array.isArray(overdueData) ? overdueData : [];
       setOverduePlans(overdue);
-      
+
       overdue.forEach(item => {
         allNotifications.push({
           id: `overdue-${item.plan.id}`,
@@ -178,17 +245,6 @@ const DashboardNotifications = () => {
           action: () => window.location.href = '/customer-installments'
         });
       });
-
-      // Send push notifications for overdue payments
-      if (overdue.length > 0 && notificationManager.isSupported()) {
-        sendNotification(
-          user.role,
-          NotificationTypes.PAYMENT_REMINDER,
-          'Overdue Payments Alert',
-          `${overdue.length} customer${overdue.length > 1 ? 's have' : ' has'} overdue payments`,
-          { url: '/customer-installments' }
-        );
-      }
     }
 
     // Sort by priority and timestamp
@@ -211,15 +267,65 @@ const DashboardNotifications = () => {
 
   const enableNotifications = async () => {
     try {
-      const granted = await notificationManager.requestPermission();
-      setNotificationPermission(granted ? 'granted' : 'denied');
-      if (granted) {
+      if (!oneSignalReady || !window.OneSignal) {
+        toast.error('OneSignal is not initialized yet. Please wait a moment and try again.');
+        return;
+      }
+
+      // Request permission using OneSignal
+      await window.OneSignal.Slidedown.promptPush();
+
+      // Wait a bit for permission to be processed
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      // Check permission status
+      const permission = await window.OneSignal.Notifications.permission;
+      setNotificationPermission(permission ? 'granted' : 'denied');
+
+      if (permission) {
+        // Tag user with their role for targeted notifications
+        if (user) {
+          await window.OneSignal.User.addTag('role', user.role);
+          await window.OneSignal.User.addTag('userId', user.id);
+          console.log('User tagged successfully');
+        }
         toast.success('Notifications enabled! You will receive alerts even when the app is closed.');
       } else {
         toast.error('Notification permission denied. You can enable it in your browser settings.');
       }
     } catch (error) {
+      console.error('Failed to enable notifications:', error);
       toast.error('Failed to enable notifications. Please check your browser settings.');
+    }
+  };
+
+  const sendTestNotification = async () => {
+    try {
+      if (!oneSignalReady || !window.OneSignal) {
+        toast.error('OneSignal is not initialized yet. Please wait a moment and try again.');
+        return;
+      }
+
+      const permission = await window.OneSignal.Notifications.permission;
+      if (!permission) {
+        toast.error('Please enable notifications first.');
+        return;
+      }
+
+      // Send a test notification using browser's Notification API
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Test Notification - Navrang Jewellers', {
+          body: 'Push notifications are working! You will receive alerts even when the app is closed.',
+          icon: '/logo192.png',
+          tag: 'test-notification',
+        });
+        toast.success('Test notification sent! Check your browser notifications.');
+      } else {
+        toast.error('Notification permission not granted.');
+      }
+    } catch (error) {
+      console.error('Test notification failed:', error);
+      toast.error('Test notification failed. Please check browser permissions.');
     }
   };
 
@@ -262,33 +368,20 @@ const DashboardNotifications = () => {
             </span>
           )}
         </h3>
-        
+
         <div className="flex gap-2">
           {notificationPermission !== 'granted' && (
             <Button
               onClick={enableNotifications}
-              className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1"
+              disabled={!oneSignalReady}
+              className="bg-amber-600 hover:bg-amber-700 text-white text-sm px-3 py-1 disabled:opacity-50"
             >
-              Enable Push Notifications
+              {oneSignalReady ? 'Enable Push Notifications' : 'Loading...'}
             </Button>
           )}
           {notificationPermission === 'granted' && (
             <Button
-              onClick={async () => {
-                try {
-                  await notificationManager.showNotification('Test Notification - Navrang Jewellers', {
-                    body: 'PWA notifications are working! You will receive alerts even when the app is closed.',
-                    requireInteraction: false,
-                    icon: '/logo192.png',
-                    tag: 'test-notification',
-                    data: { url: '/dashboard' }
-                  });
-                  toast.success('Test notification sent! Check your browser/device notifications.');
-                } catch (error) {
-                  console.error('Test notification failed:', error);
-                  toast.error('Test notification failed. Please check browser permissions.');
-                }
-              }}
+              onClick={sendTestNotification}
               className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1"
             >
               🔔 Test Notification
@@ -300,6 +393,12 @@ const DashboardNotifications = () => {
       {notificationPermission === 'granted' && (
         <div className="mb-3 p-2 bg-green-50 border border-green-200 rounded text-sm text-green-700">
           ✅ Push notifications enabled - You'll receive alerts even when the app is closed
+        </div>
+      )}
+
+      {!oneSignalReady && (
+        <div className="mb-3 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-700">
+          ⚠️ Push notifications unavailable. Check browser console for details or continue using the app normally.
         </div>
       )}
 

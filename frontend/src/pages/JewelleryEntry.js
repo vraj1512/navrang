@@ -39,8 +39,16 @@ const JewelleryEntry = () => {
 
   const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API}/suppliers`);
-      setSuppliers(response.data);
+      // Fetch with pagination (large page size for dropdown, could fetch all pages if needed)
+      const response = await axios.get(`${API}/suppliers?page=1&page_size=100`);
+
+      // Handle paginated response
+      if (response.data.items) {
+        setSuppliers(response.data.items);
+      } else {
+        // Fallback for old non-paginated response
+        setSuppliers(response.data);
+      }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
       toast.error("Failed to load suppliers");

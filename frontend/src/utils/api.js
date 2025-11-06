@@ -75,6 +75,27 @@ export const post = (url, data) => apiCall('POST', url, data);
 export const put = (url, data) => apiCall('PUT', url, data);
 export const del = (url) => apiCall('DELETE', url);
 
+// Pagination helper - builds query string for paginated requests
+export const buildPaginatedUrl = (baseUrl, { page = 1, pageSize = 50, ...otherParams } = {}) => {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    page_size: pageSize.toString(),
+    ...Object.entries(otherParams).reduce((acc, [key, value]) => {
+      if (value !== null && value !== undefined && value !== '') {
+        acc[key] = value.toString();
+      }
+      return acc;
+    }, {})
+  });
+  return `${baseUrl}?${params.toString()}`;
+};
+
+// Paginated GET request
+export const getPaginated = (url, params = {}) => {
+  const paginatedUrl = buildPaginatedUrl(url, params);
+  return apiCall('GET', paginatedUrl);
+};
+
 // Customer Debit API functions
 export const createCustomerDebit = (data) => post('/customer-debits', data);
 export const getCustomerDebits = (params = {}) => {
