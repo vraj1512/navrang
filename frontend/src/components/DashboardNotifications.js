@@ -3,8 +3,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { get, post } from '../utils/api';
-import { notificationManager, NotificationTypes, sendNotification } from '../utils/notifications';
 import { toast } from 'sonner';
+import { requestNotificationPermission, isNotificationEnabled, tagUserWithRole } from '../utils/oneSignalConfig';
 
 const DashboardNotifications = () => {
   const { user, isAdmin, isStaff } = useAuth();
@@ -24,23 +24,43 @@ const DashboardNotifications = () => {
     return () => clearInterval(interval);
   }, [user]);
 
-  // Initialize notifications when component mounts
+  // Initialize OneSignal notifications when component mounts
   useEffect(() => {
     if (user && (isAdmin() || isStaff())) {
-      // Start background monitoring
-      notificationManager.initialize().then(() => {
-        notificationManager.checkForNotifications();
-      });
+      // Check if OneSignal is enabled
+      checkOneSignalStatus();
+      // Tag user with their role for targeted notifications
+      tagUserWithRole(user.id, user.role);
     }
   }, [user, isAdmin, isStaff]);
 
+  const checkOneSignalStatus = async () => {
+    try {
+      const enabled = await isNotificationEnabled();
+      setNotificationPermission(enabled ? 'granted' : 'default');
+    } catch (error) {
+      console.warn('OneSignal check failed:', error);
+      setNotificationPermission('default');
+    }
+  };
+
   const initializeNotifications = async () => {
     try {
-      const granted = await notificationManager.requestPermission();
+      const granted = await requestNotificationPermission();
       setNotificationPermission(granted ? 'granted' : 'denied');
+      if (granted) {
+        toast.success('Notifications enabled! You will receive real-time alerts.');
+        // Tag user with their role
+        if (user) {
+          tagUserWithRole(user.id, user.role);
+        }
+      } else {
+        toast.error('Notification permission denied. You can enable it in your browser settings.');
+      }
     } catch (error) {
       console.warn('Notification initialization failed:', error);
       setNotificationPermission('denied');
+      toast.error('Failed to enable notifications. Please check your browser settings.');
     }
   };
 
