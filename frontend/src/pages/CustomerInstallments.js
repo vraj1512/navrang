@@ -331,7 +331,7 @@ const CustomerInstallments = () => {
     }
 
     try {
-      // Record the payment
+      // Step 1: Record the payment
       const response = await post('/installment-payments', {
         ...paymentForm,
         amount: parseFloat(paymentForm.amount)
@@ -339,22 +339,18 @@ const CustomerInstallments = () => {
 
       toast.success('Payment recorded successfully!');
 
-      // Try to generate voucher but don't fail if it doesn't work
-      try {
-        await generatePaymentVoucher(response.data);
-      } catch (voucherError) {
-        console.error('Voucher generation failed:', voucherError);
-        // Don't show error - voucher is nice to have but not critical
-      }
-
-      // Close modal and refresh
+      // Step 2: Close payment modal first
       setShowRecordPayment(false);
 
+      // Step 3: Generate voucher (MANDATORY - this opens voucher modal)
+      await generatePaymentVoucher(response.data);
+
+      // Step 4: Refresh data in background
       if (selectedCustomer?.id) {
-        await fetchCustomerData(selectedCustomer.id);
+        fetchCustomerData(selectedCustomer.id);
       }
       if (selectedPlan?.id) {
-        await fetchPlanDetails(selectedPlan.id);
+        fetchPlanDetails(selectedPlan.id);
       }
 
     } catch (error) {
@@ -515,10 +511,15 @@ const CustomerInstallments = () => {
     }
   };
 
-  // Voucher Operations
+  // Voucher Operations - MANDATORY for WhatsApp sharing
   const generatePaymentVoucher = async (paymentData) => {
     try {
-      // Calculate remaining balance safely
+      console.log('=== VOUCHER GENERATION START ===');
+      console.log('Payment data:', paymentData);
+      console.log('Selected customer:', selectedCustomer);
+      console.log('Selected plan:', selectedPlan);
+
+      // Calculate remaining balance
       let remainingBalance = 0;
       if (selectedPlan?.remaining_amount !== undefined) {
         remainingBalance = Math.max(0, selectedPlan.remaining_amount - paymentData.amount);
@@ -535,17 +536,32 @@ const CustomerInstallments = () => {
         remainingBalance: remainingBalance
       };
 
+      console.log('Voucher info prepared:', voucherInfo);
+      console.log('Calling generateVoucherImage...');
+
       const voucherImage = await generateVoucherImage(voucherInfo);
 
-      if (voucherImage) {
-        setGeneratedVoucher(voucherImage);
-        setVoucherData(voucherInfo);
-        setShowVoucherModal(true);
+      console.log('Voucher image generated:', voucherImage ? 'SUCCESS' : 'FAILED');
+
+      if (!voucherImage) {
+        throw new Error('Voucher image generation returned empty');
       }
 
+      // Set voucher data and open modal
+      setGeneratedVoucher(voucherImage);
+      setVoucherData(voucherInfo);
+      setShowVoucherModal(true);
+
+      console.log('=== VOUCHER GENERATION SUCCESS ===');
+
     } catch (error) {
-      console.error('Voucher generation error:', error);
-      // Silently fail - don't bother user with voucher errors
+      console.error('=== VOUCHER GENERATION FAILED ===');
+      console.error('Error details:', error);
+      console.error('Error message:', error.message);
+      console.error('Error stack:', error.stack);
+
+      toast.error('Failed to generate voucher: ' + error.message);
+      throw error;
     }
   };
 
