@@ -514,10 +514,28 @@ const CustomerInstallments = () => {
   // Voucher Operations
   const generatePaymentVoucher = async (paymentData) => {
     try {
-      // Calculate remaining balance
-      const currentRemaining = selectedPlan?.remaining_amount || 0;
+      // BUG FIX: Calculate remaining balance correctly
+      // Before payment: Plan has remaining_amount (e.g. 90k after paying 10k before)
+      // User pays now: paymentData.amount (e.g. 10k today)
+      // After payment should show: 90k - 10k = 80k remaining
+
+      let currentRemaining = 0;
+
+      // Try to get remaining amount from plan
+      if (selectedPlan?.remaining_amount !== undefined && selectedPlan?.remaining_amount !== null) {
+        currentRemaining = selectedPlan.remaining_amount;
+      } else if (selectedPlan?.total_amount !== undefined) {
+        // Fallback: if no remaining_amount, use total_amount
+        currentRemaining = selectedPlan.total_amount;
+      }
+
       const paidAmount = paymentData.amount || 0;
       const remainingBalance = Math.max(0, currentRemaining - paidAmount);
+
+      console.log('Voucher Balance Calculation:');
+      console.log('- Current remaining before payment:', currentRemaining);
+      console.log('- Amount paid now:', paidAmount);
+      console.log('- Remaining balance after payment:', remainingBalance);
 
       const voucherInfo = {
         customerName: selectedCustomer?.name || 'Customer',
@@ -547,11 +565,43 @@ const CustomerInstallments = () => {
     }
 
     try {
-      toast.loading('Opening WhatsApp...', { id: 'whatsapp-share', duration: 3000 });
+      // Create message text
+      const message = `*Payment Received - Navrang Jewellers*\n\nDear ${voucherData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${voucherData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${voucherData.date}\n\n${voucherData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${voucherData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!`;
 
-      const result = await shareToWhatsApp(selectedCustomer.contact, generatedVoucher, voucherData);
+      // Clean phone number
+      let phoneNumber = selectedCustomer.contact.replace(/\D/g, '');
+      if (!phoneNumber.startsWith('91') && phoneNumber.length === 10) {
+        phoneNumber = '91' + phoneNumber;
+      }
 
-      toast.dismiss('whatsapp-share');
+      // BUG FIX: Use Web Share API on mobile (NO DOWNLOADS - like OKCredit!)
+      if (navigator.share) {
+        try {
+          // Convert voucher image to blob
+          const response = await fetch(generatedVoucher);
+          const blob = await response.blob();
+          const file = new File([blob], `Navrang_Receipt_${voucherData.receiptNo}.png`, { type: 'image/png' });
+
+          // Try to share with image
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Payment Receipt',
+              text: message,
+              files: [file]
+            });
+            toast.success('✅ Shared successfully!');
+            return;
+          }
+        } catch (shareError) {
+          // User cancelled or share failed, continue to fallback
+          if (shareError.name !== 'AbortError') {
+            console.log('Web Share failed:', shareError);
+          }
+        }
+      }
+
+      // Fallback: Open WhatsApp with message (old method)
+      const result = await shareToWhatsApp(phoneNumber, generatedVoucher, voucherData);
 
       if (result.success) {
         toast.success(result.message, { duration: 4000 });
@@ -565,7 +615,7 @@ const CustomerInstallments = () => {
         toast.error('Failed to share to WhatsApp');
       }
     } catch (error) {
-      toast.dismiss('whatsapp-share');
+      console.error('WhatsApp share error:', error);
       toast.error('WhatsApp sharing failed');
     }
   };
