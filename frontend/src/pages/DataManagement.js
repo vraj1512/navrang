@@ -1,0 +1,378 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'sonner';
+import Header from '../components/Header';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { get, del } from '../utils/api';
+
+const DataManagement = () => {
+  const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
+
+  // Collection data
+  const [selectedCollection, setSelectedCollection] = useState('customers');
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState({});
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const pageSize = 20;
+
+  // Access control - Admin only!
+  useEffect(() => {
+    if (!isAdmin()) {
+      toast.error('Access denied. Admin only.');
+      navigate('/dashboard');
+    }
+  }, [user, navigate, isAdmin]);
+
+  // Available collections
+  const collections = [
+    { key: 'customers', name: 'Customers', endpoint: '/customers' },
+    { key: 'suppliers', name: 'Suppliers', endpoint: '/suppliers' },
+    { key: 'customer-debits', name: 'Pending Bills', endpoint: '/customer-debits' },
+    { key: 'installment-plans', name: 'Installment Plans', endpoint: '/installment-plans' },
+    { key: 'installment-payments', name: 'Installment Payments', endpoint: '/installment-payments' },
+    { key: 'jewellery-entries', name: 'Jewellery Inventory', endpoint: '/jewellery-entries' },
+    { key: 'settlements', name: 'Settlements', endpoint: '/settlements' },
+    { key: 'users', name: 'Users (⚠️ Careful!)', endpoint: '/users' },
+  ];
+
+  // Fetch data when collection or page changes
+  useEffect(() => {
+    if (selectedCollection) {
+      fetchData();
+    }
+  }, [selectedCollection, currentPage]);
+
+  // Fetch entries from selected collection
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const collection = collections.find(c => c.key === selectedCollection);
+      if (!collection) return;
+
+      const response = await get(`${collection.endpoint}?page=${currentPage}&page_size=${pageSize}`);
+
+      console.log('📊 Data Management - Response:', response.data);
+
+      // Handle paginated response
+      if (response.data && response.data.items) {
+        setEntries(response.data.items);
+        setTotalPages(response.data.total_pages || 1);
+        setTotalItems(response.data.total || 0);
+      } else if (Array.isArray(response.data)) {
+        setEntries(response.data);
+        setTotalPages(1);
+        setTotalItems(response.data.length);
+      } else {
+        setEntries([]);
+        setTotalPages(1);
+        setTotalItems(0);
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast.error(`Failed to load ${selectedCollection}`);
+      setEntries([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Delete single entry
+  const handleDelete = async (entry) => {
+    const collection = collections.find(c => c.key === selectedCollection);
+    if (!collection) return;
+
+    // Get entry identifier
+    const entryId = entry.id || entry._id;
+    const entryName = entry.name || entry.description || entry.username || `Entry ${entryId}`;
+
+    if (!window.confirm(`⚠️ DELETE this entry?\n\n${entryName}\n\nThis action CANNOT be undone!`)) {
+      return;
+    }
+
+    try {
+      await del(`${collection.endpoint}/${entryId}`);
+      toast.success(`Deleted: ${entryName}`);
+
+      // Refresh the list
+      await fetchData();
+    } catch (error) {
+      console.error('Delete error:', error);
+      toast.error(`Failed to delete: ${error.response?.data?.message || error.message}`);
+    }
+  };
+
+  // Render entry details based on collection type
+  const renderEntryDetails = (entry) => {
+    switch (selectedCollection) {
+      case 'customers':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">{entry.name}</p>
+            {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
+            {entry.address && <p className="text-sm text-gray-600">📍 {entry.address}</p>}
+            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+          </div>
+        );
+
+      case 'suppliers':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">{entry.name}</p>
+            {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
+            {entry.company && <p className="text-sm text-gray-600">🏢 {entry.company}</p>}
+            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+          </div>
+        );
+
+      case 'customer-debits':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">{entry.description || 'Pending Bill'}</p>
+            <p className="text-sm text-gray-600">
+              Total: ₹{(entry.debit_amount || 0).toLocaleString('en-IN')} |
+              Paid: ₹{(entry.paid_amount || 0).toLocaleString('en-IN')} |
+              Remaining: ₹{((entry.debit_amount || 0) - (entry.paid_amount || 0)).toLocaleString('en-IN')}
+            </p>
+            {entry.due_date && <p className="text-sm text-gray-600">📅 Due: {entry.due_date}</p>}
+            <p className="text-xs text-gray-400 mt-1">Customer ID: {entry.customer_id}</p>
+          </div>
+        );
+
+      case 'installment-plans':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">
+              ₹{(entry.total_amount || 0).toLocaleString('en-IN')} Total
+            </p>
+            <p className="text-sm text-gray-600">
+              ₹{(entry.installment_amount || 0).toLocaleString('en-IN')} / {entry.frequency || 'monthly'}
+            </p>
+            <p className="text-sm text-gray-600">
+              Paid: ₹{(entry.paid_amount || 0).toLocaleString('en-IN')} |
+              Remaining: ₹{(entry.remaining_amount || 0).toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-gray-400 mt-1">Customer ID: {entry.customer_id}</p>
+          </div>
+        );
+
+      case 'installment-payments':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">₹{(entry.amount || 0).toLocaleString('en-IN')}</p>
+            <p className="text-sm text-gray-600">
+              {entry.payment_date && `📅 ${entry.payment_date}`}
+              {entry.payment_method && ` | ${entry.payment_method}`}
+            </p>
+            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
+            <p className="text-xs text-gray-400 mt-1">Plan ID: {entry.plan_id}</p>
+          </div>
+        );
+
+      case 'jewellery-entries':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">
+              {entry.metal_type} - {entry.item_type}
+            </p>
+            <p className="text-sm text-gray-600">
+              Weight: {entry.net_weight}g |
+              Fine: {entry.fine_weight}g |
+              Rate: ₹{(entry.rate_per_gram || 0).toLocaleString('en-IN')}
+            </p>
+            <p className="text-sm text-gray-600">Total: ₹{(entry.total_amount || 0).toLocaleString('en-IN')}</p>
+            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
+            <p className="text-xs text-gray-400 mt-1">Supplier ID: {entry.supplier_id}</p>
+          </div>
+        );
+
+      case 'settlements':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">₹{(entry.amount || 0).toLocaleString('en-IN')}</p>
+            <p className="text-sm text-gray-600">
+              {entry.payment_date && `📅 ${entry.payment_date}`}
+              {entry.payment_method && ` | ${entry.payment_method}`}
+            </p>
+            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
+            <p className="text-xs text-gray-400 mt-1">Supplier ID: {entry.supplier_id}</p>
+          </div>
+        );
+
+      case 'users':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">👤 {entry.username}</p>
+            <p className="text-sm text-gray-600">Role: {entry.role}</p>
+            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+            <p className="text-xs text-red-600 mt-1">⚠️ Deleting users affects login access!</p>
+          </div>
+        );
+
+      default:
+        return (
+          <div>
+            <p className="text-sm text-gray-600">
+              {JSON.stringify(entry, null, 2).substring(0, 200)}...
+            </p>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50">
+      <Header
+        title="Data Management"
+        subtitle="⚠️ Admin Only - Review and delete individual entries carefully"
+      />
+
+      <div className="container mx-auto px-4 py-6">
+        {/* Warning Banner */}
+        <Card className="p-4 mb-6 bg-red-50 border-red-300">
+          <div className="flex items-start gap-3">
+            <span className="text-3xl">⚠️</span>
+            <div>
+              <h3 className="font-bold text-red-900 text-lg">DANGER ZONE - Admin Only</h3>
+              <p className="text-red-800 text-sm mt-1">
+                This page allows you to permanently delete data. <strong>Deletions cannot be undone!</strong>
+              </p>
+              <p className="text-red-700 text-sm mt-1">
+                Review each entry carefully before deleting. When in doubt, DO NOT DELETE.
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Collection Selector */}
+        <Card className="p-6 mb-6">
+          <h3 className="font-semibold text-gray-900 mb-4">Select Collection to Review</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {collections.map((collection) => (
+              <button
+                key={collection.key}
+                onClick={() => {
+                  setSelectedCollection(collection.key);
+                  setCurrentPage(1);
+                }}
+                className={`p-3 rounded-lg border transition-colors ${
+                  selectedCollection === collection.key
+                    ? 'bg-blue-600 text-white border-blue-700'
+                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-500'
+                }`}
+              >
+                {collection.name}
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        {/* Collection Stats */}
+        <Card className="p-6 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-sm text-gray-600">Collection</p>
+              <p className="text-xl font-bold text-gray-900">
+                {collections.find(c => c.key === selectedCollection)?.name}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Total Entries</p>
+              <p className="text-xl font-bold text-blue-600">{totalItems}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Current Page</p>
+              <p className="text-xl font-bold text-gray-900">{currentPage} / {totalPages}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Showing</p>
+              <p className="text-xl font-bold text-gray-900">{entries.length} entries</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Entries List */}
+        <Card className="p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="font-semibold text-gray-900 text-lg">Review Entries</h3>
+            <Button
+              onClick={fetchData}
+              disabled={loading}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {loading ? '🔄 Loading...' : '🔄 Refresh'}
+            </Button>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-12">
+              <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
+              <p className="mt-4 text-gray-600">Loading entries...</p>
+            </div>
+          ) : entries.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <p className="text-2xl mb-2">📭</p>
+              <p>No entries found in this collection</p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                {entries.map((entry, index) => (
+                  <div
+                    key={entry.id || entry._id || index}
+                    className="p-4 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-start gap-4 hover:border-blue-300 transition-colors"
+                  >
+                    <div className="flex-1">
+                      {renderEntryDetails(entry)}
+                    </div>
+
+                    <Button
+                      onClick={() => handleDelete(entry)}
+                      className="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 whitespace-nowrap"
+                    >
+                      🗑️ Delete
+                    </Button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="mt-6 flex justify-center items-center gap-2">
+                  <Button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="bg-gray-600 hover:bg-gray-700 text-white"
+                  >
+                    ← Previous
+                  </Button>
+
+                  <span className="px-4 py-2 bg-gray-100 rounded">
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <Button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="bg-gray-600 hover:bg-gray-700 text-white"
+                  >
+                    Next →
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default DataManagement;

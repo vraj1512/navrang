@@ -16,6 +16,7 @@ import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
+import DataManagement from "./pages/DataManagement";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -152,15 +153,25 @@ function App() {
             />
             
             {/* Notification Center - Admin Only */}
-            <Route 
-              path="/notifications" 
+            <Route
+              path="/notifications"
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <NotificationCenter />
                 </ProtectedRoute>
-              } 
+              }
             />
-            
+
+            {/* Data Management - Admin Only (⚠️ DANGER ZONE) */}
+            <Route
+              path="/data-management"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <DataManagement />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

@@ -148,6 +148,16 @@ const Dashboard = () => {
       bgGradient: 'from-gray-500 to-gray-600',
       requiredRoles: ['admin'],
       status: 'Active'
+    },
+    {
+      id: 8,
+      title: 'Data Management',
+      description: '⚠️ Review & delete individual entries',
+      icon: '🗑️',
+      path: '/data-management',
+      bgGradient: 'from-red-600 to-red-700',
+      requiredRoles: ['admin'],
+      status: 'Active'
     }
   ];
 
