@@ -248,18 +248,28 @@ const CustomerInstallments = () => {
 
       console.log(`📊 Extracted ${debitsArray.length} debits from response`);
 
-      // Filter out ₹0 bills (likely default/placeholder records from backend)
+      // DON'T filter out ₹0 bills - they might be legitimate
+      // Only filter out completely empty/invalid objects
       const validDebits = debitsArray.filter(debit => {
-        const amount = debit.debit_amount || 0;
-        if (amount === 0) {
-          console.log('⚠️ Filtering out ₹0 debit (backend default):', debit);
+        // Must have an ID and customer_id to be valid
+        if (!debit.id && !debit._id) {
+          console.log('⚠️ Filtering out debit without ID:', debit);
+          return false;
+        }
+        if (!debit.customer_id) {
+          console.log('⚠️ Filtering out debit without customer_id:', debit);
+          return false;
+        }
+        // If it looks like a pagination wrapper object (has items, total, page), filter it out
+        if (debit.items !== undefined || debit.total !== undefined || debit.page !== undefined) {
+          console.log('⚠️ Filtering out pagination wrapper object:', debit);
           return false;
         }
         return true;
       });
 
       console.log('✅ Valid debits after filtering:', validDebits.length, 'of', debitsArray.length);
-      console.log('✅ Setting customer debits:', validDebits);
+      console.log('✅ All debits:', validDebits);
       setCustomerDebits(validDebits);
     } catch (error) {
       console.error('❌ Error fetching customer debits:', error);
