@@ -610,6 +610,8 @@ const CustomerInstallments = () => {
   };
 
   const calculateProgress = (paid, total) => {
+    if (!total || total <= 0) return 0;
+    if (!paid || paid <= 0) return 0;
     return Math.min((paid / total) * 100, 100);
   };
 
@@ -968,9 +970,9 @@ const CustomerInstallments = () => {
                           <div className="flex-1">
                             <p className="font-medium text-gray-900">{debit.description}</p>
                             <p className="text-sm text-gray-600 mt-1">
-                              Total: ₹{debit.debit_amount?.toLocaleString('en-IN')} | 
-                              Paid: ₹{debit.paid_amount?.toLocaleString('en-IN')} | 
-                              Remaining: ₹{(debit.debit_amount - debit.paid_amount)?.toLocaleString('en-IN')}
+                              Total: ₹{(debit.debit_amount || 0).toLocaleString('en-IN')} |
+                              Paid: ₹{(debit.paid_amount || 0).toLocaleString('en-IN')} |
+                              Remaining: ₹{((debit.debit_amount || 0) - (debit.paid_amount || 0)).toLocaleString('en-IN')}
                             </p>
                             {debit.due_date && (
                               <p className="text-sm text-gray-600">Due: {formatDate(debit.due_date)}</p>
@@ -981,7 +983,7 @@ const CustomerInstallments = () => {
                               <div className="w-full bg-gray-200 rounded-full h-2">
                                 <div
                                   className="bg-purple-500 h-2 rounded-full transition-all"
-                                  style={{ width: `${calculateProgress(debit.paid_amount || 0, debit.debit_amount)}%` }}
+                                  style={{ width: `${calculateProgress(debit.paid_amount || 0, debit.debit_amount || 0)}%` }}
                                 />
                               </div>
                             </div>
