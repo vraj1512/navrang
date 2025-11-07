@@ -215,23 +215,38 @@ const CustomerInstallments = () => {
       const response = await getCustomerDebits({ customer_id: customerId });
       console.log('📋 Customer debits response:', response);
       console.log('📋 Response data:', response.data);
-      console.log('📋 Is array?', Array.isArray(response.data));
+      console.log('📋 Response structure:', {
+        hasItems: !!response.data?.items,
+        hasData: !!response.data?.data,
+        isArray: Array.isArray(response.data),
+        keys: response.data ? Object.keys(response.data) : []
+      });
 
       // Ensure we always set an array
       let debitsArray = [];
-      if (Array.isArray(response.data)) {
+
+      // CRITICAL FIX: Check for paginated response FIRST (items array)
+      if (response.data && Array.isArray(response.data.items)) {
+        console.log('✅ Found debits in paginated format (response.data.items)');
+        debitsArray = response.data.items;
+      } else if (Array.isArray(response.data)) {
+        console.log('✅ Found debits as direct array (response.data)');
         debitsArray = response.data;
       } else if (response.data && Array.isArray(response.data.data)) {
-        // Sometimes API wraps data in { data: [...] }
+        console.log('✅ Found debits in nested format (response.data.data)');
         debitsArray = response.data.data;
-      } else if (response.data && typeof response.data === 'object') {
-        // If it's an object, wrap it in an array
+      } else if (response.data && typeof response.data === 'object' && response.data.debit_amount !== undefined) {
+        // Single debit object (not pagination object)
+        console.log('✅ Found single debit object');
         debitsArray = [response.data];
       } else {
         // Default to empty array if data is weird
-        console.warn('⚠️ Customer debits response is not an array, defaulting to []');
+        console.warn('⚠️ Customer debits response format not recognized, defaulting to []');
+        console.warn('Response data:', response.data);
         debitsArray = [];
       }
+
+      console.log(`📊 Extracted ${debitsArray.length} debits from response`);
 
       // Filter out ₹0 bills (likely default/placeholder records from backend)
       const validDebits = debitsArray.filter(debit => {
@@ -244,9 +259,11 @@ const CustomerInstallments = () => {
       });
 
       console.log('✅ Valid debits after filtering:', validDebits.length, 'of', debitsArray.length);
+      console.log('✅ Setting customer debits:', validDebits);
       setCustomerDebits(validDebits);
     } catch (error) {
-      console.error('Error fetching customer debits:', error);
+      console.error('❌ Error fetching customer debits:', error);
+      console.error('Error details:', error.response?.data);
       setCustomerDebits([]); // Always set to empty array on error
     }
   };
