@@ -15,6 +15,15 @@ import {
 import { formatCurrency } from '../utils/numberToWords';
 import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
 import { whatsappIntegration, shareToWhatsApp } from '../utils/whatsappIntegration';
+import {
+  checkAllReminders,
+  startReminderScheduler,
+  stopReminderScheduler,
+  isToday,
+  isOverdue,
+  formatISTTime,
+  isWithinNotificationWindow
+} from '../utils/notificationScheduler';
 import Pagination from '../components/Pagination';
 import { Search } from 'lucide-react';
 
@@ -54,6 +63,13 @@ const CustomerInstallments = () => {
   const [showAddPendingBill, setShowAddPendingBill] = useState(false);
   const [showPendingBillPayment, setShowPendingBillPayment] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [showFollowUpModal, setShowFollowUpModal] = useState(false);
+  const [followUpTarget, setFollowUpTarget] = useState(null); // { type: 'debit'|'plan', data: {...} }
+  const [followUpDate, setFollowUpDate] = useState('');
+
+  // Notification state
+  const [reminderSchedulerId, setReminderSchedulerId] = useState(null);
+  const [showReminders, setShowReminders] = useState(false);
   
   // Form state
   const [customerForm, setCustomerForm] = useState({
@@ -114,6 +130,29 @@ const CustomerInstallments = () => {
   useEffect(() => {
     fetchCustomers();
   }, [currentPage, searchTerm]);
+
+  // Start notification scheduler when component mounts
+  useEffect(() => {
+    console.log('🔔 Initializing payment reminder system...');
+
+    // Check reminders immediately
+    if (customers.length > 0 && (installmentPlans.length > 0 || customerDebits.length > 0)) {
+      checkAllReminders(installmentPlans, customerDebits, customers);
+
+      // Start scheduler (checks every hour)
+      const schedulerId = startReminderScheduler(installmentPlans, customerDebits, customers);
+      setReminderSchedulerId(schedulerId);
+
+      console.log('✅ Reminder system active (11am-8pm IST)');
+    }
+
+    // Cleanup on unmount
+    return () => {
+      if (reminderSchedulerId) {
+        stopReminderScheduler(reminderSchedulerId);
+      }
+    };
+  }, [customers, installmentPlans, customerDebits]);
 
   // API Functions
   const fetchCustomers = async () => {
@@ -631,6 +670,61 @@ const CustomerInstallments = () => {
     }
   };
 
+  // Follow-up Date Operations
+  const handleSetFollowUp = (type, data) => {
+    setFollowUpTarget({ type, data });
+    setFollowUpDate('');
+    setShowFollowUpModal(true);
+  };
+
+  const handleSaveFollowUp = async () => {
+    if (!followUpDate) {
+      toast.error('Please select a follow-up date');
+      return;
+    }
+
+    try {
+      if (followUpTarget.type === 'debit') {
+        // Update pending bill follow-up date
+        await updateCustomerDebit(followUpTarget.data.id, {
+          follow_up_date: followUpDate
+        });
+
+        // Update local state
+        setCustomerDebits(prev => prev.map(debit => {
+          if (debit.id === followUpTarget.data.id) {
+            return { ...debit, follow_up_date: followUpDate };
+          }
+          return debit;
+        }));
+
+        toast.success(`✅ Follow-up reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+      } else if (followUpTarget.type === 'plan') {
+        // Update installment plan follow-up date
+        await put(`/installment-plans/${followUpTarget.data.id}`, {
+          follow_up_date: followUpDate
+        });
+
+        // Update local state
+        setInstallmentPlans(prev => prev.map(plan => {
+          if (plan.id === followUpTarget.data.id) {
+            return { ...plan, follow_up_date: followUpDate };
+          }
+          return plan;
+        }));
+
+        toast.success(`✅ Follow-up reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+      }
+
+      setShowFollowUpModal(false);
+      setFollowUpTarget(null);
+      setFollowUpDate('');
+    } catch (error) {
+      console.error('Error setting follow-up date:', error);
+      toast.error('Failed to set follow-up date');
+    }
+  };
+
   // Voucher Operations
   const generatePaymentVoucher = async (paymentData) => {
     try {
@@ -951,13 +1045,42 @@ const CustomerInstallments = () => {
                 ) : (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {installmentPlans.map((plan) => (
-                      <Card key={plan.id} className="p-4 border border-amber-200 hover:border-amber-300 transition-colors">
-                        <div className="flex justify-between items-start mb-3">
+                      <Card key={plan.id} className={`p-4 border transition-colors ${
+                        isOverdue(plan.follow_up_date || plan.next_due_date)
+                          ? 'border-red-500 bg-red-50'
+                          : isToday(plan.follow_up_date || plan.next_due_date)
+                          ? 'border-amber-500 bg-amber-50'
+                          : 'border-amber-200 hover:border-amber-300'
+                      }`}>
+                        <div className="flex justify-between items-start mb-2">
                           <div>
-                            <p className="font-medium text-gray-900">₹{plan.total_amount?.toLocaleString('en-IN')}</p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-gray-900">₹{plan.total_amount?.toLocaleString('en-IN')}</p>
+                              {isToday(plan.follow_up_date || plan.next_due_date) && (
+                                <span className="px-2 py-0.5 bg-amber-500 text-white text-xs rounded-full">📅 TODAY</span>
+                              )}
+                              {isOverdue(plan.follow_up_date || plan.next_due_date) && (
+                                <span className="px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">🚨 OVERDUE</span>
+                              )}
+                            </div>
                             <p className="text-sm text-gray-600">
                               ₹{plan.installment_amount?.toLocaleString('en-IN')} / {plan.frequency}
                             </p>
+
+                            {/* Due Dates */}
+                            {plan.next_due_date && (
+                              <p className="text-xs text-gray-600 mt-1">
+                                📆 Next due: {formatDate(plan.next_due_date)}
+                              </p>
+                            )}
+                            {plan.follow_up_date && (
+                              <p className="text-xs font-medium text-blue-600 mt-1">
+                                🔔 Follow-up: {formatDate(plan.follow_up_date)}
+                                {isToday(plan.follow_up_date) && (
+                                  <span className="ml-1 text-amber-600">(Call today!)</span>
+                                )}
+                              </p>
+                            )}
                           </div>
                           <span className={`px-2 py-1 text-xs rounded-full ${
                             plan.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
@@ -980,7 +1103,7 @@ const CustomerInstallments = () => {
                           </div>
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                           <Button
                             onClick={() => handlePlanSelect(plan)}
                             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm"
@@ -988,16 +1111,25 @@ const CustomerInstallments = () => {
                             View Details
                           </Button>
                           {plan.is_active && (
-                            <Button
-                              onClick={() => {
-                                setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
-                                setSelectedPlan(plan); // CRITICAL FIX: Store plan data for voucher calculation
-                                setShowRecordPayment(true);
-                              }}
-                              className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm"
-                            >
-                              Add Payment
-                            </Button>
+                            <>
+                              <Button
+                                onClick={() => {
+                                  setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
+                                  setSelectedPlan(plan); // CRITICAL FIX: Store plan data for voucher calculation
+                                  setShowRecordPayment(true);
+                                }}
+                                className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm"
+                              >
+                                💰 Pay
+                              </Button>
+                              <Button
+                                onClick={() => handleSetFollowUp('plan', plan)}
+                                className="bg-blue-500 hover:bg-blue-600 text-white text-sm px-3"
+                                title="Set follow-up reminder if customer postpones payment"
+                              >
+                                📅
+                              </Button>
+                            </>
                           )}
                         </div>
                       </Card>
@@ -1088,19 +1220,50 @@ const CustomerInstallments = () => {
                       console.log(`📋 Debit keys:`, Object.keys(debit));
 
                       return (
-                      <div key={debit.id || debit._id || index} className="p-4 bg-white rounded-lg border border-purple-200 hover:border-purple-300 transition-colors">
+                      <div key={debit.id || debit._id || index} className={`p-4 bg-white rounded-lg border transition-colors ${
+                        isOverdue(debit.follow_up_date || debit.due_date)
+                          ? 'border-red-500 bg-red-50'
+                          : isToday(debit.follow_up_date || debit.due_date)
+                          ? 'border-amber-500 bg-amber-50'
+                          : 'border-purple-200 hover:border-purple-300'
+                      }`}>
                         <div className="flex flex-col lg:flex-row justify-between items-start gap-3">
                           <div className="flex-1">
-                            <p className="font-medium text-gray-900">{debit.description || 'Pending Bill'}</p>
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="font-medium text-gray-900">{debit.description || 'Pending Bill'}</p>
+                              {isToday(debit.follow_up_date || debit.due_date) && (
+                                <span className="px-2 py-0.5 bg-amber-500 text-white text-xs rounded-full">📅 TODAY</span>
+                              )}
+                              {isOverdue(debit.follow_up_date || debit.due_date) && (
+                                <span className="px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">🚨 OVERDUE</span>
+                              )}
+                            </div>
                             <p className="text-sm text-gray-600 mt-1">
                               Total: ₹{(debit.debit_amount || 0).toLocaleString('en-IN')} |
                               Paid: ₹{(debit.paid_amount || 0).toLocaleString('en-IN')} |
                               Remaining: ₹{((debit.debit_amount || 0) - (debit.paid_amount || 0)).toLocaleString('en-IN')}
                             </p>
-                            {debit.due_date && (
-                              <p className="text-sm text-gray-600">Due: {formatDate(debit.due_date)}</p>
-                            )}
-                            
+
+                            {/* Due Date and Follow-up Date */}
+                            <div className="mt-1 space-y-1">
+                              {debit.due_date && (
+                                <p className="text-sm text-gray-600">
+                                  📆 Due: {formatDate(debit.due_date)}
+                                  {isOverdue(debit.due_date) && !debit.follow_up_date && (
+                                    <span className="ml-2 text-red-600 font-medium">(Overdue)</span>
+                                  )}
+                                </p>
+                              )}
+                              {debit.follow_up_date && (
+                                <p className="text-sm font-medium text-blue-600">
+                                  🔔 Follow-up: {formatDate(debit.follow_up_date)}
+                                  {isToday(debit.follow_up_date) && (
+                                    <span className="ml-2 text-amber-600 font-bold">(Call today!)</span>
+                                  )}
+                                </p>
+                              )}
+                            </div>
+
                             {/* Progress Bar */}
                             <div className="mt-2">
                               <div className="w-full bg-gray-200 rounded-full h-2">
@@ -1112,33 +1275,45 @@ const CustomerInstallments = () => {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(debit.status || 'pending')}`}>
-                              {debit.status || 'pending'}
-                            </span>
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(debit.status || 'pending')}`}>
+                                {debit.status || 'pending'}
+                              </span>
+                            </div>
 
-                            {(debit.paid_amount || 0) < (debit.debit_amount || 0) && (
+                            <div className="flex gap-2">
+                              {(debit.paid_amount || 0) < (debit.debit_amount || 0) && (
+                                <Button
+                                  onClick={() => {
+                                    setSelectedDebit(debit);
+                                    setDebitPaymentForm(prev => ({
+                                      ...prev,
+                                      payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
+                                    }));
+                                    setShowDebitPayment(true);
+                                  }}
+                                  className="bg-green-600 hover:bg-green-700 text-white text-sm"
+                                >
+                                  💰 Pay
+                                </Button>
+                              )}
+
                               <Button
-                                onClick={() => {
-                                  setSelectedDebit(debit);
-                                  setDebitPaymentForm(prev => ({
-                                    ...prev,
-                                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
-                                  }));
-                                  setShowDebitPayment(true);
-                                }}
-                                className="bg-green-600 hover:bg-green-700 text-white text-sm"
+                                onClick={() => handleSetFollowUp('debit', debit)}
+                                className="bg-blue-600 hover:bg-blue-700 text-white text-sm"
+                                title="Set follow-up reminder if customer postpones payment"
                               >
-                                Record Payment
+                                📅 Follow-up
                               </Button>
-                            )}
 
-                            <Button
-                              onClick={() => handleDeleteDebit(debit.id || debit._id)}
-                              className="bg-red-500 hover:bg-red-600 text-white text-sm"
-                            >
-                              Delete
-                            </Button>
+                              <Button
+                                onClick={() => handleDeleteDebit(debit.id || debit._id)}
+                                className="bg-red-500 hover:bg-red-600 text-white text-sm"
+                              >
+                                🗑️
+                              </Button>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1731,6 +1906,93 @@ const CustomerInstallments = () => {
                     ⚠️ Add customer contact number to enable WhatsApp sharing
                   </p>
                 )}
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Follow-up Date Modal */}
+        {showFollowUpModal && followUpTarget && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-md p-6 bg-white">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Set Follow-up Reminder</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Customer postponed payment? Set a follow-up date to call them again.
+              </p>
+
+              {followUpTarget.type === 'debit' && (
+                <div className="mb-4 p-3 bg-purple-50 rounded border border-purple-200">
+                  <p className="text-sm font-medium text-gray-900">
+                    {followUpTarget.data.description || 'Pending Bill'}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Remaining: ₹{((followUpTarget.data.debit_amount || 0) - (followUpTarget.data.paid_amount || 0)).toLocaleString('en-IN')}
+                  </p>
+                  {followUpTarget.data.due_date && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Original due: {formatDate(followUpTarget.data.due_date)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {followUpTarget.type === 'plan' && (
+                <div className="mb-4 p-3 bg-amber-50 rounded border border-amber-200">
+                  <p className="text-sm font-medium text-gray-900">
+                    Installment Plan - ₹{followUpTarget.data.installment_amount?.toLocaleString('en-IN')} / {followUpTarget.data.frequency}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Remaining: ₹{followUpTarget.data.remaining_amount?.toLocaleString('en-IN')}
+                  </p>
+                  {followUpTarget.data.next_due_date && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Original due: {formatDate(followUpTarget.data.next_due_date)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="followUpDate">Follow-up Date *</Label>
+                  <Input
+                    id="followUpDate"
+                    type="date"
+                    value={followUpDate}
+                    onChange={(e) => setFollowUpDate(e.target.value)}
+                    min={new Date().toISOString().split('T')[0]}
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Example: Customer said "I'll pay on 5th" - select that date
+                  </p>
+                </div>
+
+                <div className="bg-blue-50 p-3 rounded border border-blue-200">
+                  <p className="text-sm text-blue-800">
+                    <strong>⏰ Reminder:</strong> You'll get a notification on this date between 11am-8pm IST to call the customer.
+                  </p>
+                </div>
+
+                <div className="flex gap-3">
+                  <Button
+                    onClick={handleSaveFollowUp}
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    Set Reminder
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowFollowUpModal(false);
+                      setFollowUpTarget(null);
+                      setFollowUpDate('');
+                    }}
+                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </div>
             </Card>
           </div>
