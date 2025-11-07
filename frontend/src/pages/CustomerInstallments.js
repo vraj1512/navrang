@@ -179,19 +179,33 @@ const CustomerInstallments = () => {
       console.log('📋 Is array?', Array.isArray(response.data));
 
       // Ensure we always set an array
+      let debitsArray = [];
       if (Array.isArray(response.data)) {
-        setCustomerDebits(response.data);
+        debitsArray = response.data;
       } else if (response.data && Array.isArray(response.data.data)) {
         // Sometimes API wraps data in { data: [...] }
-        setCustomerDebits(response.data.data);
+        debitsArray = response.data.data;
       } else if (response.data && typeof response.data === 'object') {
         // If it's an object, wrap it in an array
-        setCustomerDebits([response.data]);
+        debitsArray = [response.data];
       } else {
         // Default to empty array if data is weird
         console.warn('⚠️ Customer debits response is not an array, defaulting to []');
-        setCustomerDebits([]);
+        debitsArray = [];
       }
+
+      // Filter out ₹0 bills (likely default/placeholder records from backend)
+      const validDebits = debitsArray.filter(debit => {
+        const amount = debit.debit_amount || 0;
+        if (amount === 0) {
+          console.log('⚠️ Filtering out ₹0 debit (backend default):', debit);
+          return false;
+        }
+        return true;
+      });
+
+      console.log('✅ Valid debits after filtering:', validDebits.length, 'of', debitsArray.length);
+      setCustomerDebits(validDebits);
     } catch (error) {
       console.error('Error fetching customer debits:', error);
       setCustomerDebits([]); // Always set to empty array on error
@@ -474,12 +488,39 @@ const CustomerInstallments = () => {
         due_date: debitForm.due_date
       });
 
-      console.log('✅ Debit created:', debitResponse);
+      console.log('✅ Debit created - FULL RESPONSE:', debitResponse);
       console.log('✅ Debit data:', debitResponse.data);
+      console.log('✅ Response structure check:', {
+        hasData: !!debitResponse.data,
+        hasDataDebit: !!debitResponse.data?.debit,
+        hasDataId: !!debitResponse.data?.id,
+        dataKeys: debitResponse.data ? Object.keys(debitResponse.data) : []
+      });
+
+      // Extract the actual debit object from response (handle nested formats)
+      let debitObject = null;
+      if (debitResponse.data?.debit) {
+        // Nested format: { data: { success: true, debit: {...} } }
+        console.log('📦 Extracting from nested format (data.debit)');
+        debitObject = debitResponse.data.debit;
+      } else if (debitResponse.data?.id) {
+        // Direct format: { data: { id: ..., debit_amount: ... } }
+        console.log('📦 Using direct format (data)');
+        debitObject = debitResponse.data;
+      } else if (debitResponse.id) {
+        // No data wrapper: { id: ..., debit_amount: ... }
+        console.log('📦 Using no wrapper format (response)');
+        debitObject = debitResponse;
+      } else {
+        console.error('❌ Could not find debit object in response!');
+        throw new Error('Invalid response format - no debit object found');
+      }
+
+      console.log('✅ Extracted debit object:', debitObject);
 
       // If they already paid something, record that payment
       if (alreadyPaid > 0) {
-        const debitId = debitResponse.data?.id || debitResponse.data?.debit?.id || debitResponse.id;
+        const debitId = debitObject.id;
         console.log('💵 Recording initial payment for debit ID:', debitId);
 
         await recordDebitPayment(debitId, {
@@ -489,16 +530,24 @@ const CustomerInstallments = () => {
           notes: 'Initial payment'
         });
 
-        // Update the debit data with the payment
-        if (debitResponse.data) {
-          debitResponse.data.paid_amount = alreadyPaid;
-          debitResponse.data.remaining_amount = owedAmount;
-        }
+        // Update the debit object with the payment
+        debitObject.paid_amount = alreadyPaid;
+        debitObject.remaining_amount = owedAmount;
+        debitObject.status = owedAmount <= 0 ? 'paid' : 'pending';
+      } else {
+        // No initial payment - set defaults
+        debitObject.paid_amount = 0;
+        debitObject.remaining_amount = totalAmount;
+        debitObject.status = 'pending';
       }
 
       // Add the new debit to the list directly (backend fetch endpoint is broken)
-      console.log('➕ Adding debit to local state:', debitResponse.data);
-      setCustomerDebits(prev => [...(prev || []), debitResponse.data]);
+      console.log('➕ Adding debit to local state:', debitObject);
+      setCustomerDebits(prev => {
+        const newList = [...(prev || []), debitObject];
+        console.log('✅ New customerDebits array:', newList);
+        return newList;
+      });
 
       setDebitForm({
         customer_id: selectedCustomer?.id || '',
