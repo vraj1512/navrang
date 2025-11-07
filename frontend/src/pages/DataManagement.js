@@ -35,7 +35,6 @@ const DataManagement = () => {
   const collections = [
     { key: 'customers', name: 'Customers', endpoint: '/customers' },
     { key: 'suppliers', name: 'Suppliers', endpoint: '/suppliers' },
-    { key: 'customer-debits', name: 'Pending Bills', endpoint: '/customer-debits' },
     { key: 'jewellery-entries', name: 'Jewellery Inventory', endpoint: '/jewellery-entries' },
     { key: 'settlements', name: 'Settlements', endpoint: '/settlements' },
     { key: 'users', name: 'Users (⚠️ Careful!)', endpoint: '/users' },
@@ -127,20 +126,6 @@ const DataManagement = () => {
             {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
             {entry.company && <p className="text-sm text-gray-600">🏢 {entry.company}</p>}
             <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
-          </div>
-        );
-
-      case 'customer-debits':
-        return (
-          <div>
-            <p className="font-semibold text-gray-900">{entry.description || 'Pending Bill'}</p>
-            <p className="text-sm text-gray-600">
-              Total: ₹{(entry.debit_amount || 0).toLocaleString('en-IN')} |
-              Paid: ₹{(entry.paid_amount || 0).toLocaleString('en-IN')} |
-              Remaining: ₹{((entry.debit_amount || 0) - (entry.paid_amount || 0)).toLocaleString('en-IN')}
-            </p>
-            {entry.due_date && <p className="text-sm text-gray-600">📅 Due: {entry.due_date}</p>}
-            <p className="text-xs text-gray-400 mt-1">Customer ID: {entry.customer_id}</p>
           </div>
         );
 
