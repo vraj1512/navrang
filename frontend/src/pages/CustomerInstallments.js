@@ -488,7 +488,17 @@ const CustomerInstallments = () => {
           payment_method: 'cash',
           notes: 'Initial payment'
         });
+
+        // Update the debit data with the payment
+        if (debitResponse.data) {
+          debitResponse.data.paid_amount = alreadyPaid;
+          debitResponse.data.remaining_amount = owedAmount;
+        }
       }
+
+      // Add the new debit to the list directly (backend fetch endpoint is broken)
+      console.log('➕ Adding debit to local state:', debitResponse.data);
+      setCustomerDebits(prev => [...(prev || []), debitResponse.data]);
 
       setDebitForm({
         customer_id: selectedCustomer?.id || '',
@@ -496,7 +506,6 @@ const CustomerInstallments = () => {
       });
       setShowAddDebit(false);
       toast.success(`Pending bill saved! Customer owes ₹${owedAmount.toLocaleString('en-IN')}`);
-      await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
       console.error('Error adding pending bill:', error);
       console.error('Error response:', error.response?.data);
@@ -512,13 +521,30 @@ const CustomerInstallments = () => {
     }
 
     try {
+      const paymentAmount = parseFloat(debitPaymentForm.payment_amount);
+
       await recordDebitPayment(selectedDebit.id, {
-        payment_amount: parseFloat(debitPaymentForm.payment_amount),
+        payment_amount: paymentAmount,
         payment_date: debitPaymentForm.payment_date,
         payment_method: debitPaymentForm.payment_method,
         notes: debitPaymentForm.notes
       });
-      
+
+      // Update the debit in local state (backend fetch is broken)
+      setCustomerDebits(prev => prev.map(debit => {
+        if (debit.id === selectedDebit.id) {
+          const newPaidAmount = (debit.paid_amount || 0) + paymentAmount;
+          const newRemainingAmount = (debit.debit_amount || 0) - newPaidAmount;
+          return {
+            ...debit,
+            paid_amount: newPaidAmount,
+            remaining_amount: newRemainingAmount,
+            status: newRemainingAmount <= 0 ? 'paid' : 'pending'
+          };
+        }
+        return debit;
+      }));
+
       toast.success('Debit payment recorded successfully');
       setShowDebitPayment(false);
       setSelectedDebit(null);
@@ -526,9 +552,8 @@ const CustomerInstallments = () => {
         payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
         payment_method: 'cash', notes: ''
       });
-      
-      await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
+      console.error('Payment error:', error);
       toast.error('Failed to record debit payment');
     }
   };
@@ -546,8 +571,11 @@ const CustomerInstallments = () => {
 
     try {
       await deleteCustomerDebit(debitId);
+
+      // Remove from local state (backend fetch is broken)
+      setCustomerDebits(prev => prev.filter(debit => debit.id !== debitId));
+
       toast.success('Debit record deleted successfully');
-      await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
       console.error('❌ Delete error:', error);
       toast.error('Failed to delete debit record');
