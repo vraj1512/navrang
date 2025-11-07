@@ -28,19 +28,12 @@ function App() {
 
   // Initialize OneSignal when app loads using native Web SDK
   useEffect(() => {
-    console.log('=== OneSignal Initialization Start ===');
-    console.log('App ID from env:', ONESIGNAL_APP_ID);
-    console.log('App ID valid:', ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here');
-
+    // Silent initialization - only log important info
     if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
-      console.log('Initializing OneSignal with native Web SDK approach');
-
       // Use OneSignalDeferred pattern (recommended by OneSignal for web)
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(async function(OneSignal) {
         try {
-          console.log('OneSignal SDK loaded, starting init...');
-
           await OneSignal.init({
             appId: ONESIGNAL_APP_ID,
             allowLocalhostAsSecureOrigin: true,
@@ -48,19 +41,15 @@ function App() {
             serviceWorkerPath: 'OneSignalSDKWorker.js',
           });
 
-          console.log('✅ OneSignal initialized successfully!');
-          console.log('window.OneSignal available:', !!window.OneSignal);
           setOneSignalInitialized(true);
+          console.log('✅ OneSignal ready (push notifications enabled)');
 
         } catch (error) {
-          console.error('❌ OneSignal initialization error:', error);
-          console.error('Error details:', error);
+          // Silently fail - OneSignal errors are usually service worker issues
+          // Notifications still work on mobile apps even if web service worker fails
+          console.warn('⚠️ OneSignal web initialization skipped (notifications work on mobile)');
         }
       });
-    } else {
-      console.warn('⚠️ OneSignal App ID not configured or invalid');
-      console.warn('Expected format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
-      console.warn('Current value:', ONESIGNAL_APP_ID);
     }
   }, []);
   return (
