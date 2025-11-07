@@ -21,6 +21,7 @@ from botocore.exceptions import ClientError
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from enum import Enum
+import hashlib
 
 
 ROOT_DIR = Path(__file__).parent
@@ -59,13 +60,81 @@ class UserRole(str, Enum):
     STAFF = "staff" 
     KARIGAR = "karigar"
 
+def verify_password_legacy_sha256(plain_password: str, stored_hash: str) -> bool:
+    """Verify password against legacy SHA-256 hash"""
+    try:
+        # Legacy SHA-256 hashing (for migration only)
+        password_hash = hashlib.sha256(plain_password.encode()).hexdigest()
+        return password_hash == stored_hash
+    except Exception:
+        return False
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plaintext password against its hash"""
-    return pwd_context.verify(plain_password, hashed_password)
+    """
+    Verify a plaintext password against its hash
+    Supports both bcrypt (current) and SHA-256 (legacy migration)
+    """
+    try:
+        # First try bcrypt (current/secure method)
+        if pwd_context.verify(plain_password, hashed_password):
+            return True
+    except Exception:
+        # Not a bcrypt hash, might be legacy SHA-256
+        pass
+
+    # Fallback to legacy SHA-256 verification
+    # This is for backward compatibility during migration
+    return verify_password_legacy_sha256(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
     """Hash a plaintext password"""
     return pwd_context.hash(password)
+
+# ============ AUDIT LOGGING SYSTEM ============
+
+async def create_audit_log(
+    action: str,
+    resource_type: str,
+    resource_id: Optional[str] = None,
+    user: Optional[dict] = None,
+    details: Optional[dict] = None,
+    ip_address: Optional[str] = None
+):
+    """
+    Create an audit log entry for security and compliance tracking
+
+    Args:
+        action: Action performed (e.g., 'create', 'update', 'delete', 'login', 'payment')
+        resource_type: Type of resource (e.g., 'user', 'customer', 'debit', 'settlement')
+        resource_id: ID of the affected resource
+        user: User who performed the action
+        details: Additional details about the action
+        ip_address: IP address of the request
+    """
+    try:
+        audit_entry = {
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "action": action,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "user_id": user.get("id") if user else None,
+            "username": user.get("username") if user else "system",
+            "user_role": user.get("role") if user else None,
+            "details": details or {},
+            "ip_address": ip_address
+        }
+
+        # Insert into audit_logs collection
+        await db.audit_logs.insert_one(audit_entry)
+
+        # Also log critical actions to application logs
+        if action in ['delete', 'login_failed', 'password_reset', 'payment']:
+            logging.info(f"AUDIT: {action} on {resource_type} by {audit_entry['username']}")
+
+    except Exception as e:
+        # Never fail the main operation due to audit logging error
+        logging.error(f"Failed to create audit log: {e}")
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Create a JWT access token"""
@@ -746,15 +815,52 @@ async def health_check():
 @limiter.limit("5/minute")  # Max 5 login attempts per minute
 async def login(request: Request, user_data: UserLogin):
     """Authenticate user and return access token"""
+    # Get client IP address
+    client_ip = request.client.host if request.client else "unknown"
+
     # Get user from database
     user = await get_user_from_db(user_data.username)
-    
+
     if not user or not verify_password(user_data.password, user["password_hash"]):
+        # AUDIT LOG: Failed login attempt
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user={"username": user_data.username} if not user else user,
+            details={"reason": "invalid_credentials"},
+            ip_address=client_ip
+        )
         raise HTTPException(
             status_code=401,
             detail="Incorrect username or password"
         )
-    
+
+    # AUTOMATIC PASSWORD MIGRATION: Check if user has legacy SHA-256 password
+    # If so, migrate to bcrypt automatically on successful login
+    try:
+        # Try bcrypt verification to see if already migrated
+        is_bcrypt = pwd_context.verify(user_data.password, user["password_hash"])
+    except Exception:
+        is_bcrypt = False
+
+    if not is_bcrypt:
+        # Password verified with legacy SHA-256, migrate to bcrypt now
+        try:
+            new_hash = get_password_hash(user_data.password)
+            await db.users.update_one(
+                {"username": user["username"]},
+                {
+                    "$set": {
+                        "password_hash": new_hash,
+                        "password_migrated_at": datetime.now(timezone.utc).isoformat()
+                    }
+                }
+            )
+            logging.info(f"✅ Migrated password to bcrypt for user: {user['username']}")
+        except Exception as e:
+            # Log error but don't fail login
+            logging.error(f"❌ Failed to migrate password for {user['username']}: {e}")
+
     # Create access token
     token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     if user_data.remember_me:
@@ -764,7 +870,16 @@ async def login(request: Request, user_data: UserLogin):
         data={"sub": user["username"], "role": user["role"]},
         expires_delta=token_expires
     )
-    
+
+    # AUDIT LOG: Successful login
+    await create_audit_log(
+        action="login_success",
+        resource_type="authentication",
+        user=user,
+        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60},
+        ip_address=client_ip
+    )
+
     # Return user data (excluding password hash)
     user_response = User(
         id=user["id"],
@@ -773,7 +888,7 @@ async def login(request: Request, user_data: UserLogin):
         role=user["role"],
         created_at=user["created_at"]
     )
-    
+
     return Token(
         access_token=access_token,
         token_type="bearer",
@@ -889,16 +1004,30 @@ async def delete_user(
             status_code=400,
             detail="Cannot delete your own account"
         )
-    
-    # Find and delete user
-    result = await db.users.delete_one({"id": user_id})
-    
-    if result.deleted_count == 0:
+
+    # Get user info before deletion for audit log
+    user_to_delete = await db.users.find_one({"id": user_id})
+    if not user_to_delete:
         raise HTTPException(
             status_code=404,
             detail="User not found"
         )
-    
+
+    # AUDIT LOG: User deletion
+    await create_audit_log(
+        action="delete",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "deleted_user": user_to_delete.get("username"),
+            "deleted_user_role": user_to_delete.get("role")
+        }
+    )
+
+    # Find and delete user
+    result = await db.users.delete_one({"id": user_id})
+
     return {"message": "User deleted successfully"}
 
 @api_router.put("/users/{user_id}/permissions")
@@ -1228,12 +1357,27 @@ async def update_customer(
 @api_router.delete("/customers/{customer_id}")
 async def delete_customer(
     customer_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete customer (Admin only)"""
-    result = await db.customers.delete_one({"id": customer_id})
-    if result.deleted_count == 0:
+    # Get customer info before deletion for audit log
+    customer_to_delete = await db.customers.find_one({"id": customer_id})
+    if not customer_to_delete:
         raise HTTPException(status_code=404, detail="Customer not found")
+
+    # AUDIT LOG: Customer deletion
+    await create_audit_log(
+        action="delete",
+        resource_type="customer",
+        resource_id=customer_id,
+        user=current_user,
+        details={
+            "customer_name": customer_to_delete.get("name"),
+            "customer_contact": customer_to_delete.get("contact")
+        }
+    )
+
+    result = await db.customers.delete_one({"id": customer_id})
     return {"message": "Customer deleted successfully"}
 
 @api_router.post("/sales-entries", response_model=SalesEntry)
@@ -1455,7 +1599,21 @@ async def record_installment_payment(
     
     # Save payment
     await db.installment_payments.insert_one(payment_obj.dict())
-    
+
+    # AUDIT LOG: Payment recorded
+    await create_audit_log(
+        action="payment",
+        resource_type="installment_payment",
+        resource_id=payment_obj.id,
+        user=current_user,
+        details={
+            "customer_id": plan["customer_id"],
+            "plan_id": payment.plan_id,
+            "amount": payment.amount,
+            "payment_type": payment.payment_type
+        }
+    )
+
     # Update schedule if linked to specific installment
     if payment.schedule_id:
         schedule = await db.installment_schedules.find_one({"id": payment.schedule_id})
@@ -1696,17 +1854,45 @@ async def get_customer_debits(
     # Update overdue status
     today = date.today().isoformat()
     for debit in debits:
-        if debit["status"] == "pending" and debit.get("due_date") and debit["due_date"] < today:
-            days_overdue = (date.today() - datetime.fromisoformat(debit["due_date"]).date()).days
-            await db.customer_debits.update_one(
-                {"id": debit["id"]},
-                {"$set": {"status": "overdue", "days_overdue": days_overdue}}
-            )
-            debit["status"] = "overdue"
-            debit["days_overdue"] = days_overdue
+        try:
+            # Safely check and update overdue status
+            if (debit.get("status") == "pending" and
+                debit.get("due_date") and
+                isinstance(debit["due_date"], str) and
+                debit["due_date"] < today):
 
-    # Transform to CustomerDebit models
-    result["items"] = [CustomerDebit(**debit).dict() for debit in debits]
+                # Parse due_date safely
+                try:
+                    due_date_obj = datetime.fromisoformat(debit["due_date"]).date()
+                    days_overdue = (date.today() - due_date_obj).days
+
+                    await db.customer_debits.update_one(
+                        {"id": debit["id"]},
+                        {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+                    )
+                    debit["status"] = "overdue"
+                    debit["days_overdue"] = days_overdue
+                except (ValueError, AttributeError) as e:
+                    # Log parsing error but continue processing
+                    logging.warning(f"Failed to parse due_date for debit {debit.get('id')}: {e}")
+                    continue
+        except Exception as e:
+            # Log error but continue with other debits
+            logging.error(f"Error processing debit {debit.get('id')}: {e}")
+            continue
+
+    # Transform to CustomerDebit models with error handling
+    valid_debits = []
+    for debit in debits:
+        try:
+            valid_debits.append(CustomerDebit(**debit).dict())
+        except Exception as e:
+            # Log model validation error but continue
+            logging.error(f"Failed to validate debit {debit.get('id')}: {e}")
+            # Include raw debit data as fallback
+            valid_debits.append(debit)
+
+    result["items"] = valid_debits
     return result
 
 @api_router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
@@ -1728,6 +1914,20 @@ async def record_debit_payment(
     if payment.payment_amount > debit["remaining_amount"]:
         raise HTTPException(status_code=400, detail="Payment amount exceeds remaining debit amount")
     
+    # AUDIT LOG: Debit payment recorded
+    await create_audit_log(
+        action="payment",
+        resource_type="customer_debit_payment",
+        resource_id=debit_id,
+        user=current_user,
+        details={
+            "customer_id": debit["customer_id"],
+            "debit_id": debit_id,
+            "amount": payment.payment_amount,
+            "payment_type": payment.payment_type
+        }
+    )
+
     # Create payment record
     payment_data = payment.dict()
     payment_data.update({
@@ -2370,6 +2570,33 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
     max_age=600,  # Cache preflight requests for 10 minutes
 )
+
+# Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Add security headers to all responses"""
+    response = await call_next(request)
+
+    # Prevent clickjacking attacks
+    response.headers["X-Frame-Options"] = "DENY"
+
+    # Prevent MIME type sniffing
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    # Enable XSS protection
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+
+    # Referrer policy
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+    # Content Security Policy (basic policy - adjust as needed)
+    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+
+    # HSTS - Force HTTPS (only if using HTTPS)
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    return response
 
 # Configure logging
 logging.basicConfig(
