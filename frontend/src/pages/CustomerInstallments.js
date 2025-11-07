@@ -174,9 +174,27 @@ const CustomerInstallments = () => {
   const fetchCustomerDebits = async (customerId) => {
     try {
       const response = await getCustomerDebits({ customer_id: customerId });
-      setCustomerDebits(response.data);
+      console.log('📋 Customer debits response:', response);
+      console.log('📋 Response data:', response.data);
+      console.log('📋 Is array?', Array.isArray(response.data));
+
+      // Ensure we always set an array
+      if (Array.isArray(response.data)) {
+        setCustomerDebits(response.data);
+      } else if (response.data && Array.isArray(response.data.data)) {
+        // Sometimes API wraps data in { data: [...] }
+        setCustomerDebits(response.data.data);
+      } else if (response.data && typeof response.data === 'object') {
+        // If it's an object, wrap it in an array
+        setCustomerDebits([response.data]);
+      } else {
+        // Default to empty array if data is weird
+        console.warn('⚠️ Customer debits response is not an array, defaulting to []');
+        setCustomerDebits([]);
+      }
     } catch (error) {
       console.error('Error fetching customer debits:', error);
+      setCustomerDebits([]); // Always set to empty array on error
     }
   };
 
