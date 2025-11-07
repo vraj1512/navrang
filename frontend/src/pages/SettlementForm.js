@@ -28,20 +28,50 @@ const SettlementForm = () => {
   const fetchSuppliers = async () => {
     try {
       const response = await axios.get(`${API}/suppliers`);
-      setSuppliers(response.data);
+      console.log('📦 Suppliers response:', response);
+      console.log('📦 Suppliers data:', response.data);
+      console.log('📦 Is array?', Array.isArray(response.data));
+
+      // Ensure we always set an array
+      if (Array.isArray(response.data)) {
+        setSuppliers(response.data);
+      } else if (response.data && Array.isArray(response.data.data)) {
+        setSuppliers(response.data.data);
+      } else if (response.data && typeof response.data === 'object') {
+        setSuppliers([response.data]);
+      } else {
+        console.warn('⚠️ Suppliers response is not an array, defaulting to []');
+        setSuppliers([]);
+      }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
       toast.error("Failed to load suppliers");
+      setSuppliers([]); // Always set to empty array on error
     }
   };
 
   const fetchLedger = async () => {
     try {
       const response = await axios.get(`${API}/ledger`);
-      setLedger(response.data);
+      console.log('📊 Ledger response:', response);
+      console.log('📊 Ledger data:', response.data);
+      console.log('📊 Is array?', Array.isArray(response.data));
+
+      // Ensure we always set an array
+      if (Array.isArray(response.data)) {
+        setLedger(response.data);
+      } else if (response.data && Array.isArray(response.data.data)) {
+        setLedger(response.data.data);
+      } else if (response.data && typeof response.data === 'object') {
+        setLedger([response.data]);
+      } else {
+        console.warn('⚠️ Ledger response is not an array, defaulting to []');
+        setLedger([]);
+      }
     } catch (error) {
       console.error("Error fetching ledger:", error);
       toast.error("Failed to load ledger");
+      setLedger([]); // Always set to empty array on error
     }
   };
 
@@ -158,7 +188,7 @@ const SettlementForm = () => {
                 required
               >
                 <option value="">Select Supplier</option>
-                {suppliers.map(supplier => (
+                {Array.isArray(suppliers) && suppliers.map(supplier => (
                   <option key={supplier.id} value={supplier.id}>
                     {supplier.name}
                   </option>
