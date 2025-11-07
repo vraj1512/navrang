@@ -9,8 +9,6 @@
  * - OneSignal integration
  */
 
-import OneSignal from 'react-onesignal';
-
 /**
  * Get current time in IST
  */
@@ -98,17 +96,18 @@ export const sendNotification = async (title, message, data = {}) => {
   try {
     console.log('📤 Sending notification:', { title, message, data });
 
-    // Check if OneSignal is available
-    if (typeof window.OneSignal === 'undefined') {
-      console.warn('⚠️ OneSignal not available, skipping notification');
-      return { success: false, error: 'OneSignal not initialized' };
+    // Check if browser supports notifications
+    if (!('Notification' in window)) {
+      console.warn('⚠️ Browser does not support notifications');
+      return { success: false, error: 'Notifications not supported' };
     }
 
-    // Send local notification
-    await OneSignal.Notifications.requestPermission();
+    // Request permission if needed
+    if (Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
 
-    // For production, you'd send via your backend to OneSignal REST API
-    // This is a local notification for testing
+    // Send browser notification
     if (Notification.permission === 'granted') {
       new Notification(title, {
         body: message,
@@ -116,11 +115,27 @@ export const sendNotification = async (title, message, data = {}) => {
         badge: '/navrang-logo.png',
         tag: data.tag || 'payment-reminder',
         requireInteraction: false,
+        vibrate: [200, 100, 200],
         ...data
       });
-    }
 
-    return { success: true };
+      // Also try OneSignal if available
+      if (typeof window.OneSignal !== 'undefined') {
+        try {
+          // OneSignal local notification (works on mobile)
+          window.OneSignal.push(() => {
+            window.OneSignal.showNativePrompt();
+          });
+        } catch (err) {
+          console.log('OneSignal not ready, using browser notification only');
+        }
+      }
+
+      return { success: true };
+    } else {
+      console.warn('⚠️ Notification permission denied');
+      return { success: false, error: 'Permission denied' };
+    }
   } catch (error) {
     console.error('❌ Notification error:', error);
     return { success: false, error: error.message };
