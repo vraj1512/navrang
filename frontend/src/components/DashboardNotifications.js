@@ -128,6 +128,12 @@ const DashboardNotifications = () => {
   };
 
   const fetchOverdueInstallments = async () => {
+    // DISABLED: Backend endpoint /api/installment-plans/{customer_id} returns 405
+    // This feature requires backend fix before it can work
+    console.log('⚠️ Overdue installments check disabled (backend endpoint broken)');
+    return { data: [] };
+
+    /* COMMENTED OUT UNTIL BACKEND IS FIXED
     try {
       const response = await get('/customers');
       // Handle both paginated and non-paginated responses
@@ -196,6 +202,7 @@ const DashboardNotifications = () => {
       console.error('Error fetching overdue installments:', error);
       return { data: [] };
     }
+    */
   };
 
   const processNotifications = (results) => {
