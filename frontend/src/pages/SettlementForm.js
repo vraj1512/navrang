@@ -33,11 +33,18 @@ const SettlementForm = () => {
       console.log('📦 Is array?', Array.isArray(response.data));
 
       // Ensure we always set an array
-      if (Array.isArray(response.data)) {
+      // Check for paginated response with items array first
+      if (response.data && Array.isArray(response.data.items)) {
+        console.log('✅ Found suppliers in response.data.items');
+        setSuppliers(response.data.items);
+      } else if (Array.isArray(response.data)) {
+        console.log('✅ Response.data is array');
         setSuppliers(response.data);
       } else if (response.data && Array.isArray(response.data.data)) {
+        console.log('✅ Found suppliers in response.data.data');
         setSuppliers(response.data.data);
       } else if (response.data && typeof response.data === 'object') {
+        console.log('⚠️ Response is object, wrapping in array');
         setSuppliers([response.data]);
       } else {
         console.warn('⚠️ Suppliers response is not an array, defaulting to []');
