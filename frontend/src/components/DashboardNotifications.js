@@ -141,41 +141,53 @@ const DashboardNotifications = () => {
       }
 
       for (const customer of customers) {
-        const plansResponse = await get(`/installment-plans/${customer.id}`);
-        // Handle both paginated and non-paginated responses
-        const plans = plansResponse.data?.items || plansResponse.data || [];
+        try {
+          const plansResponse = await get(`/installment-plans/${customer.id}`);
+          // Handle both paginated and non-paginated responses
+          const plans = plansResponse.data?.items || plansResponse.data || [];
 
-        // Ensure plans is an array
-        if (!Array.isArray(plans)) {
-          console.warn('Plans response is not an array:', plans);
-          continue;
-        }
+          // Ensure plans is an array
+          if (!Array.isArray(plans)) {
+            console.warn('Plans response is not an array:', plans);
+            continue;
+          }
 
-        for (const plan of plans) {
-          if (plan.is_active && plan.remaining_amount > 0) {
-            const scheduleResponse = await get(`/installment-plans/${plan.id}/schedule`);
-            // Handle both paginated and non-paginated responses
-            const schedules = scheduleResponse.data?.items || scheduleResponse.data || [];
+          for (const plan of plans) {
+            if (plan.is_active && plan.remaining_amount > 0) {
+              try {
+                const scheduleResponse = await get(`/installment-plans/${plan.id}/schedule`);
+                // Handle both paginated and non-paginated responses
+                const schedules = scheduleResponse.data?.items || scheduleResponse.data || [];
 
-            // Ensure schedules is an array
-            if (!Array.isArray(schedules)) {
-              console.warn('Schedules response is not an array:', schedules);
-              continue;
-            }
+                // Ensure schedules is an array
+                if (!Array.isArray(schedules)) {
+                  console.warn('Schedules response is not an array:', schedules);
+                  continue;
+                }
 
-            const overdueSchedules = schedules.filter(s =>
-              s.status === 'overdue' || (s.status === 'pending' && new Date(s.due_date) < new Date())
-            );
+                const overdueSchedules = schedules.filter(s =>
+                  s.status === 'overdue' || (s.status === 'pending' && new Date(s.due_date) < new Date())
+                );
 
-            if (overdueSchedules.length > 0) {
-              overdue.push({
-                customer: customer.name,
-                plan: plan,
-                overdueCount: overdueSchedules.length,
-                totalOverdue: overdueSchedules.reduce((sum, s) => sum + (s.due_amount - s.paid_amount), 0)
-              });
+                if (overdueSchedules.length > 0) {
+                  overdue.push({
+                    customer: customer.name,
+                    plan: plan,
+                    overdueCount: overdueSchedules.length,
+                    totalOverdue: overdueSchedules.reduce((sum, s) => sum + (s.due_amount - s.paid_amount), 0)
+                  });
+                }
+              } catch (scheduleError) {
+                // Silently skip if schedule endpoint fails (405 or other errors)
+                console.warn(`Skipping schedule fetch for plan ${plan.id}:`, scheduleError.message);
+                continue;
+              }
             }
           }
+        } catch (planError) {
+          // Silently skip if installment plans endpoint fails (405 or other errors)
+          console.warn(`Skipping plans fetch for customer ${customer.id}:`, planError.message);
+          continue;
         }
       }
 
