@@ -791,7 +791,7 @@ const CustomerInstallments = () => {
                         : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
-                    Pending Bills ({customerDebits.length})
+                    Pending Bills ({customerDebits?.length || 0})
                   </button>
                 </div>
 
@@ -949,7 +949,7 @@ const CustomerInstallments = () => {
                   </p>
                 </div>
 
-                {customerDebits.length === 0 ? (
+                {!customerDebits || customerDebits.length === 0 ? (
                   <div className="text-center py-8">
                     <p className="text-gray-500 mb-2">No pending bills found</p>
                     <p className="text-sm text-gray-400 mb-4">
@@ -968,7 +968,7 @@ const CustomerInstallments = () => {
                       <div key={debit.id} className="p-4 bg-white rounded-lg border border-purple-200 hover:border-purple-300 transition-colors">
                         <div className="flex flex-col lg:flex-row justify-between items-start gap-3">
                           <div className="flex-1">
-                            <p className="font-medium text-gray-900">{debit.description}</p>
+                            <p className="font-medium text-gray-900">{debit.description || 'Pending Bill'}</p>
                             <p className="text-sm text-gray-600 mt-1">
                               Total: ₹{(debit.debit_amount || 0).toLocaleString('en-IN')} |
                               Paid: ₹{(debit.paid_amount || 0).toLocaleString('en-IN')} |
@@ -990,17 +990,17 @@ const CustomerInstallments = () => {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(debit.status)}`}>
-                              {debit.status}
+                            <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(debit.status || 'pending')}`}>
+                              {debit.status || 'pending'}
                             </span>
-                            
-                            {debit.paid_amount < debit.debit_amount && (
+
+                            {(debit.paid_amount || 0) < (debit.debit_amount || 0) && (
                               <Button
                                 onClick={() => {
                                   setSelectedDebit(debit);
                                   setDebitPaymentForm(prev => ({
                                     ...prev,
-                                    payment_amount: (debit.debit_amount - debit.paid_amount).toString()
+                                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
                                   }));
                                   setShowDebitPayment(true);
                                 }}
@@ -1009,7 +1009,7 @@ const CustomerInstallments = () => {
                                 Record Payment
                               </Button>
                             )}
-                            
+
                             <Button
                               onClick={() => handleDeleteDebit(debit.id)}
                               className="bg-red-500 hover:bg-red-600 text-white text-sm"
