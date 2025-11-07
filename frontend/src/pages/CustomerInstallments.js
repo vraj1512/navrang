@@ -459,6 +459,13 @@ const CustomerInstallments = () => {
       // Calculate already paid amount
       const alreadyPaid = totalAmount - owedAmount;
 
+      console.log('💰 Creating pending bill with data:', {
+        customer_id: selectedCustomer.id,
+        debit_amount: totalAmount,
+        description: debitForm.description || 'Jewelry purchase',
+        due_date: debitForm.due_date
+      });
+
       // Create the pending bill
       const debitResponse = await createCustomerDebit({
         customer_id: selectedCustomer.id,
@@ -467,9 +474,15 @@ const CustomerInstallments = () => {
         due_date: debitForm.due_date
       });
 
+      console.log('✅ Debit created:', debitResponse);
+      console.log('✅ Debit data:', debitResponse.data);
+
       // If they already paid something, record that payment
       if (alreadyPaid > 0) {
-        await recordDebitPayment(debitResponse.data.id, {
+        const debitId = debitResponse.data?.id || debitResponse.data?.debit?.id || debitResponse.id;
+        console.log('💵 Recording initial payment for debit ID:', debitId);
+
+        await recordDebitPayment(debitId, {
           payment_amount: alreadyPaid,
           payment_date: new Date().toISOString().split('T')[0],
           payment_method: 'cash',
@@ -486,7 +499,8 @@ const CustomerInstallments = () => {
       await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
       console.error('Error adding pending bill:', error);
-      toast.error('Failed to add pending bill');
+      console.error('Error response:', error.response?.data);
+      toast.error(error.response?.data?.message || 'Failed to add pending bill');
     }
   };
 
@@ -520,13 +534,22 @@ const CustomerInstallments = () => {
   };
 
   const handleDeleteDebit = async (debitId) => {
+    console.log('🗑️ Attempting to delete debit with ID:', debitId);
+
+    if (!debitId) {
+      console.error('❌ No debit ID provided!');
+      toast.error('Cannot delete - invalid debit ID');
+      return;
+    }
+
     if (!window.confirm('Are you sure you want to delete this debit record?')) return;
-    
+
     try {
       await deleteCustomerDebit(debitId);
       toast.success('Debit record deleted successfully');
       await fetchCustomerDebits(selectedCustomer.id);
     } catch (error) {
+      console.error('❌ Delete error:', error);
       toast.error('Failed to delete debit record');
     }
   };
@@ -982,8 +1005,13 @@ const CustomerInstallments = () => {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {customerDebits.map((debit) => (
-                      <div key={debit.id} className="p-4 bg-white rounded-lg border border-purple-200 hover:border-purple-300 transition-colors">
+                    {customerDebits.map((debit, index) => {
+                      console.log(`📋 Debit ${index}:`, debit);
+                      console.log(`📋 Debit ID:`, debit.id);
+                      console.log(`📋 Debit keys:`, Object.keys(debit));
+
+                      return (
+                      <div key={debit.id || debit._id || index} className="p-4 bg-white rounded-lg border border-purple-200 hover:border-purple-300 transition-colors">
                         <div className="flex flex-col lg:flex-row justify-between items-start gap-3">
                           <div className="flex-1">
                             <p className="font-medium text-gray-900">{debit.description || 'Pending Bill'}</p>
@@ -1029,7 +1057,7 @@ const CustomerInstallments = () => {
                             )}
 
                             <Button
-                              onClick={() => handleDeleteDebit(debit.id)}
+                              onClick={() => handleDeleteDebit(debit.id || debit._id)}
                               className="bg-red-500 hover:bg-red-600 text-white text-sm"
                             >
                               Delete
@@ -1037,7 +1065,8 @@ const CustomerInstallments = () => {
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </Card>
