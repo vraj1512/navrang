@@ -138,69 +138,55 @@ export const generateWhatsAppLink = (phoneNumber, voucherImage, paymentData) => 
   return `https://wa.me/${cleanNumber}?text=${encodedMessage}`;
 };
 
-// Enhanced WhatsApp sharing with image and text (OKCredit style)
+// Enhanced WhatsApp sharing - Share image only (no text, no download)
 export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl, paymentData) => {
   try {
-    console.log('🚀 Starting WhatsApp direct share (no dialogs)...');
+    console.log('🚀 Starting image share (Web Share API - image only)...');
 
-    // Create the message text
-    const message = `*Payment Received - Navrang Jewellers*\n\nDear ${paymentData.customerName},\n\nWe have received your payment:\n💰 Amount: ₹${paymentData.amountReceived.toLocaleString('en-IN')}\n📅 Date: ${paymentData.date}\n\n${paymentData.remainingBalance === 0 ? '✅ Your account is now FULLY PAID!' : `💳 Remaining Balance: ₹${paymentData.remainingBalance.toLocaleString('en-IN')}`}\n\nThank you for your trust in Navrang Jewellers!\n\n_This is an automated receipt._`;
-
-    // Clean phone number
-    let cleanNumber = phoneNumber.replace(/\D/g, '');
-    if (cleanNumber.startsWith('91')) {
-      cleanNumber = cleanNumber;
-    } else if (cleanNumber.length === 10) {
-      cleanNumber = '91' + cleanNumber;
+    // Check if Web Share API is available
+    if (!navigator.share) {
+      console.log('❌ Web Share API not available');
+      return { success: false, error: 'Share not supported on this device' };
     }
 
-    console.log('📞 Clean number:', cleanNumber);
+    console.log('📤 Converting image to file...');
 
-    // Check if it's a mobile device
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    console.log('📱 Is mobile:', isMobile);
+    // Convert base64 to blob
+    const response = await fetch(voucherImageDataUrl);
+    const blob = await response.blob();
+    const file = new File([blob], `Receipt_${paymentData.receiptNo}.png`, {
+      type: 'image/png',
+      lastModified: Date.now()
+    });
 
-    // STEP 1: Download the image in background (silent download)
-    console.log('📥 Downloading voucher image in background...');
-    const link = document.createElement('a');
-    link.download = `Receipt_${paymentData.receiptNo}.png`;
-    link.href = voucherImageDataUrl;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    console.log('✅ Image downloaded to device');
+    console.log('📦 File created:', file.name, file.size, 'bytes');
 
-    // STEP 2: Small delay to ensure download starts
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    // STEP 3: Open WhatsApp immediately with text message (NO DIALOGS!)
-    const whatsappUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
-
-    if (isMobile) {
-      console.log('📱 Opening WhatsApp app directly...');
-      // Use whatsapp:// URL scheme to open app directly
-      const whatsappAppUrl = `whatsapp://send?phone=${cleanNumber}&text=${encodeURIComponent(message)}`;
-
-      // Open WhatsApp app immediately
-      window.location.href = whatsappAppUrl;
-
-      console.log('✅ WhatsApp app opened with message');
-    } else {
-      console.log('💻 Opening WhatsApp Web...');
-      window.open(whatsappUrl, '_blank');
-      console.log('✅ WhatsApp Web opened');
-    }
-
-    return {
-      success: true,
-      method: 'direct_open',
-      downloaded: true,
-      note: 'Image downloaded, attach it in WhatsApp chat'
+    // Share ONLY the image (no text)
+    const shareData = {
+      files: [file]
     };
 
+    // Check if device can share files
+    if (navigator.canShare && !navigator.canShare(shareData)) {
+      console.log('❌ Device cannot share files');
+      return { success: false, error: 'File sharing not supported on this device' };
+    }
+
+    console.log('📤 Opening share sheet...');
+    await navigator.share(shareData);
+
+    console.log('✅ Share completed');
+    return { success: true, method: 'image_only_share' };
+
   } catch (error) {
-    console.error('❌ WhatsApp sharing error:', error);
+    console.error('❌ Share error:', error);
+
+    // If user cancelled
+    if (error.name === 'AbortError') {
+      console.log('ℹ️ User cancelled share');
+      return { success: false, error: 'User cancelled', cancelled: true };
+    }
+
     return { success: false, error: error.message };
   }
 };

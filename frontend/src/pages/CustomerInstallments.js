@@ -564,17 +564,17 @@ const CustomerInstallments = () => {
   };
 
   const shareVoucherWhatsApp = async () => {
-    if (!selectedCustomer.contact || !voucherData || !generatedVoucher) {
-      toast.error('Customer contact number and voucher required');
+    if (!voucherData || !generatedVoucher) {
+      toast.error('Voucher required');
       return;
     }
 
     try {
-      console.log('📱 Opening WhatsApp directly (no dialogs)...');
+      console.log('📱 Sharing image only...');
 
-      // Use the direct share function
+      // Share ONLY the image (no text, no download)
       const result = await shareToWhatsAppWithImage(
-        selectedCustomer.contact,
+        selectedCustomer?.contact,
         generatedVoucher,
         voucherData
       );
@@ -582,14 +582,16 @@ const CustomerInstallments = () => {
       console.log('Share result:', result);
 
       if (result.success) {
-        toast.success('📱 WhatsApp opened! Image downloaded - attach it to the chat', { duration: 5000 });
+        toast.success('✅ Image shared! Select WhatsApp to send', { duration: 3000 });
+      } else if (result.cancelled) {
+        // User cancelled, no error message needed
       } else {
-        toast.error('Failed to open WhatsApp');
+        toast.error('Share not supported on this device');
       }
 
     } catch (error) {
-      console.error('❌ WhatsApp share error:', error);
-      toast.error('Failed to share to WhatsApp');
+      console.error('❌ Share error:', error);
+      toast.error('Failed to share');
     }
   };
 
@@ -1541,23 +1543,22 @@ const CustomerInstallments = () => {
                   <Button
                     onClick={shareVoucherWhatsApp}
                     className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 text-lg"
-                    disabled={!selectedCustomer?.contact}
                   >
                     <span className="flex items-center justify-center gap-3">
-                      <span className="text-2xl">📱</span>
-                      Share to WhatsApp
+                      <span className="text-2xl">🖼️</span>
+                      Smart Share Image
                       <span className="text-sm bg-green-800 px-3 py-1 rounded-full ml-2">
-                        ONE CLICK
+                        IMAGE ONLY
                       </span>
                     </span>
                   </Button>
 
                   <div className="mt-2 text-center">
                     <p className="text-sm text-green-700 font-medium">
-                      ✅ Opens WhatsApp chat → Image downloads → Attach & send!
+                      📤 Select WhatsApp → Image ready to send!
                     </p>
                     <p className="text-xs text-green-600 mt-1">
-                      No dialogs - Direct to chat like OKCredit
+                      No text, no download - Just the voucher image
                     </p>
                   </div>
                 </div>
