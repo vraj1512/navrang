@@ -36,8 +36,6 @@ const DataManagement = () => {
     { key: 'customers', name: 'Customers', endpoint: '/customers' },
     { key: 'suppliers', name: 'Suppliers', endpoint: '/suppliers' },
     { key: 'customer-debits', name: 'Pending Bills', endpoint: '/customer-debits' },
-    { key: 'installment-plans', name: 'Installment Plans', endpoint: '/installment-plans' },
-    { key: 'installment-payments', name: 'Installment Payments', endpoint: '/installment-payments' },
     { key: 'jewellery-entries', name: 'Jewellery Inventory', endpoint: '/jewellery-entries' },
     { key: 'settlements', name: 'Settlements', endpoint: '/settlements' },
     { key: 'users', name: 'Users (⚠️ Careful!)', endpoint: '/users' },
@@ -146,36 +144,6 @@ const DataManagement = () => {
           </div>
         );
 
-      case 'installment-plans':
-        return (
-          <div>
-            <p className="font-semibold text-gray-900">
-              ₹{(entry.total_amount || 0).toLocaleString('en-IN')} Total
-            </p>
-            <p className="text-sm text-gray-600">
-              ₹{(entry.installment_amount || 0).toLocaleString('en-IN')} / {entry.frequency || 'monthly'}
-            </p>
-            <p className="text-sm text-gray-600">
-              Paid: ₹{(entry.paid_amount || 0).toLocaleString('en-IN')} |
-              Remaining: ₹{(entry.remaining_amount || 0).toLocaleString('en-IN')}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">Customer ID: {entry.customer_id}</p>
-          </div>
-        );
-
-      case 'installment-payments':
-        return (
-          <div>
-            <p className="font-semibold text-gray-900">₹{(entry.amount || 0).toLocaleString('en-IN')}</p>
-            <p className="text-sm text-gray-600">
-              {entry.payment_date && `📅 ${entry.payment_date}`}
-              {entry.payment_method && ` | ${entry.payment_method}`}
-            </p>
-            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
-            <p className="text-xs text-gray-400 mt-1">Plan ID: {entry.plan_id}</p>
-          </div>
-        );
-
       case 'jewellery-entries':
         return (
           <div>
@@ -194,15 +162,43 @@ const DataManagement = () => {
         );
 
       case 'settlements':
+        // Check settlement type to determine if it's weight-based or cash-based
+        const isWeightBased = entry.settlement_type && (
+          entry.settlement_type.toLowerCase().includes('fine') ||
+          entry.settlement_type.toLowerCase().includes('weight') ||
+          entry.rate_per_gram !== null
+        );
+
+        const isCashBased = entry.settlement_type && (
+          entry.settlement_type.toLowerCase().includes('cash') ||
+          entry.settlement_type.toLowerCase().includes('money')
+        );
+
+        // Format display
+        let amountDisplay = '';
+        if (isWeightBased && isCashBased) {
+          // Both weight and cash
+          amountDisplay = `${(entry.amount || 0).toFixed(2)}gm + ₹${(entry.cash_amount || 0).toLocaleString('en-IN')}`;
+        } else if (isWeightBased) {
+          // Weight only
+          amountDisplay = `${(entry.amount || 0).toFixed(2)}gm`;
+        } else {
+          // Cash only (default)
+          amountDisplay = `₹${(entry.amount || 0).toLocaleString('en-IN')}`;
+        }
+
         return (
           <div>
-            <p className="font-semibold text-gray-900">₹{(entry.amount || 0).toLocaleString('en-IN')}</p>
+            <p className="font-semibold text-gray-900">{amountDisplay}</p>
             <p className="text-sm text-gray-600">
-              {entry.payment_date && `📅 ${entry.payment_date}`}
-              {entry.payment_method && ` | ${entry.payment_method}`}
+              Type: {entry.settlement_type || 'Unknown'}
+              {entry.rate_per_gram && ` | Rate: ₹${entry.rate_per_gram}/gm`}
+            </p>
+            <p className="text-sm text-gray-600">
+              {entry.settlement_date && `📅 ${entry.settlement_date.split('T')[0]}`}
             </p>
             {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
-            <p className="text-xs text-gray-400 mt-1">Supplier ID: {entry.supplier_id}</p>
+            <p className="text-xs text-gray-400 mt-1">Supplier: {entry.supplier_name} (ID: {entry.supplier_id})</p>
           </div>
         );
 
