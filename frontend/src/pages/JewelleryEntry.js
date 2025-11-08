@@ -27,8 +27,10 @@ const JewelleryEntry = () => {
     net_weight: "",
     net_weight_touched: false, // Track if user manually edited net_weight
     wastage_percent: "",
+    ghat_weight: "",  // Ghat/Rhodium/Other charge (grams)
     fine_payable: 0,
     extra_charges: "",
+    item_description: "",
     jewellery_image: null,
     jewellery_preview: ""
   }]);
@@ -55,10 +57,21 @@ const JewelleryEntry = () => {
     }
   };
 
-  const calculateFinePayable = (net_weight, purity, wastage) => {
+  const calculateFinePayable = (net_weight, purity, wastage, ghat_weight) => {
     if (!net_weight || !purity) return 0;
-    const wastageVal = wastage || 0;
-    return (parseFloat(net_weight) * (parseFloat(purity) + parseFloat(wastageVal)) / 100).toFixed(3);
+
+    const netWt = parseFloat(net_weight) || 0;
+    const ghatWt = parseFloat(ghat_weight) || 0;
+    const purityVal = parseFloat(purity) || 0;
+
+    // For 999 purity (100% pure gold): Fine = Net Weight + Ghat Weight
+    if (purityVal === 999) {
+      return (netWt + ghatWt).toFixed(3);
+    }
+
+    // For other purities: Fine = (Net Weight + Ghat Weight) × (Purity + Wastage) ÷ 100
+    const wastageVal = parseFloat(wastage) || 0;
+    return ((netWt + ghatWt) * (purityVal + wastageVal) / 100).toFixed(3);
   };
 
   const handleItemChange = (index, field, value) => {
@@ -76,12 +89,18 @@ const JewelleryEntry = () => {
     }
 
     // Calculate fine payable
-    if (field === "net_weight" || field === "purity" || field === "wastage_percent") {
+    if (field === "net_weight" || field === "purity" || field === "wastage_percent" || field === "ghat_weight") {
       updatedItems[index].fine_payable = calculateFinePayable(
         updatedItems[index].net_weight,
         updatedItems[index].purity,
-        updatedItems[index].wastage_percent
+        updatedItems[index].wastage_percent,
+        updatedItems[index].ghat_weight
       );
+    }
+
+    // Auto-disable wastage for 999 purity
+    if (field === "purity" && value === "999") {
+      updatedItems[index].wastage_percent = 0;
     }
 
     setItems(updatedItems);
@@ -173,8 +192,10 @@ const JewelleryEntry = () => {
       net_weight: "",
       net_weight_touched: false,
       wastage_percent: "",
+      ghat_weight: "",
       fine_payable: 0,
       extra_charges: "",
+      item_description: "",
       jewellery_image: null,
       jewellery_preview: ""
     }]);
@@ -220,8 +241,10 @@ const JewelleryEntry = () => {
           gross_weight: parseFloat(item.gross_weight),
           net_weight: parseFloat(item.net_weight),
           wastage_percent: parseFloat(item.wastage_percent) || 0,
+          ghat_weight: parseFloat(item.ghat_weight) || 0,
           fine_payable: parseFloat(item.fine_payable),
           extra_charges: parseFloat(item.extra_charges) || 0,
+          item_description: item.item_description || "",
           jewellery_image: item.jewellery_image
         })),
         voucher_image: voucherImage,
@@ -240,8 +263,10 @@ const JewelleryEntry = () => {
         net_weight: "",
         net_weight_touched: false,
         wastage_percent: "",
+        ghat_weight: "",
         fine_payable: 0,
         extra_charges: "",
+        item_description: "",
         jewellery_image: null,
         jewellery_preview: ""
       }]);
@@ -357,6 +382,7 @@ const JewelleryEntry = () => {
                         <option value="84">84</option>
                         <option value="76">76</option>
                         <option value="70">70</option>
+                        <option value="999">999 (Pure Gold)</option>
                       </select>
                     </div>
 
@@ -401,7 +427,30 @@ const JewelleryEntry = () => {
                         className="input-field"
                         placeholder="0.0"
                         data-testid={`wastage-${index}`}
+                        disabled={item.purity === "999"}
                       />
+                      {item.purity === "999" && (
+                        <p className="text-sm text-amber-600 mt-1">
+                          Wastage disabled for 999 purity (100% pure gold)
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Ghat/Rhodium/Other Charge */}
+                    <div>
+                      <Label className="label-text">Ghat/Rhodium/Other (grams)</Label>
+                      <Input
+                        type="number"
+                        step="0.001"
+                        value={item.ghat_weight}
+                        onChange={(e) => handleItemChange(index, "ghat_weight", e.target.value)}
+                        className="input-field"
+                        placeholder="0.000"
+                        data-testid={`ghat-weight-${index}`}
+                      />
+                      <p className="text-sm text-amber-600 mt-1">
+                        999 fine gold charge (e.g., 0.05g rhodium)
+                      </p>
                     </div>
 
                     {/* Fine Payable */}
@@ -415,7 +464,10 @@ const JewelleryEntry = () => {
                         data-testid={`fine-payable-${index}`}
                       />
                       <p className="text-sm text-amber-600 mt-1">
-                        Formula: Net Weight × (Purity + Wastage) ÷ 100
+                        {item.purity === "999"
+                          ? "Formula: Net Weight + Ghat (100% pure, no wastage)"
+                          : "Formula: (Net Weight + Ghat) × (Purity + Wastage) ÷ 100"
+                        }
                       </p>
                     </div>
 
