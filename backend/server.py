@@ -21,10 +21,36 @@ from botocore.exceptions import ClientError
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from enum import Enum
+import sentry_sdk
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+
+# Sentry Error Monitoring - Initialize early to catch all errors
+SENTRY_DSN = os.environ.get('SENTRY_DSN')
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.environ.get('ENVIRONMENT', 'production'),
+        integrations=[
+            FastApiIntegration(transaction_style="endpoint"),
+            StarletteIntegration(transaction_style="endpoint"),
+        ],
+        # Performance Monitoring
+        traces_sample_rate=0.1,  # 10% of requests for performance monitoring
+        # Error Monitoring
+        send_default_pii=False,  # Don't send personally identifiable information
+        max_breadcrumbs=50,
+        attach_stacktrace=True,
+        # Release tracking (optional - set SENTRY_RELEASE env var for release tracking)
+        release=os.environ.get('SENTRY_RELEASE'),
+    )
+    logging.info("✅ Sentry error monitoring initialized")
+else:
+    logging.warning("⚠️ SENTRY_DSN not set - error monitoring disabled")
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
