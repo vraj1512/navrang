@@ -711,6 +711,33 @@ class JewelleryItem(BaseModel):
     jewellery_image: Optional[str] = None
     item_description: Optional[str] = None
 
+    # Validators for type coercion and validation
+    @validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
+               'ghat_weight', 'fine_payable', 'extra_charges', pre=True)
+    def coerce_to_float(cls, v):
+        """Coerce string numbers to float, handle empty values"""
+        if v is None or v == '':
+            return 0.0
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('gross_weight', 'net_weight', 'wastage_percent', 'ghat_weight',
+               'fine_payable', 'extra_charges')
+    def validate_non_negative(cls, v):
+        """Ensure weights and charges are non-negative"""
+        if v < 0:
+            raise ValueError('Value cannot be negative')
+        return v
+
+    @validator('purity')
+    def validate_purity(cls, v):
+        """Ensure purity is within valid range"""
+        if v < 0 or v > 999:
+            raise ValueError('Purity must be between 0 and 999')
+        return v
+
 class JewelleryEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -737,6 +764,24 @@ class Settlement(BaseModel):
     notes: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
+    # Validators for type coercion and validation
+    @validator('amount', 'rate_per_gram', pre=True)
+    def coerce_to_float(cls, v):
+        """Coerce string numbers to float, handle empty values"""
+        if v is None or v == '':
+            return None
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('amount')
+    def validate_amount_non_negative(cls, v):
+        """Ensure amount is non-negative"""
+        if v < 0:
+            raise ValueError('Amount cannot be negative')
+        return v
+
 class SettlementCreate(BaseModel):
     supplier_id: str
     supplier_name: str
@@ -744,6 +789,24 @@ class SettlementCreate(BaseModel):
     amount: float
     rate_per_gram: Optional[float] = None
     notes: Optional[str] = None
+
+    # Validators for type coercion and validation
+    @validator('amount', 'rate_per_gram', pre=True)
+    def coerce_to_float(cls, v):
+        """Coerce string numbers to float, handle empty values"""
+        if v is None or v == '':
+            return None
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('amount')
+    def validate_amount_non_negative(cls, v):
+        """Ensure amount is non-negative"""
+        if v < 0:
+            raise ValueError('Amount cannot be negative')
+        return v
 
 class LedgerSummary(BaseModel):
     supplier_id: str
@@ -2293,23 +2356,65 @@ async def get_suppliers(
     return result
 
 @api_router.put("/suppliers/{supplier_id}", response_model=Supplier)
-async def update_supplier(supplier_id: str, supplier: SupplierCreate):
-    result = await db.suppliers.find_one({"id": supplier_id})
-    if not result:
-        raise HTTPException(status_code=404, detail="Supplier not found")
-    
-    update_data = supplier.dict()
-    await db.suppliers.update_one({"id": supplier_id}, {"$set": update_data})
-    
-    updated_supplier = await db.suppliers.find_one({"id": supplier_id})
-    return Supplier(**updated_supplier)
+async def update_supplier(
+    supplier_id: str,
+    supplier: SupplierCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    try:
+        result = await db.suppliers.find_one({"id": supplier_id})
+        if not result:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+
+        update_data = supplier.dict()
+        await db.suppliers.update_one({"id": supplier_id}, {"$set": update_data})
+
+        updated_supplier = await db.suppliers.find_one({"id": supplier_id})
+        return Supplier(**updated_supplier)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating supplier {supplier_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update supplier: {str(e)}")
 
 @api_router.delete("/suppliers/{supplier_id}")
-async def delete_supplier(supplier_id: str):
-    result = await db.suppliers.delete_one({"id": supplier_id})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Supplier not found")
-    return {"message": "Supplier deleted successfully"}
+async def delete_supplier(
+    supplier_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    try:
+        # Check if supplier exists
+        supplier = await db.suppliers.find_one({"id": supplier_id})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+
+        # Check for related jewellery entries
+        entries_count = await db.jewellery_entries.count_documents({
+            "items.supplier_id": supplier_id
+        })
+
+        # Check for related settlements
+        settlements_count = await db.settlements.count_documents({
+            "supplier_id": supplier_id
+        })
+
+        # Prevent deletion if there are active records
+        if entries_count > 0 or settlements_count > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete supplier '{supplier['name']}' - has {entries_count} jewellery entries and {settlements_count} settlements. Please settle all accounts first."
+            )
+
+        # Safe to delete
+        result = await db.suppliers.delete_one({"id": supplier_id})
+        return {
+            "message": f"Supplier '{supplier['name']}' deleted successfully"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error deleting supplier {supplier_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete supplier: {str(e)}")
 
 
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
