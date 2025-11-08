@@ -1908,7 +1908,7 @@ async def record_debit_payment(
             "customer_id": debit["customer_id"],
             "debit_id": debit_id,
             "amount": payment.payment_amount,
-            "payment_type": payment.payment_type
+            "payment_method": payment.payment_method
         }
     )
 
