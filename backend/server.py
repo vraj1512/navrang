@@ -325,6 +325,89 @@ api_router = APIRouter(prefix="/api")
 
 # ============ DATABASE INITIALIZATION ============
 
+async def create_database_indexes():
+    """
+    Create database indexes for performance optimization
+    Indexes speed up queries on frequently searched fields
+    """
+    try:
+        logging.info("🔧 Creating database indexes...")
+
+        # Users collection indexes
+        await db.users.create_index("username", unique=True)
+        await db.users.create_index("role")
+        logging.info("  ✅ Users indexes created")
+
+        # Suppliers collection indexes
+        await db.suppliers.create_index("id", unique=True)
+        await db.suppliers.create_index("name")  # For search
+        await db.suppliers.create_index("contact_person")  # For search
+        logging.info("  ✅ Suppliers indexes created")
+
+        # Jewellery entries collection indexes
+        await db.jewellery_entries.create_index("id", unique=True)
+        await db.jewellery_entries.create_index("entry_date")  # For date filtering
+        await db.jewellery_entries.create_index("items.supplier_id")  # For ledger aggregation
+        await db.jewellery_entries.create_index("status")  # For pending/approved filtering
+        await db.jewellery_entries.create_index("created_by")  # For user's entries
+        logging.info("  ✅ Jewellery entries indexes created")
+
+        # Settlements collection indexes
+        await db.settlements.create_index("id", unique=True)
+        await db.settlements.create_index("supplier_id")  # For ledger calculations
+        await db.settlements.create_index("settlement_date")  # For date filtering
+        await db.settlements.create_index("settlement_type")  # For type filtering
+        logging.info("  ✅ Settlements indexes created")
+
+        # Pending approvals collection indexes
+        await db.pending_approvals.create_index("id", unique=True)
+        await db.pending_approvals.create_index("type")  # For filtering by type
+        await db.pending_approvals.create_index("status")  # For pending/approved filtering
+        await db.pending_approvals.create_index("submitted_by")  # For user tracking
+        await db.pending_approvals.create_index("submitted_at")  # For sorting
+        logging.info("  ✅ Pending approvals indexes created")
+
+        # Customers collection indexes
+        await db.customers.create_index("id", unique=True)
+        await db.customers.create_index("name")  # For search
+        await db.customers.create_index("contact_number")  # For search
+        logging.info("  ✅ Customers indexes created")
+
+        # Customer debits collection indexes
+        await db.customer_debits.create_index("id", unique=True)
+        await db.customer_debits.create_index("customer_id")  # For customer balance
+        await db.customer_debits.create_index("status")  # For pending bills
+        await db.customer_debits.create_index("bill_date")  # For date filtering
+        logging.info("  ✅ Customer debits indexes created")
+
+        # Installment plans collection indexes
+        await db.installment_plans.create_index("id", unique=True)
+        await db.installment_plans.create_index("customer_id")  # For customer installments
+        await db.installment_plans.create_index("status")  # For active plans
+        await db.installment_plans.create_index("start_date")  # For date filtering
+        logging.info("  ✅ Installment plans indexes created")
+
+        # Installment payments collection indexes
+        await db.installment_payments.create_index("id", unique=True)
+        await db.installment_payments.create_index("plan_id")  # For plan payments
+        await db.installment_payments.create_index("payment_date")  # For date filtering
+        logging.info("  ✅ Installment payments indexes created")
+
+        # Audit logs collection indexes
+        await db.audit_logs.create_index("timestamp")  # For date-based queries
+        await db.audit_logs.create_index("username")  # For user activity tracking
+        await db.audit_logs.create_index("action")  # For action filtering
+        await db.audit_logs.create_index("resource_type")  # For resource filtering
+        logging.info("  ✅ Audit logs indexes created")
+
+        logging.info("✅ All database indexes created successfully")
+
+    except Exception as e:
+        logging.error(f"❌ Error creating database indexes: {e}")
+        # Don't fail startup if indexes fail, just log it
+        logging.warning("⚠️  Server will continue, but performance may be degraded")
+
+
 async def init_default_users():
     """Initialize default admin user if no users exist"""
     # Check if any admin user exists
@@ -1053,7 +1136,8 @@ async def create_user(
             
     except Exception as e:
         logging.error(f"Error inserting user: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to create user: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create user. Please check the input and try again.")
     
     return user_obj
 
@@ -1336,7 +1420,8 @@ async def approve_entry(
         raise
     except Exception as e:
         logging.error(f"Error approving entry {approval_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to approve entry: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to approve entry. Please try again.")
 
 @api_router.post("/approvals/{approval_id}/edit-and-approve")
 async def edit_and_approve_entry(
@@ -1652,7 +1737,8 @@ async def delete_customer(
         raise
     except Exception as e:
         logging.error(f"Error deleting customer {customer_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete customer: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to delete customer. Please try again.")
 
 @api_router.post("/sales-entries", response_model=SalesEntry)
 async def create_sales_entry(
@@ -2517,7 +2603,8 @@ async def update_supplier(
         raise
     except Exception as e:
         logging.error(f"Error updating supplier {supplier_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to update supplier: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update supplier. Please try again.")
 
 @api_router.delete("/suppliers/{supplier_id}")
 async def delete_supplier(
@@ -2556,7 +2643,8 @@ async def delete_supplier(
         raise
     except Exception as e:
         logging.error(f"Error deleting supplier {supplier_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete supplier: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to delete supplier. Please try again.")
 
 
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
@@ -2617,7 +2705,8 @@ async def upload_file(
         raise
     except Exception as e:
         logging.error(f"Upload error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Upload failed. Please check the file and try again.")
 
 
 # --- JEWELLERY ENTRY ROUTES ---
@@ -2667,7 +2756,8 @@ async def create_jewellery_entry(
         raise
     except Exception as e:
         logging.error(f"Error creating jewellery entry: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to create jewellery entry: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create jewellery entry. Please check the input and try again.")
 
 @api_router.get("/jewellery-entries")
 async def get_jewellery_entries(
@@ -2751,7 +2841,8 @@ async def update_jewellery_entry(
         raise
     except Exception as e:
         logging.error(f"Error updating jewellery entry {entry_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to update jewellery entry: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update jewellery entry. Please try again.")
 
 @api_router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(
@@ -2807,7 +2898,8 @@ async def create_settlement(
         raise
     except Exception as e:
         logging.error(f"Error creating settlement: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to create settlement: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create settlement. Please check the input and try again.")
 
 @api_router.get("/settlements")
 async def get_settlements(
@@ -2891,7 +2983,8 @@ async def update_settlement(
         raise
     except Exception as e:
         logging.error(f"Error updating settlement {settlement_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to update settlement: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update settlement. Please try again.")
 
 @api_router.delete("/settlements/{settlement_id}")
 async def delete_settlement(
@@ -2910,36 +3003,88 @@ async def delete_settlement(
 async def get_ledger(
     _: dict = Depends(get_current_user)
 ):
-    suppliers = await db.suppliers.find().to_list(1000)
+    """
+    OPTIMIZED: Uses MongoDB aggregation pipeline for efficient calculation
+    Instead of O(suppliers × entries × items), this runs in O(entries + settlements) time
+    """
+
+    # OPTIMIZED: Use aggregation to calculate entry totals per supplier in ONE query
+    entry_aggregation = [
+        # Unwind items array to process each item separately
+        {"$unwind": "$items"},
+
+        # Group by supplier_id and sum fine_payable and extra_charges
+        {"$group": {
+            "_id": "$items.supplier_id",
+            "total_fine_from_entries": {
+                "$sum": {
+                    "$cond": [
+                        {"$ifNull": ["$items.fine_payable", False]},
+                        {"$toDouble": "$items.fine_payable"},
+                        0
+                    ]
+                }
+            },
+            "total_cash_from_entries": {
+                "$sum": {
+                    "$cond": [
+                        {"$ifNull": ["$items.extra_charges", False]},
+                        {"$toDouble": "$items.extra_charges"},
+                        0
+                    ]
+                }
+            }
+        }}
+    ]
+
+    # Execute aggregation (processes ALL entries in one efficient query)
+    entry_totals_cursor = db.jewellery_entries.aggregate(entry_aggregation)
+    entry_totals_list = await entry_totals_cursor.to_list(length=None)
+
+    # Convert to dict for fast lookup
+    entry_totals = {
+        item['_id']: {
+            'fine': item['total_fine_from_entries'],
+            'cash': item['total_cash_from_entries']
+        }
+        for item in entry_totals_list
+    }
+
+    # OPTIMIZED: Use aggregation to calculate settlement totals per supplier
+    settlement_aggregation = [
+        {"$group": {
+            "_id": "$supplier_id",
+            "settlements": {"$push": "$$ROOT"}
+        }}
+    ]
+
+    settlement_groups_cursor = db.settlements.aggregate(settlement_aggregation)
+    settlement_groups_list = await settlement_groups_cursor.to_list(length=None)
+
+    # Convert to dict for fast lookup
+    settlement_groups = {
+        group['_id']: group['settlements']
+        for group in settlement_groups_list
+    }
+
+    # Get all suppliers (removed 1000 limit - fetch all)
+    suppliers_cursor = db.suppliers.find()
+    suppliers = await suppliers_cursor.to_list(length=None)
+
+    # Build ledger summary
     ledger = []
-    
+
     for supplier in suppliers:
         supplier_id = supplier['id']
-        
-        # Calculate total fine payable from entries
-        entries = await db.jewellery_entries.find().to_list(1000)
-        total_fine = 0
-        total_cash = 0
-        
-        for entry in entries:
-            for item in entry['items']:
-                if item['supplier_id'] == supplier_id:
-                    # Safe float conversion to handle both string and numeric values
-                    try:
-                        total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
-                    except (ValueError, TypeError) as e:
-                        logging.warning(f"Invalid fine_payable value in entry {entry.get('id')}, item: {item.get('supplier_id')}: {e}")
-                        # Skip invalid value, continue with calculation
 
-                    try:
-                        total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
-                    except (ValueError, TypeError) as e:
-                        logging.warning(f"Invalid extra_charges value in entry {entry.get('id')}, item: {item.get('supplier_id')}: {e}")
-                        # Skip invalid value, continue with calculation
-        
-        # Subtract settlements
-        settlements = await db.settlements.find({"supplier_id": supplier_id}).to_list(1000)
-        
+        # Get entry totals for this supplier
+        totals = entry_totals.get(supplier_id, {'fine': 0, 'cash': 0})
+        total_fine = totals['fine']
+        total_cash = totals['cash']
+
+        # Subtract settlements for this supplier
+        settlements = settlement_groups.get(supplier_id, [])
+
         for settlement in settlements:
             if settlement['settlement_type'] == 'fine_metal':
                 total_fine -= settlement['amount']
@@ -2948,17 +3093,17 @@ async def get_ledger(
                 total_fine -= settlement['amount']  # Subtract from fine metal owed
                 rate = settlement.get('rate_per_gram', 11150)
                 cash_equivalent = settlement['amount'] * rate
-                total_cash -= cash_equivalent  # FIXED: Subtract cash (you paid them)
+                total_cash -= cash_equivalent  # Subtract cash (you paid them)
             elif settlement['settlement_type'] == 'money':
                 total_cash -= settlement['amount']
-        
+
         ledger.append(LedgerSummary(
             supplier_id=supplier_id,
             supplier_name=supplier['name'],
             total_fine_pending=round(total_fine, 3),
             total_cash_pending=round(total_cash, 2)
         ))
-    
+
     return ledger
 
 @api_router.get("/ledger/supplier/{supplier_id}")
@@ -2966,47 +3111,59 @@ async def get_supplier_ledger(
     supplier_id: str,
     _: dict = Depends(get_current_user)
 ):
+    """
+    OPTIMIZED: Uses aggregation to efficiently get supplier-specific ledger
+    Removed hardcoded 1000 limit - processes all entries
+    """
     # Get supplier
     supplier = await db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
-    
-    # Calculate totals
-    entries = await db.jewellery_entries.find().to_list(1000)
-    total_fine = 0
-    total_cash = 0
-    entry_details = []
-    
-    for entry in entries:
-        for item in entry['items']:
-            if item['supplier_id'] == supplier_id:
-                # Safe float conversion to handle both string and numeric values
-                fine_val = 0
-                cash_val = 0
 
-                try:
-                    fine_val = float(item['fine_payable']) if item.get('fine_payable') else 0
-                    total_fine += fine_val
-                except (ValueError, TypeError) as e:
-                    logging.warning(f"Invalid fine_payable in entry {entry.get('id')}: {e}")
+    # OPTIMIZED: Use aggregation to get entries for this supplier
+    entry_aggregation = [
+        # Unwind items array
+        {"$unwind": "$items"},
 
-                try:
-                    cash_val = float(item['extra_charges']) if item.get('extra_charges') else 0
-                    total_cash += cash_val
-                except (ValueError, TypeError) as e:
-                    logging.warning(f"Invalid extra_charges in entry {entry.get('id')}: {e}")
+        # Match only items for this supplier
+        {"$match": {"items.supplier_id": supplier_id}},
 
-                entry_details.append({
-                    "entry_id": entry['id'],
-                    "entry_date": entry['entry_date'],
-                    "fine_payable": fine_val,
-                    "extra_charges": cash_val
-                })
-    
-    # Get settlements
-    settlements = await db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1).to_list(1000)
+        # Project the fields we need
+        {"$project": {
+            "entry_id": "$id",
+            "entry_date": "$entry_date",
+            "fine_payable": {
+                "$cond": [
+                    {"$ifNull": ["$items.fine_payable", False]},
+                    {"$toDouble": "$items.fine_payable"},
+                    0
+                ]
+            },
+            "extra_charges": {
+                "$cond": [
+                    {"$ifNull": ["$items.extra_charges", False]},
+                    {"$toDouble": "$items.extra_charges"},
+                    0
+                ]
+            }
+        }},
+
+        # Sort by date (most recent first)
+        {"$sort": {"entry_date": -1}}
+    ]
+
+    entry_details_cursor = db.jewellery_entries.aggregate(entry_aggregation)
+    entry_details = await entry_details_cursor.to_list(length=None)
+
+    # Calculate totals from aggregated results
+    total_fine = sum(entry['fine_payable'] for entry in entry_details)
+    total_cash = sum(entry['extra_charges'] for entry in entry_details)
+
+    # Get settlements (removed 1000 limit - fetch all)
+    settlements_cursor = db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
+    settlements = await settlements_cursor.to_list(length=None)
     settlement_details = []
-    
+
     for settlement in settlements:
         if settlement['settlement_type'] == 'fine_metal':
             total_fine -= settlement['amount']
@@ -3021,7 +3178,7 @@ async def get_supplier_ledger(
             total_fine -= settlement['amount']  # Subtract from fine metal owed
             rate = settlement.get('rate_per_gram', 11150)
             cash_equivalent = settlement['amount'] * rate
-            total_cash -= cash_equivalent  # FIXED: Subtract cash (you paid them)
+            total_cash -= cash_equivalent  # Subtract cash (you paid them)
             settlement_details.append({
                 "id": settlement['id'],
                 "date": settlement['settlement_date'],
@@ -3038,7 +3195,7 @@ async def get_supplier_ledger(
                 "amount": f"₹{settlement['amount']}",
                 "notes": settlement.get('notes', '')
             })
-    
+
     return {
         "supplier": Supplier(**supplier),
         "total_fine_pending": round(total_fine, 3),
@@ -3108,9 +3265,14 @@ logger = logging.getLogger(__name__)
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database and default users"""
+    """Initialize database, indexes, and default users"""
+    # Create database indexes for performance optimization
+    await create_database_indexes()
+
+    # Initialize default users
     await init_default_users()
-    logging.info("FastAPI server started with authentication system")
+
+    logging.info("✅ FastAPI server started with authentication system and database indexes")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
