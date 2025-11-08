@@ -187,6 +187,12 @@ const NotificationCenter = () => {
     }
   };
 
+  const calculateFinePayable = (net_weight, purity, wastage) => {
+    if (!net_weight || !purity) return 0;
+    const wastageVal = wastage || 0;
+    return (parseFloat(net_weight) * (parseFloat(purity) + parseFloat(wastageVal)) / 100).toFixed(3);
+  };
+
   const openEditModal = (approval) => {
     setSelectedApproval(approval);
     // Initialize editedData with current values for easy editing
@@ -729,6 +735,12 @@ const NotificationCenter = () => {
                             onChange={(e) => {
                               const newItems = [...editedData.items];
                               newItems[index].purity = parseFloat(e.target.value);
+                              // Auto-calculate fine payable
+                              newItems[index].fine_payable = calculateFinePayable(
+                                newItems[index].net_weight,
+                                newItems[index].purity,
+                                newItems[index].wastage_percent
+                              );
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
@@ -768,6 +780,12 @@ const NotificationCenter = () => {
                             onChange={(e) => {
                               const newItems = [...editedData.items];
                               newItems[index].net_weight = parseFloat(e.target.value);
+                              // Auto-calculate fine payable
+                              newItems[index].fine_payable = calculateFinePayable(
+                                newItems[index].net_weight,
+                                newItems[index].purity,
+                                newItems[index].wastage_percent
+                              );
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
@@ -785,6 +803,12 @@ const NotificationCenter = () => {
                             onChange={(e) => {
                               const newItems = [...editedData.items];
                               newItems[index].wastage_percent = parseFloat(e.target.value);
+                              // Auto-calculate fine payable
+                              newItems[index].fine_payable = calculateFinePayable(
+                                newItems[index].net_weight,
+                                newItems[index].purity,
+                                newItems[index].wastage_percent
+                              );
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
@@ -792,19 +816,15 @@ const NotificationCenter = () => {
                           />
                         </div>
 
-                        {/* Fine Payable */}
+                        {/* Fine Payable - Auto-calculated */}
                         <div className="col-span-2">
-                          <Label>Fine Payable (g) *</Label>
+                          <Label>Fine Payable (g) * <span className="text-xs text-amber-600">(Auto-calculated)</span></Label>
                           <Input
                             type="number"
                             step="0.001"
                             value={item.fine_payable || ''}
-                            onChange={(e) => {
-                              const newItems = [...editedData.items];
-                              newItems[index].fine_payable = parseFloat(e.target.value);
-                              setEditedData({ ...editedData, items: newItems });
-                            }}
-                            className="mt-1"
+                            readOnly
+                            className="mt-1 bg-amber-50 cursor-not-allowed"
                             placeholder="0.000"
                           />
                         </div>
