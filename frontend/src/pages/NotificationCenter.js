@@ -187,11 +187,21 @@ const NotificationCenter = () => {
     }
   };
 
-  const calculateFinePayable = (net_weight, purity, wastage) => {
+  const calculateFinePayable = (net_weight, purity, wastage, ghat_weight) => {
     if (!net_weight || !purity) return 0;
-    const wastageVal = wastage || 0;
-    // Return as number, not string
-    return parseFloat((parseFloat(net_weight) * (parseFloat(purity) + parseFloat(wastageVal)) / 100).toFixed(3));
+
+    const netWt = parseFloat(net_weight) || 0;
+    const ghatWt = parseFloat(ghat_weight) || 0;
+    const purityVal = parseFloat(purity) || 0;
+
+    // For 999 purity (100% pure gold): Fine = Net Weight + Ghat Weight
+    if (purityVal === 999) {
+      return parseFloat((netWt + ghatWt).toFixed(3));
+    }
+
+    // For other purities: Fine = (Net Weight + Ghat Weight) × (Purity + Wastage) ÷ 100
+    const wastageVal = parseFloat(wastage) || 0;
+    return parseFloat(((netWt + ghatWt) * (purityVal + wastageVal) / 100).toFixed(3));
   };
 
   const openEditModal = (approval) => {
@@ -735,12 +745,18 @@ const NotificationCenter = () => {
                             value={item.purity || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].purity = parseFloat(e.target.value);
+                              const purityVal = parseFloat(e.target.value);
+                              newItems[index].purity = purityVal;
+                              // Auto-disable wastage for 999 purity
+                              if (purityVal === 999) {
+                                newItems[index].wastage_percent = 0;
+                              }
                               // Auto-calculate fine payable
                               newItems[index].fine_payable = calculateFinePayable(
                                 newItems[index].net_weight,
                                 newItems[index].purity,
-                                newItems[index].wastage_percent
+                                newItems[index].wastage_percent,
+                                newItems[index].ghat_weight
                               );
                               setEditedData({ ...editedData, items: newItems });
                             }}
@@ -751,6 +767,7 @@ const NotificationCenter = () => {
                             <option value="84">84</option>
                             <option value="76">76</option>
                             <option value="70">70</option>
+                            <option value="999">999 (Pure Gold)</option>
                           </select>
                         </div>
 
@@ -787,7 +804,8 @@ const NotificationCenter = () => {
                               newItems[index].fine_payable = calculateFinePayable(
                                 newItems[index].net_weight,
                                 newItems[index].purity,
-                                newItems[index].wastage_percent
+                                newItems[index].wastage_percent,
+                                newItems[index].ghat_weight
                               );
                               setEditedData({ ...editedData, items: newItems });
                             }}
@@ -811,13 +829,48 @@ const NotificationCenter = () => {
                               newItems[index].fine_payable = calculateFinePayable(
                                 newItems[index].net_weight,
                                 newItems[index].purity,
-                                newItems[index].wastage_percent
+                                newItems[index].wastage_percent,
+                                newItems[index].ghat_weight
                               );
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
                             placeholder="0.0"
+                            disabled={item.purity === 999}
                           />
+                          {item.purity === 999 && (
+                            <p className="text-xs text-amber-600 mt-1">
+                              Wastage disabled for 999 purity (100% pure gold)
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Ghat/Rhodium/Other Charge */}
+                        <div>
+                          <Label>Ghat/Rhodium/Other (g)</Label>
+                          <Input
+                            type="number"
+                            step="0.001"
+                            value={item.ghat_weight || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                              newItems[index].ghat_weight = isNaN(val) ? 0 : val;
+                              // Auto-calculate fine payable
+                              newItems[index].fine_payable = calculateFinePayable(
+                                newItems[index].net_weight,
+                                newItems[index].purity,
+                                newItems[index].wastage_percent,
+                                newItems[index].ghat_weight
+                              );
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                            placeholder="0.000"
+                          />
+                          <p className="text-xs text-amber-600 mt-1">
+                            999 fine gold charge (e.g., 0.05g rhodium)
+                          </p>
                         </div>
 
                         {/* Fine Payable - Auto-calculated */}

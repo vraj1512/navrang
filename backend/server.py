@@ -704,10 +704,12 @@ class JewelleryItem(BaseModel):
     purity: float
     gross_weight: float
     net_weight: float
-    wastage_percent: float
+    wastage_percent: float = 0  # Default to 0 for 999 purity
+    ghat_weight: float = 0  # Ghat/Rhodium/Other charge in grams (999 fine)
     fine_payable: float
     extra_charges: float = 0
     jewellery_image: Optional[str] = None
+    item_description: Optional[str] = None
 
 class JewelleryEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -2547,8 +2549,9 @@ async def get_ledger():
         for entry in entries:
             for item in entry['items']:
                 if item['supplier_id'] == supplier_id:
-                    total_fine += item['fine_payable']
-                    total_cash += item['extra_charges']
+                    # Convert to float to handle both string and numeric values
+                    total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
+                    total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
         
         # Subtract settlements
         settlements = await db.settlements.find({"supplier_id": supplier_id}).to_list(1000)
