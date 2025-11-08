@@ -190,7 +190,8 @@ const NotificationCenter = () => {
   const calculateFinePayable = (net_weight, purity, wastage) => {
     if (!net_weight || !purity) return 0;
     const wastageVal = wastage || 0;
-    return (parseFloat(net_weight) * (parseFloat(purity) + parseFloat(wastageVal)) / 100).toFixed(3);
+    // Return as number, not string
+    return parseFloat((parseFloat(net_weight) * (parseFloat(purity) + parseFloat(wastageVal)) / 100).toFixed(3));
   };
 
   const openEditModal = (approval) => {
@@ -762,7 +763,8 @@ const NotificationCenter = () => {
                             value={item.gross_weight || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].gross_weight = parseFloat(e.target.value);
+                              const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                              newItems[index].gross_weight = isNaN(val) ? 0 : val;
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
@@ -779,7 +781,8 @@ const NotificationCenter = () => {
                             value={item.net_weight || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].net_weight = parseFloat(e.target.value);
+                              const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                              newItems[index].net_weight = isNaN(val) ? 0 : val;
                               // Auto-calculate fine payable
                               newItems[index].fine_payable = calculateFinePayable(
                                 newItems[index].net_weight,
@@ -802,7 +805,8 @@ const NotificationCenter = () => {
                             value={item.wastage_percent || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].wastage_percent = parseFloat(e.target.value);
+                              const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                              newItems[index].wastage_percent = isNaN(val) ? 0 : val;
                               // Auto-calculate fine payable
                               newItems[index].fine_payable = calculateFinePayable(
                                 newItems[index].net_weight,
@@ -838,7 +842,8 @@ const NotificationCenter = () => {
                             value={item.extra_charges || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].extra_charges = parseFloat(e.target.value);
+                              const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                              newItems[index].extra_charges = isNaN(val) ? 0 : val;
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
