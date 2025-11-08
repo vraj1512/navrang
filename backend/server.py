@@ -2803,8 +2803,21 @@ async def get_jewellery_entries(
         sort_order=-1
     )
 
-    # Transform to JewelleryEntry models
-    result["items"] = [JewelleryEntry(**e).dict() for e in result["items"]]
+    # Transform to JewelleryEntry models with error handling
+    # Some old data may have validation issues (e.g., net_weight > gross_weight)
+    valid_items = []
+    for e in result["items"]:
+        try:
+            valid_items.append(JewelleryEntry(**e).dict())
+        except Exception as validation_error:
+            # Log validation error but don't crash
+            logging.warning(f"Validation error for entry {e.get('id', 'unknown')}: {str(validation_error)}")
+            # Return raw data without validation (exclude MongoDB _id)
+            if '_id' in e:
+                del e['_id']
+            valid_items.append(e)
+
+    result["items"] = valid_items
     return result
 
 @api_router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
@@ -3150,8 +3163,9 @@ async def get_supplier_ledger(
         # Match only items for this supplier
         {"$match": {"items.supplier_id": supplier_id}},
 
-        # Project the fields we need
+        # Project the fields we need (exclude MongoDB _id to avoid ObjectId serialization error)
         {"$project": {
+            "_id": 0,  # CRITICAL: Exclude MongoDB ObjectId from response
             "entry_id": "$id",
             "entry_date": "$entry_date",
             "fine_payable": {
@@ -3217,6 +3231,10 @@ async def get_supplier_ledger(
                 "amount": f"₹{settlement['amount']}",
                 "notes": settlement.get('notes', '')
             })
+
+    # Remove MongoDB _id from supplier before creating Supplier model
+    if '_id' in supplier:
+        del supplier['_id']
 
     return {
         "supplier": Supplier(**supplier),
