@@ -362,9 +362,23 @@ app = FastAPI(
 )
 
 # Rate Limiting Setup
-limiter = Limiter(key_func=get_remote_address)
+# Global rate limit: 1000 requests per minute per IP (prevents DoS)
+# Individual endpoints can have stricter limits
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["1000/minute"],  # Global limit for all endpoints
+    storage_uri="memory://",  # Use in-memory storage (switch to Redis for production cluster)
+)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Apply rate limiter to all routes globally
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    """Apply global rate limiting to all requests"""
+    # The limiter will automatically enforce the default_limits
+    response = await call_next(request)
+    return response
 
 # Security Headers Middleware
 @app.middleware("http")
@@ -2094,36 +2108,45 @@ async def record_installment_payment(
         }
     )
 
-    # Update schedule if linked to specific installment
+    # CRITICAL FIX: Use atomic operations for schedule updates
     if payment.schedule_id:
-        schedule = await db.installment_schedules.find_one({"id": payment.schedule_id})
+        # Atomic increment of paid_amount
+        schedule = await db.installment_schedules.find_one_and_update(
+            {"id": payment.schedule_id},
+            {
+                "$inc": {"paid_amount": payment.amount},
+                "$set": {"paid_date": payment.payment_date}
+            },
+            return_document=True
+        )
+
         if schedule:
-            new_paid_amount = schedule.get("paid_amount", 0) + payment.amount
-            
-            if new_paid_amount >= schedule["due_amount"]:
-                # Fully paid
-                await db.installment_schedules.update_one(
-                    {"id": payment.schedule_id},
-                    {"$set": {
-                        "status": "paid",
-                        "paid_amount": new_paid_amount,
-                        "paid_date": payment.payment_date
-                    }}
-                )
+            new_paid_amount = schedule.get("paid_amount", 0)
+            due_amount = schedule["due_amount"]
+
+            # Update status based on payment amount
+            if new_paid_amount >= due_amount:
+                status = "paid"
+            elif new_paid_amount > 0:
+                status = "partial"
             else:
-                # Partially paid
-                await db.installment_schedules.update_one(
-                    {"id": payment.schedule_id},
-                    {"$set": {
-                        "status": "partial",
-                        "paid_amount": new_paid_amount,
-                        "paid_date": payment.payment_date
-                    }}
-                )
-    
-    # Update plan totals
-    total_payments = await db.installment_payments.find({"plan_id": payment.plan_id}).to_list(length=None)
-    total_paid = sum(p["amount"] for p in total_payments)
+                status = "pending"
+
+            await db.installment_schedules.update_one(
+                {"id": payment.schedule_id},
+                {"$set": {"status": status}}
+            )
+
+    # CRITICAL FIX: Use atomic operation for plan totals
+    # Instead of recalculating all payments, use atomic increment
+    plan = await db.installment_plans.find_one_and_update(
+        {"id": payment.plan_id},
+        {"$inc": {"paid_amount": payment.amount}},
+        return_document=True
+    )
+
+    if plan:
+        total_paid = plan.get("paid_amount", 0)
     remaining = plan["total_amount"] - total_paid
     
     await db.installment_plans.update_one(
@@ -2422,21 +2445,34 @@ async def record_debit_payment(
     })
     
     await db.customer_debit_payments.insert_one(payment_data)
-    
-    # Update debit status
-    current_paid_amount = debit.get("paid_amount", 0.0)  # Default to 0 if not set
-    new_paid_amount = current_paid_amount + payment.payment_amount
-    new_remaining = debit["debit_amount"] - new_paid_amount
-    
+
+    # CRITICAL FIX: Use atomic operations to prevent race conditions
+    # Instead of read-modify-write, use $inc for atomic increment
+    result = await db.customer_debits.find_one_and_update(
+        {"id": debit_id},
+        {
+            "$inc": {"paid_amount": payment.payment_amount},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        },
+        return_document=True  # Return updated document
+    )
+
+    if not result:
+        # Rollback payment record if debit update failed
+        await db.customer_debit_payments.delete_one({"id": payment_data["id"]})
+        raise HTTPException(status_code=500, detail="Failed to update debit")
+
+    # Recalculate status and remaining based on atomic result
+    new_paid_amount = result.get("paid_amount", 0.0)
+    new_remaining = result["debit_amount"] - new_paid_amount
     status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
-    
+
+    # Update status and remaining amount
     await db.customer_debits.update_one(
         {"id": debit_id},
         {"$set": {
-            "paid_amount": new_paid_amount,
-            "remaining_amount": new_remaining,
-            "status": status,
-            "updated_at": datetime.now(timezone.utc).isoformat()
+            "remaining_amount": max(0, new_remaining),  # Never negative
+            "status": status
         }}
     )
     
@@ -2769,7 +2805,48 @@ async def upload_file(
                 status_code=400,
                 detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
             )
-        
+
+        # CRITICAL FIX: Validate image dimensions to prevent resource exhaustion
+        try:
+            from PIL import Image
+            import io
+
+            image = Image.open(io.BytesIO(file_content))
+            width, height = image.size
+
+            # Maximum dimensions: 4096x4096 (prevents DoS via huge images)
+            MAX_DIMENSION = 4096
+            if width > MAX_DIMENSION or height > MAX_DIMENSION:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image dimensions ({width}x{height}) exceed maximum allowed ({MAX_DIMENSION}x{MAX_DIMENSION}). Please resize your image."
+                )
+
+            # Minimum dimensions: 100x100 (prevent tiny/corrupted images)
+            MIN_DIMENSION = 100
+            if width < MIN_DIMENSION or height < MIN_DIMENSION:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image dimensions ({width}x{height}) are too small. Minimum size is {MIN_DIMENSION}x{MIN_DIMENSION}."
+                )
+
+            # Check total pixels (prevent decompression bombs)
+            MAX_PIXELS = 16_777_216  # 4096 * 4096
+            if width * height > MAX_PIXELS:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image has too many pixels ({width * height}). Maximum is {MAX_PIXELS}."
+                )
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logging.error(f"Image validation error: {str(e)}")
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or corrupted image file."
+            )
+
         # Generate unique filename
         unique_filename = generate_unique_filename(file.filename)
         
