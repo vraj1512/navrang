@@ -208,11 +208,27 @@ const UserManagement = () => {
       setShowAddForm(false);
     } catch (error) {
       console.error('Error creating user:', error);
+      console.log('Error response:', error.response?.data);
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
+      } else if (error.response?.status === 422) {
+        // Validation error - extract message from Pydantic error format
+        const detail = error.response?.data?.detail;
+        if (Array.isArray(detail)) {
+          // Pydantic returns array of validation errors
+          const errorMessages = detail.map(err => `${err.loc.join('.')}: ${err.msg}`).join(', ');
+          toast.error(`Validation error: ${errorMessages}`);
+        } else if (typeof detail === 'string') {
+          toast.error(detail);
+        } else {
+          toast.error('Validation error. Please check all required fields.');
+        }
       } else {
-        toast.error(error.response?.data?.detail || 'Failed to create user');
+        const errorMsg = typeof error.response?.data?.detail === 'string'
+          ? error.response.data.detail
+          : 'Failed to create user';
+        toast.error(errorMsg);
       }
     }
   };
