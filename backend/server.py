@@ -779,7 +779,9 @@ async def health_check():
         return {
             "status": "healthy",
             "database": "connected",
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "version": "v2-audit-enabled",  # Version marker to verify deployment
+            "audit_logging": "enabled"
         }
     except Exception as e:
         logging.error(f"Health check failed: {str(e)}")
