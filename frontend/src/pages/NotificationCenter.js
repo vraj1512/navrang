@@ -20,6 +20,8 @@ const NotificationCenter = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editedData, setEditedData] = useState({});
   const [expandedApprovals, setExpandedApprovals] = useState({});
   const audioRef = useRef(null);
 
@@ -127,10 +129,10 @@ const NotificationCenter = () => {
 
     try {
       console.log('Rejecting entry with ID:', selectedApproval.id, 'Reason:', rejectReason);
-      
+
       const response = await post(`/approvals/${selectedApproval.id}/reject`, { reason: rejectReason });
       console.log('Rejection response:', response.data);
-      
+
       toast.success('Entry rejected successfully!');
       setShowRejectModal(false);
       setSelectedApproval(null);
@@ -139,7 +141,7 @@ const NotificationCenter = () => {
     } catch (error) {
       console.error('Error rejecting entry:', error);
       console.error('Error details:', error.response?.data);
-      
+
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
@@ -150,6 +152,56 @@ const NotificationCenter = () => {
         toast.error(`Failed to reject entry: ${error.response?.data?.detail || error.message}`);
       }
     }
+  };
+
+  const handleEditAndApprove = async () => {
+    if (!selectedApproval) {
+      toast.error('No entry selected');
+      return;
+    }
+
+    try {
+      console.log('Editing and approving entry:', selectedApproval.id, 'Updated data:', editedData);
+
+      const response = await post(`/approvals/${selectedApproval.id}/edit-and-approve`, editedData);
+      console.log('Edit and approve response:', response.data);
+
+      toast.success(`Entry approved with changes! Edited: ${response.data.edited_fields.join(', ')}`);
+      setShowEditModal(false);
+      setSelectedApproval(null);
+      setEditedData({});
+      fetchPendingApprovals(); // Refresh the list
+    } catch (error) {
+      console.error('Error editing and approving:', error);
+      console.error('Error details:', error.response?.data);
+
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else if (error.response?.status === 404) {
+        toast.error('Approval entry not found.');
+        fetchPendingApprovals();
+      } else {
+        toast.error(`Failed to edit and approve: ${error.response?.data?.detail || error.message}`);
+      }
+    }
+  };
+
+  const openEditModal = (approval) => {
+    setSelectedApproval(approval);
+    // Initialize editedData with current values for easy editing
+    if (approval.type === 'jewellery_entry' && approval.data.items && approval.data.items.length > 0) {
+      // For jewellery entries, initialize with first item's data
+      setEditedData({
+        items: approval.data.items.map(item => ({ ...item }))
+      });
+    } else if (approval.type === 'settlement') {
+      setEditedData({
+        amount: approval.data.amount,
+        mode: approval.data.mode
+      });
+    }
+    setShowEditModal(true);
   };
 
   const formatAmount = (data, type) => {
@@ -407,7 +459,14 @@ const NotificationCenter = () => {
                       >
                         ✅ Approve Entry
                       </Button>
-                      
+
+                      <Button
+                        onClick={() => openEditModal(approval)}
+                        className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3"
+                      >
+                        ✏️ Edit & Approve
+                      </Button>
+
                       <Button
                         onClick={() => {
                           setSelectedApproval(approval);
@@ -604,7 +663,7 @@ const NotificationCenter = () => {
               <h3 className="text-lg font-semibold text-gray-900 mb-4">
                 Reject Entry: {getEntryTypeLabel(selectedApproval.type)}
               </h3>
-              
+
               <div className="mb-4">
                 <Label htmlFor="rejectReason">Reason for Rejection *</Label>
                 <textarea
@@ -630,6 +689,157 @@ const NotificationCenter = () => {
                     setShowRejectModal(false);
                     setSelectedApproval(null);
                     setRejectReason('');
+                  }}
+                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Edit & Approve Modal */}
+        {showEditModal && selectedApproval && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+            <Card className="w-full max-w-3xl p-6 bg-white my-8 max-h-[90vh] overflow-y-auto">
+              <h3 className="text-xl font-bold text-gray-900 mb-4">
+                ✏️ Edit & Approve: {getEntryTypeLabel(selectedApproval.type)}
+              </h3>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+                <p className="text-sm text-amber-800">
+                  💡 <strong>Tip:</strong> Edit any incorrect details below (like weights, amounts, etc.) and approve in one step. Images will be preserved - no need to re-upload!
+                </p>
+              </div>
+
+              {/* Jewellery Entry Editing */}
+              {selectedApproval.type === 'jewellery_entry' && editedData.items && (
+                <div className="space-y-4">
+                  {editedData.items.map((item, index) => (
+                    <Card key={index} className="p-4 border border-gray-200">
+                      <h4 className="font-semibold text-gray-900 mb-3">Item #{index + 1}</h4>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <Label>Gross Weight (g)</Label>
+                          <Input
+                            type="number"
+                            step="0.001"
+                            value={item.gross_weight || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].gross_weight = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div>
+                          <Label>Net Weight (g)</Label>
+                          <Input
+                            type="number"
+                            step="0.001"
+                            value={item.net_weight || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].net_weight = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div>
+                          <Label>Fine % (Purity)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={item.fine_percent || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].fine_percent = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div>
+                          <Label>Fine Payable (g)</Label>
+                          <Input
+                            type="number"
+                            step="0.001"
+                            value={item.fine_payable || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].fine_payable = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div className="col-span-2">
+                          <Label>Item Description</Label>
+                          <Input
+                            type="text"
+                            value={item.item_description || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].item_description = e.target.value;
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* Settlement Editing */}
+              {selectedApproval.type === 'settlement' && (
+                <div className="space-y-3">
+                  <div>
+                    <Label htmlFor="editAmount">Amount (₹)</Label>
+                    <Input
+                      id="editAmount"
+                      type="number"
+                      step="0.01"
+                      value={editedData.amount || ''}
+                      onChange={(e) => setEditedData({ ...editedData, amount: parseFloat(e.target.value) })}
+                      className="mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="editMode">Payment Mode</Label>
+                    <Input
+                      id="editMode"
+                      type="text"
+                      value={editedData.mode || ''}
+                      onChange={(e) => setEditedData({ ...editedData, mode: e.target.value })}
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-3 mt-6 pt-4 border-t">
+                <Button
+                  onClick={handleEditAndApprove}
+                  className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium py-3"
+                >
+                  ✅ Save Changes & Approve
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedApproval(null);
+                    setEditedData({});
                   }}
                   className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
                 >
