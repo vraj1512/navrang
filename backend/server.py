@@ -21,7 +21,6 @@ from botocore.exceptions import ClientError
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from enum import Enum
-import hashlib
 
 
 ROOT_DIR = Path(__file__).parent
@@ -60,31 +59,9 @@ class UserRole(str, Enum):
     STAFF = "staff" 
     KARIGAR = "karigar"
 
-def verify_password_legacy_sha256(plain_password: str, stored_hash: str) -> bool:
-    """Verify password against legacy SHA-256 hash"""
-    try:
-        # Legacy SHA-256 hashing (for migration only)
-        password_hash = hashlib.sha256(plain_password.encode()).hexdigest()
-        return password_hash == stored_hash
-    except Exception:
-        return False
-
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """
-    Verify a plaintext password against its hash
-    Supports both bcrypt (current) and SHA-256 (legacy migration)
-    """
-    try:
-        # First try bcrypt (current/secure method)
-        if pwd_context.verify(plain_password, hashed_password):
-            return True
-    except Exception:
-        # Not a bcrypt hash, might be legacy SHA-256
-        pass
-
-    # Fallback to legacy SHA-256 verification
-    # This is for backward compatibility during migration
-    return verify_password_legacy_sha256(plain_password, hashed_password)
+    """Verify a plaintext password against its bcrypt hash"""
+    return pwd_context.verify(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
     """Hash a plaintext password"""
@@ -834,32 +811,6 @@ async def login(request: Request, user_data: UserLogin):
             status_code=401,
             detail="Incorrect username or password"
         )
-
-    # AUTOMATIC PASSWORD MIGRATION: Check if user has legacy SHA-256 password
-    # If so, migrate to bcrypt automatically on successful login
-    try:
-        # Try bcrypt verification to see if already migrated
-        is_bcrypt = pwd_context.verify(user_data.password, user["password_hash"])
-    except Exception:
-        is_bcrypt = False
-
-    if not is_bcrypt:
-        # Password verified with legacy SHA-256, migrate to bcrypt now
-        try:
-            new_hash = get_password_hash(user_data.password)
-            await db.users.update_one(
-                {"username": user["username"]},
-                {
-                    "$set": {
-                        "password_hash": new_hash,
-                        "password_migrated_at": datetime.now(timezone.utc).isoformat()
-                    }
-                }
-            )
-            logging.info(f"✅ Migrated password to bcrypt for user: {user['username']}")
-        except Exception as e:
-            # Log error but don't fail login
-            logging.error(f"❌ Failed to migrate password for {user['username']}: {e}")
 
     # Create access token
     token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
