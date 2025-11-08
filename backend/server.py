@@ -3374,11 +3374,17 @@ async def get_ledger(
             if settlement['settlement_type'] == 'fine_metal':
                 total_fine -= settlement['amount']
             elif settlement['settlement_type'] == 'rate_cut':
-                # Rate cut: Pay supplier cash to reduce gold owed
+                # Rate cut: Converts fine metal debt to cash debt
                 total_fine -= settlement['amount']  # Subtract from fine metal owed
                 rate = settlement.get('rate_per_gram', 11150)
                 cash_equivalent = settlement['amount'] * rate
-                total_cash -= cash_equivalent  # Subtract cash (you paid them)
+                # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
+                total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
+
+                # If cash was actually paid during this rate cut, subtract it
+                cash_paid = settlement.get('cash_paid', 0)
+                if cash_paid > 0:
+                    total_cash -= cash_paid  # Subtract actual cash paid
             elif settlement['settlement_type'] == 'money':
                 total_cash -= settlement['amount']
 
