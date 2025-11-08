@@ -1213,11 +1213,19 @@ async def edit_and_approve_entry(
     entry_data = approval["data"].copy()
     entry_data.update(updated_data)
 
-    # Preserve images if not updated (they're already uploaded)
-    # Don't allow these critical fields to be changed
-    entry_data["id"] = approval["data"]["id"]  # Keep original ID
-    entry_data["created_by"] = approval["data"]["created_by"]  # Keep original creator
-    entry_data["created_at"] = approval["data"]["created_at"]  # Keep original timestamp
+    # Preserve critical fields - use .get() to handle missing fields safely
+    # Keep original ID if it exists
+    if "id" in approval["data"]:
+        entry_data["id"] = approval["data"]["id"]
+
+    # Set created_by from submitted_by (approval metadata), not from data
+    entry_data["created_by"] = approval["submitted_by"]
+
+    # Keep original timestamp if it exists, otherwise create new one
+    if "created_at" in approval["data"]:
+        entry_data["created_at"] = approval["data"]["created_at"]
+    else:
+        entry_data["created_at"] = approval["submitted_at"]
 
     # Add edit tracking
     entry_data["edited_by"] = current_user["username"]
