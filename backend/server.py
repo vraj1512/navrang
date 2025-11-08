@@ -84,6 +84,49 @@ if len(JWT_SECRET_KEY) < 32:
         f"Must be at least 32 bytes for security. Generate with: openssl rand -hex 32"
     )
 
+# P0-1 FIX: Validate JWT secret entropy (prevent weak keys like "aaaa..." or "12345...")
+def validate_jwt_secret_entropy(secret: str) -> bool:
+    """Validate that JWT secret has sufficient entropy"""
+    # Check character diversity (must have at least 10 unique characters)
+    unique_chars = len(set(secret))
+    if unique_chars < 10:
+        raise ValueError(
+            f"❌ CRITICAL: JWT_SECRET_KEY has insufficient entropy ({unique_chars} unique chars). "
+            f"Secret appears to be repetitive. Generate with: openssl rand -hex 32"
+        )
+
+    # Check for common weak patterns
+    weak_patterns = [
+        secret.lower() == secret,  # All lowercase
+        secret.upper() == secret,  # All uppercase
+        secret.isdigit(),  # All digits
+        secret.isalpha(),  # All letters
+    ]
+    if sum(weak_patterns) > 0:
+        raise ValueError(
+            "❌ CRITICAL: JWT_SECRET_KEY appears weak (single character type). "
+            "Use a cryptographically random secret: openssl rand -hex 32"
+        )
+
+    # Check Shannon entropy (basic measure)
+    from collections import Counter
+    import math
+    counter = Counter(secret)
+    length = len(secret)
+    entropy = -sum((count/length) * math.log2(count/length) for count in counter.values())
+
+    # For a 32+ char random hex string, entropy should be ~3.8+ bits per character
+    # For truly random data, expect ~4 bits per char
+    if entropy < 3.0:
+        raise ValueError(
+            f"❌ CRITICAL: JWT_SECRET_KEY has low entropy ({entropy:.2f} bits/char). "
+            f"Expected 3.0+. Generate with: openssl rand -hex 32"
+        )
+
+    return True
+
+validate_jwt_secret_entropy(JWT_SECRET_KEY)
+
 JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
 
@@ -1114,7 +1157,9 @@ async def logout():
 # --- USER MANAGEMENT ROUTES (Admin only) ---
 
 @api_router.post("/users", response_model=User)
+@limiter.limit("10/hour")  # P0-5: Rate limit user creation to prevent abuse
 async def create_user(
+    request: Request,
     user_data: UserCreate,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -1193,7 +1238,9 @@ async def get_users(
     return result
 
 @api_router.delete("/users/{user_id}")
+@limiter.limit("10/hour")  # P0-5: Rate limit user deletion (destructive operation)
 async def delete_user(
+    request: Request,
     user_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -1288,7 +1335,9 @@ async def get_user_permissions(
     }
 
 @api_router.post("/users/change-password")
+@limiter.limit("5/hour")  # P0-5: Rate limit password changes to prevent brute force
 async def change_own_password(
+    request: Request,
     password_data: PasswordChange,
     current_user: dict = Depends(get_current_user)
 ):
@@ -1648,7 +1697,9 @@ async def toggle_module(
 # --- CUSTOMER SALES ROUTES ---
 
 @api_router.post("/customers", response_model=Customer)
+@limiter.limit("30/minute")  # P0-5: Rate limit customer creation
 async def create_customer(
+    request: Request,
     customer: CustomerCreate,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -1667,9 +1718,12 @@ async def get_customers(
     """Get all customers with pagination and optional search"""
     query = {}
     if search:
+        # P0-3 FIX: Escape regex special characters to prevent NoSQL injection
+        import re
+        escaped_search = re.escape(search)
         query = {"$or": [
-            {"name": {"$regex": search, "$options": "i"}},
-            {"contact": {"$regex": search, "$options": "i"}}
+            {"name": {"$regex": escaped_search, "$options": "i"}},
+            {"contact": {"$regex": escaped_search, "$options": "i"}}
         ]}
 
     result = await paginate_results(
@@ -2210,7 +2264,9 @@ async def delete_installment_plan(
 # --- CUSTOMER DEBIT ROUTES ---
 
 @api_router.post("/customer-debits", response_model=CustomerDebit)
+@limiter.limit("60/minute")  # P0-5: Rate limit financial transactions
 async def create_customer_debit(
+    request: Request,
     debit: CustomerDebitCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -2567,7 +2623,9 @@ async def mark_reminder_paid(
 # --- SUPPLIER ROUTES ---
 
 @api_router.post("/suppliers", response_model=Supplier)
+@limiter.limit("30/minute")  # P0-5: Rate limit supplier creation
 async def create_supplier(
+    request: Request,
     supplier: SupplierCreate, 
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -2734,7 +2792,9 @@ async def upload_file(
 # --- JEWELLERY ENTRY ROUTES ---
 
 @api_router.post("/jewellery-entries", response_model=Union[JewelleryEntry, ApprovalResponse])
+@limiter.limit("60/minute")  # P0-5: Rate limit jewellery entries (max 1 per second)
 async def create_jewellery_entry(
+    request: Request,
     entry: JewelleryEntryCreate,
     current_user: dict = Depends(get_current_user)
 ):
@@ -3253,12 +3313,23 @@ cors_origins = os.environ.get('CORS_ORIGINS', '').split(',')
 # Remove empty strings and whitespace
 cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
 
-# Validate CORS configuration
+# P0-4 FIX: Validate CORS configuration for production
+ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
 if not cors_origins or '*' in cors_origins:
+    if ENVIRONMENT == 'production':
+        raise ValueError(
+            "❌ CRITICAL: CORS_ORIGINS must be explicitly configured in production! "
+            "Wildcard (*) or empty CORS is a security risk. Set CORS_ORIGINS env var."
+        )
     logging.warning("⚠️  CORS_ORIGINS not properly configured. Using default.")
     cors_origins = ["http://localhost:3000", "http://localhost:5000"]  # Safe defaults for development
 
-logging.info(f"CORS allowed origins: {cors_origins}")
+# Validate each origin is a valid URL (no wildcards except subdomain)
+for origin in cors_origins:
+    if origin != '*' and not origin.startswith(('http://', 'https://')):
+        raise ValueError(f"❌ Invalid CORS origin: {origin}. Must start with http:// or https://")
+
+logging.info(f"CORS allowed origins ({ENVIRONMENT}): {cors_origins}")
 
 app.add_middleware(
     CORSMiddleware,
@@ -3287,12 +3358,31 @@ async def add_security_headers(request: Request, call_next):
     # Referrer policy
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-    # Content Security Policy (basic policy - adjust as needed)
-    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+    # P0-2 MITIGATION: Enhanced Content Security Policy to reduce XSS risk
+    # Note: 'unsafe-inline' and 'unsafe-eval' are required for React apps
+    # For production, consider moving to nonce-based CSP
+    csp_directives = [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.onesignal.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self' https://cdn.onesignal.com https://onesignal.com",
+        "frame-src 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",  # Prevents embedding in iframes (redundant with X-Frame-Options)
+    ]
+    response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
 
     # HSTS - Force HTTPS (only if using HTTPS)
     if request.url.scheme == "https":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+
+    # P0-2 ADDITIONAL: Permissions Policy (formerly Feature Policy)
+    # Restrict access to sensitive browser features
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=(), payment=()"
 
     return response
 
