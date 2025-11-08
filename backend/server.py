@@ -1166,7 +1166,7 @@ async def approve_entry(
     approval = await db.pending_approvals.find_one({"id": approval_id})
     if not approval:
         raise HTTPException(status_code=404, detail="Approval not found")
-    
+
     # Process the approved entry
     if approval["type"] == "jewellery_entry":
         # Add to jewellery_entries collection
@@ -1174,7 +1174,7 @@ async def approve_entry(
     elif approval["type"] == "settlement":
         # Add to settlements collection
         await db.settlements.insert_one(approval["data"])
-    
+
     # Mark as approved
     await db.pending_approvals.update_one(
         {"id": approval_id},
@@ -1186,8 +1186,68 @@ async def approve_entry(
             }
         }
     )
-    
+
     return {"message": "Entry approved and processed"}
+
+@api_router.post("/approvals/{approval_id}/edit-and-approve")
+async def edit_and_approve_entry(
+    approval_id: str,
+    updated_data: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Edit a pending entry and approve it in one step (Admin only)
+
+    This allows admins to fix minor errors (like 10gm -> 10.1gm) without
+    rejecting and making staff re-upload images.
+    """
+    approval = await db.pending_approvals.find_one({"id": approval_id})
+    if not approval:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    if approval["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Only pending entries can be edited")
+
+    # Merge updated fields into existing data
+    # This allows partial updates (only send changed fields)
+    entry_data = approval["data"].copy()
+    entry_data.update(updated_data)
+
+    # Preserve images if not updated (they're already uploaded)
+    # Don't allow these critical fields to be changed
+    entry_data["id"] = approval["data"]["id"]  # Keep original ID
+    entry_data["created_by"] = approval["data"]["created_by"]  # Keep original creator
+    entry_data["created_at"] = approval["data"]["created_at"]  # Keep original timestamp
+
+    # Add edit tracking
+    entry_data["edited_by"] = current_user["username"]
+    entry_data["edited_at"] = datetime.now(timezone.utc).isoformat()
+    entry_data["was_edited_before_approval"] = True
+
+    # Process the approved entry with updated data
+    if approval["type"] == "jewellery_entry":
+        await db.jewellery_entries.insert_one(entry_data)
+    elif approval["type"] == "settlement":
+        await db.settlements.insert_one(entry_data)
+
+    # Mark as approved and save the updated data
+    await db.pending_approvals.update_one(
+        {"id": approval_id},
+        {
+            "$set": {
+                "data": entry_data,  # Save edited data
+                "status": "approved",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "was_edited": True
+            }
+        }
+    )
+
+    return {
+        "message": "Entry edited and approved successfully",
+        "edited_fields": list(updated_data.keys())
+    }
 
 @api_router.post("/approvals/{approval_id}/reject")
 async def reject_entry(
