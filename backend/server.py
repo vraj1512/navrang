@@ -1433,20 +1433,50 @@ async def delete_sales_entry(
 
 @api_router.get("/customers/{customer_id}/balance")
 async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
-    """Get customer balance (CR/DR)"""
+    """Get comprehensive customer balance including sales entries, pending bills, and installments"""
+
+    # 1. Calculate sales entries balance (old system)
     entries = await db.sales_entries.find({"customer_id": customer_id}).to_list(length=None)
-    
     total_credit = sum(entry["amount"] for entry in entries if entry["transaction_type"] == "credit")
     total_debit = sum(entry["amount"] for entry in entries if entry["transaction_type"] == "debit")
-    
-    balance = total_credit - total_debit  # Positive = customer owes, Negative = we owe customer
-    
+    sales_balance = total_credit - total_debit
+
+    # 2. Calculate pending bills (customer debits) - exclude fully paid bills
+    debits = await db.customer_debits.find({
+        "customer_id": customer_id,
+        "status": {"$ne": "paid"}  # Exclude fully paid bills
+    }).to_list(length=None)
+    pending_bills_balance = sum(debit.get("remaining_amount", 0) for debit in debits)
+
+    # 3. Calculate installment plans - only active plans
+    installment_plans = await db.installment_plans.find({
+        "customer_id": customer_id,
+        "is_active": True
+    }).to_list(length=None)
+    installments_balance = sum(plan.get("remaining_amount", 0) for plan in installment_plans)
+
+    # Total balance = sales entries + pending bills + installments
+    total_balance = sales_balance + pending_bills_balance + installments_balance
+
     return {
         "customer_id": customer_id,
-        "total_credit": total_credit,  # Customer bought on credit
-        "total_debit": total_debit,    # Customer paid money
-        "balance": balance,            # Net amount
-        "status": "owes" if balance > 0 else "paid" if balance == 0 else "advance"
+        # Detailed breakdown
+        "sales_entries": {
+            "total_credit": total_credit,
+            "total_debit": total_debit,
+            "balance": sales_balance
+        },
+        "pending_bills": {
+            "count": len(debits),
+            "total_remaining": pending_bills_balance
+        },
+        "installments": {
+            "count": len(installment_plans),
+            "total_remaining": installments_balance
+        },
+        # Overall totals
+        "balance": total_balance,  # Total amount customer owes
+        "status": "owes" if total_balance > 0 else "paid" if total_balance == 0 else "advance"
     }
 
 # --- ENHANCED INSTALLMENT PLAN ROUTES ---
