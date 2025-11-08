@@ -69,3 +69,4 @@ urllib3==2.5.0
 uvicorn==0.25.0
 watchfiles==1.1.0
 slowapi==0.1.9
+sentry-sdk[fastapi]==2.18.0
