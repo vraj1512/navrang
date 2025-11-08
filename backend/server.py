@@ -21,6 +21,7 @@ from botocore.exceptions import ClientError
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from enum import Enum
+import re
 import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
@@ -753,12 +754,24 @@ class JewelleryEntryCreate(BaseModel):
     notes: Optional[str] = None
     status: str = "pending"
 
+    @validator('items')
+    def validate_items_not_empty(cls, v):
+        """Ensure entry has at least one item"""
+        if not v or len(v) == 0:
+            raise ValueError('Entry must have at least one item')
+        return v
+
+class SettlementType(str, Enum):
+    FINE_METAL = 'fine_metal'
+    RATE_CUT = 'rate_cut'
+    MONEY = 'money'
+
 class Settlement(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     supplier_id: str
     supplier_name: str
     settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    settlement_type: str
+    settlement_type: SettlementType  # FIXED: Use enum for type safety
     amount: float
     rate_per_gram: Optional[float] = None
     notes: Optional[str] = None
@@ -785,7 +798,7 @@ class Settlement(BaseModel):
 class SettlementCreate(BaseModel):
     supplier_id: str
     supplier_name: str
-    settlement_type: str
+    settlement_type: SettlementType  # FIXED: Use enum for type safety
     amount: float
     rate_per_gram: Optional[float] = None
     notes: Optional[str] = None
@@ -2377,9 +2390,11 @@ async def get_suppliers(
     """Get all suppliers with pagination and optional search"""
     query = {}
     if search:
+        # SECURITY: Escape regex metacharacters to prevent NoSQL injection
+        escaped_search = re.escape(search)
         query = {"$or": [
-            {"name": {"$regex": search, "$options": "i"}},
-            {"contact_person": {"$regex": search, "$options": "i"}}
+            {"name": {"$regex": escaped_search, "$options": "i"}},
+            {"contact_person": {"$regex": escaped_search, "$options": "i"}}
         ]}
 
     result = await paginate_results(
@@ -2571,12 +2586,14 @@ async def create_jewellery_entry(
 async def get_jewellery_entries(
     page: int = 1,
     page_size: int = 50,
-    supplier_id: str = None
+    supplier_id: str = None,
+    _: dict = Depends(get_current_user)
 ):
     """Get jewellery entries with pagination and optional supplier filter"""
     query = {}
     if supplier_id:
-        query["supplier_id"] = supplier_id
+        # FIXED: supplier_id is in items array, not at entry level
+        query["items.supplier_id"] = supplier_id
 
     result = await paginate_results(
         collection=db.jewellery_entries,
@@ -2592,14 +2609,21 @@ async def get_jewellery_entries(
     return result
 
 @api_router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
-async def get_jewellery_entry(entry_id: str):
+async def get_jewellery_entry(
+    entry_id: str,
+    _: dict = Depends(get_current_user)
+):
     entry = await db.jewellery_entries.find_one({"id": entry_id})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     return JewelleryEntry(**entry)
 
 @api_router.put("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
-async def update_jewellery_entry(entry_id: str, entry: JewelleryEntryCreate):
+async def update_jewellery_entry(
+    entry_id: str,
+    entry: JewelleryEntryCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
     try:
         result = await db.jewellery_entries.find_one({"id": entry_id})
         if not result:
@@ -2627,6 +2651,11 @@ async def update_jewellery_entry(entry_id: str, entry: JewelleryEntryCreate):
                 )
 
         update_data = entry_obj.dict()
+        # CRITICAL: Don't overwrite ID and created_at
+        update_data.pop('id', None)
+        update_data.pop('created_at', None)
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
         await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
 
         updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
@@ -2638,7 +2667,10 @@ async def update_jewellery_entry(entry_id: str, entry: JewelleryEntryCreate):
         raise HTTPException(status_code=500, detail=f"Failed to update jewellery entry: {str(e)}")
 
 @api_router.delete("/jewellery-entries/{entry_id}")
-async def delete_jewellery_entry(entry_id: str):
+async def delete_jewellery_entry(
+    entry_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
     result = await db.jewellery_entries.delete_one({"id": entry_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -2693,7 +2725,8 @@ async def create_settlement(
 @api_router.get("/settlements")
 async def get_settlements(
     page: int = 1,
-    page_size: int = 50
+    page_size: int = 50,
+    _: dict = Depends(get_current_user)
 ):
     """Get all settlements with pagination"""
     result = await paginate_results(
@@ -2730,7 +2763,11 @@ async def get_supplier_settlements(
     return result
 
 @api_router.put("/settlements/{settlement_id}", response_model=Settlement)
-async def update_settlement(settlement_id: str, settlement: SettlementCreate):
+async def update_settlement(
+    settlement_id: str,
+    settlement: SettlementCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
     try:
         result = await db.settlements.find_one({"id": settlement_id})
         if not result:
@@ -2754,6 +2791,11 @@ async def update_settlement(settlement_id: str, settlement: SettlementCreate):
             )
 
         update_data = settlement_obj.dict()
+        # CRITICAL: Don't overwrite ID and created_at
+        update_data.pop('id', None)
+        update_data.pop('created_at', None)
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
         await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
 
         updated_settlement = await db.settlements.find_one({"id": settlement_id})
@@ -2765,7 +2807,10 @@ async def update_settlement(settlement_id: str, settlement: SettlementCreate):
         raise HTTPException(status_code=500, detail=f"Failed to update settlement: {str(e)}")
 
 @api_router.delete("/settlements/{settlement_id}")
-async def delete_settlement(settlement_id: str):
+async def delete_settlement(
+    settlement_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
     result = await db.settlements.delete_one({"id": settlement_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Settlement not found")
@@ -2775,7 +2820,9 @@ async def delete_settlement(settlement_id: str):
 # --- LEDGER ROUTES ---
 
 @api_router.get("/ledger", response_model=List[LedgerSummary])
-async def get_ledger():
+async def get_ledger(
+    _: dict = Depends(get_current_user)
+):
     suppliers = await db.suppliers.find().to_list(1000)
     ledger = []
     
@@ -2810,11 +2857,11 @@ async def get_ledger():
             if settlement['settlement_type'] == 'fine_metal':
                 total_fine -= settlement['amount']
             elif settlement['settlement_type'] == 'rate_cut':
-                # Rate cut converts fine metal to cash at specified rate
-                total_fine -= settlement['amount']  # Subtract from fine metal
+                # Rate cut: Pay supplier cash to reduce gold owed
+                total_fine -= settlement['amount']  # Subtract from fine metal owed
                 rate = settlement.get('rate_per_gram', 11150)
                 cash_equivalent = settlement['amount'] * rate
-                total_cash += cash_equivalent
+                total_cash -= cash_equivalent  # FIXED: Subtract cash (you paid them)
             elif settlement['settlement_type'] == 'money':
                 total_cash -= settlement['amount']
         
@@ -2828,7 +2875,10 @@ async def get_ledger():
     return ledger
 
 @api_router.get("/ledger/supplier/{supplier_id}")
-async def get_supplier_ledger(supplier_id: str):
+async def get_supplier_ledger(
+    supplier_id: str,
+    _: dict = Depends(get_current_user)
+):
     # Get supplier
     supplier = await db.suppliers.find_one({"id": supplier_id})
     if not supplier:
@@ -2881,10 +2931,10 @@ async def get_supplier_ledger(supplier_id: str):
                 "notes": settlement.get('notes', '')
             })
         elif settlement['settlement_type'] == 'rate_cut':
-            total_fine -= settlement['amount']  # Subtract from fine metal
+            total_fine -= settlement['amount']  # Subtract from fine metal owed
             rate = settlement.get('rate_per_gram', 11150)
             cash_equivalent = settlement['amount'] * rate
-            total_cash += cash_equivalent
+            total_cash -= cash_equivalent  # FIXED: Subtract cash (you paid them)
             settlement_details.append({
                 "id": settlement['id'],
                 "date": settlement['settlement_date'],
