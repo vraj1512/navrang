@@ -518,12 +518,14 @@ async def create_database_indexes():
         # Users collection indexes
         await safe_create_index(db.users, "username", unique=True, name="idx_username")
         await safe_create_index(db.users, "role", name="idx_role")
+        await safe_create_index(db.users, "deleted_at", name="idx_user_deleted")  # Soft delete index
         logging.info("  ✅ Users indexes ensured")
 
         # Suppliers collection indexes
         await safe_create_index(db.suppliers, "id", unique=True, name="idx_supplier_id")
         await safe_create_index(db.suppliers, "name", name="idx_supplier_name")
         await safe_create_index(db.suppliers, "contact_person", name="idx_supplier_contact")
+        await safe_create_index(db.suppliers, "deleted_at", name="idx_supplier_deleted")  # Soft delete index
         logging.info("  ✅ Suppliers indexes ensured")
 
         # Jewellery entries collection indexes
@@ -553,6 +555,7 @@ async def create_database_indexes():
         await safe_create_index(db.customers, "id", unique=True, name="idx_customer_id")
         await safe_create_index(db.customers, "name", name="idx_customer_name")
         await safe_create_index(db.customers, "contact_number", name="idx_customer_contact")
+        await safe_create_index(db.customers, "deleted_at", name="idx_customer_deleted")  # Soft delete index
         logging.info("  ✅ Customers indexes ensured")
 
         # Customer debits collection indexes
@@ -1334,12 +1337,16 @@ async def create_user(
 async def get_users(
     page: int = 1,
     page_size: int = 50,
+    include_deleted: bool = False,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Get all users with pagination (Admin only)"""
+    # Soft delete: Filter out deleted users unless explicitly requested
+    query = {} if include_deleted else {"deleted_at": None}
+
     result = await paginate_results(
         collection=db.users,
-        query={},
+        query=query,
         page=page,
         page_size=page_size,
         sort_by="created_at",
@@ -1374,12 +1381,19 @@ async def delete_user(
             detail="Cannot delete your own account"
         )
 
-    # Get user info before deletion for audit log
+    # Get user info before deletion for audit log (including deleted users for proper error handling)
     user_to_delete = await db.users.find_one({"id": user_id})
     if not user_to_delete:
         raise HTTPException(
             status_code=404,
             detail="User not found"
+        )
+
+    # Check if already soft deleted
+    if user_to_delete.get("deleted_at"):
+        raise HTTPException(
+            status_code=400,
+            detail="User is already deleted"
         )
 
     # CRITICAL: Check for records created by this user
@@ -1413,10 +1427,35 @@ async def delete_user(
         }
     )
 
-    # Find and delete user
-    result = await db.users.delete_one({"id": user_id})
+    # SOFT DELETE: Set deleted_at timestamp instead of hard delete
+    deletion_timestamp = datetime.now(timezone.utc).isoformat()
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"deleted_at": deletion_timestamp}}
+    )
 
     return {"message": f"User '{username}' deleted successfully"}
+
+@api_router.post("/users/{user_id}/restore")
+async def restore_user(
+    user_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Restore a soft-deleted user (Admin only)"""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not user.get("deleted_at"):
+        raise HTTPException(status_code=400, detail="User is not deleted")
+
+    # Restore user by removing deleted_at timestamp
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$unset": {"deleted_at": ""}}
+    )
+
+    return {"message": f"User '{user.get('username')}' restored successfully"}
 
 @api_router.put("/users/{user_id}/permissions")
 async def update_user_permissions(
@@ -1835,18 +1874,23 @@ async def get_customers(
     page: int = 1,
     page_size: int = 50,
     search: str = None,
+    include_deleted: bool = False,
     _: dict = Depends(get_current_user)
 ):
     """Get all customers with pagination and optional search"""
-    query = {}
+    # Soft delete: Filter out deleted customers
+    query = {} if include_deleted else {"deleted_at": None}
+
     if search:
         # P0-3 FIX: Escape regex special characters to prevent NoSQL injection
         import re
         escaped_search = re.escape(search)
-        query = {"$or": [
+        search_query = {"$or": [
             {"name": {"$regex": escaped_search, "$options": "i"}},
             {"contact": {"$regex": escaped_search, "$options": "i"}}
         ]}
+        # Combine soft delete filter with search query
+        query = {"$and": [query, search_query]} if query else search_query
 
     result = await paginate_results(
         collection=db.customers,
@@ -1864,7 +1908,8 @@ async def get_customers(
 @api_router.get("/customers/{customer_id}", response_model=Customer)
 async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
     """Get customer by ID"""
-    customer = await db.customers.find_one({"id": customer_id})
+    # Soft delete: Only return non-deleted customers
+    customer = await db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
     return Customer(**customer)
@@ -1876,14 +1921,15 @@ async def update_customer(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update customer (Admin/Staff only)"""
-    result = await db.customers.find_one({"id": customer_id})
+    # Soft delete: Only update non-deleted customers
+    result = await db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not result:
         raise HTTPException(status_code=404, detail="Customer not found")
-    
+
     update_data = customer.dict()
-    await db.customers.update_one({"id": customer_id}, {"$set": update_data})
-    
-    updated_customer = await db.customers.find_one({"id": customer_id})
+    await db.customers.update_one({"id": customer_id, "deleted_at": None}, {"$set": update_data})
+
+    updated_customer = await db.customers.find_one({"id": customer_id, "deleted_at": None})
     return Customer(**updated_customer)
 
 @api_router.delete("/customers/{customer_id}")
@@ -1893,10 +1939,14 @@ async def delete_customer(
 ):
     """Delete customer (Admin only)"""
     try:
-        # Get customer info before deletion for audit log
+        # Get customer info before deletion for audit log (including deleted for error handling)
         customer_to_delete = await db.customers.find_one({"id": customer_id})
         if not customer_to_delete:
             raise HTTPException(status_code=404, detail="Customer not found")
+
+        # Check if already soft deleted
+        if customer_to_delete.get("deleted_at"):
+            raise HTTPException(status_code=400, detail="Customer is already deleted")
 
         # CRITICAL: Check for outstanding debits
         debits_count = await db.customer_debits.count_documents({
@@ -1929,7 +1979,12 @@ async def delete_customer(
             }
         )
 
-        result = await db.customers.delete_one({"id": customer_id})
+        # SOFT DELETE: Set deleted_at timestamp instead of hard delete
+        deletion_timestamp = datetime.now(timezone.utc).isoformat()
+        result = await db.customers.update_one(
+            {"id": customer_id},
+            {"$set": {"deleted_at": deletion_timestamp}}
+        )
         return {"message": f"Customer '{customer_to_delete.get('name')}' deleted successfully"}
     except HTTPException:
         raise
@@ -1937,6 +1992,27 @@ async def delete_customer(
         logging.error(f"Error deleting customer {customer_id}: {str(e)}")
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to delete customer. Please try again.")
+
+@api_router.post("/customers/{customer_id}/restore")
+async def restore_customer(
+    customer_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Restore a soft-deleted customer (Admin only)"""
+    customer = await db.customers.find_one({"id": customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    if not customer.get("deleted_at"):
+        raise HTTPException(status_code=400, detail="Customer is not deleted")
+
+    # Restore customer by removing deleted_at timestamp
+    result = await db.customers.update_one(
+        {"id": customer_id},
+        {"$unset": {"deleted_at": ""}}
+    )
+
+    return {"message": f"Customer '{customer.get('name')}' restored successfully"}
 
 @api_router.post("/sales-entries", response_model=SalesEntry)
 async def create_sales_entry(
@@ -2782,17 +2858,22 @@ async def get_suppliers(
     page: int = 1,
     page_size: int = 50,
     search: str = None,
+    include_deleted: bool = False,
     _: dict = Depends(get_current_user)
 ):
     """Get all suppliers with pagination and optional search"""
-    query = {}
+    # Soft delete: Filter out deleted suppliers
+    query = {} if include_deleted else {"deleted_at": None}
+
     if search:
         # SECURITY: Escape regex metacharacters to prevent NoSQL injection
         escaped_search = re.escape(search)
-        query = {"$or": [
+        search_query = {"$or": [
             {"name": {"$regex": escaped_search, "$options": "i"}},
             {"contact_person": {"$regex": escaped_search, "$options": "i"}}
         ]}
+        # Combine soft delete filter with search query
+        query = {"$and": [query, search_query]} if query else search_query
 
     result = await paginate_results(
         collection=db.suppliers,
@@ -2814,14 +2895,15 @@ async def update_supplier(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     try:
-        result = await db.suppliers.find_one({"id": supplier_id})
+        # Soft delete: Only update non-deleted suppliers
+        result = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
         if not result:
             raise HTTPException(status_code=404, detail="Supplier not found")
 
         update_data = supplier.dict()
-        await db.suppliers.update_one({"id": supplier_id}, {"$set": update_data})
+        await db.suppliers.update_one({"id": supplier_id, "deleted_at": None}, {"$set": update_data})
 
-        updated_supplier = await db.suppliers.find_one({"id": supplier_id})
+        updated_supplier = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
         return Supplier(**updated_supplier)
     except HTTPException:
         raise
@@ -2836,10 +2918,14 @@ async def delete_supplier(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     try:
-        # Check if supplier exists
+        # Check if supplier exists (including deleted for error handling)
         supplier = await db.suppliers.find_one({"id": supplier_id})
         if not supplier:
             raise HTTPException(status_code=404, detail="Supplier not found")
+
+        # Check if already soft deleted
+        if supplier.get("deleted_at"):
+            raise HTTPException(status_code=400, detail="Supplier is already deleted")
 
         # Check for related jewellery entries
         entries_count = await db.jewellery_entries.count_documents({
@@ -2858,8 +2944,12 @@ async def delete_supplier(
                 detail=f"Cannot delete supplier '{supplier['name']}' - has {entries_count} jewellery entries and {settlements_count} settlements. Please settle all accounts first."
             )
 
-        # Safe to delete
-        result = await db.suppliers.delete_one({"id": supplier_id})
+        # SOFT DELETE: Set deleted_at timestamp instead of hard delete
+        deletion_timestamp = datetime.now(timezone.utc).isoformat()
+        result = await db.suppliers.update_one(
+            {"id": supplier_id},
+            {"$set": {"deleted_at": deletion_timestamp}}
+        )
         return {
             "message": f"Supplier '{supplier['name']}' deleted successfully"
         }
@@ -2869,6 +2959,27 @@ async def delete_supplier(
         logging.error(f"Error deleting supplier {supplier_id}: {str(e)}")
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to delete supplier. Please try again.")
+
+@api_router.post("/suppliers/{supplier_id}/restore")
+async def restore_supplier(
+    supplier_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Restore a soft-deleted supplier (Admin only)"""
+    supplier = await db.suppliers.find_one({"id": supplier_id})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+
+    if not supplier.get("deleted_at"):
+        raise HTTPException(status_code=400, detail="Supplier is not deleted")
+
+    # Restore supplier by removing deleted_at timestamp
+    result = await db.suppliers.update_one(
+        {"id": supplier_id},
+        {"$unset": {"deleted_at": ""}}
+    )
+
+    return {"message": f"Supplier '{supplier.get('name')}' restored successfully"}
 
 
 # --- FILE UPLOAD ROUTES (Cloudflare R2) ---
@@ -3353,7 +3464,8 @@ async def get_ledger(
     }
 
     # Get all suppliers (removed 1000 limit - fetch all)
-    suppliers_cursor = db.suppliers.find()
+    # Soft delete: Only include non-deleted suppliers in ledger
+    suppliers_cursor = db.suppliers.find({"deleted_at": None})
     suppliers = await suppliers_cursor.to_list(length=None)
 
     # Build ledger summary
