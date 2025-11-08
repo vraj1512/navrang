@@ -65,10 +65,25 @@ R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', 'YOUR_SECRET_ACCES
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
 
+# CRITICAL SECURITY: Validate R2 credentials are properly configured
+if R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID' or R2_ACCESS_KEY_ID == 'YOUR_ACCESS_KEY_ID' or R2_SECRET_ACCESS_KEY == 'YOUR_SECRET_ACCESS_KEY':
+    raise ValueError(
+        "❌ CRITICAL: R2 credentials not configured! Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in environment variables. "
+        "DO NOT use placeholder values in production!"
+    )
+
 # JWT Configuration
 JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
 if not JWT_SECRET_KEY or JWT_SECRET_KEY == 'fallback-secret-key':
     raise ValueError("JWT_SECRET_KEY must be set in environment variables. Generate with: openssl rand -hex 32")
+
+# CRITICAL SECURITY: Validate JWT secret is cryptographically strong (min 32 bytes / 64 hex chars)
+if len(JWT_SECRET_KEY) < 32:
+    raise ValueError(
+        f"❌ CRITICAL: JWT_SECRET_KEY is too weak ({len(JWT_SECRET_KEY)} bytes). "
+        f"Must be at least 32 bytes for security. Generate with: openssl rand -hex 32"
+    )
+
 JWT_ALGORITHM = os.environ.get('JWT_ALGORITHM', 'HS256')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
 
@@ -739,6 +754,23 @@ class JewelleryItem(BaseModel):
             raise ValueError('Purity must be between 0 and 999')
         return v
 
+    @validator('wastage_percent')
+    def validate_wastage_percent(cls, v):
+        """Ensure wastage percentage is reasonable"""
+        if v < 0:
+            raise ValueError('Wastage cannot be negative')
+        if v > 50:  # 50% is extremely high, likely an error
+            raise ValueError('Wastage percentage cannot exceed 50%. Please verify the value.')
+        return v
+
+    @validator('net_weight')
+    def validate_net_weight(cls, v, values):
+        """Ensure net weight does not exceed gross weight"""
+        gross_weight = values.get('gross_weight', 0)
+        if v > gross_weight:
+            raise ValueError(f'Net weight ({v}g) cannot exceed gross weight ({gross_weight}g)')
+        return v
+
 class JewelleryEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -1075,6 +1107,25 @@ async def delete_user(
             detail="User not found"
         )
 
+    # CRITICAL: Check for records created by this user
+    username = user_to_delete.get("username")
+
+    # Check jewellery entries
+    entries_count = await db.jewellery_entries.count_documents({"created_by": username})
+
+    # Check pending approvals
+    approvals_count = await db.pending_approvals.count_documents({"submitted_by": username})
+
+    # Check settlements
+    settlements_count = await db.settlements.count_documents({"created_by": username})
+
+    # Prevent deletion if user has created records (preserve audit trail)
+    if entries_count > 0 or approvals_count > 0 or settlements_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete user '{username}' - has {entries_count} jewellery entries, {approvals_count} pending approvals, and {settlements_count} settlements. User records must be preserved for audit trail."
+        )
+
     # AUDIT LOG: User deletion
     await create_audit_log(
         action="delete",
@@ -1090,7 +1141,7 @@ async def delete_user(
     # Find and delete user
     result = await db.users.delete_one({"id": user_id})
 
-    return {"message": "User deleted successfully"}
+    return {"message": f"User '{username}' deleted successfully"}
 
 @api_router.put("/users/{user_id}/permissions")
 async def update_user_permissions(
@@ -1558,25 +1609,50 @@ async def delete_customer(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete customer (Admin only)"""
-    # Get customer info before deletion for audit log
-    customer_to_delete = await db.customers.find_one({"id": customer_id})
-    if not customer_to_delete:
-        raise HTTPException(status_code=404, detail="Customer not found")
+    try:
+        # Get customer info before deletion for audit log
+        customer_to_delete = await db.customers.find_one({"id": customer_id})
+        if not customer_to_delete:
+            raise HTTPException(status_code=404, detail="Customer not found")
 
-    # AUDIT LOG: Customer deletion
-    await create_audit_log(
-        action="delete",
-        resource_type="customer",
-        resource_id=customer_id,
-        user=current_user,
-        details={
-            "customer_name": customer_to_delete.get("name"),
-            "customer_contact": customer_to_delete.get("contact")
-        }
-    )
+        # CRITICAL: Check for outstanding debits
+        debits_count = await db.customer_debits.count_documents({
+            "customer_id": customer_id,
+            "status": {"$ne": "paid"}  # Exclude fully paid debits
+        })
 
-    result = await db.customers.delete_one({"id": customer_id})
-    return {"message": "Customer deleted successfully"}
+        # CRITICAL: Check for active installment plans
+        plans_count = await db.installment_plans.count_documents({
+            "customer_id": customer_id,
+            "status": {"$ne": "completed"}  # Exclude completed plans
+        })
+
+        # Prevent deletion if customer has outstanding balance
+        if debits_count > 0 or plans_count > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills and {plans_count} active installment plans. Please settle all accounts first."
+            )
+
+        # AUDIT LOG: Customer deletion
+        await create_audit_log(
+            action="delete",
+            resource_type="customer",
+            resource_id=customer_id,
+            user=current_user,
+            details={
+                "customer_name": customer_to_delete.get("name"),
+                "customer_contact": customer_to_delete.get("contact")
+            }
+        )
+
+        result = await db.customers.delete_one({"id": customer_id})
+        return {"message": f"Customer '{customer_to_delete.get('name')}' deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error deleting customer {customer_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete customer: {str(e)}")
 
 @api_router.post("/sales-entries", response_model=SalesEntry)
 async def create_sales_entry(
@@ -1800,7 +1876,18 @@ async def record_installment_payment(
     plan = await db.installment_plans.find_one({"id": payment.plan_id})
     if not plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
-    
+
+    # CRITICAL: Prevent overpayment - check current balance before accepting payment
+    existing_payments = await db.installment_payments.find({"plan_id": payment.plan_id}).to_list(length=None)
+    total_paid = sum(p["amount"] for p in existing_payments)
+    remaining_balance = plan["total_amount"] - total_paid
+
+    if payment.amount > remaining_balance:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{remaining_balance:.2f}. Cannot overpay installment plan."
+        )
+
     payment_obj = InstallmentPayment(
         plan_id=payment.plan_id,
         schedule_id=payment.schedule_id,
