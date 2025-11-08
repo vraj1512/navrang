@@ -984,6 +984,7 @@ class Settlement(BaseModel):
     settlement_type: SettlementType  # FIXED: Use enum for type safety
     amount: float
     rate_per_gram: Optional[float] = None
+    cash_paid: Optional[float] = None  # NEW: Track actual cash paid (separate from rate cut conversion)
     notes: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -1011,6 +1012,7 @@ class SettlementCreate(BaseModel):
     settlement_type: SettlementType  # FIXED: Use enum for type safety
     amount: float
     rate_per_gram: Optional[float] = None
+    cash_paid: Optional[float] = None  # NEW: Track actual cash paid (for rate cut + payment)
     notes: Optional[str] = None
 
     # Validators for type coercion and validation
@@ -3367,12 +3369,24 @@ async def get_supplier_ledger(
             total_fine -= settlement['amount']  # Subtract from fine metal owed
             rate = settlement.get('rate_per_gram', 11150)
             cash_equivalent = settlement['amount'] * rate
-            total_cash -= cash_equivalent  # Subtract cash (you paid them)
+            # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
+            total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
+
+            # NEW: If cash was actually paid during this rate cut, subtract it
+            cash_paid = settlement.get('cash_paid', 0)
+            if cash_paid > 0:
+                total_cash -= cash_paid  # Subtract actual cash paid
+
+            # Display details
+            amount_str = f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}"
+            if cash_paid > 0:
+                amount_str += f" (Cash paid: ₹{cash_paid})"
+
             settlement_details.append({
                 "id": settlement['id'],
                 "date": settlement['settlement_date'],
                 "type": "Rate Cut",
-                "amount": f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}",
+                "amount": amount_str,
                 "notes": settlement.get('notes', '')
             })
         elif settlement['settlement_type'] == 'money':
