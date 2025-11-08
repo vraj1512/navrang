@@ -1228,31 +1228,51 @@ async def approve_entry(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Approve a pending entry (Admin only)"""
-    approval = await db.pending_approvals.find_one({"id": approval_id})
-    if not approval:
-        raise HTTPException(status_code=404, detail="Approval not found")
+    try:
+        approval = await db.pending_approvals.find_one({"id": approval_id})
+        if not approval:
+            raise HTTPException(status_code=404, detail="Approval not found")
 
-    # Process the approved entry
-    if approval["type"] == "jewellery_entry":
-        # Add to jewellery_entries collection
-        await db.jewellery_entries.insert_one(approval["data"])
-    elif approval["type"] == "settlement":
-        # Add to settlements collection
-        await db.settlements.insert_one(approval["data"])
+        # Validate approval data before insertion
+        if approval["type"] == "jewellery_entry":
+            # Validate all items have required supplier fields
+            if "items" in approval["data"]:
+                for item in approval["data"]["items"]:
+                    if not item.get("supplier_id") or not item.get("supplier_name"):
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Invalid approval data: missing supplier_id or supplier_name in items"
+                        )
+            # Add to jewellery_entries collection
+            await db.jewellery_entries.insert_one(approval["data"])
+        elif approval["type"] == "settlement":
+            # Validate settlement has supplier fields
+            if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
+                )
+            # Add to settlements collection
+            await db.settlements.insert_one(approval["data"])
 
-    # Mark as approved
-    await db.pending_approvals.update_one(
-        {"id": approval_id},
-        {
-            "$set": {
-                "status": "approved",
-                "reviewed_by": current_user["username"],
-                "reviewed_at": datetime.now(timezone.utc).isoformat()
+        # Mark as approved
+        await db.pending_approvals.update_one(
+            {"id": approval_id},
+            {
+                "$set": {
+                    "status": "approved",
+                    "reviewed_by": current_user["username"],
+                    "reviewed_at": datetime.now(timezone.utc).isoformat()
+                }
             }
-        }
-    )
+        )
 
-    return {"message": "Entry approved and processed"}
+        return {"message": "Entry approved and processed"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error approving entry {approval_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to approve entry: {str(e)}")
 
 @api_router.post("/approvals/{approval_id}/edit-and-approve")
 async def edit_and_approve_entry(
@@ -1284,12 +1304,32 @@ async def edit_and_approve_entry(
 
         # Merge each item individually to preserve supplier fields
         merged_items = []
+        NUMERIC_FIELDS = ['purity', 'gross_weight', 'net_weight', 'wastage_percent',
+                          'ghat_weight', 'fine_payable', 'extra_charges']
+
         for i, updated_item in enumerate(updated_items):
             if i < len(original_items):
                 # Start with original item (has supplier_id, supplier_name, images)
                 merged_item = original_items[i].copy()
                 # Update only the edited fields
                 merged_item.update(updated_item)
+
+                # Type coercion: Ensure numeric fields are floats, not strings
+                for field in NUMERIC_FIELDS:
+                    if field in merged_item and merged_item[field] is not None:
+                        try:
+                            merged_item[field] = float(merged_item[field]) if merged_item[field] != '' else 0.0
+                        except (ValueError, TypeError):
+                            logging.warning(f"Invalid value for {field}: {merged_item[field]}, defaulting to 0.0")
+                            merged_item[field] = 0.0
+
+                # Validate required fields are present
+                if not merged_item.get('supplier_id') or not merged_item.get('supplier_name'):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Invalid entry data: supplier_id and supplier_name are required"
+                    )
+
                 merged_items.append(merged_item)
             else:
                 # New item (shouldn't happen in edit flow, but handle it)
@@ -2485,22 +2525,47 @@ async def create_jewellery_entry(
     entry: JewelleryEntryCreate,
     current_user: dict = Depends(get_current_user)
 ):
-    entry_obj = JewelleryEntry(**entry.dict())
-    
-    # Check if user requires approval (individual setting, not role-based)
-    if current_user.get("requires_approval", True) and current_user["role"] != "admin":
-        approval = PendingApproval(
-            type="jewellery_entry",
-            data=entry_obj.dict(),
-            submitted_by=current_user["username"],
-            submitted_by_name=current_user["full_name"]
-        )
-        await db.pending_approvals.insert_one(approval.dict())
-        return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
-    
-    # Admin can create directly
-    await db.jewellery_entries.insert_one(entry_obj.dict())
-    return entry_obj
+    try:
+        entry_obj = JewelleryEntry(**entry.dict())
+
+        # Validate all supplier_ids exist and names match
+        unique_suppliers = {}
+        for item in entry_obj.items:
+            if item.supplier_id not in unique_suppliers:
+                supplier = await db.suppliers.find_one({"id": item.supplier_id})
+                if not supplier:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Supplier with ID '{item.supplier_id}' not found. Please ensure the supplier exists."
+                    )
+                unique_suppliers[item.supplier_id] = supplier
+
+            # Validate supplier_name matches (prevent data inconsistency)
+            if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Supplier name mismatch for ID '{item.supplier_id}'. Expected '{unique_suppliers[item.supplier_id]['name']}', got '{item.supplier_name}'"
+                )
+
+        # Check if user requires approval (individual setting, not role-based)
+        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+            approval = PendingApproval(
+                type="jewellery_entry",
+                data=entry_obj.dict(),
+                submitted_by=current_user["username"],
+                submitted_by_name=current_user["full_name"]
+            )
+            await db.pending_approvals.insert_one(approval.dict())
+            return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
+
+        # Admin can create directly
+        await db.jewellery_entries.insert_one(entry_obj.dict())
+        return entry_obj
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error creating jewellery entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create jewellery entry: {str(e)}")
 
 @api_router.get("/jewellery-entries")
 async def get_jewellery_entries(
@@ -2535,15 +2600,42 @@ async def get_jewellery_entry(entry_id: str):
 
 @api_router.put("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
 async def update_jewellery_entry(entry_id: str, entry: JewelleryEntryCreate):
-    result = await db.jewellery_entries.find_one({"id": entry_id})
-    if not result:
-        raise HTTPException(status_code=404, detail="Entry not found")
-    
-    update_data = entry.dict()
-    await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
-    
-    updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
-    return JewelleryEntry(**updated_entry)
+    try:
+        result = await db.jewellery_entries.find_one({"id": entry_id})
+        if not result:
+            raise HTTPException(status_code=404, detail="Entry not found")
+
+        entry_obj = JewelleryEntry(**entry.dict())
+
+        # Validate all supplier_ids exist and names match
+        unique_suppliers = {}
+        for item in entry_obj.items:
+            if item.supplier_id not in unique_suppliers:
+                supplier = await db.suppliers.find_one({"id": item.supplier_id})
+                if not supplier:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Supplier with ID '{item.supplier_id}' not found"
+                    )
+                unique_suppliers[item.supplier_id] = supplier
+
+            # Validate supplier_name matches
+            if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Supplier name mismatch for ID '{item.supplier_id}'"
+                )
+
+        update_data = entry_obj.dict()
+        await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
+
+        updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
+        return JewelleryEntry(**updated_entry)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating jewellery entry {entry_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update jewellery entry: {str(e)}")
 
 @api_router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(entry_id: str):
@@ -2560,22 +2652,43 @@ async def create_settlement(
     settlement: SettlementCreate,
     current_user: dict = Depends(get_current_user)
 ):
-    settlement_obj = Settlement(**settlement.dict())
-    
-    # Check if user requires approval (individual setting, not role-based)
-    if current_user.get("requires_approval", True) and current_user["role"] != "admin":
-        approval = PendingApproval(
-            type="settlement",
-            data=settlement_obj.dict(),
-            submitted_by=current_user["username"],
-            submitted_by_name=current_user["full_name"]
-        )
-        await db.pending_approvals.insert_one(approval.dict())
-        return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
-    
-    # Admin can create directly
-    await db.settlements.insert_one(settlement_obj.dict())
-    return settlement_obj
+    try:
+        settlement_obj = Settlement(**settlement.dict())
+
+        # Validate supplier exists and name matches
+        supplier = await db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        if not supplier:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found. Please ensure the supplier exists."
+            )
+
+        # Validate supplier_name matches (prevent data inconsistency)
+        if settlement_obj.supplier_name != supplier['name']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'"
+            )
+
+        # Check if user requires approval (individual setting, not role-based)
+        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+            approval = PendingApproval(
+                type="settlement",
+                data=settlement_obj.dict(),
+                submitted_by=current_user["username"],
+                submitted_by_name=current_user["full_name"]
+            )
+            await db.pending_approvals.insert_one(approval.dict())
+            return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
+
+        # Admin can create directly
+        await db.settlements.insert_one(settlement_obj.dict())
+        return settlement_obj
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error creating settlement: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create settlement: {str(e)}")
 
 @api_router.get("/settlements")
 async def get_settlements(
@@ -2618,15 +2731,38 @@ async def get_supplier_settlements(
 
 @api_router.put("/settlements/{settlement_id}", response_model=Settlement)
 async def update_settlement(settlement_id: str, settlement: SettlementCreate):
-    result = await db.settlements.find_one({"id": settlement_id})
-    if not result:
-        raise HTTPException(status_code=404, detail="Settlement not found")
-    
-    update_data = settlement.dict()
-    await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
-    
-    updated_settlement = await db.settlements.find_one({"id": settlement_id})
-    return Settlement(**updated_settlement)
+    try:
+        result = await db.settlements.find_one({"id": settlement_id})
+        if not result:
+            raise HTTPException(status_code=404, detail="Settlement not found")
+
+        settlement_obj = Settlement(**settlement.dict())
+
+        # Validate supplier exists and name matches
+        supplier = await db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        if not supplier:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found"
+            )
+
+        # Validate supplier_name matches
+        if settlement_obj.supplier_name != supplier['name']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'"
+            )
+
+        update_data = settlement_obj.dict()
+        await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
+
+        updated_settlement = await db.settlements.find_one({"id": settlement_id})
+        return Settlement(**updated_settlement)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating settlement {settlement_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update settlement: {str(e)}")
 
 @api_router.delete("/settlements/{settlement_id}")
 async def delete_settlement(settlement_id: str):
@@ -2654,9 +2790,18 @@ async def get_ledger():
         for entry in entries:
             for item in entry['items']:
                 if item['supplier_id'] == supplier_id:
-                    # Convert to float to handle both string and numeric values
-                    total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
-                    total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
+                    # Safe float conversion to handle both string and numeric values
+                    try:
+                        total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
+                    except (ValueError, TypeError) as e:
+                        logging.warning(f"Invalid fine_payable value in entry {entry.get('id')}, item: {item.get('supplier_id')}: {e}")
+                        # Skip invalid value, continue with calculation
+
+                    try:
+                        total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
+                    except (ValueError, TypeError) as e:
+                        logging.warning(f"Invalid extra_charges value in entry {entry.get('id')}, item: {item.get('supplier_id')}: {e}")
+                        # Skip invalid value, continue with calculation
         
         # Subtract settlements
         settlements = await db.settlements.find({"supplier_id": supplier_id}).to_list(1000)
@@ -2698,14 +2843,27 @@ async def get_supplier_ledger(supplier_id: str):
     for entry in entries:
         for item in entry['items']:
             if item['supplier_id'] == supplier_id:
-                # Convert to float to handle both string and numeric values
-                total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
-                total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
+                # Safe float conversion to handle both string and numeric values
+                fine_val = 0
+                cash_val = 0
+
+                try:
+                    fine_val = float(item['fine_payable']) if item.get('fine_payable') else 0
+                    total_fine += fine_val
+                except (ValueError, TypeError) as e:
+                    logging.warning(f"Invalid fine_payable in entry {entry.get('id')}: {e}")
+
+                try:
+                    cash_val = float(item['extra_charges']) if item.get('extra_charges') else 0
+                    total_cash += cash_val
+                except (ValueError, TypeError) as e:
+                    logging.warning(f"Invalid extra_charges in entry {entry.get('id')}: {e}")
+
                 entry_details.append({
                     "entry_id": entry['id'],
                     "entry_date": entry['entry_date'],
-                    "fine_payable": float(item['fine_payable']) if item.get('fine_payable') else 0,
-                    "extra_charges": float(item['extra_charges']) if item.get('extra_charges') else 0
+                    "fine_payable": fine_val,
+                    "extra_charges": cash_val
                 })
     
     # Get settlements
