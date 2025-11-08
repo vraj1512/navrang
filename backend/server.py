@@ -556,6 +556,7 @@ class User(BaseModel):
     allowed_modules: List[str] = Field(default_factory=list)  # Individual module permissions
     requires_approval: bool = True  # Whether this user's entries need approval
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    deleted_at: Optional[str] = None  # Soft delete: NULL = active, timestamp = deleted
 
 class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
@@ -645,6 +646,7 @@ class Customer(BaseModel):
     contact: Optional[str] = Field(None, max_length=20)
     address: Optional[str] = Field(None, max_length=500)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    deleted_at: Optional[str] = None  # Soft delete: NULL = active, timestamp = deleted
 
 class CustomerCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
@@ -887,6 +889,7 @@ class Supplier(BaseModel):
     name: str
     contact: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    deleted_at: Optional[str] = None  # Soft delete: NULL = active, timestamp = deleted
 
 class SupplierCreate(BaseModel):
     name: str
