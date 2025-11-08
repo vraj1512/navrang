@@ -35,6 +35,7 @@ const DataManagement = () => {
   const collections = [
     { key: 'customers', name: 'Customers', endpoint: '/customers' },
     { key: 'suppliers', name: 'Suppliers', endpoint: '/suppliers' },
+    { key: 'customer-debits', name: 'Pending Bills', endpoint: '/customer-debits' },
     { key: 'jewellery-entries', name: 'Jewellery Inventory', endpoint: '/jewellery-entries' },
     { key: 'settlements', name: 'Settlements', endpoint: '/settlements' },
     { key: 'users', name: 'Users (⚠️ Careful!)', endpoint: '/users' },
@@ -126,6 +127,30 @@ const DataManagement = () => {
             {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
             {entry.company && <p className="text-sm text-gray-600">🏢 {entry.company}</p>}
             <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+          </div>
+        );
+
+      case 'customer-debits':
+        return (
+          <div>
+            <p className="font-semibold text-gray-900">
+              ₹{(entry.debit_amount || 0).toLocaleString('en-IN')}
+              {entry.status && (
+                <span className={`ml-2 text-xs px-2 py-1 rounded ${
+                  entry.status === 'paid' ? 'bg-green-100 text-green-800' :
+                  entry.status === 'overdue' ? 'bg-red-100 text-red-800' :
+                  'bg-yellow-100 text-yellow-800'
+                }`}>
+                  {entry.status.toUpperCase()}
+                </span>
+              )}
+            </p>
+            {entry.customer_name && <p className="text-sm text-gray-600">Customer: {entry.customer_name}</p>}
+            {entry.due_date && <p className="text-sm text-gray-600">📅 Due: {entry.due_date.split('T')[0]}</p>}
+            {entry.description && <p className="text-sm text-gray-600">{entry.description}</p>}
+            <p className="text-xs text-gray-400 mt-1">
+              Remaining: ₹{(entry.remaining_amount || 0).toLocaleString('en-IN')}
+            </p>
           </div>
         );
 
