@@ -2590,13 +2590,14 @@ async def get_supplier_ledger(supplier_id: str):
     for entry in entries:
         for item in entry['items']:
             if item['supplier_id'] == supplier_id:
-                total_fine += item['fine_payable']
-                total_cash += item['extra_charges']
+                # Convert to float to handle both string and numeric values
+                total_fine += float(item['fine_payable']) if item.get('fine_payable') else 0
+                total_cash += float(item['extra_charges']) if item.get('extra_charges') else 0
                 entry_details.append({
                     "entry_id": entry['id'],
                     "entry_date": entry['entry_date'],
-                    "fine_payable": item['fine_payable'],
-                    "extra_charges": item['extra_charges']
+                    "fine_payable": float(item['fine_payable']) if item.get('fine_payable') else 0,
+                    "extra_charges": float(item['extra_charges']) if item.get('extra_charges') else 0
                 })
     
     # Get settlements
