@@ -95,16 +95,32 @@ def validate_jwt_secret_entropy(secret: str) -> bool:
             f"Secret appears to be repetitive. Generate with: openssl rand -hex 32"
         )
 
-    # Check for common weak patterns
-    weak_patterns = [
-        secret.lower() == secret,  # All lowercase
-        secret.upper() == secret,  # All uppercase
-        secret.isdigit(),  # All digits
-        secret.isalpha(),  # All letters
-    ]
-    if sum(weak_patterns) > 0:
+    # Check for character type diversity (must have mix of character types)
+    has_digits = any(c.isdigit() for c in secret)
+    has_letters = any(c.isalpha() for c in secret)
+    has_special = any(not c.isalnum() for c in secret)
+
+    # Weak if only one character type (e.g., only digits "12345" or only letters "abcde")
+    # BUT: hex strings (digits + letters a-f) are OK, mixed case is OK
+    if secret.isdigit():
         raise ValueError(
-            "❌ CRITICAL: JWT_SECRET_KEY appears weak (single character type). "
+            "❌ CRITICAL: JWT_SECRET_KEY is all digits. "
+            "Use a cryptographically random secret: openssl rand -hex 32"
+        )
+    if secret.isalpha():
+        raise ValueError(
+            "❌ CRITICAL: JWT_SECRET_KEY is all letters (no digits/special chars). "
+            "Use a cryptographically random secret: openssl rand -hex 32"
+        )
+
+    # Accept if: (letters + digits) OR (has special chars) OR (mixed case letters)
+    # This allows hex strings, base64, or complex passwords
+    has_mixed_case = any(c.isupper() for c in secret) and any(c.islower() for c in secret)
+    is_acceptable = (has_digits and has_letters) or has_special or has_mixed_case
+
+    if not is_acceptable:
+        raise ValueError(
+            "❌ CRITICAL: JWT_SECRET_KEY lacks character diversity. "
             "Use a cryptographically random secret: openssl rand -hex 32"
         )
 
