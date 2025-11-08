@@ -1211,7 +1211,35 @@ async def edit_and_approve_entry(
     # Merge updated fields into existing data
     # This allows partial updates (only send changed fields)
     entry_data = approval["data"].copy()
-    entry_data.update(updated_data)
+
+    # Special handling for items array - preserve supplier_id and supplier_name
+    if "items" in updated_data and "items" in entry_data:
+        updated_items = updated_data["items"]
+        original_items = entry_data["items"]
+
+        # Merge each item individually to preserve supplier fields
+        merged_items = []
+        for i, updated_item in enumerate(updated_items):
+            if i < len(original_items):
+                # Start with original item (has supplier_id, supplier_name, images)
+                merged_item = original_items[i].copy()
+                # Update only the edited fields
+                merged_item.update(updated_item)
+                merged_items.append(merged_item)
+            else:
+                # New item (shouldn't happen in edit flow, but handle it)
+                merged_items.append(updated_item)
+
+        # Replace items with merged version
+        entry_data["items"] = merged_items
+
+        # Remove items from updated_data to prevent double update below
+        updated_data_copy = updated_data.copy()
+        del updated_data_copy["items"]
+        entry_data.update(updated_data_copy)
+    else:
+        # No items to merge, just update normally
+        entry_data.update(updated_data)
 
     # Preserve critical fields - use .get() to handle missing fields safely
     # Keep original ID if it exists
