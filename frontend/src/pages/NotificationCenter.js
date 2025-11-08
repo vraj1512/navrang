@@ -721,11 +721,32 @@ const NotificationCenter = () => {
                       <h4 className="font-semibold text-gray-900 mb-3">Item #{index + 1}</h4>
 
                       <div className="grid grid-cols-2 gap-3">
+                        {/* Purity Dropdown */}
                         <div>
-                          <Label>Gross Weight (g)</Label>
+                          <Label>Purity (Fine %) *</Label>
+                          <select
+                            value={item.purity || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].purity = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                          >
+                            <option value="">Select Purity</option>
+                            <option value="92">92</option>
+                            <option value="84">84</option>
+                            <option value="76">76</option>
+                            <option value="70">70</option>
+                          </select>
+                        </div>
+
+                        {/* Gross Weight */}
+                        <div>
+                          <Label>Gross Weight (g) *</Label>
                           <Input
                             type="number"
-                            step="0.001"
+                            step="0.01"
                             value={item.gross_weight || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
@@ -733,14 +754,16 @@ const NotificationCenter = () => {
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
+                            placeholder="0.00"
                           />
                         </div>
 
+                        {/* Net Weight */}
                         <div>
-                          <Label>Net Weight (g)</Label>
+                          <Label>Net Weight (g) *</Label>
                           <Input
                             type="number"
-                            step="0.001"
+                            step="0.01"
                             value={item.net_weight || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
@@ -748,26 +771,30 @@ const NotificationCenter = () => {
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
+                            placeholder="0.00"
                           />
                         </div>
 
+                        {/* Wastage % */}
                         <div>
-                          <Label>Fine % (Purity)</Label>
+                          <Label>Wastage %</Label>
                           <Input
                             type="number"
-                            step="0.01"
-                            value={item.fine_percent || ''}
+                            step="0.1"
+                            value={item.wastage_percent || ''}
                             onChange={(e) => {
                               const newItems = [...editedData.items];
-                              newItems[index].fine_percent = parseFloat(e.target.value);
+                              newItems[index].wastage_percent = parseFloat(e.target.value);
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
+                            placeholder="0.0"
                           />
                         </div>
 
-                        <div>
-                          <Label>Fine Payable (g)</Label>
+                        {/* Fine Payable */}
+                        <div className="col-span-2">
+                          <Label>Fine Payable (g) *</Label>
                           <Input
                             type="number"
                             step="0.001"
@@ -778,10 +805,29 @@ const NotificationCenter = () => {
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
+                            placeholder="0.000"
                           />
                         </div>
 
-                        <div className="col-span-2">
+                        {/* Extra Charges */}
+                        <div>
+                          <Label>Extra Charges (₹)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={item.extra_charges || ''}
+                            onChange={(e) => {
+                              const newItems = [...editedData.items];
+                              newItems[index].extra_charges = parseFloat(e.target.value);
+                              setEditedData({ ...editedData, items: newItems });
+                            }}
+                            className="mt-1"
+                            placeholder="0.00"
+                          />
+                        </div>
+
+                        {/* Item Description */}
+                        <div>
                           <Label>Item Description</Label>
                           <Input
                             type="text"
@@ -792,6 +838,7 @@ const NotificationCenter = () => {
                               setEditedData({ ...editedData, items: newItems });
                             }}
                             className="mt-1"
+                            placeholder="e.g., Ring, Necklace, Bracelet"
                           />
                         </div>
                       </div>
