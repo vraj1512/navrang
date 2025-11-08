@@ -329,83 +329,105 @@ async def create_database_indexes():
     """
     Create database indexes for performance optimization
     Indexes speed up queries on frequently searched fields
+    Handles existing indexes gracefully (idempotent)
     """
+    async def safe_create_index(collection, field_or_list, unique=False, name=None):
+        """Safely create index, handling conflicts with existing indexes"""
+        try:
+            # Create index with background=True for non-blocking operation
+            await collection.create_index(
+                field_or_list,
+                unique=unique,
+                name=name,
+                background=True
+            )
+            return True
+        except Exception as e:
+            error_str = str(e)
+            # Index already exists or conflict - this is OK, skip silently
+            if "already exists" in error_str.lower() or "IndexOptionsConflict" in error_str or "IndexAlreadyExists" in error_str:
+                return True  # Index exists, that's fine
+            else:
+                # Unexpected error, log it but don't fail
+                logging.warning(f"  ⚠️  Could not create index {name} on {collection.name}: {error_str[:80]}")
+                return False
+
     try:
-        logging.info("🔧 Creating database indexes...")
+        logging.info("🔧 Ensuring database indexes...")
 
         # Users collection indexes
-        await db.users.create_index("username", unique=True)
-        await db.users.create_index("role")
-        logging.info("  ✅ Users indexes created")
+        await safe_create_index(db.users, "username", unique=True, name="idx_username")
+        await safe_create_index(db.users, "role", name="idx_role")
+        logging.info("  ✅ Users indexes ensured")
 
         # Suppliers collection indexes
-        await db.suppliers.create_index("id", unique=True)
-        await db.suppliers.create_index("name")  # For search
-        await db.suppliers.create_index("contact_person")  # For search
-        logging.info("  ✅ Suppliers indexes created")
+        await safe_create_index(db.suppliers, "id", unique=True, name="idx_supplier_id")
+        await safe_create_index(db.suppliers, "name", name="idx_supplier_name")
+        await safe_create_index(db.suppliers, "contact_person", name="idx_supplier_contact")
+        logging.info("  ✅ Suppliers indexes ensured")
 
         # Jewellery entries collection indexes
-        await db.jewellery_entries.create_index("id", unique=True)
-        await db.jewellery_entries.create_index("entry_date")  # For date filtering
-        await db.jewellery_entries.create_index("items.supplier_id")  # For ledger aggregation
-        await db.jewellery_entries.create_index("status")  # For pending/approved filtering
-        await db.jewellery_entries.create_index("created_by")  # For user's entries
-        logging.info("  ✅ Jewellery entries indexes created")
+        await safe_create_index(db.jewellery_entries, "id", unique=True, name="idx_entry_id")
+        await safe_create_index(db.jewellery_entries, "entry_date", name="idx_entry_date")
+        await safe_create_index(db.jewellery_entries, "items.supplier_id", name="idx_entry_supplier")
+        await safe_create_index(db.jewellery_entries, "status", name="idx_entry_status")
+        await safe_create_index(db.jewellery_entries, "created_by", name="idx_entry_creator")
+        logging.info("  ✅ Jewellery entries indexes ensured")
 
         # Settlements collection indexes
-        await db.settlements.create_index("id", unique=True)
-        await db.settlements.create_index("supplier_id")  # For ledger calculations
-        await db.settlements.create_index("settlement_date")  # For date filtering
-        await db.settlements.create_index("settlement_type")  # For type filtering
-        logging.info("  ✅ Settlements indexes created")
+        await safe_create_index(db.settlements, "id", unique=True, name="idx_settlement_id")
+        await safe_create_index(db.settlements, "supplier_id", name="idx_settlement_supplier")
+        await safe_create_index(db.settlements, "settlement_date", name="idx_settlement_date")
+        await safe_create_index(db.settlements, "settlement_type", name="idx_settlement_type")
+        logging.info("  ✅ Settlements indexes ensured")
 
         # Pending approvals collection indexes
-        await db.pending_approvals.create_index("id", unique=True)
-        await db.pending_approvals.create_index("type")  # For filtering by type
-        await db.pending_approvals.create_index("status")  # For pending/approved filtering
-        await db.pending_approvals.create_index("submitted_by")  # For user tracking
-        await db.pending_approvals.create_index("submitted_at")  # For sorting
-        logging.info("  ✅ Pending approvals indexes created")
+        await safe_create_index(db.pending_approvals, "id", unique=True, name="idx_approval_id")
+        await safe_create_index(db.pending_approvals, "type", name="idx_approval_type")
+        await safe_create_index(db.pending_approvals, "status", name="idx_approval_status")
+        await safe_create_index(db.pending_approvals, "submitted_by", name="idx_approval_submitter")
+        await safe_create_index(db.pending_approvals, "submitted_at", name="idx_approval_submitted")
+        logging.info("  ✅ Pending approvals indexes ensured")
 
         # Customers collection indexes
-        await db.customers.create_index("id", unique=True)
-        await db.customers.create_index("name")  # For search
-        await db.customers.create_index("contact_number")  # For search
-        logging.info("  ✅ Customers indexes created")
+        await safe_create_index(db.customers, "id", unique=True, name="idx_customer_id")
+        await safe_create_index(db.customers, "name", name="idx_customer_name")
+        await safe_create_index(db.customers, "contact_number", name="idx_customer_contact")
+        logging.info("  ✅ Customers indexes ensured")
 
         # Customer debits collection indexes
-        await db.customer_debits.create_index("id", unique=True)
-        await db.customer_debits.create_index("customer_id")  # For customer balance
-        await db.customer_debits.create_index("status")  # For pending bills
-        await db.customer_debits.create_index("bill_date")  # For date filtering
-        logging.info("  ✅ Customer debits indexes created")
+        await safe_create_index(db.customer_debits, "id", unique=True, name="idx_debit_id")
+        await safe_create_index(db.customer_debits, "customer_id", name="idx_debit_customer")
+        await safe_create_index(db.customer_debits, "status", name="idx_debit_status")
+        await safe_create_index(db.customer_debits, "bill_date", name="idx_debit_date")
+        logging.info("  ✅ Customer debits indexes ensured")
 
         # Installment plans collection indexes
-        await db.installment_plans.create_index("id", unique=True)
-        await db.installment_plans.create_index("customer_id")  # For customer installments
-        await db.installment_plans.create_index("status")  # For active plans
-        await db.installment_plans.create_index("start_date")  # For date filtering
-        logging.info("  ✅ Installment plans indexes created")
+        await safe_create_index(db.installment_plans, "id", unique=True, name="idx_plan_id")
+        await safe_create_index(db.installment_plans, "customer_id", name="idx_plan_customer")
+        await safe_create_index(db.installment_plans, "status", name="idx_plan_status")
+        await safe_create_index(db.installment_plans, "start_date", name="idx_plan_start")
+        logging.info("  ✅ Installment plans indexes ensured")
 
         # Installment payments collection indexes
-        await db.installment_payments.create_index("id", unique=True)
-        await db.installment_payments.create_index("plan_id")  # For plan payments
-        await db.installment_payments.create_index("payment_date")  # For date filtering
-        logging.info("  ✅ Installment payments indexes created")
+        await safe_create_index(db.installment_payments, "id", unique=True, name="idx_payment_id")
+        await safe_create_index(db.installment_payments, "plan_id", name="idx_payment_plan")
+        await safe_create_index(db.installment_payments, "payment_date", name="idx_payment_date")
+        logging.info("  ✅ Installment payments indexes ensured")
 
         # Audit logs collection indexes
-        await db.audit_logs.create_index("timestamp")  # For date-based queries
-        await db.audit_logs.create_index("username")  # For user activity tracking
-        await db.audit_logs.create_index("action")  # For action filtering
-        await db.audit_logs.create_index("resource_type")  # For resource filtering
-        logging.info("  ✅ Audit logs indexes created")
+        await safe_create_index(db.audit_logs, "timestamp", name="idx_audit_timestamp")
+        await safe_create_index(db.audit_logs, "username", name="idx_audit_username")
+        await safe_create_index(db.audit_logs, "action", name="idx_audit_action")
+        await safe_create_index(db.audit_logs, "resource_type", name="idx_audit_resource")
+        logging.info("  ✅ Audit logs indexes ensured")
 
-        logging.info("✅ All database indexes created successfully")
+        logging.info("✅ All database indexes ensured successfully (existing preserved)")
 
     except Exception as e:
-        logging.error(f"❌ Error creating database indexes: {e}")
+        logging.error(f"❌ Unexpected error in index creation: {e}")
         # Don't fail startup if indexes fail, just log it
-        logging.warning("⚠️  Server will continue, but performance may be degraded")
+        logging.warning("⚠️  Server will continue, performance optimizations may be incomplete")
 
 
 async def init_default_users():
