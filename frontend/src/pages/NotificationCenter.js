@@ -15,6 +15,7 @@ const NotificationCenter = () => {
   const navigate = useNavigate();
   const { user, isAdmin, token } = useAuth();
   const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [paymentReminders, setPaymentReminders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedApproval, setSelectedApproval] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -23,6 +24,7 @@ const NotificationCenter = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editedData, setEditedData] = useState({});
   const [expandedApprovals, setExpandedApprovals] = useState({});
+  const [activeTab, setActiveTab] = useState('all'); // 'all', 'approvals', 'payment_reminders'
   const audioRef = useRef(null);
 
   // Pagination state
@@ -51,44 +53,34 @@ const NotificationCenter = () => {
   const fetchPendingApprovals = async () => {
     try {
       setIsLoading(true);
-      console.log('Fetching approvals...');
+      console.log('Fetching all notifications...');
 
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        page_size: pageSize.toString(),
-        status: 'pending'
-      });
+      const response = await get(`/notifications`);
+      console.log('Notifications response:', response.data);
 
-      const response = await get(`/approvals?${params.toString()}`);
-      console.log('Approvals response:', response.data);
+      // Set approvals
+      if (response.data.approvals) {
+        setPendingApprovals(response.data.approvals);
+      }
 
-      // Handle paginated response
-      if (response.data.items) {
-        setPendingApprovals(response.data.items);
-        setTotalPages(response.data.total_pages);
-        setTotalItems(response.data.total);
+      // Set payment reminders
+      if (response.data.payment_reminders) {
+        setPaymentReminders(response.data.payment_reminders);
+      }
 
-        // Play sound if there are new approvals
-        if (response.data.items.length > 0 && audioRef.current) {
-          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
-        }
-      } else {
-        // Fallback for old non-paginated response
-        setPendingApprovals(response.data);
-
-        // Play sound if there are new approvals
-        if (response.data.length > 0 && audioRef.current) {
-          audioRef.current.play().catch(e => console.log('Audio play failed:', e));
-        }
+      // Play sound if there are new notifications
+      const totalCount = response.data.total_count || 0;
+      if (totalCount > 0 && audioRef.current) {
+        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
       }
     } catch (error) {
-      console.error('Error fetching pending approvals:', error);
+      console.error('Error fetching notifications:', error);
       console.error('Error details:', error.response?.data);
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to load pending approvals');
+        toast.error('Failed to load notifications');
       }
     } finally {
       setIsLoading(false);
@@ -286,33 +278,141 @@ const NotificationCenter = () => {
       </audio>
 
       <div className="container mx-auto px-4 py-6">
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6">
+          <button
+            onClick={() => setActiveTab('all')}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+              activeTab === 'all'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            📋 All ({(pendingApprovals.length || 0) + (paymentReminders.length || 0)})
+          </button>
+          <button
+            onClick={() => setActiveTab('approvals')}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+              activeTab === 'approvals'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            ✅ Approvals ({pendingApprovals.length || 0})
+          </button>
+          <button
+            onClick={() => setActiveTab('payment_reminders')}
+            className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+              activeTab === 'payment_reminders'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            💰 Payment Reminders ({paymentReminders.length || 0})
+          </button>
+        </div>
+
         {isLoading ? (
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading pending approvals...</p>
+            <p className="mt-4 text-gray-600">Loading notifications...</p>
           </div>
-        ) : pendingApprovals.length === 0 ? (
+        ) : (pendingApprovals.length === 0 && paymentReminders.length === 0) ? (
           <Card className="p-8 text-center border border-amber-200">
             <div className="text-center py-8">
               <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">All Caught Up!</h3>
-              <p className="text-gray-600">No pending approvals at this time.</p>
+              <p className="text-gray-600">No pending notifications at this time.</p>
             </div>
           </Card>
         ) : (
           <div className="space-y-4">
             <div className="bg-amber-100 border border-amber-300 rounded-lg p-4 mb-6">
               <h3 className="font-semibold text-amber-800">
-                🔔 {pendingApprovals.length} Pending Approval{pendingApprovals.length !== 1 ? 's' : ''}
+                🔔 {pendingApprovals.length} Pending Approval{pendingApprovals.length !== 1 ? 's' : ''} •
+                 💰 {paymentReminders.length} Payment Reminder{paymentReminders.length !== 1 ? 's' : ''}
               </h3>
               <p className="text-sm text-amber-700 mt-1">
-                Review each entry carefully before approving or rejecting.
+                {activeTab === 'all' && 'Review pending approvals and payment reminders'}
+                {activeTab === 'approvals' && 'Review each entry carefully before approving or rejecting'}
+                {activeTab === 'payment_reminders' && 'Customers with pending or overdue payments'}
               </p>
             </div>
 
-            {pendingApprovals.map((approval) => (
+            {/* Payment Reminders Section */}
+            {(activeTab === 'all' || activeTab === 'payment_reminders') && paymentReminders.length > 0 && (
+              <div className="space-y-4 mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">💰 Payment Reminders</h2>
+                {paymentReminders.map((reminder) => (
+                  <Card key={reminder.id} className="p-6 border border-red-200 shadow-sm hover:shadow-md transition-shadow bg-red-50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="text-lg font-semibold text-gray-900">
+                            {reminder.customer_name}
+                          </h3>
+                          <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                            reminder.reminder_type === 'overdue'
+                              ? 'bg-red-600 text-white'
+                              : 'bg-orange-500 text-white'
+                          }`}>
+                            {reminder.reminder_type === 'overdue' ? '🚨 OVERDUE' : '⏰ DUE TODAY'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-6 text-sm text-gray-600">
+                          <div>
+                            <span className="font-medium">Amount:</span>{' '}
+                            <span className="text-red-700 font-bold text-lg">₹{reminder.amount}</span>
+                          </div>
+                          <div>
+                            <span className="font-medium">Due Date:</span>{' '}
+                            <span className={reminder.reminder_type === 'overdue' ? 'text-red-700 font-semibold' : ''}>
+                              {new Date(reminder.due_date).toLocaleDateString('en-IN')}
+                            </span>
+                          </div>
+                          {reminder.status === 'sent' && (
+                            <div className="flex items-center gap-1 text-green-600">
+                              <span>✓</span>
+                              <span className="text-xs">Notification Sent</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => navigate(`/customer-installments?customer_id=${reminder.customer_id}`)}
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                        >
+                          👁️ View Details
+                        </Button>
+                        <Button
+                          onClick={async () => {
+                            try {
+                              await post(`/payment-reminders/${reminder.id}/mark-paid`, {});
+                              toast.success('Marked as paid!');
+                              fetchPendingApprovals();
+                            } catch (error) {
+                              toast.error('Failed to update');
+                            }
+                          }}
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                        >
+                          ✓ Mark Paid
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {/* Approvals Section */}
+            {(activeTab === 'all' || activeTab === 'approvals') && pendingApprovals.length > 0 && (
+              <div className="space-y-4">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">✅ Pending Approvals</h2>
+                {pendingApprovals.map((approval) => (
               <Card key={approval.id} className="p-6 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Left side - Entry Details */}
@@ -498,6 +598,8 @@ const NotificationCenter = () => {
                 </div>
               </Card>
             ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -995,7 +1097,7 @@ const NotificationCenter = () => {
             onClick={fetchPendingApprovals}
             className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2"
           >
-            🔄 Refresh Approvals
+            🔄 Refresh Notifications
           </Button>
         </div>
       </div>
