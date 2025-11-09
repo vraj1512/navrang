@@ -3432,10 +3432,54 @@ async def delete_jewellery_entry(
     entry_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
+    """Delete jewellery entry and its associated images from R2"""
+    # Get entry first to access image URLs
+    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+
+    # Delete from database
     result = await db.jewellery_entries.delete_one({"id": entry_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
-    return {"message": "Entry deleted successfully"}
+
+    # Delete images from R2 storage (best effort - don't fail if image deletion fails)
+    try:
+        client = await get_s3_client()
+        images_deleted = 0
+
+        # Delete voucher image if exists
+        if entry.get('voucher_image'):
+            try:
+                # Extract key from URL: https://pub-xxx.r2.dev/navrang-files/xxx.jpg -> navrang-files/xxx.jpg
+                url = entry['voucher_image']
+                if 'navrang-files/' in url:
+                    key = url.split('navrang-files/')[1]
+                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=f'navrang-files/{key}')
+                    images_deleted += 1
+            except Exception as img_error:
+                logging.warning(f"Failed to delete voucher image: {img_error}")
+
+        # Delete jewellery images from items
+        if entry.get('items'):
+            for item in entry['items']:
+                if item.get('jewellery_image'):
+                    try:
+                        url = item['jewellery_image']
+                        if 'navrang-files/' in url:
+                            key = url.split('navrang-files/')[1]
+                            client.delete_object(Bucket=R2_BUCKET_NAME, Key=f'navrang-files/{key}')
+                            images_deleted += 1
+                    except Exception as img_error:
+                        logging.warning(f"Failed to delete jewellery image: {img_error}")
+
+        logging.info(f"Deleted entry {entry_id} and {images_deleted} images from R2")
+
+    except Exception as e:
+        logging.error(f"Error deleting images for entry {entry_id}: {e}")
+        # Continue - entry is already deleted from DB
+
+    return {"message": "Entry deleted successfully", "images_deleted": images_deleted if 'images_deleted' in locals() else 0}
 
 
 # --- SETTLEMENT ROUTES ---
@@ -3579,9 +3623,23 @@ async def delete_settlement(
     settlement_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
+    """Delete settlement and invalidate related cache"""
+    # Get settlement first to access supplier_id for cache invalidation
+    settlement = await db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # Delete from database
     result = await db.settlements.delete_one({"id": settlement_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # Invalidate ledger cache for this supplier
+    supplier_id = settlement.get('supplier_id')
+    if supplier_id:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
     return {"message": "Settlement deleted successfully"}
 
 
