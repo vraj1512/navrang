@@ -3445,7 +3445,7 @@ async def delete_jewellery_entry(
 
     # Delete images from R2 storage (best effort - don't fail if image deletion fails)
     try:
-        client = await get_s3_client()
+        client = get_r2_client()
         images_deleted = 0
 
         # Delete voucher image if exists
