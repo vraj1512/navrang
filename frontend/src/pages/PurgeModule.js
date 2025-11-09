@@ -61,7 +61,7 @@ const PurgeModule = () => {
       try {
         // Get all settlements for this supplier
         const settlementsRes = await get(`/settlements/supplier/${selectedSupplier}`);
-        const settlements = settlementsRes.data || [];
+        const settlements = settlementsRes.data?.items || settlementsRes.data || [];
 
         // Delete all settlements
         for (const settlement of settlements) {
