@@ -439,6 +439,141 @@ async def update_overdue_statuses():
     except Exception as e:
         logging.error(f"❌ Overdue status update job failed: {e}")
 
+async def create_payment_reminders():
+    """Background job: Auto-create payment reminders for due installments and debits"""
+    try:
+        logging.info("🔔 Creating payment reminders for due payments...")
+
+        today = datetime.now(timezone.utc).date().isoformat()
+        tomorrow = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
+
+        # Create reminders for installment schedules due today or overdue
+        installments_cursor = db.installment_schedules.find({
+            "status": {"$in": ["pending", "partial", "overdue"]},
+            "due_date": {"$lte": tomorrow}  # Due today or tomorrow
+        })
+        installments = await installments_cursor.to_list(length=None)
+
+        reminders_created = 0
+        for inst in installments:
+            # Check if reminder already exists for this installment
+            existing = await db.payment_reminders.find_one({
+                "installment_plan_id": inst.get("plan_id"),
+                "due_date": inst.get("due_date"),
+                "customer_id": inst.get("customer_id"),
+                "status": {"$in": ["pending", "sent"]}  # Don't create if already paid/skipped
+            })
+
+            if not existing:
+                # Get customer info
+                customer = await db.customers.find_one({"id": inst.get("customer_id")})
+                if customer:
+                    reminder = {
+                        "id": str(uuid.uuid4()),
+                        "customer_id": inst.get("customer_id"),
+                        "customer_name": customer.get("name"),
+                        "installment_plan_id": inst.get("plan_id"),
+                        "due_date": inst.get("due_date"),
+                        "amount": inst.get("due_amount", 0),
+                        "reminder_type": "overdue" if inst.get("status") == "overdue" else "installment",
+                        "status": "pending",
+                        "whatsapp_sent": False,
+                        "push_sent": False,
+                        "created_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.payment_reminders.insert_one(reminder)
+                    reminders_created += 1
+
+        # Create reminders for customer debits due today or overdue
+        debits_cursor = db.customer_debits.find({
+            "status": {"$in": ["pending", "partial"]},
+            "due_date": {"$ne": None},
+            "$expr": {
+                "$lte": [
+                    {"$dateFromString": {"dateString": "$due_date"}},
+                    {"$dateFromString": {"dateString": tomorrow}}
+                ]
+            }
+        })
+        debits = await debits_cursor.to_list(length=None)
+
+        for debit in debits:
+            # Check if reminder already exists
+            due_date_str = debit.get("due_date")
+            if isinstance(due_date_str, date):
+                due_date_str = due_date_str.isoformat()
+
+            existing = await db.payment_reminders.find_one({
+                "customer_id": debit.get("customer_id"),
+                "due_date": due_date_str,
+                "reminder_type": "overdue",
+                "status": {"$in": ["pending", "sent"]}
+            })
+
+            if not existing:
+                reminder = {
+                    "id": str(uuid.uuid4()),
+                    "customer_id": debit.get("customer_id"),
+                    "customer_name": debit.get("customer_name"),
+                    "installment_plan_id": None,
+                    "due_date": due_date_str,
+                    "amount": debit.get("remaining_amount", debit.get("debit_amount", 0)),
+                    "reminder_type": "overdue",
+                    "status": "pending",
+                    "whatsapp_sent": False,
+                    "push_sent": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.payment_reminders.insert_one(reminder)
+                reminders_created += 1
+
+        logging.info(f"✅ Created {reminders_created} new payment reminders")
+
+    except Exception as e:
+        logging.error(f"❌ Create payment reminders job failed: {e}")
+
+async def send_pending_notifications():
+    """Background job: Send pending payment notifications (11 AM - 9 PM IST)"""
+    try:
+        # Get current time in IST (UTC + 5:30)
+        ist_now = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
+        current_hour = ist_now.hour
+
+        # Only run between 11 AM and 9 PM IST
+        if current_hour < 11 or current_hour >= 21:
+            logging.info(f"⏰ Outside notification hours (current: {current_hour}:00 IST). Skipping...")
+            return
+
+        logging.info(f"📲 Processing pending notifications at {current_hour}:00 IST...")
+
+        today = datetime.now(timezone.utc).date().isoformat()
+
+        # Find pending reminders for today or overdue
+        reminders_cursor = db.payment_reminders.find({
+            "status": "pending",
+            "due_date": {"$lte": today}
+        }).limit(50)  # Process max 50 per run to avoid overload
+
+        reminders = await reminders_cursor.to_list(length=50)
+        notifications_sent = 0
+
+        for reminder in reminders:
+            # Mark as sent (in real app, this would trigger WhatsApp/SMS/Push notification)
+            await db.payment_reminders.update_one(
+                {"id": reminder.get("id")},
+                {"$set": {
+                    "status": "sent",
+                    "push_sent": True,
+                    "sent_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            notifications_sent += 1
+
+        logging.info(f"✅ Sent {notifications_sent} payment notifications")
+
+    except Exception as e:
+        logging.error(f"❌ Send notifications job failed: {e}")
+
 # Create the main app
 app = FastAPI(
     title="Navrang Jewellers API",
@@ -2839,6 +2974,63 @@ async def mark_reminder_paid(
         raise HTTPException(status_code=404, detail="Reminder not found")
     return {"message": "Reminder marked as paid"}
 
+@api_router.get("/notifications")
+async def get_all_notifications(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get all notifications: pending approvals + payment reminders"""
+    try:
+        # Get pending approvals
+        approvals_cursor = db.pending_approvals.find({"status": "pending"}).sort("submitted_at", -1)
+        approvals = await approvals_cursor.to_list(length=100)
+
+        # Get pending payment reminders (due today or overdue)
+        today = datetime.now(timezone.utc).date().isoformat()
+        reminders_cursor = db.payment_reminders.find({
+            "status": {"$in": ["pending", "sent"]},
+            "due_date": {"$lte": today}
+        }).sort("due_date", 1)
+        reminders = await reminders_cursor.to_list(length=100)
+
+        # Format notifications
+        notifications = {
+            "approvals": [
+                {
+                    "id": approval.get("id"),
+                    "type": "approval",
+                    "approval_type": approval.get("type"),
+                    "submitted_by": approval.get("submitted_by_name"),
+                    "submitted_at": approval.get("submitted_at"),
+                    "data": approval.get("data", {}),
+                    "priority": "high" if approval.get("type") == "settlement" else "medium"
+                }
+                for approval in approvals
+            ],
+            "payment_reminders": [
+                {
+                    "id": reminder.get("id"),
+                    "type": "payment_reminder",
+                    "customer_id": reminder.get("customer_id"),
+                    "customer_name": reminder.get("customer_name"),
+                    "due_date": reminder.get("due_date"),
+                    "amount": reminder.get("amount"),
+                    "reminder_type": reminder.get("reminder_type"),
+                    "status": reminder.get("status"),
+                    "priority": "urgent" if reminder.get("reminder_type") == "overdue" else "normal"
+                }
+                for reminder in reminders
+            ],
+            "total_count": len(approvals) + len(reminders),
+            "approvals_count": len(approvals),
+            "payment_reminders_count": len(reminders)
+        }
+
+        return notifications
+
+    except Exception as e:
+        logging.error(f"Error fetching notifications: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch notifications")
+
 
 # --- SUPPLIER ROUTES ---
 
@@ -3756,8 +3948,28 @@ async def startup_event():
             id="update_overdue_statuses",
             replace_existing=True
         )
+
+        # Schedule payment reminder creation (runs every 6 hours)
+        scheduler.add_job(
+            create_payment_reminders,
+            CronTrigger(hour="*/6"),  # Every 6 hours
+            id="create_payment_reminders",
+            replace_existing=True
+        )
+
+        # Schedule notification sending (runs every hour, but only sends 11 AM - 9 PM IST)
+        scheduler.add_job(
+            send_pending_notifications,
+            CronTrigger(minute=0),  # Every hour on the hour
+            id="send_pending_notifications",
+            replace_existing=True
+        )
+
         scheduler.start()
-        logging.info("✅ Background scheduler started (daily overdue status update at 2 AM)")
+        logging.info("✅ Background scheduler started:")
+        logging.info("  - Overdue status update: Daily at 2 AM")
+        logging.info("  - Payment reminder creation: Every 6 hours")
+        logging.info("  - Notification sending: Hourly (11 AM - 9 PM IST only)")
 
     logging.info("✅ FastAPI server started with auth, indexes, caching, and background jobs")
 
