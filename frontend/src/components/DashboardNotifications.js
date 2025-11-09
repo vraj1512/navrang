@@ -97,27 +97,15 @@ const DashboardNotifications = () => {
     try {
       const promises = [];
 
-      // Fetch based on user role
-      if (isAdmin()) {
-        promises.push(
-          get('/approvals'),
-          get('/payment-reminders/due-today'),
-          fetchOverdueInstallments()
-        );
-      } else if (isStaff()) {
-        promises.push(
-          get('/payment-reminders/due-today'),
-          fetchOverdueInstallments()
-        );
+      // Fetch unified notifications (approvals + payment reminders)
+      if (isAdmin() || isStaff()) {
+        promises.push(get('/notifications'));
       }
 
       const results = await Promise.all(promises.filter(Boolean));
 
-      if (isAdmin()) {
-        setPendingApprovals(results[0]?.data || []);
-        processNotifications(results);
-      } else if (isStaff()) {
-        processNotifications(results);
+      if (results[0]) {
+        processNotifications(results[0].data);
       }
 
     } catch (error) {
@@ -205,22 +193,21 @@ const DashboardNotifications = () => {
     */
   };
 
-  const processNotifications = (results) => {
+  const processNotifications = (notificationsData) => {
     const allNotifications = [];
 
     // Process approvals (admin only)
-    if (isAdmin() && results[0]) {
-      // Handle both paginated and non-paginated responses
-      const approvalsData = results[0].data?.items || results[0].data || [];
-      const approvals = Array.isArray(approvalsData) ? approvalsData : [];
+    if (isAdmin() && notificationsData.approvals) {
+      const approvals = Array.isArray(notificationsData.approvals) ? notificationsData.approvals : [];
+      setPendingApprovals(approvals);
 
       approvals.forEach(approval => {
         allNotifications.push({
           id: `approval-${approval.id}`,
           type: NotificationTypes.APPROVAL_NEEDED,
           title: 'Approval Required',
-          message: `${approval.submitted_by_name} submitted ${approval.type === 'jewellery_entry' ? 'jewellery entry' : 'settlement'} for approval`,
-          timestamp: approval.created_at,
+          message: `${approval.submitted_by} submitted ${approval.approval_type === 'jewellery_entry' ? 'jewellery entry' : 'settlement'} for approval`,
+          timestamp: approval.submitted_at,
           priority: 'high',
           action: () => window.location.href = '/notifications'
         });
@@ -228,40 +215,18 @@ const DashboardNotifications = () => {
     }
 
     // Process payment reminders (admin & staff)
-    if ((isAdmin() || isStaff()) && results[isAdmin() ? 1 : 0]) {
-      // Handle both paginated and non-paginated responses
-      const remindersData = results[isAdmin() ? 1 : 0].data?.items || results[isAdmin() ? 1 : 0].data || [];
-      const reminders = Array.isArray(remindersData) ? remindersData : [];
+    if ((isAdmin() || isStaff()) && notificationsData.payment_reminders) {
+      const reminders = Array.isArray(notificationsData.payment_reminders) ? notificationsData.payment_reminders : [];
 
       reminders.forEach(reminder => {
         allNotifications.push({
           id: `reminder-${reminder.id}`,
           type: NotificationTypes.PAYMENT_REMINDER,
-          title: 'Payment Due Today',
-          message: `${reminder.customer_name} - ₹${reminder.amount.toLocaleString('en-IN')} due today`,
-          timestamp: reminder.created_at,
-          priority: 'medium',
-          action: () => window.location.href = '/customer-installments'
-        });
-      });
-    }
-
-    // Process overdue installments (admin & staff)
-    if ((isAdmin() || isStaff()) && results[isAdmin() ? 2 : 1]) {
-      // Handle both paginated and non-paginated responses
-      const overdueData = results[isAdmin() ? 2 : 1].data?.items || results[isAdmin() ? 2 : 1].data || [];
-      const overdue = Array.isArray(overdueData) ? overdueData : [];
-      setOverduePlans(overdue);
-
-      overdue.forEach(item => {
-        allNotifications.push({
-          id: `overdue-${item.plan.id}`,
-          type: NotificationTypes.PAYMENT_REMINDER,
-          title: 'Overdue Payment',
-          message: `${item.customer} - ₹${item.totalOverdue.toLocaleString('en-IN')} overdue (${item.overdueCount} installments)`,
-          timestamp: new Date().toISOString(),
-          priority: 'high',
-          action: () => window.location.href = '/customer-installments'
+          title: reminder.reminder_type === 'overdue' ? '🚨 Overdue Payment' : '💰 Payment Due',
+          message: `${reminder.customer_name} - ₹${reminder.amount.toLocaleString('en-IN')} ${reminder.reminder_type === 'overdue' ? 'overdue' : 'due today'}`,
+          timestamp: reminder.due_date,
+          priority: reminder.reminder_type === 'overdue' ? 'high' : 'medium',
+          action: () => window.location.href = '/notifications'
         });
       });
     }

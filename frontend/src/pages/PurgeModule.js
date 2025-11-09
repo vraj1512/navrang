@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import { API } from "../App";
+import { get, del } from "../utils/api";
 import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
@@ -23,15 +22,19 @@ const PurgeModule = () => {
   const fetchData = async () => {
     try {
       const [suppliersRes, ledgerRes] = await Promise.all([
-        axios.get(`${API}/suppliers`),
-        axios.get(`${API}/ledger`)
+        get('/suppliers'),
+        get('/ledger')
       ]);
-      
-      setSuppliers(suppliersRes.data);
-      setLedger(ledgerRes.data);
-      
+
+      // Handle paginated responses
+      const suppliersData = suppliersRes.data?.items || suppliersRes.data || [];
+      const ledgerData = ledgerRes.data?.items || ledgerRes.data || [];
+
+      setSuppliers(suppliersData);
+      setLedger(ledgerData);
+
       // Filter suppliers with 0 balance
-      const settled = ledgerRes.data.filter(
+      const settled = ledgerData.filter(
         l => l.total_fine_pending === 0 && l.total_cash_pending === 0
       );
       setSettledSuppliers(settled);
@@ -48,35 +51,59 @@ const PurgeModule = () => {
     }
 
     const supplier = settledSuppliers.find(s => s.supplier_id === selectedSupplier);
-    
-    if (window.confirm(`Are you sure you want to purge all data for ${supplier.supplier_name}? This will delete all entries and settlements. This action cannot be undone!`)) {
+
+    if (window.confirm(`Are you sure you want to purge all data for ${supplier.supplier_name}? This will delete all entries, settlements, and images. This action cannot be undone!`)) {
       setLoading(true);
+      let deletedEntries = 0;
+      let deletedSettlements = 0;
+      let deletedImages = 0;
+
       try {
-        // Get all entries and settlements for this supplier
-        const [entriesRes, settlementsRes] = await Promise.all([
-          axios.get(`${API}/jewellery-entries`),
-          axios.get(`${API}/settlements/supplier/${selectedSupplier}`)
-        ]);
+        // Get all settlements for this supplier
+        const settlementsRes = await get(`/settlements/supplier/${selectedSupplier}`);
+        const settlements = settlementsRes.data || [];
 
         // Delete all settlements
-        for (const settlement of settlementsRes.data) {
-          await axios.delete(`${API}/settlements/${settlement.id}`);
-        }
-
-        // Delete all entries related to this supplier
-        for (const entry of entriesRes.data) {
-          const hasSupplierItems = entry.items.some(item => item.supplier_id === selectedSupplier);
-          if (hasSupplierItems) {
-            await axios.delete(`${API}/jewellery-entries/${entry.id}`);
+        for (const settlement of settlements) {
+          try {
+            await del(`/settlements/${settlement.id}`);
+            deletedSettlements++;
+          } catch (error) {
+            console.error(`Failed to delete settlement ${settlement.id}:`, error);
           }
         }
 
-        toast.success(`Successfully purged all data for ${supplier.supplier_name}`);
+        // Get all jewellery entries
+        const entriesRes = await get('/jewellery-entries');
+        const entriesData = entriesRes.data?.items || entriesRes.data || [];
+
+        // Delete all entries related to this supplier
+        for (const entry of entriesData) {
+          const hasSupplierItems = entry.items.some(item => item.supplier_id === selectedSupplier);
+          if (hasSupplierItems) {
+            try {
+              const deleteRes = await del(`/jewellery-entries/${entry.id}`);
+              deletedEntries++;
+              // Track images deleted (if backend returns the count)
+              if (deleteRes.data?.images_deleted) {
+                deletedImages += deleteRes.data.images_deleted;
+              }
+            } catch (error) {
+              console.error(`Failed to delete entry ${entry.id}:`, error);
+            }
+          }
+        }
+
+        toast.success(
+          `Successfully purged ${supplier.supplier_name}!\n` +
+          `Deleted: ${deletedEntries} entries, ${deletedSettlements} settlements${deletedImages > 0 ? `, ${deletedImages} images` : ''}`
+        );
         setSelectedSupplier("");
         fetchData();
       } catch (error) {
         console.error("Error purging data:", error);
-        toast.error("Failed to purge data");
+        const errorMessage = error.response?.data?.detail || error.message || "Unknown error";
+        toast.error(`Failed to purge data: ${errorMessage}`);
       } finally {
         setLoading(false);
       }
@@ -116,7 +143,8 @@ const PurgeModule = () => {
                 Important Information
               </h3>
               <p className="text-purple-800 text-lg">
-                This module allows you to permanently delete all transaction data for suppliers who have <strong>zero balance</strong> (0g fine and ₹0 cash). 
+                This module allows you to permanently delete all transaction data for suppliers who have <strong>zero balance</strong> (0g fine and ₹0 cash).
+                This includes jewellery entries, settlements, and all associated images from cloud storage.
                 Use this to archive old, settled accounts and keep your system clean. <strong>This action cannot be undone!</strong>
               </p>
             </div>
@@ -164,6 +192,7 @@ const PurgeModule = () => {
                   <ul className="list-disc list-inside text-red-700 space-y-2 mb-4">
                     <li>All jewellery entries for this supplier</li>
                     <li>All settlements for this supplier</li>
+                    <li>All images (voucher & jewellery photos) from cloud storage</li>
                     <li>All related transaction history</li>
                   </ul>
                   <p className="text-red-900 font-semibold">
