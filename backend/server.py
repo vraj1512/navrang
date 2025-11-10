@@ -3444,21 +3444,23 @@ async def delete_jewellery_entry(
         raise HTTPException(status_code=404, detail="Entry not found")
 
     # Delete images from R2 storage (best effort - don't fail if image deletion fails)
+    images_deleted = 0
     try:
         client = get_r2_client()
-        images_deleted = 0
 
         # Delete voucher image if exists
         if entry.get('voucher_image'):
             try:
-                # Extract key from URL: https://pub-xxx.r2.dev/navrang-files/xxx.jpg -> navrang-files/xxx.jpg
+                # Extract key from URL: https://pub-xxx.r2.dev/filename.jpg -> filename.jpg
                 url = entry['voucher_image']
-                if 'navrang-files/' in url:
-                    key = url.split('navrang-files/')[1]
-                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=f'navrang-files/{key}')
+                # Get the filename (last part after /)
+                key = url.split('/')[-1]
+                if key:
+                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                     images_deleted += 1
+                    logging.info(f"Deleted voucher image: {key}")
             except Exception as img_error:
-                logging.warning(f"Failed to delete voucher image: {img_error}")
+                logging.warning(f"Failed to delete voucher image from R2: {img_error}")
 
         # Delete jewellery images from items
         if entry.get('items'):
@@ -3466,12 +3468,14 @@ async def delete_jewellery_entry(
                 if item.get('jewellery_image'):
                     try:
                         url = item['jewellery_image']
-                        if 'navrang-files/' in url:
-                            key = url.split('navrang-files/')[1]
-                            client.delete_object(Bucket=R2_BUCKET_NAME, Key=f'navrang-files/{key}')
+                        # Get the filename (last part after /)
+                        key = url.split('/')[-1]
+                        if key:
+                            client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             images_deleted += 1
+                            logging.info(f"Deleted jewellery image: {key}")
                     except Exception as img_error:
-                        logging.warning(f"Failed to delete jewellery image: {img_error}")
+                        logging.warning(f"Failed to delete jewellery image from R2: {img_error}")
 
         logging.info(f"Deleted entry {entry_id} and {images_deleted} images from R2")
 
@@ -3479,7 +3483,7 @@ async def delete_jewellery_entry(
         logging.error(f"Error deleting images for entry {entry_id}: {e}")
         # Continue - entry is already deleted from DB
 
-    return {"message": "Entry deleted successfully", "images_deleted": images_deleted if 'images_deleted' in locals() else 0}
+    return {"message": "Entry deleted successfully", "images_deleted": images_deleted}
 
 
 # --- SETTLEMENT ROUTES ---

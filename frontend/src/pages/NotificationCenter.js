@@ -434,7 +434,7 @@ const NotificationCenter = () => {
                           Submitted by: <span className="font-medium">{approval.submitted_by_name}</span>
                         </p>
                         <p className="text-xs text-gray-500">
-                          {formatDate(approval.created_at)}
+                          {formatDate(approval.submitted_at)}
                         </p>
                       </div>
                       <div className="text-right ml-4">
