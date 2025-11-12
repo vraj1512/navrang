@@ -81,6 +81,34 @@ const R2ImageManager = () => {
     setShowImageModal(true);
   };
 
+  const viewEntry = (entryId) => {
+    // Navigate to data management and highlight the entry
+    navigate(`/data-management?entry_id=${entryId}`);
+  };
+
+  const getImageType = (image) => {
+    if (image.is_orphaned) return 'orphaned';
+    const hasVoucher = image.linked_entries.some(e => e.type === 'voucher');
+    const hasJewellery = image.linked_entries.some(e => e.type === 'jewellery');
+    if (hasVoucher && hasJewellery) return 'mixed';
+    if (hasVoucher) return 'voucher';
+    if (hasJewellery) return 'jewellery';
+    return 'unknown';
+  };
+
+  const getImageTypeBadge = (type) => {
+    switch(type) {
+      case 'voucher':
+        return { icon: '📄', label: 'Voucher', color: 'bg-blue-600' };
+      case 'jewellery':
+        return { icon: '💎', label: 'Jewellery', color: 'bg-purple-600' };
+      case 'mixed':
+        return { icon: '📄💎', label: 'Mixed', color: 'bg-indigo-600' };
+      default:
+        return { icon: '❓', label: 'Unknown', color: 'bg-gray-600' };
+    }
+  };
+
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-IN', {
       year: 'numeric',
@@ -220,8 +248,20 @@ const R2ImageManager = () => {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredImages.map((image) => (
-              <Card key={image.key} className={`p-6 ${image.is_orphaned ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50'}`}>
+            {filteredImages.map((image) => {
+              const imageType = getImageType(image);
+              const typeBadge = getImageTypeBadge(imageType);
+
+              return (
+              <Card key={image.key} className={`p-6 ${
+                image.is_orphaned
+                  ? 'border-red-300 bg-red-50'
+                  : imageType === 'voucher'
+                  ? 'border-blue-300 bg-blue-50'
+                  : imageType === 'jewellery'
+                  ? 'border-purple-300 bg-purple-50'
+                  : 'border-green-300 bg-green-50'
+              }`}>
                 {/* Image Preview */}
                 <div
                   className="relative h-48 bg-gray-200 rounded-lg overflow-hidden mb-4 cursor-pointer hover:opacity-90 transition-opacity"
@@ -233,6 +273,15 @@ const R2ImageManager = () => {
                     className="w-full h-full object-cover"
                     loading="lazy"
                   />
+                  {/* Type Badge - Top Left */}
+                  {!image.is_orphaned && (
+                    <div className="absolute top-2 left-2">
+                      <span className={`px-2 py-1 ${typeBadge.color} text-white text-xs rounded-full font-medium`}>
+                        {typeBadge.icon} {typeBadge.label}
+                      </span>
+                    </div>
+                  )}
+                  {/* Status Badge - Top Right */}
                   <div className="absolute top-2 right-2">
                     {image.is_orphaned ? (
                       <span className="px-2 py-1 bg-red-600 text-white text-xs rounded-full">
@@ -240,7 +289,7 @@ const R2ImageManager = () => {
                       </span>
                     ) : (
                       <span className="px-2 py-1 bg-green-600 text-white text-xs rounded-full">
-                        🔗 Linked ({image.entry_count})
+                        🔗 {image.entry_count}
                       </span>
                     )}
                   </div>
@@ -266,14 +315,38 @@ const R2ImageManager = () => {
 
                 {/* Linked Entries */}
                 {!image.is_orphaned && image.linked_entries.length > 0 && (
-                  <div className="mb-4 p-3 bg-white rounded-lg border border-green-200">
-                    <div className="text-xs font-semibold text-gray-700 mb-2">Linked to:</div>
-                    <div className="space-y-1 max-h-20 overflow-y-auto">
+                  <div className="mb-4 p-3 bg-white rounded-lg border-2 border-gray-300">
+                    <div className="text-xs font-semibold text-gray-700 mb-3">Connected Entries:</div>
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
                       {image.linked_entries.map((entry, idx) => (
-                        <div key={idx} className="text-xs text-gray-600">
-                          • {entry.type === 'voucher' ? '📄 Voucher' : '💎 Jewellery'} -
-                          {entry.supplier_name && ` ${entry.supplier_name}`}
-                          <div className="text-[10px] text-gray-400 ml-3">ID: {entry.entry_id}</div>
+                        <div key={idx} className={`p-2 rounded-lg ${
+                          entry.type === 'voucher' ? 'bg-blue-50 border border-blue-200' : 'bg-purple-50 border border-purple-200'
+                        }`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1 mb-1">
+                                <span className="text-xs font-semibold">
+                                  {entry.type === 'voucher' ? '📄 Voucher' : '💎 Jewellery'}
+                                </span>
+                              </div>
+                              {entry.supplier_name && (
+                                <div className="text-xs text-gray-700 font-medium truncate">
+                                  Supplier: {entry.supplier_name}
+                                </div>
+                              )}
+                              <div className="text-[10px] text-gray-500 truncate" title={entry.entry_id}>
+                                ID: {entry.entry_id?.substring(0, 20)}...
+                              </div>
+                            </div>
+                            <Button
+                              onClick={() => viewEntry(entry.entry_id)}
+                              className={`text-[10px] px-2 py-1 text-white whitespace-nowrap ${
+                                entry.type === 'voucher' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-purple-600 hover:bg-purple-700'
+                              }`}
+                            >
+                              👁️ View
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -300,7 +373,8 @@ const R2ImageManager = () => {
                   </Button>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
