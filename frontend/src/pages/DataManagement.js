@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import Header from '../components/Header';
@@ -9,6 +9,7 @@ import { get, del } from '../utils/api';
 
 const DataManagement = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAdmin } = useAuth();
 
   // Collection data
@@ -16,6 +17,8 @@ const DataManagement = () => {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({});
+  const [highlightedEntryId, setHighlightedEntryId] = useState(null);
+  const highlightedRef = useRef(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -30,6 +33,27 @@ const DataManagement = () => {
       navigate('/dashboard');
     }
   }, [user, navigate, isAdmin]);
+
+  // Handle URL parameters (from R2 Image Manager)
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
+    const entryId = searchParams.get('entry_id');
+
+    if (entryId) {
+      setHighlightedEntryId(entryId);
+      setSelectedCollection('jewellery-entries');
+      toast.info('Showing entry from R2 Image Manager');
+    }
+  }, [location.search]);
+
+  // Scroll to highlighted entry
+  useEffect(() => {
+    if (highlightedEntryId && highlightedRef.current) {
+      setTimeout(() => {
+        highlightedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 500);
+    }
+  }, [highlightedEntryId, entries]);
 
   // Available collections
   const collections = [
@@ -330,10 +354,17 @@ const DataManagement = () => {
           ) : (
             <>
               <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                {entries.map((entry, index) => (
+                {entries.map((entry, index) => {
+                  const isHighlighted = highlightedEntryId === entry.id;
+                  return (
                   <div
                     key={entry.id || entry._id || index}
-                    className="p-4 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-start gap-4 hover:border-blue-300 transition-colors"
+                    ref={isHighlighted ? highlightedRef : null}
+                    className={`p-4 rounded-lg border flex justify-between items-start gap-4 transition-all ${
+                      isHighlighted
+                        ? 'bg-yellow-100 border-yellow-500 border-2 shadow-lg'
+                        : 'bg-gray-50 border-gray-200 hover:border-blue-300'
+                    }`}
                   >
                     <div className="flex-1">
                       {renderEntryDetails(entry)}
@@ -346,7 +377,8 @@ const DataManagement = () => {
                       🗑️ Delete
                     </Button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Pagination */}
