@@ -83,16 +83,14 @@ const DataManagement = () => {
 
       console.log('📊 Data Management - Response:', response.data);
 
-      // Handle paginated response
+      // All backend endpoints use paginate_results and return { items, total, total_pages, ... }
       if (response.data && response.data.items) {
         setEntries(response.data.items);
         setTotalPages(response.data.total_pages || 1);
         setTotalItems(response.data.total || 0);
-      } else if (Array.isArray(response.data)) {
-        setEntries(response.data);
-        setTotalPages(1);
-        setTotalItems(response.data.length);
       } else {
+        console.error('Unexpected response format (expected paginated):', response.data);
+        toast.error('Unexpected data format received');
         setEntries([]);
         setTotalPages(1);
         setTotalItems(0);
@@ -295,7 +293,7 @@ const DataManagement = () => {
         let amountDisplay = '';
         if (isWeightBased && isCashBased) {
           // Both weight and cash
-          amountDisplay = `${(entry.amount || 0).toFixed(2)}gm + ₹${(entry.cash_amount || 0).toLocaleString('en-IN')}`;
+          amountDisplay = `${(entry.amount || 0).toFixed(2)}gm + ₹${(entry.cash_paid || 0).toLocaleString('en-IN')}`;
         } else if (isWeightBased) {
           // Weight only
           amountDisplay = `${(entry.amount || 0).toFixed(2)}gm`;
@@ -315,7 +313,9 @@ const DataManagement = () => {
               {entry.settlement_date && `📅 ${entry.settlement_date.split('T')[0]}`}
             </p>
             {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
-            <p className="text-xs text-gray-400 mt-1">Supplier: {entry.supplier_name} (ID: {entry.supplier_id})</p>
+            <p className="text-xs text-gray-400 mt-1">
+              Supplier: {entry.supplier_name || 'Unknown'} (ID: {entry.supplier_id || 'N/A'})
+            </p>
           </div>
         );
 

@@ -31,13 +31,8 @@ const NotificationCenter = () => {
   const [currentImage, setCurrentImage] = useState(null);
   const [imageTitle, setImageTitle] = useState('Image Preview');
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-  const [pageSize] = useState(50);
-
   // Using centralized API utility - no need for manual config
+  // Note: /notifications endpoint does not support pagination - returns all notifications
 
   // Check access
   useEffect(() => {
@@ -52,7 +47,7 @@ const NotificationCenter = () => {
     if (isAdmin() && token) {
       fetchPendingApprovals();
     }
-  }, [isAdmin, token, currentPage]);
+  }, [isAdmin, token]);
 
   const fetchPendingApprovals = async () => {
     try {
@@ -1080,20 +1075,6 @@ const NotificationCenter = () => {
                 </Button>
               </div>
             </Card>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {!isLoading && totalPages > 1 && (
-          <div className="mt-6">
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalItems={totalItems}
-              pageSize={pageSize}
-              onPageChange={setCurrentPage}
-              loading={isLoading}
-            />
           </div>
         )}
 

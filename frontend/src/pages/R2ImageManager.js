@@ -225,9 +225,10 @@ const R2ImageManager = () => {
               />
               <Button
                 onClick={fetchImages}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                disabled={loading}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                🔄 Refresh
+                {loading ? '⏳ Loading...' : '🔄 Refresh'}
               </Button>
             </div>
           </div>
