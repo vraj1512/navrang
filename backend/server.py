@@ -3277,6 +3277,151 @@ async def upload_file(
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Upload failed. Please check the file and try again.")
 
+@api_router.get("/r2-images")
+async def list_r2_images(
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """List all R2 images with metadata and entry linkage (Admin only)"""
+    try:
+        client = get_r2_client()
+
+        # List all objects in R2 bucket
+        response = client.list_objects_v2(Bucket=R2_BUCKET_NAME, MaxKeys=1000)
+
+        if 'Contents' not in response:
+            return {
+                "images": [],
+                "total_count": 0,
+                "total_size_mb": 0
+            }
+
+        # Get all jewellery entries to cross-reference images
+        entries = await db.jewellery_entries.find({}).to_list(length=None)
+
+        # Build a set of all referenced image keys
+        referenced_keys = set()
+        entry_map = {}  # key -> entry info
+
+        for entry in entries:
+            # Voucher images
+            if entry.get('voucher_image'):
+                key = entry['voucher_image'].split('/')[-1]
+                referenced_keys.add(key)
+                if key not in entry_map:
+                    entry_map[key] = []
+                entry_map[key].append({
+                    'entry_id': entry.get('id'),
+                    'created_at': entry.get('created_at'),
+                    'type': 'voucher'
+                })
+
+            # Jewellery images from items
+            if entry.get('items'):
+                for item in entry['items']:
+                    if item.get('jewellery_image'):
+                        key = item['jewellery_image'].split('/')[-1]
+                        referenced_keys.add(key)
+                        if key not in entry_map:
+                            entry_map[key] = []
+                        entry_map[key].append({
+                            'entry_id': entry.get('id'),
+                            'created_at': entry.get('created_at'),
+                            'supplier_name': item.get('supplier_name'),
+                            'type': 'jewellery'
+                        })
+
+        # Process R2 objects
+        images = []
+        total_size = 0
+
+        for obj in response.get('Contents', []):
+            key = obj['Key']
+            size_bytes = obj['Size']
+            size_mb = size_bytes / (1024 * 1024)
+            total_size += size_bytes
+
+            # Check if image is referenced
+            is_orphaned = key not in referenced_keys
+            linked_entries = entry_map.get(key, [])
+
+            images.append({
+                'key': key,
+                'url': f"{R2_PUBLIC_URL}/{key}",
+                'size_mb': round(size_mb, 2),
+                'size_bytes': size_bytes,
+                'last_modified': obj['LastModified'].isoformat(),
+                'is_orphaned': is_orphaned,
+                'linked_entries': linked_entries,
+                'entry_count': len(linked_entries)
+            })
+
+        # Sort by orphaned status (orphaned first) then by last modified
+        images.sort(key=lambda x: (not x['is_orphaned'], x['last_modified']), reverse=True)
+
+        return {
+            "images": images,
+            "total_count": len(images),
+            "total_size_mb": round(total_size / (1024 * 1024), 2),
+            "orphaned_count": sum(1 for img in images if img['is_orphaned']),
+            "linked_count": sum(1 for img in images if not img['is_orphaned'])
+        }
+
+    except Exception as e:
+        logging.error(f"Error listing R2 images: {e}")
+        raise HTTPException(status_code=500, detail="Failed to list R2 images")
+
+@api_router.delete("/r2-images/{image_key}")
+async def delete_r2_image(
+    image_key: str,
+    force: bool = False,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete an image from R2 storage (Admin only)"""
+    try:
+        # Check if image is linked to any entries
+        entries = await db.jewellery_entries.find({}).to_list(length=None)
+
+        linked_entries = []
+        for entry in entries:
+            # Check voucher image
+            if entry.get('voucher_image') and entry['voucher_image'].endswith(image_key):
+                linked_entries.append(entry.get('id'))
+            # Check jewellery images
+            if entry.get('items'):
+                for item in entry['items']:
+                    if item.get('jewellery_image') and item['jewellery_image'].endswith(image_key):
+                        linked_entries.append(entry.get('id'))
+
+        # If linked and not forced, return error
+        if linked_entries and not force:
+            return {
+                "success": False,
+                "message": "Image is still linked to entries. Use force=true to delete anyway.",
+                "linked_entries": list(set(linked_entries))
+            }
+
+        # Delete from R2
+        client = get_r2_client()
+        client.delete_object(Bucket=R2_BUCKET_NAME, Key=image_key)
+
+        logging.info(f"Deleted R2 image: {image_key} (force={force}, linked_entries={len(linked_entries)})")
+
+        return {
+            "success": True,
+            "message": "Image deleted successfully",
+            "was_linked": len(linked_entries) > 0,
+            "linked_entries": list(set(linked_entries))
+        }
+
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            raise HTTPException(status_code=404, detail="Image not found in R2 storage")
+        logging.error(f"Error deleting R2 image: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete image from R2")
+    except Exception as e:
+        logging.error(f"Error deleting R2 image: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete image")
+
 
 # --- JEWELLERY ENTRY ROUTES ---
 

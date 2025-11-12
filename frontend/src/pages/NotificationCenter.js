@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card';
 import { get, post } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
+import ImageModal from '../components/ImageModal';
 
 const NotificationCenter = () => {
   const navigate = useNavigate();
@@ -26,6 +27,9 @@ const NotificationCenter = () => {
   const [expandedApprovals, setExpandedApprovals] = useState({});
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'approvals', 'payment_reminders'
   const audioRef = useRef(null);
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [currentImage, setCurrentImage] = useState(null);
+  const [imageTitle, setImageTitle] = useState('Image Preview');
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -245,9 +249,11 @@ const NotificationCenter = () => {
     return types[type] || type;
   };
 
-  const viewImage = (imageUrl) => {
+  const viewImage = (imageUrl, title = 'Image Preview') => {
     if (imageUrl) {
-      window.open(imageUrl, '_blank');
+      setCurrentImage(imageUrl);
+      setImageTitle(title);
+      setShowImageModal(true);
     } else {
       toast.error('No image available');
     }
@@ -547,19 +553,19 @@ const NotificationCenter = () => {
                     <div className="space-y-3 mb-6">
                       {approval.data.voucher_image && (
                         <Button
-                          onClick={() => viewImage(approval.data.voucher_image)}
+                          onClick={() => viewImage(approval.data.voucher_image, '📄 Voucher Image')}
                           className="w-full bg-blue-600 hover:bg-blue-700 text-white"
                         >
                           📄 View Voucher Image
                         </Button>
                       )}
-                      
-                      {approval.type === 'jewellery_entry' && approval.data.items && 
+
+                      {approval.type === 'jewellery_entry' && approval.data.items &&
                        approval.data.items.some(item => item.jewellery_image) && (
                         <Button
                           onClick={() => {
                             const item = approval.data.items.find(item => item.jewellery_image);
-                            viewImage(item.jewellery_image);
+                            viewImage(item.jewellery_image, '💎 Jewellery Image');
                           }}
                           className="w-full bg-purple-600 hover:bg-purple-700 text-white"
                         >
@@ -1101,6 +1107,15 @@ const NotificationCenter = () => {
           </Button>
         </div>
       </div>
+
+      {/* Image Modal */}
+      {showImageModal && (
+        <ImageModal
+          imageUrl={currentImage}
+          title={imageTitle}
+          onClose={() => setShowImageModal(false)}
+        />
+      )}
     </div>
   );
 };
