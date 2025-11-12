@@ -180,18 +180,101 @@ const DataManagement = () => {
 
       case 'jewellery-entries':
         return (
-          <div>
-            <p className="font-semibold text-gray-900">
-              {entry.metal_type} - {entry.item_type}
-            </p>
-            <p className="text-sm text-gray-600">
-              Weight: {entry.net_weight}g |
-              Fine: {entry.fine_weight}g |
-              Rate: ₹{(entry.rate_per_gram || 0).toLocaleString('en-IN')}
-            </p>
-            <p className="text-sm text-gray-600">Total: ₹{(entry.total_amount || 0).toLocaleString('en-IN')}</p>
-            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
-            <p className="text-xs text-gray-400 mt-1">Supplier ID: {entry.supplier_id}</p>
+          <div className="space-y-3">
+            {/* Entry Header */}
+            <div className="pb-2 border-b border-gray-300">
+              <p className="font-semibold text-gray-900 text-lg">📋 Jewellery Entry</p>
+              <p className="text-xs text-gray-400">ID: {entry.id}</p>
+              {entry.created_at && (
+                <p className="text-xs text-gray-500">
+                  Created: {new Date(entry.created_at).toLocaleDateString('en-IN', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </p>
+              )}
+            </div>
+
+            {/* Items */}
+            {entry.items && entry.items.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-700">Items ({entry.items.length}):</p>
+                {entry.items.map((item, idx) => (
+                  <div key={idx} className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Supplier:</p>
+                        <p className="text-sm font-semibold text-gray-900">{item.supplier_name}</p>
+                        <p className="text-xs text-gray-400">ID: {item.supplier_id}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Net Weight:</p>
+                        <p className="text-sm font-semibold text-gray-900">{item.net_weight}g</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Purity:</p>
+                        <p className="text-sm font-semibold text-gray-900">{item.purity}K</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Fine Payable:</p>
+                        <p className="text-sm font-semibold text-amber-600">{item.fine_payable}g</p>
+                      </div>
+                      {item.touch && (
+                        <div>
+                          <p className="text-xs text-gray-500">Touch:</p>
+                          <p className="text-sm font-semibold text-gray-900">{item.touch}</p>
+                        </div>
+                      )}
+                      {item.wastage && (
+                        <div>
+                          <p className="text-xs text-gray-500">Wastage:</p>
+                          <p className="text-sm font-semibold text-gray-900">{item.wastage}%</p>
+                        </div>
+                      )}
+                    </div>
+                    {item.jewellery_image && (
+                      <div className="mt-2">
+                        <a
+                          href={item.jewellery_image}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-purple-600 hover:text-purple-800"
+                        >
+                          💎 View Jewellery Image
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500 italic">No items in this entry</p>
+            )}
+
+            {/* Notes */}
+            {entry.notes && (
+              <div>
+                <p className="text-xs text-gray-500">Notes:</p>
+                <p className="text-sm text-gray-700">{entry.notes}</p>
+              </div>
+            )}
+
+            {/* Voucher Image */}
+            {entry.voucher_image && (
+              <div>
+                <a
+                  href={entry.voucher_image}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-blue-600 hover:text-blue-800"
+                >
+                  📄 View Voucher Image
+                </a>
+              </div>
+            )}
           </div>
         );
 
