@@ -1,7 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from './ui/button';
+import { toast } from 'sonner';
 
 const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
+  const [imageError, setImageError] = useState(false);
   // Close modal on ESC key
   useEffect(() => {
     const handleEscape = (e) => {
@@ -45,12 +47,24 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
 
         {/* Image Container */}
         <div className="flex-1 overflow-auto p-4 bg-gray-100 flex items-center justify-center">
-          <img
-            src={imageUrl}
-            alt="Preview"
-            className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
-            style={{ maxHeight: 'calc(90vh - 120px)' }}
-          />
+          {imageError ? (
+            <div className="text-center p-8">
+              <div className="text-6xl mb-4">❌</div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">Image Not Found</h3>
+              <p className="text-gray-600">This image may have been deleted or the URL is incorrect.</p>
+            </div>
+          ) : (
+            <img
+              src={imageUrl}
+              alt="Preview"
+              className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
+              style={{ maxHeight: 'calc(90vh - 120px)' }}
+              onError={() => {
+                setImageError(true);
+                toast.error('Image failed to load - it may have been deleted');
+              }}
+            />
+          )}
         </div>
 
         {/* Footer with actions */}

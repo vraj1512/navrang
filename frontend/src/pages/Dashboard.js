@@ -160,7 +160,7 @@ const Dashboard = () => {
       status: 'Active'
     },
     {
-      id: 9,
+      id: 10,
       title: 'R2 Image Manager',
       description: 'Manage cloud storage images',
       icon: '🖼️',

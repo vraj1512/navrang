@@ -2450,17 +2450,19 @@ async def record_installment_payment(
 
     if plan:
         total_paid = plan.get("paid_amount", 0)
-    remaining = plan["total_amount"] - total_paid
-    
-    await db.installment_plans.update_one(
-        {"id": payment.plan_id},
-        {"$set": {
-            "paid_amount": total_paid,
-            "remaining_amount": remaining,
-            "is_active": remaining > 0
-        }}
-    )
-    
+        remaining = plan["total_amount"] - total_paid
+
+        await db.installment_plans.update_one(
+            {"id": payment.plan_id},
+            {"$set": {
+                "paid_amount": total_paid,
+                "remaining_amount": remaining,
+                "is_active": remaining > 0
+            }}
+        )
+    else:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
     return payment_obj
 
 @api_router.get("/installment-plans/{plan_id}/payments")
@@ -3378,19 +3380,18 @@ async def delete_r2_image(
 ):
     """Delete an image from R2 storage (Admin only)"""
     try:
-        # Check if image is linked to any entries
-        entries = await db.jewellery_entries.find({}).to_list(length=None)
-
-        linked_entries = []
-        for entry in entries:
-            # Check voucher image
-            if entry.get('voucher_image') and entry['voucher_image'].endswith(image_key):
-                linked_entries.append(entry.get('id'))
-            # Check jewellery images
-            if entry.get('items'):
-                for item in entry['items']:
-                    if item.get('jewellery_image') and item['jewellery_image'].endswith(image_key):
-                        linked_entries.append(entry.get('id'))
+        # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory
+        # This is much faster for large databases (10,000+ entries)
+        linked_entries_cursor = db.jewellery_entries.find(
+            {
+                "$or": [
+                    {"voucher_image": {"$regex": f"{image_key}$"}},
+                    {"items.jewellery_image": {"$regex": f"{image_key}$"}}
+                ]
+            },
+            {"id": 1}  # Only return the id field
+        )
+        linked_entries = [entry['id'] for entry in await linked_entries_cursor.to_list(length=None)]
 
         # If linked and not forced, return error
         if linked_entries and not force:
