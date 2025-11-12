@@ -2997,9 +2997,10 @@ async def get_all_notifications(
             "approvals": [
                 {
                     "id": approval.get("id"),
-                    "type": "approval",
-                    "approval_type": approval.get("type"),
-                    "submitted_by": approval.get("submitted_by_name"),
+                    "type": approval.get("type"),  # "jewellery_entry" or "settlement"
+                    "approval_type": approval.get("type"),  # Keep for compatibility
+                    "submitted_by": approval.get("submitted_by"),
+                    "submitted_by_name": approval.get("submitted_by_name"),
                     "submitted_at": approval.get("submitted_at"),
                     "data": approval.get("data", {}),
                     "priority": "high" if approval.get("type") == "settlement" else "medium"
