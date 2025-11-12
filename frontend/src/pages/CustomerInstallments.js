@@ -442,16 +442,17 @@ const CustomerInstallments = () => {
       // Close modal
       setShowRecordPayment(false);
 
-      // Generate voucher using payment response data (has updated plan info)
-      await generatePaymentVoucher(response.data);
-
-      // Refresh data
-      if (selectedCustomer?.id) {
-        fetchCustomerData(selectedCustomer.id);
-      }
+      // BUG FIX #5: Refresh plan data FIRST to get accurate remaining balance
+      // Then generate voucher with fresh data
       if (selectedPlan?.id) {
-        fetchPlanDetails(selectedPlan.id);
+        await fetchPlanDetails(selectedPlan.id);
       }
+      if (selectedCustomer?.id) {
+        await fetchCustomerData(selectedCustomer.id);
+      }
+
+      // Generate voucher using fresh plan data (not stale state)
+      await generatePaymentVoucher(response.data);
 
     } catch (error) {
       console.error('Payment error:', error);
