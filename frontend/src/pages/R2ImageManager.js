@@ -1,0 +1,320 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'sonner';
+import { Toaster } from '../components/ui/sonner';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { get, del } from '../utils/api';
+import ImageModal from '../components/ImageModal';
+
+const R2ImageManager = () => {
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
+  const [images, setImages] = useState([]);
+  const [stats, setStats] = useState({
+    total_count: 0,
+    total_size_mb: 0,
+    orphaned_count: 0,
+    linked_count: 0
+  });
+  const [loading, setLoading] = useState(false);
+  const [filter, setFilter] = useState('all'); // 'all', 'orphaned', 'linked'
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [currentImage, setCurrentImage] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (!isAdmin()) {
+      toast.error('Access denied. Admin privileges required.');
+      navigate('/dashboard');
+      return;
+    }
+    fetchImages();
+  }, [isAdmin, navigate]);
+
+  const fetchImages = async () => {
+    setLoading(true);
+    try {
+      const response = await get('/r2-images');
+      setImages(response.data.images);
+      setStats({
+        total_count: response.data.total_count,
+        total_size_mb: response.data.total_size_mb,
+        orphaned_count: response.data.orphaned_count,
+        linked_count: response.data.linked_count
+      });
+    } catch (error) {
+      console.error('Error fetching R2 images:', error);
+      toast.error('Failed to load R2 images');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteImage = async (imageKey, isOrphaned) => {
+    const confirmMessage = isOrphaned
+      ? `Delete orphaned image "${imageKey}"? This action cannot be undone.`
+      : `This image is linked to entries. Are you sure you want to force delete "${imageKey}"? This may break entry records!`;
+
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
+    try {
+      const response = await del(`/r2-images/${imageKey}${isOrphaned ? '' : '?force=true'}`);
+
+      if (response.data.success) {
+        toast.success(response.data.message);
+        fetchImages(); // Refresh list
+      } else {
+        toast.error(response.data.message);
+      }
+    } catch (error) {
+      console.error('Error deleting image:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete image');
+    }
+  };
+
+  const viewImage = (imageUrl) => {
+    setCurrentImage(imageUrl);
+    setShowImageModal(true);
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-IN', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  // Filter images based on selected filter and search term
+  const filteredImages = images.filter(img => {
+    // Apply filter
+    if (filter === 'orphaned' && !img.is_orphaned) return false;
+    if (filter === 'linked' && img.is_orphaned) return false;
+
+    // Apply search
+    if (searchTerm) {
+      const search = searchTerm.toLowerCase();
+      return (
+        img.key.toLowerCase().includes(search) ||
+        img.linked_entries.some(entry =>
+          entry.supplier_name?.toLowerCase().includes(search) ||
+          entry.entry_id?.toLowerCase().includes(search)
+        )
+      );
+    }
+
+    return true;
+  });
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <Toaster position="top-right" />
+
+      {/* Header */}
+      <div className="relative bg-gradient-to-r from-blue-900 via-indigo-800 to-purple-900 text-white shadow-2xl">
+        <div className="absolute inset-0 bg-black/10"></div>
+        <div className="relative container mx-auto px-6 py-8">
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="back-button mb-4"
+          >
+            ← Back to Dashboard
+          </button>
+          <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+            R2 Image Manager
+          </h1>
+          <p className="text-blue-100 mt-2 text-lg">Manage Cloudflare R2 storage images</p>
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400"></div>
+      </div>
+
+      <div className="container mx-auto px-6 py-12">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+            <div className="text-center">
+              <div className="text-4xl font-bold text-blue-700">{stats.total_count}</div>
+              <div className="text-sm text-blue-600 mt-1">Total Images</div>
+            </div>
+          </Card>
+          <Card className="p-6 bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+            <div className="text-center">
+              <div className="text-4xl font-bold text-green-700">{stats.linked_count}</div>
+              <div className="text-sm text-green-600 mt-1">Linked Images</div>
+            </div>
+          </Card>
+          <Card className="p-6 bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+            <div className="text-center">
+              <div className="text-4xl font-bold text-red-700">{stats.orphaned_count}</div>
+              <div className="text-sm text-red-600 mt-1">Orphaned Images</div>
+            </div>
+          </Card>
+          <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+            <div className="text-center">
+              <div className="text-4xl font-bold text-purple-700">{stats.total_size_mb}</div>
+              <div className="text-sm text-purple-600 mt-1">Total Size (MB)</div>
+            </div>
+          </Card>
+        </div>
+
+        {/* Filters and Search */}
+        <Card className="p-6 mb-8 bg-white">
+          <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setFilter('all')}
+                className={filter === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700'}
+              >
+                All ({stats.total_count})
+              </Button>
+              <Button
+                onClick={() => setFilter('linked')}
+                className={filter === 'linked' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'}
+              >
+                Linked ({stats.linked_count})
+              </Button>
+              <Button
+                onClick={() => setFilter('orphaned')}
+                className={filter === 'orphaned' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'}
+              >
+                Orphaned ({stats.orphaned_count})
+              </Button>
+            </div>
+
+            <div className="flex gap-2 flex-1 md:max-w-md">
+              <input
+                type="text"
+                placeholder="Search by filename, entry ID, or supplier..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+              <Button
+                onClick={fetchImages}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                🔄 Refresh
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {/* Images List */}
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="text-2xl text-gray-600">Loading images...</div>
+          </div>
+        ) : filteredImages.length === 0 ? (
+          <Card className="p-12 text-center bg-white">
+            <div className="text-6xl mb-4">📁</div>
+            <h3 className="text-2xl font-bold text-gray-700 mb-2">No images found</h3>
+            <p className="text-gray-500">
+              {searchTerm ? 'Try a different search term' : 'No images match the selected filter'}
+            </p>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredImages.map((image) => (
+              <Card key={image.key} className={`p-6 ${image.is_orphaned ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50'}`}>
+                {/* Image Preview */}
+                <div
+                  className="relative h-48 bg-gray-200 rounded-lg overflow-hidden mb-4 cursor-pointer hover:opacity-90 transition-opacity"
+                  onClick={() => viewImage(image.url)}
+                >
+                  <img
+                    src={image.url}
+                    alt={image.key}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                  <div className="absolute top-2 right-2">
+                    {image.is_orphaned ? (
+                      <span className="px-2 py-1 bg-red-600 text-white text-xs rounded-full">
+                        🔴 Orphaned
+                      </span>
+                    ) : (
+                      <span className="px-2 py-1 bg-green-600 text-white text-xs rounded-full">
+                        🔗 Linked ({image.entry_count})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Image Details */}
+                <div className="space-y-2 mb-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500">Filename:</span>
+                    <span className="text-xs text-gray-700 truncate max-w-[200px]" title={image.key}>
+                      {image.key}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500">Size:</span>
+                    <span className="text-xs text-gray-700">{image.size_mb} MB</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500">Uploaded:</span>
+                    <span className="text-xs text-gray-700">{formatDate(image.last_modified)}</span>
+                  </div>
+                </div>
+
+                {/* Linked Entries */}
+                {!image.is_orphaned && image.linked_entries.length > 0 && (
+                  <div className="mb-4 p-3 bg-white rounded-lg border border-green-200">
+                    <div className="text-xs font-semibold text-gray-700 mb-2">Linked to:</div>
+                    <div className="space-y-1 max-h-20 overflow-y-auto">
+                      {image.linked_entries.map((entry, idx) => (
+                        <div key={idx} className="text-xs text-gray-600">
+                          • {entry.type === 'voucher' ? '📄 Voucher' : '💎 Jewellery'} -
+                          {entry.supplier_name && ` ${entry.supplier_name}`}
+                          <div className="text-[10px] text-gray-400 ml-3">ID: {entry.entry_id}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => viewImage(image.url)}
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2"
+                  >
+                    👁️ View
+                  </Button>
+                  <Button
+                    onClick={() => handleDeleteImage(image.key, image.is_orphaned)}
+                    className={`flex-1 text-white text-sm py-2 ${
+                      image.is_orphaned
+                        ? 'bg-red-600 hover:bg-red-700'
+                        : 'bg-orange-600 hover:bg-orange-700'
+                    }`}
+                  >
+                    {image.is_orphaned ? '🗑️ Delete' : '⚠️ Force Delete'}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Image Modal */}
+      {showImageModal && (
+        <ImageModal
+          imageUrl={currentImage}
+          title="R2 Image Preview"
+          onClose={() => setShowImageModal(false)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default R2ImageManager;

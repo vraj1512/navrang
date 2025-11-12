@@ -158,6 +158,16 @@ const Dashboard = () => {
       bgGradient: 'from-red-600 to-red-700',
       requiredRoles: ['admin'],
       status: 'Active'
+    },
+    {
+      id: 9,
+      title: 'R2 Image Manager',
+      description: 'Manage cloud storage images',
+      icon: '🖼️',
+      path: '/r2-images',
+      bgGradient: 'from-indigo-600 to-purple-600',
+      requiredRoles: ['admin'],
+      status: 'Active'
     }
   ];
 
