@@ -2372,17 +2372,18 @@ async def record_installment_payment(
     if not plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
-    # CRITICAL: Prevent overpayment - check current balance before accepting payment
-    existing_payments = await db.installment_payments.find({"plan_id": payment.plan_id}).to_list(length=None)
-    total_paid = sum(p["amount"] for p in existing_payments)
-    remaining_balance = plan["total_amount"] - total_paid
+    # CRITICAL FIX FOR RACE CONDITION: Use atomic conditional update to prevent overpayment
+    # Instead of check-then-insert, we atomically increment ONLY if balance is sufficient
+    current_paid = plan.get("paid_amount", 0)
+    current_remaining = plan["total_amount"] - current_paid
 
-    if payment.amount > remaining_balance:
+    if payment.amount > current_remaining:
         raise HTTPException(
             status_code=400,
-            detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{remaining_balance:.2f}. Cannot overpay installment plan."
+            detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{current_remaining:.2f}. Cannot overpay installment plan."
         )
 
+    # Create payment object
     payment_obj = InstallmentPayment(
         plan_id=payment.plan_id,
         schedule_id=payment.schedule_id,
@@ -2393,8 +2394,31 @@ async def record_installment_payment(
         notes=payment.notes,
         created_by=current_user["username"]
     )
-    
-    # Save payment
+
+    # ATOMIC OPERATION: Update plan paid_amount ONLY if remaining balance is sufficient
+    # This prevents race conditions by ensuring the check and update happen atomically
+    updated_plan = await db.installment_plans.find_one_and_update(
+        {
+            "id": payment.plan_id,
+            "$expr": {
+                "$gte": [
+                    {"$subtract": ["$total_amount", {"$ifNull": ["$paid_amount", 0]}]},
+                    payment.amount
+                ]
+            }
+        },
+        {"$inc": {"paid_amount": payment.amount}},
+        return_document=True
+    )
+
+    if not updated_plan:
+        # Payment was rejected due to insufficient balance (race condition detected)
+        raise HTTPException(
+            status_code=409,
+            detail="Payment rejected: insufficient balance. Another payment may have been processed simultaneously."
+        )
+
+    # Payment accepted - now save the payment record
     await db.installment_payments.insert_one(payment_obj.dict())
 
     # AUDIT LOG: Payment recorded
@@ -2440,28 +2464,17 @@ async def record_installment_payment(
                 {"$set": {"status": status}}
             )
 
-    # CRITICAL FIX: Use atomic operation for plan totals
-    # Instead of recalculating all payments, use atomic increment
-    plan = await db.installment_plans.find_one_and_update(
+    # Update remaining_amount and is_active based on new paid_amount
+    total_paid = updated_plan.get("paid_amount", 0)
+    remaining = plan["total_amount"] - total_paid
+
+    await db.installment_plans.update_one(
         {"id": payment.plan_id},
-        {"$inc": {"paid_amount": payment.amount}},
-        return_document=True
+        {"$set": {
+            "remaining_amount": remaining,
+            "is_active": remaining > 0
+        }}
     )
-
-    if plan:
-        total_paid = plan.get("paid_amount", 0)
-        remaining = plan["total_amount"] - total_paid
-
-        await db.installment_plans.update_one(
-            {"id": payment.plan_id},
-            {"$set": {
-                "paid_amount": total_paid,
-                "remaining_amount": remaining,
-                "is_active": remaining > 0
-            }}
-        )
-    else:
-        raise HTTPException(status_code=404, detail="Installment plan not found")
 
     return payment_obj
 
@@ -2661,28 +2674,37 @@ async def get_customer_debits(
 
     debits = result["items"]
 
-    # Update overdue status
-    today = date.today().isoformat()
+    # BUG FIX #10: Update overdue status with proper date comparison
+    today = date.today()
     for debit in debits:
         try:
             # Safely check and update overdue status
-            if (debit.get("status") == "pending" and
-                debit.get("due_date") and
-                isinstance(debit["due_date"], str) and
-                debit["due_date"] < today):
-
-                # Parse due_date safely
+            if debit.get("status") == "pending" and debit.get("due_date"):
+                # Parse due_date to date object for proper comparison
                 try:
-                    due_date_obj = datetime.fromisoformat(debit["due_date"]).date()
-                    days_overdue = (date.today() - due_date_obj).days
+                    # Handle both string and date object formats
+                    due_date_value = debit["due_date"]
+                    if isinstance(due_date_value, str):
+                        due_date_obj = datetime.fromisoformat(due_date_value).date()
+                    elif isinstance(due_date_value, date):
+                        due_date_obj = due_date_value
+                    elif isinstance(due_date_value, datetime):
+                        due_date_obj = due_date_value.date()
+                    else:
+                        logging.warning(f"Unsupported due_date type for debit {debit.get('id')}: {type(due_date_value)}")
+                        continue
 
-                    await db.customer_debits.update_one(
-                        {"id": debit["id"]},
-                        {"$set": {"status": "overdue", "days_overdue": days_overdue}}
-                    )
-                    debit["status"] = "overdue"
-                    debit["days_overdue"] = days_overdue
-                except (ValueError, AttributeError) as e:
+                    # Proper date comparison (not string comparison)
+                    if due_date_obj < today:
+                        days_overdue = (today - due_date_obj).days
+
+                        await db.customer_debits.update_one(
+                            {"id": debit["id"]},
+                            {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+                        )
+                        debit["status"] = "overdue"
+                        debit["days_overdue"] = days_overdue
+                except (ValueError, AttributeError, TypeError) as e:
                     # Log parsing error but continue processing
                     logging.warning(f"Failed to parse due_date for debit {debit.get('id')}: {e}")
                     continue
