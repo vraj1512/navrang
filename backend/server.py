@@ -1131,12 +1131,12 @@ class JewelleryItem(BaseModel):
     supplier_id: str
     supplier_name: str
     purity: float
-    gross_weight: float
-    net_weight: float
-    wastage_percent: float = 0  # Default to 0 for 999 purity
-    ghat_weight: float = 0  # Ghat/Rhodium/Other charge in grams (999 fine)
-    fine_payable: float
-    extra_charges: float = 0
+    gross_weight: float = Field(..., le=100000)  # Max 100kg per item (reasonable business limit)
+    net_weight: float = Field(..., le=100000)  # Max 100kg per item
+    wastage_percent: float = Field(default=0, le=50)  # Max 50% wastage
+    ghat_weight: float = Field(default=0, le=10000)  # Max 10kg ghat charges
+    fine_payable: float = Field(..., le=100000)  # Max 100kg fine metal
+    extra_charges: float = Field(default=0, le=100_000_000)  # Max ₹10 crore per item
     jewellery_image: Optional[str] = None
     item_description: Optional[str] = None
 
@@ -1217,9 +1217,9 @@ class Settlement(BaseModel):
     supplier_name: str
     settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     settlement_type: SettlementType  # FIXED: Use enum for type safety
-    amount: float
-    rate_per_gram: Optional[float] = None
-    cash_paid: Optional[float] = None  # NEW: Track actual cash paid (separate from rate cut conversion)
+    amount: float = Field(..., le=100000)  # Max 100kg fine metal or ₹100 crore cash (for money type)
+    rate_per_gram: Optional[float] = Field(None, le=1_000_000)  # Max ₹10 lakh per gram
+    cash_paid: Optional[float] = Field(None, le=100_000_000)  # Max ₹10 crore cash paid
     notes: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -1245,9 +1245,9 @@ class SettlementCreate(BaseModel):
     supplier_id: str
     supplier_name: str
     settlement_type: SettlementType  # FIXED: Use enum for type safety
-    amount: float
-    rate_per_gram: Optional[float] = None
-    cash_paid: Optional[float] = None  # NEW: Track actual cash paid (for rate cut + payment)
+    amount: float = Field(..., gt=0, le=100000)  # Must be positive, max 100kg or ₹10 crore
+    rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)  # Must be positive if provided
+    cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)  # Can be 0, max ₹10 crore
     notes: Optional[str] = None
 
     # Validators for type coercion and validation
@@ -3188,11 +3188,20 @@ async def delete_supplier(
             "supplier_id": supplier_id
         })
 
-        # Prevent deletion if there are active records
-        if entries_count > 0 or settlements_count > 0:
+        # CRITICAL FIX #18: Check for pending approvals (entries not yet approved!)
+        pending_approvals_count = await db.pending_approvals.count_documents({
+            "status": "pending",
+            "$or": [
+                {"data.items.supplier_id": supplier_id},  # Jewellery entries
+                {"data.supplier_id": supplier_id}  # Settlements
+            ]
+        })
+
+        # Prevent deletion if there are active records OR pending approvals
+        if entries_count > 0 or settlements_count > 0 or pending_approvals_count > 0:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot delete supplier '{supplier['name']}' - has {entries_count} jewellery entries and {settlements_count} settlements. Please settle all accounts first."
+                detail=f"Cannot delete supplier '{supplier['name']}' - has {entries_count} jewellery entries, {settlements_count} settlements, and {pending_approvals_count} pending approvals. Please settle all accounts first."
             )
 
         # SOFT DELETE: Set deleted_at timestamp instead of hard delete
@@ -3496,11 +3505,15 @@ async def create_jewellery_entry(
         unique_suppliers = {}
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
-                supplier = await db.suppliers.find_one({"id": item.supplier_id})
+                # CRITICAL FIX #19: Check that supplier exists AND is not deleted
+                supplier = await db.suppliers.find_one({
+                    "id": item.supplier_id,
+                    "deleted_at": None  # Only accept active suppliers
+                })
                 if not supplier:
                     raise HTTPException(
                         status_code=404,
-                        detail=f"Supplier with ID '{item.supplier_id}' not found. Please ensure the supplier exists."
+                        detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
                     )
                 unique_suppliers[item.supplier_id] = supplier
 
@@ -3700,11 +3713,15 @@ async def create_settlement(
         settlement_obj = Settlement(**settlement.dict())
 
         # Validate supplier exists and name matches
-        supplier = await db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        # CRITICAL FIX #19: Check that supplier exists AND is not deleted
+        supplier = await db.suppliers.find_one({
+            "id": settlement_obj.supplier_id,
+            "deleted_at": None  # Only accept active suppliers
+        })
         if not supplier:
             raise HTTPException(
                 status_code=404,
-                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found. Please ensure the supplier exists."
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found or has been deleted. Please select an active supplier."
             )
 
         # Validate supplier_name matches (prevent data inconsistency)
