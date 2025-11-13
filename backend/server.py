@@ -2354,19 +2354,35 @@ async def delete_sales_entry(
 async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
     """Get customer balance from pending bills and installments only"""
 
-    # 1. Calculate pending bills (customer debits) - exclude fully paid bills
-    debits = await db.customer_debits.find({
-        "customer_id": customer_id,
-        "status": {"$ne": "paid"}  # Exclude fully paid bills
-    }).to_list(length=None)
-    pending_bills_balance = sum(debit.get("remaining_amount", 0) for debit in debits)
+    # CRITICAL FIX #54: Use aggregation instead of fetching all records
+    # Previous: Fetched ALL debits/plans to calculate sum (slow with many records)
+    # Now: Database calculates sum efficiently with aggregation
 
-    # 2. Calculate installment plans - only active plans
-    installment_plans = await db.installment_plans.find({
-        "customer_id": customer_id,
-        "is_active": True
-    }).to_list(length=None)
-    installments_balance = sum(plan.get("remaining_amount", 0) for plan in installment_plans)
+    # 1. Calculate pending bills using aggregation
+    debits_pipeline = [
+        {"$match": {"customer_id": customer_id, "status": {"$ne": "paid"}}},
+        {"$group": {
+            "_id": None,
+            "count": {"$sum": 1},
+            "total_remaining": {"$sum": "$remaining_amount"}
+        }}
+    ]
+    debits_result = await db.customer_debits.aggregate(debits_pipeline).to_list(length=1)
+    debits_count = debits_result[0]["count"] if debits_result else 0
+    pending_bills_balance = debits_result[0]["total_remaining"] if debits_result else 0
+
+    # 2. Calculate installment plans using aggregation
+    plans_pipeline = [
+        {"$match": {"customer_id": customer_id, "is_active": True}},
+        {"$group": {
+            "_id": None,
+            "count": {"$sum": 1},
+            "total_remaining": {"$sum": "$remaining_amount"}
+        }}
+    ]
+    plans_result = await db.installment_plans.aggregate(plans_pipeline).to_list(length=1)
+    plans_count = plans_result[0]["count"] if plans_result else 0
+    installments_balance = plans_result[0]["total_remaining"] if plans_result else 0
 
     # Total balance = pending bills + installments (CR/DR removed as requested)
     total_balance = pending_bills_balance + installments_balance
@@ -2374,11 +2390,11 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
     return {
         "customer_id": customer_id,
         "pending_bills": {
-            "count": len(debits),
+            "count": debits_count,
             "total_remaining": pending_bills_balance
         },
         "installments": {
-            "count": len(installment_plans),
+            "count": plans_count,
             "total_remaining": installments_balance
         },
         "balance": total_balance,  # Total amount customer owes
@@ -2526,15 +2542,28 @@ async def get_customer_installment_plans(
     _: dict = Depends(get_current_user)
 ):
     """Get installment plans for customer with payment summary"""
-    plans = await db.installment_plans.find({"customer_id": customer_id}).to_list(length=None)
-    
-    for plan in plans:
-        # Calculate paid amount
-        payments = await db.installment_payments.find({"plan_id": plan["id"]}).to_list(length=None)
-        total_paid = sum(payment["amount"] for payment in payments)
-        plan["paid_amount"] = total_paid
-        plan["remaining_amount"] = plan["total_amount"] - total_paid
-    
+
+    # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
+    # Previous: For each plan, fetched ALL payments separately (N+1 query!)
+    # Now: Single aggregation pipeline calculates totals efficiently
+
+    pipeline = [
+        {"$match": {"customer_id": customer_id}},
+        {"$lookup": {
+            "from": "installment_payments",
+            "localField": "id",
+            "foreignField": "plan_id",
+            "as": "payments"
+        }},
+        {"$addFields": {
+            "paid_amount": {"$sum": "$payments.amount"},
+            "remaining_amount": {"$subtract": ["$total_amount", {"$sum": "$payments.amount"}]}
+        }},
+        {"$project": {"payments": 0}}  # Remove payments array from result
+    ]
+
+    plans = await db.installment_plans.aggregate(pipeline).to_list(length=None)
+
     return [InstallmentPlan(**plan) for plan in plans]
 
 @api_router.post("/installment-payments", response_model=InstallmentPayment)
@@ -3626,12 +3655,18 @@ async def list_r2_images(
                 "total_size_mb": 0
             }
 
-        # Get all jewellery entries to cross-reference images
-        entries = await db.jewellery_entries.find({}).to_list(length=None)
+        # CRITICAL FIX #55: Use aggregation projection to fetch only needed fields
+        # Previous: Fetched ALL entry documents (slow with 10k+ entries!)
+        # Now: Only fetch image URLs and minimal metadata using projection
 
-        # Build a set of all referenced image keys
         referenced_keys = set()
         entry_map = {}  # key -> entry info
+
+        # Fetch only essential fields using projection
+        entries = await db.jewellery_entries.find(
+            {},
+            {"id": 1, "created_at": 1, "voucher_image": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
+        ).to_list(length=None)
 
         for entry in entries:
             # Voucher images
@@ -3709,13 +3744,19 @@ async def delete_r2_image(
 ):
     """Delete an image from R2 storage (Admin only)"""
     try:
+        # CRITICAL FIX #57: Escape regex special characters to prevent injection
+        # Previous: Used raw image_key in regex (potential regex injection!)
+        # Now: Escape special chars to match literal string only
+
+        escaped_key = re.escape(image_key)
+
         # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory
         # This is much faster for large databases (10,000+ entries)
         linked_entries_cursor = db.jewellery_entries.find(
             {
                 "$or": [
-                    {"voucher_image": {"$regex": f"{image_key}$"}},
-                    {"items.jewellery_image": {"$regex": f"{image_key}$"}}
+                    {"voucher_image": {"$regex": f"{escaped_key}$"}},
+                    {"items.jewellery_image": {"$regex": f"{escaped_key}$"}}
                 ]
             },
             {"id": 1}  # Only return the id field

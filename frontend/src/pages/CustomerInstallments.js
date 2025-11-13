@@ -471,9 +471,15 @@ const CustomerInstallments = () => {
       // Close modal
       setShowRecordPayment(false);
 
-      // BUG FIX #5: Refresh plan data FIRST to get accurate remaining balance
-      // Then generate voucher with fresh data
+      // CRITICAL FIX #56: Fetch fresh plan data and pass directly to voucher generator
+      // Previous: Fetched data into state, but voucher used stale state (race condition!)
+      // Now: Pass fresh data directly to voucher generator without relying on state
+
+      let freshPlanData = null;
       if (selectedPlan?.id) {
+        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
+        freshPlanData = planResponse.data;
+        // Also update state for UI
         await fetchPlanDetails(selectedPlan.id);
       }
       if (selectedCustomer?.id) {
@@ -481,7 +487,7 @@ const CustomerInstallments = () => {
       }
 
       // Generate voucher using fresh plan data (not stale state)
-      await generatePaymentVoucher(response.data);
+      await generatePaymentVoucher(response.data, freshPlanData);
 
     } catch (error) {
       console.error('Payment error:', error);
@@ -786,28 +792,27 @@ const CustomerInstallments = () => {
   };
 
   // Voucher Operations
-  const generatePaymentVoucher = async (paymentData) => {
+  const generatePaymentVoucher = async (paymentData, freshPlanData = null) => {
     try {
       console.log('=== VOUCHER GENERATION ===');
       console.log('Payment data:', paymentData);
-      console.log('Selected plan data:', selectedPlan);
+      console.log('Fresh plan data:', freshPlanData);
 
-      // Backend doesn't return remaining balance in payment response
-      // So we calculate it manually: (remaining BEFORE payment) - (amount paid)
+      // CRITICAL FIX #56: Use fresh plan data passed from API response
+      // Previous: Used stale selectedPlan state (race condition!)
+      // Now: Use freshPlanData fetched immediately after payment
+
+      const planData = freshPlanData || selectedPlan;
       let remainingBalance = 0;
 
-      if (selectedPlan && selectedPlan.remaining_amount !== undefined && selectedPlan.remaining_amount !== null) {
-        const beforePayment = selectedPlan.remaining_amount;
-        const paidNow = paymentData.amount || 0;
-        remainingBalance = Math.max(0, beforePayment - paidNow);
+      if (planData && planData.remaining_amount !== undefined && planData.remaining_amount !== null) {
+        remainingBalance = planData.remaining_amount;
 
-        console.log('✅ CALCULATION:');
-        console.log('  - Remaining BEFORE payment:', beforePayment);
-        console.log('  - Amount paid NOW:', paidNow);
-        console.log('  - Remaining AFTER payment:', remainingBalance);
+        console.log('✅ USING FRESH BALANCE:');
+        console.log('  - Fresh remaining balance:', remainingBalance);
       } else {
-        console.log('❌ selectedPlan.remaining_amount not available');
-        console.log('   selectedPlan:', selectedPlan);
+        console.log('❌ Plan data not available');
+        console.log('   planData:', planData);
       }
 
       const paidAmount = paymentData.amount || 0;
@@ -1581,6 +1586,7 @@ const CustomerInstallments = () => {
                     id="paymentAmount"
                     type="number"
                     step="0.01"
+                    min="0.01"
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm(prev => ({ ...prev, amount: e.target.value }))}
                     required
