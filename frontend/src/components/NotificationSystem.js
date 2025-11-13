@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -28,15 +28,17 @@ const NotificationSystem = () => {
     }
   };
 
-  // Fetch notification count
-  const fetchNotificationCount = async () => {
+  // CRITICAL FIX #51: Use useCallback to prevent stale closure in setInterval
+  // Previous: fetchNotificationCount captured initial notificationCount (0) forever
+  // Now: Function updates when notificationCount changes, fixing sound notification bug
+  const fetchNotificationCount = useCallback(async () => {
     if (!isAdmin() || !token) return;
 
     try {
       const response = await axios.get(`${API}/approvals/count`, getAxiosConfig());
       const newCount = response.data.count;
 
-      // Play sound if count increased
+      // Play sound if count increased (now uses fresh notificationCount value!)
       if (newCount > notificationCount && notificationCount !== 0) {
         playNotificationSound();
       }
@@ -46,7 +48,7 @@ const NotificationSystem = () => {
       console.error('Error fetching notification count:', error);
       // Don't show error toast - just silently fail
     }
-  };
+  }, [isAdmin, token, notificationCount]); // Added notificationCount to dependencies
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
@@ -85,7 +87,7 @@ const NotificationSystem = () => {
         }
       };
     }
-  }, [user, isAdmin, token]); // Added token to dependencies
+  }, [user, isAdmin, token, fetchNotificationCount]); // Fixed: Added fetchNotificationCount
 
   // Fetch details when dropdown opens
   useEffect(() => {
