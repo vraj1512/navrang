@@ -82,8 +82,9 @@ class NotificationManager {
   async checkForNotifications() {
     try {
       // Only check if user is logged in and has token
-      const token = localStorage.getItem('token');
-      const userStr = localStorage.getItem('user');
+      // CRITICAL FIX #42: Use correct localStorage keys (nj_token, nj_user)
+      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      const userStr = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
       
       if (!token || !userStr) return;
       
@@ -110,9 +111,11 @@ class NotificationManager {
   // Check for new approvals
   async checkApprovals() {
     try {
+      // CRITICAL FIX #42: Use correct localStorage key (nj_token)
+      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
       const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/approvals/count`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       });
@@ -141,9 +144,11 @@ class NotificationManager {
   // Check for payment reminders
   async checkPaymentReminders() {
     try {
+      // CRITICAL FIX #42: Use correct localStorage key (nj_token)
+      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
       const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment-reminders/due-today`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       });
