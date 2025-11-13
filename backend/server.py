@@ -981,10 +981,18 @@ class InstallmentPlanCreate(BaseModel):
     customer_id: str
     total_amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #37: Must be positive
     installment_amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #37: Prevent division by zero
-    frequency: str
-    due_day: int
+    frequency: str  # CRITICAL FIX #47: Validated in custom validator below
+    due_day: int = Field(..., ge=1, le=31)  # CRITICAL FIX #47: Must be valid day (1-31)
     start_date: str
     end_date: Optional[str] = None
+
+    @validator('frequency')
+    def validate_frequency(cls, v):
+        """CRITICAL FIX #47: Validate frequency is one of allowed values"""
+        valid_frequencies = ['monthly', 'weekly', 'yearly']
+        if v not in valid_frequencies:
+            raise ValueError(f'Frequency must be one of: {", ".join(valid_frequencies)}')
+        return v
 
 class InstallmentPlanUpdate(BaseModel):
     total_amount: Optional[float] = None
