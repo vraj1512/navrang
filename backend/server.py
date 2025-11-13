@@ -954,7 +954,7 @@ class CustomerDebitPayment(BaseModel):
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class CustomerDebitPaymentCreate(BaseModel):
-    payment_amount: float
+    payment_amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #48: Must be positive, consistent with other payment models
     payment_date: date = Field(default_factory=date.today)
     payment_method: str = "cash"
     notes: Optional[str] = None
@@ -1033,7 +1033,7 @@ class InstallmentPayment(BaseModel):
 class InstallmentPaymentCreate(BaseModel):
     plan_id: str
     schedule_id: Optional[str] = None
-    amount: float
+    amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #48: Must be positive, prevent negative/zero payments
     payment_date: str
     payment_type: str = "regular"
     notes: Optional[str] = None
