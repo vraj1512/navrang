@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends, Request
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Depends, Request, Response, Cookie
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
@@ -16,6 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, validator
 from typing import List, Optional, Union
 import uuid
+import secrets
 from datetime import datetime, timezone, timedelta, date
 from dateutil.relativedelta import relativedelta
 import calendar
@@ -254,10 +255,36 @@ async def get_user_from_db(username: str) -> Optional[dict]:
     user = await db.users.find_one({"username": username})
     return user
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
-    """Get the current authenticated user"""
+async def get_current_user(
+    request: Request,
+    access_token: Optional[str] = Cookie(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
+) -> dict:
+    """
+    Get the current authenticated user
+
+    CRITICAL FIX #60: Support both httpOnly cookies (primary) and Authorization header (fallback)
+    Priority:
+    1. Read from httpOnly cookie (secure against XSS)
+    2. Fallback to Authorization header (for backward compatibility)
+    """
+    token = None
+
+    # Priority 1: Try to get token from httpOnly cookie
+    if access_token:
+        token = access_token
+    # Priority 2: Fallback to Authorization header (backward compatibility)
+    elif credentials:
+        token = credentials.credentials
+
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated. Please log in."
+        )
+
     try:
-        payload = decode_token(credentials.credentials)
+        payload = decode_token(token)
         username: str = payload.get("sub")
         if username is None:
             raise HTTPException(status_code=401, detail="Invalid token")
@@ -1393,8 +1420,12 @@ async def health_check():
 
 @api_router.post("/auth/login", response_model=Token)
 @limiter.limit("5/minute")  # Max 5 login attempts per minute
-async def login(request: Request, user_data: UserLogin):
-    """Authenticate user and return access token"""
+async def login(request: Request, response: Response, user_data: UserLogin):
+    """
+    CRITICAL FIX #60: Authenticate user and set httpOnly cookie
+    - Sets access_token in httpOnly cookie (secure against XSS)
+    - Still returns token in body for backward compatibility
+    """
     # Get client IP address
     client_ip = request.client.host if request.client else "unknown"
 
@@ -1458,6 +1489,18 @@ async def login(request: Request, user_data: UserLogin):
         created_at=user["created_at"]
     )
 
+    # CRITICAL FIX #60: Set httpOnly cookie for secure authentication
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,  # XSS protection - cannot be accessed by JavaScript
+        secure=True,  # HTTPS only (ensure production uses HTTPS)
+        samesite="strict",  # CSRF protection - cookie only sent to same site
+        max_age=int(token_expires.total_seconds()),
+        path="/"
+    )
+
+    # Also return token in body for backward compatibility
     return Token(
         access_token=access_token,
         token_type="bearer",
@@ -1476,8 +1519,29 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 @api_router.post("/auth/logout")
-async def logout():
-    """Logout user (client should clear token)"""
+async def logout(response: Response, current_user: dict = Depends(get_current_user)):
+    """
+    CRITICAL FIX #60: Logout user and clear httpOnly cookie
+    - Clears the access_token cookie
+    - Requires authentication to prevent CSRF
+    """
+    # Clear the httpOnly cookie
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        httponly=True,
+        secure=True,
+        samesite="strict"
+    )
+
+    # AUDIT LOG: User logout
+    await create_audit_log(
+        action="logout",
+        resource_type="authentication",
+        user=current_user,
+        details={"username": current_user["username"]}
+    )
+
     return {"message": "Successfully logged out"}
 
 

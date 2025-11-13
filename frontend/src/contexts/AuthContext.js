@@ -14,78 +14,93 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
 
-  // Check for existing token on mount
+  // CRITICAL FIX #60: Check authentication via httpOnly cookie on mount
+  // No longer storing JWT in localStorage - it's in httpOnly cookie
   useEffect(() => {
-    const savedToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
-    const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
-    
-    if (savedToken && savedUser) {
-      try {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-        // Set default authorization header
-        setAuthToken(savedToken);
-      } catch (error) {
-        console.error('Error parsing saved user data:', error);
-        logout();
+    const checkAuth = async () => {
+      const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
+
+      if (savedUser) {
+        try {
+          // Verify the cookie is still valid by calling /auth/me
+          const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
+            withCredentials: true // Send httpOnly cookie
+          });
+
+          // If successful, restore user from localStorage
+          setUser(JSON.parse(savedUser));
+        } catch (error) {
+          // Cookie expired or invalid - clear user data
+          console.log('Session expired or invalid');
+          localStorage.removeItem('nj_user');
+          sessionStorage.removeItem('nj_user');
+          setUser(null);
+        }
       }
-    }
-    setIsLoading(false);
-  }, []);
+
+      setIsLoading(false);
+    };
+
+    checkAuth();
+  }, [API_BASE_URL]);
 
   const login = async (username, password, rememberMe = false) => {
     try {
+      // CRITICAL FIX #60: Login now sets httpOnly cookie automatically
+      // No need to store JWT in localStorage - it's in secure httpOnly cookie
       const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
         username,
         password,
         remember_me: rememberMe
+      }, {
+        withCredentials: true // Ensure cookies are sent/received
       });
 
-      const { access_token, user: userData } = response.data;
-      
-      setToken(access_token);
+      const { user: userData } = response.data;
+      // Note: access_token is still returned for backward compatibility but not stored
+
       setUser(userData);
-      
-      // Set authorization header for future requests
-      setAuthToken(access_token);
-      
-      // Store in localStorage if remember me is checked
+
+      // Only store user data (not token) for UI purposes
       if (rememberMe) {
-        localStorage.setItem('nj_token', access_token);
         localStorage.setItem('nj_user', JSON.stringify(userData));
       } else {
-        // Store in sessionStorage for browser session only
-        sessionStorage.setItem('nj_token', access_token);
         sessionStorage.setItem('nj_user', JSON.stringify(userData));
       }
 
       return { success: true, user: userData };
     } catch (error) {
       console.error('Login error:', error);
-      return { 
-        success: false, 
-        error: error.response?.data?.detail || 'Login failed. Please try again.' 
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Login failed. Please try again.'
       };
     }
   };
 
-  const logout = () => {
-    setToken(null);
+  const logout = async () => {
+    try {
+      // CRITICAL FIX #60: Call backend to clear httpOnly cookie
+      await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
+        withCredentials: true // Send cookie for authentication
+      });
+    } catch (error) {
+      // Even if backend call fails, clear local state
+      console.error('Logout error:', error);
+    }
+
+    // Clear local state
     setUser(null);
-    
-    // Clear storage
-    localStorage.removeItem('nj_token');
+
+    // Clear user data from storage (token was never stored)
     localStorage.removeItem('nj_user');
-    sessionStorage.removeItem('nj_token');
     sessionStorage.removeItem('nj_user');
 
-    // Remove authorization header
-    setAuthToken(null);
+    // Note: httpOnly cookie is cleared by backend
   };
 
   const hasRole = (requiredRoles) => {
@@ -102,7 +117,7 @@ export const AuthProvider = ({ children }) => {
 
   const value = {
     user,
-    token,
+    token: null, // CRITICAL FIX #60: Token no longer exposed (in httpOnly cookie)
     isLoading,
     login,
     logout,
@@ -110,7 +125,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isStaff,
     isKarigar,
-    isAuthenticated: !!user && !!token
+    isAuthenticated: !!user // Only check user since token is in httpOnly cookie
   };
 
   return (
