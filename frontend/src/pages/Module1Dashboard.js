@@ -68,19 +68,19 @@ const Module1Dashboard = () => {
   const availableModules = moduleFeatures.filter(module => hasAccess(module.requiredRoles));
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
-      <Header 
-        title="Supplier & Jewellery Management" 
-        subtitle="Complete jewellery business management system" 
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+      <Header
+        title="Supplier & Jewellery Management"
+        subtitle="Complete jewellery business management system"
       />
-      
+
       <div className="container mx-auto px-4 py-6">
         {/* Welcome Section */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-4">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-4">
             Welcome to Module 1
           </h1>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+          <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
             Manage your suppliers, record jewellery entries, create settlements, and track all your business transactions in one place.
           </p>
         </div>
@@ -88,9 +88,9 @@ const Module1Dashboard = () => {
         {/* Module Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {availableModules.map((module) => (
-            <Card 
+            <Card
               key={module.id}
-              className="relative overflow-hidden border border-amber-200 hover:border-amber-300 transition-all duration-200 hover:shadow-lg cursor-pointer group"
+              className="relative overflow-hidden border border-amber-200 dark:border-gray-700 hover:border-amber-300 dark:hover:border-amber-600 transition-all duration-200 hover:shadow-lg cursor-pointer group bg-white dark:bg-gray-800"
               onClick={() => handleModuleClick(module.path)}
             >
               <div className={`bg-gradient-to-r ${module.bgGradient} p-6 text-white`}>
@@ -98,18 +98,18 @@ const Module1Dashboard = () => {
                 <h3 className="text-xl font-semibold mb-2">{module.title}</h3>
                 <p className="text-white/90 text-sm">{module.description}</p>
               </div>
-              
-              <div className="p-4 bg-white">
+
+              <div className="p-4 bg-white dark:bg-gray-800">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full font-medium">
+                    <span className="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 text-xs rounded-full font-medium">
                       Active
                     </span>
                   </div>
-                  <svg 
-                    className="w-5 h-5 text-gray-400 group-hover:text-amber-600 transition-colors" 
-                    fill="none" 
-                    stroke="currentColor" 
+                  <svg
+                    className="w-5 h-5 text-gray-400 dark:text-gray-500 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors"
+                    fill="none"
+                    stroke="currentColor"
                     viewBox="0 0 24 24"
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/>
@@ -122,26 +122,26 @@ const Module1Dashboard = () => {
 
         {/* Quick Stats */}
         <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="p-6 border border-amber-200 text-center">
-            <div className="text-2xl font-bold text-amber-600 mb-2">Active</div>
-            <div className="text-gray-600">All systems operational</div>
+          <Card className="p-6 border border-amber-200 dark:border-gray-700 text-center bg-white dark:bg-gray-800">
+            <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mb-2">Active</div>
+            <div className="text-gray-600 dark:text-gray-400">All systems operational</div>
           </Card>
-          <Card className="p-6 border border-amber-200 text-center">
-            <div className="text-2xl font-bold text-blue-600 mb-2">{user?.role.toUpperCase()}</div>
-            <div className="text-gray-600">Your access level</div>
+          <Card className="p-6 border border-amber-200 dark:border-gray-700 text-center bg-white dark:bg-gray-800">
+            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400 mb-2">{user?.role.toUpperCase()}</div>
+            <div className="text-gray-600 dark:text-gray-400">Your access level</div>
           </Card>
-          <Card className="p-6 border border-amber-200 text-center">
-            <div className="text-2xl font-bold text-green-600 mb-2">{availableModules.length}</div>
-            <div className="text-gray-600">Available features</div>
+          <Card className="p-6 border border-amber-200 dark:border-gray-700 text-center bg-white dark:bg-gray-800">
+            <div className="text-2xl font-bold text-green-600 dark:text-green-400 mb-2">{availableModules.length}</div>
+            <div className="text-gray-600 dark:text-gray-400">Available features</div>
           </Card>
         </div>
 
         {/* Role-based messaging */}
         {user?.role === 'karigar' && (
-          <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h4 className="font-medium text-blue-900 mb-2">Karigar Access</h4>
-            <p className="text-blue-800 text-sm">
-              You have access to Supplier Management and Jewellery Entry features. 
+          <div className="mt-8 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 rounded-lg p-4">
+            <h4 className="font-medium text-blue-900 dark:text-blue-300 mb-2">Karigar Access</h4>
+            <p className="text-blue-800 dark:text-blue-300 text-sm">
+              You have access to Supplier Management and Jewellery Entry features.
               Contact admin for additional permissions.
             </p>
           </div>

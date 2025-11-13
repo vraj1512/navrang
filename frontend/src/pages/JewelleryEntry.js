@@ -293,7 +293,7 @@ const JewelleryEntry = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
@@ -318,7 +318,7 @@ const JewelleryEntry = () => {
       <div className="container mx-auto px-6 py-12">
         <form onSubmit={handleSubmit}>
           {/* Step 1: Select Supplier */}
-          <Card className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
+          <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
             <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
               Step 1: Select Supplier *
             </h2>
@@ -362,7 +362,7 @@ const JewelleryEntry = () => {
               </h2>
 
               {items.map((item, index) => (
-                <Card key={index} className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200 mb-8 fade-in">
+                <Card key={index} className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8 fade-in">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-2xl font-bold text-stone-800" style={{ fontFamily: "'Playfair Display', serif" }}>
                       Item #{index + 1}
@@ -540,7 +540,7 @@ const JewelleryEntry = () => {
               </div>
 
               {/* Step 3: Voucher and Notes */}
-              <Card className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
+              <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
                 <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
                   Step 3: Voucher & Notes
                 </h2>

@@ -296,7 +296,7 @@ const UserManagement = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Header title="User Management" subtitle="Manage system users and roles" />
       
       <div className="container mx-auto px-4 py-6">
@@ -474,7 +474,7 @@ const UserManagement = () => {
         )}
 
         {users.length === 0 && !isLoading && (
-          <div className="text-center py-8 bg-white rounded-lg border border-amber-200">
+          <div className="text-center py-8 bg-white dark:bg-gray-800 rounded-lg border border-amber-200">
             <p className="text-gray-600">No users found. Create your first user above.</p>
           </div>
         )}
@@ -552,7 +552,7 @@ const UserManagement = () => {
 
             <div className="space-y-6">
               {/* Approval Setting */}
-              <div className="bg-white p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
                 <h4 className="font-medium text-gray-900 mb-3">Approval Requirement</h4>
                 <div className="space-y-2">
                   <label className="flex items-center">
@@ -581,7 +581,7 @@ const UserManagement = () => {
               </div>
 
               {/* Module Assignment */}
-              <div className="bg-white p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
                 <h4 className="font-medium text-gray-900 mb-3">Module Access</h4>
                 <p className="text-sm text-gray-600 mb-4">
                   Select which modules this user can access. Admin users always have full access.
@@ -648,7 +648,7 @@ const UserManagement = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-white p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
                 <Label htmlFor="newPassword" className="text-gray-900 font-medium mb-2 block">
                   New Password
                 </Label>

@@ -154,7 +154,7 @@ const SettlementForm = () => {
   const newBalance = calculateNewBalance();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
@@ -177,7 +177,7 @@ const SettlementForm = () => {
       <div className="container mx-auto px-4 py-8">
         <form onSubmit={handleSubmit}>
           {/* Select Supplier */}
-          <Card className="bg-white p-8 rounded-2xl shadow-xl border-2 border-amber-200 mb-8">
+          <Card className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl border-2 border-amber-200 mb-8">
             <h2 className="text-2xl font-bold text-amber-900 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
               Select Supplier
             </h2>
@@ -223,7 +223,7 @@ const SettlementForm = () => {
 
           {/* Settlement Details */}
           {selectedSupplier && (
-            <Card className="bg-white p-8 rounded-2xl shadow-xl border-2 border-amber-200 mb-8 fade-in">
+            <Card className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl border-2 border-amber-200 mb-8 fade-in">
               <h2 className="text-2xl font-bold text-amber-900 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
                 Settlement Details
               </h2>

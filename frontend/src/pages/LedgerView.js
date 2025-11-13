@@ -121,7 +121,7 @@ const LedgerView = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
@@ -145,7 +145,7 @@ const LedgerView = () => {
 
       <div className="container mx-auto px-6 py-12">
         {/* Supplier Selection */}
-        <Card className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
+        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
           <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
             Select Supplier
           </h2>
@@ -211,7 +211,7 @@ const LedgerView = () => {
                 </h3>
                 <div className="space-y-6">
                   {fullEntries.map((entry) => (
-                    <Card key={entry.id} className="bg-white p-8 rounded-3xl shadow-xl border-2 border-amber-200 hover:border-amber-400 transition-colors">
+                    <Card key={entry.id} className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border-2 border-amber-200 hover:border-amber-400 transition-colors">
                       <div className="flex justify-between items-start mb-6">
                         <div>
                           <p className="font-semibold text-stone-800 mb-2 text-lg flex items-center gap-2">
@@ -353,7 +353,7 @@ const LedgerView = () => {
             {/* No Data */}
             {(!fullEntries || fullEntries.length === 0) && 
              (!supplierDetails.settlements || supplierDetails.settlements.length === 0) && (
-              <Card className="bg-white p-12 rounded-3xl text-center shadow-xl">
+              <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
                 <div className="text-6xl mb-4">📭</div>
                 <p className="text-2xl text-stone-600 font-semibold">No transactions found</p>
                 <p className="text-stone-500 mt-2">This supplier has no entries or settlements yet</p>

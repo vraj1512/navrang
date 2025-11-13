@@ -135,42 +135,42 @@ const DataManagement = () => {
       case 'customers':
         return (
           <div>
-            <p className="font-semibold text-gray-900">{entry.name}</p>
-            {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
-            {entry.address && <p className="text-sm text-gray-600">📍 {entry.address}</p>}
-            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+            <p className="font-semibold text-gray-900 dark:text-gray-100">{entry.name}</p>
+            {entry.contact && <p className="text-sm text-gray-600 dark:text-gray-400">📱 {entry.contact}</p>}
+            {entry.address && <p className="text-sm text-gray-600 dark:text-gray-400">📍 {entry.address}</p>}
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">ID: {entry.id || entry._id}</p>
           </div>
         );
 
       case 'suppliers':
         return (
           <div>
-            <p className="font-semibold text-gray-900">{entry.name}</p>
-            {entry.contact && <p className="text-sm text-gray-600">📱 {entry.contact}</p>}
-            {entry.company && <p className="text-sm text-gray-600">🏢 {entry.company}</p>}
-            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
+            <p className="font-semibold text-gray-900 dark:text-gray-100">{entry.name}</p>
+            {entry.contact && <p className="text-sm text-gray-600 dark:text-gray-400">📱 {entry.contact}</p>}
+            {entry.company && <p className="text-sm text-gray-600 dark:text-gray-400">🏢 {entry.company}</p>}
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">ID: {entry.id || entry._id}</p>
           </div>
         );
 
       case 'customer-debits':
         return (
           <div>
-            <p className="font-semibold text-gray-900">
+            <p className="font-semibold text-gray-900 dark:text-gray-100">
               ₹{(entry.debit_amount || 0).toLocaleString('en-IN')}
               {entry.status && (
                 <span className={`ml-2 text-xs px-2 py-1 rounded ${
-                  entry.status === 'paid' ? 'bg-green-100 text-green-800' :
-                  entry.status === 'overdue' ? 'bg-red-100 text-red-800' :
-                  'bg-yellow-100 text-yellow-800'
+                  entry.status === 'paid' ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300' :
+                  entry.status === 'overdue' ? 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300' :
+                  'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300'
                 }`}>
                   {entry.status.toUpperCase()}
                 </span>
               )}
             </p>
-            {entry.customer_name && <p className="text-sm text-gray-600">Customer: {entry.customer_name}</p>}
-            {entry.due_date && <p className="text-sm text-gray-600">📅 Due: {entry.due_date.split('T')[0]}</p>}
-            {entry.description && <p className="text-sm text-gray-600">{entry.description}</p>}
-            <p className="text-xs text-gray-400 mt-1">
+            {entry.customer_name && <p className="text-sm text-gray-600 dark:text-gray-400">Customer: {entry.customer_name}</p>}
+            {entry.due_date && <p className="text-sm text-gray-600 dark:text-gray-400">📅 Due: {entry.due_date.split('T')[0]}</p>}
+            {entry.description && <p className="text-sm text-gray-600 dark:text-gray-400">{entry.description}</p>}
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
               Remaining: ₹{(entry.remaining_amount || 0).toLocaleString('en-IN')}
             </p>
           </div>
@@ -180,11 +180,11 @@ const DataManagement = () => {
         return (
           <div className="space-y-3">
             {/* Entry Header */}
-            <div className="pb-2 border-b border-gray-300">
-              <p className="font-semibold text-gray-900 text-lg">📋 Jewellery Entry</p>
-              <p className="text-xs text-gray-400">ID: {entry.id}</p>
+            <div className="pb-2 border-b border-gray-300 dark:border-gray-600">
+              <p className="font-semibold text-gray-900 dark:text-gray-100 text-lg">📋 Jewellery Entry</p>
+              <p className="text-xs text-gray-400 dark:text-gray-500">ID: {entry.id}</p>
               {entry.created_at && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   Created: {new Date(entry.created_at).toLocaleDateString('en-IN', {
                     year: 'numeric',
                     month: 'short',
@@ -199,37 +199,37 @@ const DataManagement = () => {
             {/* Items */}
             {entry.items && entry.items.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-gray-700">Items ({entry.items.length}):</p>
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Items ({entry.items.length}):</p>
                 {entry.items.map((item, idx) => (
-                  <div key={idx} className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                  <div key={idx} className="p-3 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-lg">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <p className="text-xs text-gray-500">Supplier:</p>
-                        <p className="text-sm font-semibold text-gray-900">{item.supplier_name}</p>
-                        <p className="text-xs text-gray-400">ID: {item.supplier_id}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Supplier:</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.supplier_name}</p>
+                        <p className="text-xs text-gray-400 dark:text-gray-500">ID: {item.supplier_id}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-500">Net Weight:</p>
-                        <p className="text-sm font-semibold text-gray-900">{item.net_weight}g</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Net Weight:</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.net_weight}g</p>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-500">Purity:</p>
-                        <p className="text-sm font-semibold text-gray-900">{item.purity}K</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Purity:</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.purity}K</p>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-500">Fine Payable:</p>
-                        <p className="text-sm font-semibold text-amber-600">{item.fine_payable}g</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Fine Payable:</p>
+                        <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">{item.fine_payable}g</p>
                       </div>
                       {item.touch && (
                         <div>
-                          <p className="text-xs text-gray-500">Touch:</p>
-                          <p className="text-sm font-semibold text-gray-900">{item.touch}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">Touch:</p>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.touch}</p>
                         </div>
                       )}
                       {item.wastage && (
                         <div>
-                          <p className="text-xs text-gray-500">Wastage:</p>
-                          <p className="text-sm font-semibold text-gray-900">{item.wastage}%</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">Wastage:</p>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.wastage}%</p>
                         </div>
                       )}
                     </div>
@@ -239,7 +239,7 @@ const DataManagement = () => {
                           href={item.jewellery_image}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-purple-600 hover:text-purple-800"
+                          className="text-xs text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300"
                         >
                           💎 View Jewellery Image
                         </a>
@@ -249,14 +249,14 @@ const DataManagement = () => {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-gray-500 italic">No items in this entry</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 italic">No items in this entry</p>
             )}
 
             {/* Notes */}
             {entry.notes && (
               <div>
-                <p className="text-xs text-gray-500">Notes:</p>
-                <p className="text-sm text-gray-700">{entry.notes}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Notes:</p>
+                <p className="text-sm text-gray-700 dark:text-gray-300">{entry.notes}</p>
               </div>
             )}
 
@@ -267,7 +267,7 @@ const DataManagement = () => {
                   href={entry.voucher_image}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-blue-600 hover:text-blue-800"
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
                 >
                   📄 View Voucher Image
                 </a>
@@ -304,16 +304,16 @@ const DataManagement = () => {
 
         return (
           <div>
-            <p className="font-semibold text-gray-900">{amountDisplay}</p>
-            <p className="text-sm text-gray-600">
+            <p className="font-semibold text-gray-900 dark:text-gray-100">{amountDisplay}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
               Type: {entry.settlement_type || 'Unknown'}
               {entry.rate_per_gram && ` | Rate: ₹${entry.rate_per_gram}/gm`}
             </p>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
               {entry.settlement_date && `📅 ${entry.settlement_date.split('T')[0]}`}
             </p>
-            {entry.notes && <p className="text-sm text-gray-600">{entry.notes}</p>}
-            <p className="text-xs text-gray-400 mt-1">
+            {entry.notes && <p className="text-sm text-gray-600 dark:text-gray-400">{entry.notes}</p>}
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
               Supplier: {entry.supplier_name || 'Unknown'} (ID: {entry.supplier_id || 'N/A'})
             </p>
           </div>
@@ -322,17 +322,17 @@ const DataManagement = () => {
       case 'users':
         return (
           <div>
-            <p className="font-semibold text-gray-900">👤 {entry.username}</p>
-            <p className="text-sm text-gray-600">Role: {entry.role}</p>
-            <p className="text-xs text-gray-400 mt-1">ID: {entry.id || entry._id}</p>
-            <p className="text-xs text-red-600 mt-1">⚠️ Deleting users affects login access!</p>
+            <p className="font-semibold text-gray-900 dark:text-gray-100">👤 {entry.username}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">Role: {entry.role}</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">ID: {entry.id || entry._id}</p>
+            <p className="text-xs text-red-600 dark:text-red-400 mt-1">⚠️ Deleting users affects login access!</p>
           </div>
         );
 
       default:
         return (
           <div>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
               {JSON.stringify(entry, null, 2).substring(0, 200)}...
             </p>
           </div>
@@ -341,7 +341,7 @@ const DataManagement = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50">
+    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Header
         title="Data Management"
         subtitle="⚠️ Admin Only - Review and delete individual entries carefully"
@@ -349,15 +349,15 @@ const DataManagement = () => {
 
       <div className="container mx-auto px-4 py-6">
         {/* Warning Banner */}
-        <Card className="p-4 mb-6 bg-red-50 border-red-300">
+        <Card className="p-4 mb-6 bg-red-50 dark:bg-red-900/30 border-red-300 dark:border-red-700 transition-colors">
           <div className="flex items-start gap-3">
             <span className="text-3xl">⚠️</span>
             <div>
-              <h3 className="font-bold text-red-900 text-lg">DANGER ZONE - Admin Only</h3>
-              <p className="text-red-800 text-sm mt-1">
+              <h3 className="font-bold text-red-900 dark:text-red-300 text-lg">DANGER ZONE - Admin Only</h3>
+              <p className="text-red-800 dark:text-red-300 text-sm mt-1">
                 This page allows you to permanently delete data. <strong>Deletions cannot be undone!</strong>
               </p>
-              <p className="text-red-700 text-sm mt-1">
+              <p className="text-red-700 dark:text-red-400 text-sm mt-1">
                 Review each entry carefully before deleting. When in doubt, DO NOT DELETE.
               </p>
             </div>
@@ -365,8 +365,8 @@ const DataManagement = () => {
         </Card>
 
         {/* Collection Selector */}
-        <Card className="p-6 mb-6">
-          <h3 className="font-semibold text-gray-900 mb-4">Select Collection to Review</h3>
+        <Card className="p-6 mb-6 dark:bg-gray-800 dark:border-gray-700 transition-colors">
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-4">Select Collection to Review</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {collections.map((collection) => (
               <button
@@ -377,8 +377,8 @@ const DataManagement = () => {
                 }}
                 className={`p-3 rounded-lg border transition-colors ${
                   selectedCollection === collection.key
-                    ? 'bg-blue-600 text-white border-blue-700'
-                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-500'
+                    ? 'bg-blue-600 text-white border-blue-700 dark:bg-blue-700 dark:border-blue-600'
+                    : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:border-blue-500 dark:hover:border-blue-400'
                 }`}
               >
                 {collection.name}
@@ -388,37 +388,37 @@ const DataManagement = () => {
         </Card>
 
         {/* Collection Stats */}
-        <Card className="p-6 mb-6">
+        <Card className="p-6 mb-6 dark:bg-gray-800 dark:border-gray-700 transition-colors">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <p className="text-sm text-gray-600">Collection</p>
-              <p className="text-xl font-bold text-gray-900">
+              <p className="text-sm text-gray-600 dark:text-gray-400">Collection</p>
+              <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
                 {collections.find(c => c.key === selectedCollection)?.name}
               </p>
             </div>
             <div>
-              <p className="text-sm text-gray-600">Total Entries</p>
-              <p className="text-xl font-bold text-blue-600">{totalItems}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Total Entries</p>
+              <p className="text-xl font-bold text-blue-600 dark:text-blue-400">{totalItems}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-600">Current Page</p>
-              <p className="text-xl font-bold text-gray-900">{currentPage} / {totalPages}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Current Page</p>
+              <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{currentPage} / {totalPages}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-600">Showing</p>
-              <p className="text-xl font-bold text-gray-900">{entries.length} entries</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Showing</p>
+              <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{entries.length} entries</p>
             </div>
           </div>
         </Card>
 
         {/* Entries List */}
-        <Card className="p-6">
+        <Card className="p-6 dark:bg-gray-800 dark:border-gray-700 transition-colors">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="font-semibold text-gray-900 text-lg">Review Entries</h3>
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Review Entries</h3>
             <Button
               onClick={fetchData}
               disabled={loading}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white transition-colors"
             >
               {loading ? '🔄 Loading...' : '🔄 Refresh'}
             </Button>
@@ -426,11 +426,11 @@ const DataManagement = () => {
 
           {loading ? (
             <div className="text-center py-12">
-              <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
-              <p className="mt-4 text-gray-600">Loading entries...</p>
+              <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 dark:border-blue-400 border-t-transparent"></div>
+              <p className="mt-4 text-gray-600 dark:text-gray-400">Loading entries...</p>
             </div>
           ) : entries.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
+            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
               <p className="text-2xl mb-2">📭</p>
               <p>No entries found in this collection</p>
             </div>
@@ -445,8 +445,8 @@ const DataManagement = () => {
                     ref={isHighlighted ? highlightedRef : null}
                     className={`p-4 rounded-lg border flex justify-between items-start gap-4 transition-all ${
                       isHighlighted
-                        ? 'bg-yellow-100 border-yellow-500 border-2 shadow-lg'
-                        : 'bg-gray-50 border-gray-200 hover:border-blue-300'
+                        ? 'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-500 dark:border-yellow-700 border-2 shadow-lg'
+                        : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 hover:border-blue-300 dark:hover:border-blue-500'
                     }`}
                   >
                     <div className="flex-1">
@@ -455,7 +455,7 @@ const DataManagement = () => {
 
                     <Button
                       onClick={() => handleDelete(entry)}
-                      className="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 whitespace-nowrap"
+                      className="bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white text-sm px-4 py-2 whitespace-nowrap transition-colors"
                     >
                       🗑️ Delete
                     </Button>

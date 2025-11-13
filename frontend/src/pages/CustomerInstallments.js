@@ -894,7 +894,7 @@ const CustomerInstallments = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
           <p className="mt-4 text-amber-700 font-medium">Loading customer data...</p>
@@ -904,7 +904,7 @@ const CustomerInstallments = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Header 
         title="Customer Installments & Debits" 
         subtitle="Manage customer payments, installments, and debt records for jewellery business"
@@ -966,7 +966,7 @@ const CustomerInstallments = () => {
                     className={`p-3 rounded-lg border transition-all ${
                       selectedCustomer?.id === customer.id
                         ? 'bg-amber-100 border-amber-500 shadow-md'
-                        : 'bg-white border-gray-200 hover:border-amber-300'
+                        : 'bg-white dark:bg-gray-800 border-gray-200 hover:border-amber-300'
                     }`}
                   >
                     <div className="flex justify-between items-start gap-2">
@@ -1040,7 +1040,7 @@ const CustomerInstallments = () => {
                 {selectedCustomer.address && <p className="text-gray-600">📍 {selectedCustomer.address}</p>}
                 
                 {customerBalance && (
-                  <div className="mt-3 p-3 bg-white rounded border">
+                  <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded border">
                     <p className="text-sm font-medium text-gray-900">Account Balance</p>
                     <p className="text-lg font-bold text-amber-600">₹{customerBalance.balance?.toLocaleString('en-IN') || 0}</p>
                   </div>
@@ -1049,7 +1049,7 @@ const CustomerInstallments = () => {
 
               {/* Tab Navigation */}
               <div className="flex flex-col gap-2 w-full lg:w-auto">
-                <div className="flex bg-white rounded-lg p-1 border">
+                <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 border">
                   <button
                     onClick={() => setActiveTab('installments')}
                     className={`px-3 py-2 text-sm rounded ${
@@ -1223,7 +1223,7 @@ const CustomerInstallments = () => {
                       ) : (
                         <div className="space-y-2 max-h-60 overflow-y-auto">
                           {installmentPayments.map((payment) => (
-                            <div key={payment.id} className="p-3 bg-white rounded border flex justify-between items-center">
+                            <div key={payment.id} className="p-3 bg-white dark:bg-gray-800 rounded border flex justify-between items-center">
                               <div>
                                 <p className="font-medium text-gray-900">₹{payment.amount?.toLocaleString('en-IN')}</p>
                                 <p className="text-sm text-gray-600">{formatDate(payment.payment_date)}</p>
@@ -1285,7 +1285,7 @@ const CustomerInstallments = () => {
                       console.log(`📋 Debit keys:`, Object.keys(debit));
 
                       return (
-                      <div key={debit.id || debit._id || index} className={`p-4 bg-white rounded-lg border transition-colors ${
+                      <div key={debit.id || debit._id || index} className={`p-4 bg-white dark:bg-gray-800 rounded-lg border transition-colors ${
                         isOverdue(debit.follow_up_date || debit.due_date)
                           ? 'border-red-500 bg-red-50'
                           : isToday(debit.follow_up_date || debit.due_date)
@@ -1396,7 +1396,7 @@ const CustomerInstallments = () => {
         {/* Add Customer Modal */}
         {showAddCustomer && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Add New Customer</h3>
               <form onSubmit={handleAddCustomer} className="space-y-4">
                 <div>
@@ -1448,7 +1448,7 @@ const CustomerInstallments = () => {
         {/* Edit Customer Modal */}
         {showEditCustomer && editingCustomer && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Customer</h3>
               <form onSubmit={handleUpdateCustomer} className="space-y-4">
                 <div>
@@ -1501,7 +1501,7 @@ const CustomerInstallments = () => {
         {/* Add Plan Modal */}
         {showAddPlan && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Create Installment Plan</h3>
               <form onSubmit={handleAddPlan} className="space-y-4">
                 <div>
@@ -1577,7 +1577,7 @@ const CustomerInstallments = () => {
         {/* Record Payment Modal */}
         {showRecordPayment && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Record Payment</h3>
               <form onSubmit={handleRecordPayment} className="space-y-4">
                 <div>
@@ -1645,7 +1645,7 @@ const CustomerInstallments = () => {
         {/* Edit Payment Modal */}
         {showEditPayment && editingPayment && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Payment</h3>
               <form onSubmit={handleUpdatePayment} className="space-y-4">
                 <div>
@@ -1712,7 +1712,7 @@ const CustomerInstallments = () => {
         {/* Add Pending Bill Modal - SIMPLIFIED */}
         {showAddDebit && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Pending Bill</h3>
               <p className="text-sm text-gray-600 mb-4">
                 Track customers who owe you money
@@ -1809,7 +1809,7 @@ const CustomerInstallments = () => {
         {/* Debit Payment Modal */}
         {showDebitPayment && selectedDebit && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Record Debit Payment</h3>
               <div className="mb-4 p-3 bg-gray-50 rounded border">
                 <p className="text-sm font-medium text-gray-900">{selectedDebit.description}</p>
@@ -1883,7 +1883,7 @@ const CustomerInstallments = () => {
         {/* Voucher Modal */}
         {showVoucherModal && generatedVoucher && voucherData && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-2xl p-6 bg-white max-h-screen overflow-y-auto">
+            <Card className="w-full max-w-2xl p-6 bg-white dark:bg-gray-800 max-h-screen overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xl font-semibold text-gray-900">Payment Voucher Generated! 🎉</h3>
                 <Button
@@ -1980,7 +1980,7 @@ const CustomerInstallments = () => {
         {/* Follow-up Date Modal */}
         {showFollowUpModal && followUpTarget && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white">
+            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Set Follow-up Reminder</h3>
               <p className="text-sm text-gray-600 mb-4">
                 Customer postponed payment? Set a follow-up date to call them again.
