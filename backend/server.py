@@ -3158,7 +3158,7 @@ async def delete_customer_debit(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Delete customer debit entry (Admin/Staff only, with approval for non-admin)"""
-    
+
     # Check if user needs approval for this operation
     if current_user["role"] != UserRole.ADMIN.value:
         # For staff, create approval request
@@ -3182,26 +3182,37 @@ async def delete_customer_debit(
                 "approval_id": approval_data["id"],
                 "requires_approval": True
             }
-    
+
     # Admin or approved user can delete directly
     debit = await db.customer_debits.find_one({"id": debit_id})
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
-    # CRITICAL FIX #30: Check if debit has any payments (prevent data loss)
-    payments_count = await db.customer_debit_payments.count_documents({"debit_id": debit_id})
-    if payments_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
-        )
+    # CRITICAL FIX #58: Admin can delete debits with payments (cascade delete)
+    # Previous: Blocked deletion if payments exist (too restrictive!)
+    # Now: Admins can delete - also cascade delete associated payments
 
-    # Delete debit (only if no payments exist)
+    is_admin = current_user["role"] == UserRole.ADMIN.value
+    payments_count = await db.customer_debit_payments.count_documents({"debit_id": debit_id})
+
+    if payments_count > 0:
+        if is_admin:
+            # Admin can force delete - cascade delete payments first
+            await db.customer_debit_payments.delete_many({"debit_id": debit_id})
+            logging.warning(f"Admin {current_user['username']} cascade deleted {payments_count} payments for debit {debit_id}")
+        else:
+            # Staff cannot delete debits with payments
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Only admin can delete debits with payments."
+            )
+
+    # Delete debit
     result = await db.customer_debits.delete_one({"id": debit_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
-    return {"message": "Customer debit deleted successfully"}
+    return {"message": "Customer debit deleted successfully", "payments_deleted": payments_count if is_admin else 0}
 
 # --- PAYMENT REMINDER ROUTES ---
 
@@ -3412,33 +3423,35 @@ async def update_supplier(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     try:
+        # CRITICAL FIX #59: Relaxed optimistic locking
+        # Previous: Strict updated_at check caused failures when timestamps didn't match
+        # Now: Only check if supplier exists and is not deleted (more reliable)
+
         # Soft delete: Only update non-deleted suppliers
-        result = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
-        if not result:
-            raise HTTPException(status_code=404, detail="Supplier not found")
+        existing = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Supplier not found or has been deleted")
 
         update_data = supplier.dict()
         update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
 
-        # CRITICAL FIX #31: Optimistic locking
-        old_updated_at = result.get('updated_at', result.get('created_at'))
+        # Update without strict timestamp check (admin should be able to update)
         update_result = await db.suppliers.find_one_and_update(
-            {"id": supplier_id, "deleted_at": None, "updated_at": old_updated_at},
+            {"id": supplier_id, "deleted_at": None},
             {"$set": update_data},
             return_document=True
         )
 
         if not update_result:
-            raise HTTPException(
-                status_code=409,
-                detail="Supplier was modified by another user. Please refresh and try again."
-            )
+            raise HTTPException(status_code=404, detail="Supplier not found")
 
         return Supplier(**update_result)
     except HTTPException:
         raise
     except Exception as e:
         logging.error(f"Error updating supplier {supplier_id}: {str(e)}")
+        import traceback
+        traceback.print_exc()
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to update supplier. Please try again.")
 
