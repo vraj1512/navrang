@@ -2696,7 +2696,22 @@ async def update_installment_payment(
             "is_active": remaining > 0
         }}
     )
-    
+
+    # CRITICAL FIX #41: Audit log for payment update (compliance requirement)
+    await create_audit_log(
+        action="update",
+        resource_type="installment_payment",
+        resource_id=payment_id,
+        user=current_user,
+        details={
+            "old_amount": old_amount,
+            "new_amount": payment_update.amount,
+            "amount_difference": amount_difference,
+            "plan_id": existing_payment["plan_id"],
+            "payment_method": payment_update.payment_method
+        }
+    )
+
     # Get updated payment
     updated_payment = await db.installment_payments.find_one({"id": payment_id})
     return InstallmentPayment(**updated_payment)
@@ -2764,7 +2779,21 @@ async def delete_installment_payment(
                 "is_active": remaining > 0
             }}
         )
-    
+
+    # CRITICAL FIX #41: Audit log for payment deletion (compliance requirement)
+    await create_audit_log(
+        action="delete",
+        resource_type="installment_payment",
+        resource_id=payment_id,
+        user=current_user,
+        details={
+            "deleted_amount": payment["amount"],
+            "plan_id": payment["plan_id"],
+            "payment_date": payment.get("payment_date"),
+            "payment_method": payment.get("payment_method")
+        }
+    )
+
     return {"message": "Payment deleted successfully"}
 
 @api_router.delete("/installment-plans/{plan_id}")
