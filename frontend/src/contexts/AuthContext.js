@@ -19,9 +19,17 @@ export const AuthProvider = ({ children }) => {
   const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
 
   // CRITICAL FIX #60: Check authentication via httpOnly cookie on mount
-  // No longer storing JWT in localStorage - it's in httpOnly cookie
+  // CRITICAL FIX #63: Auto-migration for PWA users with old localStorage tokens
   useEffect(() => {
     const checkAuth = async () => {
+      // Clean up old localStorage tokens from pre-cookie implementation
+      const oldToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      if (oldToken) {
+        console.log('🔄 Migrating from old token-based auth to httpOnly cookies');
+        localStorage.removeItem('nj_token');
+        sessionStorage.removeItem('nj_token');
+      }
+
       const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
 
       if (savedUser) {
@@ -34,8 +42,8 @@ export const AuthProvider = ({ children }) => {
           // If successful, restore user from localStorage
           setUser(JSON.parse(savedUser));
         } catch (error) {
-          // Cookie expired or invalid - clear user data
-          console.log('Session expired or invalid');
+          // Cookie expired or invalid - clear user data and force re-login
+          console.log('Session expired or invalid - please log in again');
           localStorage.removeItem('nj_user');
           sessionStorage.removeItem('nj_user');
           setUser(null);
