@@ -2189,17 +2189,24 @@ async def delete_customer(
             "status": {"$ne": "paid"}  # Exclude fully paid debits
         })
 
-        # CRITICAL: Check for active installment plans
+        # CRITICAL FIX #40: Check for active installment plans (use is_active, not status)
+        # InstallmentPlan model has is_active field, not status field
         plans_count = await db.installment_plans.count_documents({
             "customer_id": customer_id,
-            "status": {"$ne": "completed"}  # Exclude completed plans
+            "is_active": True  # Only count active plans
         })
 
-        # Prevent deletion if customer has outstanding balance
-        if debits_count > 0 or plans_count > 0:
+        # CRITICAL FIX #39: Check for pending payment reminders
+        reminders_count = await db.payment_reminders.count_documents({
+            "customer_id": customer_id,
+            "status": {"$in": ["pending", "sent"]}  # Exclude completed reminders
+        })
+
+        # Prevent deletion if customer has outstanding balance or pending reminders
+        if debits_count > 0 or plans_count > 0 or reminders_count > 0:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills and {plans_count} active installment plans. Please settle all accounts first."
+                detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills, {plans_count} active installment plans, and {reminders_count} pending reminders. Please settle all accounts first."
             )
 
         # AUDIT LOG: Customer deletion
