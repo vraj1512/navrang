@@ -454,35 +454,95 @@ async def create_payment_reminders():
         today = datetime.now(timezone.utc).date().isoformat()
         tomorrow = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
 
-        # Create reminders for installment schedules due today or overdue
-        installments_cursor = db.installment_schedules.find({
-            "status": {"$in": ["pending", "partial", "overdue"]},
-            "due_date": {"$lte": tomorrow}  # Due today or tomorrow
-        })
-        installments = await installments_cursor.to_list(length=None)
+        # CRITICAL FIX #52: Process in batches to prevent memory exhaustion
+        # Previous: Fetched ALL overdue installments at once (OOM with 10k+ records)
+        # Now: Process in batches of 1000 for memory efficiency
 
         reminders_created = 0
-        for inst in installments:
-            # Check if reminder already exists for this installment
-            existing = await db.payment_reminders.find_one({
-                "installment_plan_id": inst.get("plan_id"),
-                "due_date": inst.get("due_date"),
-                "customer_id": inst.get("customer_id"),
-                "status": {"$in": ["pending", "sent"]}  # Don't create if already paid/skipped
-            })
+        batch_size = 1000
+        skip = 0
 
-            if not existing:
-                # Get customer info
-                customer = await db.customers.find_one({"id": inst.get("customer_id")})
-                if customer:
+        while True:
+            # Fetch installment schedules in batches
+            installments = await db.installment_schedules.find({
+                "status": {"$in": ["pending", "partial", "overdue"]},
+                "due_date": {"$lte": tomorrow}
+            }).skip(skip).limit(batch_size).to_list(length=batch_size)
+
+            if not installments:
+                break  # No more records
+
+            for inst in installments:
+                # Check if reminder already exists for this installment
+                existing = await db.payment_reminders.find_one({
+                    "installment_plan_id": inst.get("plan_id"),
+                    "due_date": inst.get("due_date"),
+                    "customer_id": inst.get("customer_id"),
+                    "status": {"$in": ["pending", "sent"]}  # Don't create if already paid/skipped
+                })
+
+                if not existing:
+                    # Get customer info
+                    customer = await db.customers.find_one({"id": inst.get("customer_id")})
+                    if customer:
+                        reminder = {
+                            "id": str(uuid.uuid4()),
+                            "customer_id": inst.get("customer_id"),
+                            "customer_name": customer.get("name"),
+                            "installment_plan_id": inst.get("plan_id"),
+                            "due_date": inst.get("due_date"),
+                            "amount": inst.get("due_amount", 0),
+                            "reminder_type": "overdue" if inst.get("status") == "overdue" else "installment",
+                            "status": "pending",
+                            "whatsapp_sent": False,
+                            "push_sent": False,
+                            "created_at": datetime.now(timezone.utc).isoformat()
+                        }
+                        await db.payment_reminders.insert_one(reminder)
+                        reminders_created += 1
+
+            skip += batch_size  # Move to next batch
+
+        # Create reminders for customer debits due today or overdue (also batched)
+        skip = 0  # Reset skip for debits batch
+
+        while True:
+            debits = await db.customer_debits.find({
+                "status": {"$in": ["pending", "partial"]},
+                "due_date": {"$ne": None},
+                "$expr": {
+                    "$lte": [
+                        {"$dateFromString": {"dateString": "$due_date"}},
+                        {"$dateFromString": {"dateString": tomorrow}}
+                    ]
+                }
+            }).skip(skip).limit(batch_size).to_list(length=batch_size)
+
+            if not debits:
+                break  # No more records
+
+            for debit in debits:
+                # Check if reminder already exists
+                due_date_str = debit.get("due_date")
+                if isinstance(due_date_str, date):
+                    due_date_str = due_date_str.isoformat()
+
+                existing = await db.payment_reminders.find_one({
+                    "customer_id": debit.get("customer_id"),
+                    "due_date": due_date_str,
+                    "reminder_type": "overdue",
+                    "status": {"$in": ["pending", "sent"]}
+                })
+
+                if not existing:
                     reminder = {
                         "id": str(uuid.uuid4()),
-                        "customer_id": inst.get("customer_id"),
-                        "customer_name": customer.get("name"),
-                        "installment_plan_id": inst.get("plan_id"),
-                        "due_date": inst.get("due_date"),
-                        "amount": inst.get("due_amount", 0),
-                        "reminder_type": "overdue" if inst.get("status") == "overdue" else "installment",
+                        "customer_id": debit.get("customer_id"),
+                        "customer_name": debit.get("customer_name"),
+                        "installment_plan_id": None,
+                        "due_date": due_date_str,
+                        "amount": debit.get("remaining_amount", debit.get("debit_amount", 0)),
+                        "reminder_type": "overdue",
                         "status": "pending",
                         "whatsapp_sent": False,
                         "push_sent": False,
@@ -491,48 +551,7 @@ async def create_payment_reminders():
                     await db.payment_reminders.insert_one(reminder)
                     reminders_created += 1
 
-        # Create reminders for customer debits due today or overdue
-        debits_cursor = db.customer_debits.find({
-            "status": {"$in": ["pending", "partial"]},
-            "due_date": {"$ne": None},
-            "$expr": {
-                "$lte": [
-                    {"$dateFromString": {"dateString": "$due_date"}},
-                    {"$dateFromString": {"dateString": tomorrow}}
-                ]
-            }
-        })
-        debits = await debits_cursor.to_list(length=None)
-
-        for debit in debits:
-            # Check if reminder already exists
-            due_date_str = debit.get("due_date")
-            if isinstance(due_date_str, date):
-                due_date_str = due_date_str.isoformat()
-
-            existing = await db.payment_reminders.find_one({
-                "customer_id": debit.get("customer_id"),
-                "due_date": due_date_str,
-                "reminder_type": "overdue",
-                "status": {"$in": ["pending", "sent"]}
-            })
-
-            if not existing:
-                reminder = {
-                    "id": str(uuid.uuid4()),
-                    "customer_id": debit.get("customer_id"),
-                    "customer_name": debit.get("customer_name"),
-                    "installment_plan_id": None,
-                    "due_date": due_date_str,
-                    "amount": debit.get("remaining_amount", debit.get("debit_amount", 0)),
-                    "reminder_type": "overdue",
-                    "status": "pending",
-                    "whatsapp_sent": False,
-                    "push_sent": False,
-                    "created_at": datetime.now(timezone.utc).isoformat()
-                }
-                await db.payment_reminders.insert_one(reminder)
-                reminders_created += 1
+            skip += batch_size  # Move to next batch
 
         logging.info(f"✅ Created {reminders_created} new payment reminders")
 
@@ -3051,41 +3070,57 @@ async def update_customer_debit(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update customer debit entry"""
-    
+
+    # CRITICAL FIX #49: Use atomic find_one_and_update to prevent race conditions
+    # Previous: Read existing_debit, calculate, then update separately (race condition!)
+    # Now: Single atomic operation with aggregation pipeline for calculations
+
     existing_debit = await db.customer_debits.find_one({"id": debit_id})
     if not existing_debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
-    
+
     # Get customer info
     customer = await db.customers.find_one({"id": debit_update.customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
-    
-    update_data = {
-        "customer_id": debit_update.customer_id,
-        "customer_name": customer["name"],
-        "debit_amount": debit_update.debit_amount,
-        "description": debit_update.description,
-        "due_date": debit_update.due_date.isoformat() if debit_update.due_date and hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date,
-        "payment_method": debit_update.payment_method,
-        "updated_at": datetime.now(timezone.utc).isoformat()
-    }
-    
-    # Recalculate remaining amount
-    new_remaining = debit_update.debit_amount - existing_debit["paid_amount"]
-    update_data["remaining_amount"] = new_remaining
-    
-    # Update status
-    if new_remaining <= 0:
-        update_data["status"] = "paid"
-    elif existing_debit["paid_amount"] > 0:
-        update_data["status"] = "partial"
-    else:
-        update_data["status"] = "pending"
-    
-    await db.customer_debits.update_one({"id": debit_id}, {"$set": update_data})
-    
-    updated_debit = await db.customer_debits.find_one({"id": debit_id})
+
+    # Use aggregation pipeline update for atomic calculation of remaining_amount and status
+    # This ensures concurrent updates don't corrupt data
+    updated_debit = await db.customer_debits.find_one_and_update(
+        {"id": debit_id},
+        [
+            {
+                "$set": {
+                    "customer_id": debit_update.customer_id,
+                    "customer_name": customer["name"],
+                    "debit_amount": debit_update.debit_amount,
+                    "description": debit_update.description,
+                    "due_date": debit_update.due_date.isoformat() if debit_update.due_date and hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date,
+                    "payment_method": debit_update.payment_method,
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    # Atomic calculation using current paid_amount from document
+                    "remaining_amount": {"$subtract": [debit_update.debit_amount, "$paid_amount"]},
+                    # Atomic status calculation
+                    "status": {
+                        "$cond": [
+                            {"$lte": [{"$subtract": [debit_update.debit_amount, "$paid_amount"]}, 0]},
+                            "paid",
+                            {"$cond": [
+                                {"$gt": ["$paid_amount", 0]},
+                                "partial",
+                                "pending"
+                            ]}
+                        ]
+                    }
+                }
+            }
+        ],
+        return_document=True  # Return updated document
+    )
+
+    if not updated_debit:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+
     return CustomerDebit(**updated_debit)
 
 @api_router.delete("/customer-debits/{debit_id}")
@@ -3467,14 +3502,28 @@ async def upload_file(
     current_user: dict = Depends(get_current_user)  # Require authentication
 ):
     try:
-        # Check file size (10MB limit) - do this first before reading content
-        file_content = await file.read()
-        file_size_mb = len(file_content) / (1024 * 1024)
+        # CRITICAL FIX #50: Check Content-Length header BEFORE reading file
+        # Previous: Loaded entire file into memory then checked size (memory exhaustion!)
+        # Now: Reject oversized files before consuming server memory
 
-        if file_size_mb > 10:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            file_size_mb = int(content_length) / (1024 * 1024)
+            if file_size_mb > 10:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File size ({file_size_mb:.2f}MB) exceeds 10MB limit. Please upload a smaller file."
+                )
+
+        # Now safe to read file content (already validated size)
+        file_content = await file.read()
+
+        # Double-check actual file size (defense-in-depth)
+        actual_size_mb = len(file_content) / (1024 * 1024)
+        if actual_size_mb > 10:
             raise HTTPException(
                 status_code=400,
-                detail="File size exceeds 10MB limit."
+                detail=f"File size ({actual_size_mb:.2f}MB) exceeds 10MB limit."
             )
 
         # Validate file type with magic byte checking
@@ -4036,7 +4085,8 @@ async def get_settlements(
 async def get_supplier_settlements(
     supplier_id: str,
     page: int = 1,
-    page_size: int = 50
+    page_size: int = 50,
+    _: dict = Depends(get_current_user)
 ):
     """Get settlements for a specific supplier with pagination"""
     result = await paginate_results(
