@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import apiClient from "../utils/api";
 import { API } from "../App";
 import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
@@ -26,7 +26,7 @@ const LedgerView = () => {
 
   const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API}/suppliers?page=1&page_size=100`);
+      const response = await apiClient.get('/suppliers?page=1&page_size=100');
 
       // Handle paginated response
       if (response.data.items) {
@@ -50,9 +50,9 @@ const LedgerView = () => {
     setLoading(true);
     try {
       const [ledgerRes, entriesRes] = await Promise.all([
-        axios.get(`${API}/ledger/supplier/${supplierId}`),
+        apiClient.get(`/ledger/supplier/${supplierId}`),
         // Try with pagination parameters
-        axios.get(`${API}/jewellery-entries?page=1&page_size=1000`)
+        apiClient.get('/jewellery-entries?page=1&page_size=1000')
       ]);
 
       setSupplierDetails(ledgerRes.data);
@@ -89,7 +89,7 @@ const LedgerView = () => {
   const handleDeleteEntry = async (entryId) => {
     if (window.confirm("Are you sure you want to delete this entry?")) {
       try {
-        await axios.delete(`${API}/jewellery-entries/${entryId}`);
+        await apiClient.delete(`/jewellery-entries/${entryId}`);
         toast.success("Entry deleted successfully");
         if (selectedSupplierId) {
           fetchSupplierDetails(selectedSupplierId);
@@ -104,7 +104,7 @@ const LedgerView = () => {
   const handleDeleteSettlement = async (settlementId) => {
     if (window.confirm("Are you sure you want to delete this settlement?")) {
       try {
-        await axios.delete(`${API}/settlements/${settlementId}`);
+        await apiClient.delete(`/settlements/${settlementId}`);
         toast.success("Settlement deleted successfully");
         if (selectedSupplierId) {
           fetchSupplierDetails(selectedSupplierId);

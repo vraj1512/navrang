@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import apiClient from "../utils/api";
 import { API } from "../App";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -27,7 +27,7 @@ const SettlementForm = () => {
 
   const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API}/suppliers`);
+      const response = await apiClient.get('/suppliers');
       console.log('📦 Suppliers response:', response);
       console.log('📦 Suppliers data:', response.data);
       console.log('📦 Is array?', Array.isArray(response.data));
@@ -59,7 +59,7 @@ const SettlementForm = () => {
 
   const fetchLedger = async () => {
     try {
-      const response = await axios.get(`${API}/ledger`);
+      const response = await apiClient.get('/ledger');
       console.log('📊 Ledger response:', response);
       console.log('📊 Ledger data:', response.data);
       console.log('📊 Is array?', Array.isArray(response.data));
@@ -132,7 +132,7 @@ const SettlementForm = () => {
         notes: notes
       };
 
-      await axios.post(`${API}/settlements`, settlementData);
+      await apiClient.post('/settlements', settlementData);
       toast.success("Settlement recorded successfully");
 
       // Reset form
