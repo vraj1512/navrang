@@ -261,11 +261,18 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         username: str = payload.get("sub")
         if username is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        
+
         user = await get_user_from_db(username)
         if user is None:
             raise HTTPException(status_code=401, detail="User not found")
-        
+
+        # CRITICAL FIX #16: Check if user has been soft-deleted
+        if user.get("deleted_at") is not None:
+            raise HTTPException(
+                status_code=401,
+                detail="User account has been deactivated. Please contact admin."
+            )
+
         return user
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
@@ -1348,6 +1355,21 @@ async def login(request: Request, user_data: UserLogin):
 
     # Get user from database
     user = await get_user_from_db(user_data.username)
+
+    # CRITICAL FIX #15: Check if user is deleted BEFORE password verification
+    if user and user.get("deleted_at") is not None:
+        # AUDIT LOG: Failed login attempt (deleted user)
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user=user,
+            details={"reason": "user_deleted"},
+            ip_address=client_ip
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="User account has been deactivated. Please contact admin."
+        )
 
     if not user or not verify_password(user_data.password, user["password_hash"]):
         # AUDIT LOG: Failed login attempt
@@ -2734,33 +2756,25 @@ async def record_debit_payment(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Record payment against customer debit"""
-    
+
     # Get debit
     debit = await db.customer_debits.find_one({"id": debit_id})
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
-    
+
     if payment.payment_amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be greater than 0")
-    
-    if payment.payment_amount > debit["remaining_amount"]:
-        raise HTTPException(status_code=400, detail="Payment amount exceeds remaining debit amount")
-    
-    # AUDIT LOG: Debit payment recorded
-    await create_audit_log(
-        action="payment",
-        resource_type="customer_debit_payment",
-        resource_id=debit_id,
-        user=current_user,
-        details={
-            "customer_id": debit["customer_id"],
-            "debit_id": debit_id,
-            "amount": payment.payment_amount,
-            "payment_method": payment.payment_method
-        }
-    )
 
-    # Create payment record
+    # CRITICAL FIX #17: Pre-check for overpayment (informative error)
+    # Note: This is still a race condition check, but the atomic operation below is the real protection
+    current_remaining = debit["remaining_amount"]
+    if payment.payment_amount > current_remaining:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payment amount ₹{payment.payment_amount} exceeds remaining debit amount ₹{current_remaining:.2f}"
+        )
+    
+    # Create payment record object (but don't insert yet)
     payment_data = payment.dict()
     payment_data.update({
         "id": str(uuid.uuid4()),
@@ -2770,13 +2784,14 @@ async def record_debit_payment(
         "created_at": datetime.now(timezone.utc).isoformat(),
         "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date
     })
-    
-    await db.customer_debit_payments.insert_one(payment_data)
 
-    # CRITICAL FIX: Use atomic operations to prevent race conditions
-    # Instead of read-modify-write, use $inc for atomic increment
+    # CRITICAL FIX #17: Use atomic conditional update to prevent overpayment race conditions
+    # Update paid_amount ONLY if remaining_amount is sufficient (prevents concurrent overpayment)
     result = await db.customer_debits.find_one_and_update(
-        {"id": debit_id},
+        {
+            "id": debit_id,
+            "remaining_amount": {"$gte": payment.payment_amount}  # Atomic check: remaining >= payment
+        },
         {
             "$inc": {"paid_amount": payment.payment_amount},
             "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
@@ -2785,9 +2800,28 @@ async def record_debit_payment(
     )
 
     if not result:
-        # Rollback payment record if debit update failed
-        await db.customer_debit_payments.delete_one({"id": payment_data["id"]})
-        raise HTTPException(status_code=500, detail="Failed to update debit")
+        # Payment was rejected due to insufficient balance (race condition detected)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Payment rejected: insufficient balance. Another payment may have been processed simultaneously. Current remaining: ₹{debit['remaining_amount']:.2f}"
+        )
+
+    # Payment accepted - now save the payment record
+    await db.customer_debit_payments.insert_one(payment_data)
+
+    # AUDIT LOG: Debit payment recorded
+    await create_audit_log(
+        action="payment",
+        resource_type="customer_debit_payment",
+        resource_id=payment_data["id"],
+        user=current_user,
+        details={
+            "customer_id": debit["customer_id"],
+            "debit_id": debit_id,
+            "amount": payment.payment_amount,
+            "payment_method": payment.payment_method
+        }
+    )
 
     # Recalculate status and remaining based on atomic result
     new_paid_amount = result.get("paid_amount", 0.0)
