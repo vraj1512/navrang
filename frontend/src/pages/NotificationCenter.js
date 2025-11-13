@@ -269,12 +269,12 @@ const NotificationCenter = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
-      <Header 
-        title="Notification Center" 
-        subtitle="Review and approve pending entries & settlements" 
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+      <Header
+        title="Notification Center"
+        subtitle="Review and approve pending entries & settlements"
       />
-      
+
       {/* Notification Sound */}
       <audio ref={audioRef} preload="auto">
         <source src="data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFTb25vdGhlcXVlLm9yZwBURU5DAAAALQAAAGM=" type="audio/mpeg" />
@@ -287,8 +287,8 @@ const NotificationCenter = () => {
             onClick={() => setActiveTab('all')}
             className={`px-6 py-3 rounded-lg font-medium transition-colors ${
               activeTab === 'all'
-                ? 'bg-amber-600 text-white shadow-md'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-amber-600 text-white shadow-md dark:bg-amber-700'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700'
             }`}
           >
             📋 All ({(pendingApprovals.length || 0) + (paymentReminders.length || 0)})
@@ -297,8 +297,8 @@ const NotificationCenter = () => {
             onClick={() => setActiveTab('approvals')}
             className={`px-6 py-3 rounded-lg font-medium transition-colors ${
               activeTab === 'approvals'
-                ? 'bg-amber-600 text-white shadow-md'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-amber-600 text-white shadow-md dark:bg-amber-700'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700'
             }`}
           >
             ✅ Approvals ({pendingApprovals.length || 0})
@@ -307,8 +307,8 @@ const NotificationCenter = () => {
             onClick={() => setActiveTab('payment_reminders')}
             className={`px-6 py-3 rounded-lg font-medium transition-colors ${
               activeTab === 'payment_reminders'
-                ? 'bg-amber-600 text-white shadow-md'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-amber-600 text-white shadow-md dark:bg-amber-700'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700'
             }`}
           >
             💰 Payment Reminders ({paymentReminders.length || 0})
@@ -318,16 +318,16 @@ const NotificationCenter = () => {
         {isLoading ? (
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading notifications...</p>
+            <p className="mt-4 text-gray-600 dark:text-gray-400">Loading notifications...</p>
           </div>
         ) : (pendingApprovals.length === 0 && paymentReminders.length === 0) ? (
-          <Card className="p-8 text-center border border-amber-200">
+          <Card className="p-8 text-center border border-amber-200 dark:border-gray-700">
             <div className="text-center py-8">
               <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">All Caught Up!</h3>
-              <p className="text-gray-600">No pending notifications at this time.</p>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">All Caught Up!</h3>
+              <p className="text-gray-600 dark:text-gray-400">No pending notifications at this time.</p>
             </div>
           </Card>
         ) : (
@@ -347,13 +347,13 @@ const NotificationCenter = () => {
             {/* Payment Reminders Section */}
             {(activeTab === 'all' || activeTab === 'payment_reminders') && paymentReminders.length > 0 && (
               <div className="space-y-4 mb-8">
-                <h2 className="text-2xl font-bold text-gray-900 mb-4">💰 Payment Reminders</h2>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">💰 Payment Reminders</h2>
                 {paymentReminders.map((reminder) => (
                   <Card key={reminder.id} className="p-6 border border-red-200 shadow-sm hover:shadow-md transition-shadow bg-red-50">
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
-                          <h3 className="text-lg font-semibold text-gray-900">
+                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {reminder.customer_name}
                           </h3>
                           <span className={`px-3 py-1 rounded-full text-xs font-medium ${
@@ -364,7 +364,7 @@ const NotificationCenter = () => {
                             {reminder.reminder_type === 'overdue' ? '🚨 OVERDUE' : '⏰ DUE TODAY'}
                           </span>
                         </div>
-                        <div className="flex items-center gap-6 text-sm text-gray-600">
+                        <div className="flex items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
                           <div>
                             <span className="font-medium">Amount:</span>{' '}
                             <span className="text-red-700 font-bold text-lg">₹{reminder.amount}</span>
@@ -401,7 +401,7 @@ const NotificationCenter = () => {
                               toast.error('Failed to update');
                             }
                           }}
-                          className="bg-green-600 hover:bg-green-700 text-white"
+                          className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white"
                         >
                           ✓ Mark Paid
                         </Button>
@@ -415,16 +415,16 @@ const NotificationCenter = () => {
             {/* Approvals Section */}
             {(activeTab === 'all' || activeTab === 'approvals') && pendingApprovals.length > 0 && (
               <div className="space-y-4">
-                <h2 className="text-2xl font-bold text-gray-900 mb-4">✅ Pending Approvals</h2>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">✅ Pending Approvals</h2>
                 {pendingApprovals.map((approval) => (
-              <Card key={approval.id} className="p-6 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
+              <Card key={approval.id} className="p-6 border border-amber-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Left side - Entry Details */}
                   <div className="flex-1">
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
-                          <h3 className="text-lg font-semibold text-gray-900">
+                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {getEntryTypeLabel(approval.type)}
                           </h3>
                           <Button
@@ -434,7 +434,7 @@ const NotificationCenter = () => {
                             👁️ View Full Details
                           </Button>
                         </div>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
                           Submitted by: <span className="font-medium">{approval.submitted_by_name}</span>
                         </p>
                         <p className="text-xs text-gray-500">
@@ -456,14 +456,14 @@ const NotificationCenter = () => {
                       <div className="flex items-center justify-between">
                         <div className="text-sm">
                           {approval.type === 'jewellery_entry' && approval.data.items && (
-                            <span className="font-medium text-gray-900">
+                            <span className="font-medium text-gray-900 dark:text-gray-100">
                               {approval.data.items.length} item{approval.data.items.length > 1 ? 's' : ''} •
                               {approval.data.items.length === 1 && approval.data.items[0].supplier_name ?
                                 ` ${approval.data.items[0].supplier_name}` : ' Multiple suppliers'}
                             </span>
                           )}
                           {approval.type === 'settlement' && (
-                            <span className="font-medium text-gray-900">
+                            <span className="font-medium text-gray-900 dark:text-gray-100">
                               ₹{approval.data.amount} via {approval.data.mode}
                             </span>
                           )}
@@ -479,23 +479,23 @@ const NotificationCenter = () => {
 
                     {/* Entry Details - Expandable */}
                     {expandedApprovals[approval.id] && approval.type === 'jewellery_entry' && approval.data.items && (
-                      <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                        <h4 className="font-medium text-gray-900 mb-3">📋 Detailed Jewellery Items:</h4>
+                      <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg mb-4">
+                        <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">📋 Detailed Jewellery Items:</h4>
                         <div className="space-y-3">
                           {approval.data.items.map((item, index) => (
                             <div key={index} className="bg-white p-3 rounded border">
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                                 <div>
                                   <span className="font-medium text-gray-700">Supplier:</span>
-                                  <p className="text-gray-900">{item.supplier_name}</p>
+                                  <p className="text-gray-900 dark:text-gray-100">{item.supplier_name}</p>
                                 </div>
                                 <div>
                                   <span className="font-medium text-gray-700">Net Weight:</span>
-                                  <p className="text-gray-900">{item.net_weight}g</p>
+                                  <p className="text-gray-900 dark:text-gray-100">{item.net_weight}g</p>
                                 </div>
                                 <div>
                                   <span className="font-medium text-gray-700">Purity:</span>
-                                  <p className="text-gray-900">{item.purity}K</p>
+                                  <p className="text-gray-900 dark:text-gray-100">{item.purity}K</p>
                                 </div>
                                 <div>
                                   <span className="font-medium text-gray-700">Fine Payable:</span>
@@ -504,7 +504,7 @@ const NotificationCenter = () => {
                                 {item.extra_charges > 0 && (
                                   <div>
                                     <span className="font-medium text-gray-700">Extra Charges:</span>
-                                    <p className="text-gray-900">₹{item.extra_charges}</p>
+                                    <p className="text-gray-900 dark:text-gray-100">₹{item.extra_charges}</p>
                                   </div>
                                 )}
                               </div>
@@ -515,21 +515,21 @@ const NotificationCenter = () => {
                     )}
 
                     {expandedApprovals[approval.id] && approval.type === 'settlement' && (
-                      <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                        <h4 className="font-medium text-gray-900 mb-3">💰 Settlement Details:</h4>
+                      <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg mb-4">
+                        <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">💰 Settlement Details:</h4>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                           <div>
                             <span className="font-medium text-gray-700">Amount:</span>
-                            <p className="text-gray-900">₹{approval.data.amount}</p>
+                            <p className="text-gray-900 dark:text-gray-100">₹{approval.data.amount}</p>
                           </div>
                           <div>
                             <span className="font-medium text-gray-700">Mode:</span>
-                            <p className="text-gray-900">{approval.data.mode}</p>
+                            <p className="text-gray-900 dark:text-gray-100">{approval.data.mode}</p>
                           </div>
                           {approval.data.description && (
                             <div className="md:col-span-3">
                               <span className="font-medium text-gray-700">Description:</span>
-                              <p className="text-gray-900">{approval.data.description}</p>
+                              <p className="text-gray-900 dark:text-gray-100">{approval.data.description}</p>
                             </div>
                           )}
                         </div>
@@ -576,7 +576,7 @@ const NotificationCenter = () => {
                     <div className="space-y-3">
                       <Button
                         onClick={() => handleApprove(approval.id)}
-                        className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3"
+                        className="w-full bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium py-3"
                       >
                         ✅ Approve Entry
                       </Button>
@@ -593,7 +593,7 @@ const NotificationCenter = () => {
                           setSelectedApproval(approval);
                           setShowRejectModal(true);
                         }}
-                        className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3"
+                        className="w-full bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white font-medium py-3"
                       >
                         ❌ Reject Entry
                       </Button>
@@ -613,10 +613,10 @@ const NotificationCenter = () => {
             <Card className="w-full max-w-4xl p-6 bg-white my-8 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h3 className="text-2xl font-bold text-gray-900 mb-2">
+                  <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
                     {getEntryTypeLabel(selectedApproval.type)} - Full Details
                   </h3>
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
                     Submitted by: <span className="font-semibold">{selectedApproval.submitted_by_name}</span>
                   </p>
                   <p className="text-xs text-gray-500">
@@ -625,7 +625,7 @@ const NotificationCenter = () => {
                 </div>
                 <Button
                   onClick={() => setShowDetailModal(false)}
-                  className="bg-gray-500 hover:bg-gray-600 text-white"
+                  className="bg-gray-50 dark:bg-gray-8000 hover:bg-gray-600 text-white"
                 >
                   ✕ Close
                 </Button>
@@ -647,12 +647,12 @@ const NotificationCenter = () => {
               {/* Jewellery Entry Details */}
               {selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items && (
                 <div className="mb-6">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-4">💎 Jewellery Items ({selectedApproval.data.items.length})</h4>
+                  <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">💎 Jewellery Items ({selectedApproval.data.items.length})</h4>
                   <div className="space-y-4">
                     {selectedApproval.data.items.map((item, index) => (
                       <Card key={index} className="p-4 border border-gray-200">
                         <div className="flex items-start justify-between mb-3">
-                          <h5 className="font-semibold text-gray-900">Item #{index + 1}</h5>
+                          <h5 className="font-semibold text-gray-900 dark:text-gray-100">Item #{index + 1}</h5>
                           {item.jewellery_image && (
                             <Button
                               onClick={() => viewImage(item.jewellery_image)}
@@ -664,31 +664,31 @@ const NotificationCenter = () => {
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 text-sm">
                           <div>
-                            <span className="font-medium text-gray-600">Supplier:</span>
-                            <p className="text-gray-900 font-semibold">{item.supplier_name}</p>
+                            <span className="font-medium text-gray-600 dark:text-gray-400">Supplier:</span>
+                            <p className="text-gray-900 dark:text-gray-100 font-semibold">{item.supplier_name}</p>
                           </div>
                           <div>
-                            <span className="font-medium text-gray-600">Net Weight:</span>
-                            <p className="text-gray-900">{item.net_weight}g</p>
+                            <span className="font-medium text-gray-600 dark:text-gray-400">Net Weight:</span>
+                            <p className="text-gray-900 dark:text-gray-100">{item.net_weight}g</p>
                           </div>
                           <div>
-                            <span className="font-medium text-gray-600">Purity:</span>
-                            <p className="text-gray-900">{item.purity}K</p>
+                            <span className="font-medium text-gray-600 dark:text-gray-400">Purity:</span>
+                            <p className="text-gray-900 dark:text-gray-100">{item.purity}K</p>
                           </div>
                           <div>
-                            <span className="font-medium text-gray-600">Fine Payable:</span>
+                            <span className="font-medium text-gray-600 dark:text-gray-400">Fine Payable:</span>
                             <p className="text-amber-600 font-bold">{item.fine_payable}g</p>
                           </div>
                           {item.extra_charges > 0 && (
                             <div>
-                              <span className="font-medium text-gray-600">Extra Charges:</span>
-                              <p className="text-gray-900">₹{item.extra_charges}</p>
+                              <span className="font-medium text-gray-600 dark:text-gray-400">Extra Charges:</span>
+                              <p className="text-gray-900 dark:text-gray-100">₹{item.extra_charges}</p>
                             </div>
                           )}
                           {item.notes && (
                             <div className="col-span-full">
-                              <span className="font-medium text-gray-600">Notes:</span>
-                              <p className="text-gray-900">{item.notes}</p>
+                              <span className="font-medium text-gray-600 dark:text-gray-400">Notes:</span>
+                              <p className="text-gray-900 dark:text-gray-100">{item.notes}</p>
                             </div>
                           )}
                         </div>
@@ -701,21 +701,21 @@ const NotificationCenter = () => {
               {/* Settlement Details */}
               {selectedApproval.type === 'settlement' && (
                 <div className="mb-6">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-4">💰 Settlement Information</h4>
+                  <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">💰 Settlement Information</h4>
                   <Card className="p-4 border border-gray-200">
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
-                        <span className="font-medium text-gray-600">Amount:</span>
-                        <p className="text-gray-900 font-bold text-lg">₹{selectedApproval.data.amount}</p>
+                        <span className="font-medium text-gray-600 dark:text-gray-400">Amount:</span>
+                        <p className="text-gray-900 dark:text-gray-100 font-bold text-lg">₹{selectedApproval.data.amount}</p>
                       </div>
                       <div>
-                        <span className="font-medium text-gray-600">Payment Mode:</span>
-                        <p className="text-gray-900">{selectedApproval.data.mode}</p>
+                        <span className="font-medium text-gray-600 dark:text-gray-400">Payment Mode:</span>
+                        <p className="text-gray-900 dark:text-gray-100">{selectedApproval.data.mode}</p>
                       </div>
                       {selectedApproval.data.description && (
                         <div className="col-span-full">
-                          <span className="font-medium text-gray-600">Description:</span>
-                          <p className="text-gray-900">{selectedApproval.data.description}</p>
+                          <span className="font-medium text-gray-600 dark:text-gray-400">Description:</span>
+                          <p className="text-gray-900 dark:text-gray-100">{selectedApproval.data.description}</p>
                         </div>
                       )}
                     </div>
@@ -726,7 +726,7 @@ const NotificationCenter = () => {
               {/* Notes */}
               {selectedApproval.data.notes && (
                 <div className="mb-6">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-2">📝 Additional Notes</h4>
+                  <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">📝 Additional Notes</h4>
                   <Card className="p-4 bg-blue-50 border border-blue-200">
                     <p className="text-blue-900">{selectedApproval.data.notes}</p>
                   </Card>
@@ -735,7 +735,7 @@ const NotificationCenter = () => {
 
               {/* Images Section */}
               <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-900 mb-3">🖼️ Attachments</h4>
+                <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">🖼️ Attachments</h4>
                 <div className="flex gap-3 flex-wrap">
                   {selectedApproval.data.voucher_image && (
                     <Button
@@ -747,7 +747,7 @@ const NotificationCenter = () => {
                   )}
                   {selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items &&
                    selectedApproval.data.items.filter(item => item.jewellery_image).length > 0 && (
-                    <span className="text-sm text-gray-600 flex items-center">
+                    <span className="text-sm text-gray-600 dark:text-gray-400 flex items-center">
                       💎 {selectedApproval.data.items.filter(item => item.jewellery_image).length} jewellery image(s) available (view from items above)
                     </span>
                   )}
@@ -761,7 +761,7 @@ const NotificationCenter = () => {
                     setShowDetailModal(false);
                     handleApprove(selectedApproval.id);
                   }}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-3 text-lg"
+                  className="flex-1 bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium py-3 text-lg"
                 >
                   ✅ Approve Entry
                 </Button>
@@ -770,7 +770,7 @@ const NotificationCenter = () => {
                     setShowDetailModal(false);
                     setShowRejectModal(true);
                   }}
-                  className="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-3 text-lg"
+                  className="flex-1 bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white font-medium py-3 text-lg"
                 >
                   ❌ Reject Entry
                 </Button>
@@ -783,7 +783,7 @@ const NotificationCenter = () => {
         {showRejectModal && selectedApproval && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <Card className="w-full max-w-md p-6 bg-white">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
                 Reject Entry: {getEntryTypeLabel(selectedApproval.type)}
               </h3>
 
@@ -803,7 +803,7 @@ const NotificationCenter = () => {
                 <Button
                   onClick={handleReject}
                   disabled={!rejectReason.trim()}
-                  className="flex-1 bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+                  className="flex-1 bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white disabled:opacity-50"
                 >
                   Confirm Rejection
                 </Button>
@@ -813,7 +813,7 @@ const NotificationCenter = () => {
                     setSelectedApproval(null);
                     setRejectReason('');
                   }}
-                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                  className="flex-1 bg-gray-50 dark:bg-gray-8000 hover:bg-gray-600 text-white"
                 >
                   Cancel
                 </Button>
@@ -826,11 +826,11 @@ const NotificationCenter = () => {
         {showEditModal && selectedApproval && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
             <Card className="w-full max-w-3xl p-6 bg-white my-8 max-h-[90vh] overflow-y-auto">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
                 ✏️ Edit & Approve: {getEntryTypeLabel(selectedApproval.type)}
               </h3>
 
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+              <div className="bg-amber-50 border border-amber-200 dark:border-gray-700 rounded-lg p-3 mb-4">
                 <p className="text-sm text-amber-800">
                   💡 <strong>Tip:</strong> Edit any incorrect details below (like weights, amounts, etc.) and approve in one step. Images will be preserved - no need to re-upload!
                 </p>
@@ -841,7 +841,7 @@ const NotificationCenter = () => {
                 <div className="space-y-4">
                   {editedData.items.map((item, index) => (
                     <Card key={index} className="p-4 border border-gray-200">
-                      <h4 className="font-semibold text-gray-900 mb-3">Item #{index + 1}</h4>
+                      <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">Item #{index + 1}</h4>
 
                       <div className="grid grid-cols-2 gap-3">
                         {/* Purity Dropdown */}
@@ -1072,7 +1072,7 @@ const NotificationCenter = () => {
                     setSelectedApproval(null);
                     setEditedData({});
                   }}
-                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
+                  className="flex-1 bg-gray-50 dark:bg-gray-8000 hover:bg-gray-600 text-white"
                 >
                   Cancel
                 </Button>

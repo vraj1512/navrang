@@ -131,7 +131,7 @@ const SupplierMaster = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
@@ -157,7 +157,7 @@ const SupplierMaster = () => {
         {/* Add/Edit Form */}
         {showForm && (
           <div className="mb-8 fade-in">
-            <Card className="bg-white p-8 rounded-2xl shadow-xl border-2 border-amber-200">
+            <Card className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl border-2 border-amber-200">
               <h2 className="text-2xl font-bold text-amber-900 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
                 {editingId ? "Edit Supplier" : "Add New Supplier"}
               </h2>
@@ -213,7 +213,7 @@ const SupplierMaster = () => {
         {/* Search Bar */}
         {!showForm && (
           <div className="mb-6">
-            <Card className="bg-white p-4 rounded-lg shadow">
+            <Card className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow">
               <form onSubmit={handleSearch} className="flex gap-2">
                 <div className="flex-1 relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />

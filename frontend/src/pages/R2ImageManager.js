@@ -141,7 +141,7 @@ const R2ImageManager = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
 
       {/* Header */}
@@ -192,7 +192,7 @@ const R2ImageManager = () => {
         </div>
 
         {/* Filters and Search */}
-        <Card className="p-6 mb-8 bg-white">
+        <Card className="p-6 mb-8 bg-white dark:bg-gray-800">
           <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
             <div className="flex gap-2">
               <Button
@@ -240,7 +240,7 @@ const R2ImageManager = () => {
             <div className="text-2xl text-gray-600">Loading images...</div>
           </div>
         ) : filteredImages.length === 0 ? (
-          <Card className="p-12 text-center bg-white">
+          <Card className="p-12 text-center bg-white dark:bg-gray-800">
             <div className="text-6xl mb-4">📁</div>
             <h3 className="text-2xl font-bold text-gray-700 mb-2">No images found</h3>
             <p className="text-gray-500">
@@ -316,7 +316,7 @@ const R2ImageManager = () => {
 
                 {/* Linked Entries */}
                 {!image.is_orphaned && image.linked_entries.length > 0 && (
-                  <div className="mb-4 p-3 bg-white rounded-lg border-2 border-gray-300">
+                  <div className="mb-4 p-3 bg-white dark:bg-gray-800 rounded-lg border-2 border-gray-300">
                     <div className="text-xs font-semibold text-gray-700 mb-3">Connected Entries:</div>
                     <div className="space-y-2 max-h-40 overflow-y-auto">
                       {image.linked_entries.map((entry, idx) => (

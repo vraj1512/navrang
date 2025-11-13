@@ -111,7 +111,7 @@ const PurgeModule = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
       
       {/* Header */}
@@ -152,7 +152,7 @@ const PurgeModule = () => {
         </Card>
 
         {/* Settled Suppliers Selection */}
-        <Card className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
+        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
           <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
             Select Settled Supplier to Purge
           </h2>
@@ -223,7 +223,7 @@ const PurgeModule = () => {
         </Card>
 
         {/* All Suppliers Status */}
-        <Card className="bg-white p-8 rounded-3xl shadow-xl border border-stone-200">
+        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200">
           <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
             All Suppliers Status
           </h2>
