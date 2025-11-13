@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
-import { get, post } from '../utils/api';
+import { get, post, put } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
 import ImageModal from '../components/ImageModal';
@@ -391,7 +391,8 @@ const NotificationCenter = () => {
                         <Button
                           onClick={async () => {
                             try {
-                              await post(`/payment-reminders/${reminder.id}/mark-paid`, {});
+                              // CRITICAL FIX #28: Backend expects PUT not POST
+                              await put(`/payment-reminders/${reminder.id}/mark-paid`, {});
                               toast.success('Marked as paid!');
                               fetchPendingApprovals();
                             } catch (error) {

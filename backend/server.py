@@ -1124,8 +1124,15 @@ class Supplier(BaseModel):
     deleted_at: Optional[str] = None  # Soft delete: NULL = active, timestamp = deleted
 
 class SupplierCreate(BaseModel):
-    name: str
-    contact: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)  # CRITICAL FIX #26: Prevent empty/whitespace/unlimited names
+    contact: Optional[str] = Field(None, max_length=20)
+
+    @validator('name')
+    def validate_name(cls, v):
+        """Ensure name is not empty or whitespace only"""
+        if not v or not v.strip():
+            raise ValueError('Supplier name cannot be empty or whitespace only')
+        return v.strip()  # Strip leading/trailing whitespace
 
 class JewelleryItem(BaseModel):
     supplier_id: str
@@ -1138,7 +1145,7 @@ class JewelleryItem(BaseModel):
     fine_payable: float = Field(..., le=100000)  # Max 100kg fine metal
     extra_charges: float = Field(default=0, le=100_000_000)  # Max ₹10 crore per item
     jewellery_image: Optional[str] = None
-    item_description: Optional[str] = None
+    item_description: Optional[str] = Field(None, max_length=500)  # CRITICAL FIX #27: Limit description length
 
     # Validators for type coercion and validation
     @validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
@@ -1220,7 +1227,7 @@ class Settlement(BaseModel):
     amount: float = Field(..., le=100000)  # Max 100kg fine metal or ₹100 crore cash (for money type)
     rate_per_gram: Optional[float] = Field(None, le=1_000_000)  # Max ₹10 lakh per gram
     cash_paid: Optional[float] = Field(None, le=100_000_000)  # Max ₹10 crore cash paid
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)  # CRITICAL FIX #27: Limit notes length
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
     # Validators for type coercion and validation
@@ -1248,7 +1255,7 @@ class SettlementCreate(BaseModel):
     amount: float = Field(..., gt=0, le=100000)  # Must be positive, max 100kg or ₹10 crore
     rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)  # Must be positive if provided
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)  # Can be 0, max ₹10 crore
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)  # CRITICAL FIX #27: Limit notes length
 
     # Validators for type coercion and validation
     @validator('amount', 'rate_per_gram', pre=True)
@@ -1969,8 +1976,13 @@ async def reject_entry(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Reject a pending entry (Admin only)"""
-    await db.pending_approvals.update_one(
-        {"id": approval_id},
+    # CRITICAL FIX #25: Check if approval is still pending before rejecting
+    # Use atomic update with status check to prevent invalid state transitions
+    update_result = await db.pending_approvals.find_one_and_update(
+        {
+            "id": approval_id,
+            "status": "pending"  # Only reject if still pending
+        },
         {
             "$set": {
                 "status": "rejected",
@@ -1978,9 +1990,17 @@ async def reject_entry(
                 "reviewed_at": datetime.now(timezone.utc).isoformat(),
                 "rejection_reason": rejection_data.get("reason", "No reason provided")
             }
-        }
+        },
+        return_document=True
     )
-    
+
+    if not update_result:
+        # Already approved or rejected
+        raise HTTPException(
+            status_code=409,
+            detail="Approval has already been processed. Refresh to see current status."
+        )
+
     return {"message": "Entry rejected"}
 
 @api_router.get("/approvals/count")
@@ -2700,15 +2720,27 @@ async def delete_installment_plan(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Delete installment plan and related data"""
-    # Delete plan
+    # Get plan info first
+    plan = await db.installment_plans.find_one({"id": plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
+    # CRITICAL FIX #29: Check if plan has any payments (prevent data loss)
+    payments_count = await db.installment_payments.count_documents({"plan_id": plan_id})
+    if payments_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete installment plan - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
+        )
+
+    # Delete plan (only if no payments exist)
     result = await db.installment_plans.delete_one({"id": plan_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Installment plan not found")
-    
-    # Delete related schedules and payments
+
+    # Delete related schedules (payments already verified as empty)
     await db.installment_schedules.delete_many({"plan_id": plan_id})
-    await db.installment_payments.delete_many({"plan_id": plan_id})
-    
+
     return {"message": "Installment plan deleted successfully"}
 
 # --- CUSTOMER DEBIT ROUTES ---
@@ -2997,15 +3029,20 @@ async def delete_customer_debit(
     debit = await db.customer_debits.find_one({"id": debit_id})
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
-    
-    # Delete debit and related payments
+
+    # CRITICAL FIX #30: Check if debit has any payments (prevent data loss)
+    payments_count = await db.customer_debit_payments.count_documents({"debit_id": debit_id})
+    if payments_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
+        )
+
+    # Delete debit (only if no payments exist)
     result = await db.customer_debits.delete_one({"id": debit_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Customer debit not found")
-    
-    # Delete related payments
-    await db.customer_debit_payments.delete_many({"debit_id": debit_id})
-    
+
     return {"message": "Customer debit deleted successfully"}
 
 # --- PAYMENT REMINDER ROUTES ---
