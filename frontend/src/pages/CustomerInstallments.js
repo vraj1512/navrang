@@ -965,8 +965,8 @@ const CustomerInstallments = () => {
                     key={customer.id}
                     className={`p-3 rounded-lg border transition-all ${
                       selectedCustomer?.id === customer.id
-                        ? 'bg-amber-100 border-amber-500 shadow-md'
-                        : 'bg-white dark:bg-gray-800 border-gray-200 hover:border-amber-300'
+                        ? 'bg-amber-100 dark:bg-amber-900/30 border-amber-500 dark:border-amber-600 shadow-md'
+                        : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-amber-300 dark:hover:border-amber-600'
                     }`}
                   >
                     <div className="flex justify-between items-start gap-2">
@@ -974,9 +974,9 @@ const CustomerInstallments = () => {
                         onClick={() => handleCustomerSelect(customer)}
                         className="flex-1 text-left"
                       >
-                        <p className="font-medium text-gray-900">{customer.name}</p>
+                        <p className="font-medium text-gray-900 dark:text-gray-100">{customer.name}</p>
                         {customer.contact && (
-                          <p className="text-sm text-gray-600">📱 {customer.contact}</p>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">📱 {customer.contact}</p>
                         )}
                       </button>
                       <div className="flex gap-1">
