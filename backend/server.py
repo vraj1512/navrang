@@ -2138,10 +2138,23 @@ async def update_customer(
         raise HTTPException(status_code=404, detail="Customer not found")
 
     update_data = customer.dict()
-    await db.customers.update_one({"id": customer_id, "deleted_at": None}, {"$set": update_data})
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
 
-    updated_customer = await db.customers.find_one({"id": customer_id, "deleted_at": None})
-    return Customer(**updated_customer)
+    # CRITICAL FIX #31: Optimistic locking
+    old_updated_at = result.get('updated_at', result.get('created_at'))
+    update_result = await db.customers.find_one_and_update(
+        {"id": customer_id, "deleted_at": None, "updated_at": old_updated_at},
+        {"$set": update_data},
+        return_document=True
+    )
+
+    if not update_result:
+        raise HTTPException(
+            status_code=409,
+            detail="Customer was modified by another user. Please refresh and try again."
+        )
+
+    return Customer(**update_result)
 
 @api_router.delete("/customers/{customer_id}")
 async def delete_customer(
@@ -2398,7 +2411,23 @@ async def update_installment_plan(
     # Update plan
     update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
     if update_data:
-        await db.installment_plans.update_one({"id": plan_id}, {"$set": update_data})
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
+        # CRITICAL FIX #31: Optimistic locking
+        old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
+        update_result = await db.installment_plans.find_one_and_update(
+            {"id": plan_id, "updated_at": old_updated_at},
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Installment plan was modified by another user. Please refresh and try again."
+            )
+
+        existing_plan = update_result  # Use updated plan for schedule regeneration
         
         # If schedule-affecting fields changed, regenerate schedule
         schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
@@ -3260,10 +3289,23 @@ async def update_supplier(
             raise HTTPException(status_code=404, detail="Supplier not found")
 
         update_data = supplier.dict()
-        await db.suppliers.update_one({"id": supplier_id, "deleted_at": None}, {"$set": update_data})
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
 
-        updated_supplier = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
-        return Supplier(**updated_supplier)
+        # CRITICAL FIX #31: Optimistic locking
+        old_updated_at = result.get('updated_at', result.get('created_at'))
+        update_result = await db.suppliers.find_one_and_update(
+            {"id": supplier_id, "deleted_at": None, "updated_at": old_updated_at},
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Supplier was modified by another user. Please refresh and try again."
+            )
+
+        return Supplier(**update_result)
     except HTTPException:
         raise
     except Exception as e:
@@ -3745,9 +3787,26 @@ async def update_jewellery_entry(
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
-        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        new_updated_at = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = new_updated_at
 
-        await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
+        # CRITICAL FIX #31: Optimistic locking - only update if updated_at hasn't changed
+        # This prevents lost updates when two admins edit simultaneously
+        old_updated_at = result.get('updated_at', result.get('created_at'))
+        update_result = await db.jewellery_entries.find_one_and_update(
+            {
+                "id": entry_id,
+                "updated_at": old_updated_at  # Atomic check: only update if timestamp matches
+            },
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Entry was modified by another user. Please refresh and try again."
+            )
 
         # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
         # (entry might have changed suppliers)
@@ -3759,8 +3818,8 @@ async def update_jewellery_entry(
             await invalidate_cache(f"ledger:supplier:{supplier_id}")
         await invalidate_cache("ledger:*")
 
-        updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
-        return JewelleryEntry(**updated_entry)
+        # Return the already-updated entry from find_one_and_update
+        return JewelleryEntry(**update_result)
     except HTTPException:
         raise
     except Exception as e:
@@ -3960,9 +4019,25 @@ async def update_settlement(
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
-        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        new_updated_at = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = new_updated_at
 
-        await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
+        # CRITICAL FIX #31: Optimistic locking - prevent lost updates
+        old_updated_at = result.get('updated_at', result.get('created_at'))
+        update_result = await db.settlements.find_one_and_update(
+            {
+                "id": settlement_id,
+                "updated_at": old_updated_at
+            },
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Settlement was modified by another user. Please refresh and try again."
+            )
 
         # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
         # (settlement might have changed suppliers or amounts)
@@ -3975,8 +4050,8 @@ async def update_settlement(
             await invalidate_cache(f"ledger:supplier:{new_supplier_id}")
         await invalidate_cache("ledger:*")
 
-        updated_settlement = await db.settlements.find_one({"id": settlement_id})
-        return Settlement(**updated_settlement)
+        # Return the already-updated settlement
+        return Settlement(**update_result)
     except HTTPException:
         raise
     except Exception as e:
@@ -4018,7 +4093,15 @@ async def get_ledger(
     """
     OPTIMIZED: Uses MongoDB aggregation pipeline for efficient calculation
     Instead of O(suppliers × entries × items), this runs in O(entries + settlements) time
+    CACHED: Results cached for 2 minutes (120s) for faster loading (CRITICAL FIX #34)
     """
+
+    # CRITICAL FIX #34: Add caching to main ledger endpoint (same as supplier-specific)
+    cache_key = "ledger:all"
+    cached_result = await get_cached(cache_key)
+    if cached_result:
+        logging.info("✓ Cache hit for ledger:all")
+        return cached_result
 
     # OPTIMIZED: Use aggregation to calculate entry totals per supplier in ONE query
     entry_aggregation = [
@@ -4122,6 +4205,9 @@ async def get_ledger(
             total_fine_pending=round(total_fine, 3),
             total_cash_pending=round(total_cash, 2)
         ))
+
+    # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
+    await set_cached(cache_key, ledger, ttl=120)
 
     return ledger
 
