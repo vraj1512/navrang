@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import { API } from "../App";
+import apiClient from "../utils/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -44,7 +43,7 @@ const SupplierMaster = () => {
         ...(searchTerm && { search: searchTerm })
       });
 
-      const response = await axios.get(`${API}/suppliers?${params.toString()}`);
+      const response = await apiClient.get(`/suppliers?${params.toString()}`);
 
       // Handle paginated response
       if (response.data.items) {
@@ -77,7 +76,7 @@ const SupplierMaster = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!formData.name.trim()) {
       toast.error("Supplier name is required");
       return;
@@ -85,13 +84,13 @@ const SupplierMaster = () => {
 
     try {
       if (editingId) {
-        await axios.put(`${API}/suppliers/${editingId}`, formData);
+        await apiClient.put(`/suppliers/${editingId}`, formData);
         toast.success("Supplier updated successfully");
       } else {
-        await axios.post(`${API}/suppliers`, formData);
+        await apiClient.post(`/suppliers`, formData);
         toast.success("Supplier added successfully");
       }
-      
+
       setFormData({ name: "", contact: "" });
       setShowForm(false);
       setEditingId(null);
@@ -114,7 +113,7 @@ const SupplierMaster = () => {
   const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this supplier?")) {
       try {
-        await axios.delete(`${API}/suppliers/${id}`);
+        await apiClient.delete(`/suppliers/${id}`);
         toast.success("Supplier deleted successfully");
         fetchSuppliers();
       } catch (error) {
