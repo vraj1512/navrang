@@ -8,42 +8,36 @@ const apiClient = axios.create({
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
-  }
+  },
+  // CRITICAL FIX #60: Enable cookies for httpOnly authentication
+  withCredentials: true
 });
 
-// Function to set auth token
+// CRITICAL FIX #60: Deprecated - token now in httpOnly cookie
+// Kept for backward compatibility but does nothing
 export const setAuthToken = (token) => {
-  if (token) {
-    apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  } else {
-    delete apiClient.defaults.headers.common['Authorization'];
-    delete axios.defaults.headers.common['Authorization'];
-  }
+  // No-op: Authentication is now via httpOnly cookie
+  // This function is kept to avoid breaking existing code
 };
 
 // Function to get auth headers for direct axios calls
+// CRITICAL FIX #60: No longer includes Authorization header (uses cookies)
 export const getAuthHeaders = () => {
-  const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
-  return token ? {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  } : {
+  return {
     'Content-Type': 'application/json'
   };
 };
 
 // Function to make authenticated API calls
+// CRITICAL FIX #60: Authentication via httpOnly cookie (automatic with withCredentials)
 export const apiCall = async (method, url, data = null) => {
-  const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
-  
   const config = {
     method,
     url,
     headers: {
-      'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` })
+      'Content-Type': 'application/json'
     }
+    // Note: Authorization is automatic via httpOnly cookie (withCredentials: true)
   };
 
   if (data) {
@@ -56,12 +50,10 @@ export const apiCall = async (method, url, data = null) => {
   } catch (error) {
     // Handle token expiration
     if (error.response?.status === 401) {
-      // Clear stored auth data
-      localStorage.removeItem('nj_token');
+      // Clear stored user data (token is in httpOnly cookie, cleared by backend)
       localStorage.removeItem('nj_user');
-      sessionStorage.removeItem('nj_token');
       sessionStorage.removeItem('nj_user');
-      
+
       // Redirect to login
       window.location.href = '/login';
     }

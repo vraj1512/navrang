@@ -81,15 +81,13 @@ class NotificationManager {
   // Check for new notifications (simulate server-side push)
   async checkForNotifications() {
     try {
-      // Only check if user is logged in and has token
-      // CRITICAL FIX #42: Use correct localStorage keys (nj_token, nj_user)
-      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      // CRITICAL FIX #60: Check if user is logged in (no token check needed - uses httpOnly cookie)
       const userStr = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
-      
-      if (!token || !userStr) return;
-      
+
+      if (!userStr) return;
+
       const user = JSON.parse(userStr);
-      
+
       // Role-based notification checking
       if (!this.shouldReceiveNotifications(user.role)) return;
 
@@ -111,11 +109,10 @@ class NotificationManager {
   // Check for new approvals
   async checkApprovals() {
     try {
-      // CRITICAL FIX #42: Use correct localStorage key (nj_token)
-      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      // CRITICAL FIX #60: Use httpOnly cookie for authentication (credentials: 'include')
       const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/approvals/count`, {
+        credentials: 'include', // Send httpOnly cookie
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       });
@@ -144,11 +141,10 @@ class NotificationManager {
   // Check for payment reminders
   async checkPaymentReminders() {
     try {
-      // CRITICAL FIX #42: Use correct localStorage key (nj_token)
-      const token = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      // CRITICAL FIX #60: Use httpOnly cookie for authentication (credentials: 'include')
       const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment-reminders/due-today`, {
+        credentials: 'include', // Send httpOnly cookie
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       });
