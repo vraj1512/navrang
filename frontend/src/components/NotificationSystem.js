@@ -1,24 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
 import { toast } from 'sonner';
-import { API } from '../App';
+import apiClient, { getAuthHeaders } from '../utils/api';
 
 const NotificationSystem = () => {
-  const { user, isAdmin } = useAuth(); // CRITICAL FIX #61: Removed token - now in httpOnly cookie
+  const { user, isAdmin } = useAuth();
   const [notificationCount, setNotificationCount] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const audioRef = useRef(null);
   const intervalRef = useRef(null);
-
-  // CRITICAL FIX #61: Use httpOnly cookie for authentication
-  const getAxiosConfig = () => ({
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    withCredentials: true // Send httpOnly cookie automatically
-  });
 
   // Notification sound (WhatsApp-style ting)
   const playNotificationSound = () => {
@@ -28,16 +19,15 @@ const NotificationSystem = () => {
     }
   };
 
-  // CRITICAL FIX #51: Use useCallback to prevent stale closure in setInterval
-  // CRITICAL FIX #61: Removed token dependency - authentication via httpOnly cookie
+  // Fetch notification count using apiClient
   const fetchNotificationCount = useCallback(async () => {
     if (!isAdmin()) return;
 
     try {
-      const response = await axios.get(`${API}/approvals/count`, getAxiosConfig());
+      const response = await apiClient.get('/approvals/count');
       const newCount = response.data.count;
 
-      // Play sound if count increased (now uses fresh notificationCount value!)
+      // Play sound if count increased
       if (newCount > notificationCount && notificationCount !== 0) {
         playNotificationSound();
       }
@@ -47,15 +37,15 @@ const NotificationSystem = () => {
       console.error('Error fetching notification count:', error);
       // Don't show error toast - just silently fail
     }
-  }, [isAdmin, notificationCount]); // Removed token dependency
+  }, [isAdmin, notificationCount]);
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
-    if (!isAdmin()) return; // CRITICAL FIX #61: Removed token check
+    if (!isAdmin()) return;
 
     try {
       // Add pagination parameters to avoid errors
-      const response = await axios.get(`${API}/approvals?page=1&page_size=50&status=pending`, getAxiosConfig());
+      const response = await apiClient.get('/approvals?page=1&page_size=50&status=pending');
 
       // Handle paginated response
       if (response.data && response.data.items) {
@@ -99,7 +89,7 @@ const NotificationSystem = () => {
   const handleApprove = async (approvalId) => {
     try {
       console.log('Approving entry with ID:', approvalId);
-      const response = await axios.post(`${API}/approvals/${approvalId}/approve`, {}, getAxiosConfig());
+      const response = await apiClient.post(`/approvals/${approvalId}/approve`, {});
       console.log('Approval response:', response.data);
       toast.success('Entry approved successfully!');
       fetchPendingApprovals();
@@ -121,7 +111,7 @@ const NotificationSystem = () => {
   const handleReject = async (approvalId, reason) => {
     try {
       console.log('Rejecting entry with ID:', approvalId, 'Reason:', reason);
-      const response = await axios.post(`${API}/approvals/${approvalId}/reject`, { reason }, getAxiosConfig());
+      const response = await apiClient.post(`/approvals/${approvalId}/reject`, { reason });
       console.log('Rejection response:', response.data);
       toast.success('Entry rejected successfully!');
       fetchPendingApprovals();

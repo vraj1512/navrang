@@ -13,19 +13,29 @@ const apiClient = axios.create({
   withCredentials: true
 });
 
-// CRITICAL FIX #60: Deprecated - token now in httpOnly cookie
-// Kept for backward compatibility but does nothing
+// CRITICAL FIX #64: Set Authorization header as fallback alongside httpOnly cookie
+// This ensures authentication works in all environments (dev/prod, same-origin/cross-origin)
 export const setAuthToken = (token) => {
-  // No-op: Authentication is now via httpOnly cookie
-  // This function is kept to avoid breaking existing code
+  if (token) {
+    apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+  } else {
+    delete apiClient.defaults.headers.common['Authorization'];
+  }
 };
 
 // Function to get auth headers for direct axios calls
-// CRITICAL FIX #60: No longer includes Authorization header (uses cookies)
+// CRITICAL FIX #64: Include Authorization header as fallback (cookie is primary, header is fallback)
 export const getAuthHeaders = () => {
-  return {
+  const headers = {
     'Content-Type': 'application/json'
   };
+
+  const authHeader = apiClient.defaults.headers.common['Authorization'];
+  if (authHeader) {
+    headers['Authorization'] = authHeader;
+  }
+
+  return headers;
 };
 
 // Function to make authenticated API calls

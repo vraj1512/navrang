@@ -4617,7 +4617,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_origins=cors_origins,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "Cookie"],
+    expose_headers=["Set-Cookie"],
     max_age=600,  # Cache preflight requests for 10 minutes
 )
 
