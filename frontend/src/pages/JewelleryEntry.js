@@ -212,8 +212,15 @@ const JewelleryEntry = () => {
     setItems(updatedItems);
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // CRITICAL FIX #32: Prevent double-submission
+    if (isSubmitting) {
+      return;
+    }
 
     // Validation
     if (!selectedSupplier) {
@@ -234,6 +241,7 @@ const JewelleryEntry = () => {
       }
     }
 
+    setIsSubmitting(true);
     try {
       const entryData = {
         items: items.map(item => ({
@@ -278,6 +286,9 @@ const JewelleryEntry = () => {
     } catch (error) {
       console.error("Error creating entry:", error);
       toast.error("Failed to create entry");
+    } finally {
+      // CRITICAL FIX #32: Always reset submitting state
+      setIsSubmitting(false);
     }
   };
 

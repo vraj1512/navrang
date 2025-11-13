@@ -390,13 +390,20 @@ const CustomerInstallments = () => {
   };
 
   // Installment Operations
+  const [isSubmittingPlan, setIsSubmittingPlan] = useState(false);
+
   const handleAddPlan = async (e) => {
     e.preventDefault();
+
+    // CRITICAL FIX #32: Prevent double-submission
+    if (isSubmittingPlan) return;
+
     if (!planForm.total_amount || !planForm.installment_amount) {
       toast.error('Please fill all required fields');
       return;
     }
 
+    setIsSubmittingPlan(true);
     try {
       await post('/installment-plans', {
         ...planForm,
@@ -418,16 +425,26 @@ const CustomerInstallments = () => {
       }
     } catch (error) {
       toast.error('Failed to create installment plan');
+    } finally {
+      // CRITICAL FIX #32: Always reset submitting state
+      setIsSubmittingPlan(false);
     }
   };
 
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+
   const handleRecordPayment = async (e) => {
     e.preventDefault();
+
+    // CRITICAL FIX #32: Prevent double-submission
+    if (isSubmittingPayment) return;
+
     if (!paymentForm.amount || !paymentForm.payment_date) {
       toast.error('Please fill all required fields');
       return;
     }
 
+    setIsSubmittingPayment(true);
     try {
       // Record payment
       const response = await post('/installment-payments', {
@@ -457,6 +474,9 @@ const CustomerInstallments = () => {
     } catch (error) {
       console.error('Payment error:', error);
       toast.error('Failed to record payment');
+    } finally {
+      // CRITICAL FIX #32: Always reset submitting state
+      setIsSubmittingPayment(false);
     }
   };
 
