@@ -135,21 +135,25 @@ const CustomerInstallments = () => {
   useEffect(() => {
     console.log('🔔 Initializing payment reminder system...');
 
+    // CRITICAL FIX #44: Capture schedulerId in closure to prevent memory leak
+    let schedulerId = null;
+
     // Check reminders immediately
     if (customers.length > 0 && (installmentPlans.length > 0 || customerDebits.length > 0)) {
       checkAllReminders(installmentPlans, customerDebits, customers);
 
       // Start scheduler (checks every hour)
-      const schedulerId = startReminderScheduler(installmentPlans, customerDebits, customers);
+      schedulerId = startReminderScheduler(installmentPlans, customerDebits, customers);
       setReminderSchedulerId(schedulerId);
 
       console.log('✅ Reminder system active (11am-8pm IST)');
     }
 
-    // Cleanup on unmount
+    // Cleanup on unmount - use local variable, not state (prevents closure bug)
     return () => {
-      if (reminderSchedulerId) {
-        stopReminderScheduler(reminderSchedulerId);
+      if (schedulerId) {
+        console.log('🧹 Cleaning up scheduler:', schedulerId);
+        stopReminderScheduler(schedulerId);
       }
     };
   }, [customers, installmentPlans, customerDebits]);
