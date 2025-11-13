@@ -979,8 +979,8 @@ class InstallmentPlan(BaseModel):
 
 class InstallmentPlanCreate(BaseModel):
     customer_id: str
-    total_amount: float
-    installment_amount: float
+    total_amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #37: Must be positive
+    installment_amount: float = Field(..., gt=0, le=100_000_000)  # CRITICAL FIX #37: Prevent division by zero
     frequency: str
     due_day: int
     start_date: str
@@ -1035,13 +1035,24 @@ class InstallmentPaymentCreate(BaseModel):
 def generate_installment_schedule(plan_data):
     """Generate installment schedule based on plan details"""
     schedules = []
-    start_date = datetime.fromisoformat(plan_data["start_date"]).date()
+
+    # CRITICAL FIX #38: Handle invalid date format gracefully
+    try:
+        start_date = datetime.fromisoformat(plan_data["start_date"]).date()
+    except (ValueError, AttributeError, TypeError) as e:
+        logging.error(f"Invalid start_date format: {plan_data.get('start_date')}: {e}")
+        raise ValueError(f"Invalid start_date format. Expected ISO format (YYYY-MM-DD)")
+
     current_date = start_date
     installment_number = 1
-    
+
     # Calculate total installments if not specified
     total_installments = plan_data.get("total_installments")
     if not total_installments:
+        # CRITICAL FIX #37: installment_amount validation prevents division by zero
+        # But add defensive check anyway for data already in database
+        if plan_data["installment_amount"] <= 0:
+            raise ValueError("Installment amount must be greater than 0")
         total_installments = int(plan_data["total_amount"] / plan_data["installment_amount"])
         if plan_data["total_amount"] % plan_data["installment_amount"] > 0:
             total_installments += 1
@@ -2458,14 +2469,20 @@ async def get_installment_schedule(
     today = date.today().isoformat()
     for schedule in schedules:
         if schedule["status"] == "pending" and schedule["due_date"] < today:
-            due_date = datetime.fromisoformat(schedule["due_date"]).date()
-            days_overdue = (date.today() - due_date).days
-            await db.installment_schedules.update_one(
-                {"id": schedule["id"]}, 
-                {"$set": {"status": "overdue", "days_overdue": days_overdue}}
-            )
-            schedule["status"] = "overdue"
-            schedule["days_overdue"] = days_overdue
+            # CRITICAL FIX #38: Handle invalid date format gracefully
+            try:
+                due_date = datetime.fromisoformat(schedule["due_date"]).date()
+                days_overdue = (date.today() - due_date).days
+                await db.installment_schedules.update_one(
+                    {"id": schedule["id"]},
+                    {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+                )
+                schedule["status"] = "overdue"
+                schedule["days_overdue"] = days_overdue
+            except (ValueError, AttributeError, TypeError) as e:
+                logging.error(f"Invalid due_date format for schedule {schedule.get('id')}: {e}")
+                # Skip this schedule if date is invalid, don't crash the whole operation
+                continue
     
     return [InstallmentSchedule(**schedule) for schedule in schedules]
 
