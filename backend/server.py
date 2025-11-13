@@ -2613,9 +2613,11 @@ async def record_installment_payment(
                 {"$set": {"status": status}}
             )
 
-    # Update remaining_amount and is_active based on new paid_amount
+    # CRITICAL FIX #45: Update remaining_amount and is_active atomically
+    # Use updated_plan data (not stale plan data) to prevent inconsistency
     total_paid = updated_plan.get("paid_amount", 0)
-    remaining = plan["total_amount"] - total_paid
+    total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
+    remaining = total_amount - total_paid
 
     await db.installment_plans.update_one(
         {"id": payment.plan_id},
