@@ -402,8 +402,16 @@ const CustomerInstallments = () => {
     // CRITICAL FIX #32: Prevent double-submission
     if (isSubmittingPlan) return;
 
-    if (!planForm.total_amount || !planForm.installment_amount) {
+    // CRITICAL FIX #46: Validate ALL required fields before submission
+    if (!planForm.total_amount || !planForm.installment_amount || !planForm.due_day || !planForm.start_date) {
       toast.error('Please fill all required fields');
+      return;
+    }
+
+    // Validate due_day is a valid number (1-31 for monthly)
+    const dueDay = parseInt(planForm.due_day);
+    if (isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
+      toast.error('Due day must be between 1 and 31');
       return;
     }
 
