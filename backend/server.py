@@ -1486,12 +1486,17 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     )
 
     # CRITICAL FIX #60: Set httpOnly cookie for secure authentication
+    # CRITICAL FIX #62: Environment-aware cookie settings
+    # Development (HTTP): secure=False, samesite="lax"
+    # Production (HTTPS): secure=True, samesite="lax"
+    is_production = ENVIRONMENT == "production"
+
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,  # XSS protection - cannot be accessed by JavaScript
-        secure=True,  # HTTPS only (ensure production uses HTTPS)
-        samesite="strict",  # CSRF protection - cookie only sent to same site
+        secure=is_production,  # HTTPS only in production, HTTP allowed in development
+        samesite="lax",  # CSRF protection while allowing cross-origin (strict breaks localhost)
         max_age=int(token_expires.total_seconds()),
         path="/"
     )
@@ -1518,16 +1523,19 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 async def logout(response: Response, current_user: dict = Depends(get_current_user)):
     """
     CRITICAL FIX #60: Logout user and clear httpOnly cookie
+    CRITICAL FIX #62: Environment-aware cookie deletion
     - Clears the access_token cookie
     - Requires authentication to prevent CSRF
     """
-    # Clear the httpOnly cookie
+    # Clear the httpOnly cookie - must match cookie settings from login
+    is_production = ENVIRONMENT == "production"
+
     response.delete_cookie(
         key="access_token",
         path="/",
         httponly=True,
-        secure=True,
-        samesite="strict"
+        secure=is_production,
+        samesite="lax"
     )
 
     # AUDIT LOG: User logout
