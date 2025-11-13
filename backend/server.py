@@ -1487,19 +1487,25 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     # CRITICAL FIX #60: Set httpOnly cookie for secure authentication
     # CRITICAL FIX #62: Environment-aware cookie settings
-    # Development (HTTP): secure=False, samesite="lax"
-    # Production (HTTPS): secure=True, samesite="lax"
+    # CRITICAL FIX #64: Set domain for subdomain sharing (nj.zexus.co + api.nj.zexus.co)
     is_production = ENVIRONMENT == "production"
 
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        httponly=True,  # XSS protection - cannot be accessed by JavaScript
-        secure=is_production,  # HTTPS only in production, HTTP allowed in development
-        samesite="lax",  # CSRF protection while allowing cross-origin (strict breaks localhost)
-        max_age=int(token_expires.total_seconds()),
-        path="/"
-    )
+    # Cookie settings for subdomain sharing
+    cookie_params = {
+        "key": "access_token",
+        "value": access_token,
+        "httponly": True,  # XSS protection - cannot be accessed by JavaScript
+        "secure": is_production,  # HTTPS only in production, HTTP allowed in development
+        "samesite": "lax",  # CSRF protection while allowing cross-origin
+        "max_age": int(token_expires.total_seconds()),
+        "path": "/"
+    }
+
+    # In production, set domain to allow subdomain sharing (nj.zexus.co <-> api.nj.zexus.co)
+    if is_production:
+        cookie_params["domain"] = ".zexus.co"  # Leading dot allows all subdomains
+
+    response.set_cookie(**cookie_params)
 
     # Also return token in body for backward compatibility
     return Token(
@@ -1524,19 +1530,41 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
     """
     CRITICAL FIX #60: Logout user and clear httpOnly cookie
     CRITICAL FIX #62: Environment-aware cookie deletion
+    CRITICAL FIX #64: Clear both old (strict) and new (lax) cookies
     - Clears the access_token cookie
     - Requires authentication to prevent CSRF
     """
-    # Clear the httpOnly cookie - must match cookie settings from login
     is_production = ENVIRONMENT == "production"
 
-    response.delete_cookie(
-        key="access_token",
-        path="/",
-        httponly=True,
-        secure=is_production,
-        samesite="lax"
-    )
+    # Delete cookie with domain for production (subdomain sharing)
+    if is_production:
+        # Clear with domain set
+        response.delete_cookie(
+            key="access_token",
+            path="/",
+            domain=".zexus.co",
+            httponly=True,
+            secure=True,
+            samesite="lax"
+        )
+        # Also try clearing old strict cookie
+        response.delete_cookie(
+            key="access_token",
+            path="/",
+            domain=".zexus.co",
+            httponly=True,
+            secure=True,
+            samesite="strict"
+        )
+    else:
+        # Development: no domain needed
+        response.delete_cookie(
+            key="access_token",
+            path="/",
+            httponly=True,
+            secure=False,
+            samesite="lax"
+        )
 
     # AUDIT LOG: User logout
     await create_audit_log(
