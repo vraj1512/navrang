@@ -985,7 +985,7 @@ const CustomerInstallments = () => {
                             e.stopPropagation();
                             handleEditCustomer(customer);
                           }}
-                          className="p-1 text-blue-600 hover:bg-blue-100 rounded"
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded"
                           title="Edit customer"
                         >
                           ✏️
@@ -995,7 +995,7 @@ const CustomerInstallments = () => {
                             e.stopPropagation();
                             handleDeleteCustomer(customer.id);
                           }}
-                          className="p-1 text-red-600 hover:bg-red-100 rounded"
+                          className="p-1 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 rounded"
                           title="Delete customer"
                         >
                           🗑️
@@ -1285,17 +1285,17 @@ const CustomerInstallments = () => {
                       console.log(`📋 Debit keys:`, Object.keys(debit));
 
                       return (
-                      <div key={debit.id || debit._id || index} className={`p-4 bg-white dark:bg-gray-800 rounded-lg border transition-colors ${
+                      <div key={debit.id || debit._id || index} className={`p-4 rounded-lg border transition-colors ${
                         isOverdue(debit.follow_up_date || debit.due_date)
-                          ? 'border-red-500 bg-red-50'
+                          ? 'border-red-500 bg-red-50 dark:bg-red-900/20 dark:border-red-700'
                           : isToday(debit.follow_up_date || debit.due_date)
-                          ? 'border-amber-500 bg-amber-50'
-                          : 'border-purple-200 hover:border-purple-300'
+                          ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700'
+                          : 'border-purple-200 dark:border-purple-700 bg-white dark:bg-gray-800 hover:border-purple-300 dark:hover:border-purple-600'
                       }`}>
                         <div className="flex flex-col lg:flex-row justify-between items-start gap-3">
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
-                              <p className="font-medium text-gray-900">{debit.description || 'Pending Bill'}</p>
+                              <p className="font-medium text-gray-900 dark:text-gray-100">{debit.description || 'Pending Bill'}</p>
                               {isToday(debit.follow_up_date || debit.due_date) && (
                                 <span className="px-2 py-0.5 bg-amber-500 text-white text-xs rounded-full">📅 TODAY</span>
                               )}
@@ -1303,7 +1303,7 @@ const CustomerInstallments = () => {
                                 <span className="px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">🚨 OVERDUE</span>
                               )}
                             </div>
-                            <p className="text-sm text-gray-600 mt-1">
+                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                               Total: ₹{(debit.debit_amount || 0).toLocaleString('en-IN')} |
                               Paid: ₹{(debit.paid_amount || 0).toLocaleString('en-IN')} |
                               Remaining: ₹{((debit.debit_amount || 0) - (debit.paid_amount || 0)).toLocaleString('en-IN')}
@@ -1312,18 +1312,18 @@ const CustomerInstallments = () => {
                             {/* Due Date and Follow-up Date */}
                             <div className="mt-1 space-y-1">
                               {debit.due_date && (
-                                <p className="text-sm text-gray-600">
+                                <p className="text-sm text-gray-600 dark:text-gray-400">
                                   📆 Due: {formatDate(debit.due_date)}
                                   {isOverdue(debit.due_date) && !debit.follow_up_date && (
-                                    <span className="ml-2 text-red-600 font-medium">(Overdue)</span>
+                                    <span className="ml-2 text-red-600 dark:text-red-400 font-medium">(Overdue)</span>
                                   )}
                                 </p>
                               )}
                               {debit.follow_up_date && (
-                                <p className="text-sm font-medium text-blue-600">
+                                <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
                                   🔔 Follow-up: {formatDate(debit.follow_up_date)}
                                   {isToday(debit.follow_up_date) && (
-                                    <span className="ml-2 text-amber-600 font-bold">(Call today!)</span>
+                                    <span className="ml-2 text-amber-600 dark:text-amber-400 font-bold">(Call today!)</span>
                                   )}
                                 </p>
                               )}

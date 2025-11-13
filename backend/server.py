@@ -29,6 +29,7 @@ import re
 import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
+import httpx
 
 
 ROOT_DIR = Path(__file__).parent
@@ -82,6 +83,18 @@ if R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID' or R2_ACCESS_KEY_ID == 'YOUR_ACCESS_KEY_ID
         "❌ CRITICAL: R2 credentials not configured! Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in environment variables. "
         "DO NOT use placeholder values in production!"
     )
+
+# OneSignal Configuration for Push Notifications
+ONESIGNAL_APP_ID = os.environ.get('ONESIGNAL_APP_ID')
+ONESIGNAL_REST_API_KEY = os.environ.get('ONESIGNAL_REST_API_KEY')
+ONESIGNAL_ENABLED = bool(ONESIGNAL_APP_ID and ONESIGNAL_REST_API_KEY and
+                         ONESIGNAL_APP_ID != 'your-onesignal-app-id-here' and
+                         ONESIGNAL_REST_API_KEY != 'your-onesignal-rest-api-key-here')
+
+if ONESIGNAL_ENABLED:
+    logging.info("✅ OneSignal push notifications enabled")
+else:
+    logging.warning("⚠️ OneSignal not configured - push notifications disabled")
 
 # JWT Configuration
 JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
@@ -581,6 +594,71 @@ async def create_payment_reminders():
     except Exception as e:
         logging.error(f"❌ Create payment reminders job failed: {e}")
 
+async def send_onesignal_notification(title: str, message: str, user_tags: dict = None, data: dict = None):
+    """
+    Send push notification via OneSignal REST API
+
+    Args:
+        title: Notification title
+        message: Notification body
+        user_tags: Dict of user tags to target (e.g., {"role": "admin", "userId": "123"})
+        data: Additional data payload for the notification
+
+    Returns:
+        bool: True if notification sent successfully, False otherwise
+    """
+    if not ONESIGNAL_ENABLED:
+        logging.debug("OneSignal not configured, skipping notification")
+        return False
+
+    try:
+        # Build OneSignal notification payload
+        payload = {
+            "app_id": ONESIGNAL_APP_ID,
+            "headings": {"en": title},
+            "contents": {"en": message},
+            "data": data or {},
+        }
+
+        # Target specific users by tags or send to all subscribed users
+        if user_tags:
+            # Target users with specific tags (e.g., role, userId)
+            filters = []
+            for key, value in user_tags.items():
+                if filters:
+                    filters.append({"operator": "AND"})
+                filters.append({"field": "tag", "key": key, "relation": "=", "value": str(value)})
+            payload["filters"] = filters
+        else:
+            # Send to all subscribed users (use cautiously)
+            payload["included_segments"] = ["All"]
+
+        # Send notification via OneSignal REST API
+        headers = {
+            "Authorization": f"Basic {ONESIGNAL_REST_API_KEY}",
+            "Content-Type": "application/json"
+        }
+
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(
+                "https://onesignal.com/api/v1/notifications",
+                json=payload,
+                headers=headers
+            )
+
+            if response.status_code == 200:
+                result = response.json()
+                recipients = result.get("recipients", 0)
+                logging.info(f"✅ OneSignal notification sent: '{title}' to {recipients} recipients")
+                return True
+            else:
+                logging.error(f"❌ OneSignal API error: {response.status_code} - {response.text}")
+                return False
+
+    except Exception as e:
+        logging.error(f"❌ Failed to send OneSignal notification: {e}")
+        return False
+
 async def send_pending_notifications():
     """Background job: Send pending payment notifications (11 AM - 9 PM IST)"""
     try:
@@ -607,12 +685,36 @@ async def send_pending_notifications():
         notifications_sent = 0
 
         for reminder in reminders:
-            # Mark as sent (in real app, this would trigger WhatsApp/SMS/Push notification)
+            # Send OneSignal push notification to admin/staff
+            customer_name = reminder.get("customer_name", "Customer")
+            amount = reminder.get("amount", 0)
+            reminder_type = reminder.get("reminder_type", "due")
+
+            title = "🚨 Overdue Payment" if reminder_type == "overdue" else "💰 Payment Due Today"
+            message = f"{customer_name} - ₹{amount:,.0f} {reminder_type}"
+
+            # Send to admin and staff (they manage payment collections)
+            notification_sent = await send_onesignal_notification(
+                title=title,
+                message=message,
+                user_tags=None,  # Send to all subscribed users (admin/staff)
+                data={
+                    "type": "payment_reminder",
+                    "customer_id": reminder.get("customer_id"),
+                    "customer_name": customer_name,
+                    "amount": amount,
+                    "due_date": reminder.get("due_date"),
+                    "reminder_type": reminder_type,
+                    "url": "/notifications"
+                }
+            )
+
+            # Mark as sent
             await db.payment_reminders.update_one(
                 {"id": reminder.get("id")},
                 {"$set": {
                     "status": "sent",
-                    "push_sent": True,
+                    "push_sent": notification_sent,
                     "sent_at": datetime.now(timezone.utc).isoformat()
                 }}
             )

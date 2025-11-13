@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import apiClient from "../utils/api";
 import { API } from "../App";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -42,7 +42,7 @@ const JewelleryEntry = () => {
   const fetchSuppliers = async () => {
     try {
       // Fetch with pagination (large page size for dropdown, could fetch all pages if needed)
-      const response = await axios.get(`${API}/suppliers?page=1&page_size=100`);
+      const response = await apiClient.get('/suppliers?page=1&page_size=100');
 
       // Handle paginated response
       if (response.data.items) {
@@ -160,7 +160,7 @@ const JewelleryEntry = () => {
       formData.append("file", finalFile);
 
       toast.info("Uploading compressed image...");
-      const response = await axios.post(`${API}/upload`, formData, {
+      const response = await apiClient.post('/upload', formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
 
@@ -262,7 +262,7 @@ const JewelleryEntry = () => {
         status: "pending"
       };
 
-      await axios.post(`${API}/jewellery-entries`, entryData);
+      await apiClient.post('/jewellery-entries', entryData);
       toast.success("Jewellery entry created successfully");
       
       // Reset form

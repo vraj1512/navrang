@@ -266,32 +266,32 @@ const SupplierMaster = () => {
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleEdit(supplier)}
-                      className="text-amber-600 hover:text-amber-800 font-semibold text-lg px-3 py-1"
+                      className="text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold text-lg px-3 py-1"
                       data-testid={`edit-supplier-${supplier.id}`}
                     >
                       ✏️
                     </button>
                     <button
                       onClick={() => handleDelete(supplier.id)}
-                      className="text-red-600 hover:text-red-800 font-semibold text-lg px-3 py-1"
+                      className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 font-semibold text-lg px-3 py-1"
                       data-testid={`delete-supplier-${supplier.id}`}
                     >
                       🗑️
                     </button>
                   </div>
                 </div>
-                
-                <h3 className="text-xl font-bold text-amber-900 mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
+
+                <h3 className="text-xl font-bold text-amber-900 dark:text-amber-100 mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
                   {supplier.name}
                 </h3>
-                
+
                 {supplier.contact && (
-                  <p className="text-amber-700 text-lg">
+                  <p className="text-amber-700 dark:text-amber-300 text-lg">
                     📞 {supplier.contact}
                   </p>
                 )}
-                
-                <p className="text-sm text-amber-600 mt-4">
+
+                <p className="text-sm text-amber-600 dark:text-amber-400 mt-4">
                   Added: {new Date(supplier.created_at).toLocaleDateString()}
                 </p>
               </div>

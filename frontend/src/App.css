@@ -119,10 +119,20 @@ html {
   transition: all 0.3s ease;
 }
 
+.dark .jewellery-card {
+  background: rgb(31, 41, 55); /* dark:bg-gray-800 */
+  border-color: rgb(75, 85, 99); /* dark:border-gray-600 */
+}
+
 .jewellery-card:hover {
   box-shadow: 0 20px 25px -5px rgba(212, 175, 55, 0.1), 0 10px 10px -5px rgba(212, 175, 55, 0.04);
   transform: translateY(-2px);
   border-color: #D4AF37;
+}
+
+.dark .jewellery-card:hover {
+  border-color: #D4AF37;
+  box-shadow: 0 20px 25px -5px rgba(212, 175, 55, 0.2), 0 10px 10px -5px rgba(212, 175, 55, 0.1);
 }
 
 /* Button Styles - Mobile Optimized (44x44px minimum for iPhone) */

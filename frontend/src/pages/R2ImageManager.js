@@ -165,28 +165,28 @@ const R2ImageManager = () => {
       <div className="container mx-auto px-6 py-12">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 border-blue-200 dark:border-blue-700">
             <div className="text-center">
-              <div className="text-4xl font-bold text-blue-700">{stats.total_count}</div>
-              <div className="text-sm text-blue-600 mt-1">Total Images</div>
+              <div className="text-4xl font-bold text-blue-700 dark:text-blue-400">{stats.total_count}</div>
+              <div className="text-sm text-blue-600 dark:text-blue-300 mt-1">Total Images</div>
             </div>
           </Card>
-          <Card className="p-6 bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <Card className="p-6 bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/30 dark:to-green-800/30 border-green-200 dark:border-green-700">
             <div className="text-center">
-              <div className="text-4xl font-bold text-green-700">{stats.linked_count}</div>
-              <div className="text-sm text-green-600 mt-1">Linked Images</div>
+              <div className="text-4xl font-bold text-green-700 dark:text-green-400">{stats.linked_count}</div>
+              <div className="text-sm text-green-600 dark:text-green-300 mt-1">Linked Images</div>
             </div>
           </Card>
-          <Card className="p-6 bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+          <Card className="p-6 bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/30 dark:to-red-800/30 border-red-200 dark:border-red-700">
             <div className="text-center">
-              <div className="text-4xl font-bold text-red-700">{stats.orphaned_count}</div>
-              <div className="text-sm text-red-600 mt-1">Orphaned Images</div>
+              <div className="text-4xl font-bold text-red-700 dark:text-red-400">{stats.orphaned_count}</div>
+              <div className="text-sm text-red-600 dark:text-red-300 mt-1">Orphaned Images</div>
             </div>
           </Card>
-          <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/30 dark:to-purple-800/30 border-purple-200 dark:border-purple-700">
             <div className="text-center">
-              <div className="text-4xl font-bold text-purple-700">{stats.total_size_mb}</div>
-              <div className="text-sm text-purple-600 mt-1">Total Size (MB)</div>
+              <div className="text-4xl font-bold text-purple-700 dark:text-purple-400">{stats.total_size_mb}</div>
+              <div className="text-sm text-purple-600 dark:text-purple-300 mt-1">Total Size (MB)</div>
             </div>
           </Card>
         </div>
@@ -221,7 +221,7 @@ const R2ImageManager = () => {
                 placeholder="Search by filename, entry ID, or supplier..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
               <Button
                 onClick={fetchImages}

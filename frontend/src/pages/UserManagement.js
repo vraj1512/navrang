@@ -303,7 +303,7 @@ const UserManagement = () => {
         {/* Add User Button */}
         <div className="mb-6 flex justify-between items-center">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">System Users</h2>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">System Users</h2>
             <p className="text-gray-600">Manage user accounts and permissions</p>
           </div>
           <Button
@@ -317,7 +317,7 @@ const UserManagement = () => {
         {/* Add User Form */}
         {showAddForm && (
           <Card className="mb-6 p-6 border border-amber-200 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Create New User</h3>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Create New User</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -415,7 +415,7 @@ const UserManagement = () => {
               <Card key={userData.id} className="p-4 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900">{userData.full_name}</h3>
+                    <h3 className="font-semibold text-gray-900 dark:text-gray-100">{userData.full_name}</h3>
                     <p className="text-sm text-gray-600">@{userData.username}</p>
                   </div>
                   <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
@@ -482,7 +482,7 @@ const UserManagement = () => {
         {/* Module Management */}
         <Card className="mt-8 p-6 border border-amber-200 shadow-sm">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Module Management</h3>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Module Management</h3>
             <Button
               onClick={() => setShowModuleSettings(!showModuleSettings)}
               className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
@@ -504,7 +504,7 @@ const UserManagement = () => {
                       className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border"
                     >
                       <div>
-                        <h4 className="font-medium text-gray-900">{module.module_name}</h4>
+                        <h4 className="font-medium text-gray-900 dark:text-gray-100">{module.module_name}</h4>
                         <p className="text-sm text-gray-600">
                           Status: {module.is_enabled ? 
                             <span className="text-green-600 font-medium">Enabled</span> : 
@@ -553,7 +553,7 @@ const UserManagement = () => {
             <div className="space-y-6">
               {/* Approval Setting */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
-                <h4 className="font-medium text-gray-900 mb-3">Approval Requirement</h4>
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Approval Requirement</h4>
                 <div className="space-y-2">
                   <label className="flex items-center">
                     <input
@@ -582,7 +582,7 @@ const UserManagement = () => {
 
               {/* Module Assignment */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
-                <h4 className="font-medium text-gray-900 mb-3">Module Access</h4>
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Module Access</h4>
                 <p className="text-sm text-gray-600 mb-4">
                   Select which modules this user can access. Admin users always have full access.
                 </p>
@@ -597,7 +597,7 @@ const UserManagement = () => {
                         className="mr-3 mt-1"
                       />
                       <div>
-                        <div className="font-medium text-gray-900">{module.name}</div>
+                        <div className="font-medium text-gray-900 dark:text-gray-100">{module.name}</div>
                         <div className="text-sm text-gray-600">{module.description}</div>
                       </div>
                     </label>
@@ -633,7 +633,7 @@ const UserManagement = () => {
         {resettingPassword && (
           <Card className="mt-8 p-6 border border-green-200 shadow-lg bg-green-50">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Reset Password: {resettingPassword.full_name}
               </h3>
               <Button
@@ -649,7 +649,7 @@ const UserManagement = () => {
 
             <div className="space-y-4">
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
-                <Label htmlFor="newPassword" className="text-gray-900 font-medium mb-2 block">
+                <Label htmlFor="newPassword" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
                   New Password
                 </Label>
                 <Input
@@ -704,7 +704,7 @@ const UserManagement = () => {
 
         {/* Role Information */}
         <Card className="mt-8 p-6 border border-amber-200 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Role Permissions</h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Role Permissions</h3>
           <div className="space-y-3">
             <div className="flex items-center space-x-3">
               <div className="w-4 h-4 bg-red-500 rounded-full"></div>

@@ -349,46 +349,66 @@ const NotificationCenter = () => {
               <div className="space-y-4 mb-8">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">💰 Payment Reminders</h2>
                 {paymentReminders.map((reminder) => (
-                  <Card key={reminder.id} className="p-6 border border-red-200 shadow-sm hover:shadow-md transition-shadow bg-red-50">
-                    <div className="flex items-center justify-between">
+                  <Card key={reminder.id} className="p-6 border border-red-200 dark:border-red-800 shadow-sm hover:shadow-md transition-shadow bg-red-50 dark:bg-red-900/20">
+                    <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                       <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
+                        <div className="flex items-center gap-3 mb-3">
                           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {reminder.customer_name}
                           </h3>
-                          <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          <span className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ${
                             reminder.reminder_type === 'overdue'
-                              ? 'bg-red-600 text-white'
-                              : 'bg-orange-500 text-white'
+                              ? 'bg-red-600 dark:bg-red-700 text-white shadow-md'
+                              : 'bg-orange-500 dark:bg-orange-600 text-white shadow-md'
                           }`}>
-                            {reminder.reminder_type === 'overdue' ? '🚨 OVERDUE' : '⏰ DUE TODAY'}
+                            {reminder.reminder_type === 'overdue' ? (
+                              <>
+                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                                </svg>
+                                OVERDUE
+                              </>
+                            ) : (
+                              <>
+                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                                </svg>
+                                DUE TODAY
+                              </>
+                            )}
                           </span>
                         </div>
-                        <div className="flex items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
-                          <div>
-                            <span className="font-medium">Amount:</span>{' '}
-                            <span className="text-red-700 font-bold text-lg">₹{reminder.amount}</span>
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Amount:</span>
+                            <span className="text-red-700 dark:text-red-400 font-bold text-lg">₹{reminder.amount?.toLocaleString('en-IN')}</span>
                           </div>
-                          <div>
-                            <span className="font-medium">Due Date:</span>{' '}
-                            <span className={reminder.reminder_type === 'overdue' ? 'text-red-700 font-semibold' : ''}>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Due Date:</span>
+                            <span className={reminder.reminder_type === 'overdue' ? 'text-red-700 dark:text-red-400 font-semibold' : 'text-gray-700 dark:text-gray-300'}>
                               {new Date(reminder.due_date).toLocaleDateString('en-IN')}
                             </span>
                           </div>
                           {reminder.status === 'sent' && (
-                            <div className="flex items-center gap-1 text-green-600">
-                              <span>✓</span>
-                              <span className="text-xs">Notification Sent</span>
+                            <div className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                              </svg>
+                              <span className="text-xs font-medium">Notification Sent</span>
                             </div>
                           )}
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-shrink-0">
                         <Button
                           onClick={() => navigate(`/customer-installments?customer_id=${reminder.customer_id}`)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                          className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white font-medium shadow-md"
                         >
-                          👁️ View Details
+                          <svg className="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.543 7-1.275 4.057-5.065 7-9.543 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                          View Details
                         </Button>
                         <Button
                           onClick={async () => {
@@ -401,9 +421,12 @@ const NotificationCenter = () => {
                               toast.error('Failed to update');
                             }
                           }}
-                          className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white"
+                          className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium shadow-md"
                         >
-                          ✓ Mark Paid
+                          <svg className="w-4 h-4 inline mr-1" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                          </svg>
+                          Mark Paid
                         </Button>
                       </div>
                     </div>
