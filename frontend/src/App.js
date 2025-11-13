@@ -188,15 +188,15 @@ function App() {
           </Routes>
 
           {/* Toast notifications */}
-          <Toaster 
-            position="top-right" 
-            richColors 
-            closeButton 
+          <Toaster
+            position="top-right"
+            richColors
+            closeButton
             toastOptions={{
-              style: {
-                background: 'white',
-                border: '1px solid #f59e0b',
-                color: '#92400e'
+              classNames: {
+                toast: 'bg-white dark:bg-gray-800 border-amber-500 dark:border-amber-600',
+                title: 'text-amber-900 dark:text-amber-100',
+                description: 'text-amber-700 dark:text-amber-300',
               }
             }}
           />
