@@ -1770,21 +1770,63 @@ async def approve_entry(
         if not approval:
             raise HTTPException(status_code=404, detail="Approval not found")
 
+        # CRITICAL FIX #21: Mark as approved FIRST to prevent duplicate approvals
+        # Use atomic update with status check to ensure only one approval succeeds
+        update_result = await db.pending_approvals.find_one_and_update(
+            {
+                "id": approval_id,
+                "status": "pending"  # Only update if still pending
+            },
+            {
+                "$set": {
+                    "status": "approved",
+                    "reviewed_by": current_user["username"],
+                    "reviewed_at": datetime.now(timezone.utc).isoformat()
+                }
+            },
+            return_document=True
+        )
+
+        if not update_result:
+            # Already approved or rejected by another admin
+            raise HTTPException(
+                status_code=409,
+                detail="Approval has already been processed. Refresh to see current status."
+            )
+
+        # Now insert the entry (approval is already marked, no risk of duplicate)
         # Validate approval data before insertion
         if approval["type"] == "jewellery_entry":
             # Validate all items have required supplier fields
             if "items" in approval["data"]:
                 for item in approval["data"]["items"]:
                     if not item.get("supplier_id") or not item.get("supplier_name"):
+                        # Rollback: Mark as pending again
+                        await db.pending_approvals.update_one(
+                            {"id": approval_id},
+                            {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                        )
                         raise HTTPException(
                             status_code=400,
                             detail="Invalid approval data: missing supplier_id or supplier_name in items"
                         )
             # Add to jewellery_entries collection
             await db.jewellery_entries.insert_one(approval["data"])
+
+            # Invalidate ledger cache for affected suppliers
+            supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
+            for supplier_id in supplier_ids:
+                await invalidate_cache(f"ledger:supplier:{supplier_id}")
+            await invalidate_cache("ledger:*")
+
         elif approval["type"] == "settlement":
             # Validate settlement has supplier fields
             if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
+                # Rollback: Mark as pending again
+                await db.pending_approvals.update_one(
+                    {"id": approval_id},
+                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                )
                 raise HTTPException(
                     status_code=400,
                     detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
@@ -1792,17 +1834,9 @@ async def approve_entry(
             # Add to settlements collection
             await db.settlements.insert_one(approval["data"])
 
-        # Mark as approved
-        await db.pending_approvals.update_one(
-            {"id": approval_id},
-            {
-                "$set": {
-                    "status": "approved",
-                    "reviewed_by": current_user["username"],
-                    "reviewed_at": datetime.now(timezone.utc).isoformat()
-                }
-            }
-        )
+            # Invalidate ledger cache
+            await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
+            await invalidate_cache("ledger:*")
 
         return {"message": "Entry approved and processed"}
     except HTTPException:
@@ -2299,14 +2333,34 @@ async def create_installment_plan(
         created_by=current_user["username"]
     )
     
-    # Save plan
-    await db.installment_plans.insert_one(plan_obj.dict())
-    
-    # Generate installment schedule
+    # CRITICAL FIX #22: Insert schedules BEFORE plan to prevent partial failures
+    # If schedule insertion fails, plan won't exist (atomic-like behavior)
     schedules = generate_installment_schedule(plan_obj.dict())
-    for schedule in schedules:
-        await db.installment_schedules.insert_one(schedule.dict())
-    
+
+    # Insert all schedules first
+    try:
+        schedule_dicts = [schedule.dict() for schedule in schedules]
+        if schedule_dicts:
+            await db.installment_schedules.insert_many(schedule_dicts)
+    except Exception as e:
+        logging.error(f"Failed to create installment schedules: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create installment schedules. Please try again."
+        )
+
+    # Now save plan (schedules already exist, so plan is complete)
+    try:
+        await db.installment_plans.insert_one(plan_obj.dict())
+    except Exception as e:
+        # Rollback: Delete the schedules we just created
+        await db.installment_schedules.delete_many({"plan_id": plan_obj.id})
+        logging.error(f"Failed to create installment plan, rolled back schedules: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create installment plan. Please try again."
+        )
+
     return plan_obj
 
 @api_router.put("/installment-plans/{plan_id}", response_model=InstallmentPlan)
@@ -2545,13 +2599,22 @@ async def update_installment_payment(
         {"id": payment_id},
         {"$set": update_data}
     )
-    
-    # Recalculate plan totals
-    all_payments = await db.installment_payments.find({"plan_id": existing_payment["plan_id"]}).to_list(length=None)
-    total_paid = sum(p["amount"] for p in all_payments)
+
+    # CRITICAL FIX #23: Use atomic aggregation instead of fetching all payments
+    # This prevents race conditions from concurrent payments/updates
+    aggregation = [
+        {"$match": {"plan_id": existing_payment["plan_id"]}},
+        {"$group": {
+            "_id": None,
+            "total_paid": {"$sum": "$amount"}
+        }}
+    ]
+
+    result = await db.installment_payments.aggregate(aggregation).to_list(length=1)
+    total_paid = result[0]["total_paid"] if result else 0
     remaining = plan["total_amount"] - total_paid
-    
-    # Update plan
+
+    # Update plan with calculated totals
     await db.installment_plans.update_one(
         {"id": existing_payment["plan_id"]},
         {"$set": {
@@ -2605,13 +2668,21 @@ async def delete_installment_payment(
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Payment not found")
     
-    # Recalculate plan totals
+    # CRITICAL FIX #23: Use atomic aggregation to recalculate plan totals
     plan = await db.installment_plans.find_one({"id": payment["plan_id"]})
     if plan:
-        all_payments = await db.installment_payments.find({"plan_id": payment["plan_id"]}).to_list(length=None)
-        total_paid = sum(p["amount"] for p in all_payments)
+        aggregation = [
+            {"$match": {"plan_id": payment["plan_id"]}},
+            {"$group": {
+                "_id": None,
+                "total_paid": {"$sum": "$amount"}
+            }}
+        ]
+
+        result = await db.installment_payments.aggregate(aggregation).to_list(length=1)
+        total_paid = result[0]["total_paid"] if result else 0
         remaining = plan["total_amount"] - total_paid
-        
+
         await db.installment_plans.update_one(
             {"id": payment["plan_id"]},
             {"$set": {
@@ -3537,6 +3608,13 @@ async def create_jewellery_entry(
 
         # Admin can create directly
         await db.jewellery_entries.insert_one(entry_obj.dict())
+
+        # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
+        supplier_ids = set(item.supplier_id for item in entry_obj.items)
+        for supplier_id in supplier_ids:
+            await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
         return entry_obj
     except HTTPException:
         raise
@@ -3634,6 +3712,16 @@ async def update_jewellery_entry(
 
         await db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_data})
 
+        # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
+        # (entry might have changed suppliers)
+        old_supplier_ids = set(item["supplier_id"] for item in result.get("items", []))
+        new_supplier_ids = set(item.supplier_id for item in entry_obj.items)
+        all_affected_suppliers = old_supplier_ids | new_supplier_ids
+
+        for supplier_id in all_affected_suppliers:
+            await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
         updated_entry = await db.jewellery_entries.find_one({"id": entry_id})
         return JewelleryEntry(**updated_entry)
     except HTTPException:
@@ -3698,6 +3786,12 @@ async def delete_jewellery_entry(
     except Exception as e:
         logging.error(f"Error deleting images for entry {entry_id}: {e}")
         # Continue - entry is already deleted from DB
+
+    # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
+    supplier_ids = set(item.get("supplier_id") for item in entry.get("items", []) if item.get("supplier_id"))
+    for supplier_id in supplier_ids:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache("ledger:*")
 
     return {"message": "Entry deleted successfully", "images_deleted": images_deleted}
 
@@ -3832,6 +3926,17 @@ async def update_settlement(
         update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
 
         await db.settlements.update_one({"id": settlement_id}, {"$set": update_data})
+
+        # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
+        # (settlement might have changed suppliers or amounts)
+        old_supplier_id = result.get("supplier_id")
+        new_supplier_id = settlement_obj.supplier_id
+
+        if old_supplier_id:
+            await invalidate_cache(f"ledger:supplier:{old_supplier_id}")
+        if new_supplier_id and new_supplier_id != old_supplier_id:
+            await invalidate_cache(f"ledger:supplier:{new_supplier_id}")
+        await invalidate_cache("ledger:*")
 
         updated_settlement = await db.settlements.find_one({"id": settlement_id})
         return Settlement(**updated_settlement)
