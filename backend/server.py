@@ -215,9 +215,8 @@ async def create_audit_log(
         }
 
         # Insert into audit_logs collection
-        print(f"🔍 DEBUG: Attempting to insert audit log: {action} for user {audit_entry['username']}")
         result = await db.audit_logs.insert_one(audit_entry)
-        print(f"✅ DEBUG: Audit log inserted successfully! ID: {result.inserted_id}")
+        logging.debug(f"Audit log created: {action} for user {audit_entry['username']}")
 
         # Also log critical actions to application logs
         if action in ['delete', 'login_failed', 'password_reset', 'payment']:
@@ -225,10 +224,7 @@ async def create_audit_log(
 
     except Exception as e:
         # Never fail the main operation due to audit logging error
-        print(f"❌ DEBUG: Failed to create audit log: {e}")
-        logging.error(f"❌ Failed to create audit log: {e}")
-        import traceback
-        traceback.print_exc()
+        logging.error(f"Failed to create audit log for {action}: {str(e)}")
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Create a JWT access token"""
