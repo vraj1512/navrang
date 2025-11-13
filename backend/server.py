@@ -2729,6 +2729,7 @@ async def delete_installment_payment(
         user_doc = await db.users.find_one({"username": current_user["username"]})
         if user_doc and user_doc.get("requires_approval", True):
             # Create approval request for deletion
+            # CRITICAL FIX #43: Use pending_approvals (not approval_requests) for consistency
             approval_data = {
                 "id": str(uuid.uuid4()),
                 "type": "payment_deletion",
@@ -2738,8 +2739,8 @@ async def delete_installment_payment(
                 "submitted_at": datetime.now(timezone.utc).isoformat(),
                 "status": "pending"
             }
-            
-            await db.approval_requests.insert_one(approval_data)
+
+            await db.pending_approvals.insert_one(approval_data)
             return {
                 "message": "Payment deletion request submitted for admin approval",
                 "approval_id": approval_data["id"],
@@ -3090,6 +3091,7 @@ async def delete_customer_debit(
         user_doc = await db.users.find_one({"username": current_user["username"]})
         if user_doc and user_doc.get("requires_approval", True):
             # Create approval request for deletion
+            # CRITICAL FIX #43: Use pending_approvals (not approval_requests) for consistency
             approval_data = {
                 "id": str(uuid.uuid4()),
                 "type": "debit_deletion",
@@ -3099,8 +3101,8 @@ async def delete_customer_debit(
                 "submitted_at": datetime.now(timezone.utc).isoformat(),
                 "status": "pending"
             }
-            
-            await db.approval_requests.insert_one(approval_data)
+
+            await db.pending_approvals.insert_one(approval_data)
             return {
                 "message": "Debit deletion request submitted for admin approval",
                 "approval_id": approval_data["id"],
