@@ -5,19 +5,19 @@ import { toast } from 'sonner';
 import { API } from '../App';
 
 const NotificationSystem = () => {
-  const { user, isAdmin, token } = useAuth();
+  const { user, isAdmin } = useAuth(); // CRITICAL FIX #61: Removed token - now in httpOnly cookie
   const [notificationCount, setNotificationCount] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const audioRef = useRef(null);
   const intervalRef = useRef(null);
 
-  // Helper function to create axios config with proper headers
+  // CRITICAL FIX #61: Use httpOnly cookie for authentication
   const getAxiosConfig = () => ({
     headers: {
-      'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json'
-    }
+    },
+    withCredentials: true // Send httpOnly cookie automatically
   });
 
   // Notification sound (WhatsApp-style ting)
@@ -29,10 +29,9 @@ const NotificationSystem = () => {
   };
 
   // CRITICAL FIX #51: Use useCallback to prevent stale closure in setInterval
-  // Previous: fetchNotificationCount captured initial notificationCount (0) forever
-  // Now: Function updates when notificationCount changes, fixing sound notification bug
+  // CRITICAL FIX #61: Removed token dependency - authentication via httpOnly cookie
   const fetchNotificationCount = useCallback(async () => {
-    if (!isAdmin() || !token) return;
+    if (!isAdmin()) return;
 
     try {
       const response = await axios.get(`${API}/approvals/count`, getAxiosConfig());
@@ -48,11 +47,11 @@ const NotificationSystem = () => {
       console.error('Error fetching notification count:', error);
       // Don't show error toast - just silently fail
     }
-  }, [isAdmin, token, notificationCount]); // Added notificationCount to dependencies
+  }, [isAdmin, notificationCount]); // Removed token dependency
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
-    if (!isAdmin() || !token) return;
+    if (!isAdmin()) return; // CRITICAL FIX #61: Removed token check
 
     try {
       // Add pagination parameters to avoid errors
@@ -73,9 +72,9 @@ const NotificationSystem = () => {
     }
   };
 
-  // Real-time polling for notifications
+  // Real-time polling for notifications - CRITICAL FIX #61: Removed token dependency
   useEffect(() => {
-    if (isAdmin() && token) {
+    if (isAdmin()) {
       fetchNotificationCount();
 
       // Poll every 10 seconds for real-time updates
@@ -87,14 +86,14 @@ const NotificationSystem = () => {
         }
       };
     }
-  }, [user, isAdmin, token, fetchNotificationCount]); // Fixed: Added fetchNotificationCount
+  }, [user, isAdmin, fetchNotificationCount]); // Removed token dependency
 
-  // Fetch details when dropdown opens
+  // Fetch details when dropdown opens - CRITICAL FIX #61: Removed token dependency
   useEffect(() => {
-    if (showDropdown && isAdmin() && token) {
+    if (showDropdown && isAdmin()) {
       fetchPendingApprovals();
     }
-  }, [showDropdown, isAdmin, token]); // Added token to dependencies
+  }, [showDropdown, isAdmin]); // Removed token dependency
 
   // Approve/Reject functions
   const handleApprove = async (approvalId) => {

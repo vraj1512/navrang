@@ -14,7 +14,7 @@ import ImageModal from '../components/ImageModal';
 
 const NotificationCenter = () => {
   const navigate = useNavigate();
-  const { user, isAdmin, token } = useAuth();
+  const { user, isAdmin } = useAuth(); // CRITICAL FIX #61: Removed token - now in httpOnly cookie
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const [paymentReminders, setPaymentReminders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -31,7 +31,7 @@ const NotificationCenter = () => {
   const [currentImage, setCurrentImage] = useState(null);
   const [imageTitle, setImageTitle] = useState('Image Preview');
 
-  // Using centralized API utility - no need for manual config
+  // Using centralized API utility - authentication via httpOnly cookie
   // Note: /notifications endpoint does not support pagination - returns all notifications
 
   // Check access
@@ -42,12 +42,12 @@ const NotificationCenter = () => {
     }
   }, [user, navigate, isAdmin]);
 
-  // Fetch pending approvals
+  // Fetch pending approvals - CRITICAL FIX #61: Removed token dependency
   useEffect(() => {
-    if (isAdmin() && token) {
+    if (isAdmin()) {
       fetchPendingApprovals();
     }
-  }, [isAdmin, token]);
+  }, [isAdmin]);
 
   const fetchPendingApprovals = async () => {
     try {
