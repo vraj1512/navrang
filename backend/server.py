@@ -1301,20 +1301,24 @@ class SupplierCreate(BaseModel):
 
     @validator('default_wastage')
     def validate_default_wastage(cls, v):
-        """Validate wastage defaults are reasonable"""
+        """Validate wastage defaults and normalize purity keys to percentage"""
         if not v:
             return {}
+        normalized = {}
         for purity, wastage in v.items():
             try:
                 purity_val = float(purity)
                 wastage_val = float(wastage)
-                if purity_val < 0 or purity_val > 100:
-                    raise ValueError(f'Purity {purity} must be between 0 and 100')
+                if purity_val < 0 or purity_val > 999:
+                    raise ValueError(f'Purity {purity} must be between 0 and 999')
                 if wastage_val < 0 or wastage_val > 50:
                     raise ValueError(f'Wastage {wastage} must be between 0 and 50')
+                # Normalize purity to percentage (convert 916 → 91.6)
+                normalized_purity = str(purity_val / 10 if purity_val > 100 else purity_val)
+                normalized[normalized_purity] = wastage_val
             except (ValueError, TypeError) as e:
                 raise ValueError(f'Invalid wastage setting: {purity}={wastage}')
-        return v
+        return normalized
 
 class JewelleryItem(BaseModel):
     supplier_id: str
@@ -1351,10 +1355,14 @@ class JewelleryItem(BaseModel):
 
     @validator('purity')
     def validate_purity(cls, v):
-        """Ensure purity is within valid range (percentage 0-100)"""
-        if v < 0 or v > 100:
-            raise ValueError('Purity must be between 0 and 100 (percentage)')
-        return v
+        """Ensure purity is within valid range and convert if needed"""
+        if v < 0 or v > 999:
+            raise ValueError('Purity must be between 0 and 999 (or 0-100 as percentage)')
+        # If purity > 100, assume it's in parts per thousand (like 916, 750) and convert to percentage
+        # This maintains backward compatibility with traditional jewelry purity notation
+        if v > 100:
+            return v / 10  # Convert parts per thousand to percentage (916 → 91.6%)
+        return v  # Already in percentage format (92, 91.6, etc.)
 
     @validator('wastage_percent')
     def validate_wastage_percent(cls, v):
