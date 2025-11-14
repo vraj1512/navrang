@@ -102,8 +102,17 @@ const JewelleryEntry = () => {
       );
     }
 
-    // Auto-disable wastage for 999 purity
-    if (field === "purity" && value === "999") {
+    // Auto-fill wastage from supplier defaults when purity is entered
+    if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage) {
+      const purityKey = value.toString();
+      if (selectedSupplier.default_wastage[purityKey] !== undefined) {
+        updatedItems[index].wastage_percent = selectedSupplier.default_wastage[purityKey];
+        toast.success(`Auto-filled wastage: ${selectedSupplier.default_wastage[purityKey]}% for ${value}% purity`);
+      }
+    }
+
+    // Auto-disable wastage for 999/99.9 purity
+    if (field === "purity" && (value === "999" || value === "99.9")) {
       updatedItems[index].wastage_percent = 0;
     }
 
