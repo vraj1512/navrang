@@ -92,16 +92,6 @@ const JewelleryEntry = () => {
       updatedItems[index].net_weight = value;
     }
 
-    // Calculate fine payable
-    if (field === "net_weight" || field === "purity" || field === "wastage_percent" || field === "ghat_weight") {
-      updatedItems[index].fine_payable = calculateFinePayable(
-        updatedItems[index].net_weight,
-        updatedItems[index].purity,
-        updatedItems[index].wastage_percent,
-        updatedItems[index].ghat_weight
-      );
-    }
-
     // Auto-fill wastage from supplier defaults when purity is entered
     if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage) {
       const purityKey = value.toString();
@@ -114,6 +104,16 @@ const JewelleryEntry = () => {
     // Auto-disable wastage for 999/99.9 purity
     if (field === "purity" && (value === "999" || value === "99.9")) {
       updatedItems[index].wastage_percent = 0;
+    }
+
+    // Calculate fine payable (MUST be AFTER auto-fill so it uses the correct wastage value)
+    if (field === "net_weight" || field === "purity" || field === "wastage_percent" || field === "ghat_weight") {
+      updatedItems[index].fine_payable = calculateFinePayable(
+        updatedItems[index].net_weight,
+        updatedItems[index].purity,
+        updatedItems[index].wastage_percent,
+        updatedItems[index].ghat_weight
+      );
     }
 
     setItems(updatedItems);
