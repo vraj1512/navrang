@@ -393,21 +393,34 @@ const JewelleryEntry = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Purity */}
                     <div>
-                      <Label className="label-text">Purity *</Label>
-                      <select
+                      <Label className="label-text">Purity * <span className="text-sm text-amber-600">(% or parts/1000)</span></Label>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="999"
                         value={item.purity}
                         onChange={(e) => handleItemChange(index, "purity", e.target.value)}
                         className="input-field"
-                        data-testid={`purity-select-${index}`}
+                        placeholder="e.g. 92, 916, 75, 750, 999"
+                        list={`purity-suggestions-${index}`}
+                        data-testid={`purity-input-${index}`}
                         required
-                      >
-                        <option value="">Select Purity</option>
-                        <option value="92">92</option>
-                        <option value="84">84</option>
-                        <option value="76">76</option>
-                        <option value="70">70</option>
-                        <option value="999">999 (Pure Gold)</option>
-                      </select>
+                      />
+                      <datalist id={`purity-suggestions-${index}`}>
+                        <option value="999">999 - Pure Gold (24K)</option>
+                        <option value="916">916 - 22K Gold</option>
+                        <option value="91.6">91.6% - 22K Gold</option>
+                        <option value="92">92% - ~22K Gold</option>
+                        <option value="84">84% - ~20K Gold</option>
+                        <option value="750">750 - 18K Gold</option>
+                        <option value="75">75% - 18K Gold</option>
+                        <option value="76">76% - ~18K Gold</option>
+                        <option value="585">585 - 14K Gold</option>
+                        <option value="58.5">58.5% - 14K Gold</option>
+                        <option value="70">70% - ~14K Gold</option>
+                        <option value="375">375 - 9K Gold</option>
+                      </datalist>
                     </div>
 
                     {/* Gross Weight */}
