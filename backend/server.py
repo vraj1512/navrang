@@ -4569,7 +4569,7 @@ async def get_ledger(
                 total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
 
                 # If cash was actually paid during this rate cut, subtract it
-                cash_paid = settlement.get('cash_paid', 0)
+                cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
                 if cash_paid > 0:
                     total_cash -= cash_paid  # Subtract actual cash paid
             elif settlement['settlement_type'] == 'money':
@@ -4672,7 +4672,7 @@ async def get_supplier_ledger(
             total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
 
             # NEW: If cash was actually paid during this rate cut, subtract it
-            cash_paid = settlement.get('cash_paid', 0)
+            cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
             if cash_paid > 0:
                 total_cash -= cash_paid  # Subtract actual cash paid
 
