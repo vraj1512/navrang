@@ -1332,9 +1332,9 @@ class JewelleryItem(BaseModel):
 
     @validator('purity')
     def validate_purity(cls, v):
-        """Ensure purity is within valid range"""
-        if v < 0 or v > 999:
-            raise ValueError('Purity must be between 0 and 999')
+        """Ensure purity is within valid range (percentage 0-100)"""
+        if v < 0 or v > 100:
+            raise ValueError('Purity must be between 0 and 100 (percentage)')
         return v
 
     @validator('wastage_percent')

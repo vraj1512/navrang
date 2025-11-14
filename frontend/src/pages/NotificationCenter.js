@@ -185,16 +185,18 @@ const NotificationCenter = () => {
     const ghatWt = parseFloat(ghat_weight) || 0;
     const purityVal = parseFloat(purity) || 0;
 
-    // For 999 purity (100% pure gold): Fine = Net Weight + Ghat Weight
-    if (purityVal === 999) {
+    // For 999 purity special case (can be entered as 99.9 or 999 for 100% pure gold)
+    if (purityVal >= 99.9) {
       return parseFloat((netWt + ghatWt).toFixed(3));
     }
 
-    // CRITICAL FIX #35: For other purities: Fine = (Net Weight + Ghat Weight) × (Purity + Wastage) ÷ 1000
-    // Purity is in parts per thousand (0-999), not percentage
-    // Example: 916 purity (91.6%) + 5 wastage = 921 / 1000 = 92.1% of (net + ghat)
+    // CORRECT FORMULA: Fine = (Net Weight × (Purity% + Wastage%)) + Ghat Weight
+    // Purity is a percentage (0-100), wastage is also a percentage that ADDS to purity
+    // Example: net=5g, purity=92, wastage=5, ghat=0.5
+    //          → (5 × (92+5)%) + 0.5 = (5 × 97%) + 0.5 = 4.85 + 0.5 = 5.35g
+    // Ghat is added AFTER purity calculation
     const wastageVal = parseFloat(wastage) || 0;
-    return parseFloat(((netWt + ghatWt) * (purityVal + wastageVal) / 1000).toFixed(3));
+    return parseFloat(((netWt * (purityVal + wastageVal) / 100) + ghatWt).toFixed(3));
   };
 
   const openEditModal = (approval) => {
