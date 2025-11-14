@@ -1375,9 +1375,11 @@ class JewelleryItem(BaseModel):
 
     @validator('net_weight')
     def validate_net_weight(cls, v, values):
-        """Ensure net weight does not exceed gross weight"""
+        """Ensure net weight does not significantly exceed gross weight (allow 0.5g tolerance for rounding)"""
         gross_weight = values.get('gross_weight', 0)
-        if v > gross_weight:
+        # Allow small tolerance (0.5g) for rounding errors in old data
+        tolerance = 0.5
+        if v > gross_weight + tolerance:
             raise ValueError(f'Net weight ({v}g) cannot exceed gross weight ({gross_weight}g)')
         return v
 
