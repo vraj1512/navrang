@@ -1065,6 +1065,7 @@ class CustomerDebit(BaseModel):
     debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
     description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None  # When customer promised to pay
+    follow_up_date: Optional[date] = None  # When to follow up with customer
     payment_method: Optional[str] = "cash"  # Expected payment method
     status: str = "pending"  # pending, partial, paid
     paid_amount: float = Field(default=0.0, ge=0)
@@ -1078,6 +1079,7 @@ class CustomerDebitCreate(BaseModel):
     debit_amount: float = Field(..., gt=0, le=100_000_000)  # Positive, max 10 crore
     description: str = Field(..., min_length=1, max_length=1000)
     due_date: Optional[date] = None
+    follow_up_date: Optional[date] = None  # Optional follow-up reminder date
     payment_method: Optional[str] = "cash"
 
     @validator('due_date')
@@ -3332,6 +3334,7 @@ async def update_customer_debit(
                     "debit_amount": debit_update.debit_amount,
                     "description": debit_update.description,
                     "due_date": debit_update.due_date.isoformat() if debit_update.due_date and hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date,
+                    "follow_up_date": debit_update.follow_up_date.isoformat() if debit_update.follow_up_date and hasattr(debit_update.follow_up_date, 'isoformat') else debit_update.follow_up_date,
                     "payment_method": debit_update.payment_method,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                     # Atomic calculation using current paid_amount from document
