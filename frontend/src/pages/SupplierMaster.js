@@ -18,8 +18,10 @@ const SupplierMaster = () => {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
     name: "",
-    contact: ""
+    contact: "",
+    default_wastage: {}
   });
+  const [wastageInput, setWastageInput] = useState({ purity: "", wastage: "" });
 
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
@@ -91,7 +93,8 @@ const SupplierMaster = () => {
         toast.success("Supplier added successfully");
       }
 
-      setFormData({ name: "", contact: "" });
+      setFormData({ name: "", contact: "", default_wastage: {} });
+      setWastageInput({ purity: "", wastage: "" });
       setShowForm(false);
       setEditingId(null);
       fetchSuppliers();
@@ -104,7 +107,8 @@ const SupplierMaster = () => {
   const handleEdit = (supplier) => {
     setFormData({
       name: supplier.name,
-      contact: supplier.contact || ""
+      contact: supplier.contact || "",
+      default_wastage: supplier.default_wastage || {}
     });
     setEditingId(supplier.id);
     setShowForm(true);
@@ -124,9 +128,47 @@ const SupplierMaster = () => {
   };
 
   const handleCancel = () => {
-    setFormData({ name: "", contact: "" });
+    setFormData({ name: "", contact: "", default_wastage: {} });
+    setWastageInput({ purity: "", wastage: "" });
     setShowForm(false);
     setEditingId(null);
+  };
+
+  const addWastageDefault = () => {
+    const { purity, wastage } = wastageInput;
+    if (!purity || !wastage) {
+      toast.error("Please enter both purity and wastage");
+      return;
+    }
+
+    const purityVal = parseFloat(purity);
+    const wastageVal = parseFloat(wastage);
+
+    if (isNaN(purityVal) || purityVal < 0 || purityVal > 100) {
+      toast.error("Purity must be between 0 and 100");
+      return;
+    }
+    if (isNaN(wastageVal) || wastageVal < 0 || wastageVal > 50) {
+      toast.error("Wastage must be between 0 and 50");
+      return;
+    }
+
+    setFormData({
+      ...formData,
+      default_wastage: {
+        ...formData.default_wastage,
+        [purity]: parseFloat(wastage)
+      }
+    });
+    setWastageInput({ purity: "", wastage: "" });
+    toast.success(`Added wastage default: ${purity}% purity → ${wastage}% wastage`);
+  };
+
+  const removeWastageDefault = (purity) => {
+    const newWastage = { ...formData.default_wastage };
+    delete newWastage[purity];
+    setFormData({ ...formData, default_wastage: newWastage });
+    toast.success(`Removed wastage default for ${purity}% purity`);
   };
 
   return (
@@ -185,6 +227,68 @@ const SupplierMaster = () => {
                     placeholder="Enter contact number"
                     data-testid="supplier-contact-input"
                   />
+                </div>
+
+                {/* Default Wastage Settings */}
+                <div className="border-t border-amber-200 pt-6">
+                  <Label className="label-text text-lg font-semibold mb-3">Default Wastage Settings (Optional)</Label>
+                  <p className="text-sm text-amber-700 dark:text-amber-300 mb-4">
+                    Set default wastage % for each purity level. This will auto-fill when adding jewellery.
+                  </p>
+
+                  {/* Add New Wastage Default */}
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        value={wastageInput.purity}
+                        onChange={(e) => setWastageInput({ ...wastageInput, purity: e.target.value })}
+                        className="input-field"
+                        placeholder="Purity (e.g. 92)"
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="50"
+                        value={wastageInput.wastage}
+                        onChange={(e) => setWastageInput({ ...wastageInput, wastage: e.target.value })}
+                        className="input-field"
+                        placeholder="Wastage % (e.g. 5)"
+                      />
+                    </div>
+                    <Button type="button" onClick={addWastageDefault} className="btn-secondary">
+                      + Add
+                    </Button>
+                  </div>
+
+                  {/* Display Existing Wastage Defaults */}
+                  {Object.keys(formData.default_wastage).length > 0 && (
+                    <div className="bg-amber-50 dark:bg-gray-700 rounded-lg p-4">
+                      <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-2">Configured Defaults:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(formData.default_wastage).map(([purity, wastage]) => (
+                          <div key={purity} className="bg-white dark:bg-gray-600 px-3 py-2 rounded-lg border border-amber-300 flex items-center gap-2">
+                            <span className="text-amber-900 dark:text-amber-100 font-medium">
+                              {purity}% → {wastage}%
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeWastageDefault(purity)}
+                              className="text-red-500 hover:text-red-700 font-bold"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex gap-4">
