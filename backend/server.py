@@ -1283,12 +1283,14 @@ class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     contact: Optional[str] = None
+    default_wastage: Optional[dict] = Field(default_factory=dict)  # Default wastage % per purity level
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     deleted_at: Optional[str] = None  # Soft delete: NULL = active, timestamp = deleted
 
 class SupplierCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)  # CRITICAL FIX #26: Prevent empty/whitespace/unlimited names
     contact: Optional[str] = Field(None, max_length=20)
+    default_wastage: Optional[dict] = Field(default_factory=dict)  # Maps purity (string) to wastage % (float)
 
     @validator('name')
     def validate_name(cls, v):
@@ -1296,6 +1298,23 @@ class SupplierCreate(BaseModel):
         if not v or not v.strip():
             raise ValueError('Supplier name cannot be empty or whitespace only')
         return v.strip()  # Strip leading/trailing whitespace
+
+    @validator('default_wastage')
+    def validate_default_wastage(cls, v):
+        """Validate wastage defaults are reasonable"""
+        if not v:
+            return {}
+        for purity, wastage in v.items():
+            try:
+                purity_val = float(purity)
+                wastage_val = float(wastage)
+                if purity_val < 0 or purity_val > 100:
+                    raise ValueError(f'Purity {purity} must be between 0 and 100')
+                if wastage_val < 0 or wastage_val > 50:
+                    raise ValueError(f'Wastage {wastage} must be between 0 and 50')
+            except (ValueError, TypeError) as e:
+                raise ValueError(f'Invalid wastage setting: {purity}={wastage}')
+        return v
 
 class JewelleryItem(BaseModel):
     supplier_id: str
