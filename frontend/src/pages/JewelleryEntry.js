@@ -64,17 +64,18 @@ const JewelleryEntry = () => {
     const ghatWt = parseFloat(ghat_weight) || 0;
     const purityVal = parseFloat(purity) || 0;
 
-    // For 999 purity (100% pure gold): Fine = Net Weight + Ghat Weight
-    if (purityVal === 999) {
+    // For 999 purity special case (can be entered as 99.9 or 999 for 100% pure gold)
+    if (purityVal >= 99.9) {
       return (netWt + ghatWt).toFixed(3);
     }
 
-    // CORRECTED FORMULA: Fine = (Net Weight × (Purity + Wastage%) ÷ 1000) + Ghat Weight
-    // Purity is in parts per thousand (0-999), wastage is in percentage points added to purity
-    // Example: net=2g, purity=920 (92%), wastage=5 → (2 × 925 / 1000) + ghat = 1.85 + ghat
-    // Ghat is added AFTER purity calculation, not included in it
+    // CORRECT FORMULA: Fine = (Net Weight × (Purity% + Wastage%)) + Ghat Weight
+    // Purity is a percentage (0-100), wastage is also a percentage that ADDS to purity
+    // Example: net=5g, purity=92, wastage=5, ghat=0.5
+    //          → (5 × (92+5)%) + 0.5 = (5 × 97%) + 0.5 = 4.85 + 0.5 = 5.35g
+    // Ghat is added AFTER purity calculation
     const wastageVal = parseFloat(wastage) || 0;
-    return ((netWt * (purityVal + wastageVal) / 1000) + ghatWt).toFixed(3);
+    return ((netWt * (purityVal + wastageVal) / 100) + ghatWt).toFixed(3);
   };
 
   const handleItemChange = (index, field, value) => {
