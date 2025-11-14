@@ -1088,6 +1088,15 @@ class CustomerDebitCreate(BaseModel):
             raise ValueError('Due date cannot be in the past')
         return v
 
+class CustomerDebitUpdate(BaseModel):
+    """Partial update model - all fields optional for updating customer debits"""
+    customer_id: Optional[str] = None
+    debit_amount: Optional[float] = Field(None, gt=0, le=100_000_000)
+    description: Optional[str] = Field(None, min_length=1, max_length=1000)
+    due_date: Optional[date] = None
+    follow_up_date: Optional[date] = None
+    payment_method: Optional[str] = None
+
 class CustomerDebitPayment(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     debit_id: str
@@ -3304,57 +3313,56 @@ async def get_debit_payments(
 @api_router.put("/customer-debits/{debit_id}", response_model=CustomerDebit)
 async def update_customer_debit(
     debit_id: str,
-    debit_update: CustomerDebitCreate,
+    debit_update: CustomerDebitUpdate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Update customer debit entry"""
-
-    # CRITICAL FIX #49: Use atomic find_one_and_update to prevent race conditions
-    # Previous: Read existing_debit, calculate, then update separately (race condition!)
-    # Now: Single atomic operation with aggregation pipeline for calculations
+    """Update customer debit entry (supports partial updates)"""
 
     existing_debit = await db.customer_debits.find_one({"id": debit_id})
     if not existing_debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
-    # Get customer info
-    customer = await db.customers.find_one({"id": debit_update.customer_id})
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
+    # Build update dict with only provided fields
+    update_dict = {"updated_at": datetime.now(timezone.utc).isoformat()}
 
-    # Use aggregation pipeline update for atomic calculation of remaining_amount and status
-    # This ensures concurrent updates don't corrupt data
+    # Handle customer change (fetch new customer name)
+    if debit_update.customer_id is not None:
+        customer = await db.customers.find_one({"id": debit_update.customer_id})
+        if not customer:
+            raise HTTPException(status_code=404, detail="Customer not found")
+        update_dict["customer_id"] = debit_update.customer_id
+        update_dict["customer_name"] = customer["name"]
+
+    # Add other fields if provided
+    if debit_update.debit_amount is not None:
+        update_dict["debit_amount"] = debit_update.debit_amount
+    if debit_update.description is not None:
+        update_dict["description"] = debit_update.description
+    if debit_update.due_date is not None:
+        update_dict["due_date"] = debit_update.due_date.isoformat() if hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date
+    if debit_update.follow_up_date is not None:
+        update_dict["follow_up_date"] = debit_update.follow_up_date.isoformat() if hasattr(debit_update.follow_up_date, 'isoformat') else debit_update.follow_up_date
+    if debit_update.payment_method is not None:
+        update_dict["payment_method"] = debit_update.payment_method
+
+    # Recalculate remaining_amount and status only if debit_amount changed
+    if debit_update.debit_amount is not None:
+        paid_amount = existing_debit.get("paid_amount", 0)
+        remaining = debit_update.debit_amount - paid_amount
+        update_dict["remaining_amount"] = remaining
+        # Update status based on payment
+        if remaining <= 0:
+            update_dict["status"] = "paid"
+        elif paid_amount > 0:
+            update_dict["status"] = "partial"
+        else:
+            update_dict["status"] = "pending"
+
+    # Perform update
     updated_debit = await db.customer_debits.find_one_and_update(
         {"id": debit_id},
-        [
-            {
-                "$set": {
-                    "customer_id": debit_update.customer_id,
-                    "customer_name": customer["name"],
-                    "debit_amount": debit_update.debit_amount,
-                    "description": debit_update.description,
-                    "due_date": debit_update.due_date.isoformat() if debit_update.due_date and hasattr(debit_update.due_date, 'isoformat') else debit_update.due_date,
-                    "follow_up_date": debit_update.follow_up_date.isoformat() if debit_update.follow_up_date and hasattr(debit_update.follow_up_date, 'isoformat') else debit_update.follow_up_date,
-                    "payment_method": debit_update.payment_method,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                    # Atomic calculation using current paid_amount from document
-                    "remaining_amount": {"$subtract": [debit_update.debit_amount, "$paid_amount"]},
-                    # Atomic status calculation
-                    "status": {
-                        "$cond": [
-                            {"$lte": [{"$subtract": [debit_update.debit_amount, "$paid_amount"]}, 0]},
-                            "paid",
-                            {"$cond": [
-                                {"$gt": ["$paid_amount", 0]},
-                                "partial",
-                                "pending"
-                            ]}
-                        ]
-                    }
-                }
-            }
-        ],
-        return_document=True  # Return updated document
+        {"$set": update_dict},
+        return_document=True
     )
 
     if not updated_debit:
