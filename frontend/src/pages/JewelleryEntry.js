@@ -69,11 +69,12 @@ const JewelleryEntry = () => {
       return (netWt + ghatWt).toFixed(3);
     }
 
-    // BUG FIX #13: For other purities: Fine = (Net Weight + Ghat Weight) × (Purity + Wastage) ÷ 1000
+    // CORRECTED FORMULA: Fine = (Net Weight × (Purity + Wastage%) ÷ 1000) + Ghat Weight
     // Purity is in parts per thousand (0-999), wastage is in percentage points added to purity
-    // Example: 916 purity (91.6%) + 5 wastage = 921 / 1000 = 92.1% of (net + ghat)
+    // Example: net=2g, purity=920 (92%), wastage=5 → (2 × 925 / 1000) + ghat = 1.85 + ghat
+    // Ghat is added AFTER purity calculation, not included in it
     const wastageVal = parseFloat(wastage) || 0;
-    return ((netWt + ghatWt) * (purityVal + wastageVal) / 1000).toFixed(3);
+    return ((netWt * (purityVal + wastageVal) / 1000) + ghatWt).toFixed(3);
   };
 
   const handleItemChange = (index, field, value) => {
