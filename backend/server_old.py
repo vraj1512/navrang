@@ -1534,24 +1534,22 @@ def generate_unique_filename(original_filename: str) -> str:
 
 @api_router.get("/")
 async def root():
-    return {"message": "Navrang Jewellery Management System with Cloudflare R2 Storage"}
+    """Public API root - returns minimal info to avoid information disclosure"""
+    return {"status": "ok", "service": "Navrang API"}
 
 @api_router.get("/health")
 async def health_check():
-    """Health check endpoint for monitoring"""
+    """Public health check - returns minimal status info to avoid information disclosure"""
     try:
         # Check database connection
         await db.command('ping')
         return {
-            "status": "healthy",
-            "database": "connected",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "version": "v2-audit-enabled",  # Version marker to verify deployment
-            "audit_logging": "enabled"
+            "status": "ok",
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }
     except Exception as e:
         logging.error(f"Health check failed: {str(e)}")
-        raise HTTPException(status_code=503, detail="Service unhealthy")
+        raise HTTPException(status_code=503, detail="Service unavailable")
 
 
 # --- AUTHENTICATION ROUTES ---
@@ -1583,6 +1581,21 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         raise HTTPException(
             status_code=401,
             detail="User account has been deactivated. Please contact admin."
+        )
+
+    # NEW: Check if user is_active (for resigned/disabled staff)
+    if user and user.get("is_active") == False:
+        # AUDIT LOG: Failed login attempt (disabled user)
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user=user,
+            details={"reason": "account_disabled"},
+            ip_address=client_ip
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="Your account has been disabled. Please contact admin."
         )
 
     if not user or not verify_password(user_data.password, user["password_hash"]):
@@ -1637,7 +1650,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         "value": access_token,
         "httponly": True,  # Prevent XSS attacks
         "secure": is_production,  # HTTPS only in production
-        "samesite": "lax",  # Allow cross-site navigation (important for subdomains)
+        "samesite": "strict",  # CSRF protection - only send cookie in first-party context
         "max_age": int(token_expires.total_seconds()),
         "path": "/",
     }
@@ -1686,7 +1699,7 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
         "key": "access_token",
         "httponly": True,
         "secure": is_production,
-        "samesite": "lax",
+        "samesite": "strict",  # Match login cookie settings
         "path": "/",
         "max_age": 0  # Expire immediately
     }
@@ -1727,7 +1740,8 @@ async def create_user(
         full_name=user_data.full_name,
         role=user_data.role,
         allowed_modules=user_data.allowed_modules,
-        requires_approval=user_data.requires_approval
+        requires_approval=user_data.requires_approval,
+        is_active=user_data.is_active  # NEW: Include is_active field
     )
     
     # Store in database with password hash
@@ -1981,6 +1995,71 @@ async def admin_reset_user_password(
         "username": user["username"]
     }
 
+@api_router.post("/users/{user_id}/toggle-active")
+@limiter.limit("20/minute")  # Rate limit to prevent abuse
+async def toggle_user_active_status(
+    request: Request,
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Toggle user active/inactive status (Admin only)
+
+    Use this to disable login for resigned staff while keeping their entries visible.
+    Disabled users cannot log in, but all their historical entries remain intact.
+    """
+    # Find user
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Prevent admin from disabling themselves
+    if user["id"] == current_user["id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot disable your own account. Use another admin account to disable this user."
+        )
+
+    # Get current status and toggle it
+    current_status = user.get("is_active", True)  # Default to True if not set
+    new_status = not current_status
+
+    # Update user
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"is_active": new_status}}
+    )
+
+    if result.modified_count == 0:
+        # If no document was modified, set is_active field for first time
+        result = await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"is_active": new_status}}
+        )
+
+    # AUDIT LOG: User status changed
+    await create_audit_log(
+        action="user_status_changed",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "target_user": user["username"],
+            "previous_status": "active" if current_status else "disabled",
+            "new_status": "active" if new_status else "disabled"
+        },
+        ip_address=request.client.host if request.client else "unknown"
+    )
+
+    logging.info(f"Admin {current_user['username']} {'enabled' if new_status else 'disabled'} user {user['username']}")
+
+    return {
+        "message": f"User {user['username']} has been {'enabled' if new_status else 'disabled'}",
+        "user_id": user_id,
+        "username": user["username"],
+        "is_active": new_status
+    }
+
 
 # --- APPROVAL SYSTEM ROUTES ---
 
@@ -2023,7 +2102,9 @@ async def get_pending_approvals(
     return result
 
 @api_router.post("/approvals/{approval_id}/approve")
+@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
 async def approve_entry(
+    request: Request,
     approval_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -2110,7 +2191,9 @@ async def approve_entry(
         raise HTTPException(status_code=500, detail="Failed to approve entry. Please try again.")
 
 @api_router.post("/approvals/{approval_id}/edit-and-approve")
+@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
 async def edit_and_approve_entry(
+    request: Request,
     approval_id: str,
     updated_data: dict,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -4281,7 +4364,9 @@ async def delete_jewellery_entry(
 # --- SETTLEMENT ROUTES ---
 
 @api_router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
+@limiter.limit("30/minute")  # Rate limit settlements to prevent abuse
 async def create_settlement(
+    request: Request,
     settlement: SettlementCreate,
     current_user: dict = Depends(get_current_user)
 ):

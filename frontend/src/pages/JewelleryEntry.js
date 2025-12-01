@@ -130,14 +130,7 @@ const JewelleryEntry = () => {
     };
 
     try {
-      const originalSize = (file.size / 1024 / 1024).toFixed(2);
-      console.log(`Original image size: ${originalSize}MB`);
-      
       const compressedFile = await imageCompression(file, options);
-      
-      const compressedSize = (compressedFile.size / 1024 / 1024).toFixed(2);
-      console.log(`Compressed image size: ${compressedSize}MB`);
-      
       return compressedFile;
     } catch (error) {
       console.error('Error compressing image:', error);
