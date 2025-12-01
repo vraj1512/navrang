@@ -1,0 +1,30 @@
+"""Notification Models"""
+
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+from pydantic import BaseModel, Field
+
+
+class PaymentReminder(BaseModel):
+    """Payment reminder model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    installment_plan_id: Optional[str] = None
+    due_date: str
+    amount: float
+    reminder_type: str  # "installment", "overdue", "custom"
+    status: str = "pending"  # "pending", "sent", "paid", "skipped"
+    whatsapp_sent: bool = False
+    push_sent: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class PaymentReminderCreate(BaseModel):
+    """Payment reminder creation model"""
+    customer_id: str
+    installment_plan_id: Optional[str] = None
+    due_date: str
+    amount: float
+    reminder_type: str

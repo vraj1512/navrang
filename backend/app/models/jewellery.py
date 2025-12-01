@@ -1,0 +1,87 @@
+"""Jewellery Models"""
+
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+from pydantic import BaseModel, Field, validator
+
+
+class JewelleryItem(BaseModel):
+    """Jewellery item model"""
+    supplier_id: str
+    supplier_name: str
+    purity: float
+    gross_weight: float = Field(..., le=100000)
+    net_weight: float = Field(..., le=100000)
+    wastage_percent: float = Field(default=0, le=50)
+    ghat_weight: float = Field(default=0, le=10000)
+    fine_payable: float = Field(..., le=100000)
+    extra_charges: float = Field(default=0, le=100_000_000)
+    jewellery_image: Optional[str] = None
+    item_description: Optional[str] = Field(None, max_length=500)
+
+    @validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
+               'ghat_weight', 'fine_payable', 'extra_charges', pre=True)
+    def coerce_to_float(cls, v):
+        if v is None or v == '':
+            return 0.0
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('gross_weight', 'net_weight', 'wastage_percent', 'ghat_weight',
+               'fine_payable', 'extra_charges')
+    def validate_non_negative(cls, v):
+        if v < 0:
+            raise ValueError('Value cannot be negative')
+        return v
+
+    @validator('purity')
+    def validate_purity(cls, v):
+        if v < 0 or v > 999:
+            raise ValueError('Purity must be between 0 and 999')
+        if v > 100:
+            return v / 10
+        return v
+
+    @validator('wastage_percent')
+    def validate_wastage_percent(cls, v):
+        if v < 0:
+            raise ValueError('Wastage cannot be negative')
+        if v > 50:
+            raise ValueError('Wastage percentage cannot exceed 50%')
+        return v
+
+    @validator('net_weight')
+    def validate_net_weight(cls, v, values):
+        gross_weight = values.get('gross_weight', 0)
+        tolerance = 0.5
+        if v > gross_weight + tolerance:
+            raise ValueError(f'Net weight ({v}g) cannot exceed gross weight ({gross_weight}g)')
+        return v
+
+
+class JewelleryEntry(BaseModel):
+    """Jewellery entry model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    items: List[JewelleryItem]
+    voucher_image: str
+    notes: Optional[str] = None
+    status: str = "pending"
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class JewelleryEntryCreate(BaseModel):
+    """Jewellery entry creation model"""
+    items: List[JewelleryItem]
+    voucher_image: str
+    notes: Optional[str] = None
+    status: str = "pending"
+
+    @validator('items')
+    def validate_items_not_empty(cls, v):
+        if not v or len(v) == 0:
+            raise ValueError('Entry must have at least one item')
+        return v
