@@ -9,8 +9,8 @@ import logging
 
 # Import dependencies from app/
 from app.database import db
-from app.models.ledger import LedgerSummary
-from app.models.suppliers import Supplier
+from app.models.settlement import LedgerSummary
+from app.models.supplier import Supplier
 from app.dependencies import get_current_user
 from app.services.cache_service import get_cached, set_cached
 

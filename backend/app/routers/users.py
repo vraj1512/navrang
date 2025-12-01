@@ -9,7 +9,7 @@ import logging
 
 # Import dependencies from app/
 from app.database import db
-from app.models.users import User, UserCreate, UserRole, UserPermissionsUpdate, PasswordChange, AdminPasswordChange
+from app.models.user import User, UserCreate, UserRole, UserPermissionsUpdate, PasswordChange, AdminPasswordChange
 from app.utils.security import get_password_hash, verify_password
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results

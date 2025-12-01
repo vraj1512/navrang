@@ -8,8 +8,8 @@ import logging
 
 # Import dependencies from app/
 from app.database import db
-from app.models.reminders import PaymentReminder, PaymentReminderCreate
-from app.models.users import UserRole
+from app.models.notification import PaymentReminder, PaymentReminderCreate
+from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role
 
