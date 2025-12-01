@@ -1,0 +1,191 @@
+"""
+Authentication API Routes
+Login, logout, and user authentication endpoints
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from datetime import datetime, timezone, timedelta
+from typing import List, Union
+import logging
+import os
+
+# Import dependencies from app/
+from app.database import db
+from app.models.users import User, UserLogin, Token
+from app.utils.security import verify_password, create_access_token
+from app.utils.audit import create_audit_log
+from app.dependencies import get_current_user
+from app.config import Config
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+# Helper function to get user from database
+async def get_user_from_db(username: str):
+    """Get user from database by username"""
+    return await db.users.find_one({"username": username})
+
+# Get config values
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
+ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
+
+
+@router.post("/auth/login", response_model=Token)
+@limiter.limit("5/minute")  # Max 5 login attempts per minute
+async def login(request: Request, response: Response, user_data: UserLogin):
+    """
+    CRITICAL FIX #60: Authenticate user and set httpOnly cookie
+    - Sets access_token in httpOnly cookie (secure against XSS)
+    - Still returns token in body for backward compatibility
+    """
+    # Get client IP address
+    client_ip = request.client.host if request.client else "unknown"
+
+    # Get user from database
+    user = await get_user_from_db(user_data.username)
+
+    # CRITICAL FIX #15: Check if user is deleted BEFORE password verification
+    if user and user.get("deleted_at") is not None:
+        # AUDIT LOG: Failed login attempt (deleted user)
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user=user,
+            details={"reason": "user_deleted"},
+            ip_address=client_ip
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="User account has been deactivated. Please contact admin."
+        )
+
+    # NEW: Check if user is_active (for resigned/disabled staff)
+    if user and user.get("is_active") == False:
+        # AUDIT LOG: Failed login attempt (disabled user)
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user=user,
+            details={"reason": "account_disabled"},
+            ip_address=client_ip
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="Your account has been disabled. Please contact admin."
+        )
+
+    if not user or not verify_password(user_data.password, user["password_hash"]):
+        # AUDIT LOG: Failed login attempt
+        await create_audit_log(
+            action="login_failed",
+            resource_type="authentication",
+            user={"username": user_data.username} if not user else user,
+            details={"reason": "invalid_credentials"},
+            ip_address=client_ip
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password"
+        )
+
+    # Create access token
+    token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    if user_data.remember_me:
+        token_expires = timedelta(days=7)  # Extended for remember me
+
+    access_token = create_access_token(
+        data={"sub": user["username"], "role": user["role"]},
+        expires_delta=token_expires
+    )
+
+    # AUDIT LOG: Successful login
+    await create_audit_log(
+        action="login_success",
+        resource_type="authentication",
+        user=user,
+        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60},
+        ip_address=client_ip
+    )
+
+    # Return user data (excluding password hash)
+    user_response = User(
+        id=user["id"],
+        username=user["username"],
+        full_name=user["full_name"],
+        role=user["role"],
+        created_at=user["created_at"]
+    )
+
+    # CRITICAL FIX #64: Set httpOnly cookie for secure authentication
+    # Determine environment
+    is_production = ENVIRONMENT == 'production'
+
+    # Cookie settings for subdomain sharing (nj.zexus.co + api.nj.zexus.co)
+    cookie_params = {
+        "key": "access_token",
+        "value": access_token,
+        "httponly": True,  # Prevent XSS attacks
+        "secure": is_production,  # HTTPS only in production
+        "samesite": "strict",  # CSRF protection - only send cookie in first-party context
+        "max_age": int(token_expires.total_seconds()),
+        "path": "/",
+    }
+
+    # In production, set domain for subdomain sharing
+    if is_production:
+        cookie_params["domain"] = ".zexus.co"  # Share between nj.zexus.co and api.nj.zexus.co
+
+    response.set_cookie(**cookie_params)
+
+    # Return token in response body for backward compatibility
+    return Token(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_response
+    )
+
+@router.get("/auth/me", response_model=User)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    """Get current user information"""
+    return User(
+        id=current_user["id"],
+        username=current_user["username"],
+        full_name=current_user["full_name"],
+        role=current_user["role"],
+        created_at=current_user["created_at"]
+    )
+
+@router.post("/auth/logout")
+async def logout(response: Response, current_user: dict = Depends(get_current_user)):
+    """
+    CRITICAL FIX #64: Logout user and clear httpOnly cookie
+    """
+    # AUDIT LOG: User logout
+    await create_audit_log(
+        action="logout",
+        resource_type="authentication",
+        user=current_user,
+        details={"username": current_user["username"]}
+    )
+
+    # Clear the httpOnly cookie
+    is_production = ENVIRONMENT == 'production'
+
+    cookie_params = {
+        "key": "access_token",
+        "httponly": True,
+        "secure": is_production,
+        "samesite": "strict",  # Match login cookie settings
+        "path": "/",
+        "max_age": 0  # Expire immediately
+    }
+
+    if is_production:
+        cookie_params["domain"] = ".zexus.co"
+
+    response.delete_cookie(**cookie_params)
+
+    return {"message": "Successfully logged out"}

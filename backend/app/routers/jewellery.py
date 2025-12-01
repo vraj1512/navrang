@@ -1,0 +1,281 @@
+"""
+Jewellery Entries API Routes
+Jewellery entry management with supplier validation
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+from typing import Union
+import logging
+
+# Import dependencies from app/
+from app.database import db
+from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
+from app.models.approvals import PendingApproval, ApprovalResponse
+from app.models.users import UserRole
+from app.utils.pagination import paginate_results
+from app.dependencies import get_current_user, require_role
+from app.services.cache_service import invalidate_cache
+from app.services.r2_service import get_r2_client
+from app.config import Config
+import os
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+# R2 Configuration
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
+
+
+@router.post("/jewellery-entries", response_model=Union[JewelleryEntry, ApprovalResponse])
+@limiter.limit("60/minute")  # P0-5: Rate limit jewellery entries (max 1 per second)
+async def create_jewellery_entry(
+    request: Request,
+    entry: JewelleryEntryCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        entry_obj = JewelleryEntry(**entry.dict())
+
+        # Validate all supplier_ids exist and names match
+        unique_suppliers = {}
+        for item in entry_obj.items:
+            if item.supplier_id not in unique_suppliers:
+                # CRITICAL FIX #19: Check that supplier exists AND is not deleted
+                supplier = await db.suppliers.find_one({
+                    "id": item.supplier_id,
+                    "deleted_at": None  # Only accept active suppliers
+                })
+                if not supplier:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
+                    )
+                unique_suppliers[item.supplier_id] = supplier
+
+            # Validate supplier_name matches (prevent data inconsistency)
+            if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Supplier name mismatch for ID '{item.supplier_id}'. Expected '{unique_suppliers[item.supplier_id]['name']}', got '{item.supplier_name}'"
+                )
+
+        # Check if user requires approval (individual setting, not role-based)
+        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+            approval = PendingApproval(
+                type="jewellery_entry",
+                data=entry_obj.dict(),
+                submitted_by=current_user["username"],
+                submitted_by_name=current_user["full_name"]
+            )
+            await db.pending_approvals.insert_one(approval.dict())
+            return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
+
+        # Admin can create directly
+        await db.jewellery_entries.insert_one(entry_obj.dict())
+
+        # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
+        supplier_ids = set(item.supplier_id for item in entry_obj.items)
+        for supplier_id in supplier_ids:
+            await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
+        return entry_obj
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error creating jewellery entry: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create jewellery entry. Please check the input and try again.")
+
+@router.get("/jewellery-entries")
+async def get_jewellery_entries(
+    page: int = 1,
+    page_size: int = 50,
+    supplier_id: str = None,
+    _: dict = Depends(get_current_user)
+):
+    """Get jewellery entries with pagination and optional supplier filter"""
+    query = {}
+    if supplier_id:
+        # FIXED: supplier_id is in items array, not at entry level
+        query["items.supplier_id"] = supplier_id
+
+    result = await paginate_results(
+        collection=db.jewellery_entries,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to JewelleryEntry models with error handling
+    # Some old data may have validation issues (e.g., net_weight > gross_weight)
+    valid_items = []
+    for e in result["items"]:
+        try:
+            valid_items.append(JewelleryEntry(**e).dict())
+        except Exception as validation_error:
+            # Log validation error but don't crash
+            logging.warning(f"Validation error for entry {e.get('id', 'unknown')}: {str(validation_error)}")
+            # Return raw data without validation (exclude MongoDB _id)
+            if '_id' in e:
+                del e['_id']
+            valid_items.append(e)
+
+    result["items"] = valid_items
+    return result
+
+@router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
+async def get_jewellery_entry(
+    entry_id: str,
+    _: dict = Depends(get_current_user)
+):
+    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return JewelleryEntry(**entry)
+
+@router.put("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
+async def update_jewellery_entry(
+    entry_id: str,
+    entry: JewelleryEntryCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    try:
+        result = await db.jewellery_entries.find_one({"id": entry_id})
+        if not result:
+            raise HTTPException(status_code=404, detail="Entry not found")
+
+        entry_obj = JewelleryEntry(**entry.dict())
+
+        # Validate all supplier_ids exist and names match
+        unique_suppliers = {}
+        for item in entry_obj.items:
+            if item.supplier_id not in unique_suppliers:
+                supplier = await db.suppliers.find_one({"id": item.supplier_id})
+                if not supplier:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Supplier with ID '{item.supplier_id}' not found"
+                    )
+                unique_suppliers[item.supplier_id] = supplier
+
+            # Validate supplier_name matches
+            if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Supplier name mismatch for ID '{item.supplier_id}'"
+                )
+
+        update_data = entry_obj.dict()
+        # CRITICAL: Don't overwrite ID and created_at
+        update_data.pop('id', None)
+        update_data.pop('created_at', None)
+        new_updated_at = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = new_updated_at
+
+        # CRITICAL FIX #31: Optimistic locking - only update if updated_at hasn't changed
+        # This prevents lost updates when two admins edit simultaneously
+        old_updated_at = result.get('updated_at', result.get('created_at'))
+        update_result = await db.jewellery_entries.find_one_and_update(
+            {
+                "id": entry_id,
+                "updated_at": old_updated_at  # Atomic check: only update if timestamp matches
+            },
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Entry was modified by another user. Please refresh and try again."
+            )
+
+        # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
+        # (entry might have changed suppliers)
+        old_supplier_ids = set(item["supplier_id"] for item in result.get("items", []))
+        new_supplier_ids = set(item.supplier_id for item in entry_obj.items)
+        all_affected_suppliers = old_supplier_ids | new_supplier_ids
+
+        for supplier_id in all_affected_suppliers:
+            await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
+        # Return the already-updated entry from find_one_and_update
+        return JewelleryEntry(**update_result)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating jewellery entry {entry_id}: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update jewellery entry. Please try again.")
+
+@router.delete("/jewellery-entries/{entry_id}")
+async def delete_jewellery_entry(
+    entry_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete jewellery entry and its associated images from R2"""
+    # Get entry first to access image URLs
+    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+
+    # Delete from database
+    result = await db.jewellery_entries.delete_one({"id": entry_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+
+    # Delete images from R2 storage (best effort - don't fail if image deletion fails)
+    images_deleted = 0
+    try:
+        client = get_r2_client()
+
+        # Delete voucher image if exists
+        if entry.get('voucher_image'):
+            try:
+                # Extract key from URL: https://pub-xxx.r2.dev/filename.jpg -> filename.jpg
+                url = entry['voucher_image']
+                # Get the filename (last part after /)
+                key = url.split('/')[-1]
+                if key:
+                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                    images_deleted += 1
+                    logging.info(f"Deleted voucher image: {key}")
+            except Exception as img_error:
+                logging.warning(f"Failed to delete voucher image from R2: {img_error}")
+
+        # Delete jewellery images from items
+        if entry.get('items'):
+            for item in entry['items']:
+                if item.get('jewellery_image'):
+                    try:
+                        url = item['jewellery_image']
+                        # Get the filename (last part after /)
+                        key = url.split('/')[-1]
+                        if key:
+                            client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                            images_deleted += 1
+                            logging.info(f"Deleted jewellery image: {key}")
+                    except Exception as img_error:
+                        logging.warning(f"Failed to delete jewellery image from R2: {img_error}")
+
+        logging.info(f"Deleted entry {entry_id} and {images_deleted} images from R2")
+
+    except Exception as e:
+        logging.error(f"Error deleting images for entry {entry_id}: {e}")
+        # Continue - entry is already deleted from DB
+
+    # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
+    supplier_ids = set(item.get("supplier_id") for item in entry.get("items", []) if item.get("supplier_id"))
+    for supplier_id in supplier_ids:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache("ledger:*")
+
+    return {"message": "Entry deleted successfully", "images_deleted": images_deleted}

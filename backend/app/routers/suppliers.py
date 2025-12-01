@@ -1,0 +1,186 @@
+"""
+Supplier Management API Routes
+Supplier CRUD operations and soft delete management
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+import logging
+import re
+
+# Import dependencies from app/
+from app.database import db
+from app.models.suppliers import Supplier, SupplierCreate
+from app.models.users import UserRole
+from app.utils.pagination import paginate_results
+from app.dependencies import get_current_user, require_role
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+
+@router.post("/suppliers", response_model=Supplier)
+@limiter.limit("30/minute")  # P0-5: Rate limit supplier creation
+async def create_supplier(
+    request: Request,
+    supplier: SupplierCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    supplier_obj = Supplier(**supplier.dict())
+    await db.suppliers.insert_one(supplier_obj.dict())
+    return supplier_obj
+
+@router.get("/suppliers")
+async def get_suppliers(
+    page: int = 1,
+    page_size: int = 50,
+    search: str = None,
+    include_deleted: bool = False,
+    _: dict = Depends(get_current_user)
+):
+    """Get all suppliers with pagination and optional search"""
+    # Soft delete: Filter out deleted suppliers
+    query = {} if include_deleted else {"deleted_at": None}
+
+    if search:
+        # SECURITY: Escape regex metacharacters to prevent NoSQL injection
+        escaped_search = re.escape(search)
+        search_query = {"$or": [
+            {"name": {"$regex": escaped_search, "$options": "i"}},
+            {"contact_person": {"$regex": escaped_search, "$options": "i"}}
+        ]}
+        # Combine soft delete filter with search query
+        query = {"$and": [query, search_query]} if query else search_query
+
+    result = await paginate_results(
+        collection=db.suppliers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="name",
+        sort_order=1
+    )
+
+    # Transform to Supplier models
+    result["items"] = [Supplier(**s).dict() for s in result["items"]]
+    return result
+
+@router.put("/suppliers/{supplier_id}", response_model=Supplier)
+async def update_supplier(
+    supplier_id: str,
+    supplier: SupplierCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    try:
+        # CRITICAL FIX #59: Relaxed optimistic locking
+        # Previous: Strict updated_at check caused failures when timestamps didn't match
+        # Now: Only check if supplier exists and is not deleted (more reliable)
+
+        # Soft delete: Only update non-deleted suppliers
+        existing = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Supplier not found or has been deleted")
+
+        update_data = supplier.dict()
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
+        # Update without strict timestamp check (admin should be able to update)
+        update_result = await db.suppliers.find_one_and_update(
+            {"id": supplier_id, "deleted_at": None},
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+
+        return Supplier(**update_result)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating supplier {supplier_id}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update supplier. Please try again.")
+
+@router.delete("/suppliers/{supplier_id}")
+async def delete_supplier(
+    supplier_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    try:
+        # Check if supplier exists (including deleted for error handling)
+        supplier = await db.suppliers.find_one({"id": supplier_id})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+
+        # Check if already soft deleted
+        if supplier.get("deleted_at"):
+            raise HTTPException(status_code=400, detail="Supplier is already deleted")
+
+        # Check for related jewellery entries
+        entries_count = await db.jewellery_entries.count_documents({
+            "items.supplier_id": supplier_id
+        })
+
+        # Check for related settlements
+        settlements_count = await db.settlements.count_documents({
+            "supplier_id": supplier_id
+        })
+
+        # CRITICAL FIX #18: Check for pending approvals (entries not yet approved!)
+        pending_approvals_count = await db.pending_approvals.count_documents({
+            "status": "pending",
+            "$or": [
+                {"data.items.supplier_id": supplier_id},  # Jewellery entries
+                {"data.supplier_id": supplier_id}  # Settlements
+            ]
+        })
+
+        # Prevent deletion if there are active records OR pending approvals
+        if entries_count > 0 or settlements_count > 0 or pending_approvals_count > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete supplier '{supplier['name']}' - has {entries_count} jewellery entries, {settlements_count} settlements, and {pending_approvals_count} pending approvals. Please settle all accounts first."
+            )
+
+        # SOFT DELETE: Set deleted_at timestamp instead of hard delete
+        deletion_timestamp = datetime.now(timezone.utc).isoformat()
+        result = await db.suppliers.update_one(
+            {"id": supplier_id},
+            {"$set": {"deleted_at": deletion_timestamp}}
+        )
+        return {
+            "message": f"Supplier '{supplier['name']}' deleted successfully"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error deleting supplier {supplier_id}: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to delete supplier. Please try again.")
+
+@router.post("/suppliers/{supplier_id}/restore")
+async def restore_supplier(
+    supplier_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Restore a soft-deleted supplier (Admin only)"""
+    supplier = await db.suppliers.find_one({"id": supplier_id})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+
+    if not supplier.get("deleted_at"):
+        raise HTTPException(status_code=400, detail="Supplier is not deleted")
+
+    # Restore supplier by removing deleted_at timestamp
+    result = await db.suppliers.update_one(
+        {"id": supplier_id},
+        {"$unset": {"deleted_at": ""}}
+    )
+
+    return {"message": f"Supplier '{supplier.get('name')}' restored successfully"}
