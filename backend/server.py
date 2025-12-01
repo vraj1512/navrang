@@ -301,7 +301,7 @@ async def startup_event():
 
     scheduler.add_job(
         send_pending_notifications,
-        CronTrigger(minute="*/60"),  # Run hourly
+        CronTrigger(hour="*"),  # Run hourly (every hour at minute 0)
         id="send_notifications",
         replace_existing=True
     )
