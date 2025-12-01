@@ -10,6 +10,7 @@ import { Toaster } from "../components/ui/sonner";
 import Header from "../components/Header";
 import Pagination from "../components/Pagination";
 import { Search } from "lucide-react";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 const SupplierMaster = () => {
   const navigate = useNavigate();
@@ -31,6 +32,16 @@ const SupplierMaster = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   useEffect(() => {
     fetchSuppliers();
@@ -114,17 +125,27 @@ const SupplierMaster = () => {
     setShowForm(true);
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this supplier?")) {
-      try {
-        await apiClient.delete(`/suppliers/${id}`);
-        toast.success("Supplier deleted successfully");
-        fetchSuppliers();
-      } catch (error) {
-        console.error("Error deleting supplier:", error);
-        toast.error("Failed to delete supplier");
-      }
-    }
+  const handleDelete = (id) => {
+    const supplier = suppliers.find(s => s.id === id);
+    const supplierName = supplier?.name || 'this supplier';
+
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Supplier',
+      description: `Are you sure you want to delete ${supplierName}?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await apiClient.delete(`/suppliers/${id}`);
+          toast.success("Supplier deleted successfully");
+          fetchSuppliers();
+        } catch (error) {
+          console.error("Error deleting supplier:", error);
+          toast.error("Failed to delete supplier");
+        }
+      },
+    });
   };
 
   const handleCancel = () => {
@@ -418,6 +439,17 @@ const SupplierMaster = () => {
           </div>
         )}
       </div>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };

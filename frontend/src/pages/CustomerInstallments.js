@@ -26,6 +26,7 @@ import {
 } from '../utils/notificationScheduler';
 import Pagination from '../components/Pagination';
 import { Search } from 'lucide-react';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
@@ -70,7 +71,17 @@ const CustomerInstallments = () => {
   // Notification state
   const [reminderSchedulerId, setReminderSchedulerId] = useState(null);
   const [showReminders, setShowReminders] = useState(false);
-  
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
+
   // Form state
   const [customerForm, setCustomerForm] = useState({
     name: '', contact: '', address: ''
@@ -370,27 +381,35 @@ const CustomerInstallments = () => {
     }
   };
 
-  const handleDeleteCustomer = async (customerId) => {
-    if (!window.confirm('Are you sure you want to delete this customer? This will also delete all their installment plans and payment history.')) {
-      return;
-    }
+  const handleDeleteCustomer = (customerId) => {
+    const customer = customers.find(c => c.id === customerId);
+    const customerName = customer?.name || 'this customer';
 
-    try {
-      await del(`/customers/${customerId}`);
-      toast.success('Customer deleted successfully');
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Customer',
+      description: `Are you sure you want to delete ${customerName}? This will also delete all their installment plans and payment history.\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`/customers/${customerId}`);
+          toast.success('Customer deleted successfully');
 
-      // Clear selection if deleted customer was selected
-      if (selectedCustomer?.id === customerId) {
-        setSelectedCustomer(null);
-        setInstallmentPlans([]);
-        setCustomerDebits([]);
-      }
+          // Clear selection if deleted customer was selected
+          if (selectedCustomer?.id === customerId) {
+            setSelectedCustomer(null);
+            setInstallmentPlans([]);
+            setCustomerDebits([]);
+          }
 
-      // Refresh customer list
-      await fetchCustomers();
-    } catch (error) {
-      toast.error('Failed to delete customer');
-    }
+          // Refresh customer list
+          await fetchCustomers();
+        } catch (error) {
+          toast.error('Failed to delete customer');
+        }
+      },
+    });
   };
 
   // Installment Operations
@@ -537,24 +556,31 @@ const CustomerInstallments = () => {
     }
   };
 
-  const handleDeletePayment = async (paymentId) => {
-    if (!window.confirm('Are you sure you want to delete this payment?')) return;
-    
-    try {
-      const result = await deleteInstallmentPayment(paymentId);
-      
-      if (result.data.requires_approval) {
-        toast.info('Payment deletion request sent for admin approval');
-      } else {
-        toast.success('Payment deleted successfully');
-      }
-      
-      // Refresh data
-      await fetchCustomerData(selectedCustomer.id);
-      await fetchPlanDetails(selectedPlan.id);
-    } catch (error) {
-      toast.error('Failed to delete payment');
-    }
+  const handleDeletePayment = (paymentId, paymentAmount) => {
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Payment',
+      description: `Are you sure you want to delete this payment${paymentAmount ? ` of ₹${paymentAmount.toLocaleString('en-IN')}` : ''}?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          const result = await deleteInstallmentPayment(paymentId);
+
+          if (result.data.requires_approval) {
+            toast.info('Payment deletion request sent for admin approval');
+          } else {
+            toast.success('Payment deleted successfully');
+          }
+
+          // Refresh data
+          await fetchCustomerData(selectedCustomer.id);
+          await fetchPlanDetails(selectedPlan.id);
+        } catch (error) {
+          toast.error('Failed to delete payment');
+        }
+      },
+    });
   };
 
   // Customer Debit Operations (Pending Bills)
@@ -712,7 +738,7 @@ const CustomerInstallments = () => {
     }
   };
 
-  const handleDeleteDebit = async (debitId) => {
+  const handleDeleteDebit = (debitId) => {
     console.log('🗑️ Attempting to delete debit with ID:', debitId);
 
     if (!debitId) {
@@ -721,19 +747,30 @@ const CustomerInstallments = () => {
       return;
     }
 
-    if (!window.confirm('Are you sure you want to delete this debit record?')) return;
+    const debit = customerDebits.find(d => d.id === debitId);
+    const debitDescription = debit?.description || 'Pending Bill';
+    const remainingAmount = (debit?.debit_amount || 0) - (debit?.paid_amount || 0);
 
-    try {
-      await deleteCustomerDebit(debitId);
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Pending Bill',
+      description: `Are you sure you want to delete "${debitDescription}"${remainingAmount > 0 ? ` with ₹${remainingAmount.toLocaleString('en-IN')} remaining` : ''}?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await deleteCustomerDebit(debitId);
 
-      // Remove from local state (backend fetch is broken)
-      setCustomerDebits(prev => prev.filter(debit => debit.id !== debitId));
+          // Remove from local state (backend fetch is broken)
+          setCustomerDebits(prev => prev.filter(debit => debit.id !== debitId));
 
-      toast.success('Debit record deleted successfully');
-    } catch (error) {
-      console.error('❌ Delete error:', error);
-      toast.error('Failed to delete debit record');
-    }
+          toast.success('Debit record deleted successfully');
+        } catch (error) {
+          console.error('❌ Delete error:', error);
+          toast.error('Failed to delete debit record');
+        }
+      },
+    });
   };
 
   // Follow-up Date Operations
@@ -1238,7 +1275,7 @@ const CustomerInstallments = () => {
                                   Edit
                                 </Button>
                                 <Button
-                                  onClick={() => handleDeletePayment(payment.id)}
+                                  onClick={() => handleDeletePayment(payment.id, payment.amount)}
                                   className="bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1"
                                 >
                                   Delete
@@ -2065,6 +2102,17 @@ const CustomerInstallments = () => {
         )}
 
       </div>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };

@@ -8,6 +8,7 @@ import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -19,6 +20,16 @@ const LedgerView = () => {
   const [fullEntries, setFullEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   useEffect(() => {
     fetchSuppliers();
@@ -86,34 +97,60 @@ const LedgerView = () => {
     fetchSupplierDetails(supplierId);
   };
 
-  const handleDeleteEntry = async (entryId) => {
-    if (window.confirm("Are you sure you want to delete this entry?")) {
-      try {
-        await apiClient.delete(`/jewellery-entries/${entryId}`);
-        toast.success("Entry deleted successfully");
-        if (selectedSupplierId) {
-          fetchSupplierDetails(selectedSupplierId);
+  const handleDeleteEntry = (entryId, entryDate) => {
+    const formattedDate = entryDate ? new Date(entryDate).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }) : 'this entry';
+
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Entry',
+      description: `Are you sure you want to delete the jewellery entry from ${formattedDate}?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await apiClient.delete(`/jewellery-entries/${entryId}`);
+          toast.success("Entry deleted successfully");
+          if (selectedSupplierId) {
+            fetchSupplierDetails(selectedSupplierId);
+          }
+        } catch (error) {
+          console.error("Error deleting entry:", error);
+          toast.error("Failed to delete entry");
         }
-      } catch (error) {
-        console.error("Error deleting entry:", error);
-        toast.error("Failed to delete entry");
-      }
-    }
+      },
+    });
   };
 
-  const handleDeleteSettlement = async (settlementId) => {
-    if (window.confirm("Are you sure you want to delete this settlement?")) {
-      try {
-        await apiClient.delete(`/settlements/${settlementId}`);
-        toast.success("Settlement deleted successfully");
-        if (selectedSupplierId) {
-          fetchSupplierDetails(selectedSupplierId);
+  const handleDeleteSettlement = (settlementId, settlementType, settlementDate) => {
+    const formattedDate = settlementDate ? new Date(settlementDate).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }) : '';
+
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Settlement',
+      description: `Are you sure you want to delete the settlement "${settlementType}"${formattedDate ? ` from ${formattedDate}` : ''}?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await apiClient.delete(`/settlements/${settlementId}`);
+          toast.success("Settlement deleted successfully");
+          if (selectedSupplierId) {
+            fetchSupplierDetails(selectedSupplierId);
+          }
+        } catch (error) {
+          console.error("Error deleting settlement:", error);
+          toast.error("Failed to delete settlement");
         }
-      } catch (error) {
-        console.error("Error deleting settlement:", error);
-        toast.error("Failed to delete settlement");
-      }
-    }
+      },
+    });
   };
 
   const viewImage = (url, title) => {
@@ -231,7 +268,7 @@ const LedgerView = () => {
                           </div>
                         </div>
                         <button
-                          onClick={() => handleDeleteEntry(entry.id)}
+                          onClick={() => handleDeleteEntry(entry.id, entry.entry_date)}
                           className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
                           data-testid={`delete-entry-${entry.id}`}
                           title="Delete entry"
@@ -337,7 +374,7 @@ const LedgerView = () => {
                           )}
                         </div>
                         <button
-                          onClick={() => handleDeleteSettlement(settlement.id)}
+                          onClick={() => handleDeleteSettlement(settlement.id, settlement.type, settlement.date)}
                           className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
                           title="Delete settlement"
                         >
@@ -387,6 +424,17 @@ const LedgerView = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };

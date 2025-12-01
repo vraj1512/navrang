@@ -904,13 +904,20 @@ async def init_default_users():
         user_dict["temp_password"] = temp_password  # Store temporarily (will be removed after first login)
 
         await db.users.insert_one(user_dict)
-        logging.warning("=" * 80)
-        logging.warning("INITIAL ADMIN ACCOUNT CREATED")
-        logging.warning(f"Username: admin")
-        logging.warning(f"Temporary Password: {temp_password}")
-        logging.warning("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
-        logging.warning("⚠️  You MUST change this password on first login!")
-        logging.warning("=" * 80)
+
+        # SECURITY: Print to stdout ONLY (not to log files) to avoid password exposure in logs
+        # This will only be visible in the deployment console during initial startup
+        print("\n" + "=" * 80)
+        print("🔐 INITIAL ADMIN ACCOUNT CREATED")
+        print(f"📧 Username: admin")
+        print(f"🔑 Temporary Password: {temp_password}")
+        print("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
+        print("⚠️  You MUST change this password on first login!")
+        print("⚠️  This password is NOT stored in logs for security reasons.")
+        print("=" * 80 + "\n")
+
+        # Log that admin was created without exposing password
+        logging.warning("Initial admin account created. Temporary password displayed on console (not logged).")
 
 
 # ============ MODELS ============

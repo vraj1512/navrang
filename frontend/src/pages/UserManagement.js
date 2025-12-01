@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const UserManagement = () => {
   const navigate = useNavigate();
@@ -23,6 +24,16 @@ const UserManagement = () => {
   const [showModuleSettings, setShowModuleSettings] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(null);
   const [newPassword, setNewPassword] = useState('');
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -232,29 +243,34 @@ const UserManagement = () => {
     }
   };
 
-  const handleDeleteUser = async (userId, userName) => {
+  const handleDeleteUser = (userId, userName) => {
     if (userId === user?.id) {
       toast.error('You cannot delete your own account');
       return;
     }
 
-    if (!window.confirm(`Are you sure you want to delete user "${userName}"?`)) {
-      return;
-    }
-
-    try {
-      await del(`/users/${userId}`);
-      toast.success(`User ${userName} deleted successfully`);
-      setUsers(prev => prev.filter(u => u.id !== userId));
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      if (error.response?.status === 401) {
-        toast.error('Session expired. Please login again.');
-        navigate('/');
-      } else {
-        toast.error(error.response?.data?.detail || 'Failed to delete user');
-      }
-    }
+    setConfirmDialog({
+      open: true,
+      title: 'Delete User',
+      description: `Are you sure you want to delete user "${userName}"?\n\nThis action cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`/users/${userId}`);
+          toast.success(`User ${userName} deleted successfully`);
+          setUsers(prev => prev.filter(u => u.id !== userId));
+        } catch (error) {
+          console.error('Error deleting user:', error);
+          if (error.response?.status === 401) {
+            toast.error('Session expired. Please login again.');
+            navigate('/');
+          } else {
+            toast.error(error.response?.data?.detail || 'Failed to delete user');
+          }
+        }
+      },
+    });
   };
 
   const handleResetPassword = async () => {
@@ -281,31 +297,40 @@ const UserManagement = () => {
     }
   };
 
-  const handleToggleActiveStatus = async (userId, userName, currentStatus) => {
+  const handleToggleActiveStatus = (userId, userName, currentStatus) => {
     if (userId === user?.id) {
       toast.error('You cannot disable your own account');
       return;
     }
 
     const action = currentStatus ? 'disable' : 'enable';
-    if (!window.confirm(`Are you sure you want to ${action} login for "${userName}"?`)) {
-      return;
-    }
+    const description = currentStatus
+      ? `Are you sure you want to disable login for "${userName}"?\n\nThey will not be able to log in, but their historical entries will remain visible.`
+      : `Are you sure you want to enable login for "${userName}"?\n\nThey will be able to log in and use the system again.`;
 
-    try {
-      const response = await post(`/users/${userId}/toggle-active`);
-      toast.success(response.data.message || `User ${userName} ${action}d successfully`);
-      // Refresh users list to show updated status
-      fetchUsers();
-    } catch (error) {
-      console.error('Error toggling user status:', error);
-      if (error.response?.status === 401) {
-        toast.error('Session expired. Please login again.');
-        navigate('/');
-      } else {
-        toast.error(error.response?.data?.detail || `Failed to ${action} user`);
-      }
-    }
+    setConfirmDialog({
+      open: true,
+      title: `${action === 'disable' ? 'Disable' : 'Enable'} User Login`,
+      description,
+      confirmText: action === 'disable' ? 'Disable Login' : 'Enable Login',
+      confirmVariant: action === 'disable' ? 'warning' : 'default',
+      onConfirm: async () => {
+        try {
+          const response = await post(`/users/${userId}/toggle-active`);
+          toast.success(response.data.message || `User ${userName} ${action}d successfully`);
+          // Refresh users list to show updated status
+          fetchUsers();
+        } catch (error) {
+          console.error('Error toggling user status:', error);
+          if (error.response?.status === 401) {
+            toast.error('Session expired. Please login again.');
+            navigate('/');
+          } else {
+            toast.error(error.response?.data?.detail || `Failed to ${action} user`);
+          }
+        }
+      },
+    });
   };
 
   const getRoleBadgeColor = (role) => {
@@ -775,6 +800,17 @@ const UserManagement = () => {
           </div>
         </Card>
       </div>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };
