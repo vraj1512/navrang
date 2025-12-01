@@ -95,3 +95,70 @@ def decode_token(token: str) -> dict:
         return payload
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def validate_image_file(file, file_content: bytes = None) -> bool:
+    """
+    Validate that uploaded file is a valid image using magic bytes
+
+    Args:
+        file: The uploaded file object
+        file_content: Optional file content bytes for magic byte validation
+
+    Returns:
+        bool: True if valid image, False otherwise
+    """
+    import os
+    import logging
+
+    allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+
+    if file.content_type not in allowed_types:
+        return False
+
+    # Check file extension
+    allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+
+    if file_ext not in allowed_extensions:
+        return False
+
+    # Magic byte validation (if file content provided)
+    if file_content:
+        # Check magic bytes (file signatures)
+        magic_bytes = {
+            b'\xFF\xD8\xFF': 'jpeg',  # JPEG
+            b'\x89PNG\r\n\x1a\n': 'png',  # PNG
+            b'RIFF': 'webp',  # WebP (starts with RIFF)
+        }
+
+        is_valid = False
+        for magic, file_type in magic_bytes.items():
+            if file_content.startswith(magic):
+                is_valid = True
+                break
+
+        if not is_valid:
+            logging.warning(f"File validation failed: Magic bytes don't match image format")
+            return False
+
+    return True
+
+
+def generate_unique_filename(original_filename: str) -> str:
+    """
+    Generate unique filename for R2 storage
+
+    Args:
+        original_filename: Original filename with extension
+
+    Returns:
+        str: Unique filename with timestamp and UUID
+    """
+    import os
+    import uuid
+
+    file_ext = os.path.splitext(original_filename)[1].lower()
+    unique_id = str(uuid.uuid4())
+    timestamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+    return f"{timestamp}_{unique_id}{file_ext}"
