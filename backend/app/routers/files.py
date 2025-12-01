@@ -9,7 +9,7 @@ import re
 import os
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role
 from app.services.r2_service import get_r2_client
@@ -171,7 +171,7 @@ async def list_r2_images(
         entry_map = {}  # key -> entry info
 
         # Fetch only essential fields using projection
-        entries = await db.jewellery_entries.find(
+        entries = await database.db.jewellery_entries.find(
             {},
             {"id": 1, "created_at": 1, "voucher_image": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
         ).to_list(length=None)
@@ -260,7 +260,7 @@ async def delete_r2_image(
 
         # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory
         # This is much faster for large databases (10,000+ entries)
-        linked_entries_cursor = db.jewellery_entries.find(
+        linked_entries_cursor = database.db.jewellery_entries.find(
             {
                 "$or": [
                     {"voucher_image": {"$regex": f"{escaped_key}$"}},

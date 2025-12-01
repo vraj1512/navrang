@@ -9,7 +9,7 @@ import logging
 import uuid
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.debit import CustomerDebit, CustomerDebitCreate, CustomerDebitUpdate, CustomerDebitPayment, CustomerDebitPaymentCreate
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
@@ -34,7 +34,7 @@ async def create_customer_debit(
     """Create customer debit entry (when customer owes money)"""
 
     # Get customer info
-    customer = await db.customers.find_one({"id": debit.customer_id})
+    customer = await database.db.customers.find_one({"id": debit.customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -48,7 +48,7 @@ async def create_customer_debit(
         "due_date": debit.due_date.isoformat() if debit.due_date and hasattr(debit.due_date, 'isoformat') else debit.due_date
     })
 
-    await db.customer_debits.insert_one(debit_data)
+    await database.db.customer_debits.insert_one(debit_data)
     return CustomerDebit(**debit_data)
 
 @router.get("/customer-debits")
@@ -68,7 +68,7 @@ async def get_customer_debits(
         query["status"] = status
 
     result = await paginate_results(
-        collection=db.customer_debits,
+        collection=database.db.customer_debits,
         query=query,
         page=page,
         page_size=page_size,
@@ -102,7 +102,7 @@ async def get_customer_debits(
                     if due_date_obj < today:
                         days_overdue = (today - due_date_obj).days
 
-                        await db.customer_debits.update_one(
+                        await database.db.customer_debits.update_one(
                             {"id": debit["id"]},
                             {"$set": {"status": "overdue", "days_overdue": days_overdue}}
                         )
@@ -140,7 +140,7 @@ async def record_debit_payment(
     """Record payment against customer debit"""
 
     # Get debit
-    debit = await db.customer_debits.find_one({"id": debit_id})
+    debit = await database.db.customer_debits.find_one({"id": debit_id})
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -169,7 +169,7 @@ async def record_debit_payment(
 
     # CRITICAL FIX #17: Use atomic conditional update to prevent overpayment race conditions
     # Update paid_amount ONLY if remaining_amount is sufficient (prevents concurrent overpayment)
-    result = await db.customer_debits.find_one_and_update(
+    result = await database.db.customer_debits.find_one_and_update(
         {
             "id": debit_id,
             "remaining_amount": {"$gte": payment.payment_amount}  # Atomic check: remaining >= payment
@@ -189,7 +189,7 @@ async def record_debit_payment(
         )
 
     # Payment accepted - now save the payment record
-    await db.customer_debit_payments.insert_one(payment_data)
+    await database.db.customer_debit_payments.insert_one(payment_data)
 
     # AUDIT LOG: Debit payment recorded
     await create_audit_log(
@@ -211,7 +211,7 @@ async def record_debit_payment(
     status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
 
     # Update status and remaining amount
-    await db.customer_debits.update_one(
+    await database.db.customer_debits.update_one(
         {"id": debit_id},
         {"$set": {
             "remaining_amount": max(0, new_remaining),  # Never negative
@@ -227,7 +227,7 @@ async def get_debit_payments(
     _: dict = Depends(get_current_user)
 ):
     """Get all payments for a customer debit"""
-    payments = await db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=None)
+    payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=None)
     return [CustomerDebitPayment(**payment) for payment in payments]
 
 @router.put("/customer-debits/{debit_id}", response_model=CustomerDebit)
@@ -238,7 +238,7 @@ async def update_customer_debit(
 ):
     """Update customer debit entry (supports partial updates)"""
 
-    existing_debit = await db.customer_debits.find_one({"id": debit_id})
+    existing_debit = await database.db.customer_debits.find_one({"id": debit_id})
     if not existing_debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -247,7 +247,7 @@ async def update_customer_debit(
 
     # Handle customer change (fetch new customer name)
     if debit_update.customer_id is not None:
-        customer = await db.customers.find_one({"id": debit_update.customer_id})
+        customer = await database.db.customers.find_one({"id": debit_update.customer_id})
         if not customer:
             raise HTTPException(status_code=404, detail="Customer not found")
         update_dict["customer_id"] = debit_update.customer_id
@@ -279,7 +279,7 @@ async def update_customer_debit(
             update_dict["status"] = "pending"
 
     # Perform update
-    updated_debit = await db.customer_debits.find_one_and_update(
+    updated_debit = await database.db.customer_debits.find_one_and_update(
         {"id": debit_id},
         {"$set": update_dict},
         return_document=True
@@ -300,7 +300,7 @@ async def delete_customer_debit(
     # Check if user needs approval for this operation
     if current_user["role"] != UserRole.ADMIN.value:
         # For staff, create approval request
-        user_doc = await db.users.find_one({"username": current_user["username"]})
+        user_doc = await database.db.users.find_one({"username": current_user["username"]})
         if user_doc and user_doc.get("requires_approval", True):
             # Create approval request for deletion
             # CRITICAL FIX #43: Use pending_approvals (not approval_requests) for consistency
@@ -314,7 +314,7 @@ async def delete_customer_debit(
                 "status": "pending"
             }
 
-            await db.pending_approvals.insert_one(approval_data)
+            await database.db.pending_approvals.insert_one(approval_data)
             return {
                 "message": "Debit deletion request submitted for admin approval",
                 "approval_id": approval_data["id"],
@@ -322,7 +322,7 @@ async def delete_customer_debit(
             }
 
     # Admin or approved user can delete directly
-    debit = await db.customer_debits.find_one({"id": debit_id})
+    debit = await database.db.customer_debits.find_one({"id": debit_id})
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -331,12 +331,12 @@ async def delete_customer_debit(
     # Now: Admins can delete - also cascade delete associated payments
 
     is_admin = current_user["role"] == UserRole.ADMIN.value
-    payments_count = await db.customer_debit_payments.count_documents({"debit_id": debit_id})
+    payments_count = await database.db.customer_debit_payments.count_documents({"debit_id": debit_id})
 
     if payments_count > 0:
         if is_admin:
             # Admin can force delete - cascade delete payments first
-            await db.customer_debit_payments.delete_many({"debit_id": debit_id})
+            await database.db.customer_debit_payments.delete_many({"debit_id": debit_id})
             logging.warning(f"Admin {current_user['username']} cascade deleted {payments_count} payments for debit {debit_id}")
         else:
             # Staff cannot delete debits with payments
@@ -346,7 +346,7 @@ async def delete_customer_debit(
             )
 
     # Delete debit
-    result = await db.customer_debits.delete_one({"id": debit_id})
+    result = await database.db.customer_debits.delete_one({"id": debit_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
