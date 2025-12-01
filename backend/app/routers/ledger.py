@@ -8,7 +8,7 @@ from typing import List
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
 from app.dependencies import get_current_user
@@ -64,7 +64,7 @@ async def get_ledger(
     ]
 
     # Execute aggregation (processes ALL entries in one efficient query)
-    entry_totals_cursor = db.jewellery_entries.aggregate(entry_aggregation)
+    entry_totals_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
     entry_totals_list = await entry_totals_cursor.to_list(length=None)
 
     # Convert to dict for fast lookup
@@ -84,7 +84,7 @@ async def get_ledger(
         }}
     ]
 
-    settlement_groups_cursor = db.settlements.aggregate(settlement_aggregation)
+    settlement_groups_cursor = database.db.settlements.aggregate(settlement_aggregation)
     settlement_groups_list = await settlement_groups_cursor.to_list(length=None)
 
     # Convert to dict for fast lookup
@@ -95,7 +95,7 @@ async def get_ledger(
 
     # Get all suppliers (removed 1000 limit - fetch all)
     # Soft delete: Only include non-deleted suppliers in ledger
-    suppliers_cursor = db.suppliers.find({"deleted_at": None})
+    suppliers_cursor = database.db.suppliers.find({"deleted_at": None})
     suppliers = await suppliers_cursor.to_list(length=None)
 
     # Build ledger summary
@@ -160,7 +160,7 @@ async def get_supplier_ledger(
         return cached_result
 
     # Get supplier
-    supplier = await db.suppliers.find_one({"id": supplier_id})
+    supplier = await database.db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
 
@@ -197,7 +197,7 @@ async def get_supplier_ledger(
         {"$sort": {"entry_date": -1}}
     ]
 
-    entry_details_cursor = db.jewellery_entries.aggregate(entry_aggregation)
+    entry_details_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
     entry_details = await entry_details_cursor.to_list(length=None)
 
     # Calculate totals from aggregated results
@@ -205,7 +205,7 @@ async def get_supplier_ledger(
     total_cash = sum(entry['extra_charges'] for entry in entry_details)
 
     # Get settlements (removed 1000 limit - fetch all)
-    settlements_cursor = db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
+    settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
     settlements = await settlements_cursor.to_list(length=None)
     settlement_details = []
 

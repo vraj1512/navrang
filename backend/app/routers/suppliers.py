@@ -8,7 +8,7 @@ import logging
 import re
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.supplier import Supplier, SupplierCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
@@ -30,7 +30,7 @@ async def create_supplier(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     supplier_obj = Supplier(**supplier.dict())
-    await db.suppliers.insert_one(supplier_obj.dict())
+    await database.db.suppliers.insert_one(supplier_obj.dict())
     return supplier_obj
 
 @router.get("/suppliers")
@@ -56,7 +56,7 @@ async def get_suppliers(
         query = {"$and": [query, search_query]} if query else search_query
 
     result = await paginate_results(
-        collection=db.suppliers,
+        collection=database.db.suppliers,
         query=query,
         page=page,
         page_size=page_size,
@@ -80,7 +80,7 @@ async def update_supplier(
         # Now: Only check if supplier exists and is not deleted (more reliable)
 
         # Soft delete: Only update non-deleted suppliers
-        existing = await db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
+        existing = await database.db.suppliers.find_one({"id": supplier_id, "deleted_at": None})
         if not existing:
             raise HTTPException(status_code=404, detail="Supplier not found or has been deleted")
 
@@ -88,7 +88,7 @@ async def update_supplier(
         update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
 
         # Update without strict timestamp check (admin should be able to update)
-        update_result = await db.suppliers.find_one_and_update(
+        update_result = await database.db.suppliers.find_one_and_update(
             {"id": supplier_id, "deleted_at": None},
             {"$set": update_data},
             return_document=True
@@ -114,7 +114,7 @@ async def delete_supplier(
 ):
     try:
         # Check if supplier exists (including deleted for error handling)
-        supplier = await db.suppliers.find_one({"id": supplier_id})
+        supplier = await database.db.suppliers.find_one({"id": supplier_id})
         if not supplier:
             raise HTTPException(status_code=404, detail="Supplier not found")
 
@@ -123,17 +123,17 @@ async def delete_supplier(
             raise HTTPException(status_code=400, detail="Supplier is already deleted")
 
         # Check for related jewellery entries
-        entries_count = await db.jewellery_entries.count_documents({
+        entries_count = await database.db.jewellery_entries.count_documents({
             "items.supplier_id": supplier_id
         })
 
         # Check for related settlements
-        settlements_count = await db.settlements.count_documents({
+        settlements_count = await database.db.settlements.count_documents({
             "supplier_id": supplier_id
         })
 
         # CRITICAL FIX #18: Check for pending approvals (entries not yet approved!)
-        pending_approvals_count = await db.pending_approvals.count_documents({
+        pending_approvals_count = await database.db.pending_approvals.count_documents({
             "status": "pending",
             "$or": [
                 {"data.items.supplier_id": supplier_id},  # Jewellery entries
@@ -150,7 +150,7 @@ async def delete_supplier(
 
         # SOFT DELETE: Set deleted_at timestamp instead of hard delete
         deletion_timestamp = datetime.now(timezone.utc).isoformat()
-        result = await db.suppliers.update_one(
+        result = await database.db.suppliers.update_one(
             {"id": supplier_id},
             {"$set": {"deleted_at": deletion_timestamp}}
         )
@@ -170,7 +170,7 @@ async def restore_supplier(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Restore a soft-deleted supplier (Admin only)"""
-    supplier = await db.suppliers.find_one({"id": supplier_id})
+    supplier = await database.db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
 
@@ -178,7 +178,7 @@ async def restore_supplier(
         raise HTTPException(status_code=400, detail="Supplier is not deleted")
 
     # Restore supplier by removing deleted_at timestamp
-    result = await db.suppliers.update_one(
+    result = await database.db.suppliers.update_one(
         {"id": supplier_id},
         {"$unset": {"deleted_at": ""}}
     )

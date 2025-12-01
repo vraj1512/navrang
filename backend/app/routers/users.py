@@ -8,7 +8,7 @@ from typing import List, Union
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.user import User, UserCreate, UserRole, UserPermissionsUpdate, PasswordChange, AdminPasswordChange
 from app.utils.security import get_password_hash, verify_password
 from app.utils.audit import create_audit_log
@@ -25,7 +25,7 @@ router = APIRouter()
 # Helper function to get user from database
 async def get_user_from_db(username: str):
     """Get user from database by username"""
-    return await db.users.find_one({"username": username})
+    return await database.db.users.find_one({"username": username})
 
 
 @router.post("/users", response_model=User)
@@ -64,11 +64,11 @@ async def create_user(
 
     logging.info(f"Inserting user to database: {user_dict['id']}")
     try:
-        result = await db.users.insert_one(user_dict)
+        result = await database.db.users.insert_one(user_dict)
         logging.info(f"User inserted with MongoDB ID: {result.inserted_id}")
 
         # Verify insertion
-        inserted_user = await db.users.find_one({"id": user_dict["id"]})
+        inserted_user = await database.db.users.find_one({"id": user_dict["id"]})
         if inserted_user:
             logging.info(f"User verified in database: {inserted_user['username']}")
         else:
@@ -93,7 +93,7 @@ async def get_users(
     query = {} if include_deleted else {"deleted_at": None}
 
     result = await paginate_results(
-        collection=db.users,
+        collection=database.db.users,
         query=query,
         page=page,
         page_size=page_size,
@@ -130,7 +130,7 @@ async def delete_user(
         )
 
     # Get user info before deletion for audit log (including deleted users for proper error handling)
-    user_to_delete = await db.users.find_one({"id": user_id})
+    user_to_delete = await database.db.users.find_one({"id": user_id})
     if not user_to_delete:
         raise HTTPException(
             status_code=404,
@@ -148,13 +148,13 @@ async def delete_user(
     username = user_to_delete.get("username")
 
     # Check jewellery entries
-    entries_count = await db.jewellery_entries.count_documents({"created_by": username})
+    entries_count = await database.db.jewellery_entries.count_documents({"created_by": username})
 
     # Check pending approvals
-    approvals_count = await db.pending_approvals.count_documents({"submitted_by": username})
+    approvals_count = await database.db.pending_approvals.count_documents({"submitted_by": username})
 
     # Check settlements
-    settlements_count = await db.settlements.count_documents({"created_by": username})
+    settlements_count = await database.db.settlements.count_documents({"created_by": username})
 
     # Prevent deletion if user has created records (preserve audit trail)
     if entries_count > 0 or approvals_count > 0 or settlements_count > 0:
@@ -177,7 +177,7 @@ async def delete_user(
 
     # SOFT DELETE: Set deleted_at timestamp instead of hard delete
     deletion_timestamp = datetime.now(timezone.utc).isoformat()
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": user_id},
         {"$set": {"deleted_at": deletion_timestamp}}
     )
@@ -190,7 +190,7 @@ async def restore_user(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Restore a soft-deleted user (Admin only)"""
-    user = await db.users.find_one({"id": user_id})
+    user = await database.db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -198,7 +198,7 @@ async def restore_user(
         raise HTTPException(status_code=400, detail="User is not deleted")
 
     # Restore user by removing deleted_at timestamp
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": user_id},
         {"$unset": {"deleted_at": ""}}
     )
@@ -212,7 +212,7 @@ async def update_user_permissions(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Update user's module permissions and approval settings (Admin only)"""
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": user_id},
         {"$set": {
             "allowed_modules": permissions.allowed_modules,
@@ -231,7 +231,7 @@ async def get_user_permissions(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Get user's current permissions (Admin only)"""
-    user = await db.users.find_one({"id": user_id})
+    user = await database.db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -252,7 +252,7 @@ async def change_own_password(
 ):
     """Change own password (All authenticated users)"""
     # Get user from database
-    user = await db.users.find_one({"id": current_user["id"]})
+    user = await database.db.users.find_one({"id": current_user["id"]})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -267,7 +267,7 @@ async def change_own_password(
     new_password_hash = get_password_hash(password_data.new_password)
 
     # Update password in database
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": current_user["id"]},
         {"$set": {"password_hash": new_password_hash}}
     )
@@ -286,7 +286,7 @@ async def admin_reset_user_password(
 ):
     """Reset any user's password (Admin only)"""
     # Find user
-    user = await db.users.find_one({"id": user_id})
+    user = await database.db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -294,7 +294,7 @@ async def admin_reset_user_password(
     new_password_hash = get_password_hash(password_data.new_password)
 
     # Update password in database
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": user_id},
         {"$set": {"password_hash": new_password_hash}}
     )
@@ -323,7 +323,7 @@ async def toggle_user_active_status(
     Disabled users cannot log in, but all their historical entries remain intact.
     """
     # Find user
-    user = await db.users.find_one({"id": user_id})
+    user = await database.db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -339,14 +339,14 @@ async def toggle_user_active_status(
     new_status = not current_status
 
     # Update user
-    result = await db.users.update_one(
+    result = await database.db.users.update_one(
         {"id": user_id},
         {"$set": {"is_active": new_status}}
     )
 
     if result.modified_count == 0:
         # If no document was modified, set is_active field for first time
-        result = await db.users.update_one(
+        result = await database.db.users.update_one(
             {"id": user_id},
             {"$set": {"is_active": new_status}}
         )

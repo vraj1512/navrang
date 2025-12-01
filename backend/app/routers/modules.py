@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.approval import ModuleSettings
 from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role
@@ -18,7 +18,7 @@ router = APIRouter()
 @router.get("/modules/settings")
 async def get_module_settings(current_user: dict = Depends(get_current_user)):
     """Get module enable/disable status"""
-    settings = await db.module_settings.find().to_list(length=None)
+    settings = await database.db.module_settings.find().to_list(length=None)
 
     # Default modules if not configured
     default_modules = [
@@ -41,11 +41,11 @@ async def toggle_module(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Toggle module on/off (Admin only)"""
-    existing = await db.module_settings.find_one({"module_id": module_id})
+    existing = await database.db.module_settings.find_one({"module_id": module_id})
 
     if existing:
         new_status = not existing["is_enabled"]
-        await db.module_settings.update_one(
+        await database.db.module_settings.update_one(
             {"module_id": module_id},
             {
                 "$set": {
@@ -63,7 +63,7 @@ async def toggle_module(
             is_enabled=False,
             updated_by=current_user["username"]
         )
-        await db.module_settings.insert_one(module_setting.dict())
+        await database.db.module_settings.insert_one(module_setting.dict())
         new_status = False
 
     return {"module_id": module_id, "is_enabled": new_status}

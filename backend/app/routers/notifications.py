@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
 
@@ -21,12 +21,12 @@ async def get_all_notifications(
     """Get all notifications: pending approvals + payment reminders"""
     try:
         # Get pending approvals
-        approvals_cursor = db.pending_approvals.find({"status": "pending"}).sort("submitted_at", -1)
+        approvals_cursor = database.db.pending_approvals.find({"status": "pending"}).sort("submitted_at", -1)
         approvals = await approvals_cursor.to_list(length=100)
 
         # Get pending payment reminders (due today or overdue)
         today = datetime.now(timezone.utc).date().isoformat()
-        reminders_cursor = db.payment_reminders.find({
+        reminders_cursor = database.db.payment_reminders.find({
             "status": {"$in": ["pending", "sent"]},
             "due_date": {"$lte": today}
         }).sort("due_date", 1)

@@ -8,7 +8,7 @@ from typing import Union
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.settlement import Settlement, SettlementCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
@@ -36,7 +36,7 @@ async def create_settlement(
 
         # Validate supplier exists and name matches
         # CRITICAL FIX #19: Check that supplier exists AND is not deleted
-        supplier = await db.suppliers.find_one({
+        supplier = await database.db.suppliers.find_one({
             "id": settlement_obj.supplier_id,
             "deleted_at": None  # Only accept active suppliers
         })
@@ -61,11 +61,11 @@ async def create_settlement(
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
-            await db.pending_approvals.insert_one(approval.dict())
+            await database.db.pending_approvals.insert_one(approval.dict())
             return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
 
         # Admin can create directly
-        await db.settlements.insert_one(settlement_obj.dict())
+        await database.db.settlements.insert_one(settlement_obj.dict())
 
         # Invalidate ledger cache for this supplier
         await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")
@@ -87,7 +87,7 @@ async def get_settlements(
 ):
     """Get all settlements with pagination"""
     result = await paginate_results(
-        collection=db.settlements,
+        collection=database.db.settlements,
         query={},
         page=page,
         page_size=page_size,
@@ -108,7 +108,7 @@ async def get_supplier_settlements(
 ):
     """Get settlements for a specific supplier with pagination"""
     result = await paginate_results(
-        collection=db.settlements,
+        collection=database.db.settlements,
         query={"supplier_id": supplier_id},
         page=page,
         page_size=page_size,
@@ -127,14 +127,14 @@ async def update_settlement(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     try:
-        result = await db.settlements.find_one({"id": settlement_id})
+        result = await database.db.settlements.find_one({"id": settlement_id})
         if not result:
             raise HTTPException(status_code=404, detail="Settlement not found")
 
         settlement_obj = Settlement(**settlement.dict())
 
         # Validate supplier exists and name matches
-        supplier = await db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        supplier = await database.db.suppliers.find_one({"id": settlement_obj.supplier_id})
         if not supplier:
             raise HTTPException(
                 status_code=404,
@@ -157,7 +157,7 @@ async def update_settlement(
 
         # CRITICAL FIX #31: Optimistic locking - prevent lost updates
         old_updated_at = result.get('updated_at', result.get('created_at'))
-        update_result = await db.settlements.find_one_and_update(
+        update_result = await database.db.settlements.find_one_and_update(
             {
                 "id": settlement_id,
                 "updated_at": old_updated_at
@@ -199,12 +199,12 @@ async def delete_settlement(
 ):
     """Delete settlement and invalidate related cache"""
     # Get settlement first to access supplier_id for cache invalidation
-    settlement = await db.settlements.find_one({"id": settlement_id})
+    settlement = await database.db.settlements.find_one({"id": settlement_id})
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
     # Delete from database
-    result = await db.settlements.delete_one({"id": settlement_id})
+    result = await database.db.settlements.delete_one({"id": settlement_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Settlement not found")
 

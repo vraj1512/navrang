@@ -272,10 +272,8 @@ async def startup_event():
     # Connect to MongoDB
     await connect_to_mongodb()
 
-    # Import and run initialization functions from server_old.py
-    from server_old import init_default_users, create_database_indexes
-
     # Create database indexes for performance
+    from app.database import create_database_indexes, init_default_users
     await create_database_indexes()
 
     # Initialize default users

@@ -9,7 +9,7 @@ import logging
 import os
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.user import User, UserLogin, Token
 from app.utils.security import verify_password, create_access_token
 from app.utils.audit import create_audit_log
@@ -26,7 +26,7 @@ router = APIRouter()
 # Helper function to get user from database
 async def get_user_from_db(username: str):
     """Get user from database by username"""
-    return await db.users.find_one({"username": username})
+    return await database.db.users.find_one({"username": username})
 
 # Get config values
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))

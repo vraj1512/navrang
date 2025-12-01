@@ -8,7 +8,7 @@ from typing import List, Union
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
@@ -36,7 +36,7 @@ async def submit_for_approval(
         submitted_by_name=current_user["full_name"]
     )
 
-    await db.pending_approvals.insert_one(approval.dict())
+    await database.db.pending_approvals.insert_one(approval.dict())
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
 @router.get("/approvals")
@@ -49,7 +49,7 @@ async def get_pending_approvals(
     """Get pending approvals with pagination (Admin only)"""
     query = {"status": status} if status else {}
     result = await paginate_results(
-        collection=db.pending_approvals,
+        collection=database.db.pending_approvals,
         query=query,
         page=page,
         page_size=page_size,
@@ -70,13 +70,13 @@ async def approve_entry(
 ):
     """Approve a pending entry (Admin only)"""
     try:
-        approval = await db.pending_approvals.find_one({"id": approval_id})
+        approval = await database.db.pending_approvals.find_one({"id": approval_id})
         if not approval:
             raise HTTPException(status_code=404, detail="Approval not found")
 
         # CRITICAL FIX #21: Mark as approved FIRST to prevent duplicate approvals
         # Use atomic update with status check to ensure only one approval succeeds
-        update_result = await db.pending_approvals.find_one_and_update(
+        update_result = await database.db.pending_approvals.find_one_and_update(
             {
                 "id": approval_id,
                 "status": "pending"  # Only update if still pending
@@ -106,7 +106,7 @@ async def approve_entry(
                 for item in approval["data"]["items"]:
                     if not item.get("supplier_id") or not item.get("supplier_name"):
                         # Rollback: Mark as pending again
-                        await db.pending_approvals.update_one(
+                        await database.db.pending_approvals.update_one(
                             {"id": approval_id},
                             {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
                         )
@@ -115,7 +115,7 @@ async def approve_entry(
                             detail="Invalid approval data: missing supplier_id or supplier_name in items"
                         )
             # Add to jewellery_entries collection
-            await db.jewellery_entries.insert_one(approval["data"])
+            await database.db.jewellery_entries.insert_one(approval["data"])
 
             # Invalidate ledger cache for affected suppliers
             supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
@@ -127,7 +127,7 @@ async def approve_entry(
             # Validate settlement has supplier fields
             if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
                 # Rollback: Mark as pending again
-                await db.pending_approvals.update_one(
+                await database.db.pending_approvals.update_one(
                     {"id": approval_id},
                     {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
                 )
@@ -136,7 +136,7 @@ async def approve_entry(
                     detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
                 )
             # Add to settlements collection
-            await db.settlements.insert_one(approval["data"])
+            await database.db.settlements.insert_one(approval["data"])
 
             # Invalidate ledger cache
             await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
@@ -164,7 +164,7 @@ async def edit_and_approve_entry(
     This allows admins to fix minor errors (like 10gm -> 10.1gm) without
     rejecting and making staff re-upload images.
     """
-    approval = await db.pending_approvals.find_one({"id": approval_id})
+    approval = await database.db.pending_approvals.find_one({"id": approval_id})
     if not approval:
         raise HTTPException(status_code=404, detail="Approval not found")
 
@@ -245,12 +245,12 @@ async def edit_and_approve_entry(
 
     # Process the approved entry with updated data
     if approval["type"] == "jewellery_entry":
-        await db.jewellery_entries.insert_one(entry_data)
+        await database.db.jewellery_entries.insert_one(entry_data)
     elif approval["type"] == "settlement":
-        await db.settlements.insert_one(entry_data)
+        await database.db.settlements.insert_one(entry_data)
 
     # Mark as approved and save the updated data
-    await db.pending_approvals.update_one(
+    await database.db.pending_approvals.update_one(
         {"id": approval_id},
         {
             "$set": {
@@ -277,7 +277,7 @@ async def reject_entry(
     """Reject a pending entry (Admin only)"""
     # CRITICAL FIX #25: Check if approval is still pending before rejecting
     # Use atomic update with status check to prevent invalid state transitions
-    update_result = await db.pending_approvals.find_one_and_update(
+    update_result = await database.db.pending_approvals.find_one_and_update(
         {
             "id": approval_id,
             "status": "pending"  # Only reject if still pending
@@ -305,5 +305,5 @@ async def reject_entry(
 @router.get("/approvals/count")
 async def get_approval_count(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
     """Get count of pending approvals for notifications"""
-    count = await db.pending_approvals.count_documents({"status": "pending"})
+    count = await database.db.pending_approvals.count_documents({"status": "pending"})
     return {"count": count}

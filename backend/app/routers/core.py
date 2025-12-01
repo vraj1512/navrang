@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from datetime import datetime, timezone
 import logging
 
-from app.database import db
+from app import database
 
 router = APIRouter()
 
@@ -22,7 +22,7 @@ async def health_check():
     """Public health check - returns minimal status info to avoid information disclosure"""
     try:
         # Check database connection
-        await db.command('ping')
+        await database.db.command('ping')
         return {
             "status": "ok",
             "timestamp": datetime.now(timezone.utc).isoformat()

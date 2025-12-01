@@ -9,7 +9,7 @@ import logging
 import re
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.customer import Customer, CustomerCreate, SalesEntry, SalesEntryCreate
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
@@ -33,7 +33,7 @@ async def create_customer(
 ):
     """Create a new customer (Admin/Staff only)"""
     customer_obj = Customer(**customer.dict())
-    await db.customers.insert_one(customer_obj.dict())
+    await database.db.customers.insert_one(customer_obj.dict())
     return customer_obj
 
 @router.get("/customers")
@@ -59,7 +59,7 @@ async def get_customers(
         query = {"$and": [query, search_query]} if query else search_query
 
     result = await paginate_results(
-        collection=db.customers,
+        collection=database.db.customers,
         query=query,
         page=page,
         page_size=page_size,
@@ -75,7 +75,7 @@ async def get_customers(
 async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
     """Get customer by ID"""
     # Soft delete: Only return non-deleted customers
-    customer = await db.customers.find_one({"id": customer_id, "deleted_at": None})
+    customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
     return Customer(**customer)
@@ -88,7 +88,7 @@ async def update_customer(
 ):
     """Update customer (Admin/Staff only)"""
     # Soft delete: Only update non-deleted customers
-    result = await db.customers.find_one({"id": customer_id, "deleted_at": None})
+    result = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not result:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -97,7 +97,7 @@ async def update_customer(
 
     # CRITICAL FIX #31: Optimistic locking
     old_updated_at = result.get('updated_at', result.get('created_at'))
-    update_result = await db.customers.find_one_and_update(
+    update_result = await database.db.customers.find_one_and_update(
         {"id": customer_id, "deleted_at": None, "updated_at": old_updated_at},
         {"$set": update_data},
         return_document=True
@@ -119,7 +119,7 @@ async def delete_customer(
     """Delete customer (Admin only)"""
     try:
         # Get customer info before deletion for audit log (including deleted for error handling)
-        customer_to_delete = await db.customers.find_one({"id": customer_id})
+        customer_to_delete = await database.db.customers.find_one({"id": customer_id})
         if not customer_to_delete:
             raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -128,20 +128,20 @@ async def delete_customer(
             raise HTTPException(status_code=400, detail="Customer is already deleted")
 
         # CRITICAL: Check for outstanding debits
-        debits_count = await db.customer_debits.count_documents({
+        debits_count = await database.db.customer_debits.count_documents({
             "customer_id": customer_id,
             "status": {"$ne": "paid"}  # Exclude fully paid debits
         })
 
         # CRITICAL FIX #40: Check for active installment plans (use is_active, not status)
         # InstallmentPlan model has is_active field, not status field
-        plans_count = await db.installment_plans.count_documents({
+        plans_count = await database.db.installment_plans.count_documents({
             "customer_id": customer_id,
             "is_active": True  # Only count active plans
         })
 
         # CRITICAL FIX #39: Check for pending payment reminders
-        reminders_count = await db.payment_reminders.count_documents({
+        reminders_count = await database.db.payment_reminders.count_documents({
             "customer_id": customer_id,
             "status": {"$in": ["pending", "sent"]}  # Exclude completed reminders
         })
@@ -167,7 +167,7 @@ async def delete_customer(
 
         # SOFT DELETE: Set deleted_at timestamp instead of hard delete
         deletion_timestamp = datetime.now(timezone.utc).isoformat()
-        result = await db.customers.update_one(
+        result = await database.db.customers.update_one(
             {"id": customer_id},
             {"$set": {"deleted_at": deletion_timestamp}}
         )
@@ -185,7 +185,7 @@ async def restore_customer(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Restore a soft-deleted customer (Admin only)"""
-    customer = await db.customers.find_one({"id": customer_id})
+    customer = await database.db.customers.find_one({"id": customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -193,7 +193,7 @@ async def restore_customer(
         raise HTTPException(status_code=400, detail="Customer is not deleted")
 
     # Restore customer by removing deleted_at timestamp
-    result = await db.customers.update_one(
+    result = await database.db.customers.update_one(
         {"id": customer_id},
         {"$unset": {"deleted_at": ""}}
     )
@@ -207,7 +207,7 @@ async def create_sales_entry(
 ):
     """Create a new sales entry (Admin/Staff only)"""
     # Get customer name
-    customer = await db.customers.find_one({"id": entry.customer_id})
+    customer = await database.db.customers.find_one({"id": entry.customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -220,13 +220,13 @@ async def create_sales_entry(
         created_by=current_user["username"]
     )
 
-    await db.sales_entries.insert_one(entry_obj.dict())
+    await database.db.sales_entries.insert_one(entry_obj.dict())
     return entry_obj
 
 @router.get("/sales-entries/{customer_id}")
 async def get_customer_sales_entries(customer_id: str, _: dict = Depends(get_current_user)):
     """Get all sales entries for a customer"""
-    entries = await db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).to_list(length=None)
+    entries = await database.db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).to_list(length=None)
     return [SalesEntry(**entry) for entry in entries]
 
 @router.put("/sales-entries/{entry_id}", response_model=SalesEntry)
@@ -237,12 +237,12 @@ async def update_sales_entry(
 ):
     """Update sales entry (Admin/Staff only)"""
     # Check if entry exists
-    existing_entry = await db.sales_entries.find_one({"id": entry_id})
+    existing_entry = await database.db.sales_entries.find_one({"id": entry_id})
     if not existing_entry:
         raise HTTPException(status_code=404, detail="Sales entry not found")
 
     # Verify customer exists
-    customer = await db.customers.find_one({"id": entry.customer_id})
+    customer = await database.db.customers.find_one({"id": entry.customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -251,9 +251,9 @@ async def update_sales_entry(
     update_data["created_by"] = current_user["username"]
     update_data["created_at"] = datetime.now(timezone.utc).isoformat()
 
-    await db.sales_entries.update_one({"id": entry_id}, {"$set": update_data})
+    await database.db.sales_entries.update_one({"id": entry_id}, {"$set": update_data})
 
-    updated_entry = await db.sales_entries.find_one({"id": entry_id})
+    updated_entry = await database.db.sales_entries.find_one({"id": entry_id})
     return SalesEntry(**updated_entry)
 
 @router.delete("/sales-entries/{entry_id}")
@@ -262,7 +262,7 @@ async def delete_sales_entry(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Delete sales entry (Admin/Staff only)"""
-    result = await db.sales_entries.delete_one({"id": entry_id})
+    result = await database.db.sales_entries.delete_one({"id": entry_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Sales entry not found")
     return {"message": "Sales entry deleted successfully"}
@@ -284,7 +284,7 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
             "total_remaining": {"$sum": "$remaining_amount"}
         }}
     ]
-    debits_result = await db.customer_debits.aggregate(debits_pipeline).to_list(length=1)
+    debits_result = await database.db.customer_debits.aggregate(debits_pipeline).to_list(length=1)
     debits_count = debits_result[0]["count"] if debits_result else 0
     pending_bills_balance = debits_result[0]["total_remaining"] if debits_result else 0
 
@@ -297,7 +297,7 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
             "total_remaining": {"$sum": "$remaining_amount"}
         }}
     ]
-    plans_result = await db.installment_plans.aggregate(plans_pipeline).to_list(length=1)
+    plans_result = await database.db.installment_plans.aggregate(plans_pipeline).to_list(length=1)
     plans_count = plans_result[0]["count"] if plans_result else 0
     installments_balance = plans_result[0]["total_remaining"] if plans_result else 0
 

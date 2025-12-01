@@ -159,3 +159,53 @@ async def create_database_indexes():
     except Exception as e:
         logging.error(f"❌ Failed to create indexes: {e}")
         # Don't raise - indexes are optimization, not critical for startup
+
+
+async def init_default_users():
+    """
+    Initialize default admin user if no users exist
+    Creates a temporary admin account with random password on first deployment
+    """
+    global db
+
+    # Check if any admin user exists
+    admin_user = await db.users.find_one({"role": "admin"})
+
+    if not admin_user:
+        # Import dependencies
+        from .models.user import User
+        from .utils.security import get_password_hash
+        import secrets
+
+        # Create initial admin user with TEMPORARY password
+        # IMPORTANT: User MUST change this password on first login
+        temp_password = secrets.token_urlsafe(16)  # Generate random temporary password
+
+        user_obj = User(
+            username="admin",
+            full_name="System Administrator",
+            role="admin",
+            allowed_modules=[],
+            requires_approval=False
+        )
+
+        user_dict = user_obj.dict()
+        user_dict["password_hash"] = get_password_hash(temp_password)
+        user_dict["must_change_password"] = True  # Force password change
+        user_dict["temp_password"] = temp_password  # Store temporarily (will be removed after first login)
+
+        await db.users.insert_one(user_dict)
+
+        # SECURITY: Print to stdout ONLY (not to log files) to avoid password exposure in logs
+        # This will only be visible in the deployment console during initial startup
+        print("\n" + "=" * 80)
+        print("🔐 INITIAL ADMIN ACCOUNT CREATED")
+        print(f"📧 Username: admin")
+        print(f"🔑 Temporary Password: {temp_password}")
+        print("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
+        print("⚠️  You MUST change this password on first login!")
+        print("⚠️  This password is NOT stored in logs for security reasons.")
+        print("=" * 80 + "\n")
+
+        # Log that admin was created without exposing password
+        logging.warning("Initial admin account created. Temporary password displayed on console (not logged).")

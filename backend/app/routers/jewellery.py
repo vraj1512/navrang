@@ -8,7 +8,7 @@ from typing import Union
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
@@ -45,7 +45,7 @@ async def create_jewellery_entry(
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
                 # CRITICAL FIX #19: Check that supplier exists AND is not deleted
-                supplier = await db.suppliers.find_one({
+                supplier = await database.db.suppliers.find_one({
                     "id": item.supplier_id,
                     "deleted_at": None  # Only accept active suppliers
                 })
@@ -71,11 +71,11 @@ async def create_jewellery_entry(
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
-            await db.pending_approvals.insert_one(approval.dict())
+            await database.db.pending_approvals.insert_one(approval.dict())
             return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
 
         # Admin can create directly
-        await db.jewellery_entries.insert_one(entry_obj.dict())
+        await database.db.jewellery_entries.insert_one(entry_obj.dict())
 
         # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
         supplier_ids = set(item.supplier_id for item in entry_obj.items)
@@ -105,7 +105,7 @@ async def get_jewellery_entries(
         query["items.supplier_id"] = supplier_id
 
     result = await paginate_results(
-        collection=db.jewellery_entries,
+        collection=database.db.jewellery_entries,
         query=query,
         page=page,
         page_size=page_size,
@@ -135,7 +135,7 @@ async def get_jewellery_entry(
     entry_id: str,
     _: dict = Depends(get_current_user)
 ):
-    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    entry = await database.db.jewellery_entries.find_one({"id": entry_id})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     return JewelleryEntry(**entry)
@@ -147,7 +147,7 @@ async def update_jewellery_entry(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     try:
-        result = await db.jewellery_entries.find_one({"id": entry_id})
+        result = await database.db.jewellery_entries.find_one({"id": entry_id})
         if not result:
             raise HTTPException(status_code=404, detail="Entry not found")
 
@@ -157,7 +157,7 @@ async def update_jewellery_entry(
         unique_suppliers = {}
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
-                supplier = await db.suppliers.find_one({"id": item.supplier_id})
+                supplier = await database.db.suppliers.find_one({"id": item.supplier_id})
                 if not supplier:
                     raise HTTPException(
                         status_code=404,
@@ -182,7 +182,7 @@ async def update_jewellery_entry(
         # CRITICAL FIX #31: Optimistic locking - only update if updated_at hasn't changed
         # This prevents lost updates when two admins edit simultaneously
         old_updated_at = result.get('updated_at', result.get('created_at'))
-        update_result = await db.jewellery_entries.find_one_and_update(
+        update_result = await database.db.jewellery_entries.find_one_and_update(
             {
                 "id": entry_id,
                 "updated_at": old_updated_at  # Atomic check: only update if timestamp matches
@@ -223,12 +223,12 @@ async def delete_jewellery_entry(
 ):
     """Delete jewellery entry and its associated images from R2"""
     # Get entry first to access image URLs
-    entry = await db.jewellery_entries.find_one({"id": entry_id})
+    entry = await database.db.jewellery_entries.find_one({"id": entry_id})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
 
     # Delete from database
-    result = await db.jewellery_entries.delete_one({"id": entry_id})
+    result = await database.db.jewellery_entries.delete_one({"id": entry_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
 

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import logging
 
 # Import dependencies from app/
-from app.database import db
+from app import database
 from app.models.notification import PaymentReminder, PaymentReminderCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
@@ -23,7 +23,7 @@ async def create_payment_reminder(
 ):
     """Create payment reminder for customer"""
     # Get customer name
-    customer = await db.customers.find_one({"id": reminder.customer_id})
+    customer = await database.db.customers.find_one({"id": reminder.customer_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -36,7 +36,7 @@ async def create_payment_reminder(
         reminder_type=reminder.reminder_type
     )
 
-    await db.payment_reminders.insert_one(reminder_obj.dict())
+    await database.db.payment_reminders.insert_one(reminder_obj.dict())
     return reminder_obj
 
 @router.get("/payment-reminders")
@@ -50,7 +50,7 @@ async def get_pending_reminders(
     query = {"status": status} if status else {}
 
     result = await paginate_results(
-        collection=db.payment_reminders,
+        collection=database.db.payment_reminders,
         query=query,
         page=page,
         page_size=page_size,
@@ -68,7 +68,7 @@ async def get_due_today_reminders(
 ):
     """Get payment reminders due today"""
     today = datetime.now(timezone.utc).date().isoformat()
-    reminders = await db.payment_reminders.find({
+    reminders = await database.db.payment_reminders.find({
         "due_date": {"$lte": today},
         "status": "pending"
     }).sort("due_date", 1).to_list(length=None)
@@ -87,7 +87,7 @@ async def mark_reminder_sent(
     elif notification_type == "push":
         update_data["push_sent"] = True
 
-    result = await db.payment_reminders.update_one(
+    result = await database.db.payment_reminders.update_one(
         {"id": reminder_id},
         {"$set": update_data}
     )
@@ -101,7 +101,7 @@ async def mark_reminder_paid(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Mark reminder as paid"""
-    result = await db.payment_reminders.update_one(
+    result = await database.db.payment_reminders.update_one(
         {"id": reminder_id},
         {"$set": {"status": "paid"}}
     )
