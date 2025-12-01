@@ -56,8 +56,9 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
           ) : (
             <img
               src={imageUrl}
-              alt="Preview"
+              alt={title || "Jewellery or voucher image preview"}
               className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
+              loading="lazy"
               style={{ maxHeight: 'calc(90vh - 120px)' }}
               onError={() => {
                 setImageError(true);

@@ -6,6 +6,7 @@ import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 const PurgeModule = () => {
   const navigate = useNavigate();
@@ -14,6 +15,16 @@ const PurgeModule = () => {
   const [settledSuppliers, setSettledSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   useEffect(() => {
     fetchData();
@@ -44,7 +55,7 @@ const PurgeModule = () => {
     }
   };
 
-  const handlePurge = async () => {
+  const handlePurge = () => {
     if (!selectedSupplier) {
       toast.error("Please select a supplier to purge");
       return;
@@ -52,62 +63,69 @@ const PurgeModule = () => {
 
     const supplier = settledSuppliers.find(s => s.supplier_id === selectedSupplier);
 
-    if (window.confirm(`Are you sure you want to purge all data for ${supplier.supplier_name}? This will delete all entries, settlements, and images. This action cannot be undone!`)) {
-      setLoading(true);
-      let deletedEntries = 0;
-      let deletedSettlements = 0;
-      let deletedImages = 0;
+    setConfirmDialog({
+      open: true,
+      title: 'Purge Supplier Data',
+      description: `Are you sure you want to purge all data for ${supplier.supplier_name}?\n\nThis will permanently delete:\n• All jewellery entries\n• All settlements\n• All images from cloud storage\n\nThis action cannot be undone!`,
+      confirmText: 'Purge Data',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        setLoading(true);
+        let deletedEntries = 0;
+        let deletedSettlements = 0;
+        let deletedImages = 0;
 
-      try {
-        // Get all settlements for this supplier
-        const settlementsRes = await get(`/settlements/supplier/${selectedSupplier}`);
-        const settlements = settlementsRes.data?.items || settlementsRes.data || [];
+        try {
+          // Get all settlements for this supplier
+          const settlementsRes = await get(`/settlements/supplier/${selectedSupplier}`);
+          const settlements = settlementsRes.data?.items || settlementsRes.data || [];
 
-        // Delete all settlements
-        for (const settlement of settlements) {
-          try {
-            await del(`/settlements/${settlement.id}`);
-            deletedSettlements++;
-          } catch (error) {
-            console.error(`Failed to delete settlement ${settlement.id}:`, error);
-          }
-        }
-
-        // Get all jewellery entries
-        const entriesRes = await get('/jewellery-entries');
-        const entriesData = entriesRes.data?.items || entriesRes.data || [];
-
-        // Delete all entries related to this supplier
-        for (const entry of entriesData) {
-          const hasSupplierItems = entry.items.some(item => item.supplier_id === selectedSupplier);
-          if (hasSupplierItems) {
+          // Delete all settlements
+          for (const settlement of settlements) {
             try {
-              const deleteRes = await del(`/jewellery-entries/${entry.id}`);
-              deletedEntries++;
-              // Track images deleted (if backend returns the count)
-              if (deleteRes.data?.images_deleted) {
-                deletedImages += deleteRes.data.images_deleted;
-              }
+              await del(`/settlements/${settlement.id}`);
+              deletedSettlements++;
             } catch (error) {
-              console.error(`Failed to delete entry ${entry.id}:`, error);
+              console.error(`Failed to delete settlement ${settlement.id}:`, error);
             }
           }
-        }
 
-        toast.success(
-          `Successfully purged ${supplier.supplier_name}!\n` +
-          `Deleted: ${deletedEntries} entries, ${deletedSettlements} settlements${deletedImages > 0 ? `, ${deletedImages} images` : ''}`
-        );
-        setSelectedSupplier("");
-        fetchData();
-      } catch (error) {
-        console.error("Error purging data:", error);
-        const errorMessage = error.response?.data?.detail || error.message || "Unknown error";
-        toast.error(`Failed to purge data: ${errorMessage}`);
-      } finally {
-        setLoading(false);
-      }
-    }
+          // Get all jewellery entries
+          const entriesRes = await get('/jewellery-entries');
+          const entriesData = entriesRes.data?.items || entriesRes.data || [];
+
+          // Delete all entries related to this supplier
+          for (const entry of entriesData) {
+            const hasSupplierItems = entry.items.some(item => item.supplier_id === selectedSupplier);
+            if (hasSupplierItems) {
+              try {
+                const deleteRes = await del(`/jewellery-entries/${entry.id}`);
+                deletedEntries++;
+                // Track images deleted (if backend returns the count)
+                if (deleteRes.data?.images_deleted) {
+                  deletedImages += deleteRes.data.images_deleted;
+                }
+              } catch (error) {
+                console.error(`Failed to delete entry ${entry.id}:`, error);
+              }
+            }
+          }
+
+          toast.success(
+            `Successfully purged ${supplier.supplier_name}!\n` +
+            `Deleted: ${deletedEntries} entries, ${deletedSettlements} settlements${deletedImages > 0 ? `, ${deletedImages} images` : ''}`
+          );
+          setSelectedSupplier("");
+          fetchData();
+        } catch (error) {
+          console.error("Error purging data:", error);
+          const errorMessage = error.response?.data?.detail || error.message || "Unknown error";
+          toast.error(`Failed to purge data: ${errorMessage}`);
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
   };
 
   return (
@@ -258,6 +276,17 @@ const PurgeModule = () => {
           </div>
         </Card>
       </div>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };

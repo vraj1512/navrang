@@ -6,6 +6,7 @@ import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get, del } from '../utils/api';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const DataManagement = () => {
   const navigate = useNavigate();
@@ -25,6 +26,16 @@ const DataManagement = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const pageSize = 20;
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   // Access control - Admin only!
   useEffect(() => {
@@ -105,7 +116,7 @@ const DataManagement = () => {
   };
 
   // Delete single entry
-  const handleDelete = async (entry) => {
+  const handleDelete = (entry) => {
     const collection = collections.find(c => c.key === selectedCollection);
     if (!collection) return;
 
@@ -113,20 +124,25 @@ const DataManagement = () => {
     const entryId = entry.id || entry._id;
     const entryName = entry.name || entry.description || entry.username || `Entry ${entryId}`;
 
-    if (!window.confirm(`⚠️ DELETE this entry?\n\n${entryName}\n\nThis action CANNOT be undone!`)) {
-      return;
-    }
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Entry',
+      description: `⚠️ Are you sure you want to DELETE this entry?\n\n${entryName}\n\nThis action CANNOT be undone!`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`${collection.endpoint}/${entryId}`);
+          toast.success(`Deleted: ${entryName}`);
 
-    try {
-      await del(`${collection.endpoint}/${entryId}`);
-      toast.success(`Deleted: ${entryName}`);
-
-      // Refresh the list
-      await fetchData();
-    } catch (error) {
-      console.error('Delete error:', error);
-      toast.error(`Failed to delete: ${error.response?.data?.message || error.message}`);
-    }
+          // Refresh the list
+          await fetchData();
+        } catch (error) {
+          console.error('Delete error:', error);
+          toast.error(`Failed to delete: ${error.response?.data?.message || error.message}`);
+        }
+      },
+    });
   };
 
   // Render entry details based on collection type
@@ -492,6 +508,17 @@ const DataManagement = () => {
           )}
         </Card>
       </div>
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };

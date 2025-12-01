@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get, del } from '../utils/api';
 import ImageModal from '../components/ImageModal';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const R2ImageManager = () => {
   const navigate = useNavigate();
@@ -23,6 +24,16 @@ const R2ImageManager = () => {
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentImage, setCurrentImage] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Confirmation dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'default',
+  });
 
   useEffect(() => {
     if (!isAdmin()) {
@@ -52,28 +63,34 @@ const R2ImageManager = () => {
     }
   };
 
-  const handleDeleteImage = async (imageKey, isOrphaned) => {
-    const confirmMessage = isOrphaned
-      ? `Delete orphaned image "${imageKey}"? This action cannot be undone.`
-      : `This image is linked to entries. Are you sure you want to force delete "${imageKey}"? This may break entry records!`;
+  const handleDeleteImage = (imageKey, isOrphaned) => {
+    const title = isOrphaned ? 'Delete Orphaned Image' : 'Force Delete Linked Image';
+    const description = isOrphaned
+      ? `Delete orphaned image "${imageKey}"?\n\nThis action cannot be undone.`
+      : `⚠️ WARNING: This image is linked to entries!\n\nAre you sure you want to force delete "${imageKey}"?\n\nThis may break entry records!\n\nThis action cannot be undone.`;
 
-    if (!window.confirm(confirmMessage)) {
-      return;
-    }
+    setConfirmDialog({
+      open: true,
+      title,
+      description,
+      confirmText: isOrphaned ? 'Delete' : 'Force Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          const response = await del(`/r2-images/${imageKey}${isOrphaned ? '' : '?force=true'}`);
 
-    try {
-      const response = await del(`/r2-images/${imageKey}${isOrphaned ? '' : '?force=true'}`);
-
-      if (response.data.success) {
-        toast.success(response.data.message);
-        fetchImages(); // Refresh list
-      } else {
-        toast.error(response.data.message);
-      }
-    } catch (error) {
-      console.error('Error deleting image:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete image');
-    }
+          if (response.data.success) {
+            toast.success(response.data.message);
+            fetchImages(); // Refresh list
+          } else {
+            toast.error(response.data.message);
+          }
+        } catch (error) {
+          console.error('Error deleting image:', error);
+          toast.error(error.response?.data?.detail || 'Failed to delete image');
+        }
+      },
+    });
   };
 
   const viewImage = (imageUrl) => {
@@ -388,6 +405,17 @@ const R2ImageManager = () => {
           onClose={() => setShowImageModal(false)}
         />
       )}
+
+      {/* Accessible Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
+        title={confirmDialog.title}
+        description={confirmDialog.description}
+        onConfirm={confirmDialog.onConfirm}
+        confirmText={confirmDialog.confirmText}
+        confirmVariant={confirmDialog.confirmVariant}
+      />
     </div>
   );
 };
