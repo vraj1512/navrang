@@ -1,0 +1,217 @@
+"""
+Settlements API Routes
+Supplier settlement tracking and ledger management
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+from typing import Union
+import logging
+
+# Import dependencies from app/
+from app.database import db
+from app.models.settlements import Settlement, SettlementCreate
+from app.models.approvals import PendingApproval, ApprovalResponse
+from app.models.users import UserRole
+from app.utils.pagination import paginate_results
+from app.dependencies import get_current_user, require_role
+from app.services.cache_service import invalidate_cache
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+
+@router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
+@limiter.limit("30/minute")  # Rate limit settlements to prevent abuse
+async def create_settlement(
+    request: Request,
+    settlement: SettlementCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        settlement_obj = Settlement(**settlement.dict())
+
+        # Validate supplier exists and name matches
+        # CRITICAL FIX #19: Check that supplier exists AND is not deleted
+        supplier = await db.suppliers.find_one({
+            "id": settlement_obj.supplier_id,
+            "deleted_at": None  # Only accept active suppliers
+        })
+        if not supplier:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found or has been deleted. Please select an active supplier."
+            )
+
+        # Validate supplier_name matches (prevent data inconsistency)
+        if settlement_obj.supplier_name != supplier['name']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'"
+            )
+
+        # Check if user requires approval (individual setting, not role-based)
+        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+            approval = PendingApproval(
+                type="settlement",
+                data=settlement_obj.dict(),
+                submitted_by=current_user["username"],
+                submitted_by_name=current_user["full_name"]
+            )
+            await db.pending_approvals.insert_one(approval.dict())
+            return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
+
+        # Admin can create directly
+        await db.settlements.insert_one(settlement_obj.dict())
+
+        # Invalidate ledger cache for this supplier
+        await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")
+        await invalidate_cache("ledger:*")  # Also invalidate general ledger cache
+
+        return settlement_obj
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error creating settlement: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create settlement. Please check the input and try again.")
+
+@router.get("/settlements")
+async def get_settlements(
+    page: int = 1,
+    page_size: int = 50,
+    _: dict = Depends(get_current_user)
+):
+    """Get all settlements with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
+
+@router.get("/settlements/supplier/{supplier_id}")
+async def get_supplier_settlements(
+    supplier_id: str,
+    page: int = 1,
+    page_size: int = 50,
+    _: dict = Depends(get_current_user)
+):
+    """Get settlements for a specific supplier with pagination"""
+    result = await paginate_results(
+        collection=db.settlements,
+        query={"supplier_id": supplier_id},
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform to Settlement models
+    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    return result
+
+@router.put("/settlements/{settlement_id}", response_model=Settlement)
+async def update_settlement(
+    settlement_id: str,
+    settlement: SettlementCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    try:
+        result = await db.settlements.find_one({"id": settlement_id})
+        if not result:
+            raise HTTPException(status_code=404, detail="Settlement not found")
+
+        settlement_obj = Settlement(**settlement.dict())
+
+        # Validate supplier exists and name matches
+        supplier = await db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        if not supplier:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found"
+            )
+
+        # Validate supplier_name matches
+        if settlement_obj.supplier_name != supplier['name']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'"
+            )
+
+        update_data = settlement_obj.dict()
+        # CRITICAL: Don't overwrite ID and created_at
+        update_data.pop('id', None)
+        update_data.pop('created_at', None)
+        new_updated_at = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = new_updated_at
+
+        # CRITICAL FIX #31: Optimistic locking - prevent lost updates
+        old_updated_at = result.get('updated_at', result.get('created_at'))
+        update_result = await db.settlements.find_one_and_update(
+            {
+                "id": settlement_id,
+                "updated_at": old_updated_at
+            },
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Settlement was modified by another user. Please refresh and try again."
+            )
+
+        # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
+        # (settlement might have changed suppliers or amounts)
+        old_supplier_id = result.get("supplier_id")
+        new_supplier_id = settlement_obj.supplier_id
+
+        if old_supplier_id:
+            await invalidate_cache(f"ledger:supplier:{old_supplier_id}")
+        if new_supplier_id and new_supplier_id != old_supplier_id:
+            await invalidate_cache(f"ledger:supplier:{new_supplier_id}")
+        await invalidate_cache("ledger:*")
+
+        # Return the already-updated settlement
+        return Settlement(**update_result)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating settlement {settlement_id}: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to update settlement. Please try again.")
+
+@router.delete("/settlements/{settlement_id}")
+async def delete_settlement(
+    settlement_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete settlement and invalidate related cache"""
+    # Get settlement first to access supplier_id for cache invalidation
+    settlement = await db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # Delete from database
+    result = await db.settlements.delete_one({"id": settlement_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # Invalidate ledger cache for this supplier
+    supplier_id = settlement.get('supplier_id')
+    if supplier_id:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
+    return {"message": "Settlement deleted successfully"}

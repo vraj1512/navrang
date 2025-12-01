@@ -1,0 +1,504 @@
+"""
+Installment Plans API Routes
+Customer installment plans, schedules, and payment tracking
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone, date
+from typing import List, Union
+import logging
+import uuid
+
+# Import dependencies from app/
+from app.database import db
+from app.models.installment import (
+    InstallmentPlan, InstallmentPlanCreate, InstallmentPlanUpdate,
+    InstallmentSchedule, InstallmentPayment, InstallmentPaymentCreate,
+    generate_installment_schedule
+)
+from app.models.users import UserRole
+from app.utils.audit import create_audit_log
+from app.dependencies import get_current_user, require_role
+
+router = APIRouter()
+
+
+@router.post("/installment-plans", response_model=InstallmentPlan)
+async def create_installment_plan(
+    plan: InstallmentPlanCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Create installment plan for customer with auto-generated schedule"""
+    # Get customer name
+    customer = await db.customers.find_one({"id": plan.customer_id})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    plan_obj = InstallmentPlan(
+        customer_id=plan.customer_id,
+        customer_name=customer["name"],
+        total_amount=plan.total_amount,
+        installment_amount=plan.installment_amount,
+        frequency=plan.frequency,
+        due_day=plan.due_day,
+        start_date=plan.start_date,
+        end_date=plan.end_date,
+        remaining_amount=plan.total_amount,
+        created_by=current_user["username"]
+    )
+
+    # CRITICAL FIX #22: Insert schedules BEFORE plan to prevent partial failures
+    # If schedule insertion fails, plan won't exist (atomic-like behavior)
+    schedules = generate_installment_schedule(plan_obj.dict())
+
+    # Insert all schedules first
+    try:
+        schedule_dicts = [schedule.dict() for schedule in schedules]
+        if schedule_dicts:
+            await db.installment_schedules.insert_many(schedule_dicts)
+    except Exception as e:
+        logging.error(f"Failed to create installment schedules: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create installment schedules. Please try again."
+        )
+
+    # Now save plan (schedules already exist, so plan is complete)
+    try:
+        await db.installment_plans.insert_one(plan_obj.dict())
+    except Exception as e:
+        # Rollback: Delete the schedules we just created
+        await db.installment_schedules.delete_many({"plan_id": plan_obj.id})
+        logging.error(f"Failed to create installment plan, rolled back schedules: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create installment plan. Please try again."
+        )
+
+    return plan_obj
+
+@router.put("/installment-plans/{plan_id}", response_model=InstallmentPlan)
+async def update_installment_plan(
+    plan_id: str,
+    plan_update: InstallmentPlanUpdate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update installment plan"""
+    # Get existing plan
+    existing_plan = await db.installment_plans.find_one({"id": plan_id})
+    if not existing_plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
+    # Update plan
+    update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
+    if update_data:
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
+        # CRITICAL FIX #31: Optimistic locking
+        old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
+        update_result = await db.installment_plans.find_one_and_update(
+            {"id": plan_id, "updated_at": old_updated_at},
+            {"$set": update_data},
+            return_document=True
+        )
+
+        if not update_result:
+            raise HTTPException(
+                status_code=409,
+                detail="Installment plan was modified by another user. Please refresh and try again."
+            )
+
+        existing_plan = update_result  # Use updated plan for schedule regeneration
+
+        # If schedule-affecting fields changed, regenerate schedule
+        schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
+        if any(field in update_data for field in schedule_fields):
+            # Delete existing unpaid schedules
+            await db.installment_schedules.delete_many({"plan_id": plan_id, "status": "pending"})
+
+            # Get updated plan
+            updated_plan = await db.installment_plans.find_one({"id": plan_id})
+
+            # Regenerate schedule
+            schedules = generate_installment_schedule(updated_plan)
+            for schedule in schedules:
+                await db.installment_schedules.insert_one(schedule.dict())
+
+    updated_plan = await db.installment_plans.find_one({"id": plan_id})
+    return InstallmentPlan(**updated_plan)
+
+@router.get("/installment-plans/{plan_id}/schedule")
+async def get_installment_schedule(
+    plan_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get installment schedule with payment status"""
+    schedules = await db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=None)
+
+    # Update overdue status
+    today = date.today().isoformat()
+    for schedule in schedules:
+        if schedule["status"] == "pending" and schedule["due_date"] < today:
+            # CRITICAL FIX #38: Handle invalid date format gracefully
+            try:
+                due_date = datetime.fromisoformat(schedule["due_date"]).date()
+                days_overdue = (date.today() - due_date).days
+                await db.installment_schedules.update_one(
+                    {"id": schedule["id"]},
+                    {"$set": {"status": "overdue", "days_overdue": days_overdue}}
+                )
+                schedule["status"] = "overdue"
+                schedule["days_overdue"] = days_overdue
+            except (ValueError, AttributeError, TypeError) as e:
+                logging.error(f"Invalid due_date format for schedule {schedule.get('id')}: {e}")
+                # Skip this schedule if date is invalid, don't crash the whole operation
+                continue
+
+    return [InstallmentSchedule(**schedule) for schedule in schedules]
+
+@router.get("/customers/{customer_id}/installment-plans")
+async def get_customer_installment_plans(
+    customer_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get installment plans for customer with payment summary"""
+
+    # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
+    # Previous: For each plan, fetched ALL payments separately (N+1 query!)
+    # Now: Single aggregation pipeline calculates totals efficiently
+
+    pipeline = [
+        {"$match": {"customer_id": customer_id}},
+        {"$lookup": {
+            "from": "installment_payments",
+            "localField": "id",
+            "foreignField": "plan_id",
+            "as": "payments"
+        }},
+        {"$addFields": {
+            "paid_amount": {"$sum": "$payments.amount"},
+            "remaining_amount": {"$subtract": ["$total_amount", {"$sum": "$payments.amount"}]}
+        }},
+        {"$project": {"payments": 0}}  # Remove payments array from result
+    ]
+
+    plans = await db.installment_plans.aggregate(pipeline).to_list(length=None)
+
+    return [InstallmentPlan(**plan) for plan in plans]
+
+@router.delete("/installment-plans/{plan_id}")
+async def delete_installment_plan(
+    plan_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete installment plan and related data"""
+    # Get plan info first
+    plan = await db.installment_plans.find_one({"id": plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
+    # CRITICAL FIX #29: Check if plan has any payments (prevent data loss)
+    payments_count = await db.installment_payments.count_documents({"plan_id": plan_id})
+    if payments_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete installment plan - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
+        )
+
+    # Delete plan (only if no payments exist)
+    result = await db.installment_plans.delete_one({"id": plan_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
+    # Delete related schedules (payments already verified as empty)
+    await db.installment_schedules.delete_many({"plan_id": plan_id})
+
+    return {"message": "Installment plan deleted successfully"}
+
+@router.post("/installment-payments", response_model=InstallmentPayment)
+async def record_installment_payment(
+    payment: InstallmentPaymentCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Record payment against installment plan"""
+    # Verify plan exists
+    plan = await db.installment_plans.find_one({"id": payment.plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
+    # CRITICAL FIX FOR RACE CONDITION: Use atomic conditional update to prevent overpayment
+    # Instead of check-then-insert, we atomically increment ONLY if balance is sufficient
+    current_paid = plan.get("paid_amount", 0)
+    current_remaining = plan["total_amount"] - current_paid
+
+    if payment.amount > current_remaining:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{current_remaining:.2f}. Cannot overpay installment plan."
+        )
+
+    # Create payment object
+    payment_obj = InstallmentPayment(
+        plan_id=payment.plan_id,
+        schedule_id=payment.schedule_id,
+        customer_id=plan["customer_id"],
+        amount=payment.amount,
+        payment_date=payment.payment_date,
+        payment_type=payment.payment_type,
+        notes=payment.notes,
+        created_by=current_user["username"]
+    )
+
+    # ATOMIC OPERATION: Update plan paid_amount ONLY if remaining balance is sufficient
+    # This prevents race conditions by ensuring the check and update happen atomically
+    updated_plan = await db.installment_plans.find_one_and_update(
+        {
+            "id": payment.plan_id,
+            "$expr": {
+                "$gte": [
+                    {"$subtract": ["$total_amount", {"$ifNull": ["$paid_amount", 0]}]},
+                    payment.amount
+                ]
+            }
+        },
+        {"$inc": {"paid_amount": payment.amount}},
+        return_document=True
+    )
+
+    if not updated_plan:
+        # Payment was rejected due to insufficient balance (race condition detected)
+        raise HTTPException(
+            status_code=409,
+            detail="Payment rejected: insufficient balance. Another payment may have been processed simultaneously."
+        )
+
+    # Payment accepted - now save the payment record
+    await db.installment_payments.insert_one(payment_obj.dict())
+
+    # AUDIT LOG: Payment recorded
+    await create_audit_log(
+        action="payment",
+        resource_type="installment_payment",
+        resource_id=payment_obj.id,
+        user=current_user,
+        details={
+            "customer_id": plan["customer_id"],
+            "plan_id": payment.plan_id,
+            "amount": payment.amount,
+            "payment_type": payment.payment_type
+        }
+    )
+
+    # CRITICAL FIX: Use atomic operations for schedule updates
+    if payment.schedule_id:
+        # Atomic increment of paid_amount
+        schedule = await db.installment_schedules.find_one_and_update(
+            {"id": payment.schedule_id},
+            {
+                "$inc": {"paid_amount": payment.amount},
+                "$set": {"paid_date": payment.payment_date}
+            },
+            return_document=True
+        )
+
+        if schedule:
+            new_paid_amount = schedule.get("paid_amount", 0)
+            due_amount = schedule["due_amount"]
+
+            # Update status based on payment amount
+            if new_paid_amount >= due_amount:
+                status = "paid"
+            elif new_paid_amount > 0:
+                status = "partial"
+            else:
+                status = "pending"
+
+            await db.installment_schedules.update_one(
+                {"id": payment.schedule_id},
+                {"$set": {"status": status}}
+            )
+
+    # CRITICAL FIX #45: Update remaining_amount and is_active atomically
+    # Use updated_plan data (not stale plan data) to prevent inconsistency
+    total_paid = updated_plan.get("paid_amount", 0)
+    total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
+    remaining = total_amount - total_paid
+
+    await db.installment_plans.update_one(
+        {"id": payment.plan_id},
+        {"$set": {
+            "remaining_amount": remaining,
+            "is_active": remaining > 0
+        }}
+    )
+
+    return payment_obj
+
+@router.get("/installment-plans/{plan_id}/payments")
+async def get_installment_payments(
+    plan_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get all payments for installment plan"""
+    payments = await db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=None)
+    return [InstallmentPayment(**payment) for payment in payments]
+
+@router.put("/installment-payments/{payment_id}", response_model=InstallmentPayment)
+async def update_installment_payment(
+    payment_id: str,
+    payment_update: InstallmentPaymentCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update installment payment (Admin/Staff only, with approval for non-admin)"""
+
+    # Check if payment exists
+    existing_payment = await db.installment_payments.find_one({"id": payment_id})
+    if not existing_payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # Get the installment plan
+    plan = await db.installment_plans.find_one({"id": existing_payment["plan_id"]})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Associated installment plan not found")
+
+    # Calculate difference in payment amounts
+    old_amount = existing_payment["amount"]
+    amount_difference = payment_update.amount - old_amount
+
+    # Update payment
+    update_data = {
+        "amount": payment_update.amount,
+        "payment_date": payment_update.payment_date.isoformat() if hasattr(payment_update.payment_date, 'isoformat') else payment_update.payment_date,
+        "notes": payment_update.notes,
+        "payment_method": payment_update.payment_method,
+        "updated_by": current_user["username"],
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+
+    await db.installment_payments.update_one(
+        {"id": payment_id},
+        {"$set": update_data}
+    )
+
+    # CRITICAL FIX #23: Use atomic aggregation instead of fetching all payments
+    # This prevents race conditions from concurrent payments/updates
+    aggregation = [
+        {"$match": {"plan_id": existing_payment["plan_id"]}},
+        {"$group": {
+            "_id": None,
+            "total_paid": {"$sum": "$amount"}
+        }}
+    ]
+
+    result = await db.installment_payments.aggregate(aggregation).to_list(length=1)
+    total_paid = result[0]["total_paid"] if result else 0
+    remaining = plan["total_amount"] - total_paid
+
+    # Update plan with calculated totals
+    await db.installment_plans.update_one(
+        {"id": existing_payment["plan_id"]},
+        {"$set": {
+            "paid_amount": total_paid,
+            "remaining_amount": remaining,
+            "is_active": remaining > 0
+        }}
+    )
+
+    # CRITICAL FIX #41: Audit log for payment update (compliance requirement)
+    await create_audit_log(
+        action="update",
+        resource_type="installment_payment",
+        resource_id=payment_id,
+        user=current_user,
+        details={
+            "old_amount": old_amount,
+            "new_amount": payment_update.amount,
+            "amount_difference": amount_difference,
+            "plan_id": existing_payment["plan_id"],
+            "payment_method": payment_update.payment_method
+        }
+    )
+
+    # Get updated payment
+    updated_payment = await db.installment_payments.find_one({"id": payment_id})
+    return InstallmentPayment(**updated_payment)
+
+@router.delete("/installment-payments/{payment_id}")
+async def delete_installment_payment(
+    payment_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete installment payment (Admin/Staff only, with approval for non-admin)"""
+
+    # Check if user needs approval for this operation
+    if current_user["role"] != UserRole.ADMIN.value:
+        # For staff, create approval request
+        user_doc = await db.users.find_one({"username": current_user["username"]})
+        if user_doc and user_doc.get("requires_approval", True):
+            # Create approval request for deletion
+            # CRITICAL FIX #43: Use pending_approvals (not approval_requests) for consistency
+            approval_data = {
+                "id": str(uuid.uuid4()),
+                "type": "payment_deletion",
+                "data": {"payment_id": payment_id},
+                "submitted_by": current_user.get("user_id", current_user["username"]),
+                "submitted_by_name": current_user.get("full_name", current_user["username"]),
+                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "status": "pending"
+            }
+
+            await db.pending_approvals.insert_one(approval_data)
+            return {
+                "message": "Payment deletion request submitted for admin approval",
+                "approval_id": approval_data["id"],
+                "requires_approval": True
+            }
+
+    # Admin or approved user can delete directly
+    payment = await db.installment_payments.find_one({"id": payment_id})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # Delete payment
+    result = await db.installment_payments.delete_one({"id": payment_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # CRITICAL FIX #23: Use atomic aggregation to recalculate plan totals
+    plan = await db.installment_plans.find_one({"id": payment["plan_id"]})
+    if plan:
+        aggregation = [
+            {"$match": {"plan_id": payment["plan_id"]}},
+            {"$group": {
+                "_id": None,
+                "total_paid": {"$sum": "$amount"}
+            }}
+        ]
+
+        result = await db.installment_payments.aggregate(aggregation).to_list(length=1)
+        total_paid = result[0]["total_paid"] if result else 0
+        remaining = plan["total_amount"] - total_paid
+
+        await db.installment_plans.update_one(
+            {"id": payment["plan_id"]},
+            {"$set": {
+                "paid_amount": total_paid,
+                "remaining_amount": remaining,
+                "is_active": remaining > 0
+            }}
+        )
+
+    # CRITICAL FIX #41: Audit log for payment deletion (compliance requirement)
+    await create_audit_log(
+        action="delete",
+        resource_type="installment_payment",
+        resource_id=payment_id,
+        user=current_user,
+        details={
+            "deleted_amount": payment["amount"],
+            "plan_id": payment["plan_id"],
+            "payment_date": payment.get("payment_date"),
+            "payment_method": payment.get("payment_method")
+        }
+    )
+
+    return {"message": "Payment deleted successfully"}

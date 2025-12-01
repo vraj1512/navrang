@@ -1,0 +1,302 @@
+"""
+File Upload API Routes
+Cloudflare R2 storage management for images
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request, File, UploadFile
+from datetime import datetime, timezone
+import logging
+import re
+import os
+
+# Import dependencies from app/
+from app.database import db
+from app.models.users import UserRole
+from app.dependencies import get_current_user, require_role
+from app.services.r2_service import get_r2_client
+from app.utils.security import validate_image_file, generate_unique_filename
+from app.config import Config
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+# R2 Configuration
+from botocore.exceptions import ClientError
+
+router = APIRouter()
+
+# Get R2 config
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
+R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL')
+
+
+@router.post("/upload")
+@limiter.limit("20/minute")  # Max 20 uploads per minute
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)  # Require authentication
+):
+    try:
+        # CRITICAL FIX #50: Check Content-Length header BEFORE reading file
+        # Previous: Loaded entire file into memory then checked size (memory exhaustion!)
+        # Now: Reject oversized files before consuming server memory
+
+        content_length = request.headers.get("content-length")
+        if content_length:
+            file_size_mb = int(content_length) / (1024 * 1024)
+            if file_size_mb > 10:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File size ({file_size_mb:.2f}MB) exceeds 10MB limit. Please upload a smaller file."
+                )
+
+        # Now safe to read file content (already validated size)
+        file_content = await file.read()
+
+        # Double-check actual file size (defense-in-depth)
+        actual_size_mb = len(file_content) / (1024 * 1024)
+        if actual_size_mb > 10:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File size ({actual_size_mb:.2f}MB) exceeds 10MB limit."
+            )
+
+        # Validate file type with magic byte checking
+        if not validate_image_file(file, file_content):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid file type. Only JPEG, PNG, and WebP images are allowed."
+            )
+
+        # CRITICAL FIX: Validate image dimensions to prevent resource exhaustion
+        try:
+            from PIL import Image
+            import io
+
+            image = Image.open(io.BytesIO(file_content))
+            width, height = image.size
+
+            # Maximum dimensions: 4096x4096 (prevents DoS via huge images)
+            MAX_DIMENSION = 4096
+            if width > MAX_DIMENSION or height > MAX_DIMENSION:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image dimensions ({width}x{height}) exceed maximum allowed ({MAX_DIMENSION}x{MAX_DIMENSION}). Please resize your image."
+                )
+
+            # Minimum dimensions: 100x100 (prevent tiny/corrupted images)
+            MIN_DIMENSION = 100
+            if width < MIN_DIMENSION or height < MIN_DIMENSION:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image dimensions ({width}x{height}) are too small. Minimum size is {MIN_DIMENSION}x{MIN_DIMENSION}."
+                )
+
+            # Check total pixels (prevent decompression bombs)
+            MAX_PIXELS = 16_777_216  # 4096 * 4096
+            if width * height > MAX_PIXELS:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Image has too many pixels ({width * height}). Maximum is {MAX_PIXELS}."
+                )
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logging.error(f"Image validation error: {str(e)}")
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or corrupted image file."
+            )
+
+        # Generate unique filename
+        unique_filename = generate_unique_filename(file.filename)
+
+        # Upload to Cloudflare R2
+        try:
+            client = get_r2_client()
+            client.put_object(
+                Bucket=R2_BUCKET_NAME,
+                Key=unique_filename,
+                Body=file_content,
+                ContentType=file.content_type
+            )
+        except ClientError as e:
+            logging.error(f"R2 upload error: {str(e)}")
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to upload file to cloud storage. Please check R2 credentials."
+            )
+
+        # Generate public URL
+        public_url = f"{R2_PUBLIC_URL}/{unique_filename}"
+
+        return {
+            "filename": unique_filename,
+            "url": public_url
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Upload error: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Upload failed. Please check the file and try again.")
+
+@router.get("/r2-images")
+async def list_r2_images(
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """List all R2 images with metadata and entry linkage (Admin only)"""
+    try:
+        client = get_r2_client()
+
+        # List all objects in R2 bucket
+        response = client.list_objects_v2(Bucket=R2_BUCKET_NAME, MaxKeys=1000)
+
+        if 'Contents' not in response:
+            return {
+                "images": [],
+                "total_count": 0,
+                "total_size_mb": 0
+            }
+
+        # CRITICAL FIX #55: Use aggregation projection to fetch only needed fields
+        # Previous: Fetched ALL entry documents (slow with 10k+ entries!)
+        # Now: Only fetch image URLs and minimal metadata using projection
+
+        referenced_keys = set()
+        entry_map = {}  # key -> entry info
+
+        # Fetch only essential fields using projection
+        entries = await db.jewellery_entries.find(
+            {},
+            {"id": 1, "created_at": 1, "voucher_image": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
+        ).to_list(length=None)
+
+        for entry in entries:
+            # Voucher images
+            if entry.get('voucher_image'):
+                key = entry['voucher_image'].split('/')[-1]
+                referenced_keys.add(key)
+                if key not in entry_map:
+                    entry_map[key] = []
+                entry_map[key].append({
+                    'entry_id': entry.get('id'),
+                    'created_at': entry.get('created_at'),
+                    'type': 'voucher'
+                })
+
+            # Jewellery images from items
+            if entry.get('items'):
+                for item in entry['items']:
+                    if item.get('jewellery_image'):
+                        key = item['jewellery_image'].split('/')[-1]
+                        referenced_keys.add(key)
+                        if key not in entry_map:
+                            entry_map[key] = []
+                        entry_map[key].append({
+                            'entry_id': entry.get('id'),
+                            'created_at': entry.get('created_at'),
+                            'supplier_name': item.get('supplier_name'),
+                            'type': 'jewellery'
+                        })
+
+        # Process R2 objects
+        images = []
+        total_size = 0
+
+        for obj in response.get('Contents', []):
+            key = obj['Key']
+            size_bytes = obj['Size']
+            size_mb = size_bytes / (1024 * 1024)
+            total_size += size_bytes
+
+            # Check if image is referenced
+            is_orphaned = key not in referenced_keys
+            linked_entries = entry_map.get(key, [])
+
+            images.append({
+                'key': key,
+                'url': f"{R2_PUBLIC_URL}/{key}",
+                'size_mb': round(size_mb, 2),
+                'size_bytes': size_bytes,
+                'last_modified': obj['LastModified'].isoformat(),
+                'is_orphaned': is_orphaned,
+                'linked_entries': linked_entries,
+                'entry_count': len(linked_entries)
+            })
+
+        # Sort by orphaned status (orphaned first) then by last modified
+        images.sort(key=lambda x: (not x['is_orphaned'], x['last_modified']), reverse=True)
+
+        return {
+            "images": images,
+            "total_count": len(images),
+            "total_size_mb": round(total_size / (1024 * 1024), 2),
+            "orphaned_count": sum(1 for img in images if img['is_orphaned']),
+            "linked_count": sum(1 for img in images if not img['is_orphaned'])
+        }
+
+    except Exception as e:
+        logging.error(f"Error listing R2 images: {e}")
+        raise HTTPException(status_code=500, detail="Failed to list R2 images")
+
+@router.delete("/r2-images/{image_key}")
+async def delete_r2_image(
+    image_key: str,
+    force: bool = False,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete an image from R2 storage (Admin only)"""
+    try:
+        # CRITICAL FIX #57: Escape regex special characters to prevent injection
+        # Previous: Used raw image_key in regex (potential regex injection!)
+        # Now: Escape special chars to match literal string only
+
+        escaped_key = re.escape(image_key)
+
+        # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory
+        # This is much faster for large databases (10,000+ entries)
+        linked_entries_cursor = db.jewellery_entries.find(
+            {
+                "$or": [
+                    {"voucher_image": {"$regex": f"{escaped_key}$"}},
+                    {"items.jewellery_image": {"$regex": f"{escaped_key}$"}}
+                ]
+            },
+            {"id": 1}  # Only return the id field
+        )
+        linked_entries = [entry['id'] for entry in await linked_entries_cursor.to_list(length=None)]
+
+        # If linked and not forced, return error
+        if linked_entries and not force:
+            return {
+                "success": False,
+                "message": "Image is still linked to entries. Use force=true to delete anyway.",
+                "linked_entries": list(set(linked_entries))
+            }
+
+        # Delete from R2
+        client = get_r2_client()
+        client.delete_object(Bucket=R2_BUCKET_NAME, Key=image_key)
+
+        logging.info(f"Deleted R2 image: {image_key} (force={force}, linked_entries={len(linked_entries)})")
+
+        return {
+            "success": True,
+            "message": "Image deleted successfully",
+            "was_linked": len(linked_entries) > 0,
+            "linked_entries": list(set(linked_entries))
+        }
+
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            raise HTTPException(status_code=404, detail="Image not found in R2 storage")
+        logging.error(f"Error deleting R2 image: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete image from R2")
+    except Exception as e:
+        logging.error(f"Error deleting R2 image: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete image")

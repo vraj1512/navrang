@@ -1,0 +1,309 @@
+"""
+Approval System API Routes
+Entry approval workflow for staff submissions
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+from typing import List, Union
+import logging
+
+# Import dependencies from app/
+from app.database import db
+from app.models.approvals import PendingApproval
+from app.models.users import UserRole
+from app.utils.pagination import paginate_results
+from app.dependencies import require_role
+from app.services.cache_service import invalidate_cache
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+
+@router.post("/approvals")
+async def submit_for_approval(
+    approval_data: dict,
+    current_user: dict = Depends(require_role([UserRole.STAFF]))
+):
+    """Submit entry for admin approval (Staff only)"""
+    approval = PendingApproval(
+        type=approval_data["type"],
+        data=approval_data["data"],
+        submitted_by=current_user["username"],
+        submitted_by_name=current_user["full_name"]
+    )
+
+    await db.pending_approvals.insert_one(approval.dict())
+    return {"message": "Submitted for approval", "approval_id": approval.id}
+
+@router.get("/approvals")
+async def get_pending_approvals(
+    page: int = 1,
+    page_size: int = 50,
+    status: str = "pending",
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get pending approvals with pagination (Admin only)"""
+    query = {"status": status} if status else {}
+    result = await paginate_results(
+        collection=db.pending_approvals,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="submitted_at",
+        sort_order=-1
+    )
+
+    # Transform to PendingApproval models
+    result["items"] = [PendingApproval(**approval).dict() for approval in result["items"]]
+    return result
+
+@router.post("/approvals/{approval_id}/approve")
+@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
+async def approve_entry(
+    request: Request,
+    approval_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Approve a pending entry (Admin only)"""
+    try:
+        approval = await db.pending_approvals.find_one({"id": approval_id})
+        if not approval:
+            raise HTTPException(status_code=404, detail="Approval not found")
+
+        # CRITICAL FIX #21: Mark as approved FIRST to prevent duplicate approvals
+        # Use atomic update with status check to ensure only one approval succeeds
+        update_result = await db.pending_approvals.find_one_and_update(
+            {
+                "id": approval_id,
+                "status": "pending"  # Only update if still pending
+            },
+            {
+                "$set": {
+                    "status": "approved",
+                    "reviewed_by": current_user["username"],
+                    "reviewed_at": datetime.now(timezone.utc).isoformat()
+                }
+            },
+            return_document=True
+        )
+
+        if not update_result:
+            # Already approved or rejected by another admin
+            raise HTTPException(
+                status_code=409,
+                detail="Approval has already been processed. Refresh to see current status."
+            )
+
+        # Now insert the entry (approval is already marked, no risk of duplicate)
+        # Validate approval data before insertion
+        if approval["type"] == "jewellery_entry":
+            # Validate all items have required supplier fields
+            if "items" in approval["data"]:
+                for item in approval["data"]["items"]:
+                    if not item.get("supplier_id") or not item.get("supplier_name"):
+                        # Rollback: Mark as pending again
+                        await db.pending_approvals.update_one(
+                            {"id": approval_id},
+                            {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                        )
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Invalid approval data: missing supplier_id or supplier_name in items"
+                        )
+            # Add to jewellery_entries collection
+            await db.jewellery_entries.insert_one(approval["data"])
+
+            # Invalidate ledger cache for affected suppliers
+            supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
+            for supplier_id in supplier_ids:
+                await invalidate_cache(f"ledger:supplier:{supplier_id}")
+            await invalidate_cache("ledger:*")
+
+        elif approval["type"] == "settlement":
+            # Validate settlement has supplier fields
+            if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
+                # Rollback: Mark as pending again
+                await db.pending_approvals.update_one(
+                    {"id": approval_id},
+                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                )
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
+                )
+            # Add to settlements collection
+            await db.settlements.insert_one(approval["data"])
+
+            # Invalidate ledger cache
+            await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
+            await invalidate_cache("ledger:*")
+
+        return {"message": "Entry approved and processed"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error approving entry {approval_id}: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to approve entry. Please try again.")
+
+@router.post("/approvals/{approval_id}/edit-and-approve")
+@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
+async def edit_and_approve_entry(
+    request: Request,
+    approval_id: str,
+    updated_data: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Edit a pending entry and approve it in one step (Admin only)
+
+    This allows admins to fix minor errors (like 10gm -> 10.1gm) without
+    rejecting and making staff re-upload images.
+    """
+    approval = await db.pending_approvals.find_one({"id": approval_id})
+    if not approval:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    if approval["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Only pending entries can be edited")
+
+    # Merge updated fields into existing data
+    # This allows partial updates (only send changed fields)
+    entry_data = approval["data"].copy()
+
+    # Special handling for items array - preserve supplier_id and supplier_name
+    if "items" in updated_data and "items" in entry_data:
+        updated_items = updated_data["items"]
+        original_items = entry_data["items"]
+
+        # Merge each item individually to preserve supplier fields
+        merged_items = []
+        NUMERIC_FIELDS = ['purity', 'gross_weight', 'net_weight', 'wastage_percent',
+                          'ghat_weight', 'fine_payable', 'extra_charges']
+
+        for i, updated_item in enumerate(updated_items):
+            if i < len(original_items):
+                # Start with original item (has supplier_id, supplier_name, images)
+                merged_item = original_items[i].copy()
+                # Update only the edited fields
+                merged_item.update(updated_item)
+
+                # Type coercion: Ensure numeric fields are floats, not strings
+                for field in NUMERIC_FIELDS:
+                    if field in merged_item and merged_item[field] is not None:
+                        try:
+                            merged_item[field] = float(merged_item[field]) if merged_item[field] != '' else 0.0
+                        except (ValueError, TypeError):
+                            logging.warning(f"Invalid value for {field}: {merged_item[field]}, defaulting to 0.0")
+                            merged_item[field] = 0.0
+
+                # Validate required fields are present
+                if not merged_item.get('supplier_id') or not merged_item.get('supplier_name'):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Invalid entry data: supplier_id and supplier_name are required"
+                    )
+
+                merged_items.append(merged_item)
+            else:
+                # New item (shouldn't happen in edit flow, but handle it)
+                merged_items.append(updated_item)
+
+        # Replace items with merged version
+        entry_data["items"] = merged_items
+
+        # Remove items from updated_data to prevent double update below
+        updated_data_copy = updated_data.copy()
+        del updated_data_copy["items"]
+        entry_data.update(updated_data_copy)
+    else:
+        # No items to merge, just update normally
+        entry_data.update(updated_data)
+
+    # Preserve critical fields - use .get() to handle missing fields safely
+    # Keep original ID if it exists
+    if "id" in approval["data"]:
+        entry_data["id"] = approval["data"]["id"]
+
+    # Set created_by from submitted_by (approval metadata), not from data
+    entry_data["created_by"] = approval["submitted_by"]
+
+    # Keep original timestamp if it exists, otherwise create new one
+    if "created_at" in approval["data"]:
+        entry_data["created_at"] = approval["data"]["created_at"]
+    else:
+        entry_data["created_at"] = approval["submitted_at"]
+
+    # Add edit tracking
+    entry_data["edited_by"] = current_user["username"]
+    entry_data["edited_at"] = datetime.now(timezone.utc).isoformat()
+    entry_data["was_edited_before_approval"] = True
+
+    # Process the approved entry with updated data
+    if approval["type"] == "jewellery_entry":
+        await db.jewellery_entries.insert_one(entry_data)
+    elif approval["type"] == "settlement":
+        await db.settlements.insert_one(entry_data)
+
+    # Mark as approved and save the updated data
+    await db.pending_approvals.update_one(
+        {"id": approval_id},
+        {
+            "$set": {
+                "data": entry_data,  # Save edited data
+                "status": "approved",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "was_edited": True
+            }
+        }
+    )
+
+    return {
+        "message": "Entry edited and approved successfully",
+        "edited_fields": list(updated_data.keys())
+    }
+
+@router.post("/approvals/{approval_id}/reject")
+async def reject_entry(
+    approval_id: str,
+    rejection_data: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reject a pending entry (Admin only)"""
+    # CRITICAL FIX #25: Check if approval is still pending before rejecting
+    # Use atomic update with status check to prevent invalid state transitions
+    update_result = await db.pending_approvals.find_one_and_update(
+        {
+            "id": approval_id,
+            "status": "pending"  # Only reject if still pending
+        },
+        {
+            "$set": {
+                "status": "rejected",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "rejection_reason": rejection_data.get("reason", "No reason provided")
+            }
+        },
+        return_document=True
+    )
+
+    if not update_result:
+        # Already approved or rejected
+        raise HTTPException(
+            status_code=409,
+            detail="Approval has already been processed. Refresh to see current status."
+        )
+
+    return {"message": "Entry rejected"}
+
+@router.get("/approvals/count")
+async def get_approval_count(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
+    """Get count of pending approvals for notifications"""
+    count = await db.pending_approvals.count_documents({"status": "pending"})
+    return {"count": count}

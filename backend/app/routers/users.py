@@ -1,0 +1,375 @@
+"""
+User Management API Routes
+User CRUD operations, permissions, password management
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+from typing import List, Union
+import logging
+
+# Import dependencies from app/
+from app.database import db
+from app.models.users import User, UserCreate, UserRole, UserPermissionsUpdate, PasswordChange, AdminPasswordChange
+from app.utils.security import get_password_hash, verify_password
+from app.utils.audit import create_audit_log
+from app.utils.pagination import paginate_results
+from app.dependencies import get_current_user, require_role
+
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+# Helper function to get user from database
+async def get_user_from_db(username: str):
+    """Get user from database by username"""
+    return await db.users.find_one({"username": username})
+
+
+@router.post("/users", response_model=User)
+@limiter.limit("10/hour")  # P0-5: Rate limit user creation to prevent abuse
+async def create_user(
+    request: Request,
+    user_data: UserCreate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Create a new user (Admin only)"""
+    logging.info(f"Creating user: {user_data.username}")
+
+    # Check if user already exists
+    existing_user = await get_user_from_db(user_data.username)
+    if existing_user:
+        logging.warning(f"User {user_data.username} already exists")
+        raise HTTPException(
+            status_code=400,
+            detail="Username already exists"
+        )
+
+    # Hash password and create user
+    password_hash = get_password_hash(user_data.password)
+    user_obj = User(
+        username=user_data.username,
+        full_name=user_data.full_name,
+        role=user_data.role,
+        allowed_modules=user_data.allowed_modules,
+        requires_approval=user_data.requires_approval,
+        is_active=user_data.is_active  # NEW: Include is_active field
+    )
+
+    # Store in database with password hash
+    user_dict = user_obj.dict()
+    user_dict["password_hash"] = password_hash
+
+    logging.info(f"Inserting user to database: {user_dict['id']}")
+    try:
+        result = await db.users.insert_one(user_dict)
+        logging.info(f"User inserted with MongoDB ID: {result.inserted_id}")
+
+        # Verify insertion
+        inserted_user = await db.users.find_one({"id": user_dict["id"]})
+        if inserted_user:
+            logging.info(f"User verified in database: {inserted_user['username']}")
+        else:
+            logging.error(f"User NOT found in database after insertion: {user_dict['id']}")
+
+    except Exception as e:
+        logging.error(f"Error inserting user: {str(e)}")
+        # SECURITY: Don't leak internal error details to client
+        raise HTTPException(status_code=500, detail="Failed to create user. Please check the input and try again.")
+
+    return user_obj
+
+@router.get("/users")
+async def get_users(
+    page: int = 1,
+    page_size: int = 50,
+    include_deleted: bool = False,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get all users with pagination (Admin only)"""
+    # Soft delete: Filter out deleted users unless explicitly requested
+    query = {} if include_deleted else {"deleted_at": None}
+
+    result = await paginate_results(
+        collection=db.users,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Transform users to User model
+    result["items"] = [
+        User(
+            id=user["id"],
+            username=user["username"],
+            full_name=user["full_name"],
+            role=user["role"],
+            created_at=user["created_at"]
+        ).dict() for user in result["items"]
+    ]
+
+    return result
+
+@router.delete("/users/{user_id}")
+@limiter.limit("10/hour")  # P0-5: Rate limit user deletion (destructive operation)
+async def delete_user(
+    request: Request,
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Delete a user (Admin only)"""
+    # Prevent self-deletion
+    if user_id == current_user["id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete your own account"
+        )
+
+    # Get user info before deletion for audit log (including deleted users for proper error handling)
+    user_to_delete = await db.users.find_one({"id": user_id})
+    if not user_to_delete:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    # Check if already soft deleted
+    if user_to_delete.get("deleted_at"):
+        raise HTTPException(
+            status_code=400,
+            detail="User is already deleted"
+        )
+
+    # CRITICAL: Check for records created by this user
+    username = user_to_delete.get("username")
+
+    # Check jewellery entries
+    entries_count = await db.jewellery_entries.count_documents({"created_by": username})
+
+    # Check pending approvals
+    approvals_count = await db.pending_approvals.count_documents({"submitted_by": username})
+
+    # Check settlements
+    settlements_count = await db.settlements.count_documents({"created_by": username})
+
+    # Prevent deletion if user has created records (preserve audit trail)
+    if entries_count > 0 or approvals_count > 0 or settlements_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete user '{username}' - has {entries_count} jewellery entries, {approvals_count} pending approvals, and {settlements_count} settlements. User records must be preserved for audit trail."
+        )
+
+    # AUDIT LOG: User deletion
+    await create_audit_log(
+        action="delete",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "deleted_user": user_to_delete.get("username"),
+            "deleted_user_role": user_to_delete.get("role")
+        }
+    )
+
+    # SOFT DELETE: Set deleted_at timestamp instead of hard delete
+    deletion_timestamp = datetime.now(timezone.utc).isoformat()
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"deleted_at": deletion_timestamp}}
+    )
+
+    return {"message": f"User '{username}' deleted successfully"}
+
+@router.post("/users/{user_id}/restore")
+async def restore_user(
+    user_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Restore a soft-deleted user (Admin only)"""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not user.get("deleted_at"):
+        raise HTTPException(status_code=400, detail="User is not deleted")
+
+    # Restore user by removing deleted_at timestamp
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$unset": {"deleted_at": ""}}
+    )
+
+    return {"message": f"User '{user.get('username')}' restored successfully"}
+
+@router.put("/users/{user_id}/permissions")
+async def update_user_permissions(
+    user_id: str,
+    permissions: UserPermissionsUpdate,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Update user's module permissions and approval settings (Admin only)"""
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {
+            "allowed_modules": permissions.allowed_modules,
+            "requires_approval": permissions.requires_approval
+        }}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {"message": "User permissions updated successfully"}
+
+@router.get("/users/{user_id}/permissions")
+async def get_user_permissions(
+    user_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get user's current permissions (Admin only)"""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {
+        "user_id": user_id,
+        "username": user["username"],
+        "full_name": user["full_name"],
+        "allowed_modules": user.get("allowed_modules", []),
+        "requires_approval": user.get("requires_approval", True)
+    }
+
+@router.post("/users/change-password")
+@limiter.limit("5/hour")  # P0-5: Rate limit password changes to prevent brute force
+async def change_own_password(
+    request: Request,
+    password_data: PasswordChange,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change own password (All authenticated users)"""
+    # Get user from database
+    user = await db.users.find_one({"id": current_user["id"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Verify current password
+    if not verify_password(password_data.current_password, user["password_hash"]):
+        raise HTTPException(
+            status_code=400,
+            detail="Current password is incorrect"
+        )
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": current_user["id"]},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to update password")
+
+    logging.info(f"User {current_user['username']} changed their password")
+    return {"message": "Password changed successfully"}
+
+@router.post("/users/{user_id}/reset-password")
+async def admin_reset_user_password(
+    user_id: str,
+    password_data: AdminPasswordChange,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reset any user's password (Admin only)"""
+    # Find user
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Hash new password
+    new_password_hash = get_password_hash(password_data.new_password)
+
+    # Update password in database
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": new_password_hash}}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to reset password")
+
+    logging.info(f"Admin {current_user['username']} reset password for user {user['username']}")
+    return {
+        "message": f"Password reset successfully for user {user['username']}",
+        "user_id": user_id,
+        "username": user["username"]
+    }
+
+@router.post("/users/{user_id}/toggle-active")
+@limiter.limit("20/minute")  # Rate limit to prevent abuse
+async def toggle_user_active_status(
+    request: Request,
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Toggle user active/inactive status (Admin only)
+
+    Use this to disable login for resigned staff while keeping their entries visible.
+    Disabled users cannot log in, but all their historical entries remain intact.
+    """
+    # Find user
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Prevent admin from disabling themselves
+    if user["id"] == current_user["id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot disable your own account. Use another admin account to disable this user."
+        )
+
+    # Get current status and toggle it
+    current_status = user.get("is_active", True)  # Default to True if not set
+    new_status = not current_status
+
+    # Update user
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"is_active": new_status}}
+    )
+
+    if result.modified_count == 0:
+        # If no document was modified, set is_active field for first time
+        result = await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"is_active": new_status}}
+        )
+
+    # AUDIT LOG: User status changed
+    await create_audit_log(
+        action="user_status_changed",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "target_user": user["username"],
+            "previous_status": "active" if current_status else "disabled",
+            "new_status": "active" if new_status else "disabled"
+        },
+        ip_address=request.client.host if request.client else "unknown"
+    )
+
+    logging.info(f"Admin {current_user['username']} {'enabled' if new_status else 'disabled'} user {user['username']}")
+
+    return {
+        "message": f"User {user['username']} has been {'enabled' if new_status else 'disabled'}",
+        "user_id": user_id,
+        "username": user["username"],
+        "is_active": new_status
+    }

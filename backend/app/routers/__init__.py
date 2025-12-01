@@ -1,28 +1,37 @@
 """
-API Routers
-
-TODO: Extract all 73 API endpoints from ../server.py into separate router files:
-- auth.py (3 endpoints)
-- users.py (12 endpoints)
-- customers.py (8 endpoints)
-- debits.py (6 endpoints)
-- installments.py (12 endpoints)
-- notifications.py (8 endpoints)
-- suppliers.py (6 endpoints)
-- jewellery.py (8 endpoints)
-- settlements.py (6 endpoints)
-- ledger.py (2 endpoints)
-- files.py (2 endpoints)
-- modules.py (2 endpoints)
-
-This will be completed in the next phase of refactoring.
-
-For now, we're using the existing server.py for all routes.
+API Routers - Phase 2 Complete
+All 74 endpoints extracted into modular routers
 """
+from .core import router as core_router
+from .auth import router as auth_router
+from .users import router as users_router
+from .approvals import router as approvals_router
+from .modules import router as modules_router
+from .customers import router as customers_router
+from .installments import router as installments_router
+from .debits import router as debits_router
+from .reminders import router as reminders_router
+from .notifications import router as notifications_router
+from .suppliers import router as suppliers_router
+from .files import router as files_router
+from .jewellery import router as jewellery_router
+from .settlements import router as settlements_router
+from .ledger import router as ledger_router
 
-# When routers are created, they will be imported here:
-# from .auth import router as auth_router
-# from .users import router as users_router
-# etc.
-
-__all__ = []
+__all__ = [
+    "core_router",
+    "auth_router",
+    "users_router",
+    "approvals_router",
+    "modules_router",
+    "customers_router",
+    "installments_router",
+    "debits_router",
+    "reminders_router",
+    "notifications_router",
+    "suppliers_router",
+    "files_router",
+    "jewellery_router",
+    "settlements_router",
+    "ledger_router",
+]

@@ -1,28 +1,366 @@
 """
-Navrang Jewellers Management System - Main Application
+Navrang Jewellers API Server - Phase 2 (Modular Architecture)
 
-REFACTORED VERSION 2.0
-This is a hybrid approach during migration:
-- Uses new modular architecture (app/config.py, app/database.py, app/models/, app/services/)
-- Temporarily imports routes from server_old.py
-- Next phase: Extract all 73 endpoints into app/routers/
-
-For full refactoring plan, see REFACTORING_PLAN.md
+This is the main FastAPI application that integrates all modular routers.
+All 74 API endpoints are now organized into 15 router modules.
 """
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+import redis.asyncio as redis
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+import os
+import logging
+from pathlib import Path
+from datetime import datetime, timezone, date
 
-# Import everything from the old server to maintain compatibility
-# This is a temporary bridge during the refactoring process
-from server_old import *
+# Import configuration and core modules
+from app.config import Config
+from app.database import connect_to_mongodb, close_mongodb_connection
+from app.services.cache_service import connect_redis, close_redis
 
-# The app variable is already defined in server_old.py
-# All routes are already registered
+# Import all routers
+from app.routers import (
+    core_router,
+    auth_router,
+    users_router,
+    approvals_router,
+    modules_router,
+    customers_router,
+    installments_router,
+    debits_router,
+    reminders_router,
+    notifications_router,
+    suppliers_router,
+    files_router,
+    jewellery_router,
+    settlements_router,
+    ledger_router,
+)
 
-# Once all routers are extracted, this file will become:
-# - Import config, database, services from app/
-# - Import all routers from app/routers/
-# - Register routers with app
-# - Configure middleware and startup/shutdown events
+# Validate configuration on startup
+Config.validate()
+
+# Global variables
+ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
+redis_client = None
+scheduler = AsyncIOScheduler()
+
+# ============ FASTAPI APP INITIALIZATION ============
+
+app = FastAPI(
+    title="Navrang Jewellers API",
+    description="Business Management System for Jewellery Operations - Phase 2 Modular Architecture",
+    version="2.0.0",
+    docs_url="/api/docs",  # Enable API documentation
+    redoc_url="/api/redoc"
+)
+
+# ============ RATE LIMITING SETUP ============
+
+# Global rate limit: 1000 requests per minute per IP (prevents DoS)
+# Individual endpoints can have stricter limits
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["1000/minute"],  # Global limit for all endpoints
+    storage_uri="memory://",  # Use in-memory storage (switch to Redis for production cluster)
+)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# ============ INCLUDE ALL ROUTERS ============
+
+# Core routes (root, health check) - no prefix
+app.include_router(core_router)
+
+# All API routes with /api prefix
+app.include_router(auth_router, prefix="/api")
+app.include_router(users_router, prefix="/api")
+app.include_router(approvals_router, prefix="/api")
+app.include_router(modules_router, prefix="/api")
+app.include_router(customers_router, prefix="/api")
+app.include_router(installments_router, prefix="/api")
+app.include_router(debits_router, prefix="/api")
+app.include_router(reminders_router, prefix="/api")
+app.include_router(notifications_router, prefix="/api")
+app.include_router(suppliers_router, prefix="/api")
+app.include_router(files_router, prefix="/api")
+app.include_router(jewellery_router, prefix="/api")
+app.include_router(settlements_router, prefix="/api")
+app.include_router(ledger_router, prefix="/api")
+
+logging.info("✅ All 74 API endpoints loaded across 15 routers")
+
+# ============ CORS CONFIGURATION ============
+
+cors_origins = os.environ.get('CORS_ORIGINS', '').split(',')
+cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
+
+# Validate CORS configuration for production
+if not cors_origins or '*' in cors_origins:
+    if ENVIRONMENT == 'production':
+        raise ValueError(
+            "❌ CRITICAL: CORS_ORIGINS must be explicitly set for production! "
+            "Wildcard (*) is insecure. Set CORS_ORIGINS env var with comma-separated origins."
+        )
+    else:
+        # Development: Allow all origins
+        cors_origins = ["*"]
+        logging.warning("⚠️ CORS set to allow all origins (development mode)")
+
+if cors_origins:
+    from starlette.middleware.cors import CORSMiddleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["*"]
+    )
+    logging.info(f"✅ CORS enabled for origins: {cors_origins}")
+
+# ============ BACKGROUND JOBS ============
+
+async def update_overdue_statuses():
+    """Check and update overdue installments and debits daily"""
+    from app.database import db
+    logging.info("Running scheduled job: update_overdue_statuses")
+
+    try:
+        # Update overdue installment plans
+        today = date.today().isoformat()
+        result = await db.installment_plans.update_many(
+            {
+                "status": {"$ne": "completed"},
+                "end_date": {"$lt": today}
+            },
+            {"$set": {"status": "overdue"}}
+        )
+        logging.info(f"Updated {result.modified_count} overdue installment plans")
+
+        # Update overdue customer debits
+        result = await db.customer_debits.update_many(
+            {
+                "payment_status": {"$ne": "fully_paid"},
+                "due_date": {"$lt": today}
+            },
+            {"$set": {"payment_status": "overdue"}}
+        )
+        logging.info(f"Updated {result.modified_count} overdue customer debits")
+
+    except Exception as e:
+        logging.error(f"Error updating overdue statuses: {str(e)}")
+
+async def create_payment_reminders():
+    """Create payment reminders for upcoming dues"""
+    from app.database import db
+    from datetime import date, timedelta
+    import uuid
+
+    logging.info("Running scheduled job: create_payment_reminders")
+
+    try:
+        # Check installments due in next 3 days
+        today = date.today()
+        target_date = (today + timedelta(days=3)).isoformat()
+
+        # Find upcoming installment payments
+        plans = await db.installment_plans.find({
+            "status": "active",
+            "next_payment_date": {"$lte": target_date}
+        }).to_list(None)
+
+        for plan in plans:
+            # Check if reminder already exists for this payment
+            existing = await db.payment_reminders.find_one({
+                "customer_id": plan["customer_id"],
+                "plan_id": plan["id"],
+                "due_date": plan["next_payment_date"],
+                "status": "pending"
+            })
+
+            if not existing:
+                reminder = {
+                    "id": str(uuid.uuid4()),
+                    "customer_id": plan["customer_id"],
+                    "customer_name": plan["customer_name"],
+                    "plan_id": plan["id"],
+                    "amount_due": plan["installment_amount"],
+                    "due_date": plan["next_payment_date"],
+                    "reminder_type": "installment",
+                    "status": "pending",
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.payment_reminders.insert_one(reminder)
+                logging.info(f"Created reminder for customer {plan['customer_name']}")
+
+    except Exception as e:
+        logging.error(f"Error creating payment reminders: {str(e)}")
+
+async def send_pending_notifications():
+    """Send pending payment reminder notifications via OneSignal"""
+    from app.database import db
+    from app.services.notification_service import send_onesignal_notification
+    from app.config import Config
+
+    # Only run during business hours (11 AM - 9 PM IST)
+    import pytz
+    ist = pytz.timezone('Asia/Kolkata')
+    current_hour = datetime.now(ist).hour
+
+    if current_hour < 11 or current_hour > 21:
+        logging.debug("Outside notification window (11 AM - 9 PM IST)")
+        return
+
+    logging.info("Running scheduled job: send_pending_notifications")
+
+    try:
+        # Get pending reminders
+        reminders = await db.payment_reminders.find({
+            "status": "pending",
+            "sent_at": {"$exists": False}
+        }).limit(50).to_list(None)
+
+        if not Config.ONESIGNAL_ENABLED:
+            logging.warning("OneSignal not configured, skipping notifications")
+            return
+
+        for reminder in reminders:
+            try:
+                message = f"Payment reminder: ₹{reminder['amount_due']} due on {reminder['due_date']} for {reminder['customer_name']}"
+
+                # Send notification
+                success = await send_onesignal_notification(
+                    message=message,
+                    heading="Payment Reminder",
+                    data={
+                        "type": "payment_reminder",
+                        "reminder_id": reminder["id"],
+                        "customer_id": reminder["customer_id"]
+                    }
+                )
+
+                if success:
+                    # Mark as sent
+                    await db.payment_reminders.update_one(
+                        {"id": reminder["id"]},
+                        {"$set": {"sent_at": datetime.now(timezone.utc).isoformat()}}
+                    )
+                    logging.info(f"Sent notification for reminder {reminder['id']}")
+
+            except Exception as e:
+                logging.error(f"Error sending notification for reminder {reminder['id']}: {str(e)}")
+
+    except Exception as e:
+        logging.error(f"Error in send_pending_notifications: {str(e)}")
+
+# ============ STARTUP/SHUTDOWN EVENTS ============
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database, Redis, scheduler, and default users"""
+    global redis_client
+
+    logging.info("=" * 80)
+    logging.info("🚀 Starting Navrang Jewellers API - Phase 2 Modular Architecture")
+    logging.info("=" * 80)
+
+    # Connect to MongoDB
+    await connect_to_mongodb()
+
+    # Import and run initialization functions from server_old.py
+    from server_old import init_default_users, create_database_indexes
+
+    # Create database indexes for performance
+    await create_database_indexes()
+
+    # Initialize default users
+    await init_default_users()
+
+    # Connect to Redis
+    redis_client = await connect_redis()
+
+    # Start background scheduler
+    scheduler.add_job(
+        update_overdue_statuses,
+        CronTrigger(hour=2, minute=0),  # Run daily at 2 AM
+        id="update_overdue",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        create_payment_reminders,
+        CronTrigger(hour="*/6"),  # Run every 6 hours
+        id="create_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_pending_notifications,
+        CronTrigger(minute="*/60"),  # Run hourly
+        id="send_notifications",
+        replace_existing=True
+    )
+
+    scheduler.start()
+    logging.info("✅ Background scheduler started with 3 jobs")
+
+    logging.info("=" * 80)
+    logging.info("✅ Server startup complete - Ready to accept requests")
+    logging.info("=" * 80)
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Clean up resources on shutdown"""
+    logging.info("🛑 Shutting down Navrang Jewellers API...")
+
+    # Stop scheduler
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+        logging.info("✅ Background scheduler stopped")
+
+    # Close Redis connection
+    await close_redis()
+
+    # Close MongoDB connection
+    await close_mongodb_connection()
+
+    logging.info("✅ Server shutdown complete")
+
+# ============ SERVER INFO ============
+
+@app.get("/api/server-info")
+async def server_info():
+    """Get server information"""
+    return {
+        "name": "Navrang Jewellers API",
+        "version": "2.0.0",
+        "architecture": "Phase 2 - Modular",
+        "routers": 15,
+        "endpoints": 74,
+        "environment": ENVIRONMENT,
+        "features": {
+            "authentication": "JWT with httpOnly cookies",
+            "rate_limiting": "SlowAPI (1000/min global)",
+            "caching": "Redis",
+            "file_storage": "Cloudflare R2",
+            "notifications": "OneSignal",
+            "error_monitoring": "Sentry" if Config.SENTRY_DSN else None,
+            "audit_logging": "Enabled",
+            "database_indexes": "Automatic on startup"
+        }
+    }
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(
+        "server:app",
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 8000)),
+        reload=True if ENVIRONMENT == "development" else False,
+        log_level="info"
+    )
