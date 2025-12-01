@@ -1,0 +1,70 @@
+"""
+Audit Logging System
+
+Tracks all user actions for security and compliance.
+"""
+
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from ..database import get_database
+
+
+async def create_audit_log(
+    action: str,
+    resource_type: str,
+    resource_id: Optional[str] = None,
+    user: Optional[dict] = None,
+    details: Optional[dict] = None,
+    ip_address: Optional[str] = None
+):
+    """
+    Create an audit log entry for security and compliance tracking
+
+    Args:
+        action: Action performed (e.g., 'create', 'update', 'delete', 'login', 'payment')
+        resource_type: Type of resource (e.g., 'user', 'customer', 'debit', 'settlement')
+        resource_id: ID of the affected resource
+        user: User who performed the action
+        details: Additional details about the action
+        ip_address: IP address of the request
+
+    Example:
+        await create_audit_log(
+            action='payment',
+            resource_type='settlement',
+            resource_id=settlement_id,
+            user=current_user,
+            details={'amount': 50000, 'type': 'cash'},
+            ip_address=request.client.host
+        )
+    """
+    try:
+        db = get_database()
+
+        audit_entry = {
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "action": action,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "user_id": user.get("id") if user else None,
+            "username": user.get("username") if user else "system",
+            "user_role": user.get("role") if user else None,
+            "details": details or {},
+            "ip_address": ip_address
+        }
+
+        # Insert into audit_logs collection
+        await db.audit_logs.insert_one(audit_entry)
+        logging.debug(f"Audit log created: {action} for user {audit_entry['username']}")
+
+        # Also log critical actions to application logs
+        if action in ['delete', 'login_failed', 'password_reset', 'payment']:
+            logging.warning(f"🔔 AUDIT: {action} on {resource_type} by {audit_entry['username']}")
+
+    except Exception as e:
+        # Never fail the main operation due to audit logging error
+        logging.error(f"Failed to create audit log for {action}: {str(e)}")

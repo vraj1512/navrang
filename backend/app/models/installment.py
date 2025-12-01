@@ -1,0 +1,173 @@
+"""Installment Models and Schedule Generation"""
+
+import uuid
+import logging
+import calendar
+from datetime import datetime, timezone
+from dateutil.relativedelta import relativedelta
+from typing import Optional
+from pydantic import BaseModel, Field, validator
+
+
+class InstallmentPlan(BaseModel):
+    """Installment plan model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    total_amount: float
+    installment_amount: float
+    frequency: str  # "monthly", "weekly", "yearly"
+    due_day: int  # Day of month (1-31) or week (1-7)
+    start_date: str
+    end_date: Optional[str] = None
+    total_installments: Optional[int] = None
+    paid_amount: float = 0.0
+    remaining_amount: float = 0.0
+    is_active: bool = True
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class InstallmentPlanCreate(BaseModel):
+    """Installment plan creation model"""
+    customer_id: str
+    total_amount: float = Field(..., gt=0, le=100_000_000)
+    installment_amount: float = Field(..., gt=0, le=100_000_000)
+    frequency: str
+    due_day: int = Field(..., ge=1, le=31)
+    start_date: str
+    end_date: Optional[str] = None
+
+    @validator('frequency')
+    def validate_frequency(cls, v):
+        valid_frequencies = ['monthly', 'weekly', 'yearly']
+        if v not in valid_frequencies:
+            raise ValueError(f'Frequency must be one of: {", ".join(valid_frequencies)}')
+        return v
+
+
+class InstallmentPlanUpdate(BaseModel):
+    """Installment plan update model (partial)"""
+    total_amount: Optional[float] = None
+    installment_amount: Optional[float] = None
+    frequency: Optional[str] = None
+    due_day: Optional[int] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class InstallmentSchedule(BaseModel):
+    """Installment schedule model (generated installments)"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    plan_id: str
+    customer_id: str
+    installment_number: int
+    due_date: str
+    due_amount: float
+    status: str = "pending"  # "pending", "paid", "overdue", "partial"
+    paid_amount: float = 0.0
+    paid_date: Optional[str] = None
+    days_overdue: int = 0
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class InstallmentPayment(BaseModel):
+    """Installment payment model (actual payments)"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    plan_id: str
+    schedule_id: Optional[str] = None
+    customer_id: str
+    amount: float
+    payment_date: str
+    payment_type: str = "regular"  # "regular", "advance", "late", "partial"
+    notes: Optional[str] = None
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class InstallmentPaymentCreate(BaseModel):
+    """Installment payment creation model"""
+    plan_id: str
+    schedule_id: Optional[str] = None
+    amount: float = Field(..., gt=0, le=100_000_000)
+    payment_date: str
+    payment_type: str = "regular"
+    notes: Optional[str] = None
+    payment_method: Optional[str] = "cash"
+
+
+def generate_installment_schedule(plan_data):
+    """
+    Generate installment schedule based on plan details
+
+    Args:
+        plan_data: Dictionary containing installment plan data
+
+    Returns:
+        List of InstallmentSchedule objects
+    """
+    schedules = []
+
+    # Handle invalid date format gracefully
+    try:
+        start_date = datetime.fromisoformat(plan_data["start_date"]).date()
+    except (ValueError, AttributeError, TypeError) as e:
+        logging.error(f"Invalid start_date format: {plan_data.get('start_date')}: {e}")
+        raise ValueError(f"Invalid start_date format. Expected ISO format (YYYY-MM-DD)")
+
+    current_date = start_date
+    installment_number = 1
+
+    # Calculate total installments if not specified
+    total_installments = plan_data.get("total_installments")
+    if not total_installments:
+        if plan_data["installment_amount"] <= 0:
+            raise ValueError("Installment amount must be greater than 0")
+        total_installments = int(plan_data["total_amount"] / plan_data["installment_amount"])
+        if plan_data["total_amount"] % plan_data["installment_amount"] > 0:
+            total_installments += 1
+
+    for i in range(total_installments):
+        # Calculate due date
+        if plan_data["frequency"] == "monthly":
+            # Set to specific day of month
+            due_date = current_date.replace(day=min(plan_data["due_day"], calendar.monthrange(current_date.year, current_date.month)[1]))
+            if i == 0 and due_date <= start_date:
+                # If first installment due date is before start date, move to next month
+                due_date = (due_date.replace(day=1) + relativedelta(months=1)).replace(day=min(plan_data["due_day"], calendar.monthrange(due_date.year, due_date.month)[1]))
+        else:
+            # For weekly/yearly, add the interval
+            if plan_data["frequency"] == "weekly":
+                due_date = current_date + relativedelta(weeks=i)
+            else:  # yearly
+                due_date = current_date + relativedelta(years=i)
+
+        # Calculate installment amount (last installment might be different)
+        if i == total_installments - 1:
+            # Last installment - pay remaining amount
+            remaining = plan_data["total_amount"] - (plan_data["installment_amount"] * (total_installments - 1))
+            installment_amt = remaining if remaining > 0 else plan_data["installment_amount"]
+        else:
+            installment_amt = plan_data["installment_amount"]
+
+        schedule = InstallmentSchedule(
+            plan_id=plan_data["id"],
+            customer_id=plan_data["customer_id"],
+            installment_number=installment_number,
+            due_date=due_date.isoformat(),
+            due_amount=installment_amt
+        )
+        schedules.append(schedule)
+
+        # Move to next period
+        if plan_data["frequency"] == "monthly":
+            current_date = (current_date.replace(day=1) + relativedelta(months=1))
+        elif plan_data["frequency"] == "weekly":
+            current_date = current_date + relativedelta(weeks=1)
+        else:  # yearly
+            current_date = current_date + relativedelta(years=1)
+
+        installment_number += 1
+
+    return schedules

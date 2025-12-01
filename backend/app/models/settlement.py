@@ -1,0 +1,77 @@
+"""Settlement Models"""
+
+import uuid
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Optional
+from pydantic import BaseModel, Field, validator
+
+
+class SettlementType(str, Enum):
+    """Settlement type enumeration"""
+    FINE_METAL = 'fine_metal'
+    RATE_CUT = 'rate_cut'
+    MONEY = 'money'
+
+
+class Settlement(BaseModel):
+    """Settlement model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    supplier_id: str
+    supplier_name: str
+    settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    settlement_type: SettlementType
+    amount: float = Field(..., le=100000)
+    rate_per_gram: Optional[float] = Field(None, le=1_000_000)
+    cash_paid: Optional[float] = Field(None, le=100_000_000)
+    notes: Optional[str] = Field(None, max_length=1000)
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    @validator('amount', 'rate_per_gram', pre=True)
+    def coerce_to_float(cls, v):
+        if v is None or v == '':
+            return None
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('amount')
+    def validate_amount_non_negative(cls, v):
+        if v < 0:
+            raise ValueError('Amount cannot be negative')
+        return v
+
+
+class SettlementCreate(BaseModel):
+    """Settlement creation model"""
+    supplier_id: str
+    supplier_name: str
+    settlement_type: SettlementType
+    amount: float = Field(..., gt=0, le=100000)
+    rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)
+    cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
+    notes: Optional[str] = Field(None, max_length=1000)
+
+    @validator('amount', 'rate_per_gram', pre=True)
+    def coerce_to_float(cls, v):
+        if v is None or v == '':
+            return None
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('amount')
+    def validate_amount_non_negative(cls, v):
+        if v < 0:
+            raise ValueError('Amount cannot be negative')
+        return v
+
+
+class LedgerSummary(BaseModel):
+    """Ledger summary model"""
+    supplier_id: str
+    supplier_name: str
+    total_fine_pending: float
+    total_cash_pending: float

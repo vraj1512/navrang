@@ -1,0 +1,55 @@
+"""Customer Models"""
+
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+from pydantic import BaseModel, Field, validator
+
+
+class Customer(BaseModel):
+    """Customer model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    deleted_at: Optional[str] = None
+
+
+class CustomerCreate(BaseModel):
+    """Customer creation model"""
+    name: str = Field(..., min_length=1, max_length=200)
+    contact: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
+
+    @validator('contact')
+    def validate_contact(cls, v):
+        if v and not v.replace('+', '').replace('-', '').replace(' ', '').isdigit():
+            raise ValueError('Contact must contain only digits, +, -, and spaces')
+        return v
+
+
+class SalesEntry(BaseModel):
+    """Sales entry model"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    transaction_type: str  # "credit" or "debit"
+    amount: float = Field(..., gt=0, le=100_000_000)
+    description: str = Field(..., min_length=1, max_length=1000)
+    created_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class SalesEntryCreate(BaseModel):
+    """Sales entry creation model"""
+    customer_id: str
+    transaction_type: str
+    amount: float = Field(..., gt=0, le=100_000_000)
+    description: str = Field(..., min_length=1, max_length=1000)
+
+    @validator('transaction_type')
+    def validate_transaction_type(cls, v):
+        if v not in ['credit', 'debit']:
+            raise ValueError('transaction_type must be either "credit" or "debit"')
+        return v
