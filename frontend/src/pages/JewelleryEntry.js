@@ -149,28 +149,30 @@ const JewelleryEntry = () => {
   const handleImageUpload = async (index, file, type) => {
     if (!file) return;
 
+    // Create a loading toast that we'll update
+    const loadingToastId = toast.loading("Compressing image...");
+
     try {
-      // Show compression progress
-      toast.info("Compressing image...");
-      
       // Compress the image
       const compressedFile = await compressImage(file);
-      
+
+      // Update loading toast
+      toast.loading("Uploading to cloud...", { id: loadingToastId });
+
       const formData = new FormData();
-      
+
       // Ensure compressed file has proper name and type
       const finalFile = new File(
-        [compressedFile], 
+        [compressedFile],
         file.name, // Keep original filename
-        { 
+        {
           type: file.type, // Keep original MIME type
           lastModified: Date.now()
         }
       );
-      
+
       formData.append("file", finalFile);
 
-      toast.info("Uploading compressed image...");
       const response = await apiClient.post('/upload', formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
@@ -187,13 +189,16 @@ const JewelleryEntry = () => {
         setItems(updatedItems);
       }
 
-      toast.success("Image compressed and uploaded successfully");
+      // Dismiss loading toast and show success
+      toast.success("✅ Image uploaded successfully!", { id: loadingToastId });
     } catch (error) {
       console.error("Error uploading image:", error);
+
+      // Dismiss loading toast and show error
       if (error.response) {
-        toast.error(`Upload failed: ${error.response.status} - ${error.response.data.detail || 'Server error'}`);
+        toast.error(`❌ Upload failed: ${error.response.data.detail || 'Server error'}`, { id: loadingToastId });
       } else {
-        toast.error("Failed to upload image - please check connection");
+        toast.error("❌ Failed to upload image - please check connection", { id: loadingToastId });
       }
     }
   };
