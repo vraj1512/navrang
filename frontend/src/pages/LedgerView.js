@@ -20,6 +20,8 @@ const LedgerView = () => {
   const [fullEntries, setFullEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [editingSettlement, setEditingSettlement] = useState(null);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -60,23 +62,39 @@ const LedgerView = () => {
 
     setLoading(true);
     try {
-      const [ledgerRes, entriesRes] = await Promise.all([
+      const [ledgerRes, entriesRes, pendingRes] = await Promise.all([
         apiClient.get(`/ledger/supplier/${supplierId}`),
-        // Try with pagination parameters
-        apiClient.get('/jewellery-entries?page=1&page_size=1000')
+        // Get approved/settled entries
+        apiClient.get('/jewellery-entries?page=1&page_size=1000'),
+        // Get pending approvals to show in ledger
+        apiClient.get('/pending-approvals?page=1&page_size=1000')
       ]);
 
       setSupplierDetails(ledgerRes.data);
 
-      // Handle both paginated and non-paginated response
+      // Handle jewellery entries (approved/settled)
       let allEntries = [];
       if (entriesRes.data.items && Array.isArray(entriesRes.data.items)) {
-        // New paginated format
         allEntries = entriesRes.data.items;
       } else if (Array.isArray(entriesRes.data)) {
-        // Old non-paginated format
         allEntries = entriesRes.data;
       }
+
+      // Handle pending approvals
+      let pendingEntries = [];
+      if (pendingRes.data.items && Array.isArray(pendingRes.data.items)) {
+        pendingEntries = pendingRes.data.items
+          .filter(approval => approval.status === 'pending' && approval.type === 'jewellery_entry')
+          .map(approval => ({
+            ...approval.data,
+            id: approval.id,
+            status: 'pending',
+            isPendingApproval: true
+          }));
+      }
+
+      // Combine approved and pending entries
+      allEntries = [...allEntries, ...pendingEntries];
 
       // Filter entries for this supplier
       const supplierEntries = allEntries.filter(entry =>
@@ -155,6 +173,67 @@ const LedgerView = () => {
 
   const viewImage = (url, title) => {
     setImageModal({ open: true, url, title });
+  };
+
+  const handleEditEntry = (entry) => {
+    setEditingEntry(entry);
+  };
+
+  const handleSaveEntry = async () => {
+    if (!editingEntry) return;
+
+    try {
+      // Prepare complete entry object for PUT request
+      const updateData = {
+        items: editingEntry.items,
+        voucher_image: editingEntry.voucher_image || '',
+        notes: editingEntry.notes || null,
+        status: editingEntry.status
+      };
+
+      await apiClient.put(`/jewellery-entries/${editingEntry.id}`, updateData);
+      toast.success("Entry updated successfully");
+      setEditingEntry(null);
+      if (selectedSupplierId) {
+        fetchSupplierDetails(selectedSupplierId);
+      }
+    } catch (error) {
+      console.error("Error updating entry:", error);
+      const errorMsg = error.response?.data?.detail || "Failed to update entry";
+      toast.error(errorMsg);
+    }
+  };
+
+  const handleEditSettlement = (settlement) => {
+    setEditingSettlement(settlement);
+  };
+
+  const handleSaveSettlement = async () => {
+    if (!editingSettlement) return;
+
+    try {
+      // Prepare complete settlement object for PUT request
+      const updateData = {
+        supplier_id: editingSettlement.supplier_id,
+        supplier_name: editingSettlement.supplier_name,
+        settlement_type: editingSettlement.type,
+        amount: parseFloat(editingSettlement.amount.toString().replace(/[^\d.-]/g, '')),
+        rate_per_gram: editingSettlement.rate_per_gram || null,
+        cash_paid: editingSettlement.cash_paid || null,
+        notes: editingSettlement.notes || null
+      };
+
+      await apiClient.put(`/settlements/${editingSettlement.id}`, updateData);
+      toast.success("Settlement updated successfully");
+      setEditingSettlement(null);
+      if (selectedSupplierId) {
+        fetchSupplierDetails(selectedSupplierId);
+      }
+    } catch (error) {
+      console.error("Error updating settlement:", error);
+      const errorMsg = error.response?.data?.detail || "Failed to update settlement";
+      toast.error(errorMsg);
+    }
   };
 
   return (
@@ -260,21 +339,32 @@ const LedgerView = () => {
                             })}
                           </p>
                           <div className={`inline-block px-4 py-2 rounded-full text-sm font-semibold ${
-                            entry.status === 'settled' ? 'bg-green-100 text-green-800' :
-                            entry.status === 'dispute' ? 'bg-yellow-100 text-yellow-800' :
-                            'bg-red-100 text-red-800'
+                            entry.status === 'approved' ? 'bg-blue-100 text-blue-800 border border-blue-300' :
+                            entry.status === 'settled' ? 'bg-green-100 text-green-800 border border-green-300' :
+                            entry.status === 'dispute' ? 'bg-yellow-100 text-yellow-800 border border-yellow-300' :
+                            'bg-red-100 text-red-800 border border-red-300'
                           }`}>
                             {entry.status.toUpperCase()}
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleDeleteEntry(entry.id, entry.entry_date)}
-                          className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
-                          data-testid={`delete-entry-${entry.id}`}
-                          title="Delete entry"
-                        >
-                          🗑️
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleEditEntry(entry)}
+                            className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
+                            data-testid={`edit-entry-${entry.id}`}
+                            title="Edit entry"
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            onClick={() => handleDeleteEntry(entry.id, entry.entry_date)}
+                            className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
+                            data-testid={`delete-entry-${entry.id}`}
+                            title="Delete entry"
+                          >
+                            🗑️
+                          </button>
+                        </div>
                       </div>
 
                       {/* Items */}
@@ -373,13 +463,22 @@ const LedgerView = () => {
                             </p>
                           )}
                         </div>
-                        <button
-                          onClick={() => handleDeleteSettlement(settlement.id, settlement.type, settlement.date)}
-                          className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
-                          title="Delete settlement"
-                        >
-                          🗑️
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleEditSettlement(settlement)}
+                            className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
+                            title="Edit settlement"
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSettlement(settlement.id, settlement.type, settlement.date)}
+                            className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
+                            title="Delete settlement"
+                          >
+                            🗑️
+                          </button>
+                        </div>
                       </div>
                     </Card>
                   ))}
@@ -435,6 +534,142 @@ const LedgerView = () => {
         confirmText={confirmDialog.confirmText}
         confirmVariant={confirmDialog.confirmVariant}
       />
+
+      {/* Edit Jewellery Entry Modal */}
+      <Dialog open={editingEntry !== null} onOpenChange={(open) => !open && setEditingEntry(null)}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold">Edit Jewellery Entry</DialogTitle>
+          </DialogHeader>
+          {editingEntry && (
+            <div className="space-y-4 mt-4">
+              <div>
+                <Label className="text-base font-semibold">Entry Date</Label>
+                <Input
+                  type="date"
+                  value={editingEntry.entry_date || ''}
+                  onChange={(e) => setEditingEntry({ ...editingEntry, entry_date: e.target.value })}
+                  className="mt-2"
+                />
+              </div>
+
+              <div>
+                <Label className="text-base font-semibold">Status</Label>
+                <select
+                  value={editingEntry.status || 'pending'}
+                  onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="settled">Settled</option>
+                  <option value="dispute">Dispute</option>
+                </select>
+              </div>
+
+              <div>
+                <Label className="text-base font-semibold">Notes</Label>
+                <textarea
+                  value={editingEntry.notes || ''}
+                  onChange={(e) => setEditingEntry({ ...editingEntry, notes: e.target.value })}
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  rows={3}
+                  placeholder="Additional notes..."
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <Button
+                  onClick={handleSaveEntry}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  Save Changes
+                </Button>
+                <Button
+                  onClick={() => setEditingEntry(null)}
+                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Settlement Modal */}
+      <Dialog open={editingSettlement !== null} onOpenChange={(open) => !open && setEditingSettlement(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold">Edit Settlement</DialogTitle>
+          </DialogHeader>
+          {editingSettlement && (
+            <div className="space-y-4 mt-4">
+              <div>
+                <Label className="text-base font-semibold">Settlement Type</Label>
+                <select
+                  value={editingSettlement.type || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, type: e.target.value })}
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                >
+                  <option value="">Select Type</option>
+                  <option value="Fine Payment (999 eqv)">Fine Payment (999 eqv)</option>
+                  <option value="Cash Payment">Cash Payment</option>
+                  <option value="Fine Return">Fine Return</option>
+                  <option value="Cash Return">Cash Return</option>
+                </select>
+              </div>
+
+              <div>
+                <Label className="text-base font-semibold">Settlement Date</Label>
+                <Input
+                  type="date"
+                  value={editingSettlement.date || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, date: e.target.value })}
+                  className="mt-2"
+                />
+              </div>
+
+              <div>
+                <Label className="text-base font-semibold">Amount</Label>
+                <Input
+                  type="text"
+                  value={editingSettlement.amount || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: e.target.value })}
+                  className="mt-2"
+                  placeholder="e.g., 100g or ₹5000"
+                />
+              </div>
+
+              <div>
+                <Label className="text-base font-semibold">Notes</Label>
+                <textarea
+                  value={editingSettlement.notes || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                  rows={3}
+                  placeholder="Additional notes..."
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <Button
+                  onClick={handleSaveSettlement}
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                >
+                  Save Changes
+                </Button>
+                <Button
+                  onClick={() => setEditingSettlement(null)}
+                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
