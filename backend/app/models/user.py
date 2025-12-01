@@ -22,6 +22,7 @@ class User(BaseModel):
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
+    is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     deleted_at: Optional[str] = None
 
@@ -34,6 +35,7 @@ class UserCreate(BaseModel):
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
+    is_active: bool = True  # NEW: Default to active when creating user
 
     @validator('password')
     def validate_password(cls, v):
