@@ -10,7 +10,7 @@ import os
 
 # Import dependencies from app/
 from app.database import db
-from app.models.users import User, UserLogin, Token
+from app.models.user import User, UserLogin, Token
 from app.utils.security import verify_password, create_access_token
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user

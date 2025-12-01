@@ -9,8 +9,8 @@ import logging
 
 # Import dependencies from app/
 from app.database import db
-from app.models.approvals import PendingApproval
-from app.models.users import UserRole
+from app.models.approval import PendingApproval
+from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role
 from app.services.cache_service import invalidate_cache

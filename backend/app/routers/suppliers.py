@@ -9,8 +9,8 @@ import re
 
 # Import dependencies from app/
 from app.database import db
-from app.models.suppliers import Supplier, SupplierCreate
-from app.models.users import UserRole
+from app.models.supplier import Supplier, SupplierCreate
+from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role
 

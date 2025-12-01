@@ -10,7 +10,7 @@ import os
 
 # Import dependencies from app/
 from app.database import db
-from app.models.users import UserRole
+from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role
 from app.services.r2_service import get_r2_client
 from app.utils.security import validate_image_file, generate_unique_filename

@@ -8,8 +8,8 @@ import logging
 
 # Import dependencies from app/
 from app.database import db
-from app.models.modules import ModuleSettings
-from app.models.users import UserRole
+from app.models.approval import ModuleSettings
+from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role
 
 router = APIRouter()

@@ -15,7 +15,7 @@ from app.models.installment import (
     InstallmentSchedule, InstallmentPayment, InstallmentPaymentCreate,
     generate_installment_schedule
 )
-from app.models.users import UserRole
+from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user, require_role
 
