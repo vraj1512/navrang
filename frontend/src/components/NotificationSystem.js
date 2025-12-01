@@ -136,7 +136,19 @@ const NotificationSystem = () => {
 
   const formatAmount = (data, type) => {
     if (type === 'settlement') {
-      return `₹${data.amount || 0}`;
+      // CRITICAL FIX: Show correct unit based on settlement type
+      // - fine_metal: show grams (fine gold)
+      // - rate_cut: show grams converted to cash
+      // - money: show rupees
+      if (data.settlement_type === 'fine_metal') {
+        return `${(data.amount || 0).toFixed(2)}g fine`;
+      } else if (data.settlement_type === 'rate_cut') {
+        // Rate cut: gold converted to cash at a specific rate
+        return `${(data.amount || 0).toFixed(2)}g @ ₹${data.rate_per_gram || 0}/g`;
+      } else {
+        // Money settlement: cash payment
+        return `₹${(data.amount || 0).toFixed(2)}`;
+      }
     }
 
     // For jewellery entries, calculate total fine payable from all items

@@ -208,7 +208,6 @@ const UserManagement = () => {
       setShowAddForm(false);
     } catch (error) {
       console.error('Error creating user:', error);
-      console.log('Error response:', error.response?.data);
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
@@ -278,6 +277,33 @@ const UserManagement = () => {
         navigate('/');
       } else {
         toast.error(error.response?.data?.detail || 'Failed to reset password');
+      }
+    }
+  };
+
+  const handleToggleActiveStatus = async (userId, userName, currentStatus) => {
+    if (userId === user?.id) {
+      toast.error('You cannot disable your own account');
+      return;
+    }
+
+    const action = currentStatus ? 'disable' : 'enable';
+    if (!window.confirm(`Are you sure you want to ${action} login for "${userName}"?`)) {
+      return;
+    }
+
+    try {
+      const response = await post(`/users/${userId}/toggle-active`);
+      toast.success(response.data.message || `User ${userName} ${action}d successfully`);
+      // Refresh users list to show updated status
+      fetchUsers();
+    } catch (error) {
+      console.error('Error toggling user status:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(error.response?.data?.detail || `Failed to ${action} user`);
       }
     }
   };
@@ -418,8 +444,15 @@ const UserManagement = () => {
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100">{userData.full_name}</h3>
                     <p className="text-sm text-gray-600">@{userData.username}</p>
                   </div>
-                  <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
-                    {userData.role.toUpperCase()}
+                  <div className="flex gap-2">
+                    <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
+                      {userData.role.toUpperCase()}
+                    </div>
+                    {userData.is_active === false && (
+                      <div className="px-2 py-1 rounded-full text-xs font-medium border bg-gray-100 text-gray-700 border-gray-300">
+                        DISABLED
+                      </div>
+                    )}
                   </div>
                 </div>
                 
@@ -454,12 +487,24 @@ const UserManagement = () => {
                       Reset Password
                     </Button>
                     {userData.id !== user?.id && (
-                      <Button
-                        onClick={() => handleDeleteUser(userData.id, userData.full_name)}
-                        className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 py-1 px-3 rounded text-sm font-medium transition-colors"
-                      >
-                        Delete
-                      </Button>
+                      <>
+                        <Button
+                          onClick={() => handleToggleActiveStatus(userData.id, userData.full_name, userData.is_active !== false)}
+                          className={`flex-1 py-1 px-3 rounded text-sm font-medium transition-colors ${
+                            userData.is_active === false
+                              ? 'bg-green-100 hover:bg-green-200 text-green-700'
+                              : 'bg-orange-100 hover:bg-orange-200 text-orange-700'
+                          }`}
+                        >
+                          {userData.is_active === false ? 'Enable Login' : 'Disable Login'}
+                        </Button>
+                        <Button
+                          onClick={() => handleDeleteUser(userData.id, userData.full_name)}
+                          className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                        >
+                          Delete
+                        </Button>
+                      </>
                     )}
                     {userData.id === user?.id && (
                       <div className="flex-1 bg-amber-50 text-amber-700 py-1 px-3 rounded text-xs font-medium text-center border border-amber-200">
