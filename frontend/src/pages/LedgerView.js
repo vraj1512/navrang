@@ -67,7 +67,7 @@ const LedgerView = () => {
         // Get approved/settled entries
         apiClient.get('/jewellery-entries?page=1&page_size=1000'),
         // Get pending approvals to show in ledger
-        apiClient.get('/pending-approvals?page=1&page_size=1000')
+        apiClient.get('/approvals?page=1&page_size=1000')
       ]);
 
       setSupplierDetails(ledgerRes.data);
@@ -216,10 +216,10 @@ const LedgerView = () => {
       const updateData = {
         supplier_id: editingSettlement.supplier_id,
         supplier_name: editingSettlement.supplier_name,
-        settlement_type: editingSettlement.type,
-        amount: parseFloat(editingSettlement.amount.toString().replace(/[^\d.-]/g, '')),
-        rate_per_gram: editingSettlement.rate_per_gram || null,
-        cash_paid: editingSettlement.cash_paid || null,
+        settlement_type: editingSettlement.settlement_type || editingSettlement.type,
+        amount: parseFloat(editingSettlement.amount) || 0,
+        rate_per_gram: editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null,
+        cash_paid: editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null,
         notes: editingSettlement.notes || null
       };
 
@@ -537,34 +537,167 @@ const LedgerView = () => {
 
       {/* Edit Jewellery Entry Modal */}
       <Dialog open={editingEntry !== null} onOpenChange={(open) => !open && setEditingEntry(null)}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">Edit Jewellery Entry</DialogTitle>
           </DialogHeader>
           {editingEntry && (
-            <div className="space-y-4 mt-4">
-              <div>
-                <Label className="text-base font-semibold">Entry Date</Label>
-                <Input
-                  type="date"
-                  value={editingEntry.entry_date || ''}
-                  onChange={(e) => setEditingEntry({ ...editingEntry, entry_date: e.target.value })}
-                  className="mt-2"
-                />
+            <div className="space-y-6 mt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-base font-semibold">Entry Date</Label>
+                  <Input
+                    type="date"
+                    value={editingEntry.entry_date || ''}
+                    onChange={(e) => setEditingEntry({ ...editingEntry, entry_date: e.target.value })}
+                    className="mt-2"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-base font-semibold">Status</Label>
+                  <select
+                    value={editingEntry.status || 'pending'}
+                    onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="settled">Settled</option>
+                    <option value="dispute">Dispute</option>
+                  </select>
+                </div>
               </div>
 
               <div>
-                <Label className="text-base font-semibold">Status</Label>
-                <select
-                  value={editingEntry.status || 'pending'}
-                  onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="pending">Pending</option>
-                  <option value="approved">Approved</option>
-                  <option value="settled">Settled</option>
-                  <option value="dispute">Dispute</option>
-                </select>
+                <Label className="text-base font-semibold mb-3 block">Items</Label>
+                {editingEntry.items && editingEntry.items.map((item, idx) => (
+                  <div key={idx} className="mb-6 p-6 bg-amber-50 rounded-xl border-2 border-amber-300">
+                    <h4 className="font-bold text-lg mb-4 text-amber-900">Item {idx + 1} - {item.supplier_name}</h4>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <div>
+                        <Label className="text-sm">Purity</Label>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          value={item.purity || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].purity = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Gross Weight (g)</Label>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          value={item.gross_weight || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].gross_weight = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Net Weight (g)</Label>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          value={item.net_weight || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].net_weight = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Wastage %</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={item.wastage_percent || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].wastage_percent = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Ghat Weight (g)</Label>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          value={item.ghat_weight || 0}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].ghat_weight = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Fine Payable (999 eqv)</Label>
+                        <Input
+                          type="number"
+                          step="0.001"
+                          value={item.fine_payable || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].fine_payable = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm">Extra Charges (₹)</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={item.extra_charges || 0}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].extra_charges = parseFloat(e.target.value) || 0;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div className="col-span-2">
+                        <Label className="text-sm">Item Description</Label>
+                        <Input
+                          type="text"
+                          value={item.item_description || ''}
+                          onChange={(e) => {
+                            const newItems = [...editingEntry.items];
+                            newItems[idx].item_description = e.target.value;
+                            setEditingEntry({ ...editingEntry, items: newItems });
+                          }}
+                          className="mt-1"
+                          placeholder="Optional description..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div>
@@ -599,50 +732,82 @@ const LedgerView = () => {
 
       {/* Edit Settlement Modal */}
       <Dialog open={editingSettlement !== null} onOpenChange={(open) => !open && setEditingSettlement(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">Edit Settlement</DialogTitle>
           </DialogHeader>
           {editingSettlement && (
             <div className="space-y-4 mt-4">
-              <div>
-                <Label className="text-base font-semibold">Settlement Type</Label>
-                <select
-                  value={editingSettlement.type || ''}
-                  onChange={(e) => setEditingSettlement({ ...editingSettlement, type: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
-                >
-                  <option value="">Select Type</option>
-                  <option value="Fine Payment (999 eqv)">Fine Payment (999 eqv)</option>
-                  <option value="Cash Payment">Cash Payment</option>
-                  <option value="Fine Return">Fine Return</option>
-                  <option value="Cash Return">Cash Return</option>
-                </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-base font-semibold">Settlement Type</Label>
+                  <select
+                    value={editingSettlement.settlement_type || editingSettlement.type || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_type: e.target.value, type: e.target.value })}
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value="">Select Type</option>
+                    <option value="Fine Payment (999 eqv)">Fine Payment (999 eqv)</option>
+                    <option value="Cash Payment">Cash Payment</option>
+                    <option value="Fine Return">Fine Return</option>
+                    <option value="Cash Return">Cash Return</option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label className="text-base font-semibold">Settlement Date</Label>
+                  <Input
+                    type="date"
+                    value={editingSettlement.settlement_date ? editingSettlement.settlement_date.split('T')[0] : editingSettlement.date ? editingSettlement.date.split('T')[0] : ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_date: e.target.value, date: e.target.value })}
+                    className="mt-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-base font-semibold">Amount (grams)</Label>
+                  <Input
+                    type="number"
+                    step="0.001"
+                    value={editingSettlement.amount || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
+                    className="mt-2"
+                    placeholder="e.g., 100.5"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Fine weight in grams (999 purity equivalent)</p>
+                </div>
+
+                <div>
+                  <Label className="text-base font-semibold">Rate per Gram (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.rate_per_gram || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, rate_per_gram: parseFloat(e.target.value) || null })}
+                    className="mt-2"
+                    placeholder="e.g., 6500"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Cash rate per gram (for conversions)</p>
+                </div>
               </div>
 
               <div>
-                <Label className="text-base font-semibold">Settlement Date</Label>
+                <Label className="text-base font-semibold">Cash Paid (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
                 <Input
-                  type="date"
-                  value={editingSettlement.date || ''}
-                  onChange={(e) => setEditingSettlement({ ...editingSettlement, date: e.target.value })}
+                  type="number"
+                  step="0.01"
+                  value={editingSettlement.cash_paid || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
                   className="mt-2"
+                  placeholder="e.g., 50000"
                 />
+                <p className="text-xs text-gray-500 mt-1">Cash amount paid (if cash payment type)</p>
               </div>
 
               <div>
-                <Label className="text-base font-semibold">Amount</Label>
-                <Input
-                  type="text"
-                  value={editingSettlement.amount || ''}
-                  onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: e.target.value })}
-                  className="mt-2"
-                  placeholder="e.g., 100g or ₹5000"
-                />
-              </div>
-
-              <div>
-                <Label className="text-base font-semibold">Notes</Label>
+                <Label className="text-base font-semibold">Notes <span className="text-gray-500 font-normal">(Optional)</span></Label>
                 <textarea
                   value={editingSettlement.notes || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
