@@ -152,6 +152,150 @@ async def approve_entry(
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to approve entry. Please try again.")
 
+@router.post("/approvals/bulk-approve")
+@limiter.limit("30/minute")  # Rate limit bulk approvals
+async def bulk_approve_entries(
+    request: Request,
+    approval_ids: List[str],
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Bulk approve multiple pending entries (Admin only)
+
+    Returns summary of successful and failed approvals
+    """
+    if not approval_ids or len(approval_ids) == 0:
+        raise HTTPException(status_code=400, detail="No approval IDs provided")
+
+    if len(approval_ids) > 100:
+        raise HTTPException(status_code=400, detail="Cannot bulk approve more than 100 entries at once")
+
+    results = {
+        "successful": [],
+        "failed": [],
+        "total": len(approval_ids)
+    }
+
+    for approval_id in approval_ids:
+        try:
+            # Get approval
+            approval = await database.db.pending_approvals.find_one({"id": approval_id})
+            if not approval:
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Approval not found"
+                })
+                continue
+
+            # Atomically mark as approved
+            update_result = await database.db.pending_approvals.find_one_and_update(
+                {
+                    "id": approval_id,
+                    "status": "pending"
+                },
+                {
+                    "$set": {
+                        "status": "approved",
+                        "reviewed_by": current_user["username"],
+                        "reviewed_at": datetime.now(timezone.utc).isoformat()
+                    }
+                },
+                return_document=True
+            )
+
+            if not update_result:
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Already processed"
+                })
+                continue
+
+            # Process based on type
+            if approval["type"] == "jewellery_entry":
+                # Validate items
+                if "items" in approval["data"]:
+                    valid = True
+                    for item in approval["data"]["items"]:
+                        if not item.get("supplier_id") or not item.get("supplier_name"):
+                            valid = False
+                            break
+
+                    if not valid:
+                        # Rollback
+                        await database.db.pending_approvals.update_one(
+                            {"id": approval_id},
+                            {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                        )
+                        results["failed"].append({
+                            "id": approval_id,
+                            "reason": "Invalid data: missing supplier info"
+                        })
+                        continue
+
+                # Insert entry with status="approved"
+                entry_data = approval["data"].copy()
+                entry_data["status"] = "approved"
+                await database.db.jewellery_entries.insert_one(entry_data)
+
+                # Invalidate cache
+                supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
+                for supplier_id in supplier_ids:
+                    await invalidate_cache(f"ledger:supplier:{supplier_id}")
+
+                results["successful"].append({
+                    "id": approval_id,
+                    "type": "jewellery_entry"
+                })
+
+            elif approval["type"] == "settlement":
+                # Validate settlement
+                if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
+                    # Rollback
+                    await database.db.pending_approvals.update_one(
+                        {"id": approval_id},
+                        {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                    )
+                    results["failed"].append({
+                        "id": approval_id,
+                        "reason": "Invalid data: missing supplier info"
+                    })
+                    continue
+
+                # Insert settlement
+                await database.db.settlements.insert_one(approval["data"])
+
+                # Invalidate cache
+                await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
+
+                results["successful"].append({
+                    "id": approval_id,
+                    "type": "settlement"
+                })
+
+            else:
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": f"Unknown type: {approval['type']}"
+                })
+
+        except Exception as e:
+            logging.error(f"Error bulk approving {approval_id}: {str(e)}")
+            results["failed"].append({
+                "id": approval_id,
+                "reason": "Processing error"
+            })
+
+    # Invalidate general ledger cache once at the end
+    await invalidate_cache("ledger:*")
+
+    return {
+        "message": f"Bulk approval completed: {len(results['successful'])} successful, {len(results['failed'])} failed",
+        "successful_count": len(results["successful"]),
+        "failed_count": len(results["failed"]),
+        "total": results["total"],
+        "details": results
+    }
+
 @router.post("/approvals/{approval_id}/edit-and-approve")
 @limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
 async def edit_and_approve_entry(

@@ -25,6 +25,7 @@ class Settlement(BaseModel):
     rate_per_gram: Optional[float] = Field(None, le=1_000_000)
     cash_paid: Optional[float] = Field(None, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
+    voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
     @validator('amount', 'rate_per_gram', pre=True)
@@ -52,6 +53,7 @@ class SettlementCreate(BaseModel):
     rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
+    voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
 
     @validator('amount', 'rate_per_gram', pre=True)
     def coerce_to_float(cls, v):

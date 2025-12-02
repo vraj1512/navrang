@@ -30,6 +30,9 @@ const NotificationCenter = () => {
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentImage, setCurrentImage] = useState(null);
   const [imageTitle, setImageTitle] = useState('Image Preview');
+  // Bulk approve feature
+  const [selectedApprovals, setSelectedApprovals] = useState([]);
+  const [isBulkApproving, setIsBulkApproving] = useState(false);
 
   // Using centralized API utility - authentication via httpOnly cookie
   // Note: /notifications endpoint does not support pagination - returns all notifications
@@ -282,6 +285,71 @@ const NotificationCenter = () => {
     setShowDetailModal(true);
   };
 
+  // Bulk approve handlers
+  const toggleSelectApproval = (approvalId) => {
+    setSelectedApprovals(prev =>
+      prev.includes(approvalId)
+        ? prev.filter(id => id !== approvalId)
+        : [...prev, approvalId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedApprovals.length === pendingApprovals.length) {
+      setSelectedApprovals([]);
+    } else {
+      setSelectedApprovals(pendingApprovals.map(a => a.id));
+    }
+  };
+
+  const handleBulkApprove = async () => {
+    if (selectedApprovals.length === 0) {
+      toast.error('Please select at least one entry to approve');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to approve ${selectedApprovals.length} ${selectedApprovals.length === 1 ? 'entry' : 'entries'}?`
+    );
+
+    if (!confirmed) return;
+
+    setIsBulkApproving(true);
+    try {
+      console.log('Bulk approving entries:', selectedApprovals);
+
+      const response = await post('/approvals/bulk-approve', selectedApprovals);
+      console.log('Bulk approval response:', response.data);
+
+      toast.success(
+        `${response.data.successful_count} ${response.data.successful_count === 1 ? 'entry' : 'entries'} approved successfully!` +
+        (response.data.failed_count > 0 ? ` (${response.data.failed_count} failed)` : '')
+      );
+
+      // Show detailed error messages if any failed
+      if (response.data.details && response.data.details.failed && response.data.details.failed.length > 0) {
+        response.data.details.failed.forEach(failed => {
+          toast.error(`Failed: ${failed.reason}`, { duration: 5000 });
+        });
+      }
+
+      setSelectedApprovals([]);
+      fetchPendingApprovals(); // Refresh the list
+    } catch (error) {
+      console.error('Error bulk approving entries:', error);
+      console.error('Error response:', error.response?.data);
+
+      if (error.response?.status === 401) {
+        toast.error('Session expired. Please login again.');
+        navigate('/');
+      } else {
+        toast.error(`Failed to bulk approve: ${error.response?.data?.detail || error.message}`);
+      }
+    } finally {
+      setIsBulkApproving(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Header
@@ -452,10 +520,62 @@ const NotificationCenter = () => {
             {/* Approvals Section */}
             {(activeTab === 'all' || activeTab === 'approvals') && pendingApprovals.length > 0 && (
               <div className="space-y-4">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">✅ Pending Approvals</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">✅ Pending Approvals</h2>
+
+                  {/* Bulk Action Bar */}
+                  <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pendingApprovals.length > 0 && selectedApprovals.length === pendingApprovals.length}
+                        onChange={toggleSelectAll}
+                        className="w-5 h-5 text-amber-600 border-gray-300 rounded focus:ring-amber-500 cursor-pointer"
+                      />
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Select All ({pendingApprovals.length})
+                      </span>
+                    </label>
+
+                    <Button
+                      onClick={handleBulkApprove}
+                      disabled={selectedApprovals.length === 0 || isBulkApproving}
+                      className={`${
+                        selectedApprovals.length > 0
+                          ? 'bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600'
+                          : 'bg-gray-300 cursor-not-allowed'
+                      } text-white font-medium shadow-md transition-colors`}
+                    >
+                      {isBulkApproving ? (
+                        <>
+                          <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Approving...
+                        </>
+                      ) : (
+                        <>
+                          ✅ Bulk Approve ({selectedApprovals.length})
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
                 {pendingApprovals.map((approval) => (
-              <Card key={approval.id} className="p-6 border border-amber-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow">
+              <Card key={approval.id} className={`p-6 border ${selectedApprovals.includes(approval.id) ? 'border-green-400 bg-green-50 dark:bg-green-900/20' : 'border-amber-200 dark:border-gray-700'} shadow-sm hover:shadow-md transition-all`}>
                 <div className="flex flex-col lg:flex-row gap-6">
+                  {/* Checkbox */}
+                  <div className="flex items-start pt-1">
+                    <input
+                      type="checkbox"
+                      checked={selectedApprovals.includes(approval.id)}
+                      onChange={() => toggleSelectApproval(approval.id)}
+                      className="w-5 h-5 text-green-600 border-gray-300 rounded focus:ring-green-500 cursor-pointer"
+                    />
+                  </div>
+
                   {/* Left side - Entry Details */}
                   <div className="flex-1">
                     <div className="flex items-start justify-between mb-4">

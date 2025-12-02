@@ -19,6 +19,8 @@ const SettlementForm = () => {
   const [amount, setAmount] = useState("");
   const [ratePerGram, setRatePerGram] = useState("11150");
   const [notes, setNotes] = useState("");
+  const [voucherImage, setVoucherImage] = useState("");
+  const [uploadingVoucher, setUploadingVoucher] = useState(false);
 
   useEffect(() => {
     fetchSuppliers();
@@ -114,6 +116,41 @@ const SettlementForm = () => {
     return { newFine, newCash };
   };
 
+  const handleVoucherImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      toast.error('Please upload a valid image (JPEG, PNG, or WebP)');
+      return;
+    }
+
+    // Validate file size (10MB limit)
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size must be less than 10MB');
+      return;
+    }
+
+    setUploadingVoucher(true);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await apiClient.post('/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setVoucherImage(response.data.url);
+      toast.success('Voucher uploaded successfully!');
+    } catch (error) {
+      console.error('Error uploading voucher:', error);
+      toast.error('Failed to upload voucher image');
+    } finally {
+      setUploadingVoucher(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -129,7 +166,8 @@ const SettlementForm = () => {
         settlement_type: settlementType,
         amount: parseFloat(amount),
         rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) : null,
-        notes: notes
+        notes: notes,
+        voucher_image: voucherImage || null  // Optional voucher image
       };
 
       await apiClient.post('/settlements', settlementData);
@@ -141,7 +179,8 @@ const SettlementForm = () => {
       setAmount("");
       setRatePerGram("11150");
       setNotes("");
-      
+      setVoucherImage("");
+
       // Refresh ledger
       fetchLedger();
     } catch (error) {
@@ -293,6 +332,62 @@ const SettlementForm = () => {
                     placeholder="Any additional notes..."
                     data-testid="notes-input"
                   />
+                </div>
+
+                {/* Voucher Image Upload (Optional) */}
+                <div>
+                  <Label className="label-text">Settlement Voucher/Receipt (Optional)</Label>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                    Upload voucher or receipt if supplier provided one
+                  </p>
+                  <div className="flex items-center gap-4">
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleVoucherImageUpload}
+                      disabled={uploadingVoucher}
+                      className="input-field"
+                      data-testid="voucher-image-input"
+                    />
+                    {uploadingVoucher && (
+                      <div className="flex items-center gap-2 text-amber-600">
+                        <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span className="text-sm">Uploading...</span>
+                      </div>
+                    )}
+                  </div>
+                  {voucherImage && (
+                    <div className="mt-3 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-700">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          <span className="text-sm font-medium text-green-800 dark:text-green-300">Voucher uploaded successfully</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={voucherImage}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-blue-600 hover:text-blue-800 underline"
+                          >
+                            View
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setVoucherImage("")}
+                            className="text-sm text-red-600 hover:text-red-800 font-medium"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* New Balance Preview */}
