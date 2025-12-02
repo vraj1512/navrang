@@ -185,6 +185,35 @@ const LedgerView = () => {
     setEditingEntry(entry);
   };
 
+  // Auto-calculate fine payable when weights/purity/wastage changes
+  const calculateFinePayable = (item) => {
+    const purity = parseFloat(item.purity) || 0;
+    const netWeight = parseFloat(item.net_weight) || 0;
+    const wastagePercent = parseFloat(item.wastage_percent) || 0;
+    const ghatWeight = parseFloat(item.ghat_weight) || 0;
+
+    if (purity === 0 || netWeight === 0) return 0;
+
+    // Formula: ((net_weight * wastage% / 100) + net_weight - ghat_weight) * (purity / 999)
+    const wastageWeight = (netWeight * wastagePercent) / 100;
+    const totalWeight = wastageWeight + netWeight - ghatWeight;
+    const finePayable = totalWeight * (purity / 999);
+
+    return parseFloat(finePayable.toFixed(3));
+  };
+
+  const updateItemField = (idx, field, value) => {
+    const newItems = [...editingEntry.items];
+    newItems[idx][field] = value;
+
+    // Auto-calculate fine_payable when relevant fields change
+    if (['purity', 'net_weight', 'wastage_percent', 'ghat_weight'].includes(field)) {
+      newItems[idx].fine_payable = calculateFinePayable(newItems[idx]);
+    }
+
+    setEditingEntry({ ...editingEntry, items: newItems });
+  };
+
   const handleSaveEntry = async () => {
     if (!editingEntry) return;
 
@@ -194,7 +223,10 @@ const LedgerView = () => {
         items: editingEntry.items,
         voucher_image: editingEntry.voucher_image || '',
         notes: editingEntry.notes || null,
-        status: editingEntry.status
+        status: editingEntry.status,
+        entry_date: editingEntry.entry_date,
+        created_at: editingEntry.created_at,
+        updated_at: editingEntry.updated_at  // CRITICAL: Required for optimistic locking
       };
 
       await apiClient.put(`/jewellery-entries/${editingEntry.id}`, updateData);
@@ -617,11 +649,7 @@ const LedgerView = () => {
                           type="number"
                           step="0.001"
                           value={item.purity || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].purity = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
@@ -632,11 +660,7 @@ const LedgerView = () => {
                           type="number"
                           step="0.001"
                           value={item.gross_weight || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].gross_weight = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'gross_weight', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
@@ -647,11 +671,7 @@ const LedgerView = () => {
                           type="number"
                           step="0.001"
                           value={item.net_weight || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].net_weight = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'net_weight', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
@@ -662,11 +682,7 @@ const LedgerView = () => {
                           type="number"
                           step="0.01"
                           value={item.wastage_percent || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].wastage_percent = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'wastage_percent', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
@@ -677,28 +693,23 @@ const LedgerView = () => {
                           type="number"
                           step="0.001"
                           value={item.ghat_weight || 0}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].ghat_weight = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'ghat_weight', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm">Fine Payable (999 eqv)</Label>
+                        <Label className="text-sm">Fine Payable (999 eqv) - Auto-calculated</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.fine_payable || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].fine_payable = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
-                          className="mt-1"
+                          onChange={(e) => updateItemField(idx, 'fine_payable', parseFloat(e.target.value) || 0)}
+                          className="mt-1 bg-blue-50"
+                          readOnly
+                          title="This is auto-calculated from purity, net weight, wastage%, and ghat weight"
                         />
+                        <p className="text-xs text-blue-600 mt-1">✨ Auto-calculated from weights & purity</p>
                       </div>
 
                       <div>
@@ -707,11 +718,7 @@ const LedgerView = () => {
                           type="number"
                           step="0.01"
                           value={item.extra_charges || 0}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].extra_charges = parseFloat(e.target.value) || 0;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'extra_charges', parseFloat(e.target.value) || 0)}
                           className="mt-1"
                         />
                       </div>
@@ -721,11 +728,7 @@ const LedgerView = () => {
                         <Input
                           type="text"
                           value={item.item_description || ''}
-                          onChange={(e) => {
-                            const newItems = [...editingEntry.items];
-                            newItems[idx].item_description = e.target.value;
-                            setEditingEntry({ ...editingEntry, items: newItems });
-                          }}
+                          onChange={(e) => updateItemField(idx, 'item_description', e.target.value)}
                           className="mt-1"
                           placeholder="Optional description..."
                         />
