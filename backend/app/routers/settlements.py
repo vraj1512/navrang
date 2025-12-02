@@ -134,11 +134,15 @@ async def update_settlement(
         settlement_obj = Settlement(**settlement.dict())
 
         # Validate supplier exists and name matches
-        supplier = await database.db.suppliers.find_one({"id": settlement_obj.supplier_id})
+        # CRITICAL FIX #19: Check that supplier exists AND is not deleted (same as create)
+        supplier = await database.db.suppliers.find_one({
+            "id": settlement_obj.supplier_id,
+            "deleted_at": None  # Only accept active suppliers
+        })
         if not supplier:
             raise HTTPException(
                 status_code=404,
-                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found"
+                detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found or has been deleted. Please select an active supplier."
             )
 
         # Validate supplier_name matches

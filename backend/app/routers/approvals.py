@@ -166,12 +166,33 @@ async def edit_and_approve_entry(
     This allows admins to fix minor errors (like 10gm -> 10.1gm) without
     rejecting and making staff re-upload images.
     """
-    approval = await database.db.pending_approvals.find_one({"id": approval_id})
-    if not approval:
-        raise HTTPException(status_code=404, detail="Approval not found")
+    # CRITICAL FIX #21: Use atomic find_one_and_update to prevent race conditions
+    # Mark as approved FIRST atomically (same pattern as regular approve endpoint)
+    approval = await database.db.pending_approvals.find_one_and_update(
+        {
+            "id": approval_id,
+            "status": "pending"  # Only update if still pending
+        },
+        {
+            "$set": {
+                "status": "approved",
+                "reviewed_by": current_user["username"],
+                "reviewed_at": datetime.now(timezone.utc).isoformat()
+            }
+        },
+        return_document=True
+    )
 
-    if approval["status"] != "pending":
-        raise HTTPException(status_code=400, detail="Only pending entries can be edited")
+    if not approval:
+        # Already approved or rejected by another admin, or doesn't exist
+        existing = await database.db.pending_approvals.find_one({"id": approval_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Approval not found")
+        else:
+            raise HTTPException(
+                status_code=409,
+                detail="Approval has already been processed. Refresh to see current status."
+            )
 
     # Merge updated fields into existing data
     # This allows partial updates (only send changed fields)
@@ -249,18 +270,26 @@ async def edit_and_approve_entry(
     # Process the approved entry with updated data
     if approval["type"] == "jewellery_entry":
         await database.db.jewellery_entries.insert_one(entry_data)
+
+        # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
+        supplier_ids = set(item["supplier_id"] for item in entry_data["items"])
+        for supplier_id in supplier_ids:
+            await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:*")
+
     elif approval["type"] == "settlement":
         await database.db.settlements.insert_one(entry_data)
 
-    # Mark as approved and save the updated data
+        # CRITICAL FIX #24: Invalidate ledger cache for settlement supplier
+        await invalidate_cache(f"ledger:supplier:{entry_data['supplier_id']}")
+        await invalidate_cache("ledger:*")
+
+    # Save the updated data (status/reviewed_by/reviewed_at already set atomically above)
     await database.db.pending_approvals.update_one(
         {"id": approval_id},
         {
             "$set": {
                 "data": entry_data,  # Save edited data
-                "status": "approved",
-                "reviewed_by": current_user["username"],
-                "reviewed_at": datetime.now(timezone.utc).isoformat(),
                 "was_edited": True
             }
         }

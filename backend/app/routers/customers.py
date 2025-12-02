@@ -247,9 +247,16 @@ async def update_sales_entry(
         raise HTTPException(status_code=404, detail="Customer not found")
 
     # Update entry
+    # CRITICAL FIX #59: Preserve audit trail - don't overwrite created_by/created_at
     update_data = entry.dict()
-    update_data["created_by"] = current_user["username"]
-    update_data["created_at"] = datetime.now(timezone.utc).isoformat()
+    # Remove fields that should NOT be updated (preserve original creator and timestamp)
+    update_data.pop("id", None)  # Never update ID
+    update_data.pop("created_by", None)  # Preserve original creator
+    update_data.pop("created_at", None)  # Preserve original timestamp
+
+    # Add update metadata
+    update_data["updated_by"] = current_user["username"]
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     await database.db.sales_entries.update_one({"id": entry_id}, {"$set": update_data})
 
