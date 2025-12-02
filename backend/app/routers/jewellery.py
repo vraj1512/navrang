@@ -191,10 +191,16 @@ async def update_jewellery_entry(
         # CRITICAL FIX #31: Optimistic locking - only update if updated_at hasn't changed
         # This prevents lost updates when two admins edit simultaneously
         old_updated_at = result.get('updated_at', result.get('created_at'))
+
+        # CRITICAL FIX #60: Handle entries without updated_at field (created before this feature)
+        # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
         update_result = await database.db.jewellery_entries.find_one_and_update(
             {
                 "id": entry_id,
-                "updated_at": old_updated_at  # Atomic check: only update if timestamp matches
+                "$or": [
+                    {"updated_at": old_updated_at},  # Entry has been updated before
+                    {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
+                ]
             },
             {"$set": update_data},
             return_document=True

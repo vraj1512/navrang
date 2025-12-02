@@ -97,8 +97,18 @@ async def update_customer(
 
     # CRITICAL FIX #31: Optimistic locking
     old_updated_at = result.get('updated_at', result.get('created_at'))
+
+    # CRITICAL FIX #60: Handle customers without updated_at field (created before this feature)
+    # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
     update_result = await database.db.customers.find_one_and_update(
-        {"id": customer_id, "deleted_at": None, "updated_at": old_updated_at},
+        {
+            "id": customer_id,
+            "deleted_at": None,
+            "$or": [
+                {"updated_at": old_updated_at},  # Customer has been updated before
+                {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
+            ]
+        },
         {"$set": update_data},
         return_document=True
     )
