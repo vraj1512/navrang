@@ -192,14 +192,18 @@ const LedgerView = () => {
     const wastagePercent = parseFloat(item.wastage_percent) || 0;
     const ghatWeight = parseFloat(item.ghat_weight) || 0;
 
-    if (purity === 0 || netWeight === 0) return 0;
+    if (!netWeight || !purity) return 0;
 
-    // Formula: ((net_weight * wastage% / 100) + net_weight - ghat_weight) * (purity / 999)
-    const wastageWeight = (netWeight * wastagePercent) / 100;
-    const totalWeight = wastageWeight + netWeight - ghatWeight;
-    const finePayable = totalWeight * (purity / 999);
+    // For 999 purity special case (can be entered as 99.9 or 999 for 100% pure gold)
+    if (purity >= 99.9) {
+      return parseFloat((netWeight + ghatWeight).toFixed(3));
+    }
 
-    return parseFloat(finePayable.toFixed(3));
+    // CORRECT FORMULA: Fine = (Net Weight × (Purity% + Wastage%)) + Ghat Weight
+    // Purity is a percentage (0-100), wastage is also a percentage that ADDS to purity
+    // Example: net=8.610g, purity=92, wastage=5, ghat=0
+    //          → (8.610 × (92+5)%) + 0 = (8.610 × 97%) = 8.352g
+    return parseFloat(((netWeight * (purity + wastagePercent) / 100) + ghatWeight).toFixed(3));
   };
 
   const updateItemField = (idx, field, value) => {
