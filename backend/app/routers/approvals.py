@@ -114,8 +114,10 @@ async def approve_entry(
                             status_code=400,
                             detail="Invalid approval data: missing supplier_id or supplier_name in items"
                         )
-            # Add to jewellery_entries collection
-            await database.db.jewellery_entries.insert_one(approval["data"])
+            # Add to jewellery_entries collection with status="approved"
+            entry_data = approval["data"].copy()
+            entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
+            await database.db.jewellery_entries.insert_one(entry_data)
 
             # Invalidate ledger cache for affected suppliers
             supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
@@ -135,7 +137,7 @@ async def approve_entry(
                     status_code=400,
                     detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
                 )
-            # Add to settlements collection
+            # Add to settlements collection (settlements don't have status field, so no need to update)
             await database.db.settlements.insert_one(approval["data"])
 
             # Invalidate ledger cache
@@ -242,6 +244,7 @@ async def edit_and_approve_entry(
     entry_data["edited_by"] = current_user["username"]
     entry_data["edited_at"] = datetime.now(timezone.utc).isoformat()
     entry_data["was_edited_before_approval"] = True
+    entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
 
     # Process the approved entry with updated data
     if approval["type"] == "jewellery_entry":
