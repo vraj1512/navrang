@@ -74,8 +74,13 @@ async def create_jewellery_entry(
             await database.db.pending_approvals.insert_one(approval.dict())
             return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
 
-        # Admin can create directly
-        await database.db.jewellery_entries.insert_one(entry_obj.dict())
+        # Admin can create directly - set status to "approved" automatically
+        entry_dict = entry_obj.dict()
+        entry_dict["status"] = "approved"  # Admin-created entries are auto-approved
+        await database.db.jewellery_entries.insert_one(entry_dict)
+
+        # Update entry_obj to return correct status
+        entry_obj.status = "approved"
 
         # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
         supplier_ids = set(item.supplier_id for item in entry_obj.items)
