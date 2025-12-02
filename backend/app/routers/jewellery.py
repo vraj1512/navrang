@@ -159,14 +159,18 @@ async def update_jewellery_entry(
         entry_obj = JewelleryEntry(**entry.dict())
 
         # Validate all supplier_ids exist and names match
+        # CRITICAL FIX #19: Check that suppliers exist AND are not deleted
         unique_suppliers = {}
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
-                supplier = await database.db.suppliers.find_one({"id": item.supplier_id})
+                supplier = await database.db.suppliers.find_one({
+                    "id": item.supplier_id,
+                    "deleted_at": None  # Only accept active suppliers
+                })
                 if not supplier:
                     raise HTTPException(
                         status_code=404,
-                        detail=f"Supplier with ID '{item.supplier_id}' not found"
+                        detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
                     )
                 unique_suppliers[item.supplier_id] = supplier
 

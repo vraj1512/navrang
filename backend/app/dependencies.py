@@ -89,6 +89,13 @@ async def get_current_user(
                 detail="User account has been deactivated. Please contact admin."
             )
 
+        # CRITICAL FIX: Check if user account is active (for disabled/resigned staff)
+        if user.get("is_active") == False:
+            raise HTTPException(
+                status_code=401,
+                detail="Your account has been disabled. Please contact admin."
+            )
+
         return user
 
     except JWTError:
