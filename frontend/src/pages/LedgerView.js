@@ -349,6 +349,7 @@ const LedgerView = () => {
                         </div>
                         <div className="flex gap-2">
                           <button
+                            type="button"
                             onClick={() => handleEditEntry(entry)}
                             className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
                             data-testid={`edit-entry-${entry.id}`}
@@ -357,6 +358,7 @@ const LedgerView = () => {
                             ✏️
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteEntry(entry.id, entry.entry_date)}
                             className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
                             data-testid={`delete-entry-${entry.id}`}
@@ -465,6 +467,7 @@ const LedgerView = () => {
                         </div>
                         <div className="flex gap-2">
                           <button
+                            type="button"
                             onClick={() => handleEditSettlement(settlement)}
                             className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
                             title="Edit settlement"
@@ -472,6 +475,7 @@ const LedgerView = () => {
                             ✏️
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteSettlement(settlement.id, settlement.type, settlement.date)}
                             className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
                             title="Delete settlement"
