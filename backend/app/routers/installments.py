@@ -95,8 +95,17 @@ async def update_installment_plan(
 
         # CRITICAL FIX #31: Optimistic locking
         old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
+
+        # CRITICAL FIX #60: Handle plans without updated_at field (created before this feature)
+        # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
         update_result = await database.db.installment_plans.find_one_and_update(
-            {"id": plan_id, "updated_at": old_updated_at},
+            {
+                "id": plan_id,
+                "$or": [
+                    {"updated_at": old_updated_at},  # Plan has been updated before
+                    {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
+                ]
+            },
             {"$set": update_data},
             return_document=True
         )
