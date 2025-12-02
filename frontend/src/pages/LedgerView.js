@@ -177,6 +177,11 @@ const LedgerView = () => {
   };
 
   const handleEditEntry = (entry) => {
+    // Check if this is a pending approval entry
+    if (entry.isPendingApproval) {
+      toast.error("Cannot edit pending entries. Please approve or reject them first from the Notifications panel.");
+      return;
+    }
     setEditingEntry(entry);
   };
 
@@ -349,32 +354,41 @@ const LedgerView = () => {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleEditEntry(entry);
-                            }}
-                            className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
-                            data-testid={`edit-entry-${entry.id}`}
-                            title="Edit entry"
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleDeleteEntry(entry.id, entry.entry_date);
-                            }}
-                            className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
-                            data-testid={`delete-entry-${entry.id}`}
-                            title="Delete entry"
-                          >
-                            🗑️
-                          </button>
+                          {!entry.isPendingApproval && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleEditEntry(entry);
+                              }}
+                              className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
+                              data-testid={`edit-entry-${entry.id}`}
+                              title="Edit entry"
+                            >
+                              ✏️
+                            </button>
+                          )}
+                          {!entry.isPendingApproval && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleDeleteEntry(entry.id, entry.entry_date);
+                              }}
+                              className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
+                              data-testid={`delete-entry-${entry.id}`}
+                              title="Delete entry"
+                            >
+                              🗑️
+                            </button>
+                          )}
+                          {entry.isPendingApproval && (
+                            <span className="text-sm text-amber-700 bg-amber-100 px-4 py-2 rounded-lg font-semibold">
+                              ⏳ Awaiting Approval
+                            </span>
+                          )}
                         </div>
                       </div>
 
