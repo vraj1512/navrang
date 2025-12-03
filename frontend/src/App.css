@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+/* 🎨 Phase 1: Typography - Poppins + Inter + Playfair Display */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
 
 * {
   margin: 0;
@@ -24,7 +25,9 @@ html, body {
 .App {
   min-height: 100vh;
   min-height: -webkit-fill-available;
-  background: #FFF8F0;
+  /* 🎨 Phase 1: Emerald/Gold Theme - Light beige background */
+  background: hsl(var(--background));
+  transition: background-color 0.3s ease;
 
   /* 📱 CRITICAL: Safe Area for iPhone Notch & Home Bar */
   padding-top: env(safe-area-inset-top);
@@ -36,27 +39,40 @@ html, body {
   position: relative;
 }
 
+.dark .App {
+  background: hsl(var(--background));
+}
+
 /* Prevent text resize on orientation change in iOS */
 html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Custom Scrollbar */
+/* 🎨 Phase 1: Custom Scrollbar - Emerald Theme */
 ::-webkit-scrollbar {
   width: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF6F1;
+  background: hsl(var(--muted));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D4AF37;
+  background: hsl(var(--primary));
   border-radius: 5px;
+  transition: background-color 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #C9A961;
+  background: hsl(160 84% 45%);  /* Slightly lighter emerald */
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(var(--primary));
 }
 
 /* Animations */
@@ -75,154 +91,167 @@ html {
   animation: fadeIn 0.3s ease-in-out;
 }
 
-/* Status Badges */
+/* 🎨 Phase 1: Status Badges - Emerald Theme */
 .status-pending {
-  background: linear-gradient(135deg, #FEE2E2 0%, #FECACA 100%);
-  color: #991B1B;
+  background: linear-gradient(135deg, hsl(var(--warning)/0.2) 0%, hsl(var(--warning)/0.3) 100%);
+  color: hsl(var(--warning-foreground));
   padding: 0.5rem 1rem;
-  border-radius: 9999px;
+  border-radius: var(--radius);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  border: 1px solid hsl(var(--warning)/0.3);
 }
 
 .status-settled {
-  background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%);
-  color: #065F46;
+  background: linear-gradient(135deg, hsl(var(--success)/0.2) 0%, hsl(var(--success)/0.3) 100%);
+  color: hsl(var(--success-foreground));
   padding: 0.5rem 1rem;
-  border-radius: 9999px;
+  border-radius: var(--radius);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  border: 1px solid hsl(var(--success)/0.3);
 }
 
 .status-dispute {
-  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
-  color: #92400E;
+  background: linear-gradient(135deg, hsl(var(--destructive)/0.2) 0%, hsl(var(--destructive)/0.3) 100%);
+  color: hsl(var(--destructive-foreground));
   padding: 0.5rem 1rem;
-  border-radius: 9999px;
+  border-radius: var(--radius);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  border: 1px solid hsl(var(--destructive)/0.3);
 }
 
-/* Card Styles */
+/* 🎨 Phase 1: Card Styles - Emerald/Gold Theme */
 .jewellery-card {
-  background: white;
-  border-radius: 1rem;
+  background: hsl(var(--card));
+  border-radius: var(--radius);
   padding: 1.5rem;
-  box-shadow: 0 4px 6px -1px rgba(212, 175, 55, 0.1), 0 2px 4px -1px rgba(212, 175, 55, 0.06);
-  border: 2px solid #FDE68A;
+  box-shadow: 0 1px 3px 0 hsl(var(--primary)/0.1), 0 1px 2px 0 hsl(var(--primary)/0.06);
+  border: 1px solid hsl(var(--border));
   transition: all 0.3s ease;
 }
 
 .dark .jewellery-card {
-  background: rgb(31, 41, 55); /* dark:bg-gray-800 */
-  border-color: rgb(75, 85, 99); /* dark:border-gray-600 */
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
 }
 
 .jewellery-card:hover {
-  box-shadow: 0 20px 25px -5px rgba(212, 175, 55, 0.1), 0 10px 10px -5px rgba(212, 175, 55, 0.04);
+  box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.1), 0 4px 6px -2px hsl(var(--primary)/0.05);
   transform: translateY(-2px);
-  border-color: #D4AF37;
+  border-color: hsl(var(--primary));
 }
 
 .dark .jewellery-card:hover {
-  border-color: #D4AF37;
-  box-shadow: 0 20px 25px -5px rgba(212, 175, 55, 0.2), 0 10px 10px -5px rgba(212, 175, 55, 0.1);
+  border-color: hsl(var(--primary));
+  box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.2), 0 4px 6px -2px hsl(var(--primary)/0.1);
 }
 
-/* Button Styles - Mobile Optimized (44x44px minimum for iPhone) */
+/* 🎨 Phase 1: Button Styles - Emerald Primary, Gold Secondary */
+/* Mobile Optimized (44x44px minimum for iPhone) */
 .btn-primary {
-  background: linear-gradient(135deg, #D4AF37 0%, #C9A961 100%);
-  color: white;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   padding: 0.75rem 2rem;
   min-height: 44px; /* Apple's minimum touch target */
   min-width: 44px;
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   font-weight: 600;
   font-size: 1.125rem;
   border: none;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 6px -1px rgba(212, 175, 55, 0.3);
+  box-shadow: 0 2px 4px 0 hsl(var(--primary)/0.2);
 
   /* Better tap on mobile */
-  -webkit-tap-highlight-color: rgba(212, 175, 55, 0.3);
+  -webkit-tap-highlight-color: hsl(var(--primary)/0.3);
   touch-action: manipulation;
   user-select: none;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #C9A961 0%, #B8964E 100%);
+  background: hsl(160 84% 35%);  /* Darker emerald */
   transform: translateY(-2px);
-  box-shadow: 0 10px 15px -3px rgba(212, 175, 55, 0.4);
+  box-shadow: 0 4px 6px -1px hsl(var(--primary)/0.3);
 }
 
 .btn-primary:active {
-  transform: scale(0.95);
-  box-shadow: 0 2px 4px -1px rgba(212, 175, 55, 0.3);
+  transform: scale(0.98);
+  box-shadow: 0 2px 4px -1px hsl(var(--primary)/0.2);
 }
 
 .btn-secondary {
-  background: white;
-  color: #D4AF37;
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
   padding: 0.75rem 2rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   font-weight: 600;
   font-size: 1.125rem;
-  border: 2px solid #D4AF37;
+  border: 2px solid transparent;
   cursor: pointer;
   transition: all 0.3s ease;
+  box-shadow: 0 2px 4px 0 hsl(var(--secondary)/0.2);
 }
 
 .btn-secondary:hover {
-  background: #FFF8F0;
-  border-color: #C9A961;
+  background: hsl(45 93% 42%);  /* Darker gold */
   transform: translateY(-2px);
+  box-shadow: 0 4px 6px -1px hsl(var(--secondary)/0.3);
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
-  color: white;
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
   padding: 0.75rem 2rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   font-weight: 600;
   border: none;
   cursor: pointer;
   transition: all 0.3s ease;
+  box-shadow: 0 2px 4px 0 hsl(var(--destructive)/0.2);
 }
 
 .btn-danger:hover {
-  background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+  background: hsl(0 72% 45%);  /* Darker red */
   transform: translateY(-2px);
+  box-shadow: 0 4px 6px -1px hsl(var(--destructive)/0.3);
 }
 
-/* Input Styles */
+/* 🎨 Phase 1: Input Styles - Emerald Theme */
 .input-field {
   width: 100%;
   padding: 0.875rem 1rem;
-  border: 2px solid #FDE68A;
-  border-radius: 0.75rem;
+  border: 2px solid hsl(var(--input));
+  border-radius: var(--radius);
   font-size: 1.125rem;
   font-family: 'Inter', sans-serif;
   transition: all 0.3s ease;
-  background: white;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .input-field:focus {
   outline: none;
-  border-color: #D4AF37;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring)/0.1);
+}
+
+.dark .input-field {
+  background: hsl(var(--card));
+  border-color: hsl(var(--input));
 }
 
 select.input-field {
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23D4AF37'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23059669'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1.5rem;
@@ -233,7 +262,7 @@ select.input-field {
 .label-text {
   display: block;
   font-weight: 600;
-  color: #78350F;
+  color: hsl(var(--foreground));
   margin-bottom: 0.5rem;
   font-size: 1.125rem;
 }
@@ -243,8 +272,8 @@ select.input-field {
   width: 100%;
   max-height: 300px;
   object-fit: cover;
-  border-radius: 0.75rem;
-  border: 2px solid #FDE68A;
+  border-radius: var(--radius);
+  border: 2px solid hsl(var(--border));
 }
 
 /* Back Button */
