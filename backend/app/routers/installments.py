@@ -76,6 +76,17 @@ async def create_installment_plan(
 
     return plan_obj
 
+@router.get("/installment-plans/{plan_id}", response_model=InstallmentPlan)
+async def get_installment_plan(
+    plan_id: str,
+    _: dict = Depends(get_current_user)
+):
+    """Get a single installment plan by ID"""
+    plan = await database.db.installment_plans.find_one({"id": plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+    return InstallmentPlan(**plan)
+
 @router.put("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def update_installment_plan(
     plan_id: str,

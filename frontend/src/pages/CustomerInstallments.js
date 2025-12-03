@@ -525,7 +525,9 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('Payment error:', error);
-      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      console.error('Full error response:', JSON.stringify(error.response?.data, null, 2));
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Unknown error";
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to record payment: ${errorMsg}`);
       return;  // Don't try to generate voucher if payment failed
     } finally {
