@@ -132,8 +132,11 @@ async def update_installment_plan(
         # If schedule-affecting fields changed, regenerate schedule
         schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
         if any(field in update_data for field in schedule_fields):
-            # Delete existing unpaid schedules
-            await database.db.installment_schedules.delete_many({"plan_id": plan_id, "status": "pending"})
+            # CRITICAL FIX #2: Delete existing unpaid schedules (including overdue)
+            await database.db.installment_schedules.delete_many({
+                "plan_id": plan_id,
+                "status": {"$in": ["pending", "overdue"]}  # Delete both pending and overdue
+            })
 
             # Get updated plan
             updated_plan = await database.db.installment_plans.find_one({"id": plan_id})
@@ -383,6 +386,16 @@ async def update_installment_payment(
     # Calculate difference in payment amounts
     old_amount = existing_payment["amount"]
     amount_difference = payment_update.amount - old_amount
+
+    # CRITICAL FIX #1: Check for overpayment BEFORE updating
+    if amount_difference > 0:
+        # Payment is being increased - verify sufficient remaining balance
+        current_remaining = plan.get("remaining_amount", plan["total_amount"] - plan.get("paid_amount", 0))
+        if amount_difference > current_remaining:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Payment increase of ₹{amount_difference} would exceed remaining balance of ₹{current_remaining:.2f}"
+            )
 
     # Update payment
     update_data = {
