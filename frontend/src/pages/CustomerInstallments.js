@@ -476,6 +476,9 @@ const CustomerInstallments = () => {
     }
 
     setIsSubmittingPayment(true);
+
+    let paymentResponse = null;
+
     try {
       // Record payment
       const response = await post('/installment-payments', {
@@ -483,6 +486,7 @@ const CustomerInstallments = () => {
         amount: parseFloat(paymentForm.amount)
       });
 
+      paymentResponse = response;
       console.log('💰 Payment response:', response.data);
 
       toast.success('Payment recorded successfully!');
@@ -505,15 +509,26 @@ const CustomerInstallments = () => {
         await fetchCustomerData(selectedCustomer.id);
       }
 
-      // Generate voucher using fresh plan data (not stale state)
-      await generatePaymentVoucher(response.data, freshPlanData);
-
     } catch (error) {
       console.error('Payment error:', error);
       toast.error('Failed to record payment');
+      return;  // Don't try to generate voucher if payment failed
     } finally {
       // CRITICAL FIX #32: Always reset submitting state
       setIsSubmittingPayment(false);
+    }
+
+    // CRITICAL FIX: Generate voucher AFTER payment is recorded (separate error handling)
+    // This ensures payment success message is shown even if voucher generation fails
+    if (paymentResponse) {
+      try {
+        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
+        const freshPlanData = planResponse.data;
+        await generatePaymentVoucher(paymentResponse.data, freshPlanData);
+      } catch (voucherError) {
+        console.error('Voucher generation error:', voucherError);
+        toast.error('Payment successful, but voucher generation failed. Please try again from payment history.');
+      }
     }
   };
 
