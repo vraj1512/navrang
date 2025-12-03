@@ -10,6 +10,16 @@ import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";  // CRITICAL FIX: Add image compression
+import jsPDF from "jspdf";  // PDF generation
+
+// Company Details for Voucher
+const COMPANY_DETAILS = {
+  name: "Navrang Jewellers",
+  address: "Choksi Bazar, Junagadh, Gujarat 362001",
+  gst: "24AAKFN2459A1ZK",
+  phone: "9429159819 / 9898235406",
+  email: "contact@navrangjewellers.com"
+};
 
 const SettlementForm = () => {
   const navigate = useNavigate();
@@ -22,6 +32,22 @@ const SettlementForm = () => {
   const [notes, setNotes] = useState("");
   const [voucherImage, setVoucherImage] = useState("");
   const [uploadingVoucher, setUploadingVoucher] = useState(false);
+
+  // 🎨 Voucher Modal State
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [insuranceValue, setInsuranceValue] = useState("");
+  const [selectedCourier, setSelectedCourier] = useState("");
+
+  // Courier options
+  const courierOptions = [
+    "Amrut Kanti",
+    "DTDC",
+    "Blue Dart",
+    "FedEx",
+    "DHL",
+    "India Post",
+    "Other"
+  ];
 
   useEffect(() => {
     fetchSuppliers();
@@ -195,6 +221,196 @@ const SettlementForm = () => {
     }
   };
 
+  // Generate A4 Settlement Voucher PDF
+  const generateVoucherPDF = async (insuranceVal, courier) => {
+    if (!selectedSupplier || !settlementType || !amount) {
+      toast.error("Missing required information for voucher");
+      return null;
+    }
+
+    if (!insuranceVal || !courier) {
+      toast.error("Insurance value and courier are required");
+      return null;
+    }
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 20;
+    let yPosition = margin;
+
+    // Helper function to add centered text
+    const addCenteredText = (text, y, fontSize = 12, style = 'normal') => {
+      doc.setFontSize(fontSize);
+      doc.setFont('helvetica', style);
+      const textWidth = doc.getTextWidth(text);
+      doc.text(text, (pageWidth - textWidth) / 2, y);
+    };
+
+    // Border
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.5);
+    doc.rect(margin - 5, margin - 5, pageWidth - 2 * margin + 10, pageHeight - 2 * margin + 10);
+
+    // Header - Company Details
+    doc.setFillColor(16, 185, 129); // Emerald color
+    doc.rect(margin - 5, margin - 5, pageWidth - 2 * margin + 10, 35, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    addCenteredText(COMPANY_DETAILS.name, yPosition + 8, 22, 'bold');
+    yPosition += 12;
+    addCenteredText(COMPANY_DETAILS.address, yPosition + 8, 10, 'normal');
+    yPosition += 8;
+    addCenteredText(`GST: ${COMPANY_DETAILS.gst} | Phone: ${COMPANY_DETAILS.phone}`, yPosition + 8, 9, 'normal');
+    yPosition += 8;
+    addCenteredText(COMPANY_DETAILS.email, yPosition + 8, 9, 'normal');
+
+    // Reset text color
+    doc.setTextColor(0, 0, 0);
+    yPosition += 25;
+
+    // Title
+    addCenteredText('SETTLEMENT VOUCHER', yPosition, 18, 'bold');
+    yPosition += 15;
+
+    // Voucher Details
+    const currentDate = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+    const voucherNo = `NJ/${new Date().getFullYear()}/${Math.floor(Math.random() * 10000)}`;
+
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Voucher No: ${voucherNo}`, margin, yPosition);
+    doc.text(`Date: ${currentDate}`, pageWidth - margin - 50, yPosition);
+    yPosition += 15;
+
+    // Supplier Details Box
+    doc.setFillColor(245, 245, 245);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 40, 'F');
+    doc.setDrawColor(200, 200, 200);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 40);
+
+    yPosition += 8;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('SUPPLIER DETAILS', margin + 5, yPosition);
+
+    yPosition += 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`Name: ${selectedSupplier.name}`, margin + 5, yPosition);
+    yPosition += 6;
+    if (selectedSupplier.address) {
+      doc.text(`Address: ${selectedSupplier.address}`, margin + 5, yPosition);
+      yPosition += 6;
+    }
+    if (selectedSupplier.gst_number) {
+      doc.text(`GST No: ${selectedSupplier.gst_number}`, margin + 5, yPosition);
+      yPosition += 6;
+    }
+    if (selectedSupplier.phone) {
+      doc.text(`Phone: ${selectedSupplier.phone}`, margin + 5, yPosition);
+    }
+
+    yPosition += 20;
+
+    // Gold Details Section
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text('GOLD DETAILS', margin, yPosition);
+    yPosition += 10;
+
+    // Gold Details Box
+    doc.setFillColor(16, 185, 129);
+    doc.setTextColor(255, 255, 255);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 60, 'F');
+
+    yPosition += 12;
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+
+    // Fine Weight
+    doc.text('Fine (999 purity):', margin + 10, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${amount} grams`, pageWidth - margin - 50, yPosition);
+    yPosition += 15;
+
+    // Insurance Value
+    doc.setFont('helvetica', 'bold');
+    doc.text('Insurance Value:', margin + 10, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`₹ ${parseFloat(insuranceVal).toLocaleString('en-IN')}`, pageWidth - margin - 50, yPosition);
+    yPosition += 15;
+
+    // Courier
+    doc.setFont('helvetica', 'bold');
+    doc.text('Courier:', margin + 10, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.text(courier, pageWidth - margin - 50, yPosition);
+
+    yPosition += 25;
+
+    // Notes
+    if (notes) {
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text('Notes:', margin, yPosition);
+      yPosition += 6;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      const splitNotes = doc.splitTextToSize(notes, pageWidth - 2 * margin);
+      doc.text(splitNotes, margin, yPosition);
+      yPosition += splitNotes.length * 5;
+      yPosition += 10;
+    }
+
+    // Signatures
+    yPosition = pageHeight - 50;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.line(margin, yPosition, margin + 60, yPosition);
+    doc.line(pageWidth - margin - 60, yPosition, pageWidth - margin, yPosition);
+    doc.text('Supplier Signature', margin, yPosition + 6);
+    doc.text('Authorized Signatory', pageWidth - margin - 60, yPosition + 6);
+    doc.text('(Navrang Jewellers)', pageWidth - margin - 60, yPosition + 12);
+
+    // Footer
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    addCenteredText('This is a computer-generated voucher', pageHeight - 15, 8, 'italic');
+    addCenteredText('Thank you for your business!', pageHeight - 10, 8, 'normal');
+
+    // Generate PDF blob
+    const pdfBlob = doc.output('blob');
+    const fileName = `Settlement_${selectedSupplier.name.replace(/\s+/g, '_')}_${currentDate.replace(/\s+/g, '_')}.pdf`;
+
+    // Download PDF for user
+    doc.save(fileName);
+
+    // Upload PDF to cloud storage
+    try {
+      const formData = new FormData();
+      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+      formData.append('file', pdfFile);
+
+      const uploadToast = toast.loading('Uploading voucher to cloud...');
+      const response = await apiClient.post('/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      toast.success('✅ Voucher generated & uploaded!', { id: uploadToast });
+      return response.data.url; // Return the uploaded PDF URL
+    } catch (error) {
+      console.error('Error uploading voucher PDF:', error);
+      toast.error('Voucher generated but failed to upload to cloud');
+      return null;
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -228,6 +444,78 @@ const SettlementForm = () => {
       setRatePerGram("11150");
       setNotes("");
       setVoucherImage("");
+
+      // Refresh ledger
+      fetchLedger();
+    } catch (error) {
+      console.error("Error recording settlement:", error);
+      console.error("Full error object:", JSON.stringify(error.response?.data, null, 2));
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Unknown error";
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+      toast.error(`Failed to record settlement: ${errorMsg}`);
+    }
+  };
+
+  // Handle submit with voucher - show modal first
+  const handleSubmitWithVoucher = (e) => {
+    e.preventDefault();
+
+    if (!selectedSupplier || !settlementType || !amount) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+
+    // Show modal to collect insurance value and courier
+    setShowVoucherModal(true);
+  };
+
+  // Handle voucher modal confirmation
+  const handleVoucherConfirm = async () => {
+    if (!insuranceValue || parseFloat(insuranceValue) <= 0) {
+      toast.error("Please enter a valid insurance value");
+      return;
+    }
+
+    if (!selectedCourier) {
+      toast.error("Please select a courier");
+      return;
+    }
+
+    try {
+      setShowVoucherModal(false);
+
+      // Generate and upload PDF voucher with insurance and courier details
+      const voucherPdfUrl = await generateVoucherPDF(insuranceValue, selectedCourier);
+
+      const settlementData = {
+        supplier_id: selectedSupplier.id,
+        supplier_name: selectedSupplier.name,
+        settlement_type: settlementType,
+        amount: parseFloat(amount),
+        rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) || null : null,
+        cash_paid: settlementType === "money" ? parseFloat(amount) : null,
+        notes: notes || null,
+        voucher_image: voucherImage || null,
+        voucher_pdf_url: voucherPdfUrl,
+        voucher_generated_at: voucherPdfUrl ? new Date().toISOString() : null,
+        insurance_value: parseFloat(insuranceValue),
+        courier: selectedCourier
+      };
+
+      console.log("💰 Submitting settlement with voucher:", settlementData);
+
+      await apiClient.post('/settlements', settlementData);
+      toast.success("Settlement recorded successfully with voucher!");
+
+      // Reset form and modal state
+      setSelectedSupplier(null);
+      setSettlementType("");
+      setAmount("");
+      setRatePerGram("11150");
+      setNotes("");
+      setVoucherImage("");
+      setInsuranceValue("");
+      setSelectedCourier("");
 
       // Refresh ledger
       fetchLedger();
@@ -477,19 +765,117 @@ const SettlementForm = () => {
             </Card>
           )}
 
-          {/* Submit Button */}
+          {/* Submit Buttons */}
           {selectedSupplier && (
-            <div className="flex justify-center">
+            <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Button
                 type="submit"
-                className="btn-primary text-2xl py-6 px-12"
+                className="btn-primary text-xl sm:text-2xl py-4 sm:py-6 px-8 sm:px-12 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700"
                 data-testid="submit-settlement-btn"
               >
                 💰 Record Settlement
               </Button>
+              <Button
+                type="button"
+                onClick={handleSubmitWithVoucher}
+                className="btn-primary text-xl sm:text-2xl py-4 sm:py-6 px-8 sm:px-12 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700"
+                data-testid="submit-with-voucher-btn"
+              >
+                📄 Record with Voucher
+              </Button>
             </div>
           )}
         </form>
+
+        {/* 🎨 Voucher Modal - Insurance Value & Courier Selection */}
+        {showVoucherModal && (
+          <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+            <Card className="max-w-md w-full p-8 border-2 border-emerald-500 shadow-2xl">
+              <div className="mb-6">
+                <h3 className="text-2xl font-bold text-amber-900 dark:text-amber-100 mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  Voucher Details
+                </h3>
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  Enter insurance value and select courier for shipment voucher
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Gold Details Summary */}
+                <div className="p-4 bg-amber-50 dark:bg-gray-700 rounded-lg border border-amber-200 dark:border-amber-700">
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-2">
+                    Shipment Details:
+                  </p>
+                  <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                    {amount}g Fine Gold (999 purity)
+                  </p>
+                  <p className="text-sm text-amber-700 dark:text-amber-300">
+                    To: {selectedSupplier?.name}
+                  </p>
+                </div>
+
+                {/* Insurance Value Input */}
+                <div>
+                  <Label className="label-text">Insurance Value (₹) *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={insuranceValue}
+                    onChange={(e) => setInsuranceValue(e.target.value)}
+                    className="input-field"
+                    placeholder="Enter insurance value in INR"
+                    autoFocus
+                    required
+                  />
+                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                    Total declared value for insurance purposes
+                  </p>
+                </div>
+
+                {/* Courier Selection */}
+                <div>
+                  <Label className="label-text">Select Courier *</Label>
+                  <select
+                    value={selectedCourier}
+                    onChange={(e) => setSelectedCourier(e.target.value)}
+                    className="input-field"
+                    required
+                  >
+                    <option value="">Choose courier service</option>
+                    {courierOptions.map((courier) => (
+                      <option key={courier} value={courier}>
+                        {courier}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 mt-8">
+                  <Button
+                    type="button"
+                    onClick={handleVoucherConfirm}
+                    className="flex-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white px-6 py-3 text-lg"
+                    disabled={!insuranceValue || !selectedCourier}
+                  >
+                    ✓ Generate Voucher
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setShowVoucherModal(false);
+                      setInsuranceValue("");
+                      setSelectedCourier("");
+                    }}
+                    className="flex-1 bg-muted hover:bg-muted/80 px-6 py-3 text-lg"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );
