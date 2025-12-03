@@ -12,7 +12,6 @@ import { post, get } from '../utils/api';
 // 🎨 Phase 2: Dashboard Analytics Components
 import {
   BusinessMetricsCards,
-  PendingActionsWidget,
   QuickActions
 } from '../components/dashboard';
 
@@ -294,9 +293,6 @@ const Dashboard = () => {
 
         {/* 🎨 Phase 2: Pending Approval Card */}
         <BusinessMetricsCards metrics={dashboardMetrics} loading={loadingMetrics} />
-
-        {/* 🎨 Phase 2: Pending Actions Widget */}
-        <PendingActionsWidget metrics={dashboardMetrics} loading={loadingMetrics} />
 
         {/* Modules Grid */}
         <div className="mb-8">
