@@ -168,10 +168,10 @@ const SettlementForm = () => {
         supplier_name: selectedSupplier.name,
         settlement_type: settlementType,
         amount: parseFloat(amount),
-        rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) : null,
-        cash_paid: settlementType === "money" ? parseFloat(amount) : null,  // CRITICAL FIX: Send cash_paid for money type
-        notes: notes,
-        voucher_image: voucherImage || null  // Optional voucher image
+        rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) || null : null,
+        cash_paid: settlementType === "money" ? parseFloat(amount) : null,
+        notes: notes || null,  // Send null instead of empty string
+        voucher_image: voucherImage || null
       };
 
       // CRITICAL FIX: Log settlement data for debugging
@@ -192,7 +192,9 @@ const SettlementForm = () => {
       fetchLedger();
     } catch (error) {
       console.error("Error recording settlement:", error);
-      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      console.error("Full error object:", JSON.stringify(error.response?.data, null, 2));
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Unknown error";
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to record settlement: ${errorMsg}`);
     }
   };
