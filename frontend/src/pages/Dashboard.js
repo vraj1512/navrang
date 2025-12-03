@@ -12,7 +12,6 @@ import { post, get } from '../utils/api';
 // 🎨 Phase 2: Dashboard Analytics Components
 import {
   BusinessMetricsCards,
-  SalesChart,
   PendingActionsWidget,
   QuickActions
 } from '../components/dashboard';
@@ -30,10 +29,7 @@ const Dashboard = () => {
 
   // 🎨 Phase 2: Analytics State
   const [dashboardMetrics, setDashboardMetrics] = useState(null);
-  const [salesData, setSalesData] = useState(null);
   const [loadingMetrics, setLoadingMetrics] = useState(true);
-  const [loadingSales, setLoadingSales] = useState(true);
-  const [salesPeriod, setSalesPeriod] = useState('week');
 
   // Initialize dark mode from localStorage
   useEffect(() => {
@@ -49,11 +45,6 @@ const Dashboard = () => {
     fetchDashboardMetrics();
   }, []);
 
-  // 🎨 Phase 2: Fetch Sales Trend Data
-  useEffect(() => {
-    fetchSalesData(salesPeriod);
-  }, [salesPeriod]);
-
   const fetchDashboardMetrics = async () => {
     try {
       setLoadingMetrics(true);
@@ -66,21 +57,6 @@ const Dashboard = () => {
       }
     } finally {
       setLoadingMetrics(false);
-    }
-  };
-
-  const fetchSalesData = async (period) => {
-    try {
-      setLoadingSales(true);
-      const response = await get(`/analytics/sales-trend?period=${period}`);
-      setSalesData(response.data);
-    } catch (error) {
-      console.error('Error fetching sales data:', error);
-      if (error.response?.status !== 401) {
-        toast.error('Failed to load sales data');
-      }
-    } finally {
-      setLoadingSales(false);
     }
   };
 
@@ -313,14 +289,11 @@ const Dashboard = () => {
           </Card>
         </div>
 
-        {/* 🎨 Phase 2: Business Metrics Cards */}
-        <BusinessMetricsCards metrics={dashboardMetrics} loading={loadingMetrics} />
-
-        {/* 🎨 Phase 2: Sales Variance Chart */}
-        <SalesChart salesData={salesData} loading={loadingSales} />
-
         {/* 🎨 Phase 2: Quick Actions */}
         <QuickActions userRole={user?.role} />
+
+        {/* 🎨 Phase 2: Pending Approval Card */}
+        <BusinessMetricsCards metrics={dashboardMetrics} loading={loadingMetrics} />
 
         {/* 🎨 Phase 2: Pending Actions Widget */}
         <PendingActionsWidget metrics={dashboardMetrics} loading={loadingMetrics} />

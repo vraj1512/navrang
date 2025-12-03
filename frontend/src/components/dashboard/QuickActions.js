@@ -16,7 +16,7 @@ const QuickActions = ({ userRole }) => {
       icon: '➕',
       color: 'from-emerald-500 to-emerald-600',
       bgLight: 'bg-emerald-50 dark:bg-emerald-900/20',
-      path: '/suppliers',
+      path: '/jewellery-entry',
       roles: ['admin', 'staff']
     },
     {
@@ -25,7 +25,7 @@ const QuickActions = ({ userRole }) => {
       icon: '💎',
       color: 'from-amber-500 to-amber-600',
       bgLight: 'bg-amber-50 dark:bg-amber-900/20',
-      path: '/suppliers',
+      path: '/settlement',
       roles: ['admin', 'staff']
     },
     {
@@ -34,7 +34,7 @@ const QuickActions = ({ userRole }) => {
       icon: '📊',
       color: 'from-blue-500 to-blue-600',
       bgLight: 'bg-blue-50 dark:bg-blue-900/20',
-      path: '/suppliers',
+      path: '/ledger',
       roles: ['admin', 'staff', 'karigar']
     },
     {
