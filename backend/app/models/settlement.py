@@ -21,7 +21,7 @@ class Settlement(BaseModel):
     supplier_name: str
     settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     settlement_type: SettlementType
-    amount: float = Field(..., le=100000)
+    amount: float = Field(..., le=100_000_000)  # Increased limit for real jewellery business (₹10 crore)
     rate_per_gram: Optional[float] = Field(None, le=1_000_000)
     cash_paid: Optional[float] = Field(None, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
@@ -49,7 +49,7 @@ class SettlementCreate(BaseModel):
     supplier_id: str
     supplier_name: str
     settlement_type: SettlementType
-    amount: float = Field(..., gt=0, le=100000)
+    amount: float = Field(..., gt=0, le=100_000_000)  # Increased limit for real jewellery business (₹10 crore)
     rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
