@@ -53,7 +53,8 @@ const JewelleryEntry = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load suppliers: ${errorMsg}`);
     }
   };
@@ -295,7 +296,8 @@ const JewelleryEntry = () => {
       setNotes("");
     } catch (error) {
       console.error("Error creating entry:", error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to create entry: ${errorMsg}`);
     } finally {
       // CRITICAL FIX #32: Always reset submitting state

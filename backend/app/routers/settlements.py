@@ -74,10 +74,15 @@ async def create_settlement(
         return settlement_obj
     except HTTPException:
         raise
+    except ValueError as e:
+        # Pydantic validation errors
+        logging.error(f"Validation error creating settlement: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logging.error(f"Error creating settlement: {str(e)}")
-        # SECURITY: Don't leak internal error details to client
-        raise HTTPException(status_code=500, detail="Failed to create settlement. Please check the input and try again.")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to create settlement: {str(e)}")
 
 @router.get("/settlements")
 async def get_settlements(
@@ -197,10 +202,15 @@ async def update_settlement(
         return Settlement(**update_result)
     except HTTPException:
         raise
+    except ValueError as e:
+        # Pydantic validation errors
+        logging.error(f"Validation error updating settlement {settlement_id}: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logging.error(f"Error updating settlement {settlement_id}: {str(e)}")
-        # SECURITY: Don't leak internal error details to client
-        raise HTTPException(status_code=500, detail="Failed to update settlement. Please try again.")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to update settlement: {str(e)}")
 
 @router.delete("/settlements/{settlement_id}")
 async def delete_settlement(

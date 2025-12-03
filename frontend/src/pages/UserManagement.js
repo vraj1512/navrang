@@ -103,7 +103,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to load users: ${errorMsg}`);
       }
     } finally {
@@ -121,7 +122,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to load module settings: ${errorMsg}`);
       }
     }
@@ -138,7 +140,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to update module setting: ${errorMsg}`);
       }
     }
@@ -154,7 +157,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to load user permissions: ${errorMsg}`);
       }
     }
@@ -177,7 +181,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to update user permissions: ${errorMsg}`);
       }
     }
