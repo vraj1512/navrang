@@ -213,11 +213,11 @@ const Dashboard = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-r from-primary to-primary/80 rounded-lg flex items-center justify-center shadow-lg">
-                  <svg className="w-6 h-6 text-primary-foreground" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
-                  </svg>
-                </div>
+                <img
+                  src="/logo96.png"
+                  alt="Navrang Jewellers Logo"
+                  className="w-10 h-10 rounded-lg shadow-lg object-contain"
+                />
                 <div>
                   <h1 className="text-xl font-bold text-foreground font-heading">Navrang Jewellers</h1>
                   <p className="text-sm text-muted-foreground">Business Management System</p>
@@ -271,17 +271,17 @@ const Dashboard = () => {
       {/* Main Content */}
       <div className="px-4 py-6 max-w-7xl mx-auto">
         {/* Welcome Section */}
-        <div className="mb-8">
-          <Card className="bg-gradient-to-br from-primary/10 to-secondary/10 border-2 border-primary/20 p-6">
-            <div className="flex items-center space-x-4 mb-4">
-              <div className="w-16 h-16 bg-gradient-to-r from-primary to-secondary rounded-full flex items-center justify-center shadow-lg">
-                <span className="text-3xl">👋</span>
+        <div className="mb-4 sm:mb-6">
+          <Card className="bg-gradient-to-br from-primary/10 to-secondary/10 border-2 border-primary/20 p-3 sm:p-5">
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-r from-primary to-secondary rounded-full flex items-center justify-center shadow-lg flex-shrink-0">
+                <span className="text-xl sm:text-2xl">👋</span>
               </div>
               <div>
-                <h2 className="text-3xl font-bold text-foreground font-heading">
+                <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-foreground font-heading">
                   Welcome back, {user?.full_name}!
                 </h2>
-                <p className="text-muted-foreground text-lg">
+                <p className="text-muted-foreground text-xs sm:text-sm">
                   {user?.role === 'admin' ? 'Full system access' : `${accessibleModules.length} modules available`}
                 </p>
               </div>
