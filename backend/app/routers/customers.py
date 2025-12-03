@@ -156,11 +156,16 @@ async def delete_customer(
             "status": {"$in": ["pending", "sent"]}  # Exclude completed reminders
         })
 
-        # Prevent deletion if customer has outstanding balance or pending reminders
-        if debits_count > 0 or plans_count > 0 or reminders_count > 0:
+        # HIGH PRIORITY FIX: Check for sales entries (important for audit trail)
+        sales_count = await database.db.sales_entries.count_documents({
+            "customer_id": customer_id
+        })
+
+        # Prevent deletion if customer has outstanding balance, pending reminders, or sales history
+        if debits_count > 0 or plans_count > 0 or reminders_count > 0 or sales_count > 0:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills, {plans_count} active installment plans, and {reminders_count} pending reminders. Please settle all accounts first."
+                detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills, {plans_count} active installment plans, {reminders_count} pending reminders, and {sales_count} sales entries. Please settle all accounts first or use soft delete."
             )
 
         # AUDIT LOG: Customer deletion
@@ -268,9 +273,28 @@ async def update_sales_entry(
     update_data["updated_by"] = current_user["username"]
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
-    await database.db.sales_entries.update_one({"id": entry_id}, {"$set": update_data})
+    # HIGH PRIORITY FIX: Optimistic locking - prevent concurrent update conflicts
+    # Only update if updated_at hasn't changed since we fetched it
+    old_updated_at = existing_entry.get("updated_at", existing_entry.get("created_at"))
 
-    updated_entry = await database.db.sales_entries.find_one({"id": entry_id})
+    updated_entry = await database.db.sales_entries.find_one_and_update(
+        {
+            "id": entry_id,
+            "$or": [
+                {"updated_at": old_updated_at},  # Entry has been updated before
+                {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
+            ]
+        },
+        {"$set": update_data},
+        return_document=True
+    )
+
+    if not updated_entry:
+        raise HTTPException(
+            status_code=409,
+            detail="Sales entry was modified by another user. Please refresh and try again."
+        )
+
     return SalesEntry(**updated_entry)
 
 @router.delete("/sales-entries/{entry_id}")

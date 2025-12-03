@@ -339,17 +339,12 @@ async def toggle_user_active_status(
     new_status = not current_status
 
     # Update user
-    result = await database.db.users.update_one(
+    # HIGH PRIORITY FIX: Removed redundant database call
+    # MongoDB's $set will create the field if it doesn't exist, no need for second call
+    await database.db.users.update_one(
         {"id": user_id},
         {"$set": {"is_active": new_status}}
     )
-
-    if result.modified_count == 0:
-        # If no document was modified, set is_active field for first time
-        result = await database.db.users.update_one(
-            {"id": user_id},
-            {"$set": {"is_active": new_status}}
-        )
 
     # AUDIT LOG: User status changed
     await create_audit_log(

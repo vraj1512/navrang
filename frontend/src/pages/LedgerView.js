@@ -531,6 +531,23 @@ const LedgerView = () => {
                               <span className="font-semibold">Note:</span> {settlement.notes}
                             </p>
                           )}
+
+                          {/* Voucher Image */}
+                          {settlement.voucher_image && (
+                            <div className="mt-4">
+                              <button
+                                onClick={() => viewImage(
+                                  settlement.voucher_image.startsWith('http')
+                                    ? settlement.voucher_image
+                                    : `${BACKEND_URL}/uploads/${settlement.voucher_image}`,
+                                  "Settlement Voucher"
+                                )}
+                                className="btn-primary text-sm px-4 py-2"
+                              >
+                                📄 View Settlement Voucher
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <div className="flex gap-2">
                           <button

@@ -34,7 +34,9 @@ async def get_ledger(
         logging.info("✓ Cache hit for ledger:all")
         return cached_result
 
-    # OPTIMIZED: Use aggregation to calculate entry totals per supplier in ONE query
+    # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
+    try:
+        # OPTIMIZED: Use aggregation to calculate entry totals per supplier in ONE query
     entry_aggregation = [
         # Unwind items array to process each item separately
         {"$unwind": "$items"},
@@ -139,10 +141,14 @@ async def get_ledger(
             total_cash_pending=round(total_cash, 2)
         ))
 
-    # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
-    await set_cached(cache_key, ledger, ttl=120)
+        # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
+        await set_cached(cache_key, ledger, ttl=120)
 
-    return ledger
+        return ledger
+
+    except Exception as e:
+        logging.error(f"Error calculating ledger aggregation: {e}")
+        raise HTTPException(status_code=500, detail="Failed to calculate ledger. Please contact support if this persists.")
 
 @router.get("/ledger/supplier/{supplier_id}")
 async def get_supplier_ledger(
@@ -166,7 +172,9 @@ async def get_supplier_ledger(
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
 
-    # OPTIMIZED: Use aggregation to get entries for this supplier
+    # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
+    try:
+        # OPTIMIZED: Use aggregation to get entries for this supplier
     entry_aggregation = [
         # Unwind items array
         {"$unwind": "$items"},
@@ -264,16 +272,20 @@ async def get_supplier_ledger(
     if '_id' in supplier:
         del supplier['_id']
 
-    # Prepare result
-    result = {
-        "supplier": Supplier(**supplier).dict(),  # Convert to dict for caching
-        "total_fine_pending": round(total_fine, 3),
-        "total_cash_pending": round(total_cash, 2),
-        "entries": entry_details,
-        "settlements": settlement_details
-    }
+        # Prepare result
+        result = {
+            "supplier": Supplier(**supplier).dict(),  # Convert to dict for caching
+            "total_fine_pending": round(total_fine, 3),
+            "total_cash_pending": round(total_cash, 2),
+            "entries": entry_details,
+            "settlements": settlement_details
+        }
 
-    # Cache result for 5 minutes
-    await set_cached(cache_key, result, ttl=300)
+        # Cache result for 5 minutes
+        await set_cached(cache_key, result, ttl=300)
 
-    return result
+        return result
+
+    except Exception as e:
+        logging.error(f"Error calculating supplier ledger for {supplier_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to calculate supplier ledger. Please contact support if this persists.")
