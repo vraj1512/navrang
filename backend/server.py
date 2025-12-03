@@ -39,6 +39,7 @@ from app.routers import (
     jewellery_router,
     settlements_router,
     ledger_router,
+    analytics_router,
 )
 
 # Validate configuration on startup
@@ -91,8 +92,9 @@ app.include_router(files_router, prefix="/api")
 app.include_router(jewellery_router, prefix="/api")
 app.include_router(settlements_router, prefix="/api")
 app.include_router(ledger_router, prefix="/api")
+app.include_router(analytics_router, prefix="/api")
 
-logging.info("✅ All 74 API endpoints loaded across 15 routers")
+logging.info("✅ All 79 API endpoints loaded across 16 routers")
 
 # ============ CORS CONFIGURATION ============
 
