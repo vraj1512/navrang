@@ -94,11 +94,11 @@ const CustomerInstallments = () => {
   
   const [paymentForm, setPaymentForm] = useState({
     plan_id: '', amount: '', payment_date: new Date().toISOString().split('T')[0],
-    payment_method: 'cash', notes: ''
+    payment_type: 'regular', payment_method: 'cash', notes: ''
   });
 
   const [editPaymentForm, setEditPaymentForm] = useState({
-    amount: '', payment_date: '', payment_method: 'cash', notes: ''
+    amount: '', payment_date: '', payment_type: 'regular', payment_method: 'cash', notes: ''
   });
 
   const [debitForm, setDebitForm] = useState({
@@ -192,7 +192,8 @@ const CustomerInstallments = () => {
       }
     } catch (error) {
       console.error('Error fetching customers:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load customers: ${errorMsg}`);
     } finally {
       setIsLoading(false);
@@ -222,7 +223,8 @@ const CustomerInstallments = () => {
       setCustomerBalance(balanceResponse.data);
     } catch (error) {
       console.error('Error fetching customer data:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load customer data: ${errorMsg}`);
     }
   };
@@ -305,7 +307,8 @@ const CustomerInstallments = () => {
       setInstallmentPayments(paymentsResponse.data);
     } catch (error) {
       console.error('Error fetching plan details:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load plan details: ${errorMsg}`);
     }
   };
@@ -344,7 +347,8 @@ const CustomerInstallments = () => {
       toast.success('Customer added successfully');
       await fetchCustomers(); // Refresh the list
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to add customer: ${errorMsg}`);
     }
   };
@@ -381,7 +385,8 @@ const CustomerInstallments = () => {
         setSelectedCustomer({ ...editingCustomer, ...customerForm });
       }
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to update customer: ${errorMsg}`);
     }
   };
@@ -411,7 +416,8 @@ const CustomerInstallments = () => {
           // Refresh customer list
           await fetchCustomers();
         } catch (error) {
-          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete customer: ${errorMsg}`);
         }
       },
@@ -461,7 +467,8 @@ const CustomerInstallments = () => {
         await fetchCustomerData(selectedCustomer.id);
       }
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to create installment plan: ${errorMsg}`);
     } finally {
       // CRITICAL FIX #32: Always reset submitting state
@@ -575,7 +582,8 @@ const CustomerInstallments = () => {
       await fetchCustomerData(selectedCustomer.id);
       await fetchPlanDetails(selectedPlan.id);
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to update payment: ${errorMsg}`);
     }
   };
@@ -601,7 +609,8 @@ const CustomerInstallments = () => {
           await fetchCustomerData(selectedCustomer.id);
           await fetchPlanDetails(selectedPlan.id);
         } catch (error) {
-          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete payment: ${errorMsg}`);
         }
       },
@@ -759,7 +768,8 @@ const CustomerInstallments = () => {
       });
     } catch (error) {
       console.error('Payment error:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to record debit payment: ${errorMsg}`);
     }
   };
@@ -793,7 +803,8 @@ const CustomerInstallments = () => {
           toast.success('Debit record deleted successfully');
         } catch (error) {
           console.error('❌ Delete error:', error);
-          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete debit record: ${errorMsg}`);
         }
       },
@@ -851,7 +862,8 @@ const CustomerInstallments = () => {
       setFollowUpDate('');
     } catch (error) {
       console.error('Error setting follow-up date:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to set follow-up date: ${errorMsg}`);
     }
   };
@@ -901,7 +913,8 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('Voucher error:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to generate voucher: ${errorMsg}`);
     }
   };
@@ -934,7 +947,8 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('❌ Share error:', error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to share: ${errorMsg}`);
     }
   };

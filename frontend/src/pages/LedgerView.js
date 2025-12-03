@@ -50,7 +50,8 @@ const LedgerView = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load suppliers: ${errorMsg}`);
     }
   };
@@ -106,7 +107,8 @@ const LedgerView = () => {
       setFullEntries(supplierEntries);
     } catch (error) {
       console.error("Error fetching supplier details:", error);
-      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load supplier details: ${errorMsg}`);
     } finally {
       setLoading(false);
@@ -140,7 +142,8 @@ const LedgerView = () => {
           }
         } catch (error) {
           console.error("Error deleting entry:", error);
-          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete entry: ${errorMsg}`);
         }
       },
@@ -169,7 +172,8 @@ const LedgerView = () => {
           }
         } catch (error) {
           console.error("Error deleting settlement:", error);
-          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete settlement: ${errorMsg}`);
         }
       },

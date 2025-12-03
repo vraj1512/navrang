@@ -82,7 +82,8 @@ const NotificationCenter = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
         toast.error(`Failed to load notifications: ${errorMsg}`);
       }
     } finally {
@@ -501,7 +502,8 @@ const NotificationCenter = () => {
                               toast.success('Marked as paid!');
                               fetchPendingApprovals();
                             } catch (error) {
-                              const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+                              const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
                               toast.error(`Failed to update: ${errorMsg}`);
                             }
                           }}
