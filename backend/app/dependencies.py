@@ -129,6 +129,52 @@ def require_role(allowed_roles: List[UserRole]):
     return role_dependency
 
 
+def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole]] = None):
+    """
+    Dependency factory to check if user has access to a specific module
+
+    Checks both:
+    1. Module-based permissions (allowed_modules list)
+    2. Fallback role-based permissions (for backwards compatibility)
+
+    Args:
+        module_id: Module ID to check (e.g., 'module4' for Ledger View)
+        fallback_roles: Optional list of roles that are always allowed (e.g., [UserRole.ADMIN])
+
+    Returns:
+        Dependency function
+
+    Example:
+        @router.get("/ledger", dependencies=[Depends(require_module_access('module4', [UserRole.ADMIN]))])
+        async def ledger_endpoint():
+            return {"message": "Accessible by admin or users with module4 access"}
+    """
+    async def module_dependency(current_user: dict = Depends(get_current_user)):
+        user_role = current_user.get("role")
+        allowed_modules = current_user.get("allowed_modules", [])
+
+        # Check 1: If user has required module access
+        if module_id in allowed_modules:
+            return current_user
+
+        # Check 2: If user has fallback role (e.g., admin always has access)
+        if fallback_roles and user_role in [role.value for role in fallback_roles]:
+            return current_user
+
+        # Access denied
+        raise HTTPException(
+            status_code=403,
+            detail=f"Insufficient permissions. Required: {module_id} module access or roles {[r.value for r in (fallback_roles or [])]}"
+        )
+
+    return module_dependency
+
+
 # Convenient role dependencies
 require_admin = require_role([UserRole.ADMIN])
 require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
+
+# Module-based access dependencies
+require_ledger_access = require_module_access('module4', [UserRole.ADMIN])
+require_jewellery_entry_access = require_module_access('module2', [UserRole.ADMIN, UserRole.STAFF])
+require_settlement_access = require_module_access('module3', [UserRole.ADMIN, UserRole.STAFF])
