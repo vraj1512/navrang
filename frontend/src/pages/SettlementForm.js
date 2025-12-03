@@ -54,7 +54,8 @@ const SettlementForm = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      toast.error("Failed to load suppliers");
+      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      toast.error(`Failed to load suppliers: ${errorMsg}`);
       setSuppliers([]); // Always set to empty array on error
     }
   };
@@ -79,7 +80,8 @@ const SettlementForm = () => {
       }
     } catch (error) {
       console.error("Error fetching ledger:", error);
-      toast.error("Failed to load ledger");
+      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      toast.error(`Failed to load ledger: ${errorMsg}`);
       setLedger([]); // Always set to empty array on error
     }
   };
@@ -145,7 +147,8 @@ const SettlementForm = () => {
       toast.success('Voucher uploaded successfully!');
     } catch (error) {
       console.error('Error uploading voucher:', error);
-      toast.error('Failed to upload voucher image');
+      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      toast.error(`Failed to upload voucher: ${errorMsg}`);
     } finally {
       setUploadingVoucher(false);
     }
@@ -189,7 +192,8 @@ const SettlementForm = () => {
       fetchLedger();
     } catch (error) {
       console.error("Error recording settlement:", error);
-      toast.error("Failed to record settlement");
+      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      toast.error(`Failed to record settlement: ${errorMsg}`);
     }
   };
 
