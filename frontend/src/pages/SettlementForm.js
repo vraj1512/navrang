@@ -166,9 +166,13 @@ const SettlementForm = () => {
         settlement_type: settlementType,
         amount: parseFloat(amount),
         rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) : null,
+        cash_paid: settlementType === "money" ? parseFloat(amount) : null,  // CRITICAL FIX: Send cash_paid for money type
         notes: notes,
         voucher_image: voucherImage || null  // Optional voucher image
       };
+
+      // CRITICAL FIX: Log settlement data for debugging
+      console.log("💰 Submitting settlement:", settlementData);
 
       await apiClient.post('/settlements', settlementData);
       toast.success("Settlement recorded successfully");
