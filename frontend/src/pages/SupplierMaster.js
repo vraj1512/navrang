@@ -20,9 +20,18 @@ const SupplierMaster = () => {
   const [formData, setFormData] = useState({
     name: "",
     contact: "",
+    gst_number: "",
+    address: "",
+    city: "",
+    state: "",
+    pin_code: "",
     default_wastage: {}
   });
   const [wastageInput, setWastageInput] = useState({ purity: "", wastage: "" });
+
+  // 🎨 Phase 3: Inline Validation State
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [fieldValid, setFieldValid] = useState({});
 
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
@@ -42,6 +51,70 @@ const SupplierMaster = () => {
     confirmText: 'Confirm',
     confirmVariant: 'default',
   });
+
+  // 🎨 Phase 3: Inline Validation Functions
+  const validateGST = (gst) => {
+    if (!gst) return { valid: true, error: '' }; // Optional field
+    const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+    if (gst.length !== 15) {
+      return { valid: false, error: 'GST number must be 15 characters' };
+    }
+    if (!gstRegex.test(gst)) {
+      return { valid: false, error: 'Invalid GST format (e.g., 24AAKFN2459A1ZK)' };
+    }
+    return { valid: true, error: '' };
+  };
+
+  const validatePinCode = (pin) => {
+    if (!pin) return { valid: true, error: '' }; // Optional field
+    const pinRegex = /^[0-9]{6}$/;
+    if (!pinRegex.test(pin)) {
+      return { valid: false, error: 'PIN code must be exactly 6 digits' };
+    }
+    return { valid: true, error: '' };
+  };
+
+  const validateContact = (contact) => {
+    if (!contact) return { valid: true, error: '' }; // Optional field
+    // Remove spaces and special characters
+    const cleaned = contact.replace(/[\s\-\(\)]/g, '');
+    if (cleaned.length !== 10) {
+      return { valid: false, error: 'Contact number should be 10 digits' };
+    }
+    if (!/^[0-9]{10}$/.test(cleaned)) {
+      return { valid: false, error: 'Contact number should contain only digits' };
+    }
+    return { valid: true, error: '' };
+  };
+
+  const validateField = (fieldName, value) => {
+    let result = { valid: true, error: '' };
+
+    switch (fieldName) {
+      case 'gst_number':
+        result = validateGST(value);
+        break;
+      case 'pin_code':
+        result = validatePinCode(value);
+        break;
+      case 'contact':
+        result = validateContact(value);
+        break;
+      default:
+        break;
+    }
+
+    setFieldErrors(prev => ({
+      ...prev,
+      [fieldName]: result.error
+    }));
+    setFieldValid(prev => ({
+      ...prev,
+      [fieldName]: result.valid && value !== ''
+    }));
+
+    return result.valid;
+  };
 
   useEffect(() => {
     fetchSuppliers();
@@ -106,7 +179,16 @@ const SupplierMaster = () => {
         toast.success("Supplier added successfully");
       }
 
-      setFormData({ name: "", contact: "", default_wastage: {} });
+      setFormData({
+        name: "",
+        contact: "",
+        gst_number: "",
+        address: "",
+        city: "",
+        state: "",
+        pin_code: "",
+        default_wastage: {}
+      });
       setWastageInput({ purity: "", wastage: "" });
       setShowForm(false);
       setEditingId(null);
@@ -123,6 +205,11 @@ const SupplierMaster = () => {
     setFormData({
       name: supplier.name,
       contact: supplier.contact || "",
+      gst_number: supplier.gst_number || "",
+      address: supplier.address || "",
+      city: supplier.city || "",
+      state: supplier.state || "",
+      pin_code: supplier.pin_code || "",
       default_wastage: supplier.default_wastage || {}
     });
     setEditingId(supplier.id);
@@ -155,7 +242,16 @@ const SupplierMaster = () => {
   };
 
   const handleCancel = () => {
-    setFormData({ name: "", contact: "", default_wastage: {} });
+    setFormData({
+      name: "",
+      contact: "",
+      gst_number: "",
+      address: "",
+      city: "",
+      state: "",
+      pin_code: "",
+      default_wastage: {}
+    });
     setWastageInput({ purity: "", wastage: "" });
     setShowForm(false);
     setEditingId(null);
@@ -246,14 +342,134 @@ const SupplierMaster = () => {
 
                 <div>
                   <Label className="label-text">Contact Number (Optional)</Label>
+                  <div className="relative">
+                    <Input
+                      type="text"
+                      value={formData.contact}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setFormData({ ...formData, contact: value });
+                        validateField('contact', value);
+                      }}
+                      onBlur={(e) => validateField('contact', e.target.value)}
+                      className={`input-field pr-10 ${
+                        fieldErrors.contact ? 'border-red-500 focus:border-red-500' : ''
+                      } ${fieldValid.contact ? 'border-green-500' : ''}`}
+                      placeholder="10-digit mobile number"
+                      data-testid="supplier-contact-input"
+                    />
+                    {fieldValid.contact && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600">
+                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                  {fieldErrors.contact && (
+                    <p className="text-sm text-red-600 mt-1">{fieldErrors.contact}</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label className="label-text">GST Number (Optional)</Label>
+                  <div className="relative">
+                    <Input
+                      type="text"
+                      value={formData.gst_number}
+                      onChange={(e) => {
+                        const value = e.target.value.toUpperCase();
+                        setFormData({ ...formData, gst_number: value });
+                        validateField('gst_number', value);
+                      }}
+                      onBlur={(e) => validateField('gst_number', e.target.value)}
+                      className={`input-field pr-10 ${
+                        fieldErrors.gst_number ? 'border-red-500 focus:border-red-500' : ''
+                      } ${fieldValid.gst_number ? 'border-green-500' : ''}`}
+                      placeholder="e.g., 24AAKFN2459A1ZK"
+                      data-testid="supplier-gst-input"
+                      maxLength={15}
+                    />
+                    {fieldValid.gst_number && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600">
+                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                  {fieldErrors.gst_number && (
+                    <p className="text-sm text-red-600 mt-1">{fieldErrors.gst_number}</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label className="label-text">Address (Optional)</Label>
                   <Input
                     type="text"
-                    value={formData.contact}
-                    onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     className="input-field"
-                    placeholder="Enter contact number"
-                    data-testid="supplier-contact-input"
+                    placeholder="Street address"
+                    data-testid="supplier-address-input"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <Label className="label-text">City (Optional)</Label>
+                    <Input
+                      type="text"
+                      value={formData.city}
+                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      className="input-field"
+                      placeholder="City"
+                      data-testid="supplier-city-input"
+                    />
+                  </div>
+                  <div>
+                    <Label className="label-text">State (Optional)</Label>
+                    <Input
+                      type="text"
+                      value={formData.state}
+                      onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                      className="input-field"
+                      placeholder="State"
+                      data-testid="supplier-state-input"
+                    />
+                  </div>
+                  <div>
+                    <Label className="label-text">PIN Code (Optional)</Label>
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        value={formData.pin_code}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setFormData({ ...formData, pin_code: value });
+                          validateField('pin_code', value);
+                        }}
+                        onBlur={(e) => validateField('pin_code', e.target.value)}
+                        className={`input-field pr-10 ${
+                          fieldErrors.pin_code ? 'border-red-500 focus:border-red-500' : ''
+                        } ${fieldValid.pin_code ? 'border-green-500' : ''}`}
+                        placeholder="6 digits"
+                        data-testid="supplier-pin-input"
+                        maxLength={6}
+                        pattern="[0-9]{6}"
+                      />
+                      {fieldValid.pin_code && (
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600">
+                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                        </div>
+                      )}
+                    </div>
+                    {fieldErrors.pin_code && (
+                      <p className="text-sm text-red-600 mt-1">{fieldErrors.pin_code}</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Default Wastage Settings */}
