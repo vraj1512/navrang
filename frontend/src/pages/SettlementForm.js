@@ -9,6 +9,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
+import imageCompression from "browser-image-compression";  // CRITICAL FIX: Add image compression
 
 const SettlementForm = () => {
   const navigate = useNavigate();
@@ -118,6 +119,26 @@ const SettlementForm = () => {
     return { newFine, newCash };
   };
 
+  // CRITICAL FIX: Image compression function (copied from JewelleryEntry)
+  const compressImage = async (file) => {
+    const options = {
+      maxSizeMB: 1,
+      maxWidthOrHeight: 1920,
+      useWebWorker: true,
+      quality: 0.85,
+      preserveExif: false,
+    };
+
+    try {
+      const compressedFile = await imageCompression(file, options);
+      return compressedFile;
+    } catch (error) {
+      console.error('Error compressing image:', error);
+      toast.error("Image compression failed, using original");
+      return file;
+    }
+  };
+
   const handleVoucherImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -136,19 +157,39 @@ const SettlementForm = () => {
     }
 
     setUploadingVoucher(true);
-    const formData = new FormData();
-    formData.append('file', file);
+
+    // CRITICAL FIX: Add compression with loading toast
+    const loadingToastId = toast.loading("Compressing image...");
 
     try {
+      // Compress the image first
+      const compressedFile = await compressImage(file);
+
+      // Update toast
+      toast.loading("Uploading to cloud...", { id: loadingToastId });
+
+      // Create proper file object
+      const finalFile = new File(
+        [compressedFile],
+        file.name,
+        {
+          type: file.type,
+          lastModified: Date.now()
+        }
+      );
+
+      const formData = new FormData();
+      formData.append('file', finalFile);
+
       const response = await apiClient.post('/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setVoucherImage(response.data.url);
-      toast.success('Voucher uploaded successfully!');
+      toast.success('✅ Voucher uploaded & compressed!', { id: loadingToastId });
     } catch (error) {
       console.error('Error uploading voucher:', error);
       const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
-      toast.error(`Failed to upload voucher: ${errorMsg}`);
+      toast.error(`Failed to upload voucher: ${errorMsg}`, { id: loadingToastId });
     } finally {
       setUploadingVoucher(false);
     }

@@ -81,7 +81,11 @@ async def mark_reminder_sent(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Mark reminder as sent"""
-    update_data = {"status": "sent"}
+    # BUG FIX: Add sent_at timestamp when marking as sent
+    update_data = {
+        "status": "sent",
+        "sent_at": datetime.now(timezone.utc).isoformat()
+    }
     if notification_type == "whatsapp":
         update_data["whatsapp_sent"] = True
     elif notification_type == "push":

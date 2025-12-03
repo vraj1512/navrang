@@ -227,7 +227,18 @@ async def delete_installment_plan(
             detail=f"Cannot delete installment plan - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
         )
 
-    # Delete plan (only if no payments exist)
+    # HIGH PRIORITY FIX: Check for pending payment reminders (prevent orphaned reminders)
+    reminders_count = await database.db.payment_reminders.count_documents({
+        "installment_plan_id": plan_id,
+        "status": {"$in": ["pending", "sent"]}  # Only check active reminders
+    })
+    if reminders_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete installment plan - it has {reminders_count} pending payment reminder(s). Please mark reminders as paid/cancelled first."
+        )
+
+    # Delete plan (only if no payments or pending reminders exist)
     result = await database.db.installment_plans.delete_one({"id": plan_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Installment plan not found")

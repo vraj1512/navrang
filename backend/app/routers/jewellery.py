@@ -114,7 +114,7 @@ async def get_jewellery_entries(
         query=query,
         page=page,
         page_size=page_size,
-        sort_by="created_at",
+        sort_by="entry_date",
         sort_order=-1
     )
 
