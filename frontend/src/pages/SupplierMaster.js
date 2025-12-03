@@ -69,7 +69,8 @@ const SupplierMaster = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      toast.error("Failed to load suppliers");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load suppliers: ${errorMsg}`);
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,8 @@ const SupplierMaster = () => {
       fetchSuppliers();
     } catch (error) {
       console.error("Error saving supplier:", error);
-      toast.error("Failed to save supplier");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to save supplier: ${errorMsg}`);
     }
   };
 
@@ -142,7 +144,8 @@ const SupplierMaster = () => {
           fetchSuppliers();
         } catch (error) {
           console.error("Error deleting supplier:", error);
-          toast.error("Failed to delete supplier");
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete supplier: ${errorMsg}`);
         }
       },
     });

@@ -103,7 +103,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to load users');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to load users: ${errorMsg}`);
       }
     } finally {
       setIsLoading(false);
@@ -120,7 +121,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to load module settings');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to load module settings: ${errorMsg}`);
       }
     }
   };
@@ -136,7 +138,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to update module setting');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to update module setting: ${errorMsg}`);
       }
     }
   };
@@ -151,7 +154,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to load user permissions');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to load user permissions: ${errorMsg}`);
       }
     }
   };
@@ -173,7 +177,8 @@ const UserManagement = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to update user permissions');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to update user permissions: ${errorMsg}`);
       }
     }
   };

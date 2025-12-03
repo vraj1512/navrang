@@ -82,7 +82,8 @@ const NotificationCenter = () => {
         toast.error('Session expired. Please login again.');
         navigate('/');
       } else {
-        toast.error('Failed to load notifications');
+        const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+        toast.error(`Failed to load notifications: ${errorMsg}`);
       }
     } finally {
       setIsLoading(false);
@@ -500,7 +501,8 @@ const NotificationCenter = () => {
                               toast.success('Marked as paid!');
                               fetchPendingApprovals();
                             } catch (error) {
-                              toast.error('Failed to update');
+                              const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+                              toast.error(`Failed to update: ${errorMsg}`);
                             }
                           }}
                           className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium shadow-md"

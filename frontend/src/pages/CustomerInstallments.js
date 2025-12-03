@@ -192,7 +192,8 @@ const CustomerInstallments = () => {
       }
     } catch (error) {
       console.error('Error fetching customers:', error);
-      toast.error('Failed to load customers');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load customers: ${errorMsg}`);
     } finally {
       setIsLoading(false);
       setLoading(false);
@@ -221,7 +222,8 @@ const CustomerInstallments = () => {
       setCustomerBalance(balanceResponse.data);
     } catch (error) {
       console.error('Error fetching customer data:', error);
-      toast.error('Failed to load customer data');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load customer data: ${errorMsg}`);
     }
   };
 
@@ -303,7 +305,8 @@ const CustomerInstallments = () => {
       setInstallmentPayments(paymentsResponse.data);
     } catch (error) {
       console.error('Error fetching plan details:', error);
-      toast.error('Failed to load plan details');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load plan details: ${errorMsg}`);
     }
   };
 
@@ -341,7 +344,8 @@ const CustomerInstallments = () => {
       toast.success('Customer added successfully');
       await fetchCustomers(); // Refresh the list
     } catch (error) {
-      toast.error('Failed to add customer');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to add customer: ${errorMsg}`);
     }
   };
 
@@ -377,7 +381,8 @@ const CustomerInstallments = () => {
         setSelectedCustomer({ ...editingCustomer, ...customerForm });
       }
     } catch (error) {
-      toast.error('Failed to update customer');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to update customer: ${errorMsg}`);
     }
   };
 
@@ -406,7 +411,8 @@ const CustomerInstallments = () => {
           // Refresh customer list
           await fetchCustomers();
         } catch (error) {
-          toast.error('Failed to delete customer');
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete customer: ${errorMsg}`);
         }
       },
     });
@@ -455,7 +461,8 @@ const CustomerInstallments = () => {
         await fetchCustomerData(selectedCustomer.id);
       }
     } catch (error) {
-      toast.error('Failed to create installment plan');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to create installment plan: ${errorMsg}`);
     } finally {
       // CRITICAL FIX #32: Always reset submitting state
       setIsSubmittingPlan(false);
@@ -511,7 +518,8 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('Payment error:', error);
-      toast.error('Failed to record payment');
+      const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
+      toast.error(`Failed to record payment: ${errorMsg}`);
       return;  // Don't try to generate voucher if payment failed
     } finally {
       // CRITICAL FIX #32: Always reset submitting state
@@ -567,7 +575,8 @@ const CustomerInstallments = () => {
       await fetchCustomerData(selectedCustomer.id);
       await fetchPlanDetails(selectedPlan.id);
     } catch (error) {
-      toast.error('Failed to update payment');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to update payment: ${errorMsg}`);
     }
   };
 
@@ -592,7 +601,8 @@ const CustomerInstallments = () => {
           await fetchCustomerData(selectedCustomer.id);
           await fetchPlanDetails(selectedPlan.id);
         } catch (error) {
-          toast.error('Failed to delete payment');
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete payment: ${errorMsg}`);
         }
       },
     });
@@ -749,7 +759,8 @@ const CustomerInstallments = () => {
       });
     } catch (error) {
       console.error('Payment error:', error);
-      toast.error('Failed to record debit payment');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to record debit payment: ${errorMsg}`);
     }
   };
 
@@ -782,7 +793,8 @@ const CustomerInstallments = () => {
           toast.success('Debit record deleted successfully');
         } catch (error) {
           console.error('❌ Delete error:', error);
-          toast.error('Failed to delete debit record');
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete debit record: ${errorMsg}`);
         }
       },
     });
@@ -839,7 +851,8 @@ const CustomerInstallments = () => {
       setFollowUpDate('');
     } catch (error) {
       console.error('Error setting follow-up date:', error);
-      toast.error('Failed to set follow-up date');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to set follow-up date: ${errorMsg}`);
     }
   };
 
@@ -888,7 +901,8 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('Voucher error:', error);
-      toast.error('Failed to generate voucher');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to generate voucher: ${errorMsg}`);
     }
   };
 
@@ -920,7 +934,8 @@ const CustomerInstallments = () => {
 
     } catch (error) {
       console.error('❌ Share error:', error);
-      toast.error('Failed to share');
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to share: ${errorMsg}`);
     }
   };
 

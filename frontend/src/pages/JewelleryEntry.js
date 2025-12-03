@@ -53,7 +53,8 @@ const JewelleryEntry = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      toast.error("Failed to load suppliers");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load suppliers: ${errorMsg}`);
     }
   };
 
@@ -294,7 +295,8 @@ const JewelleryEntry = () => {
       setNotes("");
     } catch (error) {
       console.error("Error creating entry:", error);
-      toast.error("Failed to create entry");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to create entry: ${errorMsg}`);
     } finally {
       // CRITICAL FIX #32: Always reset submitting state
       setIsSubmitting(false);

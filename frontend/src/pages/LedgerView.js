@@ -50,7 +50,8 @@ const LedgerView = () => {
       }
     } catch (error) {
       console.error("Error fetching suppliers:", error);
-      toast.error("Failed to load suppliers");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load suppliers: ${errorMsg}`);
     }
   };
 
@@ -105,7 +106,8 @@ const LedgerView = () => {
       setFullEntries(supplierEntries);
     } catch (error) {
       console.error("Error fetching supplier details:", error);
-      toast.error("Failed to load supplier details");
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to load supplier details: ${errorMsg}`);
     } finally {
       setLoading(false);
     }
@@ -138,7 +140,8 @@ const LedgerView = () => {
           }
         } catch (error) {
           console.error("Error deleting entry:", error);
-          toast.error("Failed to delete entry");
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete entry: ${errorMsg}`);
         }
       },
     });
@@ -166,7 +169,8 @@ const LedgerView = () => {
           }
         } catch (error) {
           console.error("Error deleting settlement:", error);
-          toast.error("Failed to delete settlement");
+          const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+          toast.error(`Failed to delete settlement: ${errorMsg}`);
         }
       },
     });
