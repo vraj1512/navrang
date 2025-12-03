@@ -37,109 +37,109 @@ async def get_ledger(
     # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
     try:
         # OPTIMIZED: Use aggregation to calculate entry totals per supplier in ONE query
-    entry_aggregation = [
-        # Unwind items array to process each item separately
-        {"$unwind": "$items"},
+        entry_aggregation = [
+            # Unwind items array to process each item separately
+            {"$unwind": "$items"},
 
-        # Group by supplier_id and sum fine_payable and extra_charges
-        {"$group": {
-            "_id": "$items.supplier_id",
-            "total_fine_from_entries": {
-                "$sum": {
-                    "$cond": [
-                        {"$ifNull": ["$items.fine_payable", False]},
-                        {"$toDouble": "$items.fine_payable"},
-                        0
-                    ]
+            # Group by supplier_id and sum fine_payable and extra_charges
+            {"$group": {
+                "_id": "$items.supplier_id",
+                "total_fine_from_entries": {
+                    "$sum": {
+                        "$cond": [
+                            {"$ifNull": ["$items.fine_payable", False]},
+                            {"$toDouble": "$items.fine_payable"},
+                            0
+                        ]
+                    }
+                },
+                "total_cash_from_entries": {
+                    "$sum": {
+                        "$cond": [
+                            {"$ifNull": ["$items.extra_charges", False]},
+                            {"$toDouble": "$items.extra_charges"},
+                            0
+                        ]
+                    }
                 }
-            },
-            "total_cash_from_entries": {
-                "$sum": {
-                    "$cond": [
-                        {"$ifNull": ["$items.extra_charges", False]},
-                        {"$toDouble": "$items.extra_charges"},
-                        0
-                    ]
-                }
+            }}
+        ]
+
+        # Execute aggregation (processes ALL entries in one efficient query)
+        entry_totals_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
+        entry_totals_list = await entry_totals_cursor.to_list(length=None)
+
+        # Convert to dict for fast lookup
+        entry_totals = {
+            item['_id']: {
+                'fine': item['total_fine_from_entries'],
+                'cash': item['total_cash_from_entries']
             }
-        }}
-    ]
-
-    # Execute aggregation (processes ALL entries in one efficient query)
-    entry_totals_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
-    entry_totals_list = await entry_totals_cursor.to_list(length=None)
-
-    # Convert to dict for fast lookup
-    entry_totals = {
-        item['_id']: {
-            'fine': item['total_fine_from_entries'],
-            'cash': item['total_cash_from_entries']
+            for item in entry_totals_list
         }
-        for item in entry_totals_list
-    }
 
-    # OPTIMIZED: Use aggregation to calculate settlement totals per supplier
-    settlement_aggregation = [
-        {"$group": {
-            "_id": "$supplier_id",
-            "settlements": {"$push": "$$ROOT"}
-        }}
-    ]
+        # OPTIMIZED: Use aggregation to calculate settlement totals per supplier
+        settlement_aggregation = [
+            {"$group": {
+                "_id": "$supplier_id",
+                "settlements": {"$push": "$$ROOT"}
+            }}
+        ]
 
-    settlement_groups_cursor = database.db.settlements.aggregate(settlement_aggregation)
-    settlement_groups_list = await settlement_groups_cursor.to_list(length=None)
+        settlement_groups_cursor = database.db.settlements.aggregate(settlement_aggregation)
+        settlement_groups_list = await settlement_groups_cursor.to_list(length=None)
 
-    # Convert to dict for fast lookup
-    settlement_groups = {
-        group['_id']: group['settlements']
-        for group in settlement_groups_list
-    }
+        # Convert to dict for fast lookup
+        settlement_groups = {
+            group['_id']: group['settlements']
+            for group in settlement_groups_list
+        }
 
-    # Get all suppliers (removed 1000 limit - fetch all)
-    # Soft delete: Only include non-deleted suppliers in ledger
-    suppliers_cursor = database.db.suppliers.find({"deleted_at": None})
-    suppliers = await suppliers_cursor.to_list(length=None)
+        # Get all suppliers (removed 1000 limit - fetch all)
+        # Soft delete: Only include non-deleted suppliers in ledger
+        suppliers_cursor = database.db.suppliers.find({"deleted_at": None})
+        suppliers = await suppliers_cursor.to_list(length=None)
 
-    # Build ledger summary
-    ledger = []
+        # Build ledger summary
+        ledger = []
 
-    for supplier in suppliers:
-        supplier_id = supplier['id']
+        for supplier in suppliers:
+            supplier_id = supplier['id']
 
-        # Get entry totals for this supplier
-        totals = entry_totals.get(supplier_id, {'fine': 0, 'cash': 0})
-        total_fine = totals['fine']
-        total_cash = totals['cash']
+            # Get entry totals for this supplier
+            totals = entry_totals.get(supplier_id, {'fine': 0, 'cash': 0})
+            total_fine = totals['fine']
+            total_cash = totals['cash']
 
-        # Subtract settlements for this supplier
-        settlements = settlement_groups.get(supplier_id, [])
+            # Subtract settlements for this supplier
+            settlements = settlement_groups.get(supplier_id, [])
 
-        for settlement in settlements:
-            if settlement['settlement_type'] == 'fine_metal':
-                total_fine -= settlement['amount']
-            elif settlement['settlement_type'] == 'rate_cut':
-                # Rate cut: Converts fine metal debt to cash debt
-                total_fine -= settlement['amount']  # Subtract from fine metal owed
-                rate = settlement.get('rate_per_gram', 11150)
-                cash_equivalent = settlement['amount'] * rate
-                # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
-                total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
+            for settlement in settlements:
+                if settlement['settlement_type'] == 'fine_metal':
+                    total_fine -= settlement['amount']
+                elif settlement['settlement_type'] == 'rate_cut':
+                    # Rate cut: Converts fine metal debt to cash debt
+                    total_fine -= settlement['amount']  # Subtract from fine metal owed
+                    rate = settlement.get('rate_per_gram', 11150)
+                    cash_equivalent = settlement['amount'] * rate
+                    # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
+                    total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
 
-                # If cash was actually paid during this rate cut, subtract it
-                cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
-                if cash_paid > 0:
-                    total_cash -= cash_paid  # Subtract actual cash paid
-            elif settlement['settlement_type'] == 'money':
-                # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
-                cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
-                total_cash -= cash_paid
+                    # If cash was actually paid during this rate cut, subtract it
+                    cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
+                    if cash_paid > 0:
+                        total_cash -= cash_paid  # Subtract actual cash paid
+                elif settlement['settlement_type'] == 'money':
+                    # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
+                    cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+                    total_cash -= cash_paid
 
-        ledger.append(LedgerSummary(
-            supplier_id=supplier_id,
-            supplier_name=supplier['name'],
-            total_fine_pending=round(total_fine, 3),
-            total_cash_pending=round(total_cash, 2)
-        ))
+            ledger.append(LedgerSummary(
+                supplier_id=supplier_id,
+                supplier_name=supplier['name'],
+                total_fine_pending=round(total_fine, 3),
+                total_cash_pending=round(total_cash, 2)
+            ))
 
         # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
         await set_cached(cache_key, ledger, ttl=120)
@@ -175,102 +175,102 @@ async def get_supplier_ledger(
     # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
     try:
         # OPTIMIZED: Use aggregation to get entries for this supplier
-    entry_aggregation = [
-        # Unwind items array
-        {"$unwind": "$items"},
+        entry_aggregation = [
+            # Unwind items array
+            {"$unwind": "$items"},
 
-        # Match only items for this supplier
-        {"$match": {"items.supplier_id": supplier_id}},
+            # Match only items for this supplier
+            {"$match": {"items.supplier_id": supplier_id}},
 
-        # Project the fields we need (exclude MongoDB _id to avoid ObjectId serialization error)
-        {"$project": {
-            "_id": 0,  # CRITICAL: Exclude MongoDB ObjectId from response
-            "entry_id": "$id",
-            "entry_date": "$entry_date",
-            "fine_payable": {
-                "$cond": [
-                    {"$ifNull": ["$items.fine_payable", False]},
-                    {"$toDouble": "$items.fine_payable"},
-                    0
-                ]
-            },
-            "extra_charges": {
-                "$cond": [
-                    {"$ifNull": ["$items.extra_charges", False]},
-                    {"$toDouble": "$items.extra_charges"},
-                    0
-                ]
-            }
-        }},
+            # Project the fields we need (exclude MongoDB _id to avoid ObjectId serialization error)
+            {"$project": {
+                "_id": 0,  # CRITICAL: Exclude MongoDB ObjectId from response
+                "entry_id": "$id",
+                "entry_date": "$entry_date",
+                "fine_payable": {
+                    "$cond": [
+                        {"$ifNull": ["$items.fine_payable", False]},
+                        {"$toDouble": "$items.fine_payable"},
+                        0
+                    ]
+                },
+                "extra_charges": {
+                    "$cond": [
+                        {"$ifNull": ["$items.extra_charges", False]},
+                        {"$toDouble": "$items.extra_charges"},
+                        0
+                    ]
+                }
+            }},
 
-        # Sort by date (most recent first)
-        {"$sort": {"entry_date": -1}}
-    ]
+            # Sort by date (most recent first)
+            {"$sort": {"entry_date": -1}}
+        ]
 
-    entry_details_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
-    entry_details = await entry_details_cursor.to_list(length=None)
+        entry_details_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
+        entry_details = await entry_details_cursor.to_list(length=None)
 
-    # Calculate totals from aggregated results
-    total_fine = sum(entry['fine_payable'] for entry in entry_details)
-    total_cash = sum(entry['extra_charges'] for entry in entry_details)
+        # Calculate totals from aggregated results
+        total_fine = sum(entry['fine_payable'] for entry in entry_details)
+        total_cash = sum(entry['extra_charges'] for entry in entry_details)
 
-    # Get settlements (removed 1000 limit - fetch all)
-    settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
-    settlements = await settlements_cursor.to_list(length=None)
-    settlement_details = []
+        # Get settlements (removed 1000 limit - fetch all)
+        settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
+        settlements = await settlements_cursor.to_list(length=None)
+        settlement_details = []
 
-    for settlement in settlements:
-        if settlement['settlement_type'] == 'fine_metal':
-            total_fine -= settlement['amount']
-            settlement_details.append({
-                "id": settlement['id'],
-                "date": settlement['settlement_date'],
-                "type": "Fine Metal Payment",
-                "amount": f"{settlement['amount']}g",
-                "notes": settlement.get('notes', ''),
-                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
-            })
-        elif settlement['settlement_type'] == 'rate_cut':
-            total_fine -= settlement['amount']  # Subtract from fine metal owed
-            rate = settlement.get('rate_per_gram', 11150)
-            cash_equivalent = settlement['amount'] * rate
-            # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
-            total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
+        for settlement in settlements:
+            if settlement['settlement_type'] == 'fine_metal':
+                total_fine -= settlement['amount']
+                settlement_details.append({
+                    "id": settlement['id'],
+                    "date": settlement['settlement_date'],
+                    "type": "Fine Metal Payment",
+                    "amount": f"{settlement['amount']}g",
+                    "notes": settlement.get('notes', ''),
+                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                })
+            elif settlement['settlement_type'] == 'rate_cut':
+                total_fine -= settlement['amount']  # Subtract from fine metal owed
+                rate = settlement.get('rate_per_gram', 11150)
+                cash_equivalent = settlement['amount'] * rate
+                # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
+                total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
 
-            # NEW: If cash was actually paid during this rate cut, subtract it
-            cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
-            if cash_paid > 0:
-                total_cash -= cash_paid  # Subtract actual cash paid
+                # NEW: If cash was actually paid during this rate cut, subtract it
+                cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
+                if cash_paid > 0:
+                    total_cash -= cash_paid  # Subtract actual cash paid
 
-            # Display details
-            amount_str = f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}"
-            if cash_paid > 0:
-                amount_str += f" (Cash paid: ₹{cash_paid})"
+                # Display details
+                amount_str = f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}"
+                if cash_paid > 0:
+                    amount_str += f" (Cash paid: ₹{cash_paid})"
 
-            settlement_details.append({
-                "id": settlement['id'],
-                "date": settlement['settlement_date'],
-                "type": "Rate Cut",
-                "amount": amount_str,
-                "notes": settlement.get('notes', ''),
-                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
-            })
-        elif settlement['settlement_type'] == 'money':
-            # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
-            cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
-            total_cash -= cash_paid
-            settlement_details.append({
-                "id": settlement['id'],
-                "date": settlement['settlement_date'],
-                "type": "Cash Payment",
-                "amount": f"₹{cash_paid}",  # CRITICAL FIX: Display cash_paid instead of amount
-                "notes": settlement.get('notes', ''),
-                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
-            })
+                settlement_details.append({
+                    "id": settlement['id'],
+                    "date": settlement['settlement_date'],
+                    "type": "Rate Cut",
+                    "amount": amount_str,
+                    "notes": settlement.get('notes', ''),
+                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                })
+            elif settlement['settlement_type'] == 'money':
+                # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
+                cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+                total_cash -= cash_paid
+                settlement_details.append({
+                    "id": settlement['id'],
+                    "date": settlement['settlement_date'],
+                    "type": "Cash Payment",
+                    "amount": f"₹{cash_paid}",  # CRITICAL FIX: Display cash_paid instead of amount
+                    "notes": settlement.get('notes', ''),
+                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                })
 
-    # Remove MongoDB _id from supplier before creating Supplier model
-    if '_id' in supplier:
-        del supplier['_id']
+        # Remove MongoDB _id from supplier before creating Supplier model
+        if '_id' in supplier:
+            del supplier['_id']
 
         # Prepare result
         result = {
