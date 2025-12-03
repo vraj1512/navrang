@@ -128,7 +128,9 @@ async def get_ledger(
                 if cash_paid > 0:
                     total_cash -= cash_paid  # Subtract actual cash paid
             elif settlement['settlement_type'] == 'money':
-                total_cash -= settlement['amount']
+                # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
+                cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+                total_cash -= cash_paid
 
         ledger.append(LedgerSummary(
             supplier_id=supplier_id,
@@ -217,7 +219,8 @@ async def get_supplier_ledger(
                 "date": settlement['settlement_date'],
                 "type": "Fine Metal Payment",
                 "amount": f"{settlement['amount']}g",
-                "notes": settlement.get('notes', '')
+                "notes": settlement.get('notes', ''),
+                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
             })
         elif settlement['settlement_type'] == 'rate_cut':
             total_fine -= settlement['amount']  # Subtract from fine metal owed
@@ -241,16 +244,20 @@ async def get_supplier_ledger(
                 "date": settlement['settlement_date'],
                 "type": "Rate Cut",
                 "amount": amount_str,
-                "notes": settlement.get('notes', '')
+                "notes": settlement.get('notes', ''),
+                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
             })
         elif settlement['settlement_type'] == 'money':
-            total_cash -= settlement['amount']
+            # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
+            cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+            total_cash -= cash_paid
             settlement_details.append({
                 "id": settlement['id'],
                 "date": settlement['settlement_date'],
                 "type": "Cash Payment",
-                "amount": f"₹{settlement['amount']}",
-                "notes": settlement.get('notes', '')
+                "amount": f"₹{cash_paid}",  # CRITICAL FIX: Display cash_paid instead of amount
+                "notes": settlement.get('notes', ''),
+                "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
             })
 
     # Remove MongoDB _id from supplier before creating Supplier model
