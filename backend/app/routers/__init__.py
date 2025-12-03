@@ -17,6 +17,7 @@ from .files import router as files_router
 from .jewellery import router as jewellery_router
 from .settlements import router as settlements_router
 from .ledger import router as ledger_router
+from .analytics import router as analytics_router
 
 __all__ = [
     "core_router",
@@ -34,4 +35,5 @@ __all__ = [
     "jewellery_router",
     "settlements_router",
     "ledger_router",
+    "analytics_router",
 ]
