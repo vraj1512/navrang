@@ -245,7 +245,8 @@ const LedgerView = () => {
       toast.success("Entry updated successfully");
       setEditingEntry(null);
       if (selectedSupplierId) {
-        fetchSupplierDetails(selectedSupplierId);
+        // FIX: Await refetch to ensure UI updates with new sort order
+        await fetchSupplierDetails(selectedSupplierId);
       }
     } catch (error) {
       console.error("Error updating entry:", error);

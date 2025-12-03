@@ -156,7 +156,12 @@ async def update_jewellery_entry(
         if not result:
             raise HTTPException(status_code=404, detail="Entry not found")
 
-        entry_obj = JewelleryEntry(**entry.dict())
+        # FIX: Preserve existing entry_date if not provided in update
+        entry_dict = entry.dict()
+        if entry_dict.get('entry_date') is None:
+            entry_dict['entry_date'] = result.get('entry_date')
+
+        entry_obj = JewelleryEntry(**entry_dict)
 
         # Validate all supplier_ids exist and names match
         # CRITICAL FIX #19: Check that suppliers exist AND are not deleted

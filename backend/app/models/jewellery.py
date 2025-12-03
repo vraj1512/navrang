@@ -79,6 +79,7 @@ class JewelleryEntryCreate(BaseModel):
     voucher_image: str
     notes: Optional[str] = None
     status: str = "pending"
+    entry_date: Optional[str] = None  # Allow updating entry_date for backdating entries
 
     @validator('items')
     def validate_items_not_empty(cls, v):
