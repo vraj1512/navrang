@@ -278,15 +278,28 @@ async def update_customer_debit(
         else:
             update_dict["status"] = "pending"
 
-    # Perform update
+    # CRITICAL FIX #4: Perform update with optimistic locking to prevent race conditions
+    # Only update if paid_amount hasn't changed since we fetched it
     updated_debit = await database.db.customer_debits.find_one_and_update(
-        {"id": debit_id},
+        {
+            "id": debit_id,
+            "paid_amount": existing_debit.get("paid_amount", 0)  # Ensure paid_amount hasn't changed
+        },
         {"$set": update_dict},
         return_document=True
     )
 
+    # If update failed, a concurrent payment was recorded
     if not updated_debit:
-        raise HTTPException(status_code=404, detail="Customer debit not found")
+        # Check if debit still exists
+        still_exists = await database.db.customer_debits.find_one({"id": debit_id})
+        if not still_exists:
+            raise HTTPException(status_code=404, detail="Customer debit not found")
+        # Debit exists but paid_amount changed - concurrent payment detected
+        raise HTTPException(
+            status_code=409,
+            detail="Debit was updated with a payment while you were editing. Please refresh and try again."
+        )
 
     return CustomerDebit(**updated_debit)
 
@@ -335,6 +348,22 @@ async def delete_customer_debit(
 
     if payments_count > 0:
         if is_admin:
+            # CRITICAL FIX #3: Audit log each payment before cascade delete
+            payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).to_list(None)
+            for payment in payments:
+                await create_audit_log(
+                    action="cascade_delete",
+                    resource_type="customer_debit_payment",
+                    resource_id=payment["id"],
+                    user=current_user,
+                    details={
+                        "deleted_amount": payment["payment_amount"],
+                        "payment_date": payment.get("payment_date"),
+                        "parent_debit_id": debit_id,
+                        "customer_id": payment.get("customer_id")
+                    }
+                )
+
             # Admin can force delete - cascade delete payments first
             await database.db.customer_debit_payments.delete_many({"debit_id": debit_id})
             logging.warning(f"Admin {current_user['username']} cascade deleted {payments_count} payments for debit {debit_id}")
