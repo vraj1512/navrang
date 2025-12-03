@@ -12,7 +12,7 @@ from app import database
 from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import require_role
+from app.dependencies import require_role, require_ledger_access
 from app.services.cache_service import invalidate_cache
 
 # Import rate limiter from main server
@@ -44,9 +44,9 @@ async def get_pending_approvals(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_ledger_access)
 ):
-    """Get pending approvals with pagination (Admin only)"""
+    """Get pending approvals with pagination (Admin or users with Ledger View access)"""
     query = {"status": status} if status else {}
     result = await paginate_results(
         collection=database.db.pending_approvals,
@@ -479,7 +479,7 @@ async def reject_entry(
     return {"message": "Entry rejected"}
 
 @router.get("/approvals/count")
-async def get_approval_count(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Get count of pending approvals for notifications"""
+async def get_approval_count(current_user: dict = Depends(require_ledger_access)):
+    """Get count of pending approvals for notifications (Admin or users with Ledger View access)"""
     count = await database.db.pending_approvals.count_documents({"status": "pending"})
     return {"count": count}
