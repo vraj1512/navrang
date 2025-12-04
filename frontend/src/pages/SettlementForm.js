@@ -236,153 +236,276 @@ const SettlementForm = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 20;
+    const margin = 15;
     let yPosition = margin;
 
     // Helper function to add centered text
-    const addCenteredText = (text, y, fontSize = 12, style = 'normal') => {
+    const addCenteredText = (text, y, fontSize = 12, style = 'normal', color = [0, 0, 0]) => {
       doc.setFontSize(fontSize);
       doc.setFont('helvetica', style);
+      doc.setTextColor(...color);
       const textWidth = doc.getTextWidth(text);
       doc.text(text, (pageWidth - textWidth) / 2, y);
     };
 
-    // Border
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(0.5);
+    // Decorative Border
+    doc.setDrawColor(16, 185, 129); // Emerald
+    doc.setLineWidth(1.5);
     doc.rect(margin - 5, margin - 5, pageWidth - 2 * margin + 10, pageHeight - 2 * margin + 10);
 
-    // Header - Company Details
-    doc.setFillColor(16, 185, 129); // Emerald color
-    doc.rect(margin - 5, margin - 5, pageWidth - 2 * margin + 10, 35, 'F');
+    // Inner border accent
+    doc.setDrawColor(234, 179, 8); // Gold
+    doc.setLineWidth(0.5);
+    doc.rect(margin - 3, margin - 3, pageWidth - 2 * margin + 6, pageHeight - 2 * margin + 6);
 
+    // Header - Company Details with gradient effect
+    doc.setFillColor(16, 185, 129); // Emerald
+    doc.rect(margin - 5, margin - 5, pageWidth - 2 * margin + 10, 45, 'F');
+
+    // Gold accent bar
+    doc.setFillColor(234, 179, 8); // Gold
+    doc.rect(margin - 5, margin + 40, pageWidth - 2 * margin + 10, 3, 'F');
+
+    // Company name with large font
     doc.setTextColor(255, 255, 255);
-    addCenteredText(COMPANY_DETAILS.name, yPosition + 8, 22, 'bold');
-    yPosition += 12;
-    addCenteredText(COMPANY_DETAILS.address, yPosition + 8, 10, 'normal');
-    yPosition += 8;
-    addCenteredText(`GST: ${COMPANY_DETAILS.gst} | Phone: ${COMPANY_DETAILS.phone}`, yPosition + 8, 9, 'normal');
-    yPosition += 8;
-    addCenteredText(COMPANY_DETAILS.email, yPosition + 8, 9, 'normal');
+    addCenteredText('✦ NAVRANG JEWELLERS ✦', yPosition + 10, 26, 'bold', [255, 255, 255]);
+    yPosition += 15;
+
+    // Subtitle
+    addCenteredText('Trusted Since Generations', yPosition + 5, 9, 'italic', [234, 179, 8]);
+    yPosition += 10;
+
+    // Contact details
+    addCenteredText(COMPANY_DETAILS.address, yPosition + 3, 10, 'normal', [255, 255, 255]);
+    yPosition += 7;
+    addCenteredText(`GST: ${COMPANY_DETAILS.gst} | ☎ ${COMPANY_DETAILS.phone}`, yPosition, 9, 'normal', [255, 255, 255]);
 
     // Reset text color
     doc.setTextColor(0, 0, 0);
-    yPosition += 25;
+    yPosition += 20;
 
-    // Title
-    addCenteredText('SETTLEMENT VOUCHER', yPosition, 18, 'bold');
-    yPosition += 15;
+    // Title with decorative elements
+    doc.setFillColor(234, 179, 8, 0.1); // Light gold background
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 15, 'F');
+    addCenteredText('━━━  SETTLEMENT VOUCHER  ━━━', yPosition + 10, 20, 'bold', [16, 185, 129]);
+    yPosition += 20;
 
-    // Voucher Details
+    // Voucher Details with boxes
     const currentDate = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'
     });
-    const voucherNo = `NJ/${new Date().getFullYear()}/${Math.floor(Math.random() * 10000)}`;
+    const voucherNo = `NJ/${new Date().getFullYear()}/${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
 
+    // Voucher number and date boxes
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(0.5);
+
+    // Voucher No box
+    doc.rect(margin, yPosition, (pageWidth - 2 * margin) / 2 - 2, 12, 'FD');
     doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(16, 185, 129);
+    doc.text('Voucher No:', margin + 3, yPosition + 8);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Voucher No: ${voucherNo}`, margin, yPosition);
-    doc.text(`Date: ${currentDate}`, pageWidth - margin - 50, yPosition);
-    yPosition += 15;
+    doc.setTextColor(0, 0, 0);
+    doc.text(voucherNo, margin + 30, yPosition + 8);
 
-    // Supplier Details Box
-    doc.setFillColor(245, 245, 245);
-    doc.rect(margin, yPosition, pageWidth - 2 * margin, 40, 'F');
-    doc.setDrawColor(200, 200, 200);
-    doc.rect(margin, yPosition, pageWidth - 2 * margin, 40);
+    // Date box
+    doc.rect((pageWidth - 2 * margin) / 2 + margin + 2, yPosition, (pageWidth - 2 * margin) / 2 - 2, 12, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(16, 185, 129);
+    doc.text('Date:', (pageWidth - 2 * margin) / 2 + margin + 5, yPosition + 8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(0, 0, 0);
+    doc.text(currentDate, (pageWidth - 2 * margin) / 2 + margin + 18, yPosition + 8);
 
-    yPosition += 8;
+    yPosition += 18;
+
+    // Supplier Details Box with professional design
+    doc.setFillColor(252, 252, 253);
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(1);
+
+    const supplierBoxHeight = 42 +
+      (selectedSupplier.address ? 6 : 0) +
+      (selectedSupplier.gst_number ? 6 : 0) +
+      (selectedSupplier.contact || selectedSupplier.phone ? 6 : 0);
+
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, supplierBoxHeight, 'FD');
+
+    // Header bar for supplier section
+    doc.setFillColor(16, 185, 129);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 10, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(255, 255, 255);
+    doc.text('TO: SUPPLIER DETAILS', margin + 5, yPosition + 7);
+
+    yPosition += 16;
+    doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
-    doc.text('SUPPLIER DETAILS', margin + 5, yPosition);
-
-    yPosition += 8;
+    doc.text('Name:', margin + 5, yPosition);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.text(`Name: ${selectedSupplier.name}`, margin + 5, yPosition);
+    doc.text(selectedSupplier.name, margin + 25, yPosition);
     yPosition += 6;
+
     if (selectedSupplier.address) {
-      doc.text(`Address: ${selectedSupplier.address}`, margin + 5, yPosition);
-      yPosition += 6;
+      doc.setFont('helvetica', 'bold');
+      doc.text('Address:', margin + 5, yPosition);
+      doc.setFont('helvetica', 'normal');
+      const addressText = doc.splitTextToSize(selectedSupplier.address, pageWidth - 2 * margin - 35);
+      doc.text(addressText, margin + 25, yPosition);
+      yPosition += addressText.length * 5 + 1;
     }
     if (selectedSupplier.gst_number) {
-      doc.text(`GST No: ${selectedSupplier.gst_number}`, margin + 5, yPosition);
+      doc.setFont('helvetica', 'bold');
+      doc.text('GST No:', margin + 5, yPosition);
+      doc.setFont('helvetica', 'normal');
+      doc.text(selectedSupplier.gst_number, margin + 25, yPosition);
       yPosition += 6;
     }
-    if (selectedSupplier.phone) {
-      doc.text(`Phone: ${selectedSupplier.phone}`, margin + 5, yPosition);
+    if (selectedSupplier.contact || selectedSupplier.phone) {
+      doc.setFont('helvetica', 'bold');
+      doc.text('Phone:', margin + 5, yPosition);
+      doc.setFont('helvetica', 'normal');
+      doc.text(selectedSupplier.contact || selectedSupplier.phone, margin + 25, yPosition);
+      yPosition += 6;
     }
-
-    yPosition += 20;
-
-    // Gold Details Section
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text('GOLD DETAILS', margin, yPosition);
-    yPosition += 10;
-
-    // Gold Details Box
-    doc.setFillColor(16, 185, 129);
-    doc.setTextColor(255, 255, 255);
-    doc.rect(margin, yPosition, pageWidth - 2 * margin, 60, 'F');
 
     yPosition += 12;
-    doc.setFontSize(12);
+
+    // Gold Details Section with premium design
+    doc.setFillColor(16, 185, 129);
+    doc.setLineWidth(1.5);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 65, 'FD');
+
+    // Header bar
+    doc.setFillColor(234, 179, 8);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 12, 'F');
+
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    addCenteredText('⬥ GOLD SHIPMENT DETAILS ⬥', yPosition + 8, 14, 'bold', [255, 255, 255]);
+
+    yPosition += 20;
+    doc.setFillColor(16, 185, 129);
+    doc.rect(margin, yPosition, pageWidth - 2 * margin, 45, 'F');
 
     // Fine Weight
-    doc.text('Fine (999 purity):', margin + 10, yPosition);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`${amount} grams`, pageWidth - margin - 50, yPosition);
-    yPosition += 15;
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Fine Gold (999 purity):', margin + 10, yPosition + 10);
+    doc.setFontSize(16);
+    doc.text(`${amount} gm`, pageWidth - margin - 45, yPosition + 10);
+
+    // Divider line
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(0.3);
+    doc.line(margin + 5, yPosition + 15, pageWidth - margin - 5, yPosition + 15);
 
     // Insurance Value
+    yPosition += 20;
+    doc.setFontSize(13);
     doc.setFont('helvetica', 'bold');
-    doc.text('Insurance Value:', margin + 10, yPosition);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`₹ ${parseFloat(insuranceVal).toLocaleString('en-IN')}`, pageWidth - margin - 50, yPosition);
-    yPosition += 15;
+    doc.text('Insured Value:', margin + 10, yPosition);
+    doc.setFontSize(16);
+    doc.text(`₹ ${parseFloat(insuranceVal).toLocaleString('en-IN')}`, pageWidth - margin - 65, yPosition);
+
+    // Divider line
+    doc.line(margin + 5, yPosition + 5, pageWidth - margin - 5, yPosition + 5);
 
     // Courier
+    yPosition += 15;
+    doc.setFontSize(13);
     doc.setFont('helvetica', 'bold');
-    doc.text('Courier:', margin + 10, yPosition);
-    doc.setFont('helvetica', 'normal');
-    doc.text(courier, pageWidth - margin - 50, yPosition);
+    doc.text('Via Courier:', margin + 10, yPosition);
+    doc.setFontSize(14);
+    doc.text(courier, pageWidth - margin - 60, yPosition);
 
-    yPosition += 25;
+    yPosition += 15;
 
     // Notes
+    doc.setTextColor(0, 0, 0);
     if (notes) {
-      doc.setTextColor(0, 0, 0);
+      yPosition += 10;
+      doc.setFillColor(255, 251, 235);
+      doc.setDrawColor(234, 179, 8);
+      doc.setLineWidth(0.5);
+
+      const splitNotes = doc.splitTextToSize(notes, pageWidth - 2 * margin - 10);
+      const notesHeight = splitNotes.length * 5 + 12;
+
+      doc.rect(margin, yPosition, pageWidth - 2 * margin, notesHeight, 'FD');
+
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.text('Notes:', margin, yPosition);
-      yPosition += 6;
+      doc.setTextColor(234, 179, 8);
+      doc.text('Notes:', margin + 5, yPosition + 7);
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      const splitNotes = doc.splitTextToSize(notes, pageWidth - 2 * margin);
-      doc.text(splitNotes, margin, yPosition);
-      yPosition += splitNotes.length * 5;
-      yPosition += 10;
+      doc.setTextColor(60, 60, 60);
+      doc.text(splitNotes, margin + 5, yPosition + 15);
+
+      yPosition += notesHeight + 5;
     }
 
-    // Signatures
-    yPosition = pageHeight - 50;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.line(margin, yPosition, margin + 60, yPosition);
-    doc.line(pageWidth - margin - 60, yPosition, pageWidth - margin, yPosition);
-    doc.text('Supplier Signature', margin, yPosition + 6);
-    doc.text('Authorized Signatory', pageWidth - margin - 60, yPosition + 6);
-    doc.text('(Navrang Jewellers)', pageWidth - margin - 60, yPosition + 12);
+    // Signatures section with professional design
+    yPosition = pageHeight - 55;
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(0.5);
 
-    // Footer
+    // Left signature box
+    doc.rect(margin, yPosition, 70, 35);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(16, 185, 129);
+    doc.text('SUPPLIER', margin + 2, yPosition - 2);
+
+    yPosition += 28;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.3);
+    doc.line(margin + 5, yPosition, margin + 65, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(0, 0, 0);
+    doc.text('Signature & Stamp', margin + 15, yPosition + 4);
+
+    // Right signature box
+    yPosition = pageHeight - 55;
+    const rightBoxX = pageWidth - margin - 70;
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(0.5);
+    doc.rect(rightBoxX, yPosition, 70, 35);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(16, 185, 129);
+    doc.text('NAVRANG JEWELLERS', rightBoxX + 2, yPosition - 2);
+
+    yPosition += 28;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.3);
+    doc.line(rightBoxX + 5, yPosition, rightBoxX + 65, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(0, 0, 0);
+    doc.text('Authorized Signatory', rightBoxX + 8, yPosition + 4);
+
+    // Footer with decorative border
+    doc.setDrawColor(234, 179, 8);
+    doc.setLineWidth(0.8);
+    doc.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
+
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
-    addCenteredText('This is a computer-generated voucher', pageHeight - 15, 8, 'italic');
-    addCenteredText('Thank you for your business!', pageHeight - 10, 8, 'normal');
+    addCenteredText('✦ This is a computer-generated voucher ✦', pageHeight - 10, 8, 'italic', [100, 100, 100]);
+    addCenteredText('Thank you for your valuable business partnership!', pageHeight - 6, 8, 'normal', [16, 185, 129]);
 
     // Generate PDF blob
     const pdfBlob = doc.output('blob');
