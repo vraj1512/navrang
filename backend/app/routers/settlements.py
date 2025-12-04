@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
 from typing import Union
 import logging
+import os
 
 # Import dependencies from app/
 from app import database
@@ -15,6 +16,8 @@ from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role
 from app.services.cache_service import invalidate_cache
+from app.services.r2_service import get_r2_client
+from app.config import Config
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -22,6 +25,9 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+# R2 Configuration
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
 @router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
@@ -217,8 +223,8 @@ async def delete_settlement(
     settlement_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Delete settlement and invalidate related cache"""
-    # Get settlement first to access supplier_id for cache invalidation
+    """Delete settlement, its images from R2, and invalidate related cache"""
+    # Get settlement first to access supplier_id and images
     settlement = await database.db.settlements.find_one({"id": settlement_id})
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
@@ -227,6 +233,44 @@ async def delete_settlement(
     result = await database.db.settlements.delete_one({"id": settlement_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # Delete images from R2 storage (best effort - don't fail if image deletion fails)
+    images_deleted = 0
+    try:
+        client = get_r2_client()
+
+        # Delete voucher image if exists (old field)
+        if settlement.get('voucher_image'):
+            try:
+                url = settlement['voucher_image']
+                # Get the filename (last part after /)
+                key = url.split('/')[-1]
+                if key:
+                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                    images_deleted += 1
+                    logging.info(f"Deleted settlement voucher image: {key}")
+            except Exception as img_error:
+                logging.warning(f"Failed to delete voucher image from R2: {img_error}")
+
+        # Delete voucher PDF if exists (new field)
+        if settlement.get('voucher_pdf_url'):
+            try:
+                url = settlement['voucher_pdf_url']
+                # Get the filename (last part after /)
+                key = url.split('/')[-1]
+                if key:
+                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                    images_deleted += 1
+                    logging.info(f"Deleted settlement voucher PDF: {key}")
+            except Exception as pdf_error:
+                logging.warning(f"Failed to delete voucher PDF from R2: {pdf_error}")
+
+        if images_deleted > 0:
+            logging.info(f"Deleted settlement {settlement_id} and {images_deleted} files from R2")
+
+    except Exception as e:
+        logging.error(f"Error deleting images for settlement {settlement_id}: {e}")
+        # Continue - settlement is already deleted from DB
 
     # Invalidate ledger cache for this supplier
     supplier_id = settlement.get('supplier_id')
