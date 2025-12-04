@@ -15,7 +15,7 @@ class SettlementType(str, Enum):
 
 
 class Settlement(BaseModel):
-    """Settlement model"""
+    """Settlement model - No validation on read, accepts any data from DB"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     supplier_id: str
     supplier_name: str
@@ -31,6 +31,12 @@ class Settlement(BaseModel):
     insurance_value: Optional[float] = Field(None, le=100_000_000)  # Insurance value for shipment
     courier: Optional[str] = Field(None, max_length=200)  # Courier service name
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        # Allow extra fields from database that aren't in model
+        extra = "allow"
+        # Don't validate on assignment (for reading from DB)
+        validate_assignment = False
 
     @validator('amount', 'rate_per_gram', pre=True)
     def coerce_to_float(cls, v):

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, validator
 
 
 class Supplier(BaseModel):
-    """Supplier model"""
+    """Supplier model - No validation on read, accepts any data from DB"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     contact: Optional[str] = None
@@ -19,6 +19,12 @@ class Supplier(BaseModel):
     default_wastage: Optional[dict] = Field(default_factory=dict)
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     deleted_at: Optional[str] = None
+
+    class Config:
+        # Allow extra fields from database that aren't in model
+        extra = "allow"
+        # Don't validate on assignment (for reading from DB)
+        validate_assignment = False
 
 
 class SupplierCreate(BaseModel):
