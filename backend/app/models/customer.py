@@ -15,6 +15,9 @@ class Customer(BaseModel):
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     deleted_at: Optional[str] = None
 
+    class Config:
+        extra = "ignore"
+
 
 class CustomerCreate(BaseModel):
     """Customer creation model"""
@@ -39,6 +42,9 @@ class SalesEntry(BaseModel):
     description: str = Field(..., min_length=1, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        extra = "ignore"
 
 
 class SalesEntryCreate(BaseModel):

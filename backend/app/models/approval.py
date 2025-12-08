@@ -27,11 +27,19 @@ class PendingApproval(BaseModel):
     reviewed_at: Optional[str] = None
     rejection_reason: Optional[str] = None
 
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
+
 
 class ApprovalResponse(BaseModel):
     """Approval response model"""
     message: str
     approval_id: str
+
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
 
 
 class ModuleSettings(BaseModel):
@@ -41,3 +49,7 @@ class ModuleSettings(BaseModel):
     is_enabled: bool = True
     updated_by: str
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"

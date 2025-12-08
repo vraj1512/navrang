@@ -20,6 +20,9 @@ class JewelleryItem(BaseModel):
     jewellery_image: Optional[str] = None
     item_description: Optional[str] = Field(None, max_length=500)
 
+    class Config:
+        extra = "ignore"
+
     @validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
                'ghat_weight', 'fine_payable', 'extra_charges', pre=True)
     def coerce_to_float(cls, v):
@@ -71,6 +74,9 @@ class JewelleryEntry(BaseModel):
     notes: Optional[str] = None
     status: str = "pending"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        extra = "ignore"
 
 
 class JewelleryEntryCreate(BaseModel):

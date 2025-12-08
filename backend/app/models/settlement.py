@@ -89,3 +89,7 @@ class LedgerSummary(BaseModel):
     supplier_name: str
     total_fine_pending: float
     total_cash_pending: float
+
+    class Config:
+        # Ignore extra fields from database (like _id)
+        extra = "ignore"
