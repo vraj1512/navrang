@@ -23,6 +23,10 @@ class CustomerDebit(BaseModel):
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: Optional[str] = None
 
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
+
 
 class CustomerDebitCreate(BaseModel):
     """Customer debit creation model"""
@@ -61,6 +65,10 @@ class CustomerDebitPayment(BaseModel):
     notes: Optional[str] = Field(None, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
 
 
 class CustomerDebitPaymentCreate(BaseModel):

@@ -20,6 +20,10 @@ class PaymentReminder(BaseModel):
     push_sent: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
+
 
 class PaymentReminderCreate(BaseModel):
     """Payment reminder creation model"""

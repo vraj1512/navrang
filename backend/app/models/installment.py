@@ -27,6 +27,10 @@ class InstallmentPlan(BaseModel):
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
+
 
 class InstallmentPlanCreate(BaseModel):
     """Installment plan creation model"""
@@ -71,6 +75,10 @@ class InstallmentSchedule(BaseModel):
     days_overdue: int = 0
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
+
 
 class InstallmentPayment(BaseModel):
     """Installment payment model (actual payments)"""
@@ -84,6 +92,10 @@ class InstallmentPayment(BaseModel):
     notes: Optional[str] = None
     created_by: str
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    class Config:
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"
 
 
 class InstallmentPaymentCreate(BaseModel):
