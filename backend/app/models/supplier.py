@@ -21,24 +21,8 @@ class Supplier(BaseModel):
     deleted_at: Optional[str] = None
 
     class Config:
-        # Allow extra fields from database that aren't in model (like _id)
-        extra = "allow"
-        # Don't validate on assignment (for reading from DB)
-        validate_assignment = False
-        # CRITICAL: Exclude extra fields when converting to dict (prevents ObjectId serialization error)
-        json_encoders = {
-            # MongoDB ObjectId is not JSON serializable, so we ignore it
-        }
-
-    def dict(self, **kwargs):
-        """Override dict() to exclude extra fields like MongoDB's _id"""
-        # Only include fields defined in the model, not extra fields from DB
-        kwargs['exclude_unset'] = False
-        kwargs['exclude_none'] = False
-        d = super().dict(**kwargs)
-        # Remove any MongoDB-specific fields
-        d.pop('_id', None)
-        return d
+        # Ignore extra fields from database (like _id) but don't include them in output
+        extra = "ignore"  # Changed from "allow" to "ignore" - this prevents _id from being included
 
 
 class SupplierCreate(BaseModel):
