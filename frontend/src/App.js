@@ -18,6 +18,7 @@ import CustomerInstallments from "./pages/CustomerInstallments";
 import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";
 import R2ImageManager from "./pages/R2ImageManager";
+import ReportsPage from "./pages/ReportsPage";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -179,6 +180,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <R2ImageManager />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 🎯 NEW: Reports & Analytics - Admin Only */}
+            <Route
+              path="/reports"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <ReportsPage />
                 </ProtectedRoute>
               }
             />

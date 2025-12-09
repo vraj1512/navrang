@@ -83,6 +83,45 @@ const DataManagement = () => {
     }
   }, [selectedCollection, currentPage]);
 
+  // 🎯 NEW: Export Functions
+  const handleExportCustomers = async () => {
+    try {
+      const response = await get('/exports/customers/csv', { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `customers_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success("Customers exported successfully!");
+    } catch (error) {
+      console.error("Error exporting customers:", error);
+      toast.error("Failed to export customers");
+    }
+  };
+
+  const handleExportSettlements = async () => {
+    try {
+      const response = await get('/exports/settlements/csv', { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `settlements_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success("Settlements exported successfully!");
+    } catch (error) {
+      console.error("Error exporting settlements:", error);
+      toast.error("Failed to export settlements");
+    }
+  };
+
   // Fetch entries from selected collection
   const fetchData = async () => {
     setLoading(true);
@@ -431,13 +470,32 @@ const DataManagement = () => {
         <Card className="p-6 dark:bg-gray-800 dark:border-gray-700 transition-colors">
           <div className="flex justify-between items-center mb-4">
             <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Review Entries</h3>
-            <Button
-              onClick={fetchData}
-              disabled={loading}
-              className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white transition-colors"
-            >
-              {loading ? '🔄 Loading...' : '🔄 Refresh'}
-            </Button>
+            <div className="flex gap-2">
+              {/* 🎯 NEW: Export Button (conditionally shown) */}
+              {selectedCollection === 'customers' && (
+                <Button
+                  onClick={handleExportCustomers}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  📄 Export CSV
+                </Button>
+              )}
+              {selectedCollection === 'settlements' && (
+                <Button
+                  onClick={handleExportSettlements}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  📄 Export CSV
+                </Button>
+              )}
+              <Button
+                onClick={fetchData}
+                disabled={loading}
+                className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white transition-colors"
+              >
+                {loading ? '🔄 Loading...' : '🔄 Refresh'}
+              </Button>
+            </div>
           </div>
 
           {loading ? (

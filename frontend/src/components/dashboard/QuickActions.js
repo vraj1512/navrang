@@ -63,6 +63,15 @@ const QuickActions = ({ userRole }) => {
       bgLight: 'bg-red-50 dark:bg-red-900/20',
       path: '/notifications',
       roles: ['admin']
+    },
+    {
+      title: 'Reports',
+      description: 'Business analytics & insights',
+      icon: '📈',
+      color: 'from-pink-500 to-rose-600',
+      bgLight: 'bg-pink-50 dark:bg-pink-900/20',
+      path: '/reports',
+      roles: ['admin']
     }
   ];
 
