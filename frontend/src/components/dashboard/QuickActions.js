@@ -32,8 +32,8 @@ const QuickActions = ({ userRole }) => {
       title: 'View Ledger',
       description: 'Check supplier balances',
       icon: '📊',
-      color: 'from-blue-500 to-blue-600',
-      bgLight: 'bg-blue-50 dark:bg-blue-900/20',
+      color: 'from-green-500 to-green-600',
+      bgLight: 'bg-green-50 dark:bg-green-900/20',
       path: '/ledger',
       roles: ['admin', 'staff', 'karigar']
     },
@@ -41,8 +41,8 @@ const QuickActions = ({ userRole }) => {
       title: 'Manage Users',
       description: 'Add/edit staff accounts',
       icon: '👥',
-      color: 'from-purple-500 to-purple-600',
-      bgLight: 'bg-purple-50 dark:bg-purple-900/20',
+      color: 'from-green-700 to-green-800',
+      bgLight: 'bg-green-100 dark:bg-green-900/30',
       path: '/users',
       roles: ['admin']
     },
@@ -50,8 +50,8 @@ const QuickActions = ({ userRole }) => {
       title: 'Installments',
       description: 'Customer payment plans',
       icon: '💳',
-      color: 'from-indigo-500 to-indigo-600',
-      bgLight: 'bg-indigo-50 dark:bg-indigo-900/20',
+      color: 'from-teal-500 to-teal-600',
+      bgLight: 'bg-teal-50 dark:bg-teal-900/20',
       path: '/customer-installments',
       roles: ['admin', 'staff']
     },
@@ -68,8 +68,8 @@ const QuickActions = ({ userRole }) => {
       title: 'Reports',
       description: 'Business analytics & insights',
       icon: '📈',
-      color: 'from-pink-500 to-rose-600',
-      bgLight: 'bg-pink-50 dark:bg-pink-900/20',
+      color: 'from-cyan-500 to-cyan-600',
+      bgLight: 'bg-cyan-50 dark:bg-cyan-900/20',
       path: '/reports',
       roles: ['admin']
     }

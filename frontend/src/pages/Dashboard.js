@@ -136,7 +136,7 @@ const Dashboard = () => {
       description: 'Manage customer payments & vouchers',
       icon: '💳',
       path: '/customer-installments',
-      bgGradient: 'from-indigo-500 to-indigo-600',
+      bgGradient: 'from-teal-500 to-teal-600',
       requiredRoles: ['admin', 'staff'],
       status: 'Active'
     },
@@ -156,7 +156,7 @@ const Dashboard = () => {
       description: 'Manage users & roles',
       icon: '⚙️',
       path: '/users',
-      bgGradient: 'from-gray-600 to-gray-700',
+      bgGradient: 'from-green-700 to-green-800',
       requiredRoles: ['admin'],
       status: 'Active'
     },
@@ -176,7 +176,7 @@ const Dashboard = () => {
       description: 'Manage cloud storage images',
       icon: '🖼️',
       path: '/r2-images',
-      bgGradient: 'from-indigo-600 to-purple-600',
+      bgGradient: 'from-cyan-600 to-cyan-700',
       requiredRoles: ['admin'],
       status: 'Active'
     }
@@ -190,8 +190,8 @@ const Dashboard = () => {
   const getRoleBadgeColor = (role) => {
     switch (role) {
       case 'admin': return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 border-red-200 dark:border-red-700';
-      case 'staff': return 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-700';
-      case 'karigar': return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-700';
+      case 'staff': return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-700';
+      case 'karigar': return 'bg-teal-100 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-700';
       default: return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-600';
     }
   };
