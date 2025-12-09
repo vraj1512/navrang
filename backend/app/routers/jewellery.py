@@ -39,7 +39,10 @@ async def create_jewellery_entry(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        entry_obj = JewelleryEntry(**entry.dict())
+        # 🚨 CRITICAL FIX: Filter out None values to allow default_factory to work
+        # entry_date=None was overriding the default_factory, blocking new entries
+        entry_data = {k: v for k, v in entry.dict().items() if v is not None}
+        entry_obj = JewelleryEntry(**entry_data)
 
         # 🚨 P0 FIX: Validate items array is not empty
         if not entry_obj.items or len(entry_obj.items) == 0:
