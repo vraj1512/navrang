@@ -77,7 +77,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     gst_style = ParagraphStyle('GST', parent=header_style, fontSize=9, textColor=colors.HexColor('#475569'))
     story.append(Paragraph(f"GSTIN: {COMPANY_GST}", gst_style))
 
-    story.append(Spacer(1, 0.15*inch))
+    story.append(Spacer(1, 0.25*inch))  # Increased spacing to prevent overlap
 
     # Decorative line
     line_data = [['']]
@@ -107,7 +107,9 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     # ==================== VOUCHER DETAILS ====================
     voucher_date = settlement_data.get('settlement_date', datetime.now().isoformat())
-    voucher_id = settlement_data.get('id', 'N/A')
+    full_voucher_id = settlement_data.get('id', 'N/A')
+    # Shorten voucher ID - use last 8 characters for readability
+    voucher_id = full_voucher_id[-8:] if len(full_voucher_id) > 8 else full_voucher_id
     settlement_type = settlement_data.get('settlement_type', 'N/A')
 
     # Format date nicely - DD/MM/YYYY
@@ -122,13 +124,14 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     contact_person = supplier_data.get('contact_person') or 'N/A'
     phone = supplier_data.get('phone') or 'N/A'
     supplier_gst = supplier_data.get('gst_number') or 'N/A'
-    supplier_address = supplier_data.get('address') or 'N/A'
+    # Truncate long addresses to prevent overlap
+    supplier_address = (supplier_data.get('address') or 'N/A')[:50]
 
     # Voucher details table - with supplier GST and address
     details_data = [
-        ['Voucher No:', voucher_id[:40], 'Date:', formatted_date],
-        ['Supplier Name:', supplier_name, 'Settlement Type:', settlement_type],
-        ['Contact Person:', contact_person, 'Phone:', phone],
+        ['Voucher No:', voucher_id, 'Date:', formatted_date],
+        ['Supplier Name:', supplier_name[:30], 'Settlement Type:', settlement_type],
+        ['Contact Person:', contact_person[:25], 'Phone:', phone],
         ['Supplier GST:', supplier_gst, 'Address:', supplier_address],
     ]
 
@@ -179,26 +182,20 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(Spacer(1, 0.1*inch))
 
     # ==================== PAYMENT DETAILS ====================
-    # Get values (insurance value in amount field)
-    amount = settlement_data.get('amount') or 0  # This is insurance value
-    cash_paid = settlement_data.get('cash_paid') or 0
-
-    # Get insurance value (could be in fine_paid or amount depending on settlement type)
+    # FIX: Get insurance value directly from fine_paid (user enters this in popup)
     insurance_value = settlement_data.get('fine_paid') or 0
-    if insurance_value == 0 and settlement_type and 'fine' in settlement_type.lower():
-        # If fine_paid is 0, use amount as insurance value
-        insurance_value = amount
+    cash_paid = settlement_data.get('cash_paid') or 0
+    fine_grams = settlement_data.get('amount') or 0  # Fine metal in grams
 
-    # Build payment breakdown - WITHOUT rate column
+    # Build payment breakdown - simplified
     payment_data = [
-        ['Description', 'Amount', 'Insurance Value (Rs)']
+        ['Description', 'Amount (Rs)']
     ]
 
-    # Add insurance row
-    if settlement_type and 'fine' in settlement_type.lower() and amount > 0:
+    # Add insurance row - show insurance value (what user entered)
+    if insurance_value > 0:
         payment_data.append([
-            'Fine Metal/Jewellery',
-            f'{amount:.3f} grams',
+            f'Insurance Value ({fine_grams:.3f}g fine metal)',
             f'Rs {insurance_value:,.2f}'
         ])
 
@@ -206,7 +203,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     if cash_paid > 0:
         payment_data.append([
             'Cash Payment',
-            '-',
             f'Rs {cash_paid:,.2f}'
         ])
 
@@ -216,11 +212,10 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     # Add total row
     payment_data.append([
         'TOTAL PAYMENT',
-        '',
         f'Rs {total_payment:,.2f}'
     ])
 
-    payment_table = Table(payment_data, colWidths=[3.6*inch, 1.8*inch, 1.8*inch])
+    payment_table = Table(payment_data, colWidths=[4.8*inch, 2.4*inch])
     payment_table.setStyle(TableStyle([
         # Header row
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e40af')),
