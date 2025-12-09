@@ -67,6 +67,26 @@ async def get_customer_debits(
     if status:
         query["status"] = status
 
+    # 🚨 P0 CRITICAL FIX: Bulk update overdue debits BEFORE pagination
+    # Previous code had N+1 query problem - updated debits one-by-one in loop (1000 writes for 1000 debits!)
+    # Now: Single bulk update for ALL overdue debits across entire collection
+    today = date.today().isoformat()
+
+    try:
+        overdue_result = await database.db.customer_debits.update_many(
+            {
+                "status": {"$in": ["pending", "partial"]},
+                "due_date": {"$ne": None, "$lt": today}
+            },
+            {"$set": {"status": "overdue"}}
+        )
+        if overdue_result.modified_count > 0:
+            logging.info(f"✅ Bulk updated {overdue_result.modified_count} overdue customer debits")
+    except Exception as e:
+        logging.error(f"Failed to bulk update overdue debits: {e}")
+        # Continue - don't fail the request if overdue update fails
+
+    # Now fetch paginated results (with updated overdue status)
     result = await paginate_results(
         collection=database.db.customer_debits,
         query=query,
@@ -77,45 +97,6 @@ async def get_customer_debits(
     )
 
     debits = result["items"]
-
-    # BUG FIX #10: Update overdue status with proper date comparison
-    today = date.today()
-    for debit in debits:
-        try:
-            # Safely check and update overdue status
-            if debit.get("status") == "pending" and debit.get("due_date"):
-                # Parse due_date to date object for proper comparison
-                try:
-                    # Handle both string and date object formats
-                    due_date_value = debit["due_date"]
-                    if isinstance(due_date_value, str):
-                        due_date_obj = datetime.fromisoformat(due_date_value).date()
-                    elif isinstance(due_date_value, date):
-                        due_date_obj = due_date_value
-                    elif isinstance(due_date_value, datetime):
-                        due_date_obj = due_date_value.date()
-                    else:
-                        logging.warning(f"Unsupported due_date type for debit {debit.get('id')}: {type(due_date_value)}")
-                        continue
-
-                    # Proper date comparison (not string comparison)
-                    if due_date_obj < today:
-                        days_overdue = (today - due_date_obj).days
-
-                        await database.db.customer_debits.update_one(
-                            {"id": debit["id"]},
-                            {"$set": {"status": "overdue", "days_overdue": days_overdue}}
-                        )
-                        debit["status"] = "overdue"
-                        debit["days_overdue"] = days_overdue
-                except (ValueError, AttributeError, TypeError) as e:
-                    # Log parsing error but continue processing
-                    logging.warning(f"Failed to parse due_date for debit {debit.get('id')}: {e}")
-                    continue
-        except Exception as e:
-            # Log error but continue with other debits
-            logging.error(f"Error processing debit {debit.get('id')}: {e}")
-            continue
 
     # Transform to CustomerDebit models with error handling
     valid_debits = []

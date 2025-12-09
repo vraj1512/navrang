@@ -30,10 +30,16 @@ async def connect_to_mongodb():
     logging.info("🔄 Connecting to MongoDB...")
 
     try:
-        client = AsyncIOMotorClient(Config.MONGO_URL)
+        # 🚨 P0 FIX: Add connection timeouts to prevent indefinite hangs
+        client = AsyncIOMotorClient(
+            Config.MONGO_URL,
+            serverSelectionTimeoutMS=5000,  # 5 second timeout for server selection
+            connectTimeoutMS=5000,          # 5 second timeout for initial connection
+            socketTimeoutMS=30000           # 30 second timeout for socket operations
+        )
         db = client[Config.DB_NAME]
 
-        # Test connection
+        # Test connection with timeout
         await client.admin.command('ping')
 
         logging.info("✅ Connected to MongoDB successfully")
@@ -66,11 +72,12 @@ async def create_database_indexes():
     async def safe_create_index(collection, field_or_list, unique=False, name=None):
         """Safely create index, handling conflicts with existing indexes"""
         try:
+            # 🚨 P0 FIX: Remove deprecated 'background=True' parameter (deprecated in MongoDB 4.2+)
             await collection.create_index(
                 field_or_list,
                 unique=unique,
-                name=name,
-                background=True
+                name=name
+                # background=True  # REMOVED: Deprecated - all index builds are background by default now
             )
             return True
         except Exception as e:
@@ -189,10 +196,13 @@ async def init_default_users():
             requires_approval=False
         )
 
-        user_dict = user_obj.dict()
+        # 🚨 P0 FIX: Use model_dump() for Pydantic v2 (dict() is deprecated)
+        user_dict = user_obj.model_dump() if hasattr(user_obj, 'model_dump') else user_obj.dict()
         user_dict["password_hash"] = get_password_hash(temp_password)
         user_dict["must_change_password"] = True  # Force password change
-        user_dict["temp_password"] = temp_password  # Store temporarily (will be removed after first login)
+        # 🚨 P0 SECURITY FIX: NEVER store plaintext password in database, even temporarily!
+        # temp_password is only shown in console output, never stored in DB
+        # user_dict["temp_password"] = temp_password  # REMOVED - SECURITY VIOLATION
 
         await db.users.insert_one(user_dict)
 

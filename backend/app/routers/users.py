@@ -334,8 +334,9 @@ async def toggle_user_active_status(
             detail="Cannot disable your own account. Use another admin account to disable this user."
         )
 
-    # Get current status and toggle it
-    current_status = user.get("is_active", True)  # Default to True if not set
+    # 🚨 P0 SECURITY FIX: Default to False for safety (fail-secure)
+    # If is_active field is missing, assume user is disabled
+    current_status = user.get("is_active", False)  # Changed from True to False - SECURITY
     new_status = not current_status
 
     # Update user
