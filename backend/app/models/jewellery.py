@@ -69,7 +69,8 @@ class JewelleryEntry(BaseModel):
     """Jewellery entry model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    items: List[JewelleryItem]
+    # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
+    items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
     voucher_image: str
     notes: Optional[str] = None
     status: str = "pending"
@@ -81,11 +82,32 @@ class JewelleryEntry(BaseModel):
 
 class JewelleryEntryCreate(BaseModel):
     """Jewellery entry creation model"""
-    items: List[JewelleryItem]
+    # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
+    items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
     voucher_image: str
     notes: Optional[str] = None
     status: str = "pending"
     entry_date: Optional[str] = None  # Allow updating entry_date for backdating entries
+
+    @validator('entry_date')
+    def validate_entry_date(cls, v):
+        """
+        🚨 P1 FIX: Validate entry date is not in the future
+        Prevents accidental future-dated entries that could cause reporting issues
+        """
+        if v:
+            try:
+                from datetime import datetime, timezone, timedelta
+                entry_dt = datetime.fromisoformat(v.replace('Z', '+00:00'))
+                now = datetime.now(timezone.utc)
+                # Allow up to 1 day in the future (for timezone tolerance)
+                if entry_dt > now + timedelta(days=1):
+                    raise ValueError(f'Entry date cannot be more than 1 day in the future')
+            except ValueError as e:
+                if 'future' in str(e):
+                    raise
+                # If it's a parse error, let it through (will be caught elsewhere)
+        return v
 
     @validator('items')
     def validate_items_not_empty(cls, v):

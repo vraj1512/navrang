@@ -31,11 +31,15 @@ async def connect_to_mongodb():
 
     try:
         # 🚨 P0 FIX: Add connection timeouts to prevent indefinite hangs
+        # 🚨 P2 FIX: Add connection pool limits to prevent resource exhaustion
         client = AsyncIOMotorClient(
             Config.MONGO_URL,
             serverSelectionTimeoutMS=5000,  # 5 second timeout for server selection
             connectTimeoutMS=5000,          # 5 second timeout for initial connection
-            socketTimeoutMS=30000           # 30 second timeout for socket operations
+            socketTimeoutMS=30000,          # 30 second timeout for socket operations
+            maxPoolSize=50,                 # Max 50 connections in pool
+            minPoolSize=10,                 # Keep 10 connections warm
+            maxIdleTimeMS=45000             # Close idle connections after 45s
         )
         db = client[Config.DB_NAME]
 
@@ -113,6 +117,8 @@ async def create_database_indexes():
         await safe_create_index(db.jewellery_entries, "supplier_id", name="idx_jewellery_supplier_id")
         await safe_create_index(db.jewellery_entries, [("supplier_id", 1), ("created_at", -1)], name="idx_jewellery_supplier_date")
         await safe_create_index(db.jewellery_entries, "status", name="idx_jewellery_status")
+        # 🚨 P2 FIX: Add index on entry_date for date-range queries
+        await safe_create_index(db.jewellery_entries, "entry_date", name="idx_jewellery_entry_date")
 
         # Settlements collection
         await safe_create_index(db.settlements, "id", unique=True, name="idx_settlements_id")

@@ -1,0 +1,145 @@
+"""
+Health Check API Routes
+System monitoring and status endpoints
+"""
+from fastapi import APIRouter, Depends
+from datetime import datetime, timezone
+import logging
+
+from app import database
+from app.services.cache_service import redis_client
+from app.dependencies import get_current_user
+
+router = APIRouter()
+
+
+@router.get("/health")
+async def health_check():
+    """
+    🚨 P1 FIX: Health check endpoint for monitoring and load balancers
+    
+    Returns system health status without authentication (public endpoint)
+    Used by: Kubernetes/Docker health checks, monitoring tools, load balancers
+    """
+    status = {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "services": {}
+    }
+    
+    # Check MongoDB connection
+    try:
+        await database.db.command('ping')
+        status["services"]["mongodb"] = "healthy"
+    except Exception as e:
+        logging.error(f"MongoDB health check failed: {e}")
+        status["services"]["mongodb"] = "unhealthy"
+        status["status"] = "degraded"
+    
+    # Check Redis connection (optional service)
+    try:
+        if redis_client:
+            await redis_client.ping()
+            status["services"]["redis"] = "healthy"
+        else:
+            status["services"]["redis"] = "disabled"
+    except Exception as e:
+        logging.warning(f"Redis health check failed: {e}")
+        status["services"]["redis"] = "unhealthy"
+        # Redis failure doesn't mark system as degraded (it's optional)
+    
+    return status
+
+
+@router.get("/health/detailed")
+async def detailed_health_check(_: dict = Depends(get_current_user)):
+    """
+    🚨 P1 FIX: Detailed health check with metrics (requires authentication)
+    
+    Returns detailed system metrics for admin monitoring
+    Requires authentication to prevent information disclosure
+    """
+    from app.config import Config
+    
+    detailed_status = {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "version": "1.0.0",
+        "environment": "production",
+        "services": {},
+        "metrics": {}
+    }
+    
+    # MongoDB detailed check
+    try:
+        await database.db.command('ping')
+        # Get collection counts for metrics
+        users_count = await database.db.users.count_documents({})
+        customers_count = await database.db.customers.count_documents({"deleted_at": None})
+        suppliers_count = await database.db.suppliers.count_documents({"deleted_at": None})
+        
+        detailed_status["services"]["mongodb"] = {
+            "status": "healthy",
+            "connection": "active"
+        }
+        detailed_status["metrics"]["users"] = users_count
+        detailed_status["metrics"]["active_customers"] = customers_count
+        detailed_status["metrics"]["active_suppliers"] = suppliers_count
+        
+    except Exception as e:
+        logging.error(f"MongoDB detailed check failed: {e}")
+        detailed_status["services"]["mongodb"] = {
+            "status": "unhealthy",
+            "error": str(e)
+        }
+        detailed_status["status"] = "unhealthy"
+    
+    # Redis detailed check
+    try:
+        if redis_client:
+            await redis_client.ping()
+            # Get cache stats if available
+            info = await redis_client.info('stats')
+            detailed_status["services"]["redis"] = {
+                "status": "healthy",
+                "total_commands_processed": info.get('total_commands_processed', 0)
+            }
+        else:
+            detailed_status["services"]["redis"] = {
+                "status": "disabled",
+                "message": "Caching is disabled"
+            }
+    except Exception as e:
+        logging.warning(f"Redis detailed check failed: {e}")
+        detailed_status["services"]["redis"] = {
+            "status": "unhealthy",
+            "error": str(e)
+        }
+    
+    # R2 Storage check
+    try:
+        if Config.R2_ACCOUNT_ID != 'YOUR_ACCOUNT_ID':
+            detailed_status["services"]["r2_storage"] = {
+                "status": "configured",
+                "bucket": Config.R2_BUCKET_NAME
+            }
+        else:
+            detailed_status["services"]["r2_storage"] = {
+                "status": "not_configured"
+            }
+    except Exception as e:
+        detailed_status["services"]["r2_storage"] = {
+            "status": "error",
+            "error": str(e)
+        }
+    
+    return detailed_status
+
+
+@router.get("/ping")
+async def ping():
+    """
+    Simple ping endpoint for basic connectivity checks
+    Returns immediately without any database calls
+    """
+    return {"pong": True, "timestamp": datetime.now(timezone.utc).isoformat()}
