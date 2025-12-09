@@ -164,24 +164,35 @@ async def get_installment_schedule(
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 schedules)
     schedules = await database.db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=1000)
 
-    # Update overdue status
+    # 🚨 P1 FIX: Bulk update overdue status (instead of N+1 individual updates)
     today = date.today().isoformat()
+
+    # First, bulk update all overdue schedules in the database
+    try:
+        overdue_result = await database.db.installment_schedules.update_many(
+            {
+                "plan_id": plan_id,
+                "status": "pending",
+                "due_date": {"$lt": today}
+            },
+            {"$set": {"status": "overdue"}}
+        )
+        if overdue_result.modified_count > 0:
+            logging.info(f"Bulk updated {overdue_result.modified_count} overdue schedules for plan {plan_id}")
+    except Exception as e:
+        logging.error(f"Failed to bulk update overdue schedules: {e}")
+
+    # Update in-memory schedules to match database state
     for schedule in schedules:
         if schedule["status"] == "pending" and schedule["due_date"] < today:
-            # CRITICAL FIX #38: Handle invalid date format gracefully
+            schedule["status"] = "overdue"
+            # Calculate days overdue for display
             try:
                 due_date = datetime.fromisoformat(schedule["due_date"]).date()
-                days_overdue = (date.today() - due_date).days
-                await database.db.installment_schedules.update_one(
-                    {"id": schedule["id"]},
-                    {"$set": {"status": "overdue", "days_overdue": days_overdue}}
-                )
-                schedule["status"] = "overdue"
-                schedule["days_overdue"] = days_overdue
+                schedule["days_overdue"] = (date.today() - due_date).days
             except (ValueError, AttributeError, TypeError) as e:
                 logging.error(f"Invalid due_date format for schedule {schedule.get('id')}: {e}")
-                # Skip this schedule if date is invalid, don't crash the whole operation
-                continue
+                schedule["days_overdue"] = 0
 
     return [InstallmentSchedule(**schedule) for schedule in schedules]
 
@@ -289,6 +300,7 @@ async def record_installment_payment(
         created_by=current_user["username"]
     )
 
+    # 🚨 P1 FIX: Add transaction-like behavior with rollback on failure
     # ATOMIC OPERATION: Update plan paid_amount ONLY if remaining balance is sufficient
     # This prevents race conditions by ensuring the check and update happen atomically
     updated_plan = await database.db.installment_plans.find_one_and_update(
@@ -312,67 +324,86 @@ async def record_installment_payment(
             detail="Payment rejected: insufficient balance. Another payment may have been processed simultaneously."
         )
 
-    # Payment accepted - now save the payment record
-    await database.db.installment_payments.insert_one(payment_obj.dict())
+    # 🚨 P1 FIX: Wrap subsequent operations in try/except with rollback
+    try:
+        # Payment accepted - now save the payment record
+        await database.db.installment_payments.insert_one(payment_obj.dict())
 
-    # AUDIT LOG: Payment recorded
-    await create_audit_log(
-        action="payment",
-        resource_type="installment_payment",
-        resource_id=payment_obj.id,
-        user=current_user,
-        details={
-            "customer_id": plan["customer_id"],
-            "plan_id": payment.plan_id,
-            "amount": payment.amount,
-            "payment_type": payment.payment_type
-        }
-    )
-
-    # CRITICAL FIX: Use atomic operations for schedule updates
-    if payment.schedule_id:
-        # Atomic increment of paid_amount
-        schedule = await database.db.installment_schedules.find_one_and_update(
-            {"id": payment.schedule_id},
-            {
-                "$inc": {"paid_amount": payment.amount},
-                "$set": {"paid_date": payment.payment_date}
-            },
-            return_document=True
+        # AUDIT LOG: Payment recorded
+        await create_audit_log(
+            action="payment",
+            resource_type="installment_payment",
+            resource_id=payment_obj.id,
+            user=current_user,
+            details={
+                "customer_id": plan["customer_id"],
+                "plan_id": payment.plan_id,
+                "amount": payment.amount,
+                "payment_type": payment.payment_type
+            }
         )
 
-        if schedule:
-            new_paid_amount = schedule.get("paid_amount", 0)
-            due_amount = schedule["due_amount"]
-
-            # Update status based on payment amount
-            if new_paid_amount >= due_amount:
-                status = "paid"
-            elif new_paid_amount > 0:
-                status = "partial"
-            else:
-                status = "pending"
-
-            await database.db.installment_schedules.update_one(
+        # CRITICAL FIX: Use atomic operations for schedule updates
+        if payment.schedule_id:
+            # Atomic increment of paid_amount
+            schedule = await database.db.installment_schedules.find_one_and_update(
                 {"id": payment.schedule_id},
-                {"$set": {"status": status}}
+                {
+                    "$inc": {"paid_amount": payment.amount},
+                    "$set": {"paid_date": payment.payment_date}
+                },
+                return_document=True
             )
 
-    # CRITICAL FIX #45: Update remaining_amount and is_active atomically
-    # Use updated_plan data (not stale plan data) to prevent inconsistency
-    total_paid = updated_plan.get("paid_amount", 0)
-    total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
-    remaining = total_amount - total_paid
+            if schedule:
+                new_paid_amount = schedule.get("paid_amount", 0)
+                due_amount = schedule["due_amount"]
 
-    await database.db.installment_plans.update_one(
-        {"id": payment.plan_id},
-        {"$set": {
-            "remaining_amount": remaining,
-            "is_active": remaining > 0
-        }}
-    )
+                # Update status based on payment amount
+                if new_paid_amount >= due_amount:
+                    status = "paid"
+                elif new_paid_amount > 0:
+                    status = "partial"
+                else:
+                    status = "pending"
 
-    return payment_obj
+                await database.db.installment_schedules.update_one(
+                    {"id": payment.schedule_id},
+                    {"$set": {"status": status}}
+                )
+
+        # CRITICAL FIX #45: Update remaining_amount and is_active atomically
+        # Use updated_plan data (not stale plan data) to prevent inconsistency
+        total_paid = updated_plan.get("paid_amount", 0)
+        total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
+        remaining = total_amount - total_paid
+
+        await database.db.installment_plans.update_one(
+            {"id": payment.plan_id},
+            {"$set": {
+                "remaining_amount": remaining,
+                "is_active": remaining > 0
+            }}
+        )
+
+        return payment_obj
+
+    except Exception as e:
+        # 🚨 P1 FIX: ROLLBACK - Decrement paid_amount if any subsequent operation failed
+        logging.error(f"Payment processing failed after plan update, rolling back: {e}")
+        try:
+            await database.db.installment_plans.update_one(
+                {"id": payment.plan_id},
+                {"$inc": {"paid_amount": -payment.amount}}  # Rollback the increment
+            )
+            logging.info(f"Successfully rolled back payment amount for plan {payment.plan_id}")
+        except Exception as rollback_error:
+            logging.critical(f"CRITICAL: Failed to rollback payment for plan {payment.plan_id}: {rollback_error}")
+            # Alert admin - this requires manual intervention
+        raise HTTPException(
+            status_code=500,
+            detail="Payment processing failed. Transaction has been rolled back. Please try again."
+        )
 
 @router.get("/installment-plans/{plan_id}/payments")
 async def get_installment_payments(

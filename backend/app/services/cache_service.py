@@ -74,7 +74,17 @@ async def get_cached(key: str):
     try:
         value = await redis_client.get(key)
         if value:
-            return json.loads(value)
+            # 🚨 P1 FIX: Catch JSON decode errors to prevent app crash from corrupted cache
+            try:
+                return json.loads(value)
+            except json.JSONDecodeError as json_err:
+                logging.error(f"Cache JSON decode error for key '{key}': {json_err}. Invalidating corrupted cache.")
+                # Delete corrupted cache entry
+                try:
+                    await redis_client.delete(key)
+                except:
+                    pass
+                return None
         return None
     except Exception as e:
         logging.error(f"Redis get error: {e}")

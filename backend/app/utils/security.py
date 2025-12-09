@@ -1,14 +1,15 @@
 """
 Security Utilities
 
-Password hashing, JWT token generation and verification.
+Password hashing, JWT token generation and verification, input sanitization.
 """
 
 from datetime import datetime, timezone, timedelta
-from typing import Optional
+from typing import Optional, Any, Dict
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 from fastapi import HTTPException
+import re
 
 from ..config import Config
 
@@ -162,3 +163,68 @@ def generate_unique_filename(original_filename: str) -> str:
     unique_id = str(uuid.uuid4())
     timestamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     return f"{timestamp}_{unique_id}{file_ext}"
+
+
+def sanitize_mongodb_input(value: Any) -> Any:
+    """
+    🚨 P1 FIX: Sanitize user input to prevent NoSQL injection attacks
+
+    Removes MongoDB operators ($-prefixed keys) and dangerous patterns from user input.
+    This prevents injection attacks like: {"username": {"$ne": null}} bypassing authentication.
+
+    Args:
+        value: User input value (can be str, dict, list, or primitive)
+
+    Returns:
+        Sanitized value with MongoDB operators removed
+
+    Examples:
+        >>> sanitize_mongodb_input({"$ne": "admin"})
+        {}
+        >>> sanitize_mongodb_input({"name": "John", "$where": "this.age > 18"})
+        {"name": "John"}
+        >>> sanitize_mongodb_input(["normal", {"$gt": 5}])
+        ["normal", {}]
+    """
+    if isinstance(value, dict):
+        # Remove all keys starting with $ (MongoDB operators)
+        return {
+            k: sanitize_mongodb_input(v)
+            for k, v in value.items()
+            if not k.startswith("$")
+        }
+    elif isinstance(value, list):
+        # Recursively sanitize list items
+        return [sanitize_mongodb_input(item) for item in value]
+    elif isinstance(value, str):
+        # Escape special regex characters if used in $regex queries
+        # (already handled by re.escape() in search endpoints)
+        return value
+    else:
+        # Primitives (int, float, bool, None) are safe
+        return value
+
+
+def validate_field_name(field_name: str, allowed_fields: list) -> bool:
+    """
+    🚨 P1 FIX: Validate that field name is in allowed list
+
+    Prevents user-controlled field names in sort/filter operations.
+    Example attack: ?sort_by=password_hash (exposing sensitive fields)
+
+    Args:
+        field_name: Field name from user input
+        allowed_fields: List of allowed field names
+
+    Returns:
+        bool: True if field name is allowed
+
+    Raises:
+        HTTPException: If field name is not allowed
+    """
+    if field_name not in allowed_fields:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid field name '{field_name}'. Allowed fields: {', '.join(allowed_fields)}"
+        )
+    return True
