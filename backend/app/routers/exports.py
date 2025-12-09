@@ -67,14 +67,33 @@ async def export_ledger_to_csv(
     Admin only - sensitive financial data
     """
     try:
-        # Get ledger data (reuse existing aggregation logic)
+        # Fetch ledger data directly from database
+        from app.models.settlement import LedgerSummary
         from app.routers.ledger import get_ledger
-        ledger_data = await get_ledger(current_user)
-        
+
+        # Get ledger summaries
+        ledger_items = await get_ledger(current_user)
+
+        # Convert Pydantic models to dicts with proper field names
+        ledger_data = []
+        for item in ledger_items:
+            if isinstance(item, LedgerSummary):
+                ledger_data.append({
+                    'supplier_name': item.supplier_name,
+                    'total_fine_pending': item.total_fine_pending,
+                    'total_cash_pending': item.total_cash_pending
+                })
+            elif isinstance(item, dict):
+                ledger_data.append({
+                    'supplier_name': item.get('supplier_name', ''),
+                    'total_fine_pending': item.get('total_fine_pending', 0),
+                    'total_cash_pending': item.get('total_cash_pending', 0)
+                })
+
         csv_bytes = export_ledger_csv(ledger_data)
-        
+
         filename = f"ledger_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-        
+
         return Response(
             content=csv_bytes,
             media_type="text/csv",
@@ -96,13 +115,32 @@ async def export_ledger_to_excel(
     Admin only - sensitive financial data
     """
     try:
+        from app.models.settlement import LedgerSummary
         from app.routers.ledger import get_ledger
-        ledger_data = await get_ledger(current_user)
-        
+
+        # Get ledger summaries
+        ledger_items = await get_ledger(current_user)
+
+        # Convert Pydantic models to dicts with proper field names
+        ledger_data = []
+        for item in ledger_items:
+            if isinstance(item, LedgerSummary):
+                ledger_data.append({
+                    'supplier_name': item.supplier_name,
+                    'total_fine_pending': item.total_fine_pending,
+                    'total_cash_pending': item.total_cash_pending
+                })
+            elif isinstance(item, dict):
+                ledger_data.append({
+                    'supplier_name': item.get('supplier_name', ''),
+                    'total_fine_pending': item.get('total_fine_pending', 0),
+                    'total_cash_pending': item.get('total_cash_pending', 0)
+                })
+
         excel_bytes = export_ledger_excel(ledger_data)
-        
+
         filename = f"ledger_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-        
+
         return Response(
             content=excel_bytes,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
