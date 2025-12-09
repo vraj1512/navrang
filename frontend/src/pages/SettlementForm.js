@@ -645,8 +645,8 @@ const SettlementForm = () => {
     try {
       setShowVoucherModal(false);
 
-      // Generate and upload PDF voucher with insurance and courier details
-      const voucherPdfUrl = await generateVoucherPDF(insuranceValue, selectedCourier);
+      // FIX: Removed cloud upload - just save settlement data
+      // PDF will be generated on-demand when user clicks download button
 
       const settlementData = {
         supplier_id: selectedSupplier.id,
@@ -657,8 +657,6 @@ const SettlementForm = () => {
         cash_paid: settlementType === "money" ? parseFloat(amount) : null,
         notes: notes || null,
         voucher_image: voucherImage || null,
-        voucher_pdf_url: voucherPdfUrl,
-        voucher_generated_at: voucherPdfUrl ? new Date().toISOString() : null,
         insurance_value: parseFloat(insuranceValue),
         courier: selectedCourier
       };
@@ -668,10 +666,10 @@ const SettlementForm = () => {
       const response = await apiClient.post('/settlements', settlementData);
       const createdSettlement = response.data;
 
-      // 🎯 NEW: Show success with PDF download option
+      // 🎯 Show success with PDF download option
       toast.success(
         <div>
-          <p>Settlement recorded successfully with voucher!</p>
+          <p>Settlement recorded successfully!</p>
           <button
             onClick={() => downloadSettlementPDF(createdSettlement.id)}
             className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"

@@ -618,29 +618,44 @@ const LedgerView = () => {
                             </div>
                           )}
 
-                          {/* Voucher PDF */}
-                          {settlement.voucher_pdf_url && (
-                            <div className="mt-4">
-                              <a
-                                href={settlement.voucher_pdf_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn-primary text-sm px-4 py-2 inline-block bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white rounded-lg shadow-lg"
-                              >
-                                📄 View Voucher PDF
-                              </a>
-                              {settlement.courier && (
-                                <span className="ml-3 text-sm text-gray-600">
-                                  Courier: <span className="font-semibold text-emerald-700">{settlement.courier}</span>
-                                </span>
-                              )}
-                              {settlement.insurance_value && (
-                                <span className="ml-3 text-sm text-gray-600">
-                                  Insurance: <span className="font-semibold text-emerald-700">₹{settlement.insurance_value.toLocaleString('en-IN')}</span>
-                                </span>
-                              )}
-                            </div>
-                          )}
+                          {/* 🎯 NEW: Download PDF Button - Always available */}
+                          <div className="mt-4">
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const response = await apiClient.get(`/exports/settlement/${settlement.id}/pdf`, {
+                                    responseType: 'blob'
+                                  });
+                                  const blob = new Blob([response.data], { type: 'application/pdf' });
+                                  const url = window.URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = `settlement_${settlement.id}_${new Date().toISOString().split('T')[0]}.pdf`;
+                                  document.body.appendChild(a);
+                                  a.click();
+                                  document.body.removeChild(a);
+                                  window.URL.revokeObjectURL(url);
+                                  toast.success("PDF downloaded successfully!");
+                                } catch (error) {
+                                  console.error("Error downloading PDF:", error);
+                                  toast.error("Failed to download PDF");
+                                }
+                              }}
+                              className="btn-primary text-sm px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg shadow-lg"
+                            >
+                              📥 Download Settlement PDF
+                            </button>
+                            {settlement.courier && (
+                              <span className="ml-3 text-sm text-gray-600">
+                                Courier: <span className="font-semibold text-emerald-700">{settlement.courier}</span>
+                              </span>
+                            )}
+                            {settlement.insurance_value && (
+                              <span className="ml-3 text-sm text-gray-600">
+                                Insurance: <span className="font-semibold text-emerald-700">₹{settlement.insurance_value.toLocaleString('en-IN')}</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="flex gap-2">
                           <button
