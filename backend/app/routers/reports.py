@@ -1,0 +1,312 @@
+"""
+Advanced Reporting API Routes
+
+🎯 PHASE 6: Business intelligence and analytics reports
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime, timezone, timedelta
+from typing import Optional
+import logging
+
+from app import database
+from app.models.user import UserRole
+from app.dependencies import require_role
+
+router = APIRouter()
+
+
+@router.get("/reports/monthly-summary")
+async def get_monthly_summary(
+    year: int = Query(..., description="Year (e.g., 2025)"),
+    month: int = Query(..., ge=1, le=12, description="Month (1-12)"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    🎯 PHASE 6: Monthly business summary report
+    - Total jewellery entries
+    - Total settlements (fine + cash)
+    - Outstanding balances
+    - Top suppliers by volume
+    """
+    try:
+        # Create date range for the month
+        start_date = datetime(year, month, 1).isoformat()
+        if month == 12:
+            end_date = datetime(year + 1, 1, 1).isoformat()
+        else:
+            end_date = datetime(year, month + 1, 1).isoformat()
+        
+        # Count jewellery entries
+        entries_count = await database.db.jewellery_entries.count_documents({
+            "entry_date": {"$gte": start_date, "$lt": end_date}
+        })
+        
+        # Aggregate settlements
+        settlements_pipeline = [
+            {"$match": {
+                "settlement_date": {"$gte": start_date, "$lt": end_date}
+            }},
+            {"$group": {
+                "_id": None,
+                "total_fine_paid": {"$sum": "$fine_paid"},
+                "total_cash_paid": {"$sum": "$cash_paid"},
+                "count": {"$sum": 1}
+            }}
+        ]
+        
+        settlements_result = await database.db.settlements.aggregate(settlements_pipeline).to_list(1)
+        settlements_data = settlements_result[0] if settlements_result else {
+            "total_fine_paid": 0,
+            "total_cash_paid": 0,
+            "count": 0
+        }
+        
+        # Get current ledger balances
+        from app.routers.ledger import get_ledger
+        ledger = await get_ledger(current_user)
+        
+        total_fine_outstanding = sum(item['fine_balance'] for item in ledger)
+        total_cash_outstanding = sum(item['cash_balance'] for item in ledger)
+        
+        # Top 5 suppliers by settlement volume
+        top_suppliers_pipeline = [
+            {"$match": {
+                "settlement_date": {"$gte": start_date, "$lt": end_date}
+            }},
+            {"$group": {
+                "_id": "$supplier_id",
+                "supplier_name": {"$first": "$supplier_name"},
+                "total_settlements": {"$sum": 1},
+                "total_fine": {"$sum": "$fine_paid"},
+                "total_cash": {"$sum": "$cash_paid"}
+            }},
+            {"$sort": {"total_cash": -1}},
+            {"$limit": 5}
+        ]
+        
+        top_suppliers = await database.db.settlements.aggregate(top_suppliers_pipeline).to_list(5)
+        
+        return {
+            "period": f"{year}-{month:02d}",
+            "jewellery_entries": entries_count,
+            "settlements": {
+                "count": settlements_data["count"],
+                "total_fine_paid": settlements_data["total_fine_paid"],
+                "total_cash_paid": settlements_data["total_cash_paid"]
+            },
+            "outstanding_balances": {
+                "fine": total_fine_outstanding,
+                "cash": total_cash_outstanding
+            },
+            "top_suppliers": top_suppliers
+        }
+        
+    except Exception as e:
+        logging.error(f"Monthly summary report failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+
+
+@router.get("/reports/supplier-activity")
+async def get_supplier_activity_report(
+    supplier_id: str,
+    days: int = Query(30, ge=1, le=365, description="Number of days to look back"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    🎯 PHASE 6: Individual supplier activity report
+    - Recent entries
+    - Recent settlements
+    - Balance trend
+    """
+    try:
+        start_date = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        
+        # Get supplier info
+        supplier = await database.db.suppliers.find_one({"id": supplier_id})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+        
+        # Count entries
+        entries_count = await database.db.jewellery_entries.count_documents({
+            "items.supplier_id": supplier_id,
+            "entry_date": {"$gte": start_date}
+        })
+        
+        # Recent settlements
+        settlements = await database.db.settlements.find({
+            "supplier_id": supplier_id,
+            "settlement_date": {"$gte": start_date}
+        }).sort("settlement_date", -1).to_list(10)
+        
+        # Aggregate totals
+        fine_pipeline = [
+            {"$match": {
+                "items.supplier_id": supplier_id,
+                "entry_date": {"$gte": start_date}
+            }},
+            {"$unwind": "$items"},
+            {"$match": {"items.supplier_id": supplier_id}},
+            {"$group": {
+                "_id": None,
+                "total_fine": {"$sum": {"$toDouble": "$items.fine_payable"}},
+                "total_cash": {"$sum": {"$toDouble": "$items.extra_charges"}}
+            }}
+        ]
+        
+        entries_result = await database.db.jewellery_entries.aggregate(fine_pipeline).to_list(1)
+        entries_totals = entries_result[0] if entries_result else {"total_fine": 0, "total_cash": 0}
+        
+        settlements_total = sum(s.get("fine_paid", 0) for s in settlements)
+        cash_total = sum(s.get("cash_paid", 0) for s in settlements)
+        
+        return {
+            "supplier": {
+                "id": supplier["id"],
+                "name": supplier["name"],
+                "contact_person": supplier.get("contact_person"),
+                "phone": supplier.get("phone")
+            },
+            "period_days": days,
+            "activity": {
+                "jewellery_entries": entries_count,
+                "settlements_count": len(settlements),
+                "fine_from_entries": entries_totals["total_fine"],
+                "fine_from_settlements": settlements_total,
+                "cash_from_entries": entries_totals["total_cash"],
+                "cash_from_settlements": cash_total
+            },
+            "recent_settlements": settlements
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Supplier activity report failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+
+
+@router.get("/reports/overdue-summary")
+async def get_overdue_summary(
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    🎯 PHASE 6: Summary of all overdue items
+    - Overdue debits
+    - Overdue installments
+    - Total outstanding amounts
+    """
+    try:
+        # Overdue debits
+        overdue_debits = await database.db.customer_debits.count_documents({
+            "status": "overdue"
+        })
+        
+        overdue_debits_pipeline = [
+            {"$match": {"status": "overdue"}},
+            {"$group": {
+                "_id": None,
+                "total_amount": {"$sum": "$remaining_amount"}
+            }}
+        ]
+        
+        debits_result = await database.db.customer_debits.aggregate(overdue_debits_pipeline).to_list(1)
+        debits_total = debits_result[0]["total_amount"] if debits_result else 0
+        
+        # Overdue installments
+        overdue_schedules = await database.db.installment_schedules.count_documents({
+            "status": "overdue"
+        })
+        
+        overdue_schedules_pipeline = [
+            {"$match": {"status": "overdue"}},
+            {"$group": {
+                "_id": None,
+                "total_amount": {"$sum": {"$subtract": ["$due_amount", {"$ifNull": ["$paid_amount", 0]}]}}
+            }}
+        ]
+        
+        schedules_result = await database.db.installment_schedules.aggregate(overdue_schedules_pipeline).to_list(1)
+        schedules_total = schedules_result[0]["total_amount"] if schedules_result else 0
+        
+        return {
+            "overdue_debits": {
+                "count": overdue_debits,
+                "total_outstanding": debits_total
+            },
+            "overdue_installments": {
+                "count": overdue_schedules,
+                "total_outstanding": schedules_total
+            },
+            "grand_total_overdue": debits_total + schedules_total
+        }
+        
+    except Exception as e:
+        logging.error(f"Overdue summary report failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+
+
+@router.get("/reports/payment-collection")
+async def get_payment_collection_report(
+    start_date: str,
+    end_date: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    🎯 PHASE 6: Payment collection report for date range
+    - Total payments received (debits + installments)
+    - Payment methods breakdown
+    - Daily collection trend
+    """
+    try:
+        # Debit payments
+        debit_payments_pipeline = [
+            {"$match": {
+                "payment_date": {"$gte": start_date, "$lte": end_date}
+            }},
+            {"$group": {
+                "_id": "$payment_method",
+                "count": {"$sum": 1},
+                "total": {"$sum": "$payment_amount"}
+            }}
+        ]
+        
+        debit_payments = await database.db.customer_debit_payments.aggregate(debit_payments_pipeline).to_list(10)
+        
+        # Installment payments
+        installment_payments_pipeline = [
+            {"$match": {
+                "payment_date": {"$gte": start_date, "$lte": end_date}
+            }},
+            {"$group": {
+                "_id": "$payment_type",
+                "count": {"$sum": 1},
+                "total": {"$sum": "$amount"}
+            }}
+        ]
+        
+        installment_payments = await database.db.installment_payments.aggregate(installment_payments_pipeline).to_list(10)
+        
+        total_collected = (
+            sum(p["total"] for p in debit_payments) +
+            sum(p["total"] for p in installment_payments)
+        )
+        
+        return {
+            "period": {
+                "start": start_date,
+                "end": end_date
+            },
+            "total_collected": total_collected,
+            "debit_payments": {
+                "by_method": debit_payments,
+                "total": sum(p["total"] for p in debit_payments)
+            },
+            "installment_payments": {
+                "by_type": installment_payments,
+                "total": sum(p["total"] for p in installment_payments)
+            }
+        }
+        
+    except Exception as e:
+        logging.error(f"Payment collection report failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")

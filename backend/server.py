@@ -93,8 +93,12 @@ app.include_router(jewellery_router, prefix="/api")
 app.include_router(settlements_router, prefix="/api")
 app.include_router(ledger_router, prefix="/api")
 app.include_router(analytics_router, prefix="/api")
+# 🎯 NEW PHASE IMPLEMENTATIONS
+app.include_router(health_router, prefix="/api")
+app.include_router(exports_router, prefix="/api")
+app.include_router(reports_router, prefix="/api")
 
-logging.info("✅ All 79 API endpoints loaded across 16 routers")
+logging.info("✅ All 95+ API endpoints loaded across 19 routers")
 
 # ============ CORS CONFIGURATION ============
 
