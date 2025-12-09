@@ -155,9 +155,10 @@ async def get_supplier_activity_report(
         
         entries_result = await database.db.jewellery_entries.aggregate(fine_pipeline).to_list(1)
         entries_totals = entries_result[0] if entries_result else {"total_fine": 0, "total_cash": 0}
-        
-        settlements_total = sum(s.get("fine_paid", 0) for s in settlements)
-        cash_total = sum(s.get("cash_paid", 0) for s in settlements)
+
+        # FIX: Handle None values in settlements - use 'or 0' instead of get default
+        settlements_total = sum(s.get("fine_paid") or 0 for s in settlements)
+        cash_total = sum(s.get("cash_paid") or 0 for s in settlements)
         
         return {
             "supplier": {
