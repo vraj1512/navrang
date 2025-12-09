@@ -5,6 +5,7 @@ Manages file uploads to Cloudflare R2 (S3-compatible object storage).
 """
 
 import boto3
+from botocore.config import Config as BotoConfig  # 🚨 P1 FIX: For timeout configuration
 import logging
 import threading  # 🚨 P0 FIX: Thread safety for client initialization
 from fastapi import HTTPException
@@ -46,14 +47,25 @@ def get_r2_client():
                     )
 
                 try:
+                    # 🚨 P1 FIX: Add timeout configuration to prevent hung uploads
+                    boto_config = BotoConfig(
+                        connect_timeout=10,  # 10 seconds to establish connection
+                        read_timeout=300,    # 5 minutes for file upload/download
+                        retries={
+                            'max_attempts': 3,
+                            'mode': 'standard'
+                        }
+                    )
+
                     s3_client = boto3.client(
                         's3',
                         endpoint_url=f'https://{Config.R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
                         aws_access_key_id=Config.R2_ACCESS_KEY_ID,
                         aws_secret_access_key=Config.R2_SECRET_ACCESS_KEY,
-                        region_name='auto'
+                        region_name='auto',
+                        config=boto_config
                     )
-                    logging.info("✅ R2 client initialized successfully")
+                    logging.info("✅ R2 client initialized successfully with timeout config")
 
                 except Exception as e:
                     logging.error(f"❌ Failed to initialize R2 client: {e}")

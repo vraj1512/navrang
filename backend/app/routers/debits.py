@@ -208,7 +208,8 @@ async def get_debit_payments(
     _: dict = Depends(get_current_user)
 ):
     """Get all payments for a customer debit"""
-    payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=None)
+    # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments per debit)
+    payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=1000)
     return [CustomerDebitPayment(**payment) for payment in payments]
 
 @router.put("/customer-debits/{debit_id}", response_model=CustomerDebit)
@@ -330,7 +331,8 @@ async def delete_customer_debit(
     if payments_count > 0:
         if is_admin:
             # CRITICAL FIX #3: Audit log each payment before cascade delete
-            payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).to_list(None)
+            # 🚨 P1 FIX: Add limit to prevent memory exhaustion (max 1000 payments)
+            payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).to_list(length=1000)
             for payment in payments:
                 await create_audit_log(
                     action="cascade_delete",
