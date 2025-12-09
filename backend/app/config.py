@@ -82,6 +82,13 @@ class Config:
                 "and R2_SECRET_ACCESS_KEY in environment variables."
             )
 
+        # 🚨 P0 FIX: Validate R2_BUCKET_NAME is set (prevent None crashes)
+        if not cls.R2_BUCKET_NAME or cls.R2_BUCKET_NAME == 'navratna-jewellers':
+            raise ValueError(
+                "❌ CRITICAL: R2_BUCKET_NAME not configured! Set R2_BUCKET_NAME in environment variables. "
+                "The default placeholder value is not valid for production."
+            )
+
         # Check OneSignal configuration
         cls.ONESIGNAL_ENABLED = bool(
             cls.ONESIGNAL_APP_ID and

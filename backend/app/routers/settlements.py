@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Union
 import logging
 import os
+from urllib.parse import urlparse  # 🚨 P0 FIX: Proper URL parsing for security
 
 # Import dependencies from app/
 from app import database
@@ -243,12 +244,16 @@ async def delete_settlement(
         if settlement.get('voucher_image'):
             try:
                 url = settlement['voucher_image']
-                # Get the filename (last part after /)
-                key = url.split('/')[-1]
-                if key:
+                # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
+                parsed = urlparse(url)
+                key = parsed.path.lstrip('/')  # Remove leading slash
+                # Validate: key must not be empty and must not contain path separators
+                if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                     images_deleted += 1
                     logging.info(f"Deleted settlement voucher image: {key}")
+                else:
+                    logging.warning(f"Invalid or suspicious file key in URL: {url}")
             except Exception as img_error:
                 logging.warning(f"Failed to delete voucher image from R2: {img_error}")
 
@@ -256,12 +261,16 @@ async def delete_settlement(
         if settlement.get('voucher_pdf_url'):
             try:
                 url = settlement['voucher_pdf_url']
-                # Get the filename (last part after /)
-                key = url.split('/')[-1]
-                if key:
+                # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
+                parsed = urlparse(url)
+                key = parsed.path.lstrip('/')  # Remove leading slash
+                # Validate: key must not be empty and must not contain path separators
+                if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                     images_deleted += 1
                     logging.info(f"Deleted settlement voucher PDF: {key}")
+                else:
+                    logging.warning(f"Invalid or suspicious file key in URL: {url}")
             except Exception as pdf_error:
                 logging.warning(f"Failed to delete voucher PDF from R2: {pdf_error}")
 

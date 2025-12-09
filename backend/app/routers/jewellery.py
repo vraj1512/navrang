@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
 from typing import Union
 import logging
+from urllib.parse import urlparse  # 🚨 P0 FIX: Proper URL parsing for security
 
 # Import dependencies from app/
 from app import database
@@ -267,14 +268,17 @@ async def delete_jewellery_entry(
         # Delete voucher image if exists
         if entry.get('voucher_image'):
             try:
-                # Extract key from URL: https://pub-xxx.r2.dev/filename.jpg -> filename.jpg
                 url = entry['voucher_image']
-                # Get the filename (last part after /)
-                key = url.split('/')[-1]
-                if key:
+                # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
+                parsed = urlparse(url)
+                key = parsed.path.lstrip('/')  # Remove leading slash
+                # Validate: key must not be empty and must not contain path separators
+                if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                     images_deleted += 1
                     logging.info(f"Deleted voucher image: {key}")
+                else:
+                    logging.warning(f"Invalid or suspicious file key in URL: {url}")
             except Exception as img_error:
                 logging.warning(f"Failed to delete voucher image from R2: {img_error}")
 
@@ -284,12 +288,16 @@ async def delete_jewellery_entry(
                 if item.get('jewellery_image'):
                     try:
                         url = item['jewellery_image']
-                        # Get the filename (last part after /)
-                        key = url.split('/')[-1]
-                        if key:
+                        # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
+                        parsed = urlparse(url)
+                        key = parsed.path.lstrip('/')  # Remove leading slash
+                        # Validate: key must not be empty and must not contain path separators
+                        if key and '/' not in key and '..' not in key:
                             client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             images_deleted += 1
                             logging.info(f"Deleted jewellery image: {key}")
+                        else:
+                            logging.warning(f"Invalid or suspicious file key in URL: {url}")
                     except Exception as img_error:
                         logging.warning(f"Failed to delete jewellery image from R2: {img_error}")
 

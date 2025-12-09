@@ -6,6 +6,7 @@ Manages file uploads to Cloudflare R2 (S3-compatible object storage).
 
 import boto3
 import logging
+import threading  # 🚨 P0 FIX: Thread safety for client initialization
 from fastapi import HTTPException
 
 from ..config import Config
@@ -13,11 +14,15 @@ from ..config import Config
 
 # R2 client (lazy initialization)
 s3_client = None
+# 🚨 P0 FIX: Thread lock to prevent race condition in client initialization
+_client_lock = threading.Lock()
 
 
 def get_r2_client():
     """
     Get or create R2 client (lazy initialization)
+
+    🚨 P0 FIX: Now thread-safe with double-checked locking pattern
 
     Returns:
         boto3.client: S3-compatible client for Cloudflare R2
@@ -27,29 +32,34 @@ def get_r2_client():
     """
     global s3_client
 
+    # Double-checked locking: First check without lock for performance
     if s3_client is None:
-        # Check if credentials are configured
-        if Config.R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID':
-            raise HTTPException(
-                status_code=500,
-                detail="Cloudflare R2 is not configured. Please add your R2 credentials to backend/.env file."
-            )
+        # 🚨 P0 FIX: Acquire lock to prevent race condition
+        with _client_lock:
+            # Second check with lock (another thread might have initialized it)
+            if s3_client is None:
+                # Check if credentials are configured
+                if Config.R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID':
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Cloudflare R2 is not configured. Please add your R2 credentials to backend/.env file."
+                    )
 
-        try:
-            s3_client = boto3.client(
-                's3',
-                endpoint_url=f'https://{Config.R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
-                aws_access_key_id=Config.R2_ACCESS_KEY_ID,
-                aws_secret_access_key=Config.R2_SECRET_ACCESS_KEY,
-                region_name='auto'
-            )
-            logging.info("✅ R2 client initialized successfully")
+                try:
+                    s3_client = boto3.client(
+                        's3',
+                        endpoint_url=f'https://{Config.R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
+                        aws_access_key_id=Config.R2_ACCESS_KEY_ID,
+                        aws_secret_access_key=Config.R2_SECRET_ACCESS_KEY,
+                        region_name='auto'
+                    )
+                    logging.info("✅ R2 client initialized successfully")
 
-        except Exception as e:
-            logging.error(f"❌ Failed to initialize R2 client: {e}")
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to initialize R2 client: {str(e)}"
-            )
+                except Exception as e:
+                    logging.error(f"❌ Failed to initialize R2 client: {e}")
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"Failed to initialize R2 client: {str(e)}"
+                    )
 
     return s3_client
