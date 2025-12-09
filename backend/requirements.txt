@@ -74,12 +74,8 @@ sentry-sdk[fastapi]==2.18.0
 redis==5.0.1
 APScheduler==3.10.4
 
-# Background Job Scheduler
-apscheduler==3.10.4
-
 # PDF Generation
 reportlab==4.0.7
-Pillow==10.1.0
 
-# CSV/Excel Export  
+# CSV/Excel Export
 openpyxl==3.1.2
