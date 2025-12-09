@@ -40,6 +40,9 @@ from app.routers import (
     settlements_router,
     ledger_router,
     analytics_router,
+    health_router,
+    exports_router,
+    reports_router,
 )
 
 # Validate configuration on startup
