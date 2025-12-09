@@ -1,6 +1,6 @@
 """
-API Routers - Phase 2 Complete
-All 74 endpoints extracted into modular routers
+API Routers - Phase 2 Complete + NEW PHASES
+All endpoints extracted into modular routers
 """
 from .core import router as core_router
 from .auth import router as auth_router
@@ -18,6 +18,10 @@ from .jewellery import router as jewellery_router
 from .settlements import router as settlements_router
 from .ledger import router as ledger_router
 from .analytics import router as analytics_router
+# 🎯 NEW PHASE IMPLEMENTATIONS
+from .health import router as health_router
+from .exports import router as exports_router
+from .reports import router as reports_router
 
 __all__ = [
     "core_router",
@@ -36,4 +40,8 @@ __all__ = [
     "settlements_router",
     "ledger_router",
     "analytics_router",
+    # NEW
+    "health_router",
+    "exports_router",
+    "reports_router",
 ]

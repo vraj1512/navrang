@@ -1,0 +1,177 @@
+"""
+Data Export API Routes
+
+🎯 PHASE 4 & 5: PDF generation and CSV/Excel exports
+"""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from datetime import datetime
+import logging
+
+from app import database
+from app.models.user import UserRole
+from app.dependencies import require_role
+from app.services.pdf_generator import generate_settlement_pdf
+from app.services.export_service import (
+    export_ledger_csv,
+    export_ledger_excel,
+    export_customers_csv,
+    export_settlements_csv
+)
+
+router = APIRouter()
+
+
+@router.get("/exports/settlement/{settlement_id}/pdf")
+async def export_settlement_pdf(
+    settlement_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    🎯 PHASE 4: Generate PDF voucher for settlement
+    Returns a professional PDF document for printing/emailing
+    """
+    # Get settlement data
+    settlement = await database.db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+    
+    # Get supplier data
+    supplier = await database.db.suppliers.find_one({"id": settlement["supplier_id"]})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    try:
+        pdf_bytes = generate_settlement_pdf(settlement, supplier)
+        
+        filename = f"settlement_{settlement_id}_{datetime.now().strftime('%Y%m%d')}.pdf"
+        
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"PDF generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {str(e)}")
+
+
+@router.get("/exports/ledger/csv")
+async def export_ledger_to_csv(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    🎯 PHASE 5: Export complete ledger to CSV
+    Admin only - sensitive financial data
+    """
+    try:
+        # Get ledger data (reuse existing aggregation logic)
+        from app.routers.ledger import get_ledger
+        ledger_data = await get_ledger(current_user)
+        
+        csv_bytes = export_ledger_csv(ledger_data)
+        
+        filename = f"ledger_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"CSV export failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to export CSV: {str(e)}")
+
+
+@router.get("/exports/ledger/excel")
+async def export_ledger_to_excel(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    🎯 PHASE 5: Export complete ledger to Excel with formatting
+    Admin only - sensitive financial data
+    """
+    try:
+        from app.routers.ledger import get_ledger
+        ledger_data = await get_ledger(current_user)
+        
+        excel_bytes = export_ledger_excel(ledger_data)
+        
+        filename = f"ledger_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
+        return Response(
+            content=excel_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"Excel export failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to export Excel: {str(e)}")
+
+
+@router.get("/exports/customers/csv")
+async def export_customers_to_csv(
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    🎯 PHASE 5: Export customer list to CSV
+    """
+    try:
+        customers = await database.db.customers.find(
+            {"deleted_at": None}
+        ).sort("name", 1).to_list(length=10000)
+        
+        csv_bytes = export_customers_csv(customers)
+        
+        filename = f"customers_{datetime.now().strftime('%Y%m%d')}.csv"
+        
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"Customer export failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to export customers: {str(e)}")
+
+
+@router.get("/exports/settlements/csv")
+async def export_settlements_to_csv(
+    supplier_id: str = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    🎯 PHASE 5: Export settlements to CSV
+    Optional supplier_id filter
+    """
+    try:
+        query = {}
+        if supplier_id:
+            query["supplier_id"] = supplier_id
+        
+        settlements = await database.db.settlements.find(query).sort(
+            "settlement_date", -1
+        ).to_list(length=10000)
+        
+        csv_bytes = export_settlements_csv(settlements)
+        
+        filename = f"settlements_{datetime.now().strftime('%Y%m%d')}.csv"
+        
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"Settlements export failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to export settlements: {str(e)}")
