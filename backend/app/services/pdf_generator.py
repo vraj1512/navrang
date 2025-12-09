@@ -10,10 +10,9 @@ from datetime import datetime
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import inch
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
-from reportlab.pdfgen import canvas
 
 # Company details
 COMPANY_NAME = "NAVRANG JEWELLERS"
@@ -55,7 +54,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         spaceAfter=5,
         alignment=TA_CENTER,
         fontName='Helvetica-Bold',
-        letterSpacing=2
     )
 
     header_style = ParagraphStyle(
@@ -65,33 +63,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         textColor=colors.HexColor('#64748b'),
         alignment=TA_CENTER,
         fontName='Helvetica'
-    )
-
-    voucher_title_style = ParagraphStyle(
-        'VoucherTitle',
-        parent=styles['Normal'],
-        fontSize=18,
-        textColor=colors.HexColor('#dc2626'),
-        spaceAfter=20,
-        spaceBefore=10,
-        alignment=TA_CENTER,
-        fontName='Helvetica-Bold',
-        borderWidth=2,
-        borderColor=colors.HexColor('#dc2626'),
-        borderPadding=8,
-        backColor=colors.HexColor('#fee2e2')
-    )
-
-    section_heading_style = ParagraphStyle(
-        'SectionHeading',
-        parent=styles['Heading2'],
-        fontSize=12,
-        textColor=colors.HexColor('#ffffff'),
-        spaceAfter=10,
-        fontName='Helvetica-Bold',
-        backColor=colors.HexColor('#1e40af'),
-        borderPadding=8,
-        leftIndent=10
     )
 
     # ==================== HEADER SECTION ====================
@@ -104,12 +75,13 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     # GST Number
     gst_style = ParagraphStyle('GST', parent=header_style, fontSize=9, textColor=colors.HexColor('#475569'))
-    story.append(Paragraph(f"<b>GSTIN:</b> {COMPANY_GST}", gst_style))
+    story.append(Paragraph(f"GSTIN: {COMPANY_GST}", gst_style))
 
     story.append(Spacer(1, 0.15*inch))
 
     # Decorative line
-    line_table = Table([['']], colWidths=[7.2*inch])
+    line_data = [['']]
+    line_table = Table(line_data, colWidths=[7.2*inch])
     line_table.setStyle(TableStyle([
         ('LINEABOVE', (0, 0), (-1, 0), 3, colors.HexColor('#1e40af')),
         ('LINEBELOW', (0, 0), (-1, 0), 1, colors.HexColor('#60a5fa'))
@@ -118,7 +90,19 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(Spacer(1, 0.15*inch))
 
     # ==================== VOUCHER TITLE ====================
-    story.append(Paragraph("SETTLEMENT PAYMENT VOUCHER", voucher_title_style))
+    title_data = [['SETTLEMENT PAYMENT VOUCHER']]
+    title_table = Table(title_data, colWidths=[7.2*inch])
+    title_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fee2e2')),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#dc2626')),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 18),
+        ('TOPPADDING', (0, 0), (-1, -1), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#dc2626')),
+    ]))
+    story.append(title_table)
     story.append(Spacer(1, 0.2*inch))
 
     # ==================== VOUCHER DETAILS ====================
@@ -130,74 +114,68 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
         formatted_date = date_obj.strftime('%d/%m/%Y')
-        formatted_time = date_obj.strftime('%I:%M %p')
     except:
         formatted_date = voucher_date[:10]
-        formatted_time = ''
 
     # Handle None values
     supplier_name = supplier_data.get('name') or 'N/A'
     contact_person = supplier_data.get('contact_person') or 'N/A'
     phone = supplier_data.get('phone') or 'N/A'
-    address = supplier_data.get('address') or 'N/A'
 
-    # Voucher details in 2 columns
-    details_left = [
-        ['<b>Voucher No:</b>', voucher_id[:30]],
-        ['<b>Supplier Name:</b>', supplier_name],
-        ['<b>Contact Person:</b>', contact_person],
+    # Voucher details table
+    details_data = [
+        ['Voucher No:', voucher_id[:40], 'Date:', formatted_date],
+        ['Supplier Name:', supplier_name, 'Settlement Type:', settlement_type],
+        ['Contact Person:', contact_person, 'Phone:', phone],
     ]
 
-    details_right = [
-        ['<b>Date:</b>', formatted_date],
-        ['<b>Settlement Type:</b>', settlement_type],
-        ['<b>Phone:</b>', phone],
-    ]
-
-    # Create tables for left and right columns
-    left_table = Table(details_left, colWidths=[1.5*inch, 2.1*inch])
-    left_table.setStyle(TableStyle([
+    details_table = Table(details_data, colWidths=[1.5*inch, 2.1*inch, 1.5*inch, 2.1*inch])
+    details_table.setStyle(TableStyle([
+        # Label columns - bold
         ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f1f5f9')),
+        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#f1f5f9')),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+
+        # Date cell - yellow highlight
+        ('BACKGROUND', (3, 0), (3, 0), colors.HexColor('#fef3c7')),
+        ('FONTNAME', (3, 0), (3, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (3, 0), (3, 0), 12),
+
+        # All cells
         ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
         ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
         ('ALIGN', (1, 0), (1, -1), 'LEFT'),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('ALIGN', (3, 0), (3, -1), 'LEFT'),
         ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#cbd5e1')),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#cbd5e1')),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
     ]))
-
-    right_table = Table(details_right, colWidths=[1.5*inch, 2.1*inch])
-    right_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f1f5f9')),
-        ('BACKGROUND', (1, 0), (1, 0), colors.HexColor('#fef3c7')),  # Highlight date
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-        ('FONTNAME', (1, 0), (1, 0), 'Helvetica-Bold'),  # Bold date
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('FONTSIZE', (1, 0), (1, 0), 12),  # Larger date
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#cbd5e1')),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-    ]))
-
-    # Combine left and right tables
-    combined_table = Table([[left_table, right_table]], colWidths=[3.6*inch, 3.6*inch])
-    combined_table.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-    ]))
-    story.append(combined_table)
+    story.append(details_table)
     story.append(Spacer(1, 0.3*inch))
 
-    # ==================== PAYMENT DETAILS ====================
-    story.append(Paragraph("PAYMENT DETAILS", section_heading_style))
+    # ==================== SECTION HEADER ====================
+    section_header_data = [['PAYMENT DETAILS']]
+    section_header_table = Table(section_header_data, colWidths=[7.2*inch])
+    section_header_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#1e40af')),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 12),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+    ]))
+    story.append(section_header_table)
     story.append(Spacer(1, 0.1*inch))
 
+    # ==================== PAYMENT DETAILS ====================
     # FIX: Calculate fine_paid correctly from amount
     amount = settlement_data.get('amount') or 0
     rate_per_gram = settlement_data.get('rate_per_gram') or 0
@@ -207,15 +185,13 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     fine_paid = 0
     if settlement_type and 'fine' in settlement_type.lower():
         if rate_per_gram > 0:
-            # If rate is provided, fine_paid = amount * rate
             fine_paid = amount * rate_per_gram
         else:
-            # Otherwise, fine_paid is stored directly
             fine_paid = settlement_data.get('fine_paid') or 0
 
     # Build payment breakdown
     payment_data = [
-        ['<b>Description</b>', '<b>Quantity</b>', '<b>Rate</b>', '<b>Amount (₹)</b>']
+        ['Description', 'Quantity', 'Rate', 'Amount (Rs)']
     ]
 
     # Add rows based on what exists
@@ -223,8 +199,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         payment_data.append([
             'Fine Metal Weight',
             f'{amount:.3f} grams',
-            f'₹ {rate_per_gram:,.2f}/g' if rate_per_gram > 0 else '-',
-            f'₹ {fine_paid:,.2f}'
+            f'Rs {rate_per_gram:,.2f}/g' if rate_per_gram > 0 else '-',
+            f'Rs {fine_paid:,.2f}'
         ])
 
     if cash_paid > 0:
@@ -232,7 +208,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
             'Cash Payment',
             '-',
             '-',
-            f'₹ {cash_paid:,.2f}'
+            f'Rs {cash_paid:,.2f}'
         ])
 
     # Calculate total
@@ -240,13 +216,13 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     # Add total row
     payment_data.append([
-        '<b>TOTAL PAYMENT</b>',
+        'TOTAL PAYMENT',
         '',
         '',
-        f'<b>₹ {total_payment:,.2f}</b>'
+        f'Rs {total_payment:,.2f}'
     ])
 
-    payment_table = Table(payment_data, colWidths=[3*inch, 1.5*inch, 1.5*inch, 1.2*inch])
+    payment_table = Table(payment_data, colWidths=[2.8*inch, 1.6*inch, 1.4*inch, 1.4*inch])
     payment_table.setStyle(TableStyle([
         # Header row
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e40af')),
@@ -271,15 +247,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         ('ALIGN', (0, 0), (0, -1), 'LEFT'),
 
         # Padding
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 12),
         ('LEFTPADDING', (0, 0), (-1, -1), 10),
         ('RIGHTPADDING', (0, 0), (-1, -1), 10),
 
-        # Borders
-        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#94a3b8')),
+        # Borders - thick grid
+        ('GRID', (0, 0), (-1, -1), 2, colors.HexColor('#94a3b8')),
         ('LINEBELOW', (0, 0), (-1, 0), 2, colors.white),
-        ('LINEABOVE', (0, -1), (-1, -1), 2, colors.HexColor('#1e40af')),
+        ('LINEABOVE', (0, -1), (-1, -1), 3, colors.HexColor('#1e40af')),
 
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
     ]))
@@ -288,22 +264,38 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     # ==================== NOTES SECTION ====================
     if settlement_data.get('notes'):
-        notes_heading = ParagraphStyle('NotesHeading', parent=section_heading_style, backColor=colors.HexColor('#059669'))
-        story.append(Paragraph("NOTES / REMARKS", notes_heading))
+        notes_header_data = [['NOTES / REMARKS']]
+        notes_header_table = Table(notes_header_data, colWidths=[7.2*inch])
+        notes_header_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#059669')),
+            ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 12),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 12),
+            ('TOPPADDING', (0, 0), (-1, -1), 10),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ]))
+        story.append(notes_header_table)
         story.append(Spacer(1, 0.1*inch))
 
         notes_text = settlement_data['notes']
-        notes_style = ParagraphStyle(
-            'Notes',
-            parent=styles['Normal'],
-            fontSize=10,
-            textColor=colors.HexColor('#374151'),
-            borderWidth=1,
-            borderColor=colors.HexColor('#d1d5db'),
-            borderPadding=10,
-            backColor=colors.HexColor('#f9fafb')
-        )
-        story.append(Paragraph(notes_text, notes_style))
+        notes_data = [[notes_text]]
+        notes_table = Table(notes_data, colWidths=[7.2*inch])
+        notes_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f9fafb')),
+            ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#374151')),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 12),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+            ('TOPPADDING', (0, 0), (-1, -1), 12),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+            ('BOX', (0, 0), (-1, -1), 1.5, colors.HexColor('#d1d5db')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ]))
+        story.append(notes_table)
         story.append(Spacer(1, 0.3*inch))
 
     # ==================== ADDITIONAL INFO ====================
@@ -312,7 +304,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         if settlement_data.get('courier'):
             info_data.append(['Courier Service:', settlement_data['courier']])
         if settlement_data.get('insurance_value'):
-            info_data.append(['Insurance Value:', f"₹ {settlement_data['insurance_value']:,.2f}"])
+            info_data.append(['Insurance Value:', f"Rs {settlement_data['insurance_value']:,.2f}"])
 
         if info_data:
             info_table = Table(info_data, colWidths=[2*inch, 3*inch])
@@ -320,11 +312,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
                 ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#fef3c7')),
                 ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
                 ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
                 ('FONTSIZE', (0, 0), (-1, -1), 9),
                 ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-                ('TOPPADDING', (0, 0), (-1, -1), 6),
-                ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#cbd5e1')),
+                ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                ('TOPPADDING', (0, 0), (-1, -1), 8),
+                ('LEFTPADDING', (0, 0), (-1, -1), 8),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+                ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#cbd5e1')),
             ]))
             story.append(info_table)
             story.append(Spacer(1, 0.3*inch))
@@ -334,15 +330,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     sig_data = [
         ['', '_________________________________'],
-        ['', '<b>Authorized Signatory</b>'],
-        ['', f'<b>{COMPANY_NAME}</b>'],
+        ['', 'Authorized Signatory'],
+        ['', COMPANY_NAME],
     ]
     sig_table = Table(sig_data, colWidths=[4*inch, 3.2*inch])
     sig_table.setStyle(TableStyle([
         ('ALIGN', (1, 0), (1, -1), 'CENTER'),
         ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
         ('FONTSIZE', (1, 0), (1, -1), 10),
-        ('BOTTOMPADDING', (1, 0), (1, 0), 15),
+        ('BOTTOMPADDING', (1, 0), (1, 0), 20),
         ('TOPPADDING', (1, 1), (1, 1), 8),
         ('TEXTCOLOR', (1, 1), (1, 2), colors.HexColor('#1e40af')),
     ]))
@@ -354,24 +350,23 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     # Decorative line
     story.append(line_table)
 
-    footer_style = ParagraphStyle(
-        'Footer',
-        parent=styles['Normal'],
-        fontSize=8,
-        textColor=colors.HexColor('#64748b'),
-        alignment=TA_CENTER
-    )
-
     generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
     story.append(Spacer(1, 0.1*inch))
-    story.append(Paragraph(
-        f"<b>Generated:</b> {generated_time} | <b>System:</b> Navrang Jewellers Management System",
-        footer_style
-    ))
-    story.append(Paragraph(
-        "This is a computer-generated voucher. No physical signature required.",
-        footer_style
-    ))
+
+    footer_data = [
+        [f'Generated: {generated_time} | System: Navrang Jewellers Management System'],
+        ['This is a computer-generated voucher. No physical signature required.']
+    ]
+    footer_table = Table(footer_data, colWidths=[7.2*inch])
+    footer_table.setStyle(TableStyle([
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#64748b')),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    story.append(footer_table)
 
     # Build PDF
     doc.build(story)
