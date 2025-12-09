@@ -66,38 +66,86 @@ async def get_pending_reminders(
 async def get_due_today_reminders(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Get payment reminders due today"""
+    """Get payment reminders due today (including those pending retry)"""
     today = datetime.now(timezone.utc).date().isoformat()
+    # 🚨 P1 FIX: Add limit to prevent memory exhaustion + include retry-pending reminders
     reminders = await database.db.payment_reminders.find({
         "due_date": {"$lte": today},
-        "status": "pending"
-    }).sort("due_date", 1).to_list(length=None)
+        "status": "pending",
+        "$or": [
+            {"retry_count": {"$exists": False}},  # Never tried
+            {"retry_count": {"$lt": 3}}  # Still have retries left
+        ]
+    }).sort("due_date", 1).to_list(length=1000)
     return [PaymentReminder(**reminder) for reminder in reminders]
 
 @router.put("/payment-reminders/{reminder_id}/mark-sent")
 async def mark_reminder_sent(
     reminder_id: str,
     notification_type: str,  # "whatsapp" or "push"
+    success: bool = True,  # 🚨 P1 FIX: Track whether notification actually succeeded
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Mark reminder as sent"""
-    # BUG FIX: Add sent_at timestamp when marking as sent
-    update_data = {
-        "status": "sent",
-        "sent_at": datetime.now(timezone.utc).isoformat()
-    }
-    if notification_type == "whatsapp":
-        update_data["whatsapp_sent"] = True
-    elif notification_type == "push":
-        update_data["push_sent"] = True
+    """
+    Mark reminder as sent (or failed)
 
-    result = await database.db.payment_reminders.update_one(
-        {"id": reminder_id},
-        {"$set": update_data}
-    )
-    if result.modified_count == 0:
+    🚨 P1 FIX: Added retry mechanism for failed notifications
+    - Tracks retry attempts (max 3 retries)
+    - Only marks as "sent" after successful delivery
+    - Marks as "failed" after max retries exceeded
+    """
+    # Get current reminder state
+    reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
+    if not reminder:
         raise HTTPException(status_code=404, detail="Reminder not found")
-    return {"message": "Reminder marked as sent"}
+
+    retry_count = reminder.get("retry_count", 0)
+    max_retries = 3
+
+    if success:
+        # Notification sent successfully
+        update_data = {
+            "status": "sent",
+            "sent_at": datetime.now(timezone.utc).isoformat(),
+            "retry_count": retry_count
+        }
+        if notification_type == "whatsapp":
+            update_data["whatsapp_sent"] = True
+        elif notification_type == "push":
+            update_data["push_sent"] = True
+
+        await database.db.payment_reminders.update_one(
+            {"id": reminder_id},
+            {"$set": update_data}
+        )
+        return {"message": "Reminder marked as sent", "retry_count": retry_count}
+    else:
+        # Notification failed - increment retry count
+        new_retry_count = retry_count + 1
+
+        if new_retry_count >= max_retries:
+            # Max retries exceeded - mark as failed
+            await database.db.payment_reminders.update_one(
+                {"id": reminder_id},
+                {"$set": {
+                    "status": "failed",
+                    "retry_count": new_retry_count,
+                    "failed_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            logging.warning(f"Reminder {reminder_id} failed after {new_retry_count} attempts")
+            return {"message": "Reminder marked as failed (max retries exceeded)", "retry_count": new_retry_count}
+        else:
+            # Still have retries left - keep as pending
+            await database.db.payment_reminders.update_one(
+                {"id": reminder_id},
+                {"$set": {
+                    "retry_count": new_retry_count,
+                    "last_retry_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            logging.info(f"Reminder {reminder_id} failed, will retry (attempt {new_retry_count}/{max_retries})")
+            return {"message": f"Notification failed, will retry (attempt {new_retry_count}/{max_retries})", "retry_count": new_retry_count}
 
 @router.put("/payment-reminders/{reminder_id}/mark-paid")
 async def mark_reminder_paid(
