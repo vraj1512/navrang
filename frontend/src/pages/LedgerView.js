@@ -287,18 +287,64 @@ const LedgerView = () => {
     }
   };
 
-  // 🎯 NEW: Export Functions
+  // 🎯 FIXED: Export Functions - Export current supplier's detailed entries
   const handleExportCSV = async () => {
-    try {
-      const response = await apiClient.get('/exports/ledger/csv', {
-        responseType: 'blob'
-      });
+    if (!selectedSupplierId || !supplierDetails) {
+      toast.error("Please select a supplier first");
+      return;
+    }
 
-      const blob = new Blob([response.data], { type: 'text/csv' });
+    try {
+      // Build CSV from current supplier's entries
+      const csvRows = [];
+
+      // Header
+      csvRows.push([
+        'Date',
+        'Type',
+        'Description',
+        'Fine Metal (g)',
+        'Cash (₹)',
+        'Status'
+      ].join(','));
+
+      // Add jewellery entries
+      fullEntries
+        .filter(entry => !entry.settlement_date) // Jewellery entries
+        .forEach(entry => {
+          const date = new Date(entry.entry_date).toLocaleDateString();
+          const item = entry.items?.[0] || {};
+          csvRows.push([
+            date,
+            'Jewellery Entry',
+            `${item.item_type || 'Item'} - ${item.purity || 'N/A'}%`,
+            item.fine_payable || '0',
+            item.extra_charges || '0',
+            entry.status || 'approved'
+          ].join(','));
+        });
+
+      // Add settlements
+      fullEntries
+        .filter(entry => entry.settlement_date) // Settlements
+        .forEach(settlement => {
+          const date = new Date(settlement.settlement_date).toLocaleDateString();
+          csvRows.push([
+            date,
+            'Settlement',
+            settlement.settlement_type || 'Payment',
+            settlement.amount || '0',
+            settlement.cash_paid || '0',
+            'completed'
+          ].join(','));
+        });
+
+      const csvContent = csvRows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ledger_${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `ledger_${supplierDetails.supplier_name}_${new Date().toISOString().split('T')[0]}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -312,18 +358,61 @@ const LedgerView = () => {
   };
 
   const handleExportExcel = async () => {
-    try {
-      const response = await apiClient.get('/exports/ledger/excel', {
-        responseType: 'blob'
-      });
+    if (!selectedSupplierId || !supplierDetails) {
+      toast.error("Please select a supplier first");
+      return;
+    }
 
-      const blob = new Blob([response.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    try {
+      // For Excel, we'll use a library-free approach with HTML table
+      // Create HTML table
+      let html = '<html><head><meta charset="utf-8"></head><body>';
+      html += '<table border="1">';
+      html += '<tr><th colspan="6" style="text-align:center;font-size:16px;font-weight:bold;">NAVRANG JEWELLERS - SUPPLIER LEDGER</th></tr>';
+      html += `<tr><th colspan="6" style="text-align:center;">Supplier: ${supplierDetails.supplier_name}</th></tr>`;
+      html += `<tr><th colspan="6" style="text-align:center;">Generated: ${new Date().toLocaleString()}</th></tr>`;
+      html += '<tr><th>Date</th><th>Type</th><th>Description</th><th>Fine Metal (g)</th><th>Cash (₹)</th><th>Status</th></tr>';
+
+      // Add jewellery entries
+      fullEntries
+        .filter(entry => !entry.settlement_date)
+        .forEach(entry => {
+          const date = new Date(entry.entry_date).toLocaleDateString();
+          const item = entry.items?.[0] || {};
+          html += '<tr>';
+          html += `<td>${date}</td>`;
+          html += `<td>Jewellery Entry</td>`;
+          html += `<td>${item.item_type || 'Item'} - ${item.purity || 'N/A'}%</td>`;
+          html += `<td>${item.fine_payable || '0'}</td>`;
+          html += `<td>${item.extra_charges || '0'}</td>`;
+          html += `<td>${entry.status || 'approved'}</td>`;
+          html += '</tr>';
+        });
+
+      // Add settlements
+      fullEntries
+        .filter(entry => entry.settlement_date)
+        .forEach(settlement => {
+          const date = new Date(settlement.settlement_date).toLocaleDateString();
+          html += '<tr>';
+          html += `<td>${date}</td>`;
+          html += `<td>Settlement</td>`;
+          html += `<td>${settlement.settlement_type || 'Payment'}</td>`;
+          html += `<td>${settlement.amount || '0'}</td>`;
+          html += `<td>${settlement.cash_paid || '0'}</td>`;
+          html += `<td>completed</td>`;
+          html += '</tr>';
+        });
+
+      html += '</table></body></html>';
+
+      const blob = new Blob([html], {
+        type: 'application/vnd.ms-excel'
       });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ledger_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.download = `ledger_${supplierDetails.supplier_name}_${new Date().toISOString().split('T')[0]}.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
