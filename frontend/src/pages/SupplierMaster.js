@@ -33,6 +33,9 @@ const SupplierMaster = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [fieldValid, setFieldValid] = useState({});
 
+  // 🎨 REDESIGN: Ledger data for balance display on cards
+  const [ledgerData, setLedgerData] = useState({});
+
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -120,6 +123,24 @@ const SupplierMaster = () => {
     fetchSuppliers();
   }, [currentPage, searchTerm]);
 
+  // 🎨 REDESIGN: Fetch ledger data for balance display
+  const fetchLedgerData = async () => {
+    try {
+      const response = await apiClient.get('/ledger');
+      const ledgerMap = {};
+      response.data.forEach(item => {
+        ledgerMap[item.supplier_id] = {
+          finePending: item.total_fine_pending || 0,
+          cashPending: item.total_cash_pending || 0
+        };
+      });
+      setLedgerData(ledgerMap);
+    } catch (error) {
+      console.error("Error fetching ledger data:", error);
+      // Don't show error toast - this is supplementary data
+    }
+  };
+
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
@@ -140,6 +161,9 @@ const SupplierMaster = () => {
         // Fallback for old non-paginated response
         setSuppliers(response.data);
       }
+
+      // 🎨 REDESIGN: Fetch ledger data after suppliers load
+      await fetchLedgerData();
     } catch (error) {
       console.error("Error fetching suppliers:", error);
       const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
@@ -602,47 +626,89 @@ const SupplierMaster = () => {
                 </p>
               </div>
             ) : (
-            suppliers.map((supplier) => (
-              <div
-                key={supplier.id}
-                className="jewellery-card fade-in"
-                data-testid={`supplier-card-${supplier.id}`}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="text-3xl">👤</div>
-                  <div className="flex gap-2">
+            suppliers.map((supplier) => {
+              const balance = ledgerData[supplier.id] || { finePending: 0, cashPending: 0 };
+              const hasPending = balance.finePending !== 0 || balance.cashPending !== 0;
+
+              return (
+                <div
+                  key={supplier.id}
+                  className="jewellery-card fade-in hover:shadow-2xl transition-all duration-300"
+                  data-testid={`supplier-card-${supplier.id}`}
+                >
+                  {/* Header with Avatar and Actions */}
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white text-xl font-bold">
+                        {supplier.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-amber-900 dark:text-amber-100" style={{ fontFamily: "'Playfair Display', serif" }}>
+                          {supplier.name}
+                        </h3>
+                        {supplier.contact && (
+                          <p className="text-sm text-amber-600 dark:text-amber-400">
+                            📞 {supplier.contact}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => handleEdit(supplier)}
+                        className="text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-sm px-2 py-1"
+                        data-testid={`edit-supplier-${supplier.id}`}
+                        title="Edit Supplier"
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        onClick={() => handleDelete(supplier.id)}
+                        className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-sm px-2 py-1"
+                        data-testid={`delete-supplier-${supplier.id}`}
+                        title="Delete Supplier"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Balance Indicators */}
+                  <div className="border-t border-amber-200 dark:border-amber-700 pt-3 mb-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className={`p-3 rounded-lg ${balance.finePending > 0 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-green-50 dark:bg-green-900/20'}`}>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Fine Owed</p>
+                        <p className={`text-lg font-bold ${balance.finePending > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-green-700 dark:text-green-400'}`}>
+                          {balance.finePending.toFixed(3)}g
+                        </p>
+                      </div>
+                      <div className={`p-3 rounded-lg ${balance.cashPending > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-green-50 dark:bg-green-900/20'}`}>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Cash Owed</p>
+                        <p className={`text-lg font-bold ${balance.cashPending > 0 ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+                          ₹{balance.cashPending.toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick Actions */}
+                  <div className="flex gap-2 mt-4">
                     <button
-                      onClick={() => handleEdit(supplier)}
-                      className="text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold text-lg px-3 py-1"
-                      data-testid={`edit-supplier-${supplier.id}`}
+                      onClick={() => navigate(`/ledger?supplier=${supplier.id}`)}
+                      className="flex-1 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-all shadow-sm"
                     >
-                      ✏️
+                      📊 View Ledger
                     </button>
                     <button
-                      onClick={() => handleDelete(supplier.id)}
-                      className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 font-semibold text-lg px-3 py-1"
-                      data-testid={`delete-supplier-${supplier.id}`}
+                      onClick={() => navigate(`/settlement?supplier=${supplier.id}`)}
+                      className="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-all shadow-sm"
                     >
-                      🗑️
+                      💰 Add Entry
                     </button>
                   </div>
                 </div>
-
-                <h3 className="text-xl font-bold text-amber-900 dark:text-amber-100 mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  {supplier.name}
-                </h3>
-
-                {supplier.contact && (
-                  <p className="text-amber-700 dark:text-amber-300 text-lg">
-                    📞 {supplier.contact}
-                  </p>
-                )}
-
-                <p className="text-sm text-amber-600 dark:text-amber-400 mt-4">
-                  Added: {new Date(supplier.created_at).toLocaleDateString()}
-                </p>
-              </div>
-            ))
+              );
+            })
           )}
           </div>
         )}
