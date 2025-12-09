@@ -90,7 +90,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(Spacer(1, 0.15*inch))
 
     # ==================== VOUCHER TITLE ====================
-    title_data = [['SETTLEMENT PAYMENT VOUCHER']]
+    title_data = [['VOUCHER FORM']]
     title_table = Table(title_data, colWidths=[7.2*inch])
     title_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fee2e2')),
@@ -121,12 +121,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     supplier_name = supplier_data.get('name') or 'N/A'
     contact_person = supplier_data.get('contact_person') or 'N/A'
     phone = supplier_data.get('phone') or 'N/A'
+    supplier_gst = supplier_data.get('gst_number') or 'N/A'
+    supplier_address = supplier_data.get('address') or 'N/A'
 
-    # Voucher details table
+    # Voucher details table - with supplier GST and address
     details_data = [
         ['Voucher No:', voucher_id[:40], 'Date:', formatted_date],
         ['Supplier Name:', supplier_name, 'Settlement Type:', settlement_type],
         ['Contact Person:', contact_person, 'Phone:', phone],
+        ['Supplier GST:', supplier_gst, 'Address:', supplier_address],
     ]
 
     details_table = Table(details_data, colWidths=[1.5*inch, 2.1*inch, 1.5*inch, 2.1*inch])
@@ -176,53 +179,48 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(Spacer(1, 0.1*inch))
 
     # ==================== PAYMENT DETAILS ====================
-    # FIX: Calculate fine_paid correctly from amount
-    amount = settlement_data.get('amount') or 0
-    rate_per_gram = settlement_data.get('rate_per_gram') or 0
+    # Get values (insurance value in amount field)
+    amount = settlement_data.get('amount') or 0  # This is insurance value
     cash_paid = settlement_data.get('cash_paid') or 0
 
-    # Calculate fine_paid based on settlement type
-    fine_paid = 0
-    if settlement_type and 'fine' in settlement_type.lower():
-        if rate_per_gram > 0:
-            fine_paid = amount * rate_per_gram
-        else:
-            fine_paid = settlement_data.get('fine_paid') or 0
+    # Get insurance value (could be in fine_paid or amount depending on settlement type)
+    insurance_value = settlement_data.get('fine_paid') or 0
+    if insurance_value == 0 and settlement_type and 'fine' in settlement_type.lower():
+        # If fine_paid is 0, use amount as insurance value
+        insurance_value = amount
 
-    # Build payment breakdown
+    # Build payment breakdown - WITHOUT rate column
     payment_data = [
-        ['Description', 'Quantity', 'Rate', 'Amount (Rs)']
+        ['Description', 'Amount', 'Insurance Value (Rs)']
     ]
 
-    # Add rows based on what exists
+    # Add insurance row
     if settlement_type and 'fine' in settlement_type.lower() and amount > 0:
         payment_data.append([
-            'Fine Metal Weight',
+            'Fine Metal/Jewellery',
             f'{amount:.3f} grams',
-            f'Rs {rate_per_gram:,.2f}/g' if rate_per_gram > 0 else '-',
-            f'Rs {fine_paid:,.2f}'
+            f'Rs {insurance_value:,.2f}'
         ])
 
+    # Add cash payment row
     if cash_paid > 0:
         payment_data.append([
             'Cash Payment',
-            '-',
             '-',
             f'Rs {cash_paid:,.2f}'
         ])
 
     # Calculate total
-    total_payment = fine_paid + cash_paid
+    total_payment = insurance_value + cash_paid
 
     # Add total row
     payment_data.append([
         'TOTAL PAYMENT',
         '',
-        '',
         f'Rs {total_payment:,.2f}'
     ])
 
-    payment_table = Table(payment_data, colWidths=[2.8*inch, 1.6*inch, 1.4*inch, 1.4*inch])
+    payment_table = Table(payment_data, colWidths=[3.6*inch, 1.8*inch, 1.8*inch])
     payment_table.setStyle(TableStyle([
         # Header row
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e40af')),
