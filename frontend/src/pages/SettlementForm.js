@@ -534,6 +534,30 @@ const SettlementForm = () => {
     }
   };
 
+  // 🎯 NEW: Download settlement PDF
+  const downloadSettlementPDF = async (settlementId) => {
+    try {
+      const response = await apiClient.get(`/exports/settlement/${settlementId}/pdf`, {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `settlement_${settlementId}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast.success("PDF downloaded successfully!");
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      toast.error("Failed to download PDF");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -557,8 +581,22 @@ const SettlementForm = () => {
       // CRITICAL FIX: Log settlement data for debugging
       console.log("💰 Submitting settlement:", settlementData);
 
-      await apiClient.post('/settlements', settlementData);
-      toast.success("Settlement recorded successfully");
+      const response = await apiClient.post('/settlements', settlementData);
+      const createdSettlement = response.data;
+
+      // 🎯 NEW: Show success with PDF download option
+      toast.success(
+        <div>
+          <p>Settlement recorded successfully!</p>
+          <button
+            onClick={() => downloadSettlementPDF(createdSettlement.id)}
+            className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"
+          >
+            📄 Download PDF Voucher
+          </button>
+        </div>,
+        { duration: 10000 }
+      );
 
       // Reset form
       setSelectedSupplier(null);
@@ -627,8 +665,22 @@ const SettlementForm = () => {
 
       console.log("💰 Submitting settlement with voucher:", settlementData);
 
-      await apiClient.post('/settlements', settlementData);
-      toast.success("Settlement recorded successfully with voucher!");
+      const response = await apiClient.post('/settlements', settlementData);
+      const createdSettlement = response.data;
+
+      // 🎯 NEW: Show success with PDF download option
+      toast.success(
+        <div>
+          <p>Settlement recorded successfully with voucher!</p>
+          <button
+            onClick={() => downloadSettlementPDF(createdSettlement.id)}
+            className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"
+          >
+            📄 Download PDF Voucher
+          </button>
+        </div>,
+        { duration: 10000 }
+      );
 
       // Reset form and modal state
       setSelectedSupplier(null);

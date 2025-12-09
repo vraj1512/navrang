@@ -287,6 +287,55 @@ const LedgerView = () => {
     }
   };
 
+  // 🎯 NEW: Export Functions
+  const handleExportCSV = async () => {
+    try {
+      const response = await apiClient.get('/exports/ledger/csv', {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ledger_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast.success("CSV exported successfully!");
+    } catch (error) {
+      console.error("Error exporting CSV:", error);
+      toast.error("Failed to export CSV");
+    }
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      const response = await apiClient.get('/exports/ledger/excel', {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ledger_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast.success("Excel exported successfully!");
+    } catch (error) {
+      console.error("Error exporting Excel:", error);
+      toast.error("Failed to export Excel");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
@@ -302,10 +351,29 @@ const LedgerView = () => {
           >
             ← Back to Dashboard
           </button>
-          <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Ledger View
-          </h1>
-          <p className="text-blue-100 mt-2 text-lg">View supplier balances and transactions</p>
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                Ledger View
+              </h1>
+              <p className="text-blue-100 mt-2 text-lg">View supplier balances and transactions</p>
+            </div>
+            {/* 🎯 NEW: Export Buttons */}
+            <div className="flex gap-3">
+              <Button
+                onClick={handleExportCSV}
+                className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-2"
+              >
+                <span>📄</span> Export CSV
+              </Button>
+              <Button
+                onClick={handleExportExcel}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-2"
+              >
+                <span>📊</span> Export Excel
+              </Button>
+            </div>
+          </div>
         </div>
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400"></div>
       </div>
