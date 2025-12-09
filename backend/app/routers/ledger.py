@@ -142,7 +142,9 @@ async def get_ledger(
             ))
 
         # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
-        await set_cached(cache_key, ledger, ttl=120)
+        # FIX: Convert Pydantic models to dicts before caching to prevent serialization issues
+        ledger_dicts = [item.dict() for item in ledger]
+        await set_cached(cache_key, ledger_dicts, ttl=120)
 
         return ledger
 
