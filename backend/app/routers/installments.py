@@ -161,7 +161,8 @@ async def get_installment_schedule(
     _: dict = Depends(get_current_user)
 ):
     """Get installment schedule with payment status"""
-    schedules = await database.db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=None)
+    # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 schedules)
+    schedules = await database.db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=1000)
 
     # Update overdue status
     today = date.today().isoformat()
@@ -379,7 +380,8 @@ async def get_installment_payments(
     _: dict = Depends(get_current_user)
 ):
     """Get all payments for installment plan"""
-    payments = await database.db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=None)
+    # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments)
+    payments = await database.db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=1000)
     return [InstallmentPayment(**payment) for payment in payments]
 
 @router.put("/installment-payments/{payment_id}", response_model=InstallmentPayment)

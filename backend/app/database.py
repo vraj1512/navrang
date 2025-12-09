@@ -104,7 +104,8 @@ async def create_database_indexes():
 
         # Suppliers collection
         await safe_create_index(db.suppliers, "id", unique=True, name="idx_suppliers_id")
-        await safe_create_index(db.suppliers, "name", name="idx_suppliers_name")
+        # 🚨 P1 FIX: Make supplier name unique to prevent race condition duplicates
+        await safe_create_index(db.suppliers, "name", unique=True, name="idx_suppliers_name")
         await safe_create_index(db.suppliers, "created_at", name="idx_suppliers_created_at")
 
         # Jewellery entries collection
