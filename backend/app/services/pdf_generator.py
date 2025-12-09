@@ -57,12 +57,17 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     # Voucher Details
     voucher_date = settlement_data.get('settlement_date', datetime.now().isoformat())
     voucher_id = settlement_data.get('id', 'N/A')
-    
+
+    # FIX: Handle None values in contact info - use 'or' to prevent None concatenation
+    contact_person = supplier_data.get('contact_person') or 'N/A'
+    phone = supplier_data.get('phone') or 'N/A'
+    contact_info = f'{contact_person} - {phone}'
+
     details_data = [
         ['Voucher No:', voucher_id],
         ['Date:', voucher_date[:10]],
         ['Supplier:', supplier_data.get('name', 'N/A')],
-        ['Contact:', supplier_data.get('contact_person', 'N/A') + ' - ' + supplier_data.get('phone', 'N/A')]
+        ['Contact:', contact_info]
     ]
     
     details_table = Table(details_data, colWidths=[2*inch, 4*inch])
@@ -81,10 +86,11 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     
     # Settlement Breakdown
     story.append(Paragraph("Settlement Breakdown", heading_style))
-    
-    fine_paid = settlement_data.get('fine_paid', 0)
-    cash_paid = settlement_data.get('cash_paid', 0)
-    payment_method = settlement_data.get('payment_method', 'N/A')
+
+    # FIX: Handle None values - use 'or 0' to prevent format string errors with None
+    fine_paid = settlement_data.get('fine_paid') or 0
+    cash_paid = settlement_data.get('cash_paid') or 0
+    payment_method = settlement_data.get('payment_method') or 'N/A'
     
     breakdown_data = [
         ['Description', 'Amount (₹)'],
