@@ -74,8 +74,21 @@ async def approve_entry(
         if not approval:
             raise HTTPException(status_code=404, detail="Approval not found")
 
-        # CRITICAL FIX #21: Mark as approved FIRST to prevent duplicate approvals
-        # Use atomic update with status check to ensure only one approval succeeds
+        # 🚨 P0 FIX: Validate data BEFORE marking as approved (prevent race condition)
+        # Previous code marked as approved first, then validated, then rolled back on error
+        # This created a window where invalid data was marked as approved
+        if approval["type"] == "jewellery_entry":
+            # Validate all items have required supplier fields
+            if "items" in approval["data"]:
+                for item in approval["data"]["items"]:
+                    if not item.get("supplier_id") or not item.get("supplier_name"):
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Invalid approval data: missing supplier_id or supplier_name in items"
+                        )
+
+        # Now that data is valid, mark as approved atomically
+        # CRITICAL FIX #21: Use atomic update with status check to ensure only one approval succeeds
         update_result = await database.db.pending_approvals.find_one_and_update(
             {
                 "id": approval_id,
@@ -98,22 +111,7 @@ async def approve_entry(
                 detail="Approval has already been processed. Refresh to see current status."
             )
 
-        # Now insert the entry (approval is already marked, no risk of duplicate)
-        # Validate approval data before insertion
-        if approval["type"] == "jewellery_entry":
-            # Validate all items have required supplier fields
-            if "items" in approval["data"]:
-                for item in approval["data"]["items"]:
-                    if not item.get("supplier_id") or not item.get("supplier_name"):
-                        # Rollback: Mark as pending again
-                        await database.db.pending_approvals.update_one(
-                            {"id": approval_id},
-                            {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-                        )
-                        raise HTTPException(
-                            status_code=400,
-                            detail="Invalid approval data: missing supplier_id or supplier_name in items"
-                        )
+        # Now insert the entry (approval is already marked, data is validated)
             # Add to jewellery_entries collection with status="approved"
             entry_data = approval["data"].copy()
             entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
