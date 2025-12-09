@@ -50,11 +50,17 @@ async def create_installment_plan(
     # If schedule insertion fails, plan won't exist (atomic-like behavior)
     schedules = generate_installment_schedule(plan_obj.dict())
 
+    # 🚨 P0 FIX: Validate schedules array is not empty before insertion
+    if not schedules or len(schedules) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot create installment plan with no schedule. Check date range, frequency, and payment amount."
+        )
+
     # Insert all schedules first
     try:
         schedule_dicts = [schedule.dict() for schedule in schedules]
-        if schedule_dicts:
-            await database.db.installment_schedules.insert_many(schedule_dicts)
+        await database.db.installment_schedules.insert_many(schedule_dicts)
     except Exception as e:
         logging.error(f"Failed to create installment schedules: {e}")
         raise HTTPException(

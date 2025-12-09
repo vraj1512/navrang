@@ -79,9 +79,16 @@ async def create_payment_reminders():
         reminders_created = 0
         batch_size = 1000
         skip = 0
+        max_iterations = 100  # 🚨 P0 FIX: Prevent infinite loop (max 100k schedules)
 
         # Process installment schedules in batches
+        iterations = 0
         while True:
+            iterations += 1
+            if iterations > max_iterations:
+                logging.warning(f"⚠️ Reached max iterations ({max_iterations}) processing installments. Stopping.")
+                break
+
             installments = await db.installment_schedules.find({
                 "status": {"$in": ["pending", "partial", "overdue"]},
                 "due_date": {"$lte": tomorrow}
@@ -123,8 +130,14 @@ async def create_payment_reminders():
 
         # Create reminders for customer debits due today or overdue (also batched)
         skip = 0  # Reset skip for debits batch
+        iterations = 0  # Reset iteration counter for debits
 
         while True:
+            iterations += 1
+            if iterations > max_iterations:
+                logging.warning(f"⚠️ Reached max iterations ({max_iterations}) processing debits. Stopping.")
+                break
+
             debits = await db.customer_debits.find({
                 "status": {"$in": ["pending", "partial"]},
                 "due_date": {"$ne": None},

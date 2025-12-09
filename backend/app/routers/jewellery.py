@@ -40,6 +40,13 @@ async def create_jewellery_entry(
     try:
         entry_obj = JewelleryEntry(**entry.dict())
 
+        # 🚨 P0 FIX: Validate items array is not empty
+        if not entry_obj.items or len(entry_obj.items) == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Jewellery entry must have at least one item. Please add items before submitting."
+            )
+
         # Validate all supplier_ids exist and names match
         unique_suppliers = {}
         for item in entry_obj.items:
