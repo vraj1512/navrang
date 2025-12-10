@@ -33,7 +33,9 @@ async def create_payment_reminder(
         installment_plan_id=reminder.installment_plan_id,
         due_date=reminder.due_date,
         amount=reminder.amount,
-        reminder_type=reminder.reminder_type
+        reminder_type=reminder.reminder_type,
+        status="pending",
+        retry_count=0
     )
 
     await database.db.payment_reminders.insert_one(reminder_obj.dict())
@@ -68,31 +70,32 @@ async def get_due_today_reminders(
 ):
     """Get payment reminders due today (including those pending retry)"""
     today = datetime.now(timezone.utc).date().isoformat()
-    # 🚨 P1 FIX: Add limit to prevent memory exhaustion + include retry-pending reminders
+    
+    # Query for items due today or earlier that are pending/failed and not max retried
     reminders = await database.db.payment_reminders.find({
         "due_date": {"$lte": today},
-        "status": "pending",
+        "status": {"$in": ["pending", "failed"]}, 
         "$or": [
             {"retry_count": {"$exists": False}},  # Never tried
             {"retry_count": {"$lt": 3}}  # Still have retries left
         ]
-    }).sort("due_date", 1).to_list(length=1000)
+    }).sort("due_date", 1).limit(100).to_list(length=100)
+    
     return [PaymentReminder(**reminder) for reminder in reminders]
 
 @router.put("/payment-reminders/{reminder_id}/mark-sent")
 async def mark_reminder_sent(
     reminder_id: str,
     notification_type: str,  # "whatsapp" or "push"
-    success: bool = True,  # 🚨 P1 FIX: Track whether notification actually succeeded
+    success: bool = True,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
     Mark reminder as sent (or failed)
-
-    🚨 P1 FIX: Added retry mechanism for failed notifications
-    - Tracks retry attempts (max 3 retries)
-    - Only marks as "sent" after successful delivery
-    - Marks as "failed" after max retries exceeded
+    
+    Tracks retry attempts (max 3 retries).
+    Only marks as "sent" after successful delivery.
+    Marks as "failed" after max retries exceeded.
     """
     # Get current reminder state
     reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
