@@ -4,6 +4,7 @@ PDF Generation Service - Professional Approval/Delivery Challan
 🎯 PHASE 4: Generate settlement voucher PDFs
 Creates professional PDFs for settlements with complete branding
 Updated Layout: Single Page, Samor Gold Style (Red Theme, Grid Layout)
+Fixes: Insurance Value fetching, Header Spacing, Single Page Guarantee
 """
 import io
 import logging
@@ -119,7 +120,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         fontSize=28,
         textColor=THEME_COLOR,
         alignment=TA_LEFT,
-        leading=30
+        leading=32
     )
     
     # Company Subtitle/Details
@@ -127,10 +128,10 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         'CompanyDetails',
         parent=styles['Normal'],
         fontName='Helvetica',
-        fontSize=9,
+        fontSize=10,
         textColor=colors.black,
         alignment=TA_RIGHT,
-        leading=12
+        leading=14  # Increased spacing between address lines
     )
     
     # Header for boxes
@@ -184,8 +185,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     customer_address = (supplier_data.get('address') or 'N/A')
     
     # Financials
-    # As per user request: Insurance amount (fine_paid) is the main AMOUNT
-    insurance_amount = settlement_data.get('fine_paid') or 0.0
+    # FIX: Fetch 'insurance_value' first (sent from frontend), fallback to 'fine_paid'
+    insurance_amount = settlement_data.get('insurance_value') or settlement_data.get('fine_paid') or 0.0
     weight_grams = settlement_data.get('amount') or 0.0
     courier_name = settlement_data.get('courier') or ''
     remarks = settlement_data.get('notes') or ''
@@ -195,7 +196,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     
     # Left cell content: Name + Line
     company_name_para = Paragraph(COMPANY_NAME, title_style)
-    # Right cell content: Address block
+    # Right cell content: Address block - Increased font size and spacing
     address_block = f"""
     <b>{COMPANY_ADDRESS}</b><br/>
     Ph: {COMPANY_PHONE}<br/>
@@ -205,7 +206,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     company_addr_para = Paragraph(address_block, company_details_style)
 
     header_data = [[company_name_para, company_addr_para]]
-    header_table = Table(header_data, colWidths=[4.5*inch, 3.0*inch])
+    # Adjusted column widths to push address further right for "Space"
+    header_table = Table(header_data, colWidths=[4.0*inch, 3.5*inch])
     header_table.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (0,0), 0),
@@ -286,8 +288,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     empty_row = ["", "", "", ""]
     
     item_data = [items_header, item_row]
-    # Add 5 empty rows to give it height/body
-    for _ in range(5):
+    # Reduced to 4 empty rows to ensure single page fits easily on all printers
+    for _ in range(4):
         item_data.append(empty_row)
         
     # Total Row
