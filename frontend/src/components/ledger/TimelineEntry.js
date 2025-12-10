@@ -60,35 +60,40 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
         onClick={() => setIsExpanded(!isExpanded)}>
 
         {/* Collapsed view - Always visible */}
-        <div className="p-4">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
+        <div className="p-3 sm:p-4">
+          <div className="flex flex-col sm:flex-row items-start gap-3">
+            <div className="flex-1 w-full">
               {/* Header with icon and title */}
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-2xl">
                   {isSettlement ? '💰' : '💎'}
                 </span>
-                <div>
-                  <h4 className="font-bold text-lg text-gray-900">
+                <div className="flex-1">
+                  <h4 className="font-bold text-base sm:text-lg text-gray-900">
                     {isSettlement ? 'Settlement Payment' : 'Jewellery Entry'}
                   </h4>
-                  <p className="text-sm text-gray-600">
+                  <p className="text-xs sm:text-sm text-gray-600">
                     {getTimeAgo(entry.entry_date || entry.settlement_date)}
                   </p>
                 </div>
               </div>
 
-              {/* Quick summary - One line */}
-              <div className="flex items-center gap-4 text-sm">
+              {/* Quick summary */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm">
                 {!isSettlement && entry.items?.[0] && (
                   <>
                     <span className="font-semibold text-amber-700">
                       {entry.items[0].fine_payable}g fine
                     </span>
-                    <span className="text-gray-500">•</span>
+                    <span className="text-gray-500 hidden sm:inline">•</span>
                     <span className="text-gray-700">
                       {entry.items[0].purity}% purity
                     </span>
+                    {entry.items.length > 1 && (
+                      <span className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">
+                        +{entry.items.length - 1} more
+                      </span>
+                    )}
                   </>
                 )}
                 {isSettlement && (
@@ -100,7 +105,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     )}
                     {entry.cash_paid > 0 && (
                       <>
-                        {entry.amount > 0 && <span className="text-gray-500">•</span>}
+                        {entry.amount > 0 && <span className="text-gray-500 hidden sm:inline">•</span>}
                         <span className="font-semibold text-green-700">
                           -₹{entry.cash_paid.toLocaleString()}
                         </span>
@@ -111,26 +116,36 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
               </div>
             </div>
 
-            {/* Quick actions - Always visible */}
-            <div className="flex items-center gap-2">
-              {/* Image buttons for jewellery entries */}
-              {!isSettlement && entry.items?.[0]?.jewellery_image && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const imgUrl = entry.items[0].jewellery_image.startsWith('http')
-                      ? entry.items[0].jewellery_image
-                      : `${backendUrl}/uploads/${entry.items[0].jewellery_image}`;
-                    onViewImage && onViewImage(imgUrl, 'Jewellery Image');
-                  }}
-                  className="text-purple-600 hover:text-purple-800 hover:bg-purple-50"
-                  title="View Jewellery Image"
-                >
-                  <ImageIcon className="w-4 h-4" />
-                </Button>
-              )}
+            {/* Quick actions - Responsive layout */}
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2 w-full sm:w-auto">
+              {/* 🎨 FIX: Show ALL jewelry images (not just first one) */}
+              {!isSettlement && entry.items?.map((item, idx) => (
+                item.jewellery_image && (
+                  <Button
+                    key={`jewel-${idx}`}
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = item.jewellery_image.startsWith('http')
+                        ? item.jewellery_image
+                        : `${backendUrl}/uploads/${item.jewellery_image}`;
+                      onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery Image`);
+                    }}
+                    className="text-purple-600 hover:text-purple-800 hover:bg-purple-50 relative"
+                    title={`View Item ${idx + 1} Jewellery Image`}
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    {entry.items.length > 1 && (
+                      <span className="absolute -top-1 -right-1 bg-purple-600 text-white text-xs w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                        {idx + 1}
+                      </span>
+                    )}
+                  </Button>
+                )
+              ))}
+
+              {/* Voucher image */}
               {!isSettlement && entry.voucher_image && (
                 <Button
                   size="sm"
@@ -148,6 +163,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                   <FileText className="w-4 h-4" />
                 </Button>
               )}
+
               {/* PDF download for settlements */}
               {isSettlement && (
                 <Button
@@ -163,6 +179,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                   <Download className="w-4 h-4" />
                 </Button>
               )}
+
               {/* Edit/Delete for entries */}
               {!isPending && !isSettlement && (
                 <>
@@ -190,6 +207,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                   </Button>
                 </>
               )}
+
               {/* Expand/collapse button */}
               <Button size="sm" variant="ghost" className="text-gray-600">
                 {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -202,18 +220,42 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
             <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
               {/* Jewellery Entry Details */}
               {!isSettlement && entry.items?.map((item, idx) => (
-                <div key={idx} className="bg-white rounded-lg p-4 border border-gray-200">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                <div key={idx} className="bg-white rounded-lg p-3 sm:p-4 border-2 border-gray-200">
+                  {/* Item header with image */}
+                  <div className="flex items-center justify-between mb-3">
+                    <h5 className="font-bold text-gray-900 text-sm sm:text-base">
+                      Item {idx + 1} {entry.items.length > 1 && `of ${entry.items.length}`}
+                    </h5>
+                    {item.jewellery_image && (
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const imgUrl = item.jewellery_image.startsWith('http')
+                            ? item.jewellery_image
+                            : `${backendUrl}/uploads/${item.jewellery_image}`;
+                          onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery Image`);
+                        }}
+                        className="bg-purple-600 hover:bg-purple-700 text-white"
+                      >
+                        <ImageIcon className="w-4 h-4 mr-1" />
+                        <span className="hidden sm:inline">View Image</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Item details grid - Mobile responsive */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3 text-xs sm:text-sm">
                     <div>
                       <p className="text-gray-500 text-xs mb-1">Purity</p>
                       <p className="font-bold text-gray-900">{item.purity}%</p>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-xs mb-1">Gross Weight</p>
+                      <p className="text-gray-500 text-xs mb-1">Gross Wt.</p>
                       <p className="font-bold text-gray-900">{item.gross_weight}g</p>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-xs mb-1">Net Weight</p>
+                      <p className="text-gray-500 text-xs mb-1">Net Wt.</p>
                       <p className="font-bold text-gray-900">{item.net_weight}g</p>
                     </div>
                     <div>
@@ -228,14 +270,21 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                       <p className="text-gray-500 text-xs mb-1">Extra Charges</p>
                       <p className="font-bold text-amber-700">₹{item.extra_charges}</p>
                     </div>
+                    {item.item_type && (
+                      <div className="col-span-2">
+                        <p className="text-gray-500 text-xs mb-1">Type</p>
+                        <p className="font-bold text-gray-900">{item.item_type}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
 
               {/* Settlement Details */}
               {isSettlement && (
-                <div className="bg-white rounded-lg p-4 border border-gray-200">
-                  <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="bg-white rounded-lg p-3 sm:p-4 border-2 border-gray-200">
+                  <h5 className="font-bold text-gray-900 text-sm sm:text-base mb-3">Settlement Details</h5>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 text-xs sm:text-sm">
                     <div>
                       <p className="text-gray-500 text-xs mb-1">Type</p>
                       <p className="font-bold text-gray-900">{entry.settlement_type || 'Payment'}</p>
@@ -258,6 +307,12 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                         <p className="font-bold text-gray-900">{entry.payment_method}</p>
                       </div>
                     )}
+                    {entry.rate_per_gram && (
+                      <div>
+                        <p className="text-gray-500 text-xs mb-1">Rate/gram</p>
+                        <p className="font-bold text-gray-900">₹{entry.rate_per_gram.toLocaleString()}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -265,8 +320,8 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
               {/* Notes */}
               {entry.notes && (
                 <div className="bg-gray-50 rounded-lg p-3">
-                  <p className="text-xs text-gray-500 mb-1">Notes:</p>
-                  <p className="text-sm text-gray-700">{entry.notes}</p>
+                  <p className="text-xs text-gray-500 mb-1 font-semibold">Notes:</p>
+                  <p className="text-xs sm:text-sm text-gray-700 break-words">{entry.notes}</p>
                 </div>
               )}
             </div>
