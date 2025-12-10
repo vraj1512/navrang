@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import { Gem, Eye, EyeOff, Sparkles } from 'lucide-react';
 
 const Login = () => {
   const { login, isAuthenticated } = useAuth();
@@ -31,10 +32,9 @@ const Login = () => {
 
     try {
       const result = await login(formData.username, formData.password, formData.rememberMe);
-      
+
       if (result.success) {
         toast.success(`Welcome back, ${result.user.full_name}!`);
-        // Navigation will be handled by ProtectedRoute
       } else {
         toast.error(result.error);
       }
@@ -46,37 +46,40 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4 transition-colors">
-      {/* Skip to main content link for accessibility */}
-      <a
-        href="#login-form"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-amber-600 dark:bg-amber-700 text-white px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-600 focus:ring-offset-2"
-      >
-        Skip to login form
-      </a>
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-green-50 to-teal-50 flex items-center justify-center p-4">
+      {/* Decorative background elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-emerald-200/30 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-green-200/30 rounded-full blur-3xl"></div>
+      </div>
 
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md relative z-10">
         {/* Logo and Header */}
-        <header className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-r from-amber-500 to-amber-600 dark:from-amber-600 dark:to-amber-700 rounded-xl mb-4 shadow-lg" role="img" aria-label="Navrang Jewellers Logo">
-            <svg className="w-10 h-10 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
-            </svg>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">Navrang Jewellers</h1>
-          <p className="text-gray-600 dark:text-gray-400">Business Management System</p>
-        </header>
-
-        {/* Login Form */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 sm:p-8 border border-amber-100 dark:border-gray-700 transition-colors">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">Welcome Back</h2>
-            <p className="text-gray-600 dark:text-gray-400">Sign in to access your dashboard</p>
+        <div className="text-center mb-8 animate-fade-in">
+          {/* Logo with Gem Icon */}
+          <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-emerald-600 to-green-600 rounded-2xl mb-4 shadow-2xl relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent"></div>
+            <Gem className="w-12 h-12 text-white relative z-10" />
+            <Sparkles className="w-6 h-6 text-amber-300 absolute top-2 right-2" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6" id="login-form" aria-label="Login form">
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-emerald-800 to-green-700 bg-clip-text text-transparent mb-2">
+            Navrang Jewellers
+          </h1>
+          <p className="text-gray-600">Business Management System</p>
+        </div>
+
+        {/* Login Card */}
+        <div className="bg-white rounded-3xl shadow-2xl p-8 border border-emerald-100 backdrop-blur-sm animate-slide-up">
+          <div className="mb-8">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome Back</h2>
+            <p className="text-gray-600">Sign in to manage your jewellery business</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Username Field */}
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-2">
                 Username
               </label>
               <input
@@ -86,17 +89,15 @@ const Login = () => {
                 value={formData.username}
                 onChange={handleChange}
                 required
-                aria-required="true"
-                aria-describedby="username-hint"
-                className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-600 focus:border-amber-500 dark:focus:border-amber-600 transition-colors text-lg placeholder-gray-400 dark:placeholder-gray-500"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all text-base placeholder-gray-400 hover:border-emerald-300"
                 placeholder="Enter your username"
                 autoComplete="username"
               />
-              <p id="username-hint" className="sr-only">Enter your registered username</p>
             </div>
 
+            {/* Password Field */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
                 Password
               </label>
               <div className="relative">
@@ -107,78 +108,103 @@ const Login = () => {
                   value={formData.password}
                   onChange={handleChange}
                   required
-                  aria-required="true"
-                  aria-describedby="password-hint"
-                  className="w-full px-4 py-3 pr-12 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-600 focus:border-amber-500 dark:focus:border-amber-600 transition-colors text-lg placeholder-gray-400 dark:placeholder-gray-500"
+                  className="w-full px-4 py-3 pr-12 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all text-base placeholder-gray-400 hover:border-emerald-300"
                   placeholder="Enter your password"
                   autoComplete="current-password"
                 />
-                <p id="password-hint" className="sr-only">Enter your password. Minimum 8 characters required.</p>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-600 rounded"
+                  className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-emerald-600 transition-colors"
                 >
                   {showPassword ? (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L8.05 8.05m1.828 1.828l4.242 4.242M12 3c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21l-6-6m-6-6L3 3" />
-                    </svg>
+                    <EyeOff className="w-5 h-5" />
                   ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.543 7-1.275 4.057-5.065 7-9.543 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
+                    <Eye className="w-5 h-5" />
                   )}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  name="rememberMe"
-                  checked={formData.rememberMe}
-                  onChange={handleChange}
-                  className="w-4 h-4 text-amber-600 dark:text-amber-500 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:ring-amber-500 dark:focus:ring-amber-600"
-                />
-                <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">Remember me</span>
+            {/* Remember Me */}
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="rememberMe"
+                name="rememberMe"
+                checked={formData.rememberMe}
+                onChange={handleChange}
+                className="w-4 h-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
+              />
+              <label htmlFor="rememberMe" className="ml-2 text-sm text-gray-600">
+                Remember me for 30 days
               </label>
             </div>
 
+            {/* Submit Button */}
             <button
               type="submit"
               disabled={isLoading || !formData.username || !formData.password}
-              aria-busy={isLoading}
-              aria-label={isLoading ? "Signing in, please wait" : "Sign in to your account"}
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 dark:from-amber-600 dark:to-amber-700 text-white py-3 px-4 rounded-lg font-semibold text-lg hover:from-amber-600 hover:to-amber-700 dark:hover:from-amber-700 dark:hover:to-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
+              className="w-full bg-gradient-to-r from-emerald-600 to-green-600 text-white py-3.5 px-4 rounded-xl font-semibold text-lg hover:from-emerald-700 hover:to-green-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2" role="status" aria-label="Loading"></div>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
                   <span>Signing in...</span>
                 </div>
               ) : (
-                'Sign In'
+                <span className="flex items-center justify-center">
+                  <Gem className="w-5 h-5 mr-2" />
+                  Sign In
+                </span>
               )}
             </button>
-
-            {/* Live region for screen readers */}
-            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-              {isLoading && 'Processing login request'}
-            </div>
           </form>
         </div>
 
         {/* Footer */}
         <div className="text-center mt-8">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            © 2024 Navrang Jewellers. All rights reserved.
+          <p className="text-sm text-gray-500">
+            © {new Date().getFullYear()} Navrang Jewellers. All rights reserved.
+          </p>
+          <p className="text-xs text-gray-400 mt-2">
+            Choksi Bazar, Junagadh, Gujarat
           </p>
         </div>
       </div>
+
+      {/* Animations */}
+      <style jsx>{`
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes slide-up {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.6s ease-out;
+        }
+
+        .animate-slide-up {
+          animation: slide-up 0.6s ease-out 0.2s backwards;
+        }
+      `}</style>
     </div>
   );
 };
