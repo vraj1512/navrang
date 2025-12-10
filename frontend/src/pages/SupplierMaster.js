@@ -368,7 +368,7 @@ const SupplierMaster = () => {
                   <Label className="label-text">Contact Number (Optional)</Label>
                   <div className="relative">
                     <Input
-                      type="text"
+                      type="tel"
                       value={formData.contact}
                       onChange={(e) => {
                         const value = e.target.value;
@@ -381,6 +381,8 @@ const SupplierMaster = () => {
                       } ${fieldValid.contact ? 'border-green-500' : ''}`}
                       placeholder="10-digit mobile number"
                       data-testid="supplier-contact-input"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                     />
                     {fieldValid.contact && (
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600">
@@ -466,7 +468,7 @@ const SupplierMaster = () => {
                     <Label className="label-text">PIN Code (Optional)</Label>
                     <div className="relative">
                       <Input
-                        type="text"
+                        type="tel"
                         value={formData.pin_code}
                         onChange={(e) => {
                           const value = e.target.value;
@@ -479,8 +481,9 @@ const SupplierMaster = () => {
                         } ${fieldValid.pin_code ? 'border-green-500' : ''}`}
                         placeholder="6 digits"
                         data-testid="supplier-pin-input"
-                        maxLength={6}
+                        inputMode="numeric"
                         pattern="[0-9]{6}"
+                        maxLength={6}
                       />
                       {fieldValid.pin_code && (
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600">
