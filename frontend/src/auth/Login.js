@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import { Gem, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Sparkles } from 'lucide-react';
 
 const Login = () => {
   const { login, isAuthenticated } = useAuth();
@@ -56,10 +56,14 @@ const Login = () => {
       <div className="w-full max-w-md relative z-10">
         {/* Logo and Header */}
         <div className="text-center mb-8 animate-fade-in">
-          {/* Logo with Gem Icon */}
+          {/* Logo with Navrang Image */}
           <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-emerald-600 to-green-600 rounded-2xl mb-4 shadow-2xl relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent"></div>
-            <Gem className="w-12 h-12 text-white relative z-10" />
+            <img
+              src="/logo192.png"
+              alt="Navrang Jewellers"
+              className="w-16 h-16 object-contain relative z-10"
+            />
             <Sparkles className="w-6 h-6 text-amber-300 absolute top-2 right-2" />
           </div>
 
@@ -154,7 +158,7 @@ const Login = () => {
                 </div>
               ) : (
                 <span className="flex items-center justify-center">
-                  <Gem className="w-5 h-5 mr-2" />
+                  <img src="/logo96.png" alt="" className="w-5 h-5 mr-2" />
                   Sign In
                 </span>
               )}
