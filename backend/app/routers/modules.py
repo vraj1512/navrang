@@ -4,6 +4,7 @@ Module settings and enable/disable control
 """
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 # Import dependencies from app/
@@ -51,7 +52,7 @@ async def toggle_module(
                 "$set": {
                     "is_enabled": new_status,
                     "updated_by": current_user["username"],
-                    "updated_at": datetime.now(timezone.utc).isoformat()
+                    "updated_at": get_ist_now_isoformat()
                 }
             }
         )

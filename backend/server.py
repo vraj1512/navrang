@@ -16,6 +16,7 @@ import os
 import logging
 from pathlib import Path
 from datetime import datetime, timezone, date
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 
 # Import configuration and core modules
 from app.config import Config
@@ -203,7 +204,7 @@ async def create_payment_reminders():
                     "reminder_type": "installment",
                     "status": "pending",
                     "retry_count": 0,
-                    "created_at": datetime.now(timezone.utc).isoformat()
+                    "created_at": get_ist_now_isoformat()
                 }
                 await db.payment_reminders.insert_one(reminder)
                 logging.info(f"Created reminder for customer {plan['customer_name']}")
@@ -271,7 +272,7 @@ async def send_pending_notifications():
                         {"id": reminder["id"]},
                         {"$set": {
                             "status": "sent",
-                            "sent_at": datetime.now(timezone.utc).isoformat(),
+                            "sent_at": get_ist_now_isoformat(),
                             "retry_count": retry_count
                         }}
                     )
@@ -286,7 +287,7 @@ async def send_pending_notifications():
                         {"$set": {
                             "status": status,
                             "retry_count": new_retry_count,
-                            "last_retry_at": datetime.now(timezone.utc).isoformat()
+                            "last_retry_at": get_ist_now_isoformat()
                         }}
                     )
                     logging.warning(f"Failed to send reminder {reminder['id']}. Attempt {new_retry_count}/3")

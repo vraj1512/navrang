@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class SettlementType(str, Enum):
@@ -19,7 +20,7 @@ class Settlement(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     supplier_id: str
     supplier_name: str
-    settlement_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    settlement_date: str = Field(default_factory=lambda: get_ist_now_isoformat())
     settlement_type: SettlementType
     amount: float = Field(..., le=100_000_000)  # Increased limit for real jewellery business (₹10 crore)
     rate_per_gram: Optional[float] = Field(None, le=1_000_000)
@@ -30,7 +31,7 @@ class Settlement(BaseModel):
     voucher_generated_at: Optional[str] = None  # Timestamp when voucher was generated
     insurance_value: Optional[float] = Field(None, le=100_000_000)  # Insurance value for shipment
     courier: Optional[str] = Field(None, max_length=200)  # Courier service name
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

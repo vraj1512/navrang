@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class UserRole(str, Enum):
@@ -23,7 +24,7 @@ class User(BaseModel):
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
     is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
     class Config:

@@ -4,6 +4,7 @@ System monitoring and status endpoints
 """
 from fastapi import APIRouter, Depends
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 from app import database
@@ -23,7 +24,7 @@ async def health_check():
     """
     status = {
         "status": "healthy",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": get_ist_now_isoformat(),
         "services": {}
     }
     
@@ -63,7 +64,7 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
     
     detailed_status = {
         "status": "healthy",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": get_ist_now_isoformat(),
         "version": "1.0.0",
         "environment": "production",
         "services": {},
@@ -142,4 +143,4 @@ async def ping():
     Simple ping endpoint for basic connectivity checks
     Returns immediately without any database calls
     """
-    return {"pong": True, "timestamp": datetime.now(timezone.utc).isoformat()}
+    return {"pong": True, "timestamp": get_ist_now_isoformat()}

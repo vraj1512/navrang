@@ -4,6 +4,7 @@ Customer payment reminder scheduling and tracking
 """
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 # Import dependencies from app/
@@ -69,7 +70,7 @@ async def get_due_today_reminders(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get payment reminders due today (including those pending retry)"""
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = get_ist_now().date().isoformat()
     
     # Query for items due today or earlier that are pending/failed and not max retried
     reminders = await database.db.payment_reminders.find({
@@ -109,7 +110,7 @@ async def mark_reminder_sent(
         # Notification sent successfully
         update_data = {
             "status": "sent",
-            "sent_at": datetime.now(timezone.utc).isoformat(),
+            "sent_at": get_ist_now_isoformat(),
             "retry_count": retry_count
         }
         if notification_type == "whatsapp":
@@ -133,7 +134,7 @@ async def mark_reminder_sent(
                 {"$set": {
                     "status": "failed",
                     "retry_count": new_retry_count,
-                    "failed_at": datetime.now(timezone.utc).isoformat()
+                    "failed_at": get_ist_now_isoformat()
                 }}
             )
             logging.warning(f"Reminder {reminder_id} failed after {new_retry_count} attempts")
@@ -144,7 +145,7 @@ async def mark_reminder_sent(
                 {"id": reminder_id},
                 {"$set": {
                     "retry_count": new_retry_count,
-                    "last_retry_at": datetime.now(timezone.utc).isoformat()
+                    "last_retry_at": get_ist_now_isoformat()
                 }}
             )
             logging.info(f"Reminder {reminder_id} failed, will retry (attempt {new_retry_count}/{max_retries})")

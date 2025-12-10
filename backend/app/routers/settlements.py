@@ -4,6 +4,7 @@ Supplier settlement tracking and ledger management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Union
 import logging
 import os
@@ -168,7 +169,7 @@ async def update_settlement(
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
-        new_updated_at = datetime.now(timezone.utc).isoformat()
+        new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 
         # CRITICAL FIX #31: Optimistic locking - prevent lost updates
