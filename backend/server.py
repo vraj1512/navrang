@@ -202,6 +202,7 @@ async def create_payment_reminders():
                     "due_date": plan["next_payment_date"],
                     "reminder_type": "installment",
                     "status": "pending",
+                    "retry_count": 0,
                     "created_at": datetime.now(timezone.utc).isoformat()
                 }
                 await db.payment_reminders.insert_one(reminder)
@@ -215,7 +216,7 @@ async def send_pending_notifications():
     from app.database import db
     from app.services.notification_service import send_onesignal_notification
     from app.config import Config
-
+    
     # Only run during business hours (11 AM - 9 PM IST)
     import pytz
     ist = pytz.timezone('Asia/Kolkata')
@@ -228,9 +229,10 @@ async def send_pending_notifications():
     logging.info("Running scheduled job: send_pending_notifications")
 
     try:
-        # Get pending reminders
+        # Get pending reminders that haven't been sent yet
+        # Include logic to avoid retrying too quickly if needed, but for now simple pending check
         reminders = await db.payment_reminders.find({
-            "status": "pending",
+            "status": "pending", 
             "sent_at": {"$exists": False}
         }).limit(50).to_list(None)
 
@@ -240,12 +242,22 @@ async def send_pending_notifications():
 
         for reminder in reminders:
             try:
+                # Retry safeguard: Don't process if max retries exceeded (in case status wasn't updated)
+                retry_count = reminder.get("retry_count", 0)
+                if retry_count >= 3:
+                     await db.payment_reminders.update_one(
+                        {"id": reminder["id"]},
+                        {"$set": {"status": "failed"}}
+                     )
+                     continue
+
                 message = f"Payment reminder: ₹{reminder['amount_due']} due on {reminder['due_date']} for {reminder['customer_name']}"
 
                 # Send notification
+                # FIX: Changed 'heading' to 'title' to match notification_service.py signature
                 success = await send_onesignal_notification(
                     message=message,
-                    heading="Payment Reminder",
+                    title="Payment Reminder", 
                     data={
                         "type": "payment_reminder",
                         "reminder_id": reminder["id"],
@@ -254,12 +266,30 @@ async def send_pending_notifications():
                 )
 
                 if success:
-                    # Mark as sent
+                    # Mark as sent AND update status to 'sent'
                     await db.payment_reminders.update_one(
                         {"id": reminder["id"]},
-                        {"$set": {"sent_at": datetime.now(timezone.utc).isoformat()}}
+                        {"$set": {
+                            "status": "sent",
+                            "sent_at": datetime.now(timezone.utc).isoformat(),
+                            "retry_count": retry_count
+                        }}
                     )
                     logging.info(f"Sent notification for reminder {reminder['id']}")
+                else:
+                    # Handle Failure: Increment retry count
+                    new_retry_count = retry_count + 1
+                    status = "failed" if new_retry_count >= 3 else "pending"
+                    
+                    await db.payment_reminders.update_one(
+                        {"id": reminder["id"]},
+                        {"$set": {
+                            "status": status,
+                            "retry_count": new_retry_count,
+                            "last_retry_at": datetime.now(timezone.utc).isoformat()
+                        }}
+                    )
+                    logging.warning(f"Failed to send reminder {reminder['id']}. Attempt {new_retry_count}/3")
 
             except Exception as e:
                 logging.error(f"Error sending notification for reminder {reminder['id']}: {str(e)}")
