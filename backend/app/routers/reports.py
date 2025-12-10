@@ -36,11 +36,14 @@ async def get_monthly_summary(
             end_date = IST.localize(datetime(year + 1, 1, 1)).isoformat()
         else:
             end_date = IST.localize(datetime(year, month + 1, 1)).isoformat()
-        
+
+        logging.info(f"Monthly summary for {year}-{month:02d}: date range {start_date} to {end_date}")
+
         # Count jewellery entries
         entries_count = await database.db.jewellery_entries.count_documents({
             "entry_date": {"$gte": start_date, "$lt": end_date}
         })
+        logging.info(f"Found {entries_count} jewellery entries")
         
         # Aggregate settlements
         settlements_pipeline = [
@@ -61,10 +64,12 @@ async def get_monthly_summary(
             "total_cash_paid": 0,
             "count": 0
         }
-        
+        logging.info(f"Found {settlements_data['count']} settlements: fine={settlements_data['total_fine_paid']}, cash={settlements_data['total_cash_paid']}")
+
         # Get current ledger balances
         from app.routers.ledger import get_ledger
         ledger = await get_ledger(current_user)
+        logging.info(f"Retrieved ledger with {len(ledger)} suppliers")
 
         # FIX: Correct field names from LedgerSummary model
         total_fine_outstanding = sum(item.total_fine_pending for item in ledger)
@@ -122,23 +127,29 @@ async def get_supplier_activity_report(
     """
     try:
         start_date = (get_ist_now() - timedelta(days=days)).isoformat()
-        
+        logging.info(f"Supplier activity report for {supplier_id}, last {days} days, from {start_date}")
+
         # Get supplier info
         supplier = await database.db.suppliers.find_one({"id": supplier_id})
         if not supplier:
+            logging.warning(f"Supplier {supplier_id} not found")
             raise HTTPException(status_code=404, detail="Supplier not found")
+
+        logging.info(f"Found supplier: {supplier['name']}")
         
         # Count entries
         entries_count = await database.db.jewellery_entries.count_documents({
             "items.supplier_id": supplier_id,
             "entry_date": {"$gte": start_date}
         })
-        
+        logging.info(f"Found {entries_count} jewellery entries for supplier")
+
         # Recent settlements
         settlements = await database.db.settlements.find({
             "supplier_id": supplier_id,
             "settlement_date": {"$gte": start_date}
         }).sort("settlement_date", -1).to_list(10)
+        logging.info(f"Found {len(settlements)} recent settlements")
         
         # Aggregate totals
         fine_pipeline = [
@@ -157,10 +168,12 @@ async def get_supplier_activity_report(
         
         entries_result = await database.db.jewellery_entries.aggregate(fine_pipeline).to_list(1)
         entries_totals = entries_result[0] if entries_result else {"total_fine": 0, "total_cash": 0}
+        logging.info(f"Entries totals: fine={entries_totals['total_fine']}, cash={entries_totals['total_cash']}")
 
         # FIX: Handle None values in settlements - use 'or 0' instead of get default
         settlements_total = sum(s.get("fine_paid") or 0 for s in settlements)
         cash_total = sum(s.get("cash_paid") or 0 for s in settlements)
+        logging.info(f"Settlements totals: fine={settlements_total}, cash={cash_total}")
         
         return {
             "supplier": {
