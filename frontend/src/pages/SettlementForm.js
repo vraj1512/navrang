@@ -243,12 +243,10 @@ const SettlementForm = () => {
         return true;
 
       case 3:
-        if (!selectedCourier) {
-          toast.error("Please select a courier");
-          return false;
-        }
-        if (!insuranceValue || parseFloat(insuranceValue) <= 0) {
-          toast.error("Please enter a valid insurance value");
+        // Step 3 is now optional - users can skip voucher generation
+        // Only validate if they've started filling courier or insurance
+        if ((selectedCourier || insuranceValue) && (!selectedCourier || !insuranceValue || parseFloat(insuranceValue) <= 0)) {
+          toast.error("Please complete both courier and insurance value, or leave both empty to skip voucher");
           return false;
         }
         return true;
@@ -273,8 +271,8 @@ const SettlementForm = () => {
 
     if (isSubmitting) return;
 
-    // Final validation
-    if (!validateStep(1) || !validateStep(2) || !validateStep(3)) {
+    // Final validation (Step 3 is optional)
+    if (!validateStep(1) || !validateStep(2)) {
       return;
     }
 
@@ -289,8 +287,11 @@ const SettlementForm = () => {
         cash_paid: settlementType === "money" ? parseFloat(amount) : null,
         notes: notes || null,
         voucher_image: voucherImage || null,
-        insurance_value: parseFloat(insuranceValue),
-        courier: selectedCourier
+        // Only include insurance_value and courier if both are provided
+        ...(insuranceValue && selectedCourier && {
+          insurance_value: parseFloat(insuranceValue),
+          courier: selectedCourier
+        })
       };
 
       console.log("💰 Submitting settlement:", settlementData);
@@ -298,18 +299,23 @@ const SettlementForm = () => {
       const response = await apiClient.post('/settlements', settlementData);
       const createdSettlement = response.data;
 
-      toast.success(
-        <div>
-          <p>Settlement recorded successfully!</p>
-          <button
-            onClick={() => downloadSettlementPDF(createdSettlement.id)}
-            className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"
-          >
-            📄 Download PDF Voucher
-          </button>
-        </div>,
-        { duration: 10000 }
-      );
+      // Show PDF download button only if courier and insurance were provided
+      if (insuranceValue && selectedCourier) {
+        toast.success(
+          <div>
+            <p>Settlement recorded successfully!</p>
+            <button
+              onClick={() => downloadSettlementPDF(createdSettlement.id)}
+              className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"
+            >
+              📄 Download PDF Voucher
+            </button>
+          </div>,
+          { duration: 10000 }
+        );
+      } else {
+        toast.success("Settlement recorded successfully!");
+      }
 
       // Reset form
       setCurrentStep(1);
@@ -618,10 +624,16 @@ const SettlementForm = () => {
           {/* Step 3: Courier & Insurance */}
           {currentStep === 3 && (
             <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
-              <div className="flex items-center mb-6">
-                <Truck className="w-8 h-8 text-amber-600 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800">Courier & Insurance</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <Truck className="w-8 h-8 text-amber-600 mr-3" />
+                  <h2 className="text-2xl font-bold text-gray-800">Courier & Insurance</h2>
+                </div>
+                <span className="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">Optional</span>
               </div>
+              <p className="text-sm text-gray-600 mb-6">
+                Fill these details to generate a PDF voucher, or skip to just record the settlement.
+              </p>
 
               <div className="space-y-6">
                 {/* Shipment Summary */}
@@ -640,7 +652,7 @@ const SettlementForm = () => {
                 {/* Courier Selection */}
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                    Select Courier <span className="text-red-500">*</span>
+                    Select Courier
                   </Label>
                   <select
                     value={selectedCourier}
@@ -659,7 +671,7 @@ const SettlementForm = () => {
                 {/* Insurance Value */}
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                    Insurance Value (₹) <span className="text-red-500">*</span>
+                    Insurance Value (₹)
                   </Label>
                   <Input
                     type="number"
@@ -838,37 +850,43 @@ const SettlementForm = () => {
                 </div>
               </Card>
 
-              {/* Courier & Insurance Summary */}
-              <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
-                <h3 className="font-semibold text-gray-800 mb-4 flex items-center">
-                  <Truck className="w-5 h-5 text-amber-600 mr-2" />
-                  Courier & Insurance
-                </h3>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span className="text-gray-600">Courier:</span>
-                    <span className="font-semibold text-gray-900">{selectedCourier}</span>
+              {/* Courier & Insurance Summary - Only show if voucher details provided */}
+              {(selectedCourier || insuranceValue) && (
+                <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                  <h3 className="font-semibold text-gray-800 mb-4 flex items-center">
+                    <Truck className="w-5 h-5 text-amber-600 mr-2" />
+                    Voucher Details
+                  </h3>
+                  <div className="space-y-3">
+                    {selectedCourier && (
+                      <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <span className="text-gray-600">Courier:</span>
+                        <span className="font-semibold text-gray-900">{selectedCourier}</span>
+                      </div>
+                    )}
+                    {insuranceValue && (
+                      <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <span className="text-gray-600">Insurance Value:</span>
+                        <span className="font-bold text-amber-700">₹{parseFloat(insuranceValue).toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span className="text-gray-600">Insurance Value:</span>
-                    <span className="font-bold text-amber-700">₹{parseFloat(insuranceValue).toLocaleString('en-IN')}</span>
-                  </div>
-                </div>
 
-                {voucherPreview && (
-                  <div className="mt-4">
-                    <p className="text-sm text-gray-600 font-medium mb-2">Voucher Image:</p>
-                    <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg border" />
-                  </div>
-                )}
+                  {voucherPreview && (
+                    <div className="mt-4">
+                      <p className="text-sm text-gray-600 font-medium mb-2">Voucher Image:</p>
+                      <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg border" />
+                    </div>
+                  )}
 
-                {notes && (
-                  <div className="mt-4">
-                    <p className="text-sm text-gray-600 font-medium mb-1">Notes:</p>
-                    <p className="text-sm text-gray-700 p-3 bg-gray-50 rounded-lg">{notes}</p>
-                  </div>
-                )}
-              </Card>
+                  {notes && (
+                    <div className="mt-4">
+                      <p className="text-sm text-gray-600 font-medium mb-1">Notes:</p>
+                      <p className="text-sm text-gray-700 p-3 bg-gray-50 rounded-lg">{notes}</p>
+                    </div>
+                  )}
+                </Card>
+              )}
 
               {/* Navigation */}
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between mt-6 sm:mt-8">
