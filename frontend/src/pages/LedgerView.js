@@ -10,7 +10,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { ArrowLeft, FileDown, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  FileDown,
+  Plus,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  ChevronLeft,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  Scale
+} from 'lucide-react';
 
 // 🎨 NEW: Smart Ledger Components
 import TimelineEntry from "../components/ledger/TimelineEntry";
@@ -529,60 +541,65 @@ const LedgerView = () => {
   }, [filteredEntries]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <Toaster position="top-right" />
-      
-      {/* Header */}
-      <div className="relative bg-gradient-to-r from-blue-900 via-indigo-800 to-purple-900 text-white shadow-2xl">
-        <div className="absolute inset-0 bg-black/10"></div>
-        <div className="relative container mx-auto px-6 py-8">
+
+      {/* Modern Header */}
+      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-green-700 text-white shadow-lg">
+        <div className="container mx-auto px-4 sm:px-6 py-6">
           <button
             onClick={() => navigate("/")}
-            className="back-button mb-4"
+            className="flex items-center text-white/90 hover:text-white mb-4 transition-colors"
             data-testid="back-to-dashboard-btn"
           >
-            ← Back to Dashboard
+            <ChevronLeft className="w-5 h-5 mr-1" />
+            <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
-          <div className="flex justify-between items-start">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
             <div>
-              <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Ledger View
-              </h1>
-              <p className="text-blue-100 mt-2 text-lg">View supplier balances and transactions</p>
+              <h1 className="text-3xl font-bold tracking-tight">Supplier Ledger</h1>
+              <p className="text-emerald-100 mt-1">View balances and export transactions</p>
             </div>
-            {/* 🎯 NEW: Export Buttons */}
-            <div className="flex gap-3">
-              <Button
-                onClick={handleExportCSV}
-                className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-2"
-              >
-                <span>📄</span> Export CSV
-              </Button>
-              <Button
-                onClick={handleExportExcel}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-2"
-              >
-                <span>📊</span> Export Excel
-              </Button>
-            </div>
+
+            {/* Export Buttons - Show only when supplier is selected */}
+            {selectedSupplierId && supplierDetails && (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button
+                  onClick={handleExportCSV}
+                  className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors backdrop-blur-sm"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span className="font-medium">CSV</span>
+                </Button>
+                <Button
+                  onClick={handleExportExcel}
+                  className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors backdrop-blur-sm"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span className="font-medium">Excel</span>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400"></div>
       </div>
 
-      <div className="container mx-auto px-6 py-12">
-        {/* Supplier Selection */}
-        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
-          <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Select Supplier
-          </h2>
-          
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-6xl">
+        {/* Supplier Selection Card - Modern Design */}
+        <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 mb-6">
+          <div className="flex items-center mb-4">
+            <Scale className="w-6 h-6 text-emerald-600 mr-2" />
+            <h2 className="text-xl font-bold text-gray-800">Select Supplier</h2>
+          </div>
+
           <div>
-            <Label className="label-text text-lg">Choose supplier to view ledger</Label>
+            <Label className="text-sm font-medium text-gray-700 mb-2 block">
+              Choose supplier to view ledger
+            </Label>
             <select
               value={selectedSupplierId}
               onChange={(e) => handleSupplierChange(e.target.value)}
-              className="input-field text-lg"
+              className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 transition-all text-base"
               data-testid="supplier-select"
             >
               <option value="">-- Select Supplier --</option>
@@ -609,18 +626,18 @@ const LedgerView = () => {
             {/* 🎨 NEW: Smart Balance Tracker */}
             <BalanceTracker supplierDetails={supplierDetails} className="mb-8" />
 
-            {/* Quick Actions Bar */}
-            <div className="flex gap-4 mb-8">
+            {/* Quick Actions Bar - Mobile Optimized */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
               <Button
                 onClick={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
-                className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2 font-semibold"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center justify-center gap-2 font-semibold transition-colors"
               >
                 <Plus className="w-5 h-5" />
                 Record Settlement
               </Button>
               <Button
                 onClick={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
-                className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2 font-semibold"
+                className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center justify-center gap-2 font-semibold transition-colors"
               >
                 <Plus className="w-5 h-5" />
                 Add Jewellery Entry

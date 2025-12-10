@@ -436,9 +436,9 @@ const JewelleryEntry = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 sm:px-6 py-8 max-w-4xl">
-        {/* Progress Indicator */}
-        <div className="mb-8">
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
+        {/* Progress Indicator - Mobile Optimized */}
+        <div className="mb-6 sm:mb-8">
           <div className="flex items-center justify-between">
             {steps.map((step, index) => {
               const StepIcon = step.icon;
@@ -449,19 +449,19 @@ const JewelleryEntry = () => {
                 <React.Fragment key={step.number}>
                   <div className="flex flex-col items-center">
                     <div className={`
-                      w-12 h-12 rounded-full flex items-center justify-center font-bold transition-all duration-300
+                      w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold transition-all duration-300
                       ${isCompleted ? 'bg-emerald-600 text-white' : ''}
                       ${isActive ? 'bg-emerald-600 text-white ring-4 ring-emerald-200' : ''}
                       ${!isActive && !isCompleted ? 'bg-gray-200 text-gray-400' : ''}
                     `}>
-                      {isCompleted ? <Check className="w-6 h-6" /> : <StepIcon className="w-6 h-6" />}
+                      {isCompleted ? <Check className="w-4 h-4 sm:w-6 sm:h-6" /> : <StepIcon className="w-4 h-4 sm:w-6 sm:h-6" />}
                     </div>
-                    <span className={`text-xs mt-2 font-medium ${isActive ? 'text-emerald-600' : 'text-gray-500'}`}>
+                    <span className={`text-[10px] sm:text-xs mt-1 sm:mt-2 font-medium ${isActive ? 'text-emerald-600' : 'text-gray-500'}`}>
                       {step.title}
                     </span>
                   </div>
                   {index < steps.length - 1 && (
-                    <div className={`flex-1 h-1 mx-2 rounded transition-all duration-300 ${
+                    <div className={`flex-1 h-0.5 sm:h-1 mx-1 sm:mx-2 rounded transition-all duration-300 ${
                       currentStep > step.number ? 'bg-emerald-600' : 'bg-gray-200'
                     }`} />
                   )}
@@ -546,11 +546,11 @@ const JewelleryEntry = () => {
                 )}
               </div>
 
-              <div className="flex justify-end mt-8">
+              <div className="flex justify-end mt-6 sm:mt-8">
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -815,12 +815,12 @@ const JewelleryEntry = () => {
                 + Add Another Item
               </button>
 
-              {/* Navigation */}
-              <div className="flex justify-between mt-8">
+              {/* Navigation - Mobile Optimized */}
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between mt-6 sm:mt-8">
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -828,7 +828,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -905,12 +905,12 @@ const JewelleryEntry = () => {
                 </div>
               </div>
 
-              {/* Navigation */}
-              <div className="flex justify-between mt-8">
+              {/* Navigation - Mobile Optimized */}
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between mt-6 sm:mt-8">
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -918,7 +918,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Review
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -1003,12 +1003,12 @@ const JewelleryEntry = () => {
                 )}
               </Card>
 
-              {/* Navigation */}
-              <div className="flex justify-between mt-8">
+              {/* Navigation - Mobile Optimized */}
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between mt-6 sm:mt-8">
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                  className="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -1016,7 +1016,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-lg font-medium flex items-center transition-colors disabled:bg-gray-400"
+                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-lg font-medium flex items-center justify-center transition-colors disabled:bg-gray-400 order-1 sm:order-2"
                 >
                   {isSubmitting ? (
                     <>
