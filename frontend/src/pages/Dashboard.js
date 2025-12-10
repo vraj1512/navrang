@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
+import DashboardNotifications from '../components/DashboardNotifications';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -290,6 +291,11 @@ const Dashboard = () => {
 
         {/* 🎨 Phase 2: Quick Actions */}
         <QuickActions userRole={user?.role} />
+
+        {/* 🔔 Notification Center with Test Notification Button */}
+        <div className="mb-6">
+          <DashboardNotifications />
+        </div>
 
         {/* 🎨 Phase 2: Pending Approval Card */}
         <BusinessMetricsCards metrics={dashboardMetrics} loading={loadingMetrics} />
