@@ -25,8 +25,13 @@ import {
   isWithinNotificationWindow
 } from '../utils/notificationScheduler';
 import Pagination from '../components/Pagination';
-import { Search } from 'lucide-react';
+import { Search, Grid, CalendarDays, LayoutGrid } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
+
+// 🎨 NEW: Smart Installment Components
+import ProgressCard from '../components/installments/ProgressCard';
+import DebitProgressCard from '../components/installments/DebitProgressCard';
+import InstallmentCalendar from '../components/installments/InstallmentCalendar';
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
@@ -54,6 +59,7 @@ const CustomerInstallments = () => {
 
   // UI state
   const [activeTab, setActiveTab] = useState('installments'); // installments, debits, pending_bills
+  const [viewMode, setViewMode] = useState('grid'); // 🎨 NEW: grid or calendar
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [showEditCustomer, setShowEditCustomer] = useState(false);
   const [showAddPlan, setShowAddPlan] = useState(false);
@@ -1180,119 +1186,108 @@ const CustomerInstallments = () => {
             {/* Installments Tab */}
             {activeTab === 'installments' && (
               <div className="space-y-4">
+                {/* 🎨 NEW: View Mode Toggle */}
+                <Card className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h4 className="text-lg font-bold text-gray-900 mb-1">Installment Plans</h4>
+                      <p className="text-sm text-gray-600">
+                        {installmentPlans.length} {installmentPlans.length === 1 ? 'plan' : 'plans'} found
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 bg-white rounded-lg p-1 border-2 border-gray-200">
+                      <Button
+                        onClick={() => setViewMode('grid')}
+                        className={`flex items-center gap-2 text-sm ${
+                          viewMode === 'grid'
+                            ? 'bg-gradient-to-r from-green-600 to-green-700 text-white'
+                            : 'bg-white text-gray-600 hover:bg-gray-50'
+                        }`}
+                      >
+                        <LayoutGrid className="w-4 h-4" />
+                        Cards
+                      </Button>
+                      <Button
+                        onClick={() => setViewMode('calendar')}
+                        className={`flex items-center gap-2 text-sm ${
+                          viewMode === 'calendar'
+                            ? 'bg-gradient-to-r from-green-600 to-green-700 text-white'
+                            : 'bg-white text-gray-600 hover:bg-gray-50'
+                        }`}
+                      >
+                        <CalendarDays className="w-4 h-4" />
+                        Calendar
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Empty State */}
                 {installmentPlans.length === 0 ? (
-                  <Card className="p-8 text-center border border-amber-200">
-                    <p className="text-gray-500 mb-4">No installment plans found</p>
+                  <Card className="p-8 text-center border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
+                    <div className="text-6xl mb-4">📊</div>
+                    <p className="text-gray-600 mb-4 text-lg font-semibold">No installment plans found</p>
+                    <p className="text-gray-500 mb-6">Create an installment plan to track customer payments</p>
                     <Button
                       onClick={() => setShowAddPlan(true)}
-                      className="bg-amber-600 hover:bg-amber-700 text-white"
+                      className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3"
                     >
                       Create First Plan
                     </Button>
                   </Card>
                 ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {installmentPlans.map((plan) => (
-                      <Card key={plan.id} className={`p-4 border transition-colors ${
-                        isOverdue(plan.follow_up_date || plan.next_due_date)
-                          ? 'border-red-500 bg-red-50'
-                          : isToday(plan.follow_up_date || plan.next_due_date)
-                          ? 'border-amber-500 bg-amber-50'
-                          : 'border-amber-200 hover:border-amber-300'
-                      }`}>
-                        <div className="flex justify-between items-start mb-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-gray-900">₹{plan.total_amount?.toLocaleString('en-IN')}</p>
-                              {isToday(plan.follow_up_date || plan.next_due_date) && (
-                                <span className="px-2 py-0.5 bg-amber-500 text-white text-xs rounded-full">📅 TODAY</span>
-                              )}
-                              {isOverdue(plan.follow_up_date || plan.next_due_date) && (
-                                <span className="px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">🚨 OVERDUE</span>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-600">
-                              ₹{plan.installment_amount?.toLocaleString('en-IN')} / {plan.frequency}
-                            </p>
+                  <>
+                    {/* Grid View - Progress Cards */}
+                    {viewMode === 'grid' && (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                        {installmentPlans.map((plan) => (
+                          <ProgressCard
+                            key={plan.id}
+                            plan={plan}
+                            onViewDetails={handlePlanSelect}
+                            onRecordPayment={(p) => {
+                              setPaymentForm(prev => ({ ...prev, plan_id: p.id }));
+                              setSelectedPlan(p);
+                              setShowRecordPayment(true);
+                            }}
+                            onSetReminder={(p) => handleSetFollowUp('plan', p)}
+                            isOverdue={isOverdue(plan.follow_up_date || plan.next_due_date)}
+                            isDueToday={isToday(plan.follow_up_date || plan.next_due_date)}
+                          />
+                        ))}
+                      </div>
+                    )}
 
-                            {/* Due Dates */}
-                            {plan.next_due_date && (
-                              <p className="text-xs text-gray-600 mt-1">
-                                📆 Next due: {formatDate(plan.next_due_date)}
-                              </p>
-                            )}
-                            {plan.follow_up_date && (
-                              <p className="text-xs font-medium text-blue-600 mt-1">
-                                🔔 Follow-up: {formatDate(plan.follow_up_date)}
-                                {isToday(plan.follow_up_date) && (
-                                  <span className="ml-1 text-amber-600">(Call today!)</span>
-                                )}
-                              </p>
-                            )}
-                          </div>
-                          <span className={`px-2 py-1 text-xs rounded-full ${
-                            plan.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                          }`}>
-                            {plan.is_active ? 'Active' : 'Completed'}
-                          </span>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div className="mb-3">
-                          <div className="flex justify-between text-xs text-gray-600 mb-1">
-                            <span>Paid: ₹{plan.paid_amount?.toLocaleString('en-IN') || 0}</span>
-                            <span>Remaining: ₹{plan.remaining_amount?.toLocaleString('en-IN') || 0}</span>
-                          </div>
-                          <div className="w-full bg-gray-200 rounded-full h-2">
-                            <div
-                              className="bg-amber-500 h-2 rounded-full transition-all"
-                              style={{ width: `${calculateProgress(plan.paid_amount || 0, plan.total_amount)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex gap-2 flex-wrap">
-                          <Button
-                            onClick={() => handlePlanSelect(plan)}
-                            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm"
-                          >
-                            View Details
-                          </Button>
-                          {plan.is_active && (
-                            <>
-                              <Button
-                                onClick={() => {
-                                  setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
-                                  setSelectedPlan(plan); // CRITICAL FIX: Store plan data for voucher calculation
-                                  setShowRecordPayment(true);
-                                }}
-                                className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm"
-                              >
-                                💰 Pay
-                              </Button>
-                              <Button
-                                onClick={() => handleSetFollowUp('plan', plan)}
-                                className="bg-blue-500 hover:bg-blue-600 text-white text-sm px-3"
-                                title="Set follow-up reminder if customer postpones payment"
-                              >
-                                📅
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
+                    {/* Calendar View */}
+                    {viewMode === 'calendar' && (
+                      <InstallmentCalendar
+                        installmentPlans={installmentPlans}
+                        customerDebits={customerDebits}
+                        onSelectEvent={(resource) => {
+                          if (resource.type === 'installment-due' || resource.type === 'follow-up') {
+                            handlePlanSelect(resource.plan);
+                          } else if (resource.type === 'debit-due' || resource.type === 'debit-follow-up') {
+                            setActiveTab('debits');
+                          }
+                        }}
+                      />
+                    )}
+                  </>
                 )}
 
                 {/* Selected Plan Details */}
                 {selectedPlan && (
-                  <Card className="p-6 border border-green-200 bg-green-50">
+                  <Card className="p-6 border-2 border-green-300 bg-gradient-to-r from-green-50 to-emerald-50">
                     <div className="flex justify-between items-start mb-4">
-                      <h4 className="text-lg font-semibold text-gray-900">Plan Details</h4>
+                      <div>
+                        <h4 className="text-2xl font-bold text-gray-900 mb-1">Plan Details</h4>
+                        <p className="text-sm text-gray-600">
+                          ₹{selectedPlan.total_amount?.toLocaleString('en-IN')} total
+                        </p>
+                      </div>
                       <Button
                         onClick={() => setSelectedPlan(null)}
-                        className="bg-gray-500 hover:bg-gray-600 text-white text-sm"
+                        className="bg-gray-500 hover:bg-gray-600 text-white"
                       >
                         Close
                       </Button>
@@ -1300,29 +1295,31 @@ const CustomerInstallments = () => {
 
                     {/* Payment History */}
                     <div className="mb-4">
-                      <h5 className="font-medium text-gray-900 mb-2">Payment History</h5>
+                      <h5 className="font-semibold text-gray-900 mb-3 text-lg">Payment History</h5>
                       {installmentPayments.length === 0 ? (
-                        <p className="text-gray-500 text-sm">No payments recorded yet</p>
+                        <p className="text-gray-500 text-center py-8 bg-white rounded-lg border">No payments recorded yet</p>
                       ) : (
-                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                        <div className="space-y-2 max-h-96 overflow-y-auto">
                           {installmentPayments.map((payment) => (
-                            <div key={payment.id} className="p-3 bg-white dark:bg-gray-800 rounded border flex justify-between items-center">
+                            <div key={payment.id} className="p-4 bg-white rounded-lg border-2 border-gray-200 hover:border-green-300 transition-colors flex justify-between items-center">
                               <div>
-                                <p className="font-medium text-gray-900">₹{payment.amount?.toLocaleString('en-IN')}</p>
+                                <p className="font-bold text-lg text-gray-900">₹{payment.amount?.toLocaleString('en-IN')}</p>
                                 <p className="text-sm text-gray-600">{formatDate(payment.payment_date)}</p>
-                                <p className="text-xs text-gray-500">{payment.payment_method}</p>
-                                {payment.notes && <p className="text-xs text-gray-500">Note: {payment.notes}</p>}
+                                <p className="text-xs text-gray-500 mt-1">
+                                  <span className="px-2 py-0.5 bg-gray-100 rounded">{payment.payment_method}</span>
+                                </p>
+                                {payment.notes && <p className="text-xs text-gray-600 mt-1">Note: {payment.notes}</p>}
                               </div>
-                              <div className="flex gap-1">
+                              <div className="flex gap-2">
                                 <Button
                                   onClick={() => handleEditPayment(payment)}
-                                  className="bg-yellow-500 hover:bg-yellow-600 text-white text-xs px-2 py-1"
+                                  className="bg-yellow-500 hover:bg-yellow-600 text-white text-sm px-3 py-2"
                                 >
                                   Edit
                                 </Button>
                                 <Button
                                   onClick={() => handleDeletePayment(payment.id, payment.amount)}
-                                  className="bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1"
+                                  className="bg-red-500 hover:bg-red-600 text-white text-sm px-3 py-2"
                                 >
                                   Delete
                                 </Button>
@@ -1339,137 +1336,58 @@ const CustomerInstallments = () => {
 
             {/* Pending Bills / Receivables Tab */}
             {activeTab === 'debits' && (
-              <Card className="p-6 border border-purple-200">
-                <div className="mb-4">
-                  <h4 className="text-lg font-semibold text-gray-900">Pending Bills & Receivables</h4>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Track jewelry sales with partial payments - know who owes money and when to collect
-                  </p>
-                </div>
+              <div className="space-y-4">
+                {/* Header Card */}
+                <Card className="p-6 bg-gradient-to-r from-purple-50 to-violet-50 border-2 border-purple-200">
+                  <div>
+                    <h4 className="text-2xl font-bold text-gray-900 mb-2">Pending Bills & Receivables</h4>
+                    <p className="text-sm text-gray-600">
+                      Track jewelry sales with partial payments - know who owes money and when to collect
+                    </p>
+                    <p className="text-lg font-semibold text-purple-700 mt-3">
+                      {customerDebits?.length || 0} {(customerDebits?.length || 0) === 1 ? 'bill' : 'bills'} pending
+                    </p>
+                  </div>
+                </Card>
 
+                {/* Empty State */}
                 {!customerDebits || customerDebits.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500 mb-2">No pending bills found</p>
-                    <p className="text-sm text-gray-400 mb-4">
+                  <Card className="p-8 text-center border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-violet-50">
+                    <div className="text-6xl mb-4">📋</div>
+                    <p className="text-gray-600 mb-2 text-lg font-semibold">No pending bills found</p>
+                    <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
                       Example: Customer bought jewelry worth ₹2,00,000, paid ₹1,90,000 today, owes ₹10,000
                     </p>
                     <Button
                       onClick={() => setShowAddDebit(true)}
-                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                      className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3"
                     >
                       Add First Pending Bill
                     </Button>
-                  </div>
+                  </Card>
                 ) : (
-                  <div className="space-y-3">
-                    {customerDebits.map((debit, index) => {
-                      console.log(`📋 Debit ${index}:`, debit);
-                      console.log(`📋 Debit ID:`, debit.id);
-                      console.log(`📋 Debit keys:`, Object.keys(debit));
-
-                      return (
-                      <div key={debit.id || debit._id || index} className={`p-4 rounded-lg border transition-colors ${
-                        isOverdue(debit.follow_up_date || debit.due_date)
-                          ? 'border-red-500 bg-red-50 dark:bg-red-900/20 dark:border-red-700'
-                          : isToday(debit.follow_up_date || debit.due_date)
-                          ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700'
-                          : 'border-purple-200 dark:border-purple-700 bg-white dark:bg-gray-800 hover:border-purple-300 dark:hover:border-purple-600'
-                      }`}>
-                        <div className="flex flex-col lg:flex-row justify-between items-start gap-3">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              <p className="font-medium text-gray-900 dark:text-gray-100">{debit.description || 'Pending Bill'}</p>
-                              {isToday(debit.follow_up_date || debit.due_date) && (
-                                <span className="px-2 py-0.5 bg-amber-500 text-white text-xs rounded-full">📅 TODAY</span>
-                              )}
-                              {isOverdue(debit.follow_up_date || debit.due_date) && (
-                                <span className="px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">🚨 OVERDUE</span>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                              Total: ₹{(debit.debit_amount || 0).toLocaleString('en-IN')} |
-                              Paid: ₹{(debit.paid_amount || 0).toLocaleString('en-IN')} |
-                              Remaining: ₹{((debit.debit_amount || 0) - (debit.paid_amount || 0)).toLocaleString('en-IN')}
-                            </p>
-
-                            {/* Due Date and Follow-up Date */}
-                            <div className="mt-1 space-y-1">
-                              {debit.due_date && (
-                                <p className="text-sm text-gray-600 dark:text-gray-400">
-                                  📆 Due: {formatDate(debit.due_date)}
-                                  {isOverdue(debit.due_date) && !debit.follow_up_date && (
-                                    <span className="ml-2 text-red-600 dark:text-red-400 font-medium">(Overdue)</span>
-                                  )}
-                                </p>
-                              )}
-                              {debit.follow_up_date && (
-                                <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                                  🔔 Follow-up: {formatDate(debit.follow_up_date)}
-                                  {isToday(debit.follow_up_date) && (
-                                    <span className="ml-2 text-amber-600 dark:text-amber-400 font-bold">(Call today!)</span>
-                                  )}
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Progress Bar */}
-                            <div className="mt-2">
-                              <div className="w-full bg-gray-200 rounded-full h-2">
-                                <div
-                                  className="bg-purple-500 h-2 rounded-full transition-all"
-                                  style={{ width: `${calculateProgress(debit.paid_amount || 0, debit.debit_amount || 0)}%` }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(debit.status || 'pending')}`}>
-                                {debit.status || 'pending'}
-                              </span>
-                            </div>
-
-                            <div className="flex gap-2">
-                              {(debit.paid_amount || 0) < (debit.debit_amount || 0) && (
-                                <Button
-                                  onClick={() => {
-                                    setSelectedDebit(debit);
-                                    setDebitPaymentForm(prev => ({
-                                      ...prev,
-                                      payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
-                                    }));
-                                    setShowDebitPayment(true);
-                                  }}
-                                  className="bg-green-600 hover:bg-green-700 text-white text-sm"
-                                >
-                                  💰 Pay
-                                </Button>
-                              )}
-
-                              <Button
-                                onClick={() => handleSetFollowUp('debit', debit)}
-                                className="bg-blue-600 hover:bg-blue-700 text-white text-sm"
-                                title="Set follow-up reminder if customer postpones payment"
-                              >
-                                📅 Follow-up
-                              </Button>
-
-                              <Button
-                                onClick={() => handleDeleteDebit(debit.id || debit._id)}
-                                className="bg-red-500 hover:bg-red-600 text-white text-sm"
-                              >
-                                🗑️
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      );
-                    })}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {customerDebits.map((debit) => (
+                      <DebitProgressCard
+                        key={debit.id || debit._id}
+                        debit={debit}
+                        onRecordPayment={(d) => {
+                          setSelectedDebit(d);
+                          setDebitPaymentForm(prev => ({
+                            ...prev,
+                            payment_amount: ((d.debit_amount || 0) - (d.paid_amount || 0)).toString()
+                          }));
+                          setShowDebitPayment(true);
+                        }}
+                        onSetReminder={(d) => handleSetFollowUp('debit', d)}
+                        onDelete={(d) => handleDeleteDebit(d.id || d._id)}
+                        isOverdue={isOverdue(debit.follow_up_date || debit.due_date)}
+                        isDueToday={isToday(debit.follow_up_date || debit.due_date)}
+                      />
+                    ))}
                   </div>
                 )}
-              </Card>
+              </div>
             )}
           </>
         )}
