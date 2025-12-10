@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import PullToRefresh from 'react-simple-pull-to-refresh';
 import NotificationSystem from '../components/NotificationSystem';
 import DashboardNotifications from '../components/DashboardNotifications';
 import { Button } from '../components/ui/button';
@@ -20,7 +21,15 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, hasRole } = useAuth();
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    // Check if user has a saved preference
+    const savedMode = localStorage.getItem('darkMode');
+    if (savedMode !== null) {
+      return savedMode === 'true';
+    }
+    // Otherwise, match system preference
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
   const [passwordData, setPasswordData] = useState({
     current_password: '',
     new_password: '',
@@ -31,12 +40,29 @@ const Dashboard = () => {
   const [dashboardMetrics, setDashboardMetrics] = useState(null);
   const [loadingMetrics, setLoadingMetrics] = useState(true);
 
-  // Initialize dark mode from localStorage
+  // Initialize dark mode and listen for system theme changes
   useEffect(() => {
-    const savedMode = localStorage.getItem('darkMode') === 'true';
-    setDarkMode(savedMode);
-    if (savedMode) {
+    // Apply dark mode class on mount
+    if (darkMode) {
       document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+
+    // Listen for system theme changes (only if user hasn't set manual preference)
+    const savedMode = localStorage.getItem('darkMode');
+    if (savedMode === null) {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = (e) => {
+        setDarkMode(e.matches);
+        if (e.matches) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      };
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
     }
   }, []);
 
@@ -70,6 +96,13 @@ const Dashboard = () => {
     } else {
       document.documentElement.classList.remove('dark');
     }
+  };
+
+  // Pull to refresh handler
+  const handleRefresh = async () => {
+    await loadMetrics();
+    toast.success('Dashboard refreshed!');
+    return new Promise((resolve) => setTimeout(resolve, 500));
   };
 
   const handleLogout = () => {
@@ -268,8 +301,9 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="px-4 py-6 max-w-7xl mx-auto">
+      {/* Main Content with Pull-to-Refresh */}
+      <PullToRefresh onRefresh={handleRefresh} pullingContent="">
+        <div className="px-4 py-6 max-w-7xl mx-auto">
         {/* Welcome Section */}
         <div className="mb-4 sm:mb-6">
           <Card className="bg-gradient-to-br from-primary/10 to-secondary/10 border-2 border-primary/20 p-3 sm:p-5">
@@ -433,7 +467,8 @@ const Dashboard = () => {
             </Card>
           </div>
         )}
-      </div>
+        </div>
+      </PullToRefresh>
     </div>
   );
 };
