@@ -4,7 +4,8 @@ import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
-import { X } from 'lucide-react';
+import { X, Trash2 } from 'lucide-react';
+import { useSwipeable } from 'react-swipeable';
 
 // Notification types
 const NotificationTypes = {
@@ -25,6 +26,7 @@ const DashboardNotifications = () => {
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [oneSignalReady, setOneSignalReady] = useState(false);
   const [dismissedNotifications, setDismissedNotifications] = useState([]);
+  const [swipedNotification, setSwipedNotification] = useState(null);
 
   useEffect(() => {
     // Check if OneSignal is initialized
@@ -338,6 +340,87 @@ const DashboardNotifications = () => {
     }
   };
 
+  // Swipeable Notification Item Component
+  const SwipeableNotificationItem = ({ notification }) => {
+    const [offset, setOffset] = useState(0);
+    const [isSwiping, setIsSwiping] = useState(false);
+
+    const handlers = useSwipeable({
+      onSwiping: (eventData) => {
+        if (eventData.dir === 'Left') {
+          setIsSwiping(true);
+          setOffset(Math.max(eventData.deltaX, -100)); // Limit to -100px
+        }
+      },
+      onSwiped: (eventData) => {
+        setIsSwiping(false);
+        if (eventData.dir === 'Left' && Math.abs(eventData.deltaX) > 80) {
+          // Swipe threshold met - dismiss notification
+          handleDismissNotification(notification.id, { stopPropagation: () => {} });
+          setOffset(0);
+        } else {
+          // Snap back
+          setOffset(0);
+        }
+      },
+      trackMouse: false,
+      trackTouch: true
+    });
+
+    return (
+      <div className="relative overflow-hidden">
+        {/* Delete background */}
+        <div
+          className="absolute inset-0 bg-red-500 flex items-center justify-end px-4 rounded-lg"
+          style={{ opacity: Math.abs(offset) / 100 }}
+        >
+          <Trash2 className="w-5 h-5 text-white" />
+        </div>
+
+        {/* Notification content */}
+        <div
+          {...handlers}
+          style={{
+            transform: `translateX(${offset}px)`,
+            transition: isSwiping ? 'none' : 'transform 0.3s ease-out'
+          }}
+          onClick={() => !isSwiping && handleNotificationClick(notification)}
+          className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)} relative bg-white`}
+        >
+          {/* iOS/Android style dismiss button - Always visible */}
+          <button
+            onClick={(e) => handleDismissNotification(notification.id, e)}
+            className="absolute top-2 right-2 p-1 rounded-full bg-gray-300 hover:bg-red-500 text-gray-600 hover:text-white transition-all duration-200 z-10 shadow-sm"
+            title="Dismiss notification"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-start gap-3 pr-8">
+            <span className="text-lg">{getTypeIcon(notification.type)}</span>
+            <div className="flex-1 min-w-0">
+              <h4 className="font-medium text-gray-900 truncate">{notification.title}</h4>
+              <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+              <p className="text-xs text-gray-400 mt-1">
+                {new Date(notification.timestamp).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="flex-shrink-0">
+              <span className={`px-2 py-1 text-xs rounded-full ${
+                notification.priority === 'high' ? 'bg-red-100 text-red-800' :
+                notification.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                'bg-blue-100 text-blue-800'
+              }`}>
+                {notification.priority}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (isLoading) {
     return (
       <Card className="p-4 border border-amber-200">
@@ -407,41 +490,10 @@ const DashboardNotifications = () => {
           notifications
             .filter(n => !dismissedNotifications.includes(n.id))
             .map((notification) => (
-              <div
+              <SwipeableNotificationItem
                 key={notification.id}
-                onClick={() => handleNotificationClick(notification)}
-                className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)} relative`}
-              >
-                {/* iOS/Android style dismiss button - Always visible */}
-                <button
-                  onClick={(e) => handleDismissNotification(notification.id, e)}
-                  className="absolute top-2 right-2 p-1 rounded-full bg-gray-300 hover:bg-red-500 text-gray-600 hover:text-white transition-all duration-200 z-10 shadow-sm"
-                  title="Dismiss notification"
-                  aria-label="Dismiss notification"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-
-                <div className="flex items-start gap-3 pr-8">
-                  <span className="text-lg">{getTypeIcon(notification.type)}</span>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-gray-900 truncate">{notification.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                    <p className="text-xs text-gray-400 mt-1">
-                      {new Date(notification.timestamp).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                  <div className="flex-shrink-0">
-                    <span className={`px-2 py-1 text-xs rounded-full ${
-                      notification.priority === 'high' ? 'bg-red-100 text-red-800' :
-                      notification.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-blue-100 text-blue-800'
-                    }`}>
-                      {notification.priority}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                notification={notification}
+              />
             ))
         )}
       </div>
