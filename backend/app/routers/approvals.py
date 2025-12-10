@@ -4,6 +4,7 @@ Entry approval workflow for staff submissions
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
 import logging
 
@@ -98,7 +99,7 @@ async def approve_entry(
                 "$set": {
                     "status": "approved",
                     "reviewed_by": current_user["username"],
-                    "reviewed_at": datetime.now(timezone.utc).isoformat()
+                    "reviewed_at": get_ist_now_isoformat()
                 }
             },
             return_document=True
@@ -195,7 +196,7 @@ async def bulk_approve_entries(
                     "$set": {
                         "status": "approved",
                         "reviewed_by": current_user["username"],
-                        "reviewed_at": datetime.now(timezone.utc).isoformat()
+                        "reviewed_at": get_ist_now_isoformat()
                     }
                 },
                 return_document=True
@@ -319,7 +320,7 @@ async def edit_and_approve_entry(
             "$set": {
                 "status": "approved",
                 "reviewed_by": current_user["username"],
-                "reviewed_at": datetime.now(timezone.utc).isoformat()
+                "reviewed_at": get_ist_now_isoformat()
             }
         },
         return_document=True
@@ -405,7 +406,7 @@ async def edit_and_approve_entry(
 
     # Add edit tracking
     entry_data["edited_by"] = current_user["username"]
-    entry_data["edited_at"] = datetime.now(timezone.utc).isoformat()
+    entry_data["edited_at"] = get_ist_now_isoformat()
     entry_data["was_edited_before_approval"] = True
     entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
 
@@ -460,7 +461,7 @@ async def reject_entry(
             "$set": {
                 "status": "rejected",
                 "reviewed_by": current_user["username"],
-                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "reviewed_at": get_ist_now_isoformat(),
                 "rejection_reason": rejection_data.get("reason", "No reason provided")
             }
         },

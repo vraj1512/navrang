@@ -5,6 +5,7 @@ Advanced Reporting API Routes
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import datetime, timezone, timedelta
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Optional
 import logging
 
@@ -120,7 +121,7 @@ async def get_supplier_activity_report(
     - Balance trend
     """
     try:
-        start_date = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        start_date = (get_ist_now() - timedelta(days=days)).isoformat()
         
         # Get supplier info
         supplier = await database.db.suppliers.find_one({"id": supplier_id})

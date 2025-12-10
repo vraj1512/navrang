@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 from typing import Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class InstallmentPlan(BaseModel):
@@ -25,7 +26,7 @@ class InstallmentPlan(BaseModel):
     remaining_amount: float = 0.0
     is_active: bool = True
     created_by: str
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -73,7 +74,7 @@ class InstallmentSchedule(BaseModel):
     paid_amount: float = 0.0
     paid_date: Optional[str] = None
     days_overdue: int = 0
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -91,7 +92,7 @@ class InstallmentPayment(BaseModel):
     payment_type: str = "regular"  # "regular", "advance", "late", "partial"
     notes: Optional[str] = None
     created_by: str
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

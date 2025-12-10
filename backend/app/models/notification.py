@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 from pydantic import BaseModel, Field
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class PaymentReminder(BaseModel):
@@ -18,7 +19,7 @@ class PaymentReminder(BaseModel):
     status: str = "pending"  # "pending", "sent", "paid", "skipped"
     whatsapp_sent: bool = False
     push_sent: bool = False
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

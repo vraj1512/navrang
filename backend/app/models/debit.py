@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone, date
 from typing import Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class CustomerDebit(BaseModel):
@@ -20,7 +21,7 @@ class CustomerDebit(BaseModel):
     paid_amount: float = Field(default=0.0, ge=0)
     remaining_amount: float = Field(default=0.0, ge=0)
     created_by: str
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     updated_at: Optional[str] = None
 
     class Config:
@@ -64,7 +65,7 @@ class CustomerDebitPayment(BaseModel):
     payment_method: str = "cash"
     notes: Optional[str] = Field(None, max_length=1000)
     created_by: str
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

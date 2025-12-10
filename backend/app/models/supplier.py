@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class Supplier(BaseModel):
@@ -17,7 +18,7 @@ class Supplier(BaseModel):
     state: Optional[str] = None
     pin_code: Optional[str] = None
     default_wastage: Optional[dict] = Field(default_factory=dict)
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
     class Config:

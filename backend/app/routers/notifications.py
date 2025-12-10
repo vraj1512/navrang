@@ -4,6 +4,7 @@ Unified notifications for approvals and payment reminders
 """
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 # Import dependencies from app/
@@ -25,7 +26,7 @@ async def get_all_notifications(
         approvals = await approvals_cursor.to_list(length=100)
 
         # Get pending payment reminders (due today or overdue)
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = get_ist_now().date().isoformat()
         reminders_cursor = database.db.payment_reminders.find({
             "status": {"$in": ["pending", "sent"]},
             "due_date": {"$lte": today}

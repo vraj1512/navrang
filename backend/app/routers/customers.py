@@ -4,6 +4,7 @@ Customer CRUD, sales entries, and balance tracking
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone, date
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Optional
 import logging
 import re
@@ -93,7 +94,7 @@ async def update_customer(
         raise HTTPException(status_code=404, detail="Customer not found")
 
     update_data = customer.dict()
-    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    update_data['updated_at'] = get_ist_now_isoformat()
 
     # CRITICAL FIX #31: Optimistic locking
     old_updated_at = result.get('updated_at', result.get('created_at'))
@@ -182,7 +183,7 @@ async def delete_customer(
         )
 
         # SOFT DELETE: Set deleted_at timestamp instead of hard delete
-        deletion_timestamp = datetime.now(timezone.utc).isoformat()
+        deletion_timestamp = get_ist_now_isoformat()
         result = await database.db.customers.update_one(
             {"id": customer_id},
             {"$set": {"deleted_at": deletion_timestamp}}
@@ -273,7 +274,7 @@ async def update_sales_entry(
 
     # Add update metadata
     update_data["updated_by"] = current_user["username"]
-    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    update_data["updated_at"] = get_ist_now_isoformat()
 
     # HIGH PRIORITY FIX: Optimistic locking - prevent concurrent update conflicts
     # Only update if updated_at hasn't changed since we fetched it

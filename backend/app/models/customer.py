@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class Customer(BaseModel):
@@ -12,7 +13,7 @@ class Customer(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
     address: Optional[str] = Field(None, max_length=500)
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
     class Config:
@@ -41,7 +42,7 @@ class SalesEntry(BaseModel):
     amount: float = Field(..., gt=0, le=100_000_000)
     description: str = Field(..., min_length=1, max_length=1000)
     created_by: str
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:
         extra = "ignore"

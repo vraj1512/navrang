@@ -4,6 +4,7 @@ Root endpoint and health check
 """
 from fastapi import APIRouter, HTTPException
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 from app import database
@@ -25,7 +26,7 @@ async def health_check():
         await database.db.command('ping')
         return {
             "status": "ok",
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": get_ist_now_isoformat()
         }
     except Exception as e:
         logging.error(f"Health check failed: {str(e)}")

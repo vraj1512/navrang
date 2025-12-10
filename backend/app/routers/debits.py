@@ -4,6 +4,7 @@ Customer debt tracking and payment management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone, date
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Optional
 import logging
 import uuid
@@ -44,7 +45,7 @@ async def create_customer_debit(
         "customer_name": customer["name"],
         "remaining_amount": debit.debit_amount,
         "created_by": current_user["username"],
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": get_ist_now_isoformat(),
         "due_date": debit.due_date.isoformat() if debit.due_date and hasattr(debit.due_date, 'isoformat') else debit.due_date
     })
 
@@ -144,7 +145,7 @@ async def record_debit_payment(
         "debit_id": debit_id,
         "customer_id": debit["customer_id"],
         "created_by": current_user["username"],
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": get_ist_now_isoformat(),
         "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date
     })
 
@@ -157,7 +158,7 @@ async def record_debit_payment(
         },
         {
             "$inc": {"paid_amount": payment.payment_amount},
-            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+            "$set": {"updated_at": get_ist_now_isoformat()}
         },
         return_document=True  # Return updated document
     )
@@ -225,7 +226,7 @@ async def update_customer_debit(
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
     # Build update dict with only provided fields
-    update_dict = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    update_dict = {"updated_at": get_ist_now_isoformat()}
 
     # Handle customer change (fetch new customer name)
     if debit_update.customer_id is not None:
@@ -305,7 +306,7 @@ async def delete_customer_debit(
                 "data": {"debit_id": debit_id},
                 "submitted_by": current_user.get("user_id", current_user["username"]),
                 "submitted_by_name": current_user.get("full_name", current_user["username"]),
-                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "submitted_at": get_ist_now_isoformat(),
                 "status": "pending"
             }
 

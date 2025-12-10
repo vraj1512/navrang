@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 from pydantic import BaseModel, Field, validator
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 
 
 class JewelleryItem(BaseModel):
@@ -68,13 +69,13 @@ class JewelleryItem(BaseModel):
 class JewelleryEntry(BaseModel):
     """Jewellery entry model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    entry_date: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    entry_date: str = Field(default_factory=get_ist_now_isoformat)
     # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
     items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
     voucher_image: str
     notes: Optional[str] = None
     status: str = "pending"
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=get_ist_now_isoformat)
 
     class Config:
         extra = "ignore"
@@ -97,9 +98,9 @@ class JewelleryEntryCreate(BaseModel):
         """
         if v:
             try:
-                from datetime import datetime, timezone, timedelta
+                from datetime import timedelta
                 entry_dt = datetime.fromisoformat(v.replace('Z', '+00:00'))
-                now = datetime.now(timezone.utc)
+                now = get_ist_now()
                 # Allow up to 1 day in the future (for timezone tolerance)
                 if entry_dt > now + timedelta(days=1):
                     raise ValueError(f'Entry date cannot be more than 1 day in the future')

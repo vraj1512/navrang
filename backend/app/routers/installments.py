@@ -4,6 +4,7 @@ Customer installment plans, schedules, and payment tracking
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone, date
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
 import logging
 import uuid
@@ -108,7 +109,7 @@ async def update_installment_plan(
     # Update plan
     update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
     if update_data:
-        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = get_ist_now_isoformat()
 
         # CRITICAL FIX #31: Optimistic locking
         old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
@@ -454,7 +455,7 @@ async def update_installment_payment(
         "notes": payment_update.notes,
         "payment_method": payment_update.payment_method,
         "updated_by": current_user["username"],
-        "updated_at": datetime.now(timezone.utc).isoformat()
+        "updated_at": get_ist_now_isoformat()
     }
 
     await database.db.installment_payments.update_one(
@@ -525,7 +526,7 @@ async def delete_installment_payment(
                 "data": {"payment_id": payment_id},
                 "submitted_by": current_user.get("user_id", current_user["username"]),
                 "submitted_by_name": current_user.get("full_name", current_user["username"]),
-                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "submitted_at": get_ist_now_isoformat(),
                 "status": "pending"
             }
 

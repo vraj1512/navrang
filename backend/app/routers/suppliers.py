@@ -4,6 +4,7 @@ Supplier CRUD operations and soft delete management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 import re
 
@@ -98,7 +99,7 @@ async def update_supplier(
             raise HTTPException(status_code=404, detail="Supplier not found or has been deleted")
 
         update_data = supplier.dict()
-        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        update_data['updated_at'] = get_ist_now_isoformat()
 
         # Update without strict timestamp check (admin should be able to update)
         update_result = await database.db.suppliers.find_one_and_update(
@@ -200,7 +201,7 @@ async def delete_supplier(
             )
 
         # SOFT DELETE: Set deleted_at timestamp instead of hard delete
-        deletion_timestamp = datetime.now(timezone.utc).isoformat()
+        deletion_timestamp = get_ist_now_isoformat()
         result = await database.db.suppliers.update_one(
             {"id": supplier_id},
             {"$set": {"deleted_at": deletion_timestamp}}

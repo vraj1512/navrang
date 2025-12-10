@@ -4,6 +4,7 @@ Business intelligence and dashboard statistics
 """
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timedelta, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Dict, List, Any
 import logging
 
@@ -94,13 +95,13 @@ async def get_dashboard_metrics(
                 total_cash_pending -= cash_paid
 
         # 2. Today's entries count
-        today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0)
         today_entries_count = await database.db.jewellery_entries.count_documents({
             "entry_date": {"$gte": today_start.isoformat()}
         })
 
         # 3. This month's entries count
-        month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month_start = get_ist_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         month_entries_count = await database.db.jewellery_entries.count_documents({
             "entry_date": {"$gte": month_start.isoformat()}
         })
@@ -130,7 +131,7 @@ async def get_dashboard_metrics(
         total_customers = await database.db.customers.count_documents({}) if hasattr(database.db, 'customers') else 0
 
         # 8. Overdue installments count
-        today = datetime.now(timezone.utc).isoformat()
+        today = get_ist_now_isoformat()
         overdue_installments = 0
         if hasattr(database.db, 'installment_plans'):
             plans_cursor = database.db.installment_plans.find({"status": {"$ne": "completed"}})
@@ -187,7 +188,7 @@ async def get_sales_trend(
 
     try:
         # Determine date range based on period
-        now = datetime.now(timezone.utc)
+        now = get_ist_now()
         if period == "week":
             start_date = now - timedelta(days=7)
         elif period == "month":
