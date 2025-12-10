@@ -410,16 +410,16 @@ const DashboardNotifications = () => {
               <div
                 key={notification.id}
                 onClick={() => handleNotificationClick(notification)}
-                className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)} relative group`}
+                className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)} relative`}
               >
-                {/* iOS/Android style dismiss button */}
+                {/* iOS/Android style dismiss button - Always visible */}
                 <button
                   onClick={(e) => handleDismissNotification(notification.id, e)}
-                  className="absolute top-2 right-2 p-1.5 rounded-full bg-gray-200 hover:bg-gray-300 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10"
+                  className="absolute top-2 right-2 p-1 rounded-full bg-gray-300 hover:bg-red-500 text-gray-600 hover:text-white transition-all duration-200 z-10 shadow-sm"
                   title="Dismiss notification"
                   aria-label="Dismiss notification"
                 >
-                  <X className="w-4 h-4 text-gray-700" />
+                  <X className="w-4 h-4" />
                 </button>
 
                 <div className="flex items-start gap-3 pr-8">
