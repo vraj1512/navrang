@@ -3,69 +3,80 @@ PDF Generation Service - Professional Approval/Delivery Challan
 
 🎯 PHASE 4: Generate settlement voucher PDFs
 Creates professional PDFs for settlements with complete branding
-Updated Layout: A4 Size, Approval/Delivery Challan Format
+Updated Layout: Single Page, Samor Gold Style (Red Theme, Grid Layout)
 """
 import io
 import logging
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import inch
+from reportlab.lib.units import inch, cm
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
 
 
 def number_to_words(num):
     """Convert number to Indian rupees format in words"""
-    # Handle decimals
-    rupees = int(num)
-    paise = int((num - rupees) * 100)
+    try:
+        if num is None:
+            return "Zero Rupees Only"
+            
+        # Handle decimals
+        rupees = int(num)
+        paise = int(round((num - rupees) * 100))
 
-    # Arrays for conversion
-    ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
-    tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
-    teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
+        # Arrays for conversion
+        ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+        tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+        teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
 
-    def convert_below_thousand(n):
-        if n == 0:
-            return ''
-        elif n < 10:
-            return ones[n]
-        elif n < 20:
-            return teens[n - 10]
-        elif n < 100:
-            return tens[n // 10] + (' ' + ones[n % 10] if n % 10 != 0 else '')
-        else:
-            return ones[n // 100] + ' Hundred' + (' ' + convert_below_thousand(n % 100) if n % 100 != 0 else '')
+        def convert_below_thousand(n):
+            if n == 0:
+                return ''
+            elif n < 10:
+                return ones[n]
+            elif n < 20:
+                return teens[n - 10]
+            elif n < 100:
+                return tens[n // 10] + (' ' + ones[n % 10] if n % 10 != 0 else '')
+            else:
+                return ones[n // 100] + ' Hundred' + (' ' + convert_below_thousand(n % 100) if n % 100 != 0 else '')
 
-    if rupees == 0:
-        return 'Zero Rupees Only'
+        if rupees == 0 and paise == 0:
+            return 'Zero Rupees Only'
 
-    # Indian number system: crore, lakh, thousand, hundred
-    crore = rupees // 10000000
-    rupees %= 10000000
-    lakh = rupees // 100000
-    rupees %= 100000
-    thousand = rupees // 1000
-    rupees %= 1000
+        # Indian number system: crore, lakh, thousand, hundred
+        crore = rupees // 10000000
+        rupees %= 10000000
+        lakh = rupees // 100000
+        rupees %= 100000
+        thousand = rupees // 1000
+        rupees %= 1000
 
-    result = []
-    if crore > 0:
-        result.append(convert_below_thousand(crore) + ' Crore')
-    if lakh > 0:
-        result.append(convert_below_thousand(lakh) + ' Lakh')
-    if thousand > 0:
-        result.append(convert_below_thousand(thousand) + ' Thousand')
-    if rupees > 0:
-        result.append(convert_below_thousand(rupees))
+        result = []
+        if crore > 0:
+            result.append(convert_below_thousand(crore) + ' Crore')
+        if lakh > 0:
+            result.append(convert_below_thousand(lakh) + ' Lakh')
+        if thousand > 0:
+            result.append(convert_below_thousand(thousand) + ' Thousand')
+        if rupees > 0:
+            result.append(convert_below_thousand(rupees))
 
-    words = ' '.join(result) + ' Rupees'
+        words = ' '.join(result)
+        if not words:
+            words = 'Zero'
+            
+        words += ' Rupees'
 
-    if paise > 0:
-        words += ' and ' + convert_below_thousand(paise) + ' Paise'
+        if paise > 0:
+            words += ' and ' + convert_below_thousand(paise) + ' Paise'
 
-    return words + ' Only'
+        return words + ' Only'
+    except Exception as e:
+        logging.error(f"Error in number_to_words: {e}")
+        return "Amount in Words Error"
 
 # Company details
 COMPANY_NAME = "NAVRANG JEWELLERS"
@@ -74,101 +85,92 @@ COMPANY_PHONE = "9429159819 / 9898235406"
 COMPANY_EMAIL = "contact@navrangjewellers.com"
 COMPANY_GST = "24AAKFN2459A1ZK"
 
+# Samor Gold Style Theme Colors
+THEME_COLOR = colors.HexColor('#8B0000')  # Dark Red/Maroon
+LIGHT_THEME_COLOR = colors.HexColor('#FFF5F5')
+BORDER_COLOR = colors.HexColor('#8B0000')
+
 
 def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes:
     """
-    Generate a professional Approval/Delivery Challan PDF with complete branding
-
-    Args:
-        settlement_data: Settlement record from database
-        supplier_data: Supplier/Customer record from database
-
-    Returns:
-        bytes: PDF file content
+    Generate a professional Approval/Delivery Challan PDF in Samor Gold style (Single Page)
     """
     buffer = io.BytesIO()
-    # Ensure A4 size for instant printing
+    
+    # Reduced margins to ensure single page fit
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=40,
-        leftMargin=40,
-        topMargin=30,
-        bottomMargin=30
+        rightMargin=20,
+        leftMargin=20,
+        topMargin=20,
+        bottomMargin=20
     )
+    
     story = []
     styles = getSampleStyleSheet()
 
-    # Custom styles
-    company_name_style = ParagraphStyle(
-        'CompanyName',
+    # --- Styles ---
+    # Main Company Title
+    title_style = ParagraphStyle(
+        'CompanyTitle',
         parent=styles['Heading1'],
-        fontSize=32,
-        textColor=colors.HexColor('#0f172a'),
-        spaceAfter=5,
-        alignment=TA_CENTER,
-        fontName='Helvetica-Bold',
+        fontName='Times-Bold',
+        fontSize=28,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=30
     )
-
-    header_style = ParagraphStyle(
-        'Header',
+    
+    # Company Subtitle/Details
+    company_details_style = ParagraphStyle(
+        'CompanyDetails',
         parent=styles['Normal'],
-        fontSize=14,
-        textColor=colors.HexColor('#0f172a'),
-        alignment=TA_CENTER,
+        fontName='Helvetica',
+        fontSize=9,
+        textColor=colors.black,
+        alignment=TA_RIGHT,
+        leading=12
+    )
+    
+    # Header for boxes
+    box_header_style = ParagraphStyle(
+        'BoxHeader',
+        parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        spaceAfter=4,
+        fontSize=8,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT
     )
 
-    # ==================== HEADER SECTION ====================
-    # Company Name
-    story.append(Paragraph(COMPANY_NAME, company_name_style))
+    # Content for boxes
+    box_content_style = ParagraphStyle(
+        'BoxContent',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_LEFT,
+        leading=12
+    )
+    
+    # Terms text
+    terms_style = ParagraphStyle(
+        'Terms',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=7,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=9
+    )
 
-    # Address
-    story.append(Paragraph(COMPANY_ADDRESS, header_style))
-
-    # Contact and Email
-    contact_style = ParagraphStyle('Contact', parent=header_style, fontSize=13)
-    story.append(Paragraph(f"{COMPANY_PHONE} | {COMPANY_EMAIL}", contact_style))
-
-    # GST Number
-    gst_style = ParagraphStyle('GST', parent=header_style, fontSize=13, textColor=colors.HexColor('#1e40af'))
-    story.append(Paragraph(f"GSTIN: {COMPANY_GST}", gst_style))
-
-    story.append(Spacer(1, 0.25*inch))
-
-    # Decorative line
-    line_data = [['']]
-    line_table = Table(line_data, colWidths=[7.2*inch])
-    line_table.setStyle(TableStyle([
-        ('LINEABOVE', (0, 0), (-1, 0), 3, colors.HexColor('#1e40af')),
-        ('LINEBELOW', (0, 0), (-1, 0), 1, colors.HexColor('#60a5fa'))
-    ]))
-    story.append(line_table)
-    story.append(Spacer(1, 0.15*inch))
-
-    # ==================== CHALLAN TITLE ====================
-    # UPDATED: Changed title to APPROVAL/DELIVERY CHALLAN
-    title_data = [['APPROVAL/DELIVERY CHALLAN']]
-    title_table = Table(title_data, colWidths=[7.2*inch])
-    title_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fee2e2')),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#dc2626')),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 18),
-        ('TOPPADDING', (0, 0), (-1, -1), 12),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
-        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#dc2626')),
-    ]))
-    story.append(title_table)
-    story.append(Spacer(1, 0.2*inch))
-
-    # ==================== CHALLAN DETAILS ====================
+    # ==================== DATA PREPARATION ====================
+    # Extract data securely
     voucher_date = settlement_data.get('settlement_date', datetime.now().isoformat())
     full_voucher_id = settlement_data.get('id', 'N/A')
-    voucher_id = full_voucher_id[-8:] if len(full_voucher_id) > 8 else full_voucher_id
-    settlement_type = settlement_data.get('settlement_type', 'N/A')
+    voucher_id = full_voucher_id[-6:] if len(full_voucher_id) > 6 else full_voucher_id
+    settlement_type = settlement_data.get('settlement_type', 'Fine')
 
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
@@ -176,274 +178,218 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     except:
         formatted_date = voucher_date[:10]
 
-    # Handle None values and fetch correct fields
     customer_name = supplier_data.get('name') or 'N/A'
-    
-    # UPDATED: Prioritize 'contact_number' then 'phone'
     phone = supplier_data.get('contact_number') or supplier_data.get('phone') or 'N/A'
-    
-    # UPDATED: Label logic changed to Customer GST
     customer_gst = supplier_data.get('gst_number') or 'N/A'
+    customer_address = (supplier_data.get('address') or 'N/A')
     
-    # Address handling
-    supplier_address = (supplier_data.get('address') or 'N/A')
+    # Financials
+    # As per user request: Insurance amount (fine_paid) is the main AMOUNT
+    insurance_amount = settlement_data.get('fine_paid') or 0.0
+    weight_grams = settlement_data.get('amount') or 0.0
+    courier_name = settlement_data.get('courier') or ''
+    remarks = settlement_data.get('notes') or ''
 
-    # UPDATED: Table Structure
-    # Row 1: Challan No | Date
-    # Row 2: Customer Name | Item Type (Previously Settlement Type)
-    # Row 3: Phone | Customer GST
-    # Row 4: Address (Spans across)
+    # ==================== HEADER LAYOUT ====================
+    # Row 1: Logo/Name (Left) and Address/Contact (Right)
     
-    # Note: Column widths adjusted slightly to accommodate long label "APPROVAL/DELIVERY CHALLAN NO.:-"
-    details_data = [
-        ['APPROVAL/DELIVERY CHALLAN NO.:-', voucher_id, 'Date:', formatted_date],
-        ['Customer Name:', customer_name[:30], 'Item Type:', settlement_type],
-        ['Phone:', phone, 'Customer GST:', customer_gst],
-        ['Address:', supplier_address, '', ''], # Empty cells for spanning
+    # Left cell content: Name + Line
+    company_name_para = Paragraph(COMPANY_NAME, title_style)
+    # Right cell content: Address block
+    address_block = f"""
+    <b>{COMPANY_ADDRESS}</b><br/>
+    Ph: {COMPANY_PHONE}<br/>
+    Email: {COMPANY_EMAIL}<br/>
+    <b>GSTIN: {COMPANY_GST}</b>
+    """
+    company_addr_para = Paragraph(address_block, company_details_style)
+
+    header_data = [[company_name_para, company_addr_para]]
+    header_table = Table(header_data, colWidths=[4.5*inch, 3.0*inch])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (0,0), 0),
+        ('RIGHTPADDING', (1,0), (1,0), 0),
+        # Add bottom padding to separate from the Challan Strip
+        ('BOTTOMPADDING', (0,0), (-1,-1), 15), 
+    ]))
+    story.append(header_table)
+
+    # ==================== CHALLAN STRIP ====================
+    # Red strip with white text
+    strip_text = Paragraph("<b>APPROVAL / DELIVERY CHALLAN</b>", ParagraphStyle('Strip', fontSize=12, textColor=colors.white, alignment=TA_CENTER))
+    strip_table = Table([[strip_text]], colWidths=[7.5*inch])
+    strip_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(strip_table)
+    
+    # ==================== CUSTOMER DETAILS GRID ====================
+    # We use a single table for the grid to ensure lines match up perfectly
+    # Structure:
+    # Row 1: Challan No Label | Value | Date Label | Value
+    # Row 2: Name Label | Value (span) | GST Label | Value
+    # Row 3: Address Label | Value (span) | Phone Label | Value
+    
+    info_data = [
+        [
+            Paragraph("CHALLAN NO:", box_header_style),
+            Paragraph(f"<b>{voucher_id}</b>", box_content_style),
+            Paragraph("DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_date}</b>", box_content_style)
+        ],
+        [
+            Paragraph("CUSTOMER NAME:", box_header_style),
+            Paragraph(f"<b>{customer_name.upper()}</b>", box_content_style),
+            Paragraph("CUSTOMER GST:", box_header_style),
+            Paragraph(f"{customer_gst}", box_content_style)
+        ],
+        [
+            Paragraph("ADDRESS:", box_header_style),
+            Paragraph(f"{customer_address}", box_content_style),
+            Paragraph("PHONE:", box_header_style),
+            Paragraph(f"{phone}", box_content_style)
+        ]
     ]
-
-    details_table = Table(details_data, colWidths=[2.6*inch, 2.0*inch, 1.2*inch, 1.4*inch])
-    details_table.setStyle(TableStyle([
-        # Label columns - bold
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f1f5f9')), # Col 0 Labels
-        ('BACKGROUND', (2, 0), (2, 2), colors.HexColor('#f1f5f9')), # Col 2 Labels (Row 0-2)
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-
-        # Date cell - yellow highlight
-        ('BACKGROUND', (3, 0), (3, 0), colors.HexColor('#fef3c7')),
-        ('FONTNAME', (3, 0), (3, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (3, 0), (3, 0), 12),
-
-        # Address Span: Make address big by spanning columns 1, 2, and 3 in the last row
-        ('SPAN', (1, 3), (-1, 3)),
+    
+    info_table = Table(info_data, colWidths=[1.2*inch, 3.3*inch, 1.2*inch, 1.8*inch])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR), # Label cols light red
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+    ]))
+    story.append(info_table)
+    
+    # ==================== ITEM TABLE ====================
+    # Headers
+    items_header = [
+        Paragraph("<b>S.No.</b>", ParagraphStyle('H_Center', parent=box_header_style, alignment=TA_CENTER)),
+        Paragraph("<b>ITEM NAME / DESCRIPTION</b>", ParagraphStyle('H_Left', parent=box_header_style, alignment=TA_LEFT)),
+        Paragraph("<b>GROSS WEIGHT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
+        Paragraph("<b>AMOUNT (Rs.)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
+    ]
+    
+    # Data Row (User requested Insurance Amount to be in Amount column)
+    item_row = [
+        Paragraph("1", ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
+        Paragraph(f"Fine Metal 24k999\n<i>({settlement_type})</i>", box_content_style),
+        Paragraph(f"{weight_grams:.3f} gm", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        Paragraph(f"{insurance_amount:,.2f}", ParagraphStyle('C_RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+    ]
+    
+    # Empty rows to fill space and look like the "page"
+    empty_row = ["", "", "", ""]
+    
+    item_data = [items_header, item_row]
+    # Add 5 empty rows to give it height/body
+    for _ in range(5):
+        item_data.append(empty_row)
         
-        # All cells
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'), # Labels aligned right
-        ('ALIGN', (2, 0), (2, -1), 'RIGHT'), # Labels aligned right
-        ('ALIGN', (1, 0), (1, -1), 'LEFT'),  # Values aligned left
-        ('ALIGN', (3, 0), (3, -1), 'LEFT'),  # Values aligned left
-        
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#cbd5e1')),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-    ]))
-    story.append(details_table)
-    story.append(Spacer(1, 0.3*inch))
-
-    # ==================== SECTION HEADER ====================
-    # UPDATED: Changed to ITEM DETAILS
-    section_header_data = [['ITEM DETAILS']]
-    section_header_table = Table(section_header_data, colWidths=[7.2*inch])
-    section_header_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#1e40af')),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 12),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 12),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-    ]))
-    story.append(section_header_table)
-    story.append(Spacer(1, 0.1*inch))
-
-    # ==================== PAYMENT/ITEM DETAILS ====================
-    insurance_value = settlement_data.get('fine_paid') or 0
-    cash_paid = settlement_data.get('cash_paid') or 0
-    fine_grams = settlement_data.get('amount') or 0
-
-    payment_data = [
-        ['1. Fine metal 24k999', 'Amount (Rs.)'],
-        [f'{fine_grams:.3f} gm', f'Rs. {insurance_value:,.2f}']
+    # Total Row
+    total_row = [
+        "",
+        Paragraph("<b>TOTAL</b>", ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        Paragraph(f"<b>{weight_grams:.3f} gm</b>", ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        Paragraph(f"<b>{insurance_amount:,.2f}</b>", ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT))
     ]
+    item_data.append(total_row)
 
-    payment_table = Table(payment_data, colWidths=[4.8*inch, 2.4*inch])
-    payment_table.setStyle(TableStyle([
-        # Header row
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e40af')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, 0), 12),
-
-        # Data row
-        ('BACKGROUND', (0, 1), (-1, 1), colors.white),
-        ('TEXTCOLOR', (0, 1), (-1, 1), colors.black),
-        ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 1), (-1, 1), 11),
-
-        # Alignment
-        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-
-        # Padding
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 14),
-        ('TOPPADDING', (0, 0), (-1, -1), 14),
-        ('LEFTPADDING', (0, 0), (-1, -1), 12),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
-
-        # Borders
-        ('GRID', (0, 0), (-1, -1), 2, colors.HexColor('#1e40af')),
-        ('LINEBELOW', (0, 0), (-1, 0), 2, colors.white),
-
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    item_table = Table(item_data, colWidths=[0.6*inch, 3.9*inch, 1.5*inch, 1.5*inch])
+    item_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_THEME_COLOR), # Header bg
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('MINROWHEIGHT', (0,0), (-1,-1), 24), # Fixed row height
+        ('TOPPADDING', (0,0), (-1,-1), 6),
     ]))
-    story.append(payment_table)
-    story.append(Spacer(1, 0.3*inch))
-
-    # ==================== NOTES SECTION ====================
-    if settlement_data.get('notes'):
-        notes_header_data = [['NOTES / REMARKS']]
-        notes_header_table = Table(notes_header_data, colWidths=[7.2*inch])
-        notes_header_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#059669')),
-            ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 12),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 12),
-            ('TOPPADDING', (0, 0), (-1, -1), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ]))
-        story.append(notes_header_table)
-        story.append(Spacer(1, 0.1*inch))
-
-        notes_text = settlement_data['notes']
-        notes_data = [[notes_text]]
-        notes_table = Table(notes_data, colWidths=[7.2*inch])
-        notes_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f9fafb')),
-            ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#374151')),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 12),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 12),
-            ('TOPPADDING', (0, 0), (-1, -1), 12),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
-            ('BOX', (0, 0), (-1, -1), 1.5, colors.HexColor('#d1d5db')),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ]))
-        story.append(notes_table)
-        story.append(Spacer(1, 0.3*inch))
-
-    # ==================== BOTTOM SECTION ====================
-
-    # Courier name
-    courier_name = settlement_data.get('courier') or 'N/A'
-    courier_data = [['Courier Name:', courier_name]]
-    courier_table = Table(courier_data, colWidths=[2*inch, 5.2*inch])
-    courier_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, 0), colors.HexColor('#f1f5f9')),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
-        ('FONTNAME', (1, 0), (1, 0), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 11),
-        ('ALIGN', (0, 0), (0, 0), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, 0), 'LEFT'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#cbd5e1')),
-    ]))
-    story.append(courier_table)
-    story.append(Spacer(1, 0.15*inch))
-
-    # Insurance value
-    insurance_data = [['Insurance Value:', f"Rs. {insurance_value:,.2f}"]]
-    insurance_table = Table(insurance_data, colWidths=[2*inch, 5.2*inch])
-    insurance_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, 0), colors.HexColor('#f1f5f9')),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
-        ('FONTNAME', (1, 0), (1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 11),
-        ('ALIGN', (0, 0), (0, 0), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, 0), 'LEFT'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#cbd5e1')),
-    ]))
-    story.append(insurance_table)
-    story.append(Spacer(1, 0.15*inch))
-
-    # Amount in words
-    amount_words = number_to_words(insurance_value)
-    amount_words_data = [['Amount in Words:', amount_words]]
-    amount_words_table = Table(amount_words_data, colWidths=[2*inch, 5.2*inch])
-    amount_words_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, 0), colors.HexColor('#fef3c7')),
-        ('BACKGROUND', (1, 0), (1, 0), colors.HexColor('#fffbeb')),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
-        ('FONTNAME', (1, 0), (1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 11),
-        ('ALIGN', (0, 0), (0, 0), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, 0), 'LEFT'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#f59e0b')),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-    ]))
-    story.append(amount_words_table)
-    story.append(Spacer(1, 0.5*inch))
-
-    # ==================== SIGNATURE SECTION ====================
-
-    sig_data = [
-        ['', '_________________________________'],
-        ['', 'Authorized Signatory'],
-        ['', COMPANY_NAME],
+    story.append(item_table)
+    
+    # ==================== FOOTER SECTION ====================
+    # The footer is complex: It has Courier/Remarks on left, Amount Summary, and Signatures
+    # We will build a 2-column table. Left col contains logistics/terms. Right col contains Signatures.
+    
+    amount_in_words = number_to_words(insurance_amount)
+    
+    # Left Side Content
+    courier_para = Paragraph(f"<b>Courier / Angadia:</b> {courier_name}", box_content_style)
+    remarks_para = Paragraph(f"<b>Remarks:</b> {remarks}", box_content_style)
+    
+    # Approx Amount (Insurance Value)
+    approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value Rs.:</b> {insurance_amount:,.2f}", 
+                               ParagraphStyle('Amt', parent=box_content_style, fontSize=11, textColor=THEME_COLOR))
+    
+    words_para = Paragraph(f"<b>Amount in Words:</b><br/>{amount_in_words}", 
+                          ParagraphStyle('Words', parent=box_content_style, fontSize=9, leading=11))
+    
+    terms_text = """
+    <b>NOTE:</b><br/>
+    1. We are sending for your selection & approval.<br/>
+    2. A proper sales bill will be sent to you after your final approval.<br/>
+    3. Subject to Junagadh Jurisdiction.
+    """
+    terms_para = Paragraph(terms_text, terms_style)
+    
+    left_cell_data = [
+        [courier_para],
+        [remarks_para],
+        [approx_amt_para],
+        [words_para],
+        [Spacer(1, 10)],
+        [terms_para]
     ]
-    sig_table = Table(sig_data, colWidths=[4*inch, 3.2*inch])
-    sig_table.setStyle(TableStyle([
-        ('ALIGN', (1, 0), (1, -1), 'CENTER'),
-        ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
-        ('FONTSIZE', (1, 0), (1, -1), 10),
-        ('BOTTOMPADDING', (1, 0), (1, 0), 20),
-        ('TOPPADDING', (1, 1), (1, 1), 8),
-        ('TEXTCOLOR', (1, 1), (1, 2), colors.HexColor('#1e40af')),
+    left_subtable = Table(left_cell_data, colWidths=[4.8*inch])
+    left_subtable.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ('GRID', (0,0), (-1,2), 0.5, BORDER_COLOR), # Lines between rows
+        ('LINEBELOW', (0,3), (0,3), 0.5, BORDER_COLOR),
     ]))
-    story.append(sig_table)
 
-    # ==================== FOOTER ====================
-    story.append(Spacer(1, 0.4*inch))
+    # Right Side Content (Signature)
+    sig_text = f"""
+    <br/><br/>
+    For, <b>{COMPANY_NAME}</b>
+    <br/><br/><br/><br/><br/>
+    <b>Authorized Signatory</b>
+    """
+    sig_para = Paragraph(sig_text, ParagraphStyle('Sig', parent=box_content_style, alignment=TA_CENTER))
+    
+    right_cell_data = [[sig_para]]
+    right_subtable = Table(right_cell_data, colWidths=[2.7*inch])
+    right_subtable.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+    ]))
 
-    # Decorative line
-    story.append(line_table)
-
-    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
-    story.append(Spacer(1, 0.1*inch))
-
-    footer_data = [
-        [f'Generated: {generated_time} | System: Navrang Jewellers Management System'],
-        ['This is a computer-generated voucher. No physical signature required.']
-    ]
-    footer_table = Table(footer_data, colWidths=[7.2*inch])
+    # Combine Left and Right into Footer Table
+    footer_data = [[left_subtable, right_subtable]]
+    footer_table = Table(footer_data, colWidths=[4.8*inch, 2.7*inch])
     footer_table.setStyle(TableStyle([
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#64748b')),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('TOPPADDING', (0, 0), (-1, -1), 2),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0),
+        ('RIGHTPADDING', (0,0), (-1,-1), 0),
+        ('TOPPADDING', (0,0), (-1,-1), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 0),
     ]))
     story.append(footer_table)
+
+    # Generated Timestamp (Tiny at bottom)
+    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
+    timestamp = Paragraph(f"Generated: {generated_time} | System: Navrang Jewellers Management System", 
+                         ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER))
+    story.append(Spacer(1, 5))
+    story.append(timestamp)
 
     # Build PDF
     doc.build(story)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
-    logging.info(f"✅ Professional Approval/Delivery Challan generated for {voucher_id} ({len(pdf_bytes)} bytes)")
+    logging.info(f"✅ Professional Samor-Style PDF generated for {voucher_id} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
