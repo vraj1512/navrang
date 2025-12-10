@@ -9,8 +9,9 @@ import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
-import imageCompression from "browser-image-compression";  // CRITICAL FIX: Add image compression
-import jsPDF from "jspdf";  // PDF generation
+import imageCompression from "browser-image-compression";
+import jsPDF from "jspdf";
+import { ChevronLeft, X, ZoomIn } from 'lucide-react';
 
 // Company Details for Voucher
 const COMPANY_DETAILS = {
@@ -702,28 +703,30 @@ const SettlementForm = () => {
   const balance = getCurrentBalance();
   const newBalance = calculateNewBalance();
 
+  // Image modal state
+  const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <Toaster position="top-right" />
-      
-      {/* Header */}
-      <div className="bg-gradient-to-r from-amber-800 to-orange-900 text-white py-6 shadow-lg">
-        <div className="container mx-auto px-4">
+
+      {/* Modern Header - Mobile Responsive */}
+      <div className="bg-gradient-to-r from-amber-700 via-amber-600 to-orange-600 text-white shadow-lg">
+        <div className="container mx-auto px-4 sm:px-6 py-6">
           <button
             onClick={() => navigate("/")}
-            className="back-button mb-4"
+            className="flex items-center text-white/90 hover:text-white mb-4 transition-colors"
             data-testid="back-to-dashboard-btn"
           >
-            ← Back to Dashboard
+            <ChevronLeft className="w-5 h-5 mr-1" />
+            <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
-          <h1 className="text-4xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Record Settlement
-          </h1>
-          <p className="text-amber-100 mt-2">Record payments to suppliers</p>
+          <h1 className="text-3xl font-bold tracking-tight">Record Settlement</h1>
+          <p className="text-amber-100 mt-1">Pay suppliers for received jewellery</p>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
         <form onSubmit={handleSubmit}>
           {/* Select Supplier */}
           <Card className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl border-2 border-amber-200 mb-8">
@@ -1048,6 +1051,56 @@ const SettlementForm = () => {
           </div>
         )}
       </div>
+
+      {/* Image Preview Modal - Better UI */}
+      {imageModal.open && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => setImageModal({ open: false, url: "", title: "" })}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] w-full">
+            {/* Close Button */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setImageModal({ open: false, url: "", title: "" });
+              }}
+              className="absolute -top-12 right-0 bg-white/10 hover:bg-white/20 text-white p-2 rounded-lg backdrop-blur-sm transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+
+            {/* Title */}
+            {imageModal.title && (
+              <div className="absolute -top-12 left-0 bg-white/10 backdrop-blur-sm text-white px-4 py-2 rounded-lg">
+                <p className="font-medium">{imageModal.title}</p>
+              </div>
+            )}
+
+            {/* Image */}
+            <img
+              src={imageModal.url}
+              alt={imageModal.title}
+              className="w-full h-auto max-h-[90vh] object-contain rounded-lg shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.2s ease-out;
+        }
+      `}</style>
     </div>
   );
 };
