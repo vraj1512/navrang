@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../utils/api";
 import { API } from "../App";
@@ -10,6 +10,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { ArrowLeft, FileDown, Plus } from 'lucide-react';
+
+// 🎨 NEW: Smart Ledger Components
+import TimelineEntry from "../components/ledger/TimelineEntry";
+import BalanceTracker from "../components/ledger/BalanceTracker";
+import SmartFilters from "../components/ledger/SmartFilters";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -33,6 +39,10 @@ const LedgerView = () => {
     confirmText: 'Confirm',
     confirmVariant: 'default',
   });
+
+  // 🎨 NEW: Smart filtering state
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedFilter, setSelectedFilter] = useState("all");
 
   useEffect(() => {
     fetchSuppliers();
@@ -182,6 +192,28 @@ const LedgerView = () => {
 
   const viewImage = (url, title) => {
     setImageModal({ open: true, url, title });
+  };
+
+  // 🎨 NEW: Download PDF for settlements
+  const downloadSettlementPDF = async (settlementId) => {
+    try {
+      const response = await apiClient.get(`/exports/settlement/${settlementId}/pdf`, {
+        responseType: 'blob'
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `settlement_${settlementId}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success("PDF downloaded successfully!");
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      toast.error("Failed to download PDF");
+    }
   };
 
   const handleEditEntry = (entry) => {
@@ -425,6 +457,77 @@ const LedgerView = () => {
     }
   };
 
+  // 🎨 NEW: Smart filtering logic
+  const filteredEntries = useMemo(() => {
+    if (!fullEntries || fullEntries.length === 0) return [];
+
+    let filtered = [...fullEntries];
+
+    // Apply time filter
+    if (selectedFilter !== 'all') {
+      const now = new Date();
+      const filterDays = {
+        'today': 0,
+        'week': 7,
+        'month': 30,
+        'quarter': 90
+      };
+
+      const days = filterDays[selectedFilter];
+      if (days !== undefined) {
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+
+        filtered = filtered.filter(entry => {
+          const entryDate = new Date(entry.entry_date || entry.settlement_date);
+          return entryDate >= cutoffDate;
+        });
+      }
+    }
+
+    // Apply search filter
+    if (searchTerm) {
+      const search = searchTerm.toLowerCase();
+      filtered = filtered.filter(entry => {
+        // Search in notes
+        if (entry.notes?.toLowerCase().includes(search)) return true;
+
+        // Search in amounts
+        if (entry.amount?.toString().includes(search)) return true;
+        if (entry.cash_paid?.toString().includes(search)) return true;
+
+        // Search in items
+        if (entry.items) {
+          return entry.items.some(item =>
+            item.item_type?.toLowerCase().includes(search) ||
+            item.purity?.toString().includes(search) ||
+            item.fine_payable?.toString().includes(search)
+          );
+        }
+
+        // Search in settlement type
+        if (entry.settlement_type?.toLowerCase().includes(search)) return true;
+
+        return false;
+      });
+    }
+
+    // Sort by date (newest first)
+    return filtered.sort((a, b) => {
+      const dateA = new Date(a.entry_date || a.settlement_date);
+      const dateB = new Date(b.entry_date || b.settlement_date);
+      return dateB - dateA;
+    });
+  }, [fullEntries, searchTerm, selectedFilter]);
+
+  // Separate entries and settlements for timeline
+  const { jewelEntries, settlements } = useMemo(() => {
+    return {
+      jewelEntries: filteredEntries.filter(e => !e.settlement_date),
+      settlements: filteredEntries.filter(e => e.settlement_date)
+    };
+  }, [filteredEntries]);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
@@ -503,36 +606,81 @@ const LedgerView = () => {
         {/* Supplier Details */}
         {!loading && selectedSupplierId && supplierDetails && (
           <div className="fade-in">
-            {/* Balance Summary */}
-            <Card className="bg-gradient-to-br from-white to-blue-50 p-10 rounded-3xl shadow-2xl border-2 border-blue-300 mb-8">
-              <h2 className="text-4xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-                {supplierDetails.supplier.name} - Balance Summary
-              </h2>
+            {/* 🎨 NEW: Smart Balance Tracker */}
+            <BalanceTracker supplierDetails={supplierDetails} className="mb-8" />
 
-              <div className="grid grid-cols-2 gap-8 p-8 bg-blue-100/50 rounded-2xl border-2 border-blue-200">
-                <div>
-                  <p className="text-stone-700 font-semibold text-xl mb-3">Fine Payable (999 eqv):</p>
-                  <p className="text-5xl font-bold text-blue-900">{supplierDetails.total_fine_pending}g</p>
+            {/* Quick Actions Bar */}
+            <div className="flex gap-4 mb-8">
+              <Button
+                onClick={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
+                className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2 font-semibold"
+              >
+                <Plus className="w-5 h-5" />
+                Record Settlement
+              </Button>
+              <Button
+                onClick={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
+                className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2 font-semibold"
+              >
+                <Plus className="w-5 h-5" />
+                Add Jewellery Entry
+              </Button>
+            </div>
+
+            {/* 🎨 NEW: Smart Filters */}
+            <SmartFilters
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              selectedFilter={selectedFilter}
+              onFilterChange={setSelectedFilter}
+              className="mb-8"
+            />
+
+            {/* 🎨 NEW: Unified Timeline View - All Transactions */}
+            {filteredEntries && filteredEntries.length > 0 ? (
+              <div className="mb-8">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                    Transaction Timeline
+                  </h3>
+                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                    {filteredEntries.length} {filteredEntries.length === 1 ? 'transaction' : 'transactions'}
+                  </span>
                 </div>
-                <div>
-                  <p className="text-stone-700 font-semibold text-xl mb-3">Cash Payable:</p>
-                  <p className="text-5xl font-bold text-blue-900">₹{supplierDetails.total_cash_pending}</p>
+                <div className="relative">
+                  {filteredEntries.map((entry) => (
+                    <TimelineEntry
+                      key={entry.id}
+                      entry={entry}
+                      type={entry.settlement_date ? 'settlement' : 'entry'}
+                      onEdit={handleEditEntry}
+                      onDelete={entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry}
+                      onDownloadPDF={downloadSettlementPDF}
+                      onViewImage={viewImage}
+                      backendUrl={BACKEND_URL}
+                    />
+                  ))}
                 </div>
               </div>
+            ) : (
+              <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
+                <div className="text-6xl mb-4">🔍</div>
+                <p className="text-2xl text-stone-600 font-semibold">
+                  {searchTerm || selectedFilter !== 'all'
+                    ? 'No transactions match your filters'
+                    : 'No transactions found'}
+                </p>
+                <p className="text-stone-500 mt-2">
+                  {searchTerm || selectedFilter !== 'all'
+                    ? 'Try adjusting your search or filter criteria'
+                    : 'This supplier has no entries or settlements yet'}
+                </p>
+              </Card>
+            )}
 
-              {supplierDetails.supplier.contact && (
-                <div className="mt-6 text-stone-600 text-lg">
-                  <span className="font-semibold">Contact:</span> {supplierDetails.supplier.contact}
-                </div>
-              )}
-            </Card>
-
-            {/* Full Entries with Images */}
-            {fullEntries && fullEntries.length > 0 && (
+            {/* OLD CODE BELOW - KEEPING FOR BACKWARDS COMPAT IN CASE OF BUGS */}
+            {false && fullEntries && fullEntries.length > 0 && (
               <div className="mb-8">
-                <h3 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Jewellery Entries
-                </h3>
                 <div className="space-y-6">
                   {fullEntries.map((entry) => (
                     <Card key={entry.id} className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border-2 border-amber-200 hover:border-amber-400 transition-colors">
