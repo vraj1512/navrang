@@ -4,7 +4,7 @@ PDF Generation Service - Professional Approval/Delivery Challan
 🎯 PHASE 4: Generate settlement voucher PDFs
 Creates professional PDFs for settlements with complete branding
 Updated Layout: Single Page, Samor Gold Style (Red Theme, Grid Layout)
-Fixes: Insurance Value fetching, Header Spacing, Single Page Guarantee
+Update: Added 6x6.2cm Box Sticker at the bottom
 """
 import io
 import logging
@@ -212,7 +212,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (0,0), 0),
         ('RIGHTPADDING', (1,0), (1,0), 0),
-        # Add bottom padding to separate from the Challan Strip
         ('BOTTOMPADDING', (0,0), (-1,-1), 15), 
     ]))
     story.append(header_table)
@@ -229,12 +228,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(strip_table)
     
     # ==================== CUSTOMER DETAILS GRID ====================
-    # We use a single table for the grid to ensure lines match up perfectly
-    # Structure:
-    # Row 1: Challan No Label | Value | Date Label | Value
-    # Row 2: Name Label | Value (span) | GST Label | Value
-    # Row 3: Address Label | Value (span) | Phone Label | Value
-    
     info_data = [
         [
             Paragraph("CHALLAN NO:", box_header_style),
@@ -284,7 +277,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         Paragraph(f"{insurance_amount:,.2f}", ParagraphStyle('C_RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
     ]
     
-    # Empty rows to fill space and look like the "page"
+    # Empty rows to fill space
     empty_row = ["", "", "", ""]
     
     item_data = [items_header, item_row]
@@ -312,9 +305,6 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     story.append(item_table)
     
     # ==================== FOOTER SECTION ====================
-    # The footer is complex: It has Courier/Remarks on left, Amount Summary, and Signatures
-    # We will build a 2-column table. Left col contains logistics/terms. Right col contains Signatures.
-    
     amount_in_words = number_to_words(insurance_amount)
     
     # Left Side Content
@@ -384,9 +374,50 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     # Generated Timestamp (Tiny at bottom)
     generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
     timestamp = Paragraph(f"Generated: {generated_time} | System: Navrang Jewellers Management System", 
-                         ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER))
+                          ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER))
     story.append(Spacer(1, 5))
     story.append(timestamp)
+
+    # ==================== NEW STICKER SECTION (6cm x 6.2cm) ====================
+    # We add a spacer to push the sticker to the empty space at the bottom
+    story.append(Spacer(1, 3.5*cm))
+    
+    # Styles for sticker (Compact)
+    sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_LEFT)
+    sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_CENTER)
+    
+    # Sticker Content Construction
+    sticker_content = [
+        Paragraph(f"To, <b>{customer_name.upper()}</b>", sticker_style_left),
+        Paragraph(f"{customer_address}", sticker_style_left),
+        Paragraph(f"MO NO: {phone}", sticker_style_left),
+        Spacer(1, 3),
+        Paragraph(f"INS: <b>{insurance_amount:,.2f}</b>", sticker_style_left),
+        Paragraph(f"({amount_in_words})", ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
+        Spacer(1, 3),
+        Paragraph("----------------------------------------------", sticker_style_center),
+        Spacer(1, 2),
+        Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_center),
+        Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
+        Paragraph("9898235406 / 9429159819", sticker_style_center),
+    ]
+
+    # Create the Sticker Table with fixed dimensions
+    # 6 cm width, 6.2 cm height
+    sticker_table = Table([[sticker_content]], colWidths=[6*cm], rowHeights=[6.2*cm])
+    sticker_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 1, colors.black),      # Box Border
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),             # Content aligns to top
+        ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ('RIGHTPADDING', (0,0), (-1,-1), 5),
+        ('TOPPADDING', (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+    ]))
+    
+    # Add sticker to the left side (or standard flow)
+    # Using a container table to ensure it doesn't stretch if we wanted to center it, 
+    # but strictly appending it keeps it left-aligned like a stamp.
+    story.append(sticker_table)
 
     # Build PDF
     doc.build(story)
