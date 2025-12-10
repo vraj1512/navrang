@@ -165,8 +165,8 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                 </Button>
               )}
 
-              {/* PDF download for settlements */}
-              {isSettlement && (
+              {/* PDF download for settlements - Only show if has voucher data */}
+              {isSettlement && entry.courier && entry.insurance_value && (
                 <Button
                   size="sm"
                   variant="ghost"
