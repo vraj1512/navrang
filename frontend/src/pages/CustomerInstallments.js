@@ -1413,9 +1413,12 @@ const CustomerInstallments = () => {
                   <Label htmlFor="customerContact">Contact Number</Label>
                   <Input
                     id="customerContact"
+                    type="tel"
                     value={customerForm.contact}
                     onChange={(e) => setCustomerForm(prev => ({ ...prev, contact: e.target.value }))}
                     placeholder="+91 XXXXXXXXXX"
+                    inputMode="numeric"
+                    pattern="[0-9+\s-]*"
                   />
                 </div>
                 <div>
@@ -1465,9 +1468,12 @@ const CustomerInstallments = () => {
                   <Label htmlFor="editCustomerContact">Contact Number</Label>
                   <Input
                     id="editCustomerContact"
+                    type="tel"
                     value={customerForm.contact}
                     onChange={(e) => setCustomerForm(prev => ({ ...prev, contact: e.target.value }))}
                     placeholder="+91 XXXXXXXXXX"
+                    inputMode="numeric"
+                    pattern="[0-9+\s-]*"
                   />
                 </div>
                 <div>
