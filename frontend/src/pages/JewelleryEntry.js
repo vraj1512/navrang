@@ -10,24 +10,42 @@ import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";
+import {
+  Check,
+  ChevronRight,
+  ChevronLeft,
+  Upload,
+  X,
+  AlertCircle,
+  CheckCircle,
+  Package,
+  FileText,
+  Image as ImageIcon,
+  Eye
+} from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const JewelleryEntry = () => {
   const navigate = useNavigate();
+  const [currentStep, setCurrentStep] = useState(1);
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [voucherImage, setVoucherImage] = useState(null);
   const [voucherPreview, setVoucherPreview] = useState("");
   const [notes, setNotes] = useState("");
-  
+
+  // Validation states
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [touchedFields, setTouchedFields] = useState({});
+
   const [items, setItems] = useState([{
     purity: "",
     gross_weight: "",
     net_weight: "",
-    net_weight_touched: false, // Track if user manually edited net_weight
+    net_weight_touched: false,
     wastage_percent: "",
-    ghat_weight: "",  // Ghat/Rhodium/Other charge (grams)
+    ghat_weight: "",
     fine_payable: 0,
     extra_charges: "",
     item_description: "",
@@ -41,14 +59,10 @@ const JewelleryEntry = () => {
 
   const fetchSuppliers = async () => {
     try {
-      // Fetch with pagination (large page size for dropdown, could fetch all pages if needed)
       const response = await apiClient.get('/suppliers?page=1&page_size=100');
-
-      // Handle paginated response
       if (response.data.items) {
         setSuppliers(response.data.items);
       } else {
-        // Fallback for old non-paginated response
         setSuppliers(response.data);
       }
     } catch (error) {
@@ -66,35 +80,95 @@ const JewelleryEntry = () => {
     const ghatWt = parseFloat(ghat_weight) || 0;
     const purityVal = parseFloat(purity) || 0;
 
-    // For 999 purity special case (can be entered as 99.9 or 999 for 100% pure gold)
     if (purityVal >= 99.9) {
       return (netWt + ghatWt).toFixed(3);
     }
 
-    // CORRECT FORMULA: Fine = (Net Weight × (Purity% + Wastage%)) + Ghat Weight
-    // Purity is a percentage (0-100), wastage is also a percentage that ADDS to purity
-    // Example: net=5g, purity=92, wastage=5, ghat=0.5
-    //          → (5 × (92+5)%) + 0.5 = (5 × 97%) + 0.5 = 4.85 + 0.5 = 5.35g
-    // Ghat is added AFTER purity calculation
     const wastageVal = parseFloat(wastage) || 0;
     return ((netWt * (purityVal + wastageVal) / 100) + ghatWt).toFixed(3);
+  };
+
+  // Inline validation function
+  const validateField = (name, value, itemIndex = null) => {
+    let error = "";
+
+    if (itemIndex !== null) {
+      // Item field validation
+      switch(name) {
+        case "purity":
+          if (!value || value === "") {
+            error = "Purity is required";
+          } else if (parseFloat(value) <= 0 || parseFloat(value) > 999) {
+            error = "Purity must be between 0 and 999";
+          }
+          break;
+        case "gross_weight":
+          if (!value || value === "") {
+            error = "Gross weight is required";
+          } else if (parseFloat(value) <= 0) {
+            error = "Gross weight must be greater than 0";
+          }
+          break;
+        case "net_weight":
+          if (!value || value === "") {
+            error = "Net weight is required";
+          } else if (parseFloat(value) <= 0) {
+            error = "Net weight must be greater than 0";
+          }
+          break;
+        default:
+          break;
+      }
+
+      const key = `item_${itemIndex}_${name}`;
+      setFieldErrors(prev => ({ ...prev, [key]: error }));
+      return error === "";
+    } else {
+      // Non-item field validation
+      if (name === "supplier" && !value) {
+        error = "Please select a supplier";
+      }
+      if (name === "voucherImage" && !value) {
+        error = "Voucher image is mandatory";
+      }
+
+      setFieldErrors(prev => ({ ...prev, [name]: error }));
+      return error === "";
+    }
+  };
+
+  const markFieldTouched = (name, itemIndex = null) => {
+    const key = itemIndex !== null ? `item_${itemIndex}_${name}` : name;
+    setTouchedFields(prev => ({ ...prev, [key]: true }));
+  };
+
+  const isFieldValid = (name, itemIndex = null) => {
+    const key = itemIndex !== null ? `item_${itemIndex}_${name}` : name;
+    return touchedFields[key] && !fieldErrors[key];
+  };
+
+  const hasFieldError = (name, itemIndex = null) => {
+    const key = itemIndex !== null ? `item_${itemIndex}_${name}` : name;
+    return touchedFields[key] && fieldErrors[key];
+  };
+
+  const getFieldError = (name, itemIndex = null) => {
+    const key = itemIndex !== null ? `item_${itemIndex}_${name}` : name;
+    return fieldErrors[key];
   };
 
   const handleItemChange = (index, field, value) => {
     const updatedItems = [...items];
     updatedItems[index][field] = value;
 
-    // If user is editing net_weight manually, mark it as touched
     if (field === "net_weight") {
       updatedItems[index].net_weight_touched = true;
     }
 
-    // Auto-copy gross to net weight ONLY if user hasn't touched net_weight
     if (field === "gross_weight" && !updatedItems[index].net_weight_touched) {
       updatedItems[index].net_weight = value;
     }
 
-    // Auto-fill wastage from supplier defaults when purity is entered
     if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage) {
       const purityKey = value.toString();
       if (selectedSupplier.default_wastage[purityKey] !== undefined) {
@@ -103,12 +177,10 @@ const JewelleryEntry = () => {
       }
     }
 
-    // Auto-disable wastage for 999/99.9 purity
     if (field === "purity" && (value === "999" || value === "99.9")) {
       updatedItems[index].wastage_percent = 0;
     }
 
-    // Calculate fine payable (MUST be AFTER auto-fill so it uses the correct wastage value)
     if (field === "net_weight" || field === "purity" || field === "wastage_percent" || field === "ghat_weight") {
       updatedItems[index].fine_payable = calculateFinePayable(
         updatedItems[index].net_weight,
@@ -119,16 +191,18 @@ const JewelleryEntry = () => {
     }
 
     setItems(updatedItems);
+
+    // Validate field
+    validateField(field, value, index);
   };
 
-  // Image compression function
   const compressImage = async (file) => {
     const options = {
-      maxSizeMB: 1, // Maximum file size in MB (reduces 3MB to ~1MB)
-      maxWidthOrHeight: 1920, // Max dimension (good for jewellery photos)
-      useWebWorker: true, // Use web worker for better performance
-      quality: 0.85, // High quality (85%) - maintains clarity for jewellery/voucher text
-      preserveExif: false, // Remove EXIF data to save space
+      maxSizeMB: 1,
+      maxWidthOrHeight: 1920,
+      useWebWorker: true,
+      quality: 0.85,
+      preserveExif: false,
     };
 
     try {
@@ -137,31 +211,25 @@ const JewelleryEntry = () => {
     } catch (error) {
       console.error('Error compressing image:', error);
       toast.error("Image compression failed, using original");
-      return file; // Return original file if compression fails
+      return file;
     }
   };
 
   const handleImageUpload = async (index, file, type) => {
     if (!file) return;
 
-    // Create a loading toast that we'll update
     const loadingToastId = toast.loading("Compressing image...");
 
     try {
-      // Compress the image
       const compressedFile = await compressImage(file);
-
-      // Update loading toast
       toast.loading("Uploading to cloud...", { id: loadingToastId });
 
       const formData = new FormData();
-
-      // Ensure compressed file has proper name and type
       const finalFile = new File(
         [compressedFile],
-        file.name, // Keep original filename
+        file.name,
         {
-          type: file.type, // Keep original MIME type
+          type: file.type,
           lastModified: Date.now()
         }
       );
@@ -172,24 +240,23 @@ const JewelleryEntry = () => {
         headers: { "Content-Type": "multipart/form-data" }
       });
 
-      const imageUrl = response.data.url; // Backend returns full R2 URL
+      const imageUrl = response.data.url;
 
       if (type === "voucher") {
-        setVoucherImage(response.data.url); // Store full URL
+        setVoucherImage(response.data.url);
         setVoucherPreview(imageUrl);
+        validateField("voucherImage", response.data.url);
+        markFieldTouched("voucherImage");
       } else {
         const updatedItems = [...items];
-        updatedItems[index].jewellery_image = response.data.url; // Store full URL
+        updatedItems[index].jewellery_image = response.data.url;
         updatedItems[index].jewellery_preview = imageUrl;
         setItems(updatedItems);
       }
 
-      // Dismiss loading toast and show success
       toast.success("✅ Image uploaded successfully!", { id: loadingToastId });
     } catch (error) {
       console.error("Error uploading image:", error);
-
-      // Dismiss loading toast and show error
       if (error.response) {
         toast.error(`❌ Upload failed: ${error.response.data.detail || 'Server error'}`, { id: loadingToastId });
       } else {
@@ -223,33 +290,68 @@ const JewelleryEntry = () => {
     setItems(updatedItems);
   };
 
+  // Step validation
+  const validateStep = (step) => {
+    switch(step) {
+      case 1:
+        if (!selectedSupplier) {
+          toast.error("Please select a supplier");
+          return false;
+        }
+        return true;
+
+      case 2:
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (!item.purity || !item.gross_weight || !item.net_weight) {
+            toast.error(`Item ${i + 1}: Please fill all required fields (Purity, Gross Weight, Net Weight)`);
+            return false;
+          }
+          if (parseFloat(item.purity) <= 0 || parseFloat(item.purity) > 999) {
+            toast.error(`Item ${i + 1}: Purity must be between 0 and 999`);
+            return false;
+          }
+          if (parseFloat(item.gross_weight) <= 0 || parseFloat(item.net_weight) <= 0) {
+            toast.error(`Item ${i + 1}: Weights must be greater than 0`);
+            return false;
+          }
+        }
+        return true;
+
+      case 3:
+        if (!voucherImage) {
+          toast.error("Voucher image is mandatory");
+          return false;
+        }
+        return true;
+
+      default:
+        return true;
+    }
+  };
+
+  const nextStep = () => {
+    if (validateStep(currentStep)) {
+      setCurrentStep(prev => Math.min(prev + 1, 4));
+    }
+  };
+
+  const prevStep = () => {
+    setCurrentStep(prev => Math.max(prev - 1, 1));
+  };
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // CRITICAL FIX #32: Prevent double-submission
     if (isSubmitting) {
       return;
     }
 
-    // Validation
-    if (!selectedSupplier) {
-      toast.error("Please select a supplier");
+    // Final validation
+    if (!validateStep(1) || !validateStep(2) || !validateStep(3)) {
       return;
-    }
-
-    if (!voucherImage) {
-      toast.error("Voucher image is mandatory");
-      return;
-    }
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (!item.purity || !item.gross_weight || !item.net_weight) {
-        toast.error(`Item ${i + 1}: Please fill all required fields`);
-        return;
-      }
     }
 
     setIsSubmitting(true);
@@ -274,9 +376,10 @@ const JewelleryEntry = () => {
       };
 
       await apiClient.post('/jewellery-entries', entryData);
-      toast.success("Jewellery entry created successfully");
-      
+      toast.success("✅ Jewellery entry created successfully!");
+
       // Reset form
+      setCurrentStep(1);
       setSelectedSupplier(null);
       setItems([{
         purity: "",
@@ -294,108 +397,203 @@ const JewelleryEntry = () => {
       setVoucherImage(null);
       setVoucherPreview("");
       setNotes("");
+      setFieldErrors({});
+      setTouchedFields({});
     } catch (error) {
       console.error("Error creating entry:", error);
       const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
       const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to create entry: ${errorMsg}`);
     } finally {
-      // CRITICAL FIX #32: Always reset submitting state
       setIsSubmitting(false);
     }
   };
 
+  // Progress steps configuration
+  const steps = [
+    { number: 1, title: "Supplier", icon: Package },
+    { number: 2, title: "Items", icon: ImageIcon },
+    { number: 3, title: "Voucher", icon: FileText },
+    { number: 4, title: "Review", icon: Eye }
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <Toaster position="top-right" />
-      
-      {/* Header */}
-      <div className="relative bg-gradient-to-r from-amber-900 via-yellow-800 to-orange-900 text-white shadow-2xl">
-        <div className="absolute inset-0 bg-black/10"></div>
-        <div className="relative container mx-auto px-6 py-8">
+
+      {/* Modern Header */}
+      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-green-700 text-white shadow-lg">
+        <div className="container mx-auto px-4 sm:px-6 py-6">
           <button
             onClick={() => navigate("/")}
-            className="back-button mb-4"
-            data-testid="back-to-dashboard-btn"
+            className="flex items-center text-white/90 hover:text-white mb-4 transition-colors"
           >
-            ← Back to Dashboard
+            <ChevronLeft className="w-5 h-5 mr-1" />
+            <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
-          <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Jewellery Entry
-          </h1>
-          <p className="text-amber-100 mt-2 text-lg">Log received jewellery from suppliers</p>
+          <h1 className="text-3xl font-bold tracking-tight">New Jewellery Entry</h1>
+          <p className="text-emerald-100 mt-1">Add received jewellery from suppliers</p>
         </div>
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400"></div>
       </div>
 
-      <div className="container mx-auto px-6 py-12">
-        <form onSubmit={handleSubmit}>
-          {/* Step 1: Select Supplier */}
-          <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
-            <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-              Step 1: Select Supplier *
-            </h2>
-            
-            <div>
-              <Label className="label-text text-lg">Supplier Name</Label>
-              <select
-                value={selectedSupplier?.id || ""}
-                onChange={(e) => {
-                  const supplier = suppliers.find(s => s.id === e.target.value);
-                  setSelectedSupplier(supplier);
-                }}
-                className="input-field text-lg"
-                data-testid="supplier-select"
-                required
-              >
-                <option value="">Select Supplier</option>
-                {suppliers.map(supplier => (
-                  <option key={supplier.id} value={supplier.id}>
-                    {supplier.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <div className="container mx-auto px-4 sm:px-6 py-8 max-w-4xl">
+        {/* Progress Indicator */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            {steps.map((step, index) => {
+              const StepIcon = step.icon;
+              const isActive = currentStep === step.number;
+              const isCompleted = currentStep > step.number;
 
-            {selectedSupplier && (
-              <div className="mt-6 p-6 bg-amber-50 rounded-2xl border-2 border-amber-200">
-                <p className="text-amber-900 font-bold text-xl">✓ Selected: {selectedSupplier.name}</p>
-                {selectedSupplier.contact && (
-                  <p className="text-amber-700 text-lg mt-2">Contact: {selectedSupplier.contact}</p>
+              return (
+                <React.Fragment key={step.number}>
+                  <div className="flex flex-col items-center">
+                    <div className={`
+                      w-12 h-12 rounded-full flex items-center justify-center font-bold transition-all duration-300
+                      ${isCompleted ? 'bg-emerald-600 text-white' : ''}
+                      ${isActive ? 'bg-emerald-600 text-white ring-4 ring-emerald-200' : ''}
+                      ${!isActive && !isCompleted ? 'bg-gray-200 text-gray-400' : ''}
+                    `}>
+                      {isCompleted ? <Check className="w-6 h-6" /> : <StepIcon className="w-6 h-6" />}
+                    </div>
+                    <span className={`text-xs mt-2 font-medium ${isActive ? 'text-emerald-600' : 'text-gray-500'}`}>
+                      {step.title}
+                    </span>
+                  </div>
+                  {index < steps.length - 1 && (
+                    <div className={`flex-1 h-1 mx-2 rounded transition-all duration-300 ${
+                      currentStep > step.number ? 'bg-emerald-600' : 'bg-gray-200'
+                    }`} />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          {/* Step 1: Supplier Selection */}
+          {currentStep === 1 && (
+            <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+              <div className="flex items-center mb-6">
+                <Package className="w-8 h-8 text-emerald-600 mr-3" />
+                <h2 className="text-2xl font-bold text-gray-800">Select Supplier</h2>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                    Supplier Name <span className="text-red-500">*</span>
+                  </Label>
+                  <select
+                    value={selectedSupplier?.id || ""}
+                    onChange={(e) => {
+                      const supplier = suppliers.find(s => s.id === e.target.value);
+                      setSelectedSupplier(supplier);
+                      validateField("supplier", supplier);
+                      markFieldTouched("supplier");
+                    }}
+                    onBlur={() => {
+                      markFieldTouched("supplier");
+                      validateField("supplier", selectedSupplier);
+                    }}
+                    className={`
+                      w-full px-4 py-3 rounded-lg border-2 transition-all duration-200
+                      ${hasFieldError("supplier") ? 'border-red-500 focus:border-red-500' : ''}
+                      ${isFieldValid("supplier") ? 'border-emerald-500 focus:border-emerald-500' : ''}
+                      ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 focus:border-emerald-500' : ''}
+                      focus:outline-none focus:ring-2 focus:ring-emerald-200
+                    `}
+                  >
+                    <option value="">Choose a supplier...</option>
+                    {suppliers.map(supplier => (
+                      <option key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {hasFieldError("supplier") && (
+                    <div className="flex items-center mt-2 text-red-600 text-sm">
+                      <AlertCircle className="w-4 h-4 mr-1" />
+                      <span>{getFieldError("supplier")}</span>
+                    </div>
+                  )}
+
+                  {isFieldValid("supplier") && (
+                    <div className="flex items-center mt-2 text-emerald-600 text-sm">
+                      <CheckCircle className="w-4 h-4 mr-1" />
+                      <span>Supplier selected</span>
+                    </div>
+                  )}
+                </div>
+
+                {selectedSupplier && (
+                  <div className="mt-6 p-4 bg-emerald-50 rounded-xl border-2 border-emerald-200">
+                    <div className="flex items-start">
+                      <CheckCircle className="w-5 h-5 text-emerald-600 mr-2 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-emerald-900">{selectedSupplier.name}</p>
+                        {selectedSupplier.contact && (
+                          <p className="text-sm text-emerald-700 mt-1">Contact: {selectedSupplier.contact}</p>
+                        )}
+                        {selectedSupplier.address && (
+                          <p className="text-sm text-emerald-700 mt-1">{selectedSupplier.address}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
-            )}
-          </Card>
 
-          {/* Step 2: Add Jewellery Items */}
-          {selectedSupplier && (
-            <>
-              <h2 className="text-4xl font-bold text-stone-800 mb-8" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Step 2: Add Jewellery Items for {selectedSupplier.name}
-              </h2>
+              <div className="flex justify-end mt-8">
+                <Button
+                  type="button"
+                  onClick={nextStep}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                >
+                  Continue
+                  <ChevronRight className="w-5 h-5 ml-2" />
+                </Button>
+              </div>
+            </Card>
+          )}
+
+          {/* Step 2: Item Details */}
+          {currentStep === 2 && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <ImageIcon className="w-8 h-8 text-emerald-600 mr-3" />
+                  <h2 className="text-2xl font-bold text-gray-800">Item Details</h2>
+                </div>
+                <span className="text-sm text-gray-600">
+                  {items.length} {items.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
 
               {items.map((item, index) => (
-                <Card key={index} className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8 fade-in">
-                  <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-2xl font-bold text-stone-800" style={{ fontFamily: "'Playfair Display', serif" }}>
-                      Item #{index + 1}
-                    </h3>
+                <Card key={index} className="bg-white rounded-2xl shadow-lg border-0 p-6 animate-slide-in">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-semibold text-gray-800">Item #{index + 1}</h3>
                     {items.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeItem(index)}
-                        className="text-red-600 hover:text-red-800 font-bold text-xl px-4 py-2"
-                        data-testid={`remove-item-${index}`}
+                        className="text-red-600 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors"
                       >
-                        🗑️ Remove
+                        <X className="w-5 h-5" />
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Purity */}
                     <div>
-                      <Label className="label-text">Purity * <span className="text-sm text-amber-600">(% or parts/1000)</span></Label>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Purity <span className="text-red-500">*</span>
+                        <span className="text-xs text-gray-500 ml-1">(% or parts/1000)</span>
+                      </Label>
                       <Input
                         type="number"
                         step="0.1"
@@ -403,224 +601,473 @@ const JewelleryEntry = () => {
                         max="999"
                         value={item.purity}
                         onChange={(e) => handleItemChange(index, "purity", e.target.value)}
-                        className="input-field"
-                        placeholder="e.g. 92, 916, 75, 750, 999"
+                        onBlur={() => {
+                          markFieldTouched("purity", index);
+                          validateField("purity", item.purity, index);
+                        }}
+                        className={`
+                          ${hasFieldError("purity", index) ? 'border-red-500 focus:border-red-500' : ''}
+                          ${isFieldValid("purity", index) ? 'border-emerald-500' : ''}
+                        `}
+                        placeholder="e.g. 92, 916, 999"
                         list={`purity-suggestions-${index}`}
-                        data-testid={`purity-input-${index}`}
-                        required
                       />
                       <datalist id={`purity-suggestions-${index}`}>
                         <option value="999">999 - Pure Gold (24K)</option>
                         <option value="916">916 - 22K Gold</option>
-                        <option value="91.6">91.6% - 22K Gold</option>
                         <option value="92">92% - ~22K Gold</option>
-                        <option value="84">84% - ~20K Gold</option>
-                        <option value="750">750 - 18K Gold</option>
                         <option value="75">75% - 18K Gold</option>
-                        <option value="76">76% - ~18K Gold</option>
-                        <option value="585">585 - 14K Gold</option>
-                        <option value="58.5">58.5% - 14K Gold</option>
-                        <option value="70">70% - ~14K Gold</option>
-                        <option value="375">375 - 9K Gold</option>
                       </datalist>
+
+                      {hasFieldError("purity", index) && (
+                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          <span>{getFieldError("purity", index)}</span>
+                        </div>
+                      )}
+                      {isFieldValid("purity", index) && (
+                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                          <CheckCircle className="w-3 h-3 mr-1" />
+                          <span>Valid</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Gross Weight */}
                     <div>
-                      <Label className="label-text">Gross Weight (grams) *</Label>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Gross Weight (g) <span className="text-red-500">*</span>
+                      </Label>
                       <Input
                         type="number"
                         step="0.01"
                         value={item.gross_weight}
                         onChange={(e) => handleItemChange(index, "gross_weight", e.target.value)}
-                        className="input-field"
+                        onBlur={() => {
+                          markFieldTouched("gross_weight", index);
+                          validateField("gross_weight", item.gross_weight, index);
+                        }}
+                        className={`
+                          ${hasFieldError("gross_weight", index) ? 'border-red-500 focus:border-red-500' : ''}
+                          ${isFieldValid("gross_weight", index) ? 'border-emerald-500' : ''}
+                        `}
                         placeholder="0.00"
-                        data-testid={`gross-weight-${index}`}
-                        required
                       />
+
+                      {hasFieldError("gross_weight", index) && (
+                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          <span>{getFieldError("gross_weight", index)}</span>
+                        </div>
+                      )}
+                      {isFieldValid("gross_weight", index) && (
+                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                          <CheckCircle className="w-3 h-3 mr-1" />
+                          <span>Valid</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Net Weight */}
                     <div>
-                      <Label className="label-text">Net Weight (grams) *</Label>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Net Weight (g) <span className="text-red-500">*</span>
+                      </Label>
                       <Input
                         type="number"
                         step="0.01"
                         value={item.net_weight}
                         onChange={(e) => handleItemChange(index, "net_weight", e.target.value)}
-                        className="input-field"
+                        onBlur={() => {
+                          markFieldTouched("net_weight", index);
+                          validateField("net_weight", item.net_weight, index);
+                        }}
+                        className={`
+                          ${hasFieldError("net_weight", index) ? 'border-red-500 focus:border-red-500' : ''}
+                          ${isFieldValid("net_weight", index) ? 'border-emerald-500' : ''}
+                        `}
                         placeholder="0.00"
-                        data-testid={`net-weight-${index}`}
-                        required
                       />
+
+                      {hasFieldError("net_weight", index) && (
+                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          <span>{getFieldError("net_weight", index)}</span>
+                        </div>
+                      )}
+                      {isFieldValid("net_weight", index) && (
+                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                          <CheckCircle className="w-3 h-3 mr-1" />
+                          <span>Valid</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Wastage % */}
                     <div>
-                      <Label className="label-text">Wastage %</Label>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Wastage %
+                      </Label>
                       <Input
                         type="number"
                         step="0.1"
                         value={item.wastage_percent}
                         onChange={(e) => handleItemChange(index, "wastage_percent", e.target.value)}
-                        className="input-field"
+                        className=""
                         placeholder="0.0"
-                        data-testid={`wastage-${index}`}
                         disabled={item.purity === "999"}
                       />
                       {item.purity === "999" && (
-                        <p className="text-sm text-amber-600 mt-1">
-                          Wastage disabled for 999 purity (100% pure gold)
+                        <p className="text-xs text-gray-500 mt-1">
+                          Disabled for 999 purity
                         </p>
                       )}
                     </div>
 
-                    {/* Ghat/Rhodium/Other Charge */}
+                    {/* Ghat Weight */}
                     <div>
-                      <Label className="label-text">Ghat/Rhodium/Other (grams)</Label>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Ghat/Rhodium (g)
+                      </Label>
                       <Input
                         type="number"
                         step="0.001"
                         value={item.ghat_weight}
                         onChange={(e) => handleItemChange(index, "ghat_weight", e.target.value)}
-                        className="input-field"
                         placeholder="0.000"
-                        data-testid={`ghat-weight-${index}`}
                       />
-                      <p className="text-sm text-amber-600 mt-1">
-                        999 fine gold charge (e.g., 0.05g rhodium)
+                      <p className="text-xs text-gray-500 mt-1">
+                        999 fine gold charge
                       </p>
                     </div>
 
                     {/* Fine Payable */}
                     <div>
-                      <Label className="label-text">Fine Payable (999 eqv) *</Label>
-                      <Input
-                        type="text"
-                        value={`${item.fine_payable} grams`}
-                        readOnly
-                        className="input-field bg-amber-50 font-bold text-amber-900"
-                        data-testid={`fine-payable-${index}`}
-                      />
-                      <p className="text-sm text-amber-600 mt-1">
-                        {item.purity === "999"
-                          ? "Formula: Net Weight + Ghat (100% pure, no wastage)"
-                          : "Formula: (Net Weight + Ghat) × (Purity + Wastage) ÷ 100"
-                        }
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Fine Payable (999 eqv)
+                      </Label>
+                      <div className="flex items-center px-4 py-3 rounded-lg border-2 border-emerald-200 bg-emerald-50">
+                        <span className="text-emerald-900 font-bold text-lg">
+                          {item.fine_payable} g
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Auto-calculated
                       </p>
                     </div>
 
                     {/* Extra Charges */}
-                    <div>
-                      <Label className="label-text">Extra Charges ₹ (Optional)</Label>
+                    <div className="md:col-span-2">
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Item Description (Optional)
+                      </Label>
                       <Input
-                        type="number"
-                        step="0.01"
-                        value={item.extra_charges}
-                        onChange={(e) => handleItemChange(index, "extra_charges", e.target.value)}
-                        className="input-field"
-                        placeholder="0.00"
-                        data-testid={`extra-charges-${index}`}
+                        type="text"
+                        value={item.item_description}
+                        onChange={(e) => handleItemChange(index, "item_description", e.target.value)}
+                        placeholder="e.g. Gold necklace, Diamond ring..."
                       />
-                      <p className="text-sm text-amber-600 mt-1">
-                        e.g., Rhodium, Moti, Oxidize
-                      </p>
                     </div>
 
                     {/* Jewellery Image */}
                     <div className="md:col-span-2">
-                      <Label className="label-text">Jewellery Image (Optional)</Label>
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
-                        className="input-field"
-                        data-testid={`jewellery-image-${index}`}
-                      />
-                      
-                      {item.jewellery_preview && (
-                        <div className="mt-4">
-                          <img
-                            src={item.jewellery_preview}
-                            alt="Jewellery Preview"
-                            className="image-preview"
-                            data-testid={`jewellery-preview-${index}`}
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Item Image (Optional)
+                      </Label>
+                      <div className="flex items-center gap-4">
+                        <label className="flex-1 cursor-pointer">
+                          <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-emerald-500 transition-colors">
+                            <Upload className="w-5 h-5 text-gray-400 mr-2" />
+                            <span className="text-sm text-gray-600">Upload Image</span>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
+                            className="hidden"
                           />
-                        </div>
-                      )}
+                        </label>
+
+                        {item.jewellery_preview && (
+                          <div className="relative">
+                            <img
+                              src={item.jewellery_preview}
+                              alt="Item"
+                              className="w-20 h-20 object-cover rounded-lg border-2 border-emerald-500"
+                            />
+                            <div className="absolute -top-2 -right-2 bg-emerald-600 rounded-full p-1">
+                              <Check className="w-3 h-3 text-white" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </Card>
               ))}
 
-              {/* Add More Items Button */}
-              <div className="mb-8">
-                <button
+              {/* Add Item Button */}
+              <button
+                type="button"
+                onClick={addItem}
+                className="w-full py-3 border-2 border-dashed border-emerald-300 rounded-xl text-emerald-600 hover:bg-emerald-50 transition-colors font-medium"
+              >
+                + Add Another Item
+              </button>
+
+              {/* Navigation */}
+              <div className="flex justify-between mt-8">
+                <Button
                   type="button"
-                  onClick={addItem}
-                  className="btn-secondary text-xl py-4 px-8"
-                  data-testid="add-item-btn"
+                  onClick={prevStep}
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
                 >
-                  + Add Another Item
-                </button>
+                  <ChevronLeft className="w-5 h-5 mr-2" />
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  onClick={nextStep}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                >
+                  Continue
+                  <ChevronRight className="w-5 h-5 ml-2" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Voucher & Notes */}
+          {currentStep === 3 && (
+            <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+              <div className="flex items-center mb-6">
+                <FileText className="w-8 h-8 text-emerald-600 mr-3" />
+                <h2 className="text-2xl font-bold text-gray-800">Voucher & Notes</h2>
               </div>
 
-              {/* Step 3: Voucher and Notes */}
-              <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
-                <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Step 3: Voucher & Notes
-                </h2>
-                
-                <div className="space-y-6">
-                  <div>
-                    <Label className="label-text">Voucher Image (Mandatory) *</Label>
-                    <Input
+              <div className="space-y-6">
+                {/* Voucher Image */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                    Voucher Image <span className="text-red-500">*</span>
+                  </Label>
+                  <label className="cursor-pointer block">
+                    <div className={`
+                      flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                      ${hasFieldError("voucherImage") ? 'border-red-500 bg-red-50' : ''}
+                      ${isFieldValid("voucherImage") ? 'border-emerald-500 bg-emerald-50' : ''}
+                      ${!hasFieldError("voucherImage") && !isFieldValid("voucherImage") ? 'border-gray-300 hover:border-emerald-500' : ''}
+                    `}>
+                      <Upload className="w-12 h-12 text-gray-400 mb-2" />
+                      <span className="text-sm text-gray-600 font-medium">Click to upload voucher</span>
+                      <span className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB</span>
+                    </div>
+                    <input
                       type="file"
                       accept="image/*"
                       onChange={(e) => handleImageUpload(0, e.target.files[0], "voucher")}
-                      className="input-field"
-                      data-testid="voucher-image-input"
+                      className="hidden"
                     />
-                    
-                    {voucherPreview && (
-                      <div className="mt-4">
-                        <img
-                          src={voucherPreview}
-                          alt="Voucher Preview"
-                          className="image-preview"
-                          data-testid="voucher-preview"
-                        />
-                      </div>
-                    )}
-                  </div>
+                  </label>
 
+                  {hasFieldError("voucherImage") && (
+                    <div className="flex items-center mt-2 text-red-600 text-sm">
+                      <AlertCircle className="w-4 h-4 mr-1" />
+                      <span>{getFieldError("voucherImage")}</span>
+                    </div>
+                  )}
+
+                  {voucherPreview && (
+                    <div className="mt-4 relative inline-block">
+                      <img
+                        src={voucherPreview}
+                        alt="Voucher"
+                        className="max-w-full h-auto rounded-lg border-2 border-emerald-500 shadow-md"
+                      />
+                      <div className="absolute -top-2 -right-2 bg-emerald-600 rounded-full p-2">
+                        <Check className="w-4 h-4 text-white" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                    Additional Notes (Optional)
+                  </Label>
+                  <Textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="min-h-[120px] resize-none"
+                    placeholder="Any special instructions or notes..."
+                  />
+                </div>
+              </div>
+
+              {/* Navigation */}
+              <div className="flex justify-between mt-8">
+                <Button
+                  type="button"
+                  onClick={prevStep}
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5 mr-2" />
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  onClick={nextStep}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                >
+                  Review
+                  <ChevronRight className="w-5 h-5 ml-2" />
+                </Button>
+              </div>
+            </Card>
+          )}
+
+          {/* Step 4: Review & Submit */}
+          {currentStep === 4 && (
+            <div className="space-y-6 animate-fade-in">
+              <div className="flex items-center mb-4">
+                <Eye className="w-8 h-8 text-emerald-600 mr-3" />
+                <h2 className="text-2xl font-bold text-gray-800">Review Entry</h2>
+              </div>
+
+              {/* Supplier Summary */}
+              <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-gray-800 mb-3">Supplier</h3>
+                <div className="flex items-center">
+                  <CheckCircle className="w-5 h-5 text-emerald-600 mr-2" />
                   <div>
-                    <Label className="label-text">Notes (Optional)</Label>
-                    <Textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="input-field min-h-[100px]"
-                      placeholder="Any additional notes..."
-                      data-testid="notes-input"
-                    />
+                    <p className="font-medium text-gray-900">{selectedSupplier?.name}</p>
+                    {selectedSupplier?.contact && (
+                      <p className="text-sm text-gray-600">{selectedSupplier.contact}</p>
+                    )}
                   </div>
                 </div>
               </Card>
 
-              {/* Submit Button */}
-              <div className="flex justify-center">
+              {/* Items Summary */}
+              <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-gray-800 mb-3">
+                  Items ({items.length})
+                </h3>
+                <div className="space-y-4">
+                  {items.map((item, index) => (
+                    <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="font-medium text-gray-700">Item #{index + 1}</span>
+                        {item.jewellery_preview && (
+                          <img src={item.jewellery_preview} alt="Item" className="w-12 h-12 rounded object-cover" />
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-gray-600">Purity:</span>
+                          <span className="font-medium ml-2">{item.purity}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Gross:</span>
+                          <span className="font-medium ml-2">{item.gross_weight}g</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Net:</span>
+                          <span className="font-medium ml-2">{item.net_weight}g</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Fine:</span>
+                          <span className="font-bold text-emerald-600 ml-2">{item.fine_payable}g</span>
+                        </div>
+                      </div>
+                      {item.item_description && (
+                        <p className="text-sm text-gray-600 mt-2">{item.item_description}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              {/* Voucher Summary */}
+              <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-gray-800 mb-3">Voucher</h3>
+                {voucherPreview && (
+                  <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg" />
+                )}
+                {notes && (
+                  <div className="mt-4">
+                    <p className="text-sm text-gray-600 font-medium mb-1">Notes:</p>
+                    <p className="text-sm text-gray-700">{notes}</p>
+                  </div>
+                )}
+              </Card>
+
+              {/* Navigation */}
+              <div className="flex justify-between mt-8">
+                <Button
+                  type="button"
+                  onClick={prevStep}
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5 mr-2" />
+                  Back
+                </Button>
                 <Button
                   type="submit"
-                  className="btn-primary text-2xl py-6 px-12"
-                  data-testid="submit-entry-btn"
+                  disabled={isSubmitting}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-lg font-medium flex items-center transition-colors disabled:bg-gray-400"
                 >
-                  💾 Save Entry
+                  {isSubmitting ? (
+                    <>
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-5 h-5 mr-2" />
+                      Submit Entry
+                    </>
+                  )}
                 </Button>
               </div>
-            </>
+            </div>
           )}
         </form>
       </div>
+
+      {/* Add custom animations */}
+      <style jsx>{`
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes slide-in {
+          from {
+            opacity: 0;
+            transform: translateX(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0);
+          }
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out;
+        }
+
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };
