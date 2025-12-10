@@ -5,7 +5,7 @@ Advanced Reporting API Routes
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import datetime, timezone, timedelta
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now, IST
 from typing import Optional
 import logging
 
@@ -30,12 +30,12 @@ async def get_monthly_summary(
     - Top suppliers by volume
     """
     try:
-        # Create date range for the month
-        start_date = datetime(year, month, 1).isoformat()
+        # Create date range for the month (IST timezone-aware)
+        start_date = IST.localize(datetime(year, month, 1)).isoformat()
         if month == 12:
-            end_date = datetime(year + 1, 1, 1).isoformat()
+            end_date = IST.localize(datetime(year + 1, 1, 1)).isoformat()
         else:
-            end_date = datetime(year, month + 1, 1).isoformat()
+            end_date = IST.localize(datetime(year, month + 1, 1)).isoformat()
         
         # Count jewellery entries
         entries_count = await database.db.jewellery_entries.count_documents({
