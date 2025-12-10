@@ -64,9 +64,10 @@ async def get_monthly_summary(
         # Get current ledger balances
         from app.routers.ledger import get_ledger
         ledger = await get_ledger(current_user)
-        
-        total_fine_outstanding = sum(item['fine_balance'] for item in ledger)
-        total_cash_outstanding = sum(item['cash_balance'] for item in ledger)
+
+        # FIX: Correct field names from LedgerSummary model
+        total_fine_outstanding = sum(item.total_fine_pending for item in ledger)
+        total_cash_outstanding = sum(item.total_cash_pending for item in ledger)
         
         # Top 5 suppliers by settlement volume
         top_suppliers_pipeline = [
@@ -164,8 +165,8 @@ async def get_supplier_activity_report(
             "supplier": {
                 "id": supplier["id"],
                 "name": supplier["name"],
-                "contact_person": supplier.get("contact_person"),
-                "phone": supplier.get("phone")
+                "contact": supplier.get("contact"),  # FIX: Correct field name from Supplier model
+                "address": supplier.get("address")
             },
             "period_days": days,
             "activity": {
