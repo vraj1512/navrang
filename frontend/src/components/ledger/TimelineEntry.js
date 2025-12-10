@@ -80,10 +80,11 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
 
               {/* Quick summary */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm">
-                {!isSettlement && entry.items?.[0] && (
+                {!isSettlement && entry.items?.length > 0 && (
                   <>
                     <span className="font-semibold text-amber-700">
-                      {entry.items[0].fine_payable}g fine
+                      {/* 🎯 FIX: Show TOTAL fine payable for all items */}
+                      {entry.items.reduce((sum, item) => sum + (parseFloat(item.fine_payable) || 0), 0).toFixed(3)}g fine
                     </span>
                     <span className="text-gray-500 hidden sm:inline">•</span>
                     <span className="text-gray-700">
@@ -91,7 +92,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     </span>
                     {entry.items.length > 1 && (
                       <span className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">
-                        +{entry.items.length - 1} more
+                        {entry.items.length} items
                       </span>
                     )}
                   </>
