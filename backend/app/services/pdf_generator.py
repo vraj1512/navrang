@@ -180,7 +180,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         formatted_date = voucher_date[:10]
 
     customer_name = supplier_data.get('name') or 'N/A'
-    phone = supplier_data.get('contact_number') or supplier_data.get('phone') or 'N/A'
+    phone = supplier_data.get('contact') or 'N/A'
     customer_gst = supplier_data.get('gst_number') or 'N/A'
     customer_address = (supplier_data.get('address') or 'N/A')
     
