@@ -88,7 +88,7 @@ const JewelleryEntry = () => {
     return ((netWt * (purityVal + wastageVal) / 100) + ghatWt).toFixed(3);
   };
 
-  // Inline validation function
+  // Inline validation function - Updated to allow 0 values for money-only entries
   const validateField = (name, value, itemIndex = null) => {
     let error = "";
 
@@ -103,17 +103,19 @@ const JewelleryEntry = () => {
           }
           break;
         case "gross_weight":
-          if (!value || value === "") {
+          // Allow 0 for money-only entries
+          if (value === "") {
             error = "Gross weight is required";
-          } else if (parseFloat(value) <= 0) {
-            error = "Gross weight must be greater than 0";
+          } else if (parseFloat(value) < 0) {
+            error = "Gross weight cannot be negative";
           }
           break;
         case "net_weight":
-          if (!value || value === "") {
+          // Allow 0 for money-only entries
+          if (value === "") {
             error = "Net weight is required";
-          } else if (parseFloat(value) <= 0) {
-            error = "Net weight must be greater than 0";
+          } else if (parseFloat(value) < 0) {
+            error = "Net weight cannot be negative";
           }
           break;
         default:
@@ -177,6 +179,7 @@ const JewelleryEntry = () => {
       }
     }
 
+    // Auto-disable wastage for 999 purity
     if (field === "purity" && (value === "999" || value === "99.9")) {
       updatedItems[index].wastage_percent = 0;
     }
@@ -303,7 +306,7 @@ const JewelleryEntry = () => {
       case 2:
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
-          if (!item.purity || !item.gross_weight || !item.net_weight) {
+          if (!item.purity || item.gross_weight === "" || item.net_weight === "") {
             toast.error(`Item ${i + 1}: Please fill all required fields (Purity, Gross Weight, Net Weight)`);
             return false;
           }
@@ -311,8 +314,9 @@ const JewelleryEntry = () => {
             toast.error(`Item ${i + 1}: Purity must be between 0 and 999`);
             return false;
           }
-          if (parseFloat(item.gross_weight) <= 0 || parseFloat(item.net_weight) <= 0) {
-            toast.error(`Item ${i + 1}: Weights must be greater than 0`);
+          // Allow 0 values for money-only entries
+          if (parseFloat(item.gross_weight) < 0 || parseFloat(item.net_weight) < 0) {
+            toast.error(`Item ${i + 1}: Weights cannot be negative`);
             return false;
           }
         }
@@ -594,11 +598,7 @@ const JewelleryEntry = () => {
                         Purity <span className="text-red-500">*</span>
                         <span className="text-xs text-gray-500 ml-1">(% or parts/1000)</span>
                       </Label>
-                      <Input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="999"
+                      <select
                         value={item.purity}
                         onChange={(e) => handleItemChange(index, "purity", e.target.value)}
                         onBlur={() => {
@@ -606,18 +606,20 @@ const JewelleryEntry = () => {
                           validateField("purity", item.purity, index);
                         }}
                         className={`
+                          w-full px-4 py-2 rounded-lg border-2 transition-all
                           ${hasFieldError("purity", index) ? 'border-red-500 focus:border-red-500' : ''}
                           ${isFieldValid("purity", index) ? 'border-emerald-500' : ''}
+                          ${!hasFieldError("purity", index) && !isFieldValid("purity", index) ? 'border-gray-300 focus:border-emerald-500' : ''}
+                          focus:outline-none focus:ring-2 focus:ring-emerald-200
                         `}
-                        placeholder="e.g. 92, 916, 999"
-                        list={`purity-suggestions-${index}`}
-                      />
-                      <datalist id={`purity-suggestions-${index}`}>
+                      >
+                        <option value="">Select Purity</option>
                         <option value="999">999 - Pure Gold (24K)</option>
                         <option value="916">916 - 22K Gold</option>
                         <option value="92">92% - ~22K Gold</option>
-                        <option value="75">75% - 18K Gold</option>
-                      </datalist>
+                        <option value="84">84% - ~20K Gold</option>
+                        <option value="76">76% - ~18K Gold</option>
+                      </select>
 
                       {hasFieldError("purity", index) && (
                         <div className="flex items-center mt-1 text-red-600 text-xs">

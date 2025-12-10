@@ -38,15 +38,13 @@ const SettlementForm = () => {
   const [insuranceValue, setInsuranceValue] = useState("");
   const [selectedCourier, setSelectedCourier] = useState("");
 
-  // Courier options
+  // Courier options - Updated list
   const courierOptions = [
     "Amrut Kanti",
-    "DTDC",
-    "Blue Dart",
-    "FedEx",
-    "DHL",
-    "India Post",
-    "Other"
+    "Chandrakantbhai Parmar",
+    "Maheshbhai Rajpara",
+    "Jayeshbhai",
+    "K. Ratanlal"
   ];
 
   useEffect(() => {
