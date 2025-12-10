@@ -4,6 +4,7 @@ import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
+import { X } from 'lucide-react';
 
 // Notification types
 const NotificationTypes = {
@@ -23,6 +24,7 @@ const DashboardNotifications = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [oneSignalReady, setOneSignalReady] = useState(false);
+  const [dismissedNotifications, setDismissedNotifications] = useState([]);
 
   useEffect(() => {
     // Check if OneSignal is initialized
@@ -249,6 +251,12 @@ const DashboardNotifications = () => {
     }
   };
 
+  const handleDismissNotification = (notificationId, e) => {
+    e.stopPropagation(); // Prevent card click event
+    setDismissedNotifications(prev => [...prev, notificationId]);
+    toast.success('Notification dismissed');
+  };
+
   const enableNotifications = async () => {
     try {
       if (!oneSignalReady || !window.OneSignal) {
@@ -346,9 +354,9 @@ const DashboardNotifications = () => {
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center">
           🔔 Notification Center
-          {notifications.length > 0 && (
+          {notifications.filter(n => !dismissedNotifications.includes(n.id)).length > 0 && (
             <span className="ml-2 bg-red-500 text-white text-xs rounded-full px-2 py-1">
-              {notifications.length}
+              {notifications.filter(n => !dismissedNotifications.includes(n.id)).length}
             </span>
           )}
         </h3>
@@ -387,7 +395,7 @@ const DashboardNotifications = () => {
       )}
 
       <div className="space-y-2 max-h-96 overflow-y-auto">
-        {notifications.length === 0 ? (
+        {notifications.filter(n => !dismissedNotifications.includes(n.id)).length === 0 ? (
           <div className="text-center py-8 text-gray-500">
             <svg className="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-5 5v-5zM11 17H6l5 5v-5zM12 12a4 4 0 108 0 4 4 0 00-8 0z" />
@@ -396,33 +404,45 @@ const DashboardNotifications = () => {
             <p className="text-sm">No pending notifications at this time.</p>
           </div>
         ) : (
-          notifications.map((notification) => (
-            <div
-              key={notification.id}
-              onClick={() => handleNotificationClick(notification)}
-              className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)}`}
-            >
-              <div className="flex items-start gap-3">
-                <span className="text-lg">{getTypeIcon(notification.type)}</span>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-medium text-gray-900 truncate">{notification.title}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                  <p className="text-xs text-gray-400 mt-1">
-                    {new Date(notification.timestamp).toLocaleString('en-IN')}
-                  </p>
-                </div>
-                <div className="flex-shrink-0">
-                  <span className={`px-2 py-1 text-xs rounded-full ${
-                    notification.priority === 'high' ? 'bg-red-100 text-red-800' :
-                    notification.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-blue-100 text-blue-800'
-                  }`}>
-                    {notification.priority}
-                  </span>
+          notifications
+            .filter(n => !dismissedNotifications.includes(n.id))
+            .map((notification) => (
+              <div
+                key={notification.id}
+                onClick={() => handleNotificationClick(notification)}
+                className={`p-3 rounded-lg border cursor-pointer transition-colors hover:shadow-md ${getPriorityColor(notification.priority)} relative group`}
+              >
+                {/* iOS/Android style dismiss button */}
+                <button
+                  onClick={(e) => handleDismissNotification(notification.id, e)}
+                  className="absolute top-2 right-2 p-1.5 rounded-full bg-gray-200 hover:bg-gray-300 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10"
+                  title="Dismiss notification"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-4 h-4 text-gray-700" />
+                </button>
+
+                <div className="flex items-start gap-3 pr-8">
+                  <span className="text-lg">{getTypeIcon(notification.type)}</span>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-gray-900 truncate">{notification.title}</h4>
+                    <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+                    <p className="text-xs text-gray-400 mt-1">
+                      {new Date(notification.timestamp).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="flex-shrink-0">
+                    <span className={`px-2 py-1 text-xs rounded-full ${
+                      notification.priority === 'high' ? 'bg-red-100 text-red-800' :
+                      notification.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                      'bg-blue-100 text-blue-800'
+                    }`}>
+                      {notification.priority}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            ))
         )}
       </div>
 
@@ -441,12 +461,14 @@ const DashboardNotifications = () => {
           </div>
           <div>
             <div className="text-2xl font-bold text-green-600">
-              {notifications.filter(n => n.type === NotificationTypes.PAYMENT_REMINDER).length}
+              {notifications.filter(n => !dismissedNotifications.includes(n.id) && n.type === NotificationTypes.PAYMENT_REMINDER).length}
             </div>
             <div className="text-xs text-gray-600">Payment Reminders</div>
           </div>
           <div>
-            <div className="text-2xl font-bold text-blue-600">{notifications.length}</div>
+            <div className="text-2xl font-bold text-blue-600">
+              {notifications.filter(n => !dismissedNotifications.includes(n.id)).length}
+            </div>
             <div className="text-xs text-gray-600">Total Notifications</div>
           </div>
         </div>
