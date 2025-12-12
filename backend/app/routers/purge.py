@@ -44,16 +44,16 @@ async def purge_supplier(
     # Get current ledger balance
     from app.routers.ledger import get_ledger
     ledger = await get_ledger(current_user)
-    supplier_ledger = next((l for l in ledger if l.supplier_id == supplier_id), None)
+    supplier_ledger = next((l for l in ledger if l['supplier_id'] == supplier_id), None)
 
     if not supplier_ledger:
         raise HTTPException(status_code=404, detail="Supplier ledger not found")
 
     # Verify zero balance
-    if supplier_ledger.total_fine_pending != 0 or supplier_ledger.total_cash_pending != 0:
+    if supplier_ledger['total_fine_pending'] != 0 or supplier_ledger['total_cash_pending'] != 0:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot purge supplier with outstanding balance: {supplier_ledger.total_fine_pending}g fine, ₹{supplier_ledger.total_cash_pending} cash"
+            detail=f"Cannot purge supplier with outstanding balance: {supplier_ledger['total_fine_pending']}g fine, ₹{supplier_ledger['total_cash_pending']} cash"
         )
 
     deleted_entries = 0
