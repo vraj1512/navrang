@@ -758,7 +758,24 @@ const JewelleryEntry = () => {
                       </p>
                     </div>
 
-                    {/* Extra Charges */}
+                    {/* Extra Charges (Cash) */}
+                    <div>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Extra Charges (₹)
+                      </Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={item.extra_charges}
+                        onChange={(e) => handleItemChange(index, "extra_charges", e.target.value)}
+                        placeholder="0.00"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Additional cash amount
+                      </p>
+                    </div>
+
+                    {/* Item Description */}
                     <div className="md:col-span-2">
                       <Label className="text-sm font-medium text-gray-700 mb-2 block">
                         Item Description (Optional)
