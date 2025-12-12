@@ -88,8 +88,14 @@ const PurgeModule = () => {
             { duration: 5000 }
           );
 
+          // Refresh data and reset form
           setSelectedSupplier("");
-          fetchData();
+          await fetchData();
+
+          // Auto-clear result card after 5 seconds
+          setTimeout(() => {
+            setPurgeResult(null);
+          }, 5000);
         } catch (error) {
           console.error("Error purging data:", error);
           const errorMessage = error.response?.data?.detail || error.message || "Unknown error";
@@ -262,6 +268,9 @@ const PurgeModule = () => {
                       </div>
                     </div>
                   </div>
+                  <p className="text-sm text-green-700 dark:text-green-300 mt-3 text-center">
+                    ✨ Form refreshed and ready for next purge
+                  </p>
                 </div>
               </div>
             </div>
