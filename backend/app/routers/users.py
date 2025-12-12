@@ -271,12 +271,20 @@ async def update_user_permissions(
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Update user's module permissions and approval settings (Admin only)"""
+    update_data = {
+        "allowed_modules": permissions.allowed_modules,
+        "requires_approval": permissions.requires_approval
+    }
+
+    # Add login time restrictions if provided
+    if permissions.allowed_login_start is not None:
+        update_data["allowed_login_start"] = permissions.allowed_login_start if permissions.allowed_login_start else None
+    if permissions.allowed_login_end is not None:
+        update_data["allowed_login_end"] = permissions.allowed_login_end if permissions.allowed_login_end else None
+
     result = await database.db.users.update_one(
         {"id": user_id},
-        {"$set": {
-            "allowed_modules": permissions.allowed_modules,
-            "requires_approval": permissions.requires_approval
-        }}
+        {"$set": update_data}
     )
 
     if result.modified_count == 0:
@@ -299,7 +307,9 @@ async def get_user_permissions(
         "username": user["username"],
         "full_name": user["full_name"],
         "allowed_modules": user.get("allowed_modules", []),
-        "requires_approval": user.get("requires_approval", True)
+        "requires_approval": user.get("requires_approval", True),
+        "allowed_login_start": user.get("allowed_login_start"),
+        "allowed_login_end": user.get("allowed_login_end")
     }
 
 @router.post("/users/change-password")

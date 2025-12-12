@@ -77,6 +77,36 @@ async def login(request: Request, response: Response, user_data: UserLogin):
             detail="Your account has been disabled. Please contact admin."
         )
 
+    # NEW: Check login time restrictions (if set)
+    if user and user.get("allowed_login_start") and user.get("allowed_login_end"):
+        from app.utils.datetime_utils import get_ist_now
+        from datetime import datetime
+
+        current_ist = get_ist_now()
+        current_time_str = current_ist.strftime('%H:%M')
+
+        start_time = user.get("allowed_login_start")
+        end_time = user.get("allowed_login_end")
+
+        # Check if current time is within allowed range
+        if not (start_time <= current_time_str <= end_time):
+            # AUDIT LOG: Failed login attempt (outside allowed hours)
+            await create_audit_log(
+                action="login_failed",
+                resource_type="authentication",
+                user=user,
+                details={
+                    "reason": "outside_allowed_hours",
+                    "current_time": current_time_str,
+                    "allowed_hours": f"{start_time} - {end_time}"
+                },
+                ip_address=client_ip
+            )
+            raise HTTPException(
+                status_code=403,
+                detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST. Current time: {current_time_str} IST."
+            )
+
     if not user or not verify_password(user_data.password, user["password_hash"]):
         # AUDIT LOG: Failed login attempt
         await create_audit_log(
