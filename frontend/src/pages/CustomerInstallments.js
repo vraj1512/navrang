@@ -33,6 +33,14 @@ import ProgressCard from '../components/installments/ProgressCard';
 import DebitProgressCard from '../components/installments/DebitProgressCard';
 import InstallmentCalendar from '../components/installments/InstallmentCalendar';
 
+// Modular Components
+import CustomerList from '../components/customer-installments/CustomerList';
+import CustomerDetails from '../components/customer-installments/CustomerDetails';
+import InstallmentPlansView from '../components/customer-installments/InstallmentPlansView';
+import DebitManagement from '../components/customer-installments/DebitManagement';
+import PaymentModals from '../components/customer-installments/PaymentModals';
+
+
 const CustomerInstallments = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isStaff } = useAuth();
@@ -981,12 +989,14 @@ const CustomerInstallments = () => {
     return Math.min((paid / total) * 100, 100);
   };
 
+
+  // Loading state
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
-          <p className="mt-4 text-amber-700 font-medium">Loading customer data...</p>
+          <p className="mt-4 text-amber-700 dark:text-amber-400 font-medium">Loading customer data...</p>
         </div>
       </div>
     );
@@ -994,190 +1004,45 @@ const CustomerInstallments = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Header 
-        title="Customer Installments & Debits" 
+      <Header
+        title="Customer Installments & Debits"
         subtitle="Manage customer payments, installments, and debt records for jewellery business"
       />
-      
+
       <div className="container mx-auto px-4 py-6 space-y-6">
-        
+
         {/* Customer Selection */}
-        <Card className="p-6 border border-amber-200">
-          <div className="flex flex-col lg:flex-row justify-between items-start gap-4 mb-4">
-            <h2 className="text-xl font-bold text-gray-900">Select Customer</h2>
-            <Button
-              onClick={() => setShowAddCustomer(true)}
-              className="bg-green-600 hover:bg-green-700 text-white w-full lg:w-auto"
-            >
-              Add New Customer
-            </Button>
-          </div>
-
-          {/* Search Bar */}
-          <div className="mb-4">
-            <form onSubmit={handleSearch} className="flex gap-2">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
-                <Input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search customers by name or contact..."
-                  className="pl-10"
-                />
-              </div>
-              <Button type="submit" disabled={loading} className="bg-amber-600 hover:bg-amber-700">
-                Search
-              </Button>
-              {searchTerm && (
-                <Button type="button" variant="outline" onClick={handleClearSearch}>
-                  Clear
-                </Button>
-              )}
-            </form>
-          </div>
-
-          {/* Loading State */}
-          {loading && (
-            <div className="text-center py-8">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-amber-500 border-t-transparent"></div>
-              <p className="mt-2 text-amber-700">Loading customers...</p>
-            </div>
-          )}
-
-          {/* Customer List */}
-          {!loading && (
-            <div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto">
-                {customers.map((customer) => (
-                  <div
-                    key={customer.id}
-                    className={`p-3 rounded-lg border transition-all ${
-                      selectedCustomer?.id === customer.id
-                        ? 'bg-amber-100 dark:bg-amber-900/30 border-amber-500 dark:border-amber-600 shadow-md'
-                        : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-amber-300 dark:hover:border-amber-600'
-                    }`}
-                  >
-                    <div className="flex justify-between items-start gap-2">
-                      <button
-                        onClick={() => handleCustomerSelect(customer)}
-                        className="flex-1 text-left"
-                      >
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{customer.name}</p>
-                        {customer.contact && (
-                          <p className="text-sm text-gray-600 dark:text-gray-400">📱 {customer.contact}</p>
-                        )}
-                      </button>
-                      <div className="flex gap-1">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleEditCustomer(customer);
-                          }}
-                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded"
-                          title="Edit customer"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteCustomer(customer.id);
-                          }}
-                          className="p-1 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 rounded"
-                          title="Delete customer"
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Empty State */}
-              {customers.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  <p>No customers found{searchTerm && ` matching "${searchTerm}"`}</p>
-                </div>
-              )}
-
-              {/* Pagination */}
-              {!loading && totalPages > 1 && (
-                <div className="mt-4">
-                  <Pagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    totalItems={totalItems}
-                    pageSize={pageSize}
-                    onPageChange={setCurrentPage}
-                    loading={loading}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
+        <CustomerList
+          customers={customers}
+          selectedCustomer={selectedCustomer}
+          loading={loading}
+          searchInput={searchInput}
+          searchTerm={searchTerm}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          onCustomerSelect={handleCustomerSelect}
+          onAddCustomer={() => setShowAddCustomer(true)}
+          onEditCustomer={handleEditCustomer}
+          onDeleteCustomer={handleDeleteCustomer}
+          onSearch={handleSearch}
+          onClearSearch={handleClearSearch}
+          onSearchInputChange={setSearchInput}
+        />
 
         {/* Selected Customer Details */}
         {selectedCustomer && (
-          <Card className="p-6 border border-blue-200 bg-blue-50">
-            <div className="flex flex-col lg:flex-row justify-between items-start gap-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Selected: {selectedCustomer.name}</h3>
-                {selectedCustomer.contact && <p className="text-gray-600">📱 {selectedCustomer.contact}</p>}
-                {selectedCustomer.address && <p className="text-gray-600">📍 {selectedCustomer.address}</p>}
-                
-                {customerBalance && (
-                  <div className="mt-3 p-3 bg-white dark:bg-gray-800 rounded border">
-                    <p className="text-sm font-medium text-gray-900">Account Balance</p>
-                    <p className="text-lg font-bold text-amber-600">₹{customerBalance.balance?.toLocaleString('en-IN') || 0}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Tab Navigation */}
-              <div className="flex flex-col gap-2 w-full lg:w-auto">
-                <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 border">
-                  <button
-                    onClick={() => setActiveTab('installments')}
-                    className={`px-3 py-2 text-sm rounded ${
-                      activeTab === 'installments'
-                        ? 'bg-amber-500 text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    Installments ({installmentPlans.length})
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('debits')}
-                    className={`px-3 py-2 text-sm rounded ${
-                      activeTab === 'debits'
-                        ? 'bg-purple-500 text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    Pending Bills ({customerDebits?.length || 0})
-                  </button>
-                </div>
-
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => setShowAddPlan(true)}
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
-                  >
-                    New Installment
-                  </Button>
-                  <Button
-                    onClick={() => setShowAddDebit(true)}
-                    className="bg-purple-600 hover:bg-purple-700 text-white text-sm"
-                  >
-                    Add Pending Bill
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Card>
+          <CustomerDetails
+            customer={selectedCustomer}
+            customerBalance={customerBalance}
+            activeTab={activeTab}
+            installmentCount={installmentPlans.length}
+            debitCount={customerDebits?.length || 0}
+            onTabChange={setActiveTab}
+            onAddInstallment={() => setShowAddPlan(true)}
+            onAddDebit={() => setShowAddDebit(true)}
+          />
         )}
 
         {/* Content Based on Active Tab */}
@@ -1185,891 +1050,154 @@ const CustomerInstallments = () => {
           <>
             {/* Installments Tab */}
             {activeTab === 'installments' && (
-              <div className="space-y-4">
-                {/* 🎨 NEW: View Mode Toggle */}
-                <Card className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <h4 className="text-lg font-bold text-gray-900 mb-1">Installment Plans</h4>
-                      <p className="text-sm text-gray-600">
-                        {installmentPlans.length} {installmentPlans.length === 1 ? 'plan' : 'plans'} found
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 bg-white rounded-lg p-1 border-2 border-gray-200">
-                      <Button
-                        onClick={() => setViewMode('grid')}
-                        className={`flex items-center gap-2 text-sm ${
-                          viewMode === 'grid'
-                            ? 'bg-gradient-to-r from-green-600 to-green-700 text-white'
-                            : 'bg-white text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        <LayoutGrid className="w-4 h-4" />
-                        Cards
-                      </Button>
-                      <Button
-                        onClick={() => setViewMode('calendar')}
-                        className={`flex items-center gap-2 text-sm ${
-                          viewMode === 'calendar'
-                            ? 'bg-gradient-to-r from-green-600 to-green-700 text-white'
-                            : 'bg-white text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        <CalendarDays className="w-4 h-4" />
-                        Calendar
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-
-                {/* Empty State */}
-                {installmentPlans.length === 0 ? (
-                  <Card className="p-8 text-center border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
-                    <div className="text-6xl mb-4">📊</div>
-                    <p className="text-gray-600 mb-4 text-lg font-semibold">No installment plans found</p>
-                    <p className="text-gray-500 mb-6">Create an installment plan to track customer payments</p>
-                    <Button
-                      onClick={() => setShowAddPlan(true)}
-                      className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3"
-                    >
-                      Create First Plan
-                    </Button>
-                  </Card>
-                ) : (
-                  <>
-                    {/* Grid View - Progress Cards */}
-                    {viewMode === 'grid' && (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                        {installmentPlans.map((plan) => (
-                          <ProgressCard
-                            key={plan.id}
-                            plan={plan}
-                            onViewDetails={handlePlanSelect}
-                            onRecordPayment={(p) => {
-                              setPaymentForm(prev => ({ ...prev, plan_id: p.id }));
-                              setSelectedPlan(p);
-                              setShowRecordPayment(true);
-                            }}
-                            onSetReminder={(p) => handleSetFollowUp('plan', p)}
-                            isOverdue={isOverdue(plan.follow_up_date || plan.next_due_date)}
-                            isDueToday={isToday(plan.follow_up_date || plan.next_due_date)}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Calendar View */}
-                    {viewMode === 'calendar' && (
-                      <InstallmentCalendar
-                        installmentPlans={installmentPlans}
-                        customerDebits={customerDebits}
-                        onSelectEvent={(resource) => {
-                          if (resource.type === 'installment-due' || resource.type === 'follow-up') {
-                            handlePlanSelect(resource.plan);
-                          } else if (resource.type === 'debit-due' || resource.type === 'debit-follow-up') {
-                            setActiveTab('debits');
-                          }
-                        }}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* Selected Plan Details */}
-                {selectedPlan && (
-                  <Card className="p-6 border-2 border-green-300 bg-gradient-to-r from-green-50 to-emerald-50">
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h4 className="text-2xl font-bold text-gray-900 mb-1">Plan Details</h4>
-                        <p className="text-sm text-gray-600">
-                          ₹{selectedPlan.total_amount?.toLocaleString('en-IN')} total
-                        </p>
-                      </div>
-                      <Button
-                        onClick={() => setSelectedPlan(null)}
-                        className="bg-gray-500 hover:bg-gray-600 text-white"
-                      >
-                        Close
-                      </Button>
-                    </div>
-
-                    {/* Payment History */}
-                    <div className="mb-4">
-                      <h5 className="font-semibold text-gray-900 mb-3 text-lg">Payment History</h5>
-                      {installmentPayments.length === 0 ? (
-                        <p className="text-gray-500 text-center py-8 bg-white rounded-lg border">No payments recorded yet</p>
-                      ) : (
-                        <div className="space-y-2 max-h-96 overflow-y-auto">
-                          {installmentPayments.map((payment) => (
-                            <div key={payment.id} className="p-4 bg-white rounded-lg border-2 border-gray-200 hover:border-green-300 transition-colors flex justify-between items-center">
-                              <div>
-                                <p className="font-bold text-lg text-gray-900">₹{payment.amount?.toLocaleString('en-IN')}</p>
-                                <p className="text-sm text-gray-600">{formatDate(payment.payment_date)}</p>
-                                <p className="text-xs text-gray-500 mt-1">
-                                  <span className="px-2 py-0.5 bg-gray-100 rounded">{payment.payment_method}</span>
-                                </p>
-                                {payment.notes && <p className="text-xs text-gray-600 mt-1">Note: {payment.notes}</p>}
-                              </div>
-                              <div className="flex gap-2">
-                                <Button
-                                  onClick={() => handleEditPayment(payment)}
-                                  className="bg-yellow-500 hover:bg-yellow-600 text-white text-sm px-3 py-2"
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  onClick={() => handleDeletePayment(payment.id, payment.amount)}
-                                  className="bg-red-500 hover:bg-red-600 text-white text-sm px-3 py-2"
-                                >
-                                  Delete
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                )}
-              </div>
+              <InstallmentPlansView
+                installmentPlans={installmentPlans}
+                customerDebits={customerDebits}
+                selectedPlan={selectedPlan}
+                installmentPayments={installmentPayments}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                onPlanSelect={handlePlanSelect}
+                onRecordPayment={(plan) => {
+                  setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
+                  setSelectedPlan(plan);
+                  setShowRecordPayment(true);
+                }}
+                onSetFollowUp={handleSetFollowUp}
+                onEditPayment={handleEditPayment}
+                onDeletePayment={handleDeletePayment}
+                onAddPlan={() => setShowAddPlan(true)}
+                onDeletePlan={(plan) => {
+                  setConfirmDialog({
+                    open: true,
+                    title: 'Delete Installment Plan',
+                    description: `Are you sure you want to delete this installment plan?\n\nThis will also delete all payment history.\n\nThis action cannot be undone.`,
+                    confirmText: 'Delete',
+                    confirmVariant: 'destructive',
+                    onConfirm: async () => {
+                      try {
+                        await del(`/installment-plans/${plan.id}`);
+                        toast.success('Installment plan deleted successfully');
+                        await fetchCustomerData(selectedCustomer.id);
+                        if (selectedPlan?.id === plan.id) {
+                          setSelectedPlan(null);
+                          setInstallmentSchedule([]);
+                          setInstallmentPayments([]);
+                        }
+                      } catch (error) {
+                        const errorMsg = error.response?.data?.detail || 'Failed to delete plan';
+                        toast.error(errorMsg);
+                      }
+                    },
+                  });
+                }}
+                onDebitTabSwitch={() => setActiveTab('debits')}
+                formatDate={formatDate}
+              />
             )}
 
-            {/* Pending Bills / Receivables Tab */}
+            {/* Debits Tab */}
             {activeTab === 'debits' && (
-              <div className="space-y-4">
-                {/* Header Card */}
-                <Card className="p-6 bg-gradient-to-r from-purple-50 to-violet-50 border-2 border-purple-200">
-                  <div>
-                    <h4 className="text-2xl font-bold text-gray-900 mb-2">Pending Bills & Receivables</h4>
-                    <p className="text-sm text-gray-600">
-                      Track jewelry sales with partial payments - know who owes money and when to collect
-                    </p>
-                    <p className="text-lg font-semibold text-purple-700 mt-3">
-                      {customerDebits?.length || 0} {(customerDebits?.length || 0) === 1 ? 'bill' : 'bills'} pending
-                    </p>
-                  </div>
-                </Card>
-
-                {/* Empty State */}
-                {!customerDebits || customerDebits.length === 0 ? (
-                  <Card className="p-8 text-center border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-violet-50">
-                    <div className="text-6xl mb-4">📋</div>
-                    <p className="text-gray-600 mb-2 text-lg font-semibold">No pending bills found</p>
-                    <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
-                      Example: Customer bought jewelry worth ₹2,00,000, paid ₹1,90,000 today, owes ₹10,000
-                    </p>
-                    <Button
-                      onClick={() => setShowAddDebit(true)}
-                      className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3"
-                    >
-                      Add First Pending Bill
-                    </Button>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {customerDebits.map((debit) => (
-                      <DebitProgressCard
-                        key={debit.id || debit._id}
-                        debit={debit}
-                        onRecordPayment={(d) => {
-                          setSelectedDebit(d);
-                          setDebitPaymentForm(prev => ({
-                            ...prev,
-                            payment_amount: ((d.debit_amount || 0) - (d.paid_amount || 0)).toString()
-                          }));
-                          setShowDebitPayment(true);
-                        }}
-                        onSetReminder={(d) => handleSetFollowUp('debit', d)}
-                        onDelete={(d) => handleDeleteDebit(d.id || d._id)}
-                        isOverdue={isOverdue(debit.follow_up_date || debit.due_date)}
-                        isDueToday={isToday(debit.follow_up_date || debit.due_date)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
+              <DebitManagement
+                customerDebits={customerDebits}
+                onRecordPayment={(debit) => {
+                  setSelectedDebit(debit);
+                  setDebitPaymentForm(prev => ({
+                    ...prev,
+                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
+                  }));
+                  setShowDebitPayment(true);
+                }}
+                onSetFollowUp={handleSetFollowUp}
+                onDeleteDebit={handleDeleteDebit}
+                onAddDebit={() => setShowAddDebit(true)}
+              />
             )}
           </>
         )}
 
-        {/* Modals */}
-        
-        {/* Add Customer Modal */}
-        {showAddCustomer && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Add New Customer</h3>
-              <form onSubmit={handleAddCustomer} className="space-y-4">
-                <div>
-                  <Label htmlFor="customerName">Customer Name *</Label>
-                  <Input
-                    id="customerName"
-                    value={customerForm.name}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, name: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="customerContact">Contact Number</Label>
-                  <Input
-                    id="customerContact"
-                    type="tel"
-                    value={customerForm.contact}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, contact: e.target.value }))}
-                    placeholder="+91 XXXXXXXXXX"
-                    inputMode="numeric"
-                    pattern="[0-9+\s-]*"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="customerAddress">Address</Label>
-                  <Input
-                    id="customerAddress"
-                    value={customerForm.address}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, address: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white">
-                    Add Customer
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setShowAddCustomer(false);
-                      setCustomerForm({ name: '', contact: '', address: '' });
-                    }}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
+        {/* All Modals */}
+        <PaymentModals
+          // Customer modals
+          showAddCustomer={showAddCustomer}
+          showEditCustomer={showEditCustomer}
+          customerForm={customerForm}
+          editingCustomer={editingCustomer}
+          onCustomerFormChange={(field, value) => setCustomerForm(prev => ({ ...prev, [field]: value }))}
+          onAddCustomer={handleAddCustomer}
+          onUpdateCustomer={handleUpdateCustomer}
+          onCloseCustomerModals={() => {
+            setShowAddCustomer(false);
+            setShowEditCustomer(false);
+            setEditingCustomer(null);
+            setCustomerForm({ name: '', contact: '', address: '' });
+          }}
 
-        {/* Edit Customer Modal */}
-        {showEditCustomer && editingCustomer && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Customer</h3>
-              <form onSubmit={handleUpdateCustomer} className="space-y-4">
-                <div>
-                  <Label htmlFor="editCustomerName">Customer Name *</Label>
-                  <Input
-                    id="editCustomerName"
-                    value={customerForm.name}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, name: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="editCustomerContact">Contact Number</Label>
-                  <Input
-                    id="editCustomerContact"
-                    type="tel"
-                    value={customerForm.contact}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, contact: e.target.value }))}
-                    placeholder="+91 XXXXXXXXXX"
-                    inputMode="numeric"
-                    pattern="[0-9+\s-]*"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="editCustomerAddress">Address</Label>
-                  <Input
-                    id="editCustomerAddress"
-                    value={customerForm.address}
-                    onChange={(e) => setCustomerForm(prev => ({ ...prev, address: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
-                    Update Customer
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setShowEditCustomer(false);
-                      setEditingCustomer(null);
-                      setCustomerForm({ name: '', contact: '', address: '' });
-                    }}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
+          // Plan modals
+          showAddPlan={showAddPlan}
+          planForm={planForm}
+          onPlanFormChange={(field, value) => setPlanForm(prev => ({ ...prev, [field]: value }))}
+          onAddPlan={handleAddPlan}
+          onCloseAddPlan={() => setShowAddPlan(false)}
+          isSubmittingPlan={isSubmittingPlan}
 
-        {/* Add Plan Modal */}
-        {showAddPlan && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Create Installment Plan</h3>
-              <form onSubmit={handleAddPlan} className="space-y-4">
-                <div>
-                  <Label htmlFor="totalAmount">Total Amount *</Label>
-                  <Input
-                    id="totalAmount"
-                    type="number"
-                    value={planForm.total_amount}
-                    onChange={(e) => setPlanForm(prev => ({ ...prev, total_amount: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="installmentAmount">Installment Amount *</Label>
-                  <Input
-                    id="installmentAmount"
-                    type="number"
-                    value={planForm.installment_amount}
-                    onChange={(e) => setPlanForm(prev => ({ ...prev, installment_amount: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="frequency">Frequency</Label>
-                  <select
-                    id="frequency"
-                    value={planForm.frequency}
-                    onChange={(e) => setPlanForm(prev => ({ ...prev, frequency: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="dueDay">Due Day (1-31)</Label>
-                  <Input
-                    id="dueDay"
-                    type="number"
-                    min="1"
-                    max="31"
-                    value={planForm.due_day}
-                    onChange={(e) => setPlanForm(prev => ({ ...prev, due_day: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="startDate">Start Date</Label>
-                  <Input
-                    id="startDate"
-                    type="date"
-                    value={planForm.start_date}
-                    onChange={(e) => setPlanForm(prev => ({ ...prev, start_date: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700 text-white">
-                    Create Plan
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setShowAddPlan(false)}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
+          // Payment modals
+          showRecordPayment={showRecordPayment}
+          showEditPayment={showEditPayment}
+          paymentForm={paymentForm}
+          editPaymentForm={editPaymentForm}
+          editingPayment={editingPayment}
+          selectedPlan={selectedPlan}
+          onPaymentFormChange={(field, value) => setPaymentForm(prev => ({ ...prev, [field]: value }))}
+          onEditPaymentFormChange={(field, value) => setEditPaymentForm(prev => ({ ...prev, [field]: value }))}
+          onRecordPayment={handleRecordPayment}
+          onUpdatePayment={handleUpdatePayment}
+          onClosePaymentModals={() => {
+            setShowRecordPayment(false);
+            setShowEditPayment(false);
+            setEditingPayment(null);
+          }}
 
-        {/* Record Payment Modal */}
-        {showRecordPayment && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Record Payment</h3>
-              <form onSubmit={handleRecordPayment} className="space-y-4">
-                <div>
-                  <Label htmlFor="paymentAmount">Payment Amount *</Label>
-                  <Input
-                    id="paymentAmount"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={paymentForm.amount}
-                    onChange={(e) => setPaymentForm(prev => ({ ...prev, amount: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="paymentDate">Payment Date *</Label>
-                  <Input
-                    id="paymentDate"
-                    type="date"
-                    value={paymentForm.payment_date}
-                    onChange={(e) => setPaymentForm(prev => ({ ...prev, payment_date: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="paymentMethod">Payment Method</Label>
-                  <select
-                    id="paymentMethod"
-                    value={paymentForm.payment_method}
-                    onChange={(e) => setPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  >
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="upi">UPI</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="cheque">Cheque</option>
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="paymentNotes">Notes</Label>
-                  <Input
-                    id="paymentNotes"
-                    value={paymentForm.notes}
-                    onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white">
-                    Record Payment
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setShowRecordPayment(false)}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
+          // Debit modals
+          showAddDebit={showAddDebit}
+          showDebitPayment={showDebitPayment}
+          debitForm={debitForm}
+          debitPaymentForm={debitPaymentForm}
+          selectedDebit={selectedDebit}
+          selectedCustomer={selectedCustomer}
+          onDebitFormChange={(field, value) => setDebitForm(prev => ({ ...prev, [field]: value }))}
+          onDebitPaymentFormChange={(field, value) => setDebitPaymentForm(prev => ({ ...prev, [field]: value }))}
+          onAddDebit={handleAddDebit}
+          onDebitPayment={handleDebitPayment}
+          onCloseDebitModals={() => {
+            setShowAddDebit(false);
+            setShowDebitPayment(false);
+            setDebitForm({
+              customer_id: selectedCustomer?.id || '',
+              total_amount: '', owed_amount: '', description: '', due_date: ''
+            });
+          }}
 
-        {/* Edit Payment Modal */}
-        {showEditPayment && editingPayment && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Payment</h3>
-              <form onSubmit={handleUpdatePayment} className="space-y-4">
-                <div>
-                  <Label htmlFor="editPaymentAmount">Payment Amount *</Label>
-                  <Input
-                    id="editPaymentAmount"
-                    type="number"
-                    step="0.01"
-                    value={editPaymentForm.amount}
-                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, amount: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="editPaymentDate">Payment Date *</Label>
-                  <Input
-                    id="editPaymentDate"
-                    type="date"
-                    value={editPaymentForm.payment_date}
-                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, payment_date: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="editPaymentMethod">Payment Method</Label>
-                  <select
-                    id="editPaymentMethod"
-                    value={editPaymentForm.payment_method}
-                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  >
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="upi">UPI</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="cheque">Cheque</option>
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="editPaymentNotes">Notes</Label>
-                  <Input
-                    id="editPaymentNotes"
-                    value={editPaymentForm.notes}
-                    onChange={(e) => setEditPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white">
-                    Update Payment
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setShowEditPayment(false)}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
+          // Voucher modal
+          showVoucherModal={showVoucherModal}
+          generatedVoucher={generatedVoucher}
+          voucherData={voucherData}
+          onCloseVoucherModal={() => setShowVoucherModal(false)}
+          onShareVoucherWhatsApp={shareVoucherWhatsApp}
 
-        {/* Add Pending Bill Modal - SIMPLIFIED */}
-        {showAddDebit && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Pending Bill</h3>
-              <p className="text-sm text-gray-600 mb-4">
-                Track customers who owe you money
-              </p>
-              <form onSubmit={handleAddDebit} className="space-y-4">
-                {/* Total Amount */}
-                <div>
-                  <Label htmlFor="totalAmount">Total Bill Amount *</Label>
-                  <Input
-                    id="totalAmount"
-                    type="number"
-                    step="0.01"
-                    value={debitForm.total_amount}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, total_amount: e.target.value }))}
-                    placeholder="200000"
-                    required
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Example: ₹2,00,000</p>
-                </div>
-
-                {/* Owed Amount */}
-                <div>
-                  <Label htmlFor="owedAmount">How Much They Still Owe *</Label>
-                  <Input
-                    id="owedAmount"
-                    type="number"
-                    step="0.01"
-                    value={debitForm.owed_amount}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, owed_amount: e.target.value }))}
-                    placeholder="10000"
-                    required
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Example: ₹10,000</p>
-                </div>
-
-                {/* Auto-calculated display */}
-                {debitForm.total_amount && debitForm.owed_amount && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <p className="text-sm text-green-900">
-                      <strong>Already Paid:</strong> ₹{(parseFloat(debitForm.total_amount) - parseFloat(debitForm.owed_amount)).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                )}
-
-                {/* Due Date */}
-                <div>
-                  <Label htmlFor="dueDate">When Will They Pay? *</Label>
-                  <Input
-                    id="dueDate"
-                    type="date"
-                    value={debitForm.due_date}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, due_date: e.target.value }))}
-                    required
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Set reminder to call customer</p>
-                </div>
-
-                {/* Optional: Bill Details */}
-                <div>
-                  <Label htmlFor="description">Bill Details (Optional)</Label>
-                  <textarea
-                    id="description"
-                    value={debitForm.description}
-                    onChange={(e) => setDebitForm(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder="Gold necklace, earrings..."
-                    rows="2"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  />
-                </div>
-
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-purple-600 hover:bg-purple-700 text-white">
-                    Save
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setShowAddDebit(false);
-                      setDebitForm({
-                        customer_id: selectedCustomer?.id || '',
-                        total_amount: '', owed_amount: '', description: '', due_date: ''
-                      });
-                    }}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
-
-        {/* Debit Payment Modal */}
-        {showDebitPayment && selectedDebit && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Record Debit Payment</h3>
-              <div className="mb-4 p-3 bg-gray-50 rounded border">
-                <p className="text-sm font-medium text-gray-900">{selectedDebit.description}</p>
-                <p className="text-sm text-gray-600">
-                  Remaining: ₹{(selectedDebit.debit_amount - selectedDebit.paid_amount).toLocaleString('en-IN')}
-                </p>
-              </div>
-              <form onSubmit={handleDebitPayment} className="space-y-4">
-                <div>
-                  <Label htmlFor="debitPaymentAmount">Payment Amount *</Label>
-                  <Input
-                    id="debitPaymentAmount"
-                    type="number"
-                    step="0.01"
-                    max={selectedDebit.debit_amount - selectedDebit.paid_amount}
-                    value={debitPaymentForm.payment_amount}
-                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_amount: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="debitPaymentDate">Payment Date *</Label>
-                  <Input
-                    id="debitPaymentDate"
-                    type="date"
-                    value={debitPaymentForm.payment_date}
-                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_date: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="debitPaymentMethod">Payment Method</Label>
-                  <select
-                    id="debitPaymentMethod"
-                    value={debitPaymentForm.payment_method}
-                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  >
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="upi">UPI</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="cheque">Cheque</option>
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="debitPaymentNotes">Notes</Label>
-                  <Input
-                    id="debitPaymentNotes"
-                    value={debitPaymentForm.notes}
-                    onChange={(e) => setDebitPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white">
-                    Record Payment
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setShowDebitPayment(false)}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-        )}
-
-        {/* Voucher Modal */}
-        {showVoucherModal && generatedVoucher && voucherData && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-2xl p-6 bg-white dark:bg-gray-800 max-h-screen overflow-y-auto">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-gray-900">Payment Voucher Generated! 🎉</h3>
-                <Button
-                  onClick={() => setShowVoucherModal(false)}
-                  className="bg-gray-500 hover:bg-gray-600 text-white text-sm px-3 py-1"
-                >
-                  ✕
-                </Button>
-              </div>
-
-              {/* Voucher Preview */}
-              <div className="mb-6 text-center">
-                <img 
-                  src={generatedVoucher} 
-                  alt="Payment Voucher" 
-                  className="max-w-full h-auto border border-gray-300 rounded-lg shadow-lg"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-4">
-                {/* Enhanced WhatsApp Sharing */}
-                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                  <Button
-                    onClick={shareVoucherWhatsApp}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 text-lg"
-                  >
-                    <span className="flex items-center justify-center gap-3">
-                      <span className="text-2xl">🖼️</span>
-                      Smart Share Image
-                      <span className="text-sm bg-green-800 px-3 py-1 rounded-full ml-2">
-                        IMAGE ONLY
-                      </span>
-                    </span>
-                  </Button>
-
-                  <div className="mt-2 text-center">
-                    <p className="text-sm text-green-700 font-medium">
-                      📤 Select WhatsApp → Image ready to send!
-                    </p>
-                    <p className="text-xs text-green-600 mt-1">
-                      No text, no download - Just the voucher image
-                    </p>
-                  </div>
-                </div>
-
-                {/* Alternative Methods */}
-                <div className="bg-gray-50 p-3 rounded-lg">
-                  <p className="text-sm font-medium text-gray-700 mb-3">Alternative options:</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      onClick={async () => {
-                        try {
-                          await whatsappIntegration.copyImageToClipboard(generatedVoucher);
-                          toast.success('📋 Image copied! Open WhatsApp and paste it in the customer chat.');
-                        } catch (error) {
-                          const link = document.createElement('a');
-                          link.download = `${selectedCustomer.name}_receipt_${voucherData.receiptNo}.png`;
-                          link.href = generatedVoucher;
-                          link.click();
-                          toast.success('Copy not supported. Image downloaded instead!');
-                        }
-                      }}
-                      className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 text-sm"
-                    >
-                      📋 Copy & Paste
-                    </Button>
-                    
-                    <Button
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.download = `${selectedCustomer.name}_receipt_${voucherData.receiptNo}.png`;
-                        link.href = generatedVoucher;
-                        link.click();
-                        toast.success('Voucher downloaded!');
-                      }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 text-sm"
-                    >
-                      💾 Download
-                    </Button>
-                  </div>
-                </div>
-
-                {!selectedCustomer?.contact && (
-                  <p className="text-red-600 text-sm text-center">
-                    ⚠️ Add customer contact number to enable WhatsApp sharing
-                  </p>
-                )}
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {/* Follow-up Date Modal */}
-        {showFollowUpModal && followUpTarget && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <Card className="w-full max-w-md p-6 bg-white dark:bg-gray-800">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Set Follow-up Reminder</h3>
-              <p className="text-sm text-gray-600 mb-4">
-                Customer postponed payment? Set a follow-up date to call them again.
-              </p>
-
-              {followUpTarget.type === 'debit' && (
-                <div className="mb-4 p-3 bg-purple-50 rounded border border-purple-200">
-                  <p className="text-sm font-medium text-gray-900">
-                    {followUpTarget.data.description || 'Pending Bill'}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    Remaining: ₹{((followUpTarget.data.debit_amount || 0) - (followUpTarget.data.paid_amount || 0)).toLocaleString('en-IN')}
-                  </p>
-                  {followUpTarget.data.due_date && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      Original due: {formatDate(followUpTarget.data.due_date)}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {followUpTarget.type === 'plan' && (
-                <div className="mb-4 p-3 bg-amber-50 rounded border border-amber-200">
-                  <p className="text-sm font-medium text-gray-900">
-                    Installment Plan - ₹{followUpTarget.data.installment_amount?.toLocaleString('en-IN')} / {followUpTarget.data.frequency}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    Remaining: ₹{followUpTarget.data.remaining_amount?.toLocaleString('en-IN')}
-                  </p>
-                  {followUpTarget.data.next_due_date && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      Original due: {formatDate(followUpTarget.data.next_due_date)}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="followUpDate">Follow-up Date *</Label>
-                  <Input
-                    id="followUpDate"
-                    type="date"
-                    value={followUpDate}
-                    onChange={(e) => setFollowUpDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    required
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Example: Customer said "I'll pay on 5th" - select that date
-                  </p>
-                </div>
-
-                <div className="bg-blue-50 p-3 rounded border border-blue-200">
-                  <p className="text-sm text-blue-800">
-                    <strong>⏰ Reminder:</strong> You'll get a notification on this date between 11am-8pm IST to call the customer.
-                  </p>
-                </div>
-
-                <div className="flex gap-3">
-                  <Button
-                    onClick={handleSaveFollowUp}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    Set Reminder
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setShowFollowUpModal(false);
-                      setFollowUpTarget(null);
-                      setFollowUpDate('');
-                    }}
-                    className="flex-1 bg-gray-500 hover:bg-gray-600 text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          </div>
-        )}
+          // Follow-up modal
+          showFollowUpModal={showFollowUpModal}
+          followUpTarget={followUpTarget}
+          followUpDate={followUpDate}
+          onFollowUpDateChange={setFollowUpDate}
+          onSaveFollowUp={handleSaveFollowUp}
+          onCloseFollowUpModal={() => {
+            setShowFollowUpModal(false);
+            setFollowUpTarget(null);
+            setFollowUpDate('');
+          }}
+          formatDate={formatDate}
+        />
 
       </div>
 
@@ -2079,9 +1207,14 @@ const CustomerInstallments = () => {
         onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
         title={confirmDialog.title}
         description={confirmDialog.description}
-        onConfirm={confirmDialog.onConfirm}
         confirmText={confirmDialog.confirmText}
         confirmVariant={confirmDialog.confirmVariant}
+        onConfirm={async () => {
+          setConfirmDialog({ ...confirmDialog, open: false });
+          if (confirmDialog.onConfirm) {
+            await confirmDialog.onConfirm();
+          }
+        }}
       />
     </div>
   );
