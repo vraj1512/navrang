@@ -99,8 +99,17 @@ class JewelleryEntryCreate(BaseModel):
         if v:
             try:
                 from datetime import timedelta
+                # Parse the entry date and ensure it's timezone-aware
                 entry_dt = datetime.fromisoformat(v.replace('Z', '+00:00'))
+
+                # If entry_dt is timezone-naive, make it timezone-aware (assume IST)
+                if entry_dt.tzinfo is None:
+                    from app.utils.datetime_utils import IST
+                    entry_dt = IST.localize(entry_dt)
+
+                # Get current time in IST (always timezone-aware)
                 now = get_ist_now()
+
                 # Allow up to 1 day in the future (for timezone tolerance)
                 if entry_dt > now + timedelta(days=1):
                     raise ValueError(f'Entry date cannot be more than 1 day in the future')

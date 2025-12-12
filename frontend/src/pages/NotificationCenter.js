@@ -625,7 +625,7 @@ const NotificationCenter = () => {
                           )}
                           {approval.type === 'settlement' && (
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              ₹{approval.data.amount} via {approval.data.mode}
+                              {approval.data.settlement_type === 'fine_metal' ? `${approval.data.amount}g fine` : `₹${approval.data.amount}`} via {approval.data.mode}
                             </span>
                           )}
                         </div>
@@ -681,7 +681,9 @@ const NotificationCenter = () => {
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                           <div>
                             <span className="font-medium text-gray-700">Amount:</span>
-                            <p className="text-gray-900 dark:text-gray-100">₹{approval.data.amount}</p>
+                            <p className="text-gray-900 dark:text-gray-100">
+                              {approval.data.settlement_type === 'fine_metal' ? `${approval.data.amount}g fine` : `₹${approval.data.amount}`}
+                            </p>
                           </div>
                           <div>
                             <span className="font-medium text-gray-700">Mode:</span>

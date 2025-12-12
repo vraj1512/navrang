@@ -25,7 +25,16 @@ const DashboardNotifications = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [oneSignalReady, setOneSignalReady] = useState(false);
-  const [dismissedNotifications, setDismissedNotifications] = useState([]);
+  const [dismissedNotifications, setDismissedNotifications] = useState(() => {
+    // Load dismissed notifications from localStorage
+    try {
+      const stored = localStorage.getItem('dismissedNotifications');
+      return stored ? JSON.parse(stored) : [];
+    } catch (error) {
+      console.error('Failed to load dismissed notifications:', error);
+      return [];
+    }
+  });
   const [swipedNotification, setSwipedNotification] = useState(null);
 
   useEffect(() => {
@@ -255,7 +264,16 @@ const DashboardNotifications = () => {
 
   const handleDismissNotification = (notificationId, e) => {
     e.stopPropagation(); // Prevent card click event
-    setDismissedNotifications(prev => [...prev, notificationId]);
+    setDismissedNotifications(prev => {
+      const updated = [...prev, notificationId];
+      // Save to localStorage for persistence across reloads
+      try {
+        localStorage.setItem('dismissedNotifications', JSON.stringify(updated));
+      } catch (error) {
+        console.error('Failed to save dismissed notifications:', error);
+      }
+      return updated;
+    });
     toast.success('Notification dismissed');
   };
 
