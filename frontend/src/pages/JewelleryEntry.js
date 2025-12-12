@@ -785,7 +785,6 @@ const JewelleryEntry = () => {
                           <input
                             type="file"
                             accept="image/*"
-                            capture="environment"
                             onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
                             className="hidden"
                           />
@@ -868,7 +867,6 @@ const JewelleryEntry = () => {
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       onChange={(e) => handleImageUpload(0, e.target.files[0], "voucher")}
                       className="hidden"
                     />

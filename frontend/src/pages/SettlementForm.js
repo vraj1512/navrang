@@ -704,7 +704,6 @@ const SettlementForm = () => {
                     <input
                       type="file"
                       accept="image/jpeg,image/jpg,image/png,image/webp"
-                      capture="environment"
                       onChange={handleVoucherImageUpload}
                       disabled={uploadingVoucher}
                       className="hidden"

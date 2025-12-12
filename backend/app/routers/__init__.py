@@ -22,6 +22,7 @@ from .analytics import router as analytics_router
 from .health import router as health_router
 from .exports import router as exports_router
 from .reports import router as reports_router
+from .purge import router as purge_router
 
 __all__ = [
     "core_router",
@@ -44,4 +45,5 @@ __all__ = [
     "health_router",
     "exports_router",
     "reports_router",
+    "purge_router",
 ]
