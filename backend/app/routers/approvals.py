@@ -113,6 +113,7 @@ async def approve_entry(
             )
 
         # Now insert the entry (approval is already marked, data is validated)
+        if approval["type"] == "jewellery_entry":
             # Add to jewellery_entries collection with status="approved"
             entry_data = approval["data"].copy()
             entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
