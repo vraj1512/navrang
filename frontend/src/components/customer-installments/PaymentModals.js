@@ -1,0 +1,876 @@
+/**
+ * Payment Modals Component
+ * All modal forms for customer installments with modern UI
+ */
+import React from 'react';
+import { X, User, CreditCard, DollarSign, FileText, Bell, Download, Share2, Copy } from 'lucide-react';
+import { Card } from '../ui/card';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { toast } from 'sonner';
+
+const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+      <Card className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}>
+        <div className="sticky top-0 bg-gradient-to-r from-amber-500 to-orange-600 p-5 flex justify-between items-center z-10">
+          <h3 className="text-xl font-bold text-white">{title}</h3>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="p-6">
+          {children}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+const PaymentModals = ({
+  // Customer modals
+  showAddCustomer,
+  showEditCustomer,
+  customerForm,
+  editingCustomer,
+  onCustomerFormChange,
+  onAddCustomer,
+  onUpdateCustomer,
+  onCloseCustomerModals,
+
+  // Plan modals
+  showAddPlan,
+  planForm,
+  onPlanFormChange,
+  onAddPlan,
+  onCloseAddPlan,
+  isSubmittingPlan,
+
+  // Payment modals
+  showRecordPayment,
+  showEditPayment,
+  paymentForm,
+  editPaymentForm,
+  editingPayment,
+  selectedPlan,
+  onPaymentFormChange,
+  onEditPaymentFormChange,
+  onRecordPayment,
+  onUpdatePayment,
+  onClosePaymentModals,
+
+  // Debit modals
+  showAddDebit,
+  showDebitPayment,
+  debitForm,
+  debitPaymentForm,
+  selectedDebit,
+  selectedCustomer,
+  onDebitFormChange,
+  onDebitPaymentFormChange,
+  onAddDebit,
+  onDebitPayment,
+  onCloseDebitModals,
+
+  // Voucher modal
+  showVoucherModal,
+  generatedVoucher,
+  voucherData,
+  onCloseVoucherModal,
+  onShareVoucherWhatsApp,
+
+  // Follow-up modal
+  showFollowUpModal,
+  followUpTarget,
+  followUpDate,
+  onFollowUpDateChange,
+  onSaveFollowUp,
+  onCloseFollowUpModal,
+  formatDate,
+}) => {
+  return (
+    <>
+      {/* Add Customer Modal */}
+      <ModalWrapper
+        isOpen={showAddCustomer}
+        onClose={onCloseCustomerModals}
+        title="Add New Customer"
+      >
+        <form onSubmit={onAddCustomer} className="space-y-5">
+          <div>
+            <Label htmlFor="customerName" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Customer Name *
+            </Label>
+            <div className="relative mt-2">
+              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="customerName"
+                value={customerForm.name}
+                onChange={(e) => onCustomerFormChange('name', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="customerContact" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Contact Number
+            </Label>
+            <Input
+              id="customerContact"
+              type="tel"
+              value={customerForm.contact}
+              onChange={(e) => onCustomerFormChange('contact', e.target.value)}
+              placeholder="+91 XXXXXXXXXX"
+              inputMode="numeric"
+              pattern="[0-9+\s-]*"
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="customerAddress" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Address
+            </Label>
+            <Input
+              id="customerAddress"
+              value={customerForm.address}
+              onChange={(e) => onCustomerFormChange('address', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+              Add Customer
+            </Button>
+            <Button
+              type="button"
+              onClick={onCloseCustomerModals}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Edit Customer Modal */}
+      <ModalWrapper
+        isOpen={showEditCustomer && editingCustomer}
+        onClose={onCloseCustomerModals}
+        title="Edit Customer"
+      >
+        <form onSubmit={onUpdateCustomer} className="space-y-5">
+          <div>
+            <Label htmlFor="editCustomerName" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Customer Name *
+            </Label>
+            <div className="relative mt-2">
+              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="editCustomerName"
+                value={customerForm.name}
+                onChange={(e) => onCustomerFormChange('name', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="editCustomerContact" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Contact Number
+            </Label>
+            <Input
+              id="editCustomerContact"
+              type="tel"
+              value={customerForm.contact}
+              onChange={(e) => onCustomerFormChange('contact', e.target.value)}
+              placeholder="+91 XXXXXXXXXX"
+              inputMode="numeric"
+              pattern="[0-9+\s-]*"
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="editCustomerAddress" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Address
+            </Label>
+            <Input
+              id="editCustomerAddress"
+              value={customerForm.address}
+              onChange={(e) => onCustomerFormChange('address', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-12 font-semibold">
+              Update Customer
+            </Button>
+            <Button
+              type="button"
+              onClick={onCloseCustomerModals}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Add Plan Modal */}
+      <ModalWrapper
+        isOpen={showAddPlan}
+        onClose={onCloseAddPlan}
+        title="Create Installment Plan"
+      >
+        <form onSubmit={onAddPlan} className="space-y-5">
+          <div>
+            <Label htmlFor="totalAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Total Amount *
+            </Label>
+            <div className="relative mt-2">
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="totalAmount"
+                type="number"
+                value={planForm.total_amount}
+                onChange={(e) => onPlanFormChange('total_amount', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="installmentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Installment Amount *
+            </Label>
+            <div className="relative mt-2">
+              <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="installmentAmount"
+                type="number"
+                value={planForm.installment_amount}
+                onChange={(e) => onPlanFormChange('installment_amount', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="frequency" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Frequency
+            </Label>
+            <select
+              id="frequency"
+              value={planForm.frequency}
+              onChange={(e) => onPlanFormChange('frequency', e.target.value)}
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+            >
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="dueDay" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Due Day (1-31)
+            </Label>
+            <Input
+              id="dueDay"
+              type="number"
+              min="1"
+              max="31"
+              value={planForm.due_day}
+              onChange={(e) => onPlanFormChange('due_day', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="startDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Start Date
+            </Label>
+            <Input
+              id="startDate"
+              type="date"
+              value={planForm.start_date}
+              onChange={(e) => onPlanFormChange('start_date', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" disabled={isSubmittingPlan} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white h-12 font-semibold">
+              {isSubmittingPlan ? 'Creating...' : 'Create Plan'}
+            </Button>
+            <Button
+              type="button"
+              onClick={onCloseAddPlan}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Record Payment Modal */}
+      <ModalWrapper
+        isOpen={showRecordPayment}
+        onClose={onClosePaymentModals}
+        title="Record Payment"
+      >
+        <form onSubmit={onRecordPayment} className="space-y-5">
+          <div>
+            <Label htmlFor="paymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Amount *
+            </Label>
+            <div className="relative mt-2">
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="paymentAmount"
+                type="number"
+                step="0.01"
+                value={paymentForm.amount}
+                onChange={(e) => onPaymentFormChange('amount', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="paymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Date *
+            </Label>
+            <Input
+              id="paymentDate"
+              type="date"
+              value={paymentForm.payment_date}
+              onChange={(e) => onPaymentFormChange('payment_date', e.target.value)}
+              className="mt-2 h-12 border-2"
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="paymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Method
+            </Label>
+            <select
+              id="paymentMethod"
+              value={paymentForm.payment_method}
+              onChange={(e) => onPaymentFormChange('payment_method', e.target.value)}
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+            >
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+              <option value="upi">UPI</option>
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="cheque">Cheque</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="paymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Notes
+            </Label>
+            <Input
+              id="paymentNotes"
+              value={paymentForm.notes}
+              onChange={(e) => onPaymentFormChange('notes', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+              Record Payment
+            </Button>
+            <Button
+              type="button"
+              onClick={onClosePaymentModals}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Edit Payment Modal */}
+      <ModalWrapper
+        isOpen={showEditPayment && editingPayment}
+        onClose={onClosePaymentModals}
+        title="Edit Payment"
+      >
+        <form onSubmit={onUpdatePayment} className="space-y-5">
+          <div>
+            <Label htmlFor="editPaymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Amount *
+            </Label>
+            <div className="relative mt-2">
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="editPaymentAmount"
+                type="number"
+                step="0.01"
+                value={editPaymentForm.amount}
+                onChange={(e) => onEditPaymentFormChange('amount', e.target.value)}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="editPaymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Date *
+            </Label>
+            <Input
+              id="editPaymentDate"
+              type="date"
+              value={editPaymentForm.payment_date}
+              onChange={(e) => onEditPaymentFormChange('payment_date', e.target.value)}
+              className="mt-2 h-12 border-2"
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="editPaymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Payment Method
+            </Label>
+            <select
+              id="editPaymentMethod"
+              value={editPaymentForm.payment_method}
+              onChange={(e) => onEditPaymentFormChange('payment_method', e.target.value)}
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+            >
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+              <option value="upi">UPI</option>
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="cheque">Cheque</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="editPaymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Notes
+            </Label>
+            <Input
+              id="editPaymentNotes"
+              value={editPaymentForm.notes}
+              onChange={(e) => onEditPaymentFormChange('notes', e.target.value)}
+              className="mt-2 h-12 border-2"
+            />
+          </div>
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white h-12 font-semibold">
+              Update Payment
+            </Button>
+            <Button
+              type="button"
+              onClick={onClosePaymentModals}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Add Debit Modal */}
+      <ModalWrapper
+        isOpen={showAddDebit}
+        onClose={onCloseDebitModals}
+        title="Add Pending Bill"
+      >
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
+          Track customers who owe you money
+        </p>
+        <form onSubmit={onAddDebit} className="space-y-5">
+          <div>
+            <Label htmlFor="totalAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Total Bill Amount *
+            </Label>
+            <div className="relative mt-2">
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="totalAmount"
+                type="number"
+                step="0.01"
+                value={debitForm.total_amount}
+                onChange={(e) => onDebitFormChange('total_amount', e.target.value)}
+                placeholder="200000"
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Example: ₹2,00,000</p>
+          </div>
+
+          <div>
+            <Label htmlFor="owedAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              How Much They Still Owe *
+            </Label>
+            <div className="relative mt-2">
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="owedAmount"
+                type="number"
+                step="0.01"
+                value={debitForm.owed_amount}
+                onChange={(e) => onDebitFormChange('owed_amount', e.target.value)}
+                placeholder="10000"
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Example: ₹10,000</p>
+          </div>
+
+          {/* Auto-calculated display */}
+          {debitForm.total_amount && debitForm.owed_amount && (
+            <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-4">
+              <p className="text-sm text-green-900 dark:text-green-100 font-semibold">
+                <strong>Already Paid:</strong> ₹{(parseFloat(debitForm.total_amount) - parseFloat(debitForm.owed_amount)).toLocaleString('en-IN')}
+              </p>
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="dueDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              When Will They Pay? *
+            </Label>
+            <Input
+              id="dueDate"
+              type="date"
+              value={debitForm.due_date}
+              onChange={(e) => onDebitFormChange('due_date', e.target.value)}
+              className="mt-2 h-12 border-2"
+              required
+            />
+            <p className="text-xs text-gray-500 mt-1">Set reminder to call customer</p>
+          </div>
+
+          <div>
+            <Label htmlFor="description" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Bill Details (Optional)
+            </Label>
+            <textarea
+              id="description"
+              value={debitForm.description}
+              onChange={(e) => onDebitFormChange('description', e.target.value)}
+              placeholder="Gold necklace, earrings..."
+              rows="3"
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" className="flex-1 bg-purple-600 hover:bg-purple-700 text-white h-12 font-semibold">
+              Save
+            </Button>
+            <Button
+              type="button"
+              onClick={onCloseDebitModals}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </ModalWrapper>
+
+      {/* Debit Payment Modal */}
+      <ModalWrapper
+        isOpen={showDebitPayment && selectedDebit}
+        onClose={onCloseDebitModals}
+        title="Record Debit Payment"
+      >
+        {selectedDebit && (
+          <>
+            <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedDebit.description}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                Remaining: ₹{(selectedDebit.debit_amount - selectedDebit.paid_amount).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <form onSubmit={onDebitPayment} className="space-y-5">
+              <div>
+                <Label htmlFor="debitPaymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+                  Payment Amount *
+                </Label>
+                <div className="relative mt-2">
+                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                  <Input
+                    id="debitPaymentAmount"
+                    type="number"
+                    step="0.01"
+                    max={selectedDebit.debit_amount - selectedDebit.paid_amount}
+                    value={debitPaymentForm.payment_amount}
+                    onChange={(e) => onDebitPaymentFormChange('payment_amount', e.target.value)}
+                    className="pl-10 h-12 border-2"
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="debitPaymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+                  Payment Date *
+                </Label>
+                <Input
+                  id="debitPaymentDate"
+                  type="date"
+                  value={debitPaymentForm.payment_date}
+                  onChange={(e) => onDebitPaymentFormChange('payment_date', e.target.value)}
+                  className="mt-2 h-12 border-2"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="debitPaymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+                  Payment Method
+                </Label>
+                <select
+                  id="debitPaymentMethod"
+                  value={debitPaymentForm.payment_method}
+                  onChange={(e) => onDebitPaymentFormChange('payment_method', e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="card">Card</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="cheque">Cheque</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="debitPaymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+                  Notes
+                </Label>
+                <Input
+                  id="debitPaymentNotes"
+                  value={debitPaymentForm.notes}
+                  onChange={(e) => onDebitPaymentFormChange('notes', e.target.value)}
+                  className="mt-2 h-12 border-2"
+                />
+              </div>
+              <div className="flex gap-3 pt-4">
+                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+                  Record Payment
+                </Button>
+                <Button
+                  type="button"
+                  onClick={onCloseDebitModals}
+                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+      </ModalWrapper>
+
+      {/* Voucher Modal */}
+      <ModalWrapper
+        isOpen={showVoucherModal && generatedVoucher && voucherData}
+        onClose={onCloseVoucherModal}
+        title="Payment Voucher Generated! 🎉"
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-6">
+          <div className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 p-4 rounded-xl border-2 border-amber-200 dark:border-amber-700">
+            <img
+              src={generatedVoucher}
+              alt="Payment Voucher"
+              className="w-full rounded-lg shadow-lg"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {selectedCustomer?.contact && (
+              <Button
+                onClick={onShareVoucherWhatsApp}
+                className="bg-green-600 hover:bg-green-700 text-white font-medium h-12"
+              >
+                <Share2 className="h-5 w-5 mr-2" />
+                Share on WhatsApp
+              </Button>
+            )}
+
+            <Button
+              onClick={() => {
+                if (navigator.clipboard && navigator.clipboard.write) {
+                  fetch(generatedVoucher)
+                    .then(res => res.blob())
+                    .then(blob => {
+                      const item = new ClipboardItem({ 'image/png': blob });
+                      navigator.clipboard.write([item]);
+                      toast.success('Voucher copied to clipboard!');
+                    })
+                    .catch(() => {
+                      const link = document.createElement('a');
+                      link.download = `${selectedCustomer.name}_receipt_${voucherData.receiptNo}.png`;
+                      link.href = generatedVoucher;
+                      link.click();
+                      toast.success('Copy not supported. Image downloaded instead!');
+                    });
+                } else {
+                  const link = document.createElement('a');
+                  link.download = `${selectedCustomer.name}_receipt_${voucherData.receiptNo}.png`;
+                  link.href = generatedVoucher;
+                  link.click();
+                  toast.success('Copy not supported. Image downloaded instead!');
+                }
+              }}
+              className="bg-purple-600 hover:bg-purple-700 text-white font-medium h-12"
+            >
+              <Copy className="h-5 w-5 mr-2" />
+              Copy & Paste
+            </Button>
+
+            <Button
+              onClick={() => {
+                const link = document.createElement('a');
+                link.download = `${selectedCustomer.name}_receipt_${voucherData.receiptNo}.png`;
+                link.href = generatedVoucher;
+                link.click();
+                toast.success('Voucher downloaded!');
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-12"
+            >
+              <Download className="h-5 w-5 mr-2" />
+              Download
+            </Button>
+          </div>
+
+          {!selectedCustomer?.contact && (
+            <p className="text-red-600 text-sm text-center bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">
+              ⚠️ Add customer contact number to enable WhatsApp sharing
+            </p>
+          )}
+        </div>
+      </ModalWrapper>
+
+      {/* Follow-up Date Modal */}
+      <ModalWrapper
+        isOpen={showFollowUpModal && followUpTarget}
+        onClose={onCloseFollowUpModal}
+        title="Set Follow-up Reminder"
+      >
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
+          Customer postponed payment? Set a follow-up date to call them again.
+        </p>
+
+        {followUpTarget?.type === 'debit' && (
+          <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+              {followUpTarget.data.description || 'Pending Bill'}
+            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              Remaining: ₹{((followUpTarget.data.debit_amount || 0) - (followUpTarget.data.paid_amount || 0)).toLocaleString('en-IN')}
+            </p>
+            {followUpTarget.data.due_date && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Original due: {formatDate(followUpTarget.data.due_date)}
+              </p>
+            )}
+          </div>
+        )}
+
+        {followUpTarget?.type === 'plan' && (
+          <div className="mb-5 p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+              Installment Plan - ₹{followUpTarget.data.installment_amount?.toLocaleString('en-IN')} / {followUpTarget.data.frequency}
+            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              Remaining: ₹{followUpTarget.data.remaining_amount?.toLocaleString('en-IN')}
+            </p>
+            {followUpTarget.data.next_due_date && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Original due: {formatDate(followUpTarget.data.next_due_date)}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-5">
+          <div>
+            <Label htmlFor="followUpDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              Follow-up Date *
+            </Label>
+            <div className="relative mt-2">
+              <Bell className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Input
+                id="followUpDate"
+                type="date"
+                value={followUpDate}
+                onChange={(e) => onFollowUpDateChange(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+                className="pl-10 h-12 border-2"
+                required
+              />
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              Example: Customer said "I'll pay on 5th" - select that date
+            </p>
+          </div>
+
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
+            <p className="text-sm text-blue-800 dark:text-blue-200">
+              <strong>⏰ Reminder:</strong> You'll get a notification on this date between 11am-8pm IST to call the customer.
+            </p>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <Button
+              onClick={onSaveFollowUp}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-12 font-semibold"
+            >
+              Set Reminder
+            </Button>
+            <Button
+              type="button"
+              onClick={onCloseFollowUpModal}
+              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </ModalWrapper>
+
+      <style jsx>{`
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+
+        @keyframes slideUp {
+          from {
+            transform: translateY(20px);
+            opacity: 0;
+          }
+          to {
+            transform: translateY(0);
+            opacity: 1;
+          }
+        }
+
+        .animate-fadeIn {
+          animation: fadeIn 0.2s ease-out;
+        }
+
+        .animate-slideUp {
+          animation: slideUp 0.3s ease-out;
+        }
+      `}</style>
+    </>
+  );
+};
+
+export default PaymentModals;
