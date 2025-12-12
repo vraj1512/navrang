@@ -24,6 +24,8 @@ class User(BaseModel):
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
     is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
+    allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
+    allowed_login_end: Optional[str] = None    # Login time restriction end (HH:MM format in IST)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -40,11 +42,24 @@ class UserCreate(BaseModel):
     allowed_modules: List[str] = Field(default_factory=list)
     requires_approval: bool = True
     is_active: bool = True  # NEW: Default to active when creating user
+    allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
+    allowed_login_end: Optional[str] = None    # Login time restriction end (HH:MM format in IST)
 
     @validator('password')
     def validate_password(cls, v):
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters long')
+        return v
+
+    @validator('allowed_login_start', 'allowed_login_end')
+    def validate_time_format(cls, v):
+        if v is not None and v != '':
+            # Validate HH:MM format
+            try:
+                from datetime import datetime
+                datetime.strptime(v, '%H:%M')
+            except ValueError:
+                raise ValueError('Time must be in HH:MM format (e.g., 09:00, 21:00)')
         return v
 
 
@@ -62,6 +77,19 @@ class UserPermissionsUpdate(BaseModel):
     """User permissions update model"""
     allowed_modules: List[str]
     requires_approval: bool
+    allowed_login_start: Optional[str] = None
+    allowed_login_end: Optional[str] = None
+
+    @validator('allowed_login_start', 'allowed_login_end')
+    def validate_time_format(cls, v):
+        if v is not None and v != '':
+            # Validate HH:MM format
+            try:
+                from datetime import datetime
+                datetime.strptime(v, '%H:%M')
+            except ValueError:
+                raise ValueError('Time must be in HH:MM format (e.g., 09:00, 21:00)')
+        return v
 
 
 class PasswordChange(BaseModel):

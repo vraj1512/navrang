@@ -690,6 +690,47 @@ const UserManagement = () => {
                 )}
               </div>
 
+              {/* Login Time Restrictions */}
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Login Time Restrictions (IST)</h4>
+                <p className="text-sm text-gray-600 mb-4">
+                  Set allowed login hours for this user. Leave empty for no restrictions (24/7 access).
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="loginStart" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
+                      Start Time (IST)
+                    </Label>
+                    <Input
+                      id="loginStart"
+                      type="time"
+                      value={userPermissions.allowed_login_start || ''}
+                      onChange={(e) => setUserPermissions(prev => ({ ...prev, allowed_login_start: e.target.value }))}
+                      className="w-full"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">e.g., 09:00 for 9:00 AM</p>
+                  </div>
+                  <div>
+                    <Label htmlFor="loginEnd" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
+                      End Time (IST)
+                    </Label>
+                    <Input
+                      id="loginEnd"
+                      type="time"
+                      value={userPermissions.allowed_login_end || ''}
+                      onChange={(e) => setUserPermissions(prev => ({ ...prev, allowed_login_end: e.target.value }))}
+                      className="w-full"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">e.g., 21:00 for 9:00 PM</p>
+                  </div>
+                </div>
+                {userPermissions.allowed_login_start && userPermissions.allowed_login_end && (
+                  <p className="text-sm text-green-600 dark:text-green-400 mt-3 font-medium">
+                    ✓ Login allowed: {userPermissions.allowed_login_start} - {userPermissions.allowed_login_end} IST
+                  </p>
+                )}
+              </div>
+
               {/* Save Button */}
               <div className="flex gap-3">
                 <Button
