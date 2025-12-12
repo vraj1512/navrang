@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { Trash2, AlertTriangle, CheckCircle, Database, FileX } from "lucide-react";
 
 const PurgeModule = () => {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ const PurgeModule = () => {
   const [settledSuppliers, setSettledSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [loading, setLoading] = useState(false);
+  const [purgeResult, setPurgeResult] = useState(null);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -37,7 +39,6 @@ const PurgeModule = () => {
         get('/ledger')
       ]);
 
-      // Handle paginated responses
       const suppliersData = suppliersRes.data?.items || suppliersRes.data || [];
       const ledgerData = ledgerRes.data?.items || ledgerRes.data || [];
 
@@ -65,62 +66,35 @@ const PurgeModule = () => {
 
     setConfirmDialog({
       open: true,
-      title: 'Purge Supplier Data',
-      description: `Are you sure you want to purge all data for ${supplier.supplier_name}?\n\nThis will permanently delete:\n• All jewellery entries\n• All settlements\n• All images from cloud storage\n\nThis action cannot be undone!`,
-      confirmText: 'Purge Data',
+      title: '⚠️ Permanent Data Deletion',
+      description: `You are about to PERMANENTLY DELETE all data for:\n\n🏢 ${supplier.supplier_name}\n\nThis will delete:\n✓ ALL jewellery entries (including old ones)\n✓ ALL settlements\n✓ ALL images from cloud storage\n\n⚠️ THIS ACTION CANNOT BE UNDONE!\n\nAre you absolutely sure?`,
+      confirmText: 'Yes, Purge Everything',
       confirmVariant: 'destructive',
       onConfirm: async () => {
         setLoading(true);
-        let deletedEntries = 0;
-        let deletedSettlements = 0;
-        let deletedImages = 0;
+        setPurgeResult(null);
 
         try {
-          // Get all settlements for this supplier
-          const settlementsRes = await get(`/settlements/supplier/${selectedSupplier}`);
-          const settlements = settlementsRes.data?.items || settlementsRes.data || [];
+          // Use new backend endpoint that handles everything
+          const response = await del(`/purge/supplier/${selectedSupplier}`);
 
-          // Delete all settlements
-          for (const settlement of settlements) {
-            try {
-              await del(`/settlements/${settlement.id}`);
-              deletedSettlements++;
-            } catch (error) {
-              console.error(`Failed to delete settlement ${settlement.id}:`, error);
-            }
-          }
-
-          // Get all jewellery entries
-          const entriesRes = await get('/jewellery-entries');
-          const entriesData = entriesRes.data?.items || entriesRes.data || [];
-
-          // Delete all entries related to this supplier
-          for (const entry of entriesData) {
-            const hasSupplierItems = entry.items.some(item => item.supplier_id === selectedSupplier);
-            if (hasSupplierItems) {
-              try {
-                const deleteRes = await del(`/jewellery-entries/${entry.id}`);
-                deletedEntries++;
-                // Track images deleted (if backend returns the count)
-                if (deleteRes.data?.images_deleted) {
-                  deletedImages += deleteRes.data.images_deleted;
-                }
-              } catch (error) {
-                console.error(`Failed to delete entry ${entry.id}:`, error);
-              }
-            }
-          }
+          setPurgeResult(response.data);
 
           toast.success(
-            `Successfully purged ${supplier.supplier_name}!\n` +
-            `Deleted: ${deletedEntries} entries, ${deletedSettlements} settlements${deletedImages > 0 ? `, ${deletedImages} images` : ''}`
+            `✅ Successfully purged ${supplier.supplier_name}!\n` +
+            `📊 ${response.data.deleted_entries} entries\n` +
+            `📋 ${response.data.deleted_settlements} settlements\n` +
+            `🖼️ ${response.data.deleted_images} images`,
+            { duration: 5000 }
           );
+
           setSelectedSupplier("");
           fetchData();
         } catch (error) {
           console.error("Error purging data:", error);
           const errorMessage = error.response?.data?.detail || error.message || "Unknown error";
-          toast.error(`Failed to purge data: ${errorMessage}`);
+          toast.error(`❌ Failed to purge: ${errorMessage}`);
+          setPurgeResult(null);
         } finally {
           setLoading(false);
         }
@@ -129,164 +103,192 @@ const PurgeModule = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Toaster position="top-right" />
-      
-      {/* Header */}
-      <div className="relative bg-gradient-to-r from-purple-900 via-pink-800 to-rose-900 text-white shadow-2xl">
-        <div className="absolute inset-0 bg-black/10"></div>
-        <div className="relative container mx-auto px-6 py-8">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+      <Toaster position="top-right" richColors />
+      <ConfirmDialog {...confirmDialog} onClose={() => setConfirmDialog({ ...confirmDialog, open: false })} />
+
+      {/* Modern Header */}
+      <div className="bg-gradient-to-r from-red-600 via-red-700 to-red-800 text-white shadow-2xl">
+        <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
-            className="back-button mb-4"
-            data-testid="back-to-dashboard-btn"
+            className="mb-4 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-sm font-medium backdrop-blur-sm"
           >
             ← Back to Dashboard
           </button>
-          <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Purge Module
-          </h1>
-          <p className="text-purple-100 mt-2 text-lg">Clear settled supplier accounts</p>
-        </div>
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-400 via-pink-300 to-rose-400"></div>
-      </div>
-
-      <div className="container mx-auto px-6 py-12">
-        {/* Info Card */}
-        <Card className="bg-gradient-to-br from-purple-50 to-pink-50 p-8 rounded-3xl shadow-xl border-2 border-purple-200 mb-8">
-          <div className="flex items-start gap-4">
-            <div className="text-4xl">⚠️</div>
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
+              <Trash2 className="w-8 h-8" />
+            </div>
             <div>
-              <h3 className="text-2xl font-bold text-purple-900 mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Important Information
-              </h3>
-              <p className="text-purple-800 text-lg">
-                This module allows you to permanently delete all transaction data for suppliers who have <strong>zero balance</strong> (0g fine and ₹0 cash).
-                This includes jewellery entries, settlements, and all associated images from cloud storage.
-                Use this to archive old, settled accounts and keep your system clean. <strong>This action cannot be undone!</strong>
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+                Data Purge Module
+              </h1>
+              <p className="text-red-100 mt-1 text-sm sm:text-base">
+                Permanent deletion for settled supplier accounts
               </p>
             </div>
           </div>
-        </Card>
+        </div>
+      </div>
 
-        {/* Settled Suppliers Selection */}
-        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200 mb-8">
-          <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Select Settled Supplier to Purge
-          </h2>
-          
-          {settledSuppliers.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="text-6xl mb-4">✅</div>
-              <p className="text-2xl text-stone-600 mb-2">No settled suppliers found</p>
-              <p className="text-stone-500">Only suppliers with 0g fine and ₹0 cash balance can be purged</p>
-            </div>
-          ) : (
-            <>
-              <div className="mb-6">
-                <Label className="label-text">Choose supplier (only showing settled accounts)</Label>
-                <select
-                  value={selectedSupplier}
-                  onChange={(e) => setSelectedSupplier(e.target.value)}
-                  className="input-field"
-                  data-testid="supplier-select"
-                  disabled={loading}
-                >
-                  <option value="">-- Select Supplier --</option>
-                  {settledSuppliers.map(supplier => (
-                    <option key={supplier.supplier_id} value={supplier.supplier_id}>
-                      {supplier.supplier_name} (0g / ₹0)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedSupplier && (
-                <div className="p-6 bg-red-50 rounded-2xl border-2 border-red-200 mb-6">
-                  <h4 className="text-xl font-bold text-red-900 mb-3">Warning!</h4>
-                  <p className="text-red-800 mb-4">
-                    This will permanently delete:
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Warning Card */}
+        <Card className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border-2 border-amber-300 dark:border-amber-700">
+          <div className="p-4 sm:p-6">
+            <div className="flex items-start gap-3 sm:gap-4">
+              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-1" />
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg sm:text-xl font-bold text-amber-900 dark:text-amber-100 mb-2">
+                  ⚠️ Critical Warning
+                </h3>
+                <div className="text-sm sm:text-base text-amber-800 dark:text-amber-200 space-y-2">
+                  <p>
+                    This module <strong>permanently deletes ALL transaction data</strong> for suppliers with <strong className="text-amber-900 dark:text-amber-100">zero balance</strong> (0g fine and ₹0 cash).
                   </p>
-                  <ul className="list-disc list-inside text-red-700 space-y-2 mb-4">
-                    <li>All jewellery entries for this supplier</li>
-                    <li>All settlements for this supplier</li>
-                    <li>All images (voucher & jewellery photos) from cloud storage</li>
-                    <li>All related transaction history</li>
+                  <ul className="list-disc list-inside space-y-1 ml-2">
+                    <li>Deletes <strong>ALL</strong> jewellery entries (no pagination limits)</li>
+                    <li>Deletes <strong>ALL</strong> settlements</li>
+                    <li>Deletes <strong>ALL</strong> images from cloud storage</li>
                   </ul>
-                  <p className="text-red-900 font-semibold">
-                    The supplier profile will remain, but all transaction data will be permanently deleted.
+                  <p className="font-bold text-red-700 dark:text-red-400 mt-3">
+                    ⛔ THIS ACTION CANNOT BE UNDONE!
                   </p>
                 </div>
-              )}
+              </div>
+            </div>
+          </div>
+        </Card>
 
-              <div className="flex gap-4">
+        {/* Main Selection Card */}
+        <Card className="bg-white dark:bg-gray-800 shadow-xl">
+          <div className="p-4 sm:p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <Database className="w-6 h-6 text-red-600 dark:text-red-400" />
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+                Select Settled Supplier
+              </h2>
+            </div>
+
+            {settledSuppliers.length === 0 ? (
+              <div className="text-center py-12">
+                <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                <p className="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  All Caught Up!
+                </p>
+                <p className="text-gray-500 dark:text-gray-400">
+                  No settled suppliers found. Only suppliers with 0g fine and ₹0 cash can be purged.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                    Choose Supplier (showing {settledSuppliers.length} settled account{settledSuppliers.length !== 1 ? 's' : ''})
+                  </Label>
+                  <select
+                    value={selectedSupplier}
+                    onChange={(e) => setSelectedSupplier(e.target.value)}
+                    className="w-full px-4 py-3 border-2 border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={loading}
+                  >
+                    <option value="">-- Select a Supplier --</option>
+                    {settledSuppliers.map(supplier => (
+                      <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                        {supplier.supplier_name} (Balance: 0g / ₹0)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <Button
                   onClick={handlePurge}
                   disabled={!selectedSupplier || loading}
-                  className="btn-danger flex-1 text-xl py-6"
-                  data-testid="purge-btn"
+                  className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-3 px-6 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-base shadow-lg"
                 >
-                  {loading ? "Purging..." : "🗑️ Purge Supplier Data"}
-                </Button>
-                <Button
-                  onClick={() => setSelectedSupplier("")}
-                  className="btn-secondary flex-1 text-xl py-6"
-                  data-testid="cancel-btn"
-                >
-                  Cancel
+                  {loading ? (
+                    <>
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                      <span>Purging Data...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-5 h-5" />
+                      <span>Purge All Data</span>
+                    </>
+                  )}
                 </Button>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </Card>
 
-        {/* All Suppliers Status */}
-        <Card className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border border-stone-200">
-          <h2 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-            All Suppliers Status
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {ledger.map(supplier => {
-              const isSettled = supplier.total_fine_pending === 0 && supplier.total_cash_pending === 0;
-              
-              return (
-                <div
-                  key={supplier.supplier_id}
-                  className={`p-6 rounded-2xl border-2 ${
-                    isSettled 
-                      ? 'bg-green-50 border-green-300' 
-                      : 'bg-amber-50 border-amber-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-xl font-bold text-stone-800">{supplier.supplier_name}</h4>
-                    {isSettled && <span className="text-2xl">✅</span>}
+        {/* Purge Result Card */}
+        {purgeResult && (
+          <Card className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border-2 border-green-300 dark:border-green-700 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="p-4 sm:p-6">
+              <div className="flex items-start gap-3 sm:gap-4">
+                <CheckCircle className="w-6 h-6 sm:w-8 sm:h-8 text-green-600 dark:text-green-400 flex-shrink-0 mt-1" />
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg sm:text-xl font-bold text-green-900 dark:text-green-100 mb-3">
+                    ✅ Purge Successful!
+                  </h3>
+                  <div className="bg-white dark:bg-gray-800 rounded-lg p-4 space-y-2">
+                    <div className="flex items-center justify-between text-sm sm:text-base">
+                      <span className="text-gray-600 dark:text-gray-400">Supplier:</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">
+                        {purgeResult.supplier_name}
+                      </span>
+                    </div>
+                    <div className="border-t border-gray-200 dark:border-gray-700 my-2"></div>
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <div>
+                        <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                          {purgeResult.deleted_entries}
+                        </div>
+                        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Entries</div>
+                      </div>
+                      <div>
+                        <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                          {purgeResult.deleted_settlements}
+                        </div>
+                        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Settlements</div>
+                      </div>
+                      <div>
+                        <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
+                          {purgeResult.deleted_images}
+                        </div>
+                        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Images</div>
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-2 text-stone-700">
-                    <p>Fine: <strong>{supplier.total_fine_pending}g</strong></p>
-                    <p>Cash: <strong>₹{supplier.total_cash_pending}</strong></p>
-                  </div>
-                  {isSettled && (
-                    <p className="mt-3 text-sm text-green-700 font-semibold">Ready to purge</p>
-                  )}
                 </div>
-              );
-            })}
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Info Card */}
+        <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-800">
+          <div className="p-4 sm:p-6">
+            <div className="flex items-start gap-3">
+              <FileX className="w-6 h-6 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-1" />
+              <div className="text-sm sm:text-base text-blue-800 dark:text-blue-200">
+                <p className="font-semibold mb-2">What gets deleted:</p>
+                <ul className="list-disc list-inside space-y-1 ml-2">
+                  <li>All jewellery entry records (regardless of pagination)</li>
+                  <li>All settlement transaction records</li>
+                  <li>All voucher and jewellery images from cloud</li>
+                  <li>All cached ledger data for the supplier</li>
+                </ul>
+                <p className="mt-3 text-xs sm:text-sm text-blue-700 dark:text-blue-300">
+                  💡 <strong>Tip:</strong> Use this to archive old accounts and keep your system clean and fast.
+                </p>
+              </div>
+            </div>
           </div>
         </Card>
       </div>
-
-      {/* Accessible Confirmation Dialog */}
-      <ConfirmDialog
-        open={confirmDialog.open}
-        onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
-        title={confirmDialog.title}
-        description={confirmDialog.description}
-        onConfirm={confirmDialog.onConfirm}
-        confirmText={confirmDialog.confirmText}
-        confirmVariant={confirmDialog.confirmVariant}
-      />
     </div>
   );
 };

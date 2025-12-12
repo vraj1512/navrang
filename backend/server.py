@@ -44,6 +44,7 @@ from app.routers import (
     health_router,
     exports_router,
     reports_router,
+    purge_router,
 )
 
 # Validate configuration on startup
@@ -101,6 +102,7 @@ app.include_router(analytics_router, prefix="/api")
 app.include_router(health_router, prefix="/api")
 app.include_router(exports_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
+app.include_router(purge_router, prefix="/api")
 
 logging.info("✅ All 95+ API endpoints loaded across 19 routers")
 
