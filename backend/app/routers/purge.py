@@ -7,12 +7,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
-from app.routers.r2 import get_r2_client, R2_BUCKET_NAME
+from app.services.r2_service import get_r2_client
 from app.cache import invalidate_cache
 from urllib.parse import urlparse
 import logging
+import os
 
 router = APIRouter()
+
+# R2 Storage Configuration
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 @router.delete("/purge/supplier/{supplier_id}")
 async def purge_supplier(
