@@ -8,7 +8,7 @@ from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
 from app.services.r2_service import get_r2_client
-from app.cache import invalidate_cache
+from app.services.cache_service import invalidate_cache
 from urllib.parse import urlparse
 import logging
 import os
