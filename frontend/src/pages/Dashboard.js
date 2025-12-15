@@ -175,6 +175,16 @@ const Dashboard = () => {
       status: 'Active'
     },
     {
+      id: 11,
+      title: 'Jewellery Card',
+      description: 'Create cards & send to centers',
+      icon: '📸',
+      path: '/jewellery-card',
+      bgGradient: 'from-purple-600 to-pink-600',
+      requiredRoles: ['admin', 'staff'],
+      status: 'Active'
+    },
+    {
       id: 9,
       title: 'Notification Center',
       description: 'Approve/Reject pending entries',
