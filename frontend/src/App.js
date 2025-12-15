@@ -15,6 +15,7 @@ import SettlementForm from "./pages/SettlementForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
+import JewelleryCard from "./pages/JewelleryCard";
 import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";
 import R2ImageManager from "./pages/R2ImageManager";
@@ -145,15 +146,25 @@ function App() {
             />
             
             {/* Customer Installments - Admin & Staff */}
-            <Route 
-              path="/customer-installments" 
+            <Route
+              path="/customer-installments"
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <CustomerInstallments />
                 </ProtectedRoute>
-              } 
+              }
             />
-            
+
+            {/* Jewellery Card - Admin & Staff */}
+            <Route
+              path="/jewellery-card"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <JewelleryCard />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Notification Center - Admin Only */}
             <Route
               path="/notifications"
