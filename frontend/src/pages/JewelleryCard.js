@@ -142,38 +142,49 @@ const JewelleryCard = () => {
       // Create file from blob
       const file = new File([blob], 'jewellery-card.jpg', { type: 'image/jpeg' });
 
-      // Try to use Web Share API if available (works on mobile)
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      // ALWAYS try to use Web Share API first (shows share dialog)
+      if (navigator.share) {
         try {
-          await navigator.share({
-            text: message,
-            files: [file]
-          });
+          // Check if we can share files
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `Jewellery Card - ${formData.customerName}`,
+              text: message,
+              files: [file]
+            });
+          } else {
+            // Share without files (text only)
+            await navigator.share({
+              title: `Jewellery Card - ${formData.customerName}`,
+              text: message
+            });
+
+            // Download image for manual attachment
+            const link = document.createElement('a');
+            link.href = capturedImage;
+            link.download = `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`;
+            link.click();
+            toast.info('Image downloaded - please attach it manually');
+          }
+
           toast.success(`Card shared to ${centerName}!`);
           return;
         } catch (error) {
-          if (error.name !== 'AbortError') {
-            console.log('Share API not used, falling back to WhatsApp link');
+          // User cancelled the share or error occurred
+          if (error.name === 'AbortError') {
+            // User cancelled, do nothing
+            return;
+          } else {
+            console.log('Share error:', error);
+            toast.error('Share cancelled or not supported on this device');
           }
         }
+      } else {
+        // Web Share API not available
+        toast.error('Share not supported on this device. Please use a mobile device or modern browser.');
       }
-
-      // Fallback: Open WhatsApp with text (image needs to be sent manually)
-      const encodedMessage = encodeURIComponent(message);
-      const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
-
-      // Download the image for manual attachment
-      const link = document.createElement('a');
-      link.href = capturedImage;
-      link.download = `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`;
-      link.click();
-
-      // Open WhatsApp
-      window.open(whatsappUrl, '_blank');
-
-      toast.success(`Opening WhatsApp to send to ${centerName}. Image downloaded - please attach it manually.`);
     } catch (error) {
-      console.error('Error sharing to WhatsApp:', error);
+      console.error('Error sharing card:', error);
       toast.error('Failed to share card');
     }
   };
@@ -311,9 +322,9 @@ const JewelleryCard = () => {
                 <Input
                   type="text"
                   value={formData.customProductName}
-                  onChange={(e) => setFormData(prev => ({ ...prev, customProductName: e.target.value }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, customProductName: e.target.value.toUpperCase() }))}
                   placeholder="Enter custom product name"
-                  className="mt-3 h-12 text-lg border-2"
+                  className="mt-3 h-12 text-lg border-2 uppercase"
                 />
               )}
             </div>
@@ -378,9 +389,9 @@ const JewelleryCard = () => {
                 id="huid"
                 type="text"
                 value={formData.huid}
-                onChange={(e) => setFormData(prev => ({ ...prev, huid: e.target.value }))}
+                onChange={(e) => setFormData(prev => ({ ...prev, huid: e.target.value.toUpperCase() }))}
                 placeholder="Enter HUID"
-                className="mt-2 h-12 text-lg border-2"
+                className="mt-2 h-12 text-lg border-2 uppercase"
               />
             </div>
 
