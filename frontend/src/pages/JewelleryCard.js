@@ -128,7 +128,7 @@ const JewelleryCard = () => {
     return true;
   };
 
-  // Share to WhatsApp
+  // Share to WhatsApp - Research-based implementation
   const shareToWhatsApp = async (phoneNumber, centerName) => {
     if (!validateForm()) return;
 
@@ -138,54 +138,62 @@ const JewelleryCard = () => {
       // Convert base64 to blob
       const response = await fetch(capturedImage);
       const blob = await response.blob();
+      const file = new File([blob], `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`, { type: 'image/jpeg' });
 
-      // Create file from blob
-      const file = new File([blob], 'jewellery-card.jpg', { type: 'image/jpeg' });
-
-      // ALWAYS try to use Web Share API first (shows share dialog)
-      if (navigator.share) {
+      // BEST METHOD: Web Share API (works on mobile, includes image)
+      // When user selects WhatsApp, both image and text will be there
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-          // Check if we can share files
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: `Jewellery Card - ${formData.customerName}`,
-              text: message,
-              files: [file]
-            });
-          } else {
-            // Share without files (text only)
-            await navigator.share({
-              title: `Jewellery Card - ${formData.customerName}`,
-              text: message
-            });
-
-            // Download image for manual attachment
-            const link = document.createElement('a');
-            link.href = capturedImage;
-            link.download = `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`;
-            link.click();
-            toast.info('Image downloaded - please attach it manually');
-          }
-
-          toast.success(`Card shared to ${centerName}!`);
+          await navigator.share({
+            title: `${centerName} - ${formData.customerName}`,
+            text: message,
+            files: [file]
+          });
+          toast.success(`Shared to ${centerName}! Image and text ready - just click send in WhatsApp!`);
           return;
         } catch (error) {
-          // User cancelled the share or error occurred
           if (error.name === 'AbortError') {
-            // User cancelled, do nothing
+            // User cancelled
             return;
-          } else {
-            console.log('Share error:', error);
-            toast.error('Share cancelled or not supported on this device');
           }
+          console.log('Share with files failed, trying alternatives...', error);
         }
-      } else {
-        // Web Share API not available
-        toast.error('Share not supported on this device. Please use a mobile device or modern browser.');
       }
+
+      // ALTERNATIVE: If file sharing not supported, open WhatsApp with text + guide user
+      const encodedMessage = encodeURIComponent(message);
+
+      // Try to open WhatsApp with specific number
+      // Format: https://wa.me/917435019019?text=message
+      const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
+
+      // Create a temporary URL for the image (for user to access)
+      const imageUrl = URL.createObjectURL(blob);
+
+      // Open WhatsApp
+      const whatsappWindow = window.open(whatsappUrl, '_blank');
+
+      if (whatsappWindow) {
+        // Show instruction to user
+        toast.info(`WhatsApp opened for ${centerName}! Message is ready. Tap + button and select "Photo & Video" to attach the image from your recent photos.`, {
+          duration: 8000
+        });
+
+        // Also trigger download so image is in gallery
+        const link = document.createElement('a');
+        link.href = capturedImage;
+        link.download = `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`;
+        link.click();
+
+        // Clean up
+        setTimeout(() => URL.revokeObjectURL(imageUrl), 10000);
+      } else {
+        toast.error('Please allow popups to open WhatsApp');
+      }
+
     } catch (error) {
-      console.error('Error sharing card:', error);
-      toast.error('Failed to share card');
+      console.error('Error sharing to WhatsApp:', error);
+      toast.error('Failed to share. Please try again.');
     }
   };
 
