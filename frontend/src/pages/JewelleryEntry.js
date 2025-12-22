@@ -10,6 +10,7 @@ import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";
+import BulkEntryHelper from "../components/BulkEntryHelper";
 import {
   Check,
   ChevronRight,
@@ -21,7 +22,9 @@ import {
   Package,
   FileText,
   Image as ImageIcon,
-  Eye
+  Eye,
+  Calculator,
+  ListOrdered
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -34,6 +37,9 @@ const JewelleryEntry = () => {
   const [voucherImage, setVoucherImage] = useState(null);
   const [voucherPreview, setVoucherPreview] = useState("");
   const [notes, setNotes] = useState("");
+
+  // Bulk mode toggle
+  const [isBulkMode, setIsBulkMode] = useState(false);
 
   // Validation states
   const [fieldErrors, setFieldErrors] = useState({});
@@ -346,6 +352,42 @@ const JewelleryEntry = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Handle bulk entry generation
+  const handleBulkGenerate = async (bulkData) => {
+    // Validate supplier is selected
+    if (!selectedSupplier) {
+      toast.error('Please select a supplier first');
+      return;
+    }
+
+    // Convert bulk data to single item format
+    const bulkItem = {
+      purity: bulkData.purity,
+      gross_weight: bulkData.grossWeight,
+      net_weight: bulkData.netWeight,
+      net_weight_touched: true,
+      wastage_percent: bulkData.wastagePercent,
+      ghat_weight: "0",
+      fine_payable: bulkData.finePayable,
+      extra_charges: bulkData.extraCharges || "0",
+      item_description: bulkData.description, // Contains the full generated description
+      jewellery_image: null,
+      jewellery_preview: ""
+    };
+
+    // Replace items array with single bulk entry
+    setItems([bulkItem]);
+
+    // Set notes with item breakdown
+    setNotes(`Bulk Entry - ${bulkData.totalPieces} pieces total\n\n${bulkData.description}`);
+
+    // Move to voucher step
+    setCurrentStep(3);
+
+    toast.success(`Bulk entry created! ${bulkData.totalPieces} pieces combined into one entry.`);
+    toast.info('Next: Upload voucher image to complete the entry');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -441,8 +483,52 @@ const JewelleryEntry = () => {
       </div>
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
-        {/* Progress Indicator - Mobile Optimized */}
-        <div className="mb-6 sm:mb-8">
+        {/* Mode Toggle Switch */}
+        <Card className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-700">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              {isBulkMode ? (
+                <Calculator className="h-6 w-6 text-blue-600" />
+              ) : (
+                <ListOrdered className="h-6 w-6 text-emerald-600" />
+              )}
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                  {isBulkMode ? 'Bulk Entry Mode' : 'Normal Entry Mode'}
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {isBulkMode
+                    ? 'Quick entry for multiple items with combined weights'
+                    : 'Standard entry for individual items'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsBulkMode(!isBulkMode);
+                // Reset to step 1 when switching modes
+                setCurrentStep(1);
+              }}
+              className={`
+                relative inline-flex h-8 w-16 items-center rounded-full transition-colors
+                ${isBulkMode ? 'bg-blue-600' : 'bg-emerald-600'}
+              `}
+            >
+              <span
+                className={`
+                  inline-block h-6 w-6 transform rounded-full bg-white transition-transform
+                  ${isBulkMode ? 'translate-x-9' : 'translate-x-1'}
+                `}
+              />
+            </button>
+          </div>
+        </Card>
+
+        {/* Progress Indicator - Mobile Optimized (Only show in Normal Mode) */}
+        {!isBulkMode && (
+          <div className="mb-6 sm:mb-8">
           <div className="flex items-center justify-between">
             {steps.map((step, index) => {
               const StepIcon = step.icon;
@@ -474,10 +560,327 @@ const JewelleryEntry = () => {
             })}
           </div>
         </div>
+        )}
 
         <form onSubmit={handleSubmit}>
-          {/* Step 1: Supplier Selection */}
-          {currentStep === 1 && (
+          {/* BULK MODE UI */}
+          {isBulkMode ? (
+            <>
+              {/* Step 1: Supplier Selection (Same for both modes) */}
+              {currentStep === 1 && (
+                <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                  <div className="flex items-center mb-6">
+                    <Package className="w-8 h-8 text-blue-600 mr-3" />
+                    <h2 className="text-2xl font-bold text-gray-800">Select Supplier</h2>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Supplier Name <span className="text-red-500">*</span>
+                      </Label>
+                      <select
+                        value={selectedSupplier?.id || ""}
+                        onChange={(e) => {
+                          const supplier = suppliers.find(s => s.id === e.target.value);
+                          setSelectedSupplier(supplier);
+                          validateField("supplier", supplier);
+                          markFieldTouched("supplier");
+                        }}
+                        onBlur={() => {
+                          markFieldTouched("supplier");
+                          validateField("supplier", selectedSupplier);
+                        }}
+                        className={`
+                          w-full px-4 py-3 rounded-lg border-2 transition-all duration-200
+                          ${hasFieldError("supplier") ? 'border-red-500 focus:border-red-500' : ''}
+                          ${isFieldValid("supplier") ? 'border-blue-500 focus:border-blue-500' : ''}
+                          ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 focus:border-blue-500' : ''}
+                          focus:outline-none focus:ring-2 focus:ring-blue-200
+                        `}
+                      >
+                        <option value="">Choose a supplier...</option>
+                        {suppliers.map(supplier => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {hasFieldError("supplier") && (
+                        <div className="flex items-center mt-2 text-red-600 text-sm">
+                          <AlertCircle className="w-4 h-4 mr-1" />
+                          <span>{getFieldError("supplier")}</span>
+                        </div>
+                      )}
+
+                      {isFieldValid("supplier") && (
+                        <div className="flex items-center mt-2 text-blue-600 text-sm">
+                          <CheckCircle className="w-4 h-4 mr-1" />
+                          <span>Supplier selected</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {selectedSupplier && (
+                      <div className="mt-6 p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                        <div className="flex items-start">
+                          <CheckCircle className="w-5 h-5 text-blue-600 mr-2 mt-0.5" />
+                          <div>
+                            <p className="font-semibold text-blue-900">{selectedSupplier.name}</p>
+                            {selectedSupplier.contact && (
+                              <p className="text-sm text-blue-700 mt-1">Contact: {selectedSupplier.contact}</p>
+                            )}
+                            {selectedSupplier.address && (
+                              <p className="text-sm text-blue-700 mt-1">{selectedSupplier.address}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end mt-6 sm:mt-8">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (validateStep(1)) {
+                          setCurrentStep(2);
+                        }
+                      }}
+                      className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
+                    >
+                      Continue to Bulk Entry
+                      <ChevronRight className="w-5 h-5 ml-2" />
+                    </Button>
+                  </div>
+                </Card>
+              )}
+
+              {/* Step 2: Bulk Entry Helper */}
+              {currentStep === 2 && (
+                <div className="space-y-6 animate-fade-in">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center">
+                      <Calculator className="w-8 h-8 text-blue-600 mr-3" />
+                      <h2 className="text-2xl font-bold text-gray-800">Bulk Item Entry</h2>
+                    </div>
+                  </div>
+
+                  <BulkEntryHelper onGenerate={handleBulkGenerate} />
+
+                  {/* Back Button */}
+                  <div className="flex justify-start mt-6">
+                    <Button
+                      type="button"
+                      onClick={() => setCurrentStep(1)}
+                      className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                    >
+                      <ChevronLeft className="w-5 h-5 mr-2" />
+                      Back to Supplier
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Voucher Upload (after bulk generation) */}
+              {currentStep === 3 && (
+                <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                  <div className="flex items-center mb-6">
+                    <FileText className="w-8 h-8 text-blue-600 mr-3" />
+                    <h2 className="text-2xl font-bold text-gray-800">Upload Voucher</h2>
+                  </div>
+
+                  <div className="space-y-6">
+                    {/* Voucher Image */}
+                    <div>
+                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        Voucher Image <span className="text-red-500">*</span>
+                      </Label>
+                      <label className="cursor-pointer block">
+                        <div className={`
+                          flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                          ${hasFieldError("voucherImage") ? 'border-red-500 bg-red-50' : ''}
+                          ${isFieldValid("voucherImage") ? 'border-blue-500 bg-blue-50' : ''}
+                          ${!hasFieldError("voucherImage") && !isFieldValid("voucherImage") ? 'border-gray-300 hover:border-blue-500' : ''}
+                        `}>
+                          <Upload className="w-12 h-12 text-gray-400 mb-2" />
+                          <span className="text-sm text-gray-600 font-medium">Click to upload voucher</span>
+                          <span className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB</span>
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleImageUpload(0, e.target.files[0], "voucher")}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {hasFieldError("voucherImage") && (
+                        <div className="flex items-center mt-2 text-red-600 text-sm">
+                          <AlertCircle className="w-4 h-4 mr-1" />
+                          <span>{getFieldError("voucherImage")}</span>
+                        </div>
+                      )}
+
+                      {voucherPreview && (
+                        <div className="mt-4 relative inline-block">
+                          <img
+                            src={voucherPreview}
+                            alt="Voucher"
+                            className="max-w-full h-auto rounded-lg border-2 border-blue-500 shadow-md"
+                          />
+                          <div className="absolute -top-2 -right-2 bg-blue-600 rounded-full p-2">
+                            <Check className="w-4 h-4 text-white" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Notes Preview */}
+                    {notes && (
+                      <div className="p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                        <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                          Entry Notes
+                        </Label>
+                        <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono">{notes}</pre>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Navigation */}
+                  <div className="flex justify-between mt-6 sm:mt-8">
+                    <Button
+                      type="button"
+                      onClick={() => setCurrentStep(2)}
+                      className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                    >
+                      <ChevronLeft className="w-5 h-5 mr-2" />
+                      Back
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (validateStep(3)) {
+                          setCurrentStep(4);
+                        }
+                      }}
+                      className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                    >
+                      Review Entry
+                      <ChevronRight className="w-5 h-5 ml-2" />
+                    </Button>
+                  </div>
+                </Card>
+              )}
+
+              {/* Step 4: Review & Submit */}
+              {currentStep === 4 && (
+                <div className="space-y-6 animate-fade-in">
+                  <div className="flex items-center mb-4">
+                    <Eye className="w-8 h-8 text-blue-600 mr-3" />
+                    <h2 className="text-2xl font-bold text-gray-800">Review Bulk Entry</h2>
+                  </div>
+
+                  {/* Supplier Summary */}
+                  <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-gray-800 mb-3">Supplier</h3>
+                    <div className="flex items-center">
+                      <CheckCircle className="w-5 h-5 text-blue-600 mr-2" />
+                      <div>
+                        <p className="font-medium text-gray-900">{selectedSupplier?.name}</p>
+                        {selectedSupplier?.contact && (
+                          <p className="text-sm text-gray-600">{selectedSupplier.contact}</p>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* Bulk Item Summary */}
+                  <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-gray-800 mb-3">Bulk Entry Details</h3>
+                    <div className="space-y-4">
+                      {items.map((item, index) => (
+                        <div key={index} className="p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
+                          <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+                            <div>
+                              <span className="text-gray-600">Purity:</span>
+                              <span className="font-medium ml-2">{item.purity}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-600">Gross:</span>
+                              <span className="font-medium ml-2">{item.gross_weight}g</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-600">Net:</span>
+                              <span className="font-medium ml-2">{item.net_weight}g</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-600">Fine:</span>
+                              <span className="font-bold text-blue-600 ml-2">{item.fine_payable}g</span>
+                            </div>
+                            {item.extra_charges && parseFloat(item.extra_charges) > 0 && (
+                              <div className="col-span-2">
+                                <span className="text-gray-600">Extra Charges:</span>
+                                <span className="font-medium ml-2">₹{item.extra_charges}</span>
+                              </div>
+                            )}
+                          </div>
+                          {item.item_description && (
+                            <div className="mt-3 pt-3 border-t border-blue-300">
+                              <p className="text-xs text-gray-600 font-medium mb-1">Items:</p>
+                              <p className="text-sm text-gray-800">{item.item_description}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+
+                  {/* Voucher Summary */}
+                  <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-gray-800 mb-3">Voucher</h3>
+                    {voucherPreview && (
+                      <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg border-2 border-blue-200" />
+                    )}
+                  </Card>
+
+                  {/* Navigation */}
+                  <div className="flex justify-between mt-6 sm:mt-8">
+                    <Button
+                      type="button"
+                      onClick={() => setCurrentStep(3)}
+                      className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                    >
+                      <ChevronLeft className="w-5 h-5 mr-2" />
+                      Back
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium flex items-center transition-colors disabled:bg-gray-400"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                          Submitting...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-5 h-5 mr-2" />
+                          Submit Bulk Entry
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            /* NORMAL MODE UI */
+            <>
+              {/* Step 1: Supplier Selection */}
+              {currentStep === 1 && (
             <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
                 <Package className="w-8 h-8 text-emerald-600 mr-3" />
@@ -1051,6 +1454,8 @@ const JewelleryEntry = () => {
                 </Button>
               </div>
             </div>
+          )}
+            </>
           )}
         </form>
       </div>
