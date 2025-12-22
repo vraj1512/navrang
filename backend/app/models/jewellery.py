@@ -19,7 +19,7 @@ class JewelleryItem(BaseModel):
     fine_payable: float = Field(..., le=100000)
     extra_charges: float = Field(default=0, le=100_000_000)
     jewellery_image: Optional[str] = None
-    item_description: Optional[str] = Field(None, max_length=500)
+    item_description: Optional[str] = Field(None, max_length=2000)  # Increased for bulk entries
 
     class Config:
         extra = "ignore"
