@@ -360,17 +360,23 @@ const JewelleryEntry = () => {
       return;
     }
 
+    // Validate required fields
+    if (!bulkData.purity || !bulkData.grossWeight || !bulkData.netWeight) {
+      toast.error('Please fill all required weight fields');
+      return;
+    }
+
     // Convert bulk data to single item format
     const bulkItem = {
-      purity: bulkData.purity,
-      gross_weight: bulkData.grossWeight,
-      net_weight: bulkData.netWeight,
+      purity: String(bulkData.purity || "916"),
+      gross_weight: String(bulkData.grossWeight || "0"),
+      net_weight: String(bulkData.netWeight || "0"),
       net_weight_touched: true,
-      wastage_percent: bulkData.wastagePercent,
+      wastage_percent: String(bulkData.wastagePercent || "0"),
       ghat_weight: "0",
-      fine_payable: bulkData.finePayable,
-      extra_charges: bulkData.extraCharges || "0",
-      item_description: bulkData.description, // Contains the full generated description
+      fine_payable: String(bulkData.finePayable || "0"),
+      extra_charges: String(bulkData.extraCharges || "0"),
+      item_description: bulkData.description || "", // Contains the full generated description
       jewellery_image: null,
       jewellery_preview: ""
     };
