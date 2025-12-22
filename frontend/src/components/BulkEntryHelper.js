@@ -51,14 +51,27 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
   // Calculate fine payable
   useEffect(() => {
     const nw = parseFloat(bulkData.netWeight) || 0;
-    const purity = parseFloat(bulkData.purity) || 0;
+    let purity = parseFloat(bulkData.purity) || 0;
     const wastage = parseFloat(bulkData.wastagePercent) || 0;
 
     if (nw > 0 && purity > 0) {
-      const wastageWeight = (nw * wastage) / 100;
-      const totalWeight = nw + wastageWeight;
-      const fine = (totalWeight * purity) / 1000;
-      setBulkData(prev => ({ ...prev, finePayable: fine.toFixed(3) }));
+      // Handle percentage purities (92%, 84%, 76%) vs parts per thousand (916, 999, etc)
+      // If purity >= 99.9, it's pure gold - no conversion needed
+      // If purity is a percentage (< 100), use directly
+      // If purity > 100, it's parts per thousand, convert to percentage
+      if (purity >= 99.9) {
+        // Pure gold (999) - fine payable is just the net weight
+        setBulkData(prev => ({ ...prev, finePayable: nw.toFixed(3) }));
+      } else {
+        const wastageWeight = (nw * wastage) / 100;
+        const totalWeight = nw + wastageWeight;
+
+        // If purity > 100, it's parts per thousand (916, 750, etc), convert to percentage
+        const purityPercent = purity > 100 ? purity / 10 : purity;
+
+        const fine = (totalWeight * purityPercent) / 100;
+        setBulkData(prev => ({ ...prev, finePayable: fine.toFixed(3) }));
+      }
     }
   }, [bulkData.netWeight, bulkData.purity, bulkData.wastagePercent]);
 
@@ -349,11 +362,11 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
               onChange={(e) => setBulkData(prev => ({ ...prev, purity: e.target.value }))}
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
             >
-              <option value="999">24K (999)</option>
-              <option value="916">22K (916)</option>
-              <option value="833">20K (833)</option>
-              <option value="750">18K (750)</option>
-              <option value="585">14K (585)</option>
+              <option value="999">999 - Pure Gold (24K)</option>
+              <option value="916">916 - 22K Gold</option>
+              <option value="92">92% - ~22K Gold</option>
+              <option value="84">84% - ~20K Gold</option>
+              <option value="76">76% - ~18K Gold</option>
             </select>
           </div>
           <div>
