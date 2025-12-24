@@ -146,23 +146,51 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                 )
               ))}
 
-              {/* Voucher image */}
-              {!isSettlement && entry.voucher_image && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const imgUrl = entry.voucher_image.startsWith('http')
-                      ? entry.voucher_image
-                      : `${backendUrl}/uploads/${entry.voucher_image}`;
-                    onViewImage && onViewImage(imgUrl, 'Voucher Image');
-                  }}
-                  className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
-                  title="View Voucher"
-                >
-                  <FileText className="w-4 h-4" />
-                </Button>
+              {/* Voucher images - Multi-voucher support */}
+              {!isSettlement && entry.voucher_images && entry.voucher_images.length > 0 ? (
+                // Multiple voucher pages - show count badge
+                entry.voucher_images.map((voucherImg, idx) => (
+                  <Button
+                    key={`voucher-${idx}`}
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = voucherImg.startsWith('http')
+                        ? voucherImg
+                        : `${backendUrl}/uploads/${voucherImg}`;
+                      onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
+                    }}
+                    className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 relative"
+                    title={`View Voucher Page ${idx + 1}`}
+                  >
+                    <FileText className="w-4 h-4" />
+                    {entry.voucher_images.length > 1 && (
+                      <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-xs w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                        {idx + 1}
+                      </span>
+                    )}
+                  </Button>
+                ))
+              ) : (
+                // Fallback: Single voucher image (legacy format)
+                !isSettlement && entry.voucher_image && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = entry.voucher_image.startsWith('http')
+                        ? entry.voucher_image
+                        : `${backendUrl}/uploads/${entry.voucher_image}`;
+                      onViewImage && onViewImage(imgUrl, 'Voucher Image');
+                    }}
+                    className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                    title="View Voucher"
+                  >
+                    <FileText className="w-4 h-4" />
+                  </Button>
+                )
               )}
 
               {/* PDF download for settlements - Only show if has voucher data */}
@@ -219,6 +247,28 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
           {/* Expanded details */}
           {isExpanded && (
             <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
+              {/* DEBUG: Show voucher_images data */}
+              {!isSettlement && (
+                <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3 text-xs">
+                  <strong>🔍 DEBUG for Entry {entry.id?.substring(0, 8)}...</strong>
+                  <div className="mt-2 space-y-1">
+                    <div>voucher_image: {entry.voucher_image ? 'YES' : 'NO'}</div>
+                    <div>voucher_images: {entry.voucher_images ? `YES (${entry.voucher_images.length} items)` : 'NO'}</div>
+                    <div>voucher_images type: {typeof entry.voucher_images}</div>
+                    {entry.voucher_images && entry.voucher_images.length > 0 && (
+                      <div className="mt-2">
+                        <strong>Array contents:</strong>
+                        <ul className="list-disc list-inside mt-1 ml-2">
+                          {entry.voucher_images.map((img, idx) => (
+                            <li key={idx} className="truncate">Page {idx + 1}: {img}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Jewellery Entry Details */}
               {!isSettlement && entry.items?.map((item, idx) => (
                 <div key={idx} className="bg-white rounded-lg p-3 sm:p-4 border-2 border-gray-200">
