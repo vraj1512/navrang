@@ -1308,29 +1308,40 @@ const JewelleryEntry = () => {
                       <Label className="text-sm font-medium text-gray-700 mb-2 block">
                         Item Image (Optional)
                       </Label>
-                      <div className="flex items-center gap-4">
-                        <label className="flex-1 cursor-pointer">
-                          <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-emerald-500 transition-colors">
-                            <Upload className="w-5 h-5 text-gray-400 mr-2" />
-                            <span className="text-sm text-gray-600">Upload Image</span>
-                          </div>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
-                            className="hidden"
-                          />
-                        </label>
+                      <div className="flex flex-col gap-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <label className="cursor-pointer">
+                            <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-emerald-500 transition-colors">
+                              <Upload className="w-5 h-5 text-gray-400 mr-2" />
+                              <span className="text-sm text-gray-600">Upload New</span>
+                            </div>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
+                              className="hidden"
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() => openImageBrowser('jewellery', index)}
+                            className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-purple-300 rounded-lg hover:border-purple-500 bg-purple-50/30 hover:bg-purple-50 transition-colors"
+                          >
+                            <FolderOpen className="w-5 h-5 text-purple-500 mr-2" />
+                            <span className="text-sm text-purple-600">Browse Gallery</span>
+                          </button>
+                        </div>
 
                         {item.jewellery_preview && (
-                          <div className="relative">
+                          <div className="relative inline-block">
                             <img
                               src={item.jewellery_preview}
                               alt="Item"
-                              className="w-20 h-20 object-cover rounded-lg border-2 border-emerald-500"
+                              className="w-32 h-32 object-cover rounded-lg border-2 border-emerald-500 shadow-md"
                             />
                             <div className="absolute -top-2 -right-2 bg-emerald-600 rounded-full p-1">
-                              <Check className="w-3 h-3 text-white" />
+                              <Check className="w-4 h-4 text-white" />
                             </div>
                           </div>
                         )}
