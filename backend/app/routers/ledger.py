@@ -202,7 +202,11 @@ async def get_supplier_ledger(
                         {"$toDouble": "$items.extra_charges"},
                         0
                     ]
-                }
+                },
+                # CRITICAL FIX: Include voucher images for ledger display
+                "voucher_image": "$voucher_image",  # Legacy single image
+                "voucher_images": "$voucher_images",  # New multi-image support
+                "notes": "$notes"  # Also include notes for reference
             }},
 
             # Sort by date (most recent first)
