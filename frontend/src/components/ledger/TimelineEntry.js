@@ -69,9 +69,17 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                   {isSettlement ? '💰' : '💎'}
                 </span>
                 <div className="flex-1">
-                  <h4 className="font-bold text-base sm:text-lg text-gray-900">
-                    {isSettlement ? 'Settlement Payment' : 'Jewellery Entry'}
-                  </h4>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-bold text-base sm:text-lg text-gray-900">
+                      {isSettlement ? 'Settlement Payment' : 'Jewellery Entry'}
+                    </h4>
+                    {/* Show creator badge for entries (not settlements) */}
+                    {!isSettlement && entry.created_by_name && (
+                      <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">
+                        👤 {entry.created_by_name}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs sm:text-sm text-gray-600">
                     {getTimeAgo(entry.entry_date || entry.settlement_date)}
                   </p>

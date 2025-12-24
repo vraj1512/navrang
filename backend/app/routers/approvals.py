@@ -121,6 +121,10 @@ async def approve_entry(
             entry_data = approval["data"].copy()
             entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
 
+            # CRITICAL: Preserve who submitted this entry for audit trail
+            entry_data["created_by"] = approval.get("submitted_by")
+            entry_data["created_by_name"] = approval.get("submitted_by_name")
+
             # Process through Pydantic model to run validators and normalization
             entry_obj = JewelleryEntry(**entry_data)
             normalized_data = entry_obj.dict()
@@ -245,6 +249,10 @@ async def bulk_approve_entries(
 
                 entry_data = approval["data"].copy()
                 entry_data["status"] = "approved"
+
+                # CRITICAL: Preserve who submitted this entry for audit trail
+                entry_data["created_by"] = approval.get("submitted_by")
+                entry_data["created_by_name"] = approval.get("submitted_by_name")
 
                 # Process through Pydantic model to run validators and normalization
                 entry_obj = JewelleryEntry(**entry_data)
@@ -413,6 +421,7 @@ async def edit_and_approve_entry(
 
     # Set created_by from submitted_by (approval metadata), not from data
     entry_data["created_by"] = approval["submitted_by"]
+    entry_data["created_by_name"] = approval.get("submitted_by_name")
 
     # Keep original timestamp if it exists, otherwise create new one
     if "created_at" in approval["data"]:

@@ -89,6 +89,9 @@ async def create_jewellery_entry(
         # Admin can create directly - set status to "approved" automatically
         entry_dict = entry_obj.dict()
         entry_dict["status"] = "approved"  # Admin-created entries are auto-approved
+        # Set creator information for audit trail
+        entry_dict["created_by"] = current_user["username"]
+        entry_dict["created_by_name"] = current_user["full_name"]
         await database.db.jewellery_entries.insert_one(entry_dict)
 
         # Update entry_obj to return correct status
