@@ -13,7 +13,7 @@ import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { Camera, Send, X, Image as ImageIcon } from 'lucide-react';
 
-const PURITY_OPTIONS = ['22K916', '20K833', '18K750'];
+const PURITY_OPTIONS = ['24K999', '22K92', '20K84', '18K76'];
 
 const PRODUCT_OPTIONS = [
   'COPPER BANGLES',
@@ -33,7 +33,7 @@ const JewelleryCard = () => {
   // Form state
   const [formData, setFormData] = useState({
     customerName: '',
-    purity: '22K916',
+    purity: '22K92',
     productName: 'COPPER BANGLES',
     customProductName: '',
     grossWeight: '',
@@ -201,7 +201,7 @@ const JewelleryCard = () => {
   const handleReset = () => {
     setFormData({
       customerName: '',
-      purity: '22K916',
+      purity: '22K92',
       productName: 'COPPER BANGLES',
       customProductName: '',
       grossWeight: '',

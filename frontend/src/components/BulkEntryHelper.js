@@ -34,7 +34,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
     grossWeight: '',
     lessWeight: '',
     netWeight: '',
-    purity: '916',
+    purity: '92',
     wastagePercent: '4',
     finePayable: '0',
     extraCharges: ''
@@ -55,21 +55,15 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
     const wastage = parseFloat(bulkData.wastagePercent) || 0;
 
     if (nw > 0 && purity > 0) {
-      // Handle percentage purities (92%, 84%, 76%) vs parts per thousand (916, 999, etc)
-      // If purity >= 99.9, it's pure gold - no conversion needed
-      // If purity is a percentage (< 100), use directly
-      // If purity > 100, it's parts per thousand, convert to percentage
+      // CORRECT FORMULA: Fine Payable = (Net Weight × (Purity + Wastage)%)
+      // For 999 purity (pure gold), fine payable = net weight (no wastage)
       if (purity >= 99.9) {
         // Pure gold (999) - fine payable is just the net weight
         setBulkData(prev => ({ ...prev, finePayable: nw.toFixed(3) }));
       } else {
-        const wastageWeight = (nw * wastage) / 100;
-        const totalWeight = nw + wastageWeight;
-
-        // If purity > 100, it's parts per thousand (916, 750, etc), convert to percentage
-        const purityPercent = purity > 100 ? purity / 10 : purity;
-
-        const fine = (totalWeight * purityPercent) / 100;
+        // Formula: (Net Weight × (Purity% + Wastage%)) / 100
+        // Example: Net=10, Purity=92, Wastage=4 → 10 × (92+4)% = 10 × 96% = 9.6g
+        const fine = (nw * (purity + wastage)) / 100;
         setBulkData(prev => ({ ...prev, finePayable: fine.toFixed(3) }));
       }
     }
@@ -363,7 +357,6 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
             >
               <option value="999">999 - Pure Gold (24K)</option>
-              <option value="916">916 - 22K Gold</option>
               <option value="92">92% - ~22K Gold</option>
               <option value="84">84% - ~20K Gold</option>
               <option value="76">76% - ~18K Gold</option>
