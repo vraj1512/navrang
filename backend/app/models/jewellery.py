@@ -83,6 +83,9 @@ class JewelleryEntry(BaseModel):
     notes: Optional[str] = None
     status: str = "pending"
     created_at: str = Field(default_factory=get_ist_now_isoformat)
+    # Audit trail: Track who created this entry (preserved through approval workflow)
+    created_by: Optional[str] = None  # User ID of the creator
+    created_by_name: Optional[str] = None  # Display name of the creator
 
     @field_validator('voucher_images', mode='before')
     @classmethod
