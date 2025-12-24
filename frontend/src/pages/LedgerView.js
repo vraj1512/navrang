@@ -278,7 +278,8 @@ const LedgerView = () => {
       // Prepare complete entry object for PUT request
       const updateData = {
         items: editingEntry.items,
-        voucher_image: editingEntry.voucher_image || '',
+        voucher_image: editingEntry.voucher_image || null,
+        voucher_images: editingEntry.voucher_images || null,  // CRITICAL: Include multi-voucher support
         notes: editingEntry.notes || null,
         status: editingEntry.status,
         entry_date: editingEntry.entry_date,
@@ -295,8 +296,10 @@ const LedgerView = () => {
       }
     } catch (error) {
       console.error("Error updating entry:", error);
-      const errorMsg = error.response?.data?.detail || "Failed to update entry";
-      toast.error(errorMsg);
+      console.error("Error details:", error.response);
+      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Failed to update entry";
+      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+      toast.error(`Update failed: ${errorMsg}`);
     }
   };
 
