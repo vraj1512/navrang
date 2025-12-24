@@ -173,12 +173,24 @@ async def list_r2_images(
         # Fetch only essential fields using projection
         entries = await database.db.jewellery_entries.find(
             {},
-            {"id": 1, "created_at": 1, "voucher_image": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
+            {"id": 1, "created_at": 1, "voucher_image": 1, "voucher_images": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
         ).to_list(length=None)
 
         for entry in entries:
-            # Voucher images
-            if entry.get('voucher_image'):
+            # Multi-voucher images (new format)
+            if entry.get('voucher_images'):
+                for voucher_url in entry['voucher_images']:
+                    key = voucher_url.split('/')[-1]
+                    referenced_keys.add(key)
+                    if key not in entry_map:
+                        entry_map[key] = []
+                    entry_map[key].append({
+                        'entry_id': entry.get('id'),
+                        'created_at': entry.get('created_at'),
+                        'type': 'voucher'
+                    })
+            # Single voucher image (legacy format - backward compatibility)
+            elif entry.get('voucher_image'):
                 key = entry['voucher_image'].split('/')[-1]
                 referenced_keys.add(key)
                 if key not in entry_map:
@@ -260,10 +272,12 @@ async def delete_r2_image(
 
         # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory
         # This is much faster for large databases (10,000+ entries)
+        # Updated to support both single voucher_image and multi voucher_images array
         linked_entries_cursor = database.db.jewellery_entries.find(
             {
                 "$or": [
                     {"voucher_image": {"$regex": f"{escaped_key}$"}},
+                    {"voucher_images": {"$regex": f"{escaped_key}$"}},
                     {"items.jewellery_image": {"$regex": f"{escaped_key}$"}}
                 ]
             },
