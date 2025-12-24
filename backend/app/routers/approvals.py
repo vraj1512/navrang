@@ -114,10 +114,21 @@ async def approve_entry(
 
         # Now insert the entry (approval is already marked, data is validated)
         if approval["type"] == "jewellery_entry":
-            # Add to jewellery_entries collection with status="approved"
+            # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
+            # This ensures normalize_voucher_images validator runs (converts voucher_image -> voucher_images)
+            from app.models.jewellery import JewelleryEntry
+
             entry_data = approval["data"].copy()
             entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
-            await database.db.jewellery_entries.insert_one(entry_data)
+
+            # Process through Pydantic model to run validators and normalization
+            entry_obj = JewelleryEntry(**entry_data)
+            normalized_data = entry_obj.dict()
+
+            # DEBUG: Log the normalized data
+            logging.info(f"✅ Approving entry: voucher_image={normalized_data.get('voucher_image')}, voucher_images={normalized_data.get('voucher_images')}")
+
+            await database.db.jewellery_entries.insert_one(normalized_data)
 
             # Invalidate ledger cache for affected suppliers
             supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
@@ -232,10 +243,17 @@ async def bulk_approve_entries(
                         })
                         continue
 
-                # Insert entry with status="approved"
+                # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
+                from app.models.jewellery import JewelleryEntry
+
                 entry_data = approval["data"].copy()
                 entry_data["status"] = "approved"
-                await database.db.jewellery_entries.insert_one(entry_data)
+
+                # Process through Pydantic model to run validators and normalization
+                entry_obj = JewelleryEntry(**entry_data)
+                normalized_data = entry_obj.dict()
+
+                await database.db.jewellery_entries.insert_one(normalized_data)
 
                 # Invalidate cache
                 supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
@@ -413,14 +431,21 @@ async def edit_and_approve_entry(
 
     # Process the approved entry with updated data
     if approval["type"] == "jewellery_entry":
-        # CRITICAL: Log entry data before insert to debug disappearing entries
-        logging.info(f"Inserting jewellery entry from approval {approval_id}")
-        logging.info(f"Entry has {len(entry_data.get('items', []))} items")
-        logging.info(f"Voucher image: {entry_data.get('voucher_image', 'MISSING')}")
+        # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
+        from app.models.jewellery import JewelleryEntry
 
         try:
-            insert_result = await database.db.jewellery_entries.insert_one(entry_data)
-            logging.info(f"Successfully inserted entry with ID: {entry_data.get('id', 'NO_ID')}")
+            # Process through Pydantic model to run validators and normalization
+            entry_obj = JewelleryEntry(**entry_data)
+            normalized_data = entry_obj.dict()
+
+            # CRITICAL: Log entry data before insert to debug disappearing entries
+            logging.info(f"Inserting jewellery entry from approval {approval_id}")
+            logging.info(f"Entry has {len(normalized_data.get('items', []))} items")
+            logging.info(f"Voucher images after normalization: voucher_image={normalized_data.get('voucher_image')}, voucher_images={normalized_data.get('voucher_images')}")
+
+            insert_result = await database.db.jewellery_entries.insert_one(normalized_data)
+            logging.info(f"Successfully inserted entry with ID: {normalized_data.get('id', 'NO_ID')}")
         except Exception as insert_error:
             logging.error(f"CRITICAL: Failed to insert jewellery entry: {str(insert_error)}")
             logging.error(f"Entry data keys: {list(entry_data.keys())}")
@@ -435,7 +460,7 @@ async def edit_and_approve_entry(
             )
 
         # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
-        supplier_ids = set(item["supplier_id"] for item in entry_data["items"])
+        supplier_ids = set(item["supplier_id"] for item in normalized_data["items"])
         for supplier_id in supplier_ids:
             await invalidate_cache(f"ledger:supplier:{supplier_id}")
         await invalidate_cache("ledger:*")
