@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";
 import BulkEntryHelper from "../components/BulkEntryHelper";
+import ImageBrowser from "../components/ImageBrowser";
 import {
   Check,
   ChevronRight,
@@ -24,7 +25,8 @@ import {
   Image as ImageIcon,
   Eye,
   Calculator,
-  ListOrdered
+  ListOrdered,
+  FolderOpen
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -41,6 +43,11 @@ const JewelleryEntry = () => {
 
   // Bulk mode toggle
   const [isBulkMode, setIsBulkMode] = useState(false);
+
+  // Image browser
+  const [showImageBrowser, setShowImageBrowser] = useState(false);
+  const [browserImageType, setBrowserImageType] = useState('voucher'); // 'voucher' or 'jewellery'
+  const [selectedItemIndex, setSelectedItemIndex] = useState(null);
 
   // Validation states
   const [fieldErrors, setFieldErrors] = useState({});
@@ -298,6 +305,32 @@ const JewelleryEntry = () => {
     setVoucherImages(prev => prev.filter((_, i) => i !== indexToRemove));
     setVoucherPreviews(prev => prev.filter((_, i) => i !== indexToRemove));
     toast.success(`Removed voucher page ${indexToRemove + 1}`);
+  };
+
+  // Handle image selection from browser
+  const handleSelectFromBrowser = (imageUrl) => {
+    if (browserImageType === 'voucher') {
+      if (voucherImages.length >= 10) {
+        toast.error('Maximum 10 voucher images allowed!');
+        return;
+      }
+      setVoucherImages(prev => [...prev, imageUrl]);
+      setVoucherPreviews(prev => [...prev, imageUrl]);
+      toast.success(`✅ Voucher page ${voucherImages.length + 1} added from storage!`);
+    } else if (browserImageType === 'jewellery' && selectedItemIndex !== null) {
+      const updatedItems = [...items];
+      updatedItems[selectedItemIndex].jewellery_image = imageUrl;
+      updatedItems[selectedItemIndex].jewellery_preview = imageUrl;
+      setItems(updatedItems);
+      toast.success("✅ Item image added from storage!");
+    }
+  };
+
+  // Open image browser
+  const openImageBrowser = (type, itemIndex = null) => {
+    setBrowserImageType(type);
+    setSelectedItemIndex(itemIndex);
+    setShowImageBrowser(true);
   };
 
   const addItem = () => {
@@ -731,25 +764,39 @@ const JewelleryEntry = () => {
                         <span className="text-xs text-gray-500 ml-2">({voucherImages.length}/10 uploaded)</span>
                       </Label>
 
-                      <label className="cursor-pointer block">
-                        <div className={`
-                          flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                          ${voucherImages.length === 0 ? 'border-red-300 bg-red-50/30' : 'border-blue-300 bg-blue-50/30'}
-                          hover:border-blue-500 hover:bg-blue-50
-                        `}>
-                          <Upload className="w-12 h-12 text-gray-400 mb-2" />
-                          <span className="text-sm text-gray-600 font-medium">Click to add voucher page(s)</span>
-                          <span className="text-xs text-gray-500 mt-1">Select multiple files (PNG, JPG up to 10MB each)</span>
-                          <span className="text-xs text-blue-600 mt-1">💡 You can upload up to 10 voucher pages</span>
-                        </div>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => handleMultipleVoucherUpload(e.target.files)}
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <label className="cursor-pointer block">
+                          <div className={`
+                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                            ${voucherImages.length === 0 ? 'border-red-300 bg-red-50/30' : 'border-blue-300 bg-blue-50/30'}
+                            hover:border-blue-500 hover:bg-blue-50
+                          `}>
+                            <Upload className="w-10 h-10 text-gray-400 mb-2" />
+                            <span className="text-sm text-gray-600 font-medium">Upload New</span>
+                            <span className="text-xs text-gray-500 mt-1">PNG, JPG (10MB)</span>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(e) => handleMultipleVoucherUpload(e.target.files)}
+                            className="hidden"
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() => openImageBrowser('voucher')}
+                          className={`
+                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                            border-purple-300 bg-purple-50/30 hover:border-purple-500 hover:bg-purple-50
+                          `}
+                        >
+                          <FolderOpen className="w-10 h-10 text-purple-500 mb-2" />
+                          <span className="text-sm text-purple-600 font-medium">Browse Gallery</span>
+                          <span className="text-xs text-purple-500 mt-1">Reuse uploaded images</span>
+                        </button>
+                      </div>
 
                       {voucherImages.length === 0 && (
                         <div className="flex items-center mt-2 text-amber-600 text-sm">
@@ -1340,25 +1387,39 @@ const JewelleryEntry = () => {
                     <span className="text-xs text-gray-500 ml-2">({voucherImages.length}/10 uploaded)</span>
                   </Label>
 
-                  <label className="cursor-pointer block">
-                    <div className={`
-                      flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                      ${voucherImages.length === 0 ? 'border-red-300 bg-red-50/30' : 'border-emerald-300 bg-emerald-50/30'}
-                      hover:border-emerald-500 hover:bg-emerald-50
-                    `}>
-                      <Upload className="w-12 h-12 text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-600 font-medium">Click to add voucher page(s)</span>
-                      <span className="text-xs text-gray-500 mt-1">Select multiple files (PNG, JPG up to 10MB each)</span>
-                      <span className="text-xs text-emerald-600 mt-1">💡 You can upload up to 10 voucher pages</span>
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => handleMultipleVoucherUpload(e.target.files)}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label className="cursor-pointer block">
+                      <div className={`
+                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                        ${voucherImages.length === 0 ? 'border-red-300 bg-red-50/30' : 'border-emerald-300 bg-emerald-50/30'}
+                        hover:border-emerald-500 hover:bg-emerald-50
+                      `}>
+                        <Upload className="w-10 h-10 text-gray-400 mb-2" />
+                        <span className="text-sm text-gray-600 font-medium">Upload New</span>
+                        <span className="text-xs text-gray-500 mt-1">PNG, JPG (10MB)</span>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => handleMultipleVoucherUpload(e.target.files)}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => openImageBrowser('voucher')}
+                      className={`
+                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
+                        border-blue-300 bg-blue-50/30 hover:border-blue-500 hover:bg-blue-50
+                      `}
+                    >
+                      <FolderOpen className="w-10 h-10 text-blue-500 mb-2" />
+                      <span className="text-sm text-blue-600 font-medium">Browse Gallery</span>
+                      <span className="text-xs text-blue-500 mt-1">Reuse uploaded images</span>
+                    </button>
+                  </div>
 
                   {voucherImages.length === 0 && (
                     <div className="flex items-center mt-2 text-amber-600 text-sm">
@@ -1557,6 +1618,15 @@ const JewelleryEntry = () => {
           )}
         </form>
       </div>
+
+      {/* Image Browser Modal */}
+      {showImageBrowser && (
+        <ImageBrowser
+          imageType={browserImageType}
+          onSelectImage={handleSelectFromBrowser}
+          onClose={() => setShowImageBrowser(false)}
+        />
+      )}
 
       {/* Add custom animations */}
       <style jsx>{`
