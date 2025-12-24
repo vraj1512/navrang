@@ -73,7 +73,11 @@ async def create_settlement(
             return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
 
         # Admin can create directly
-        await database.db.settlements.insert_one(settlement_obj.dict())
+        settlement_dict = settlement_obj.dict()
+        # Set creator information for audit trail
+        settlement_dict["created_by"] = current_user["username"]
+        settlement_dict["created_by_name"] = current_user["full_name"]
+        await database.db.settlements.insert_one(settlement_dict)
 
         # Invalidate ledger cache for this supplier
         await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")

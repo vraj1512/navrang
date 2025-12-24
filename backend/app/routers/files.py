@@ -216,6 +216,25 @@ async def list_r2_images(
                             'type': 'jewellery'
                         })
 
+        # CRITICAL FIX: Also check settlements for voucher images
+        settlements = await database.db.settlements.find(
+            {},
+            {"id": 1, "created_at": 1, "voucher_image": 1, "supplier_id": 1}
+        ).to_list(length=None)
+
+        for settlement in settlements:
+            if settlement.get('voucher_image'):
+                key = settlement['voucher_image'].split('/')[-1]
+                referenced_keys.add(key)
+                if key not in entry_map:
+                    entry_map[key] = []
+                entry_map[key].append({
+                    'entry_id': settlement.get('id'),
+                    'created_at': settlement.get('created_at'),
+                    'supplier_id': settlement.get('supplier_id'),
+                    'type': 'settlement_voucher'
+                })
+
         # Process R2 objects
         images = []
         total_size = 0

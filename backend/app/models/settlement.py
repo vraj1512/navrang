@@ -32,6 +32,9 @@ class Settlement(BaseModel):
     insurance_value: Optional[float] = Field(None, le=100_000_000)  # Insurance value for shipment
     courier: Optional[str] = Field(None, max_length=200)  # Courier service name
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
+    # Audit trail: Track who created this settlement (preserved through approval workflow)
+    created_by: Optional[str] = None  # User ID of the creator
+    created_by_name: Optional[str] = None  # Display name of the creator
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

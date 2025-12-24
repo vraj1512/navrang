@@ -73,8 +73,8 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     <h4 className="font-bold text-base sm:text-lg text-gray-900">
                       {isSettlement ? 'Settlement Payment' : 'Jewellery Entry'}
                     </h4>
-                    {/* Show creator badge for entries (not settlements) */}
-                    {!isSettlement && entry.created_by_name && (
+                    {/* Show creator badge for both entries and settlements */}
+                    {entry.created_by_name && (
                       <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">
                         👤 {entry.created_by_name}
                       </span>
