@@ -813,6 +813,19 @@ const LedgerView = () => {
                       </div>
 
                       {/* Voucher Images - Multi-voucher support */}
+                      {/* DEBUG: Show what we're receiving */}
+                      <div className="mb-4 p-3 bg-yellow-50 border border-yellow-300 rounded text-xs">
+                        <strong>🔍 DEBUG for Entry {entry.id?.substring(0, 8)}...</strong><br/>
+                        voucher_image: {entry.voucher_image ? 'YES' : 'NO'}<br/>
+                        voucher_images: {entry.voucher_images ? `YES (${entry.voucher_images.length} items)` : 'NO'}<br/>
+                        voucher_images type: {typeof entry.voucher_images}<br/>
+                        {entry.voucher_images && (
+                          <>
+                            Array contents: [{entry.voucher_images.join(', ')}]
+                          </>
+                        )}
+                      </div>
+
                       {entry.voucher_images && entry.voucher_images.length > 0 ? (
                         <div className="mb-4">
                           <p className="text-stone-600 text-sm mb-2 font-semibold">
