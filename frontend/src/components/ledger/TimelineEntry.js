@@ -247,28 +247,6 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
           {/* Expanded details */}
           {isExpanded && (
             <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
-              {/* DEBUG: Show voucher_images data */}
-              {!isSettlement && (
-                <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3 text-xs">
-                  <strong>🔍 DEBUG for Entry {entry.id?.substring(0, 8)}...</strong>
-                  <div className="mt-2 space-y-1">
-                    <div>voucher_image: {entry.voucher_image ? 'YES' : 'NO'}</div>
-                    <div>voucher_images: {entry.voucher_images ? `YES (${entry.voucher_images.length} items)` : 'NO'}</div>
-                    <div>voucher_images type: {typeof entry.voucher_images}</div>
-                    {entry.voucher_images && entry.voucher_images.length > 0 && (
-                      <div className="mt-2">
-                        <strong>Array contents:</strong>
-                        <ul className="list-disc list-inside mt-1 ml-2">
-                          {entry.voucher_images.map((img, idx) => (
-                            <li key={idx} className="truncate">Page {idx + 1}: {img}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Jewellery Entry Details */}
               {!isSettlement && entry.items?.map((item, idx) => (
                 <div key={idx} className="bg-white rounded-lg p-3 sm:p-4 border-2 border-gray-200">
