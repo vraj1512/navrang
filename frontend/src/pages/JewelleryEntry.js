@@ -427,7 +427,7 @@ const JewelleryEntry = () => {
 
     // Convert bulk data to single item format
     const bulkItem = {
-      purity: String(bulkData.purity || "916"),
+      purity: String(bulkData.purity || "92"),
       gross_weight: String(bulkData.grossWeight || "0"),
       net_weight: String(bulkData.netWeight || "0"),
       net_weight_touched: true,
@@ -1130,7 +1130,6 @@ const JewelleryEntry = () => {
                       >
                         <option value="">Select Purity</option>
                         <option value="999">999 - Pure Gold (24K)</option>
-                        <option value="916">916 - 22K Gold</option>
                         <option value="92">92% - ~22K Gold</option>
                         <option value="84">84% - ~20K Gold</option>
                         <option value="76">76% - ~18K Gold</option>
