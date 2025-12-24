@@ -1081,13 +1081,16 @@ const LedgerView = () => {
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
                         <Label className="text-sm">Purity</Label>
-                        <Input
-                          type="number"
-                          step="0.001"
-                          value={item.purity || ''}
-                          onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
-                        />
+                        <select
+                          value={item.purity || 92}
+                          onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value))}
+                          className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white"
+                        >
+                          <option value="999">999 - Pure Gold (24K)</option>
+                          <option value="92">92% - ~22K Gold</option>
+                          <option value="84">84% - ~20K Gold</option>
+                          <option value="76">76% - ~18K Gold</option>
+                        </select>
                       </div>
 
                       <div>
