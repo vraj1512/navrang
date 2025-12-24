@@ -712,7 +712,23 @@ const NotificationCenter = () => {
                   <div className="lg:w-80">
                     {/* Image Actions */}
                     <div className="space-y-3 mb-6">
-                      {approval.data.voucher_image && (
+                      {/* Multi-voucher support */}
+                      {approval.data.voucher_images && approval.data.voucher_images.length > 0 && (
+                        <div className="grid grid-cols-2 gap-2 mb-3">
+                          {approval.data.voucher_images.map((voucherImg, idx) => (
+                            <Button
+                              key={idx}
+                              onClick={() => viewImage(voucherImg, `📄 Voucher Page ${idx + 1}`)}
+                              className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs py-2"
+                            >
+                              📄 Page {idx + 1}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Fallback for old single voucher entries */}
+                      {!approval.data.voucher_images && approval.data.voucher_image && (
                         <Button
                           onClick={() => viewImage(approval.data.voucher_image, '📄 Voucher Image')}
                           className="w-full bg-blue-600 hover:bg-blue-700 text-white"
@@ -900,7 +916,20 @@ const NotificationCenter = () => {
               <div className="mb-6">
                 <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">🖼️ Attachments</h4>
                 <div className="flex gap-3 flex-wrap">
-                  {selectedApproval.data.voucher_image && (
+                  {/* Multi-voucher support */}
+                  {selectedApproval.data.voucher_images && selectedApproval.data.voucher_images.length > 0 && (
+                    selectedApproval.data.voucher_images.map((voucherImg, idx) => (
+                      <Button
+                        key={idx}
+                        onClick={() => viewImage(voucherImg, `📄 Voucher Page ${idx + 1}`)}
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3"
+                      >
+                        📄 Voucher Page {idx + 1}
+                      </Button>
+                    ))
+                  )}
+                  {/* Fallback for old single voucher entries */}
+                  {!selectedApproval.data.voucher_images && selectedApproval.data.voucher_image && (
                     <Button
                       onClick={() => viewImage(selectedApproval.data.voucher_image)}
                       className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3"
