@@ -89,6 +89,10 @@ async def create_jewellery_entry(
         # Admin can create directly - set status to "approved" automatically
         entry_dict = entry_obj.dict()
         entry_dict["status"] = "approved"  # Admin-created entries are auto-approved
+
+        # DEBUG: Log voucher images being saved
+        logging.info(f"💾 Saving entry with voucher_image={entry_dict.get('voucher_image')}, voucher_images={entry_dict.get('voucher_images')}")
+
         await database.db.jewellery_entries.insert_one(entry_dict)
 
         # Update entry_obj to return correct status
@@ -135,7 +139,11 @@ async def get_jewellery_entries(
     valid_items = []
     for e in result["items"]:
         try:
-            valid_items.append(JewelleryEntry(**e).dict())
+            entry_dict = JewelleryEntry(**e).dict()
+            # DEBUG: Log first entry to see voucher_images structure
+            if len(valid_items) == 0:
+                logging.info(f"📖 Reading entry {e.get('id')}: voucher_image={entry_dict.get('voucher_image')}, voucher_images={entry_dict.get('voucher_images')}")
+            valid_items.append(entry_dict)
         except Exception as validation_error:
             # Log validation error but don't crash
             logging.warning(f"Validation error for entry {e.get('id', 'unknown')}: {str(validation_error)}")
