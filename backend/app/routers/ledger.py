@@ -237,7 +237,9 @@ async def get_supplier_ledger(
                     "type": "Fine Metal Payment",
                     "amount": f"{settlement['amount']}g",
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
+                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "created_by_name": settlement.get('created_by_name')
                 })
             elif settlement['settlement_type'] == 'rate_cut':
                 total_fine -= settlement['amount']  # Subtract from fine metal owed
@@ -262,7 +264,9 @@ async def get_supplier_ledger(
                     "type": "Rate Cut",
                     "amount": amount_str,
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
+                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "created_by_name": settlement.get('created_by_name')
                 })
             elif settlement['settlement_type'] == 'money':
                 # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
@@ -274,7 +278,9 @@ async def get_supplier_ledger(
                     "type": "Cash Payment",
                     "amount": f"₹{cash_paid}",  # CRITICAL FIX: Display cash_paid instead of amount
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image')  # CRITICAL FIX: Include voucher image in response
+                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
+                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "created_by_name": settlement.get('created_by_name')
                 })
 
         # Remove MongoDB _id from supplier before creating Supplier model

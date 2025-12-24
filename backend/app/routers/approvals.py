@@ -150,7 +150,11 @@ async def approve_entry(
                     detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
                 )
             # Add to settlements collection (settlements don't have status field, so no need to update)
-            await database.db.settlements.insert_one(approval["data"])
+            settlement_data = approval["data"].copy()
+            # CRITICAL: Preserve who submitted this settlement for audit trail
+            settlement_data["created_by"] = approval.get("submitted_by")
+            settlement_data["created_by_name"] = approval.get("submitted_by_name")
+            await database.db.settlements.insert_one(settlement_data)
 
             # Invalidate ledger cache
             await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
@@ -285,7 +289,11 @@ async def bulk_approve_entries(
                     continue
 
                 # Insert settlement
-                await database.db.settlements.insert_one(approval["data"])
+                settlement_data = approval["data"].copy()
+                # CRITICAL: Preserve who submitted this settlement for audit trail
+                settlement_data["created_by"] = approval.get("submitted_by")
+                settlement_data["created_by_name"] = approval.get("submitted_by_name")
+                await database.db.settlements.insert_one(settlement_data)
 
                 # Invalidate cache
                 await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
@@ -472,6 +480,10 @@ async def edit_and_approve_entry(
 
     elif approval["type"] == "settlement":
         logging.info(f"Inserting settlement from approval {approval_id}")
+
+        # Set created_by from submitted_by (approval metadata), not from data
+        entry_data["created_by"] = approval["submitted_by"]
+        entry_data["created_by_name"] = approval.get("submitted_by_name")
 
         try:
             await database.db.settlements.insert_one(entry_data)
