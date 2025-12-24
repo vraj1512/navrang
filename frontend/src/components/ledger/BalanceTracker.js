@@ -17,9 +17,14 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
   const finePending = supplierDetails.total_fine_pending || 0;
   const cashPending = supplierDetails.total_cash_pending || 0;
 
+  // Use threshold for "zero" to handle floating point precision
+  const THRESHOLD = 0.01; // Consider anything less than 0.01 as zero
+  const fineIsSettled = Math.abs(finePending) < THRESHOLD;
+  const cashIsSettled = Math.abs(cashPending) < THRESHOLD;
+
   // Smart status determination
-  const fineStatus = finePending > 0 ? 'owed' : finePending < 0 ? 'excess' : 'clear';
-  const cashStatus = cashPending > 0 ? 'owed' : cashPending < 0 ? 'excess' : 'clear';
+  const fineStatus = fineIsSettled ? 'clear' : finePending > 0 ? 'owed' : 'excess';
+  const cashStatus = cashIsSettled ? 'clear' : cashPending > 0 ? 'owed' : 'excess';
 
   const getStatusColor = (status, type = 'bg') => {
     const colors = {
@@ -58,9 +63,9 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
           <div className="text-right">
             <p className="text-xs text-gray-500 uppercase tracking-wide">Balance Status</p>
             <p className={`text-sm font-bold mt-1 ${
-              finePending === 0 && cashPending === 0 ? 'text-green-600' : 'text-red-600'
+              fineIsSettled && cashIsSettled ? 'text-green-600' : 'text-red-600'
             }`}>
-              {finePending === 0 && cashPending === 0 ? '✓ All Clear' : '⚠ Pending'}
+              {fineIsSettled && cashIsSettled ? '✓ All Clear' : '⚠ Pending'}
             </p>
           </div>
         </div>
