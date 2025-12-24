@@ -126,6 +126,15 @@ const LedgerView = () => {
         entry.supplier_id === supplierId ||
         (entry.items && Array.isArray(entry.items) && entry.items.some(item => item.supplier_id === supplierId))
       );
+
+      // DEBUG: Log entries to check voucher_images field
+      console.log('📊 Ledger Entries:', supplierEntries.map(e => ({
+        id: e.id,
+        voucher_image: e.voucher_image,
+        voucher_images: e.voucher_images,
+        has_voucher_images: !!e.voucher_images
+      })));
+
       setFullEntries(supplierEntries);
     } catch (error) {
       console.error("Error fetching supplier details:", error);
