@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 
 
@@ -24,8 +24,9 @@ class JewelleryItem(BaseModel):
     class Config:
         extra = "ignore"
 
-    @validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
-               'ghat_weight', 'fine_payable', 'extra_charges', pre=True)
+    @field_validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
+                     'ghat_weight', 'fine_payable', 'extra_charges', mode='before')
+    @classmethod
     def coerce_to_float(cls, v):
         if v is None or v == '':
             return 0.0
@@ -34,14 +35,16 @@ class JewelleryItem(BaseModel):
         except (ValueError, TypeError):
             raise ValueError(f"Invalid numeric value: {v}")
 
-    @validator('gross_weight', 'net_weight', 'wastage_percent', 'ghat_weight',
-               'fine_payable', 'extra_charges')
+    @field_validator('gross_weight', 'net_weight', 'wastage_percent', 'ghat_weight',
+                     'fine_payable', 'extra_charges')
+    @classmethod
     def validate_non_negative(cls, v):
         if v < 0:
             raise ValueError('Value cannot be negative')
         return v
 
-    @validator('purity')
+    @field_validator('purity')
+    @classmethod
     def validate_purity(cls, v):
         if v < 0 or v > 999:
             raise ValueError('Purity must be between 0 and 999')
@@ -49,7 +52,8 @@ class JewelleryItem(BaseModel):
             return v / 10
         return v
 
-    @validator('wastage_percent')
+    @field_validator('wastage_percent')
+    @classmethod
     def validate_wastage_percent(cls, v):
         if v < 0:
             raise ValueError('Wastage cannot be negative')
@@ -57,13 +61,14 @@ class JewelleryItem(BaseModel):
             raise ValueError('Wastage percentage cannot exceed 50%')
         return v
 
-    @validator('net_weight')
-    def validate_net_weight(cls, v, values):
-        gross_weight = values.get('gross_weight', 0)
+    @model_validator(mode='after')
+    def validate_net_weight(self):
+        gross_weight = self.gross_weight
+        net_weight = self.net_weight
         tolerance = 0.5
-        if v > gross_weight + tolerance:
-            raise ValueError(f'Net weight ({v}g) cannot exceed gross weight ({gross_weight}g)')
-        return v
+        if net_weight > gross_weight + tolerance:
+            raise ValueError(f'Net weight ({net_weight}g) cannot exceed gross weight ({gross_weight}g)')
+        return self
 
 
 class JewelleryEntry(BaseModel):
@@ -79,27 +84,25 @@ class JewelleryEntry(BaseModel):
     status: str = "pending"
     created_at: str = Field(default_factory=get_ist_now_isoformat)
 
-    @validator('voucher_images', 'voucher_image', pre=True, always=True)
-    def validate_voucher_images(cls, v, values, field):
-        """Ensure at least one voucher image (either voucher_image or voucher_images)"""
-        if field.name == 'voucher_images':
-            # If voucher_images is provided, validate it
-            if v:
-                if not isinstance(v, list):
-                    raise ValueError('voucher_images must be a list')
-                if len(v) == 0:
-                    raise ValueError('voucher_images cannot be empty')
-                if len(v) > 10:
-                    raise ValueError('Maximum 10 voucher images allowed')
-                return v
-            # If voucher_images not provided, check if voucher_image exists
-            voucher_image = values.get('voucher_image')
-            if not voucher_image:
-                # Neither provided - will be caught by validation below
-                return None
-            # Convert single voucher_image to list
-            return [voucher_image]
+    @field_validator('voucher_images', mode='before')
+    @classmethod
+    def validate_voucher_images_field(cls, v):
+        """Validate voucher_images is a list with 1-10 items"""
+        if v is not None:
+            if not isinstance(v, list):
+                raise ValueError('voucher_images must be a list')
+            if len(v) == 0:
+                raise ValueError('voucher_images cannot be empty')
+            if len(v) > 10:
+                raise ValueError('Maximum 10 voucher images allowed')
         return v
+
+    @model_validator(mode='after')
+    def normalize_voucher_images(self):
+        """Convert single voucher_image to voucher_images list for backward compatibility"""
+        if self.voucher_images is None and self.voucher_image:
+            self.voucher_images = [self.voucher_image]
+        return self
 
     class Config:
         extra = "ignore"
@@ -116,28 +119,34 @@ class JewelleryEntryCreate(BaseModel):
     status: str = "pending"
     entry_date: Optional[str] = None  # Allow updating entry_date for backdating entries
 
-    @validator('voucher_images', 'voucher_image', pre=True, always=True)
-    def validate_at_least_one_voucher(cls, v, values, field):
-        """Ensure at least one voucher image is provided"""
-        if field.name == 'voucher_images':
-            # Check if either voucher_images or voucher_image is provided
-            if v:
-                if not isinstance(v, list):
-                    raise ValueError('voucher_images must be a list')
-                if len(v) == 0:
-                    raise ValueError('At least one voucher image is required')
-                if len(v) > 10:
-                    raise ValueError('Maximum 10 voucher images allowed')
-                return v
-            voucher_image = values.get('voucher_image')
-            if not voucher_image and field.name == 'voucher_images':
-                raise ValueError('At least one voucher image is required (voucher_image or voucher_images)')
-            if voucher_image and field.name == 'voucher_images':
-                # Convert single to list
-                return [voucher_image]
+    @field_validator('voucher_images', mode='before')
+    @classmethod
+    def validate_voucher_images_field(cls, v):
+        """Validate voucher_images is a list with 1-10 items"""
+        if v is not None:
+            if not isinstance(v, list):
+                raise ValueError('voucher_images must be a list')
+            if len(v) == 0:
+                raise ValueError('At least one voucher image is required')
+            if len(v) > 10:
+                raise ValueError('Maximum 10 voucher images allowed')
         return v
 
-    @validator('entry_date')
+    @model_validator(mode='after')
+    def validate_at_least_one_voucher(self):
+        """Ensure at least one voucher image is provided"""
+        # Convert single voucher_image to voucher_images list
+        if self.voucher_images is None and self.voucher_image:
+            self.voucher_images = [self.voucher_image]
+
+        # Ensure at least one voucher exists
+        if not self.voucher_images and not self.voucher_image:
+            raise ValueError('At least one voucher image is required (voucher_image or voucher_images)')
+
+        return self
+
+    @field_validator('entry_date')
+    @classmethod
     def validate_entry_date(cls, v):
         """
         🚨 P1 FIX: Validate entry date is not in the future
@@ -166,7 +175,8 @@ class JewelleryEntryCreate(BaseModel):
                 # If it's a parse error, let it through (will be caught elsewhere)
         return v
 
-    @validator('items')
+    @field_validator('items')
+    @classmethod
     def validate_items_not_empty(cls, v):
         if not v or len(v) == 0:
             raise ValueError('Entry must have at least one item')
