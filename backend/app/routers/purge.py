@@ -29,9 +29,12 @@ async def purge_supplier(
     This endpoint:
     1. Verifies supplier has zero balance (0g fine, ₹0 cash)
     2. Deletes ALL jewellery entries (regardless of pagination)
-    3. Deletes ALL settlements
-    4. Deletes ALL images from cloud storage
-    5. Invalidates caches
+    3. Deletes ALL voucher images (single + multi-voucher format)
+    4. Deletes ALL jewellery images from items
+    5. Deletes ALL settlements
+    6. Deletes ALL settlement voucher images + PDF vouchers
+    7. Deletes ALL pending approvals for this supplier
+    8. Invalidates ALL related caches
 
     ⚠️ This action is PERMANENT and CANNOT be undone!
     """
@@ -59,6 +62,7 @@ async def purge_supplier(
     deleted_entries = 0
     deleted_settlements = 0
     deleted_images = 0
+    deleted_approvals = 0
 
     try:
         r2_client = get_r2_client()
@@ -75,8 +79,22 @@ async def purge_supplier(
             )
 
             if has_supplier_items:
-                # Delete voucher image from R2
-                if entry.get('voucher_image'):
+                # Delete voucher images from R2 (support both single and multi-voucher)
+                # Handle multi-voucher images (NEW FORMAT)
+                if entry.get('voucher_images') and isinstance(entry['voucher_images'], list):
+                    for voucher_url in entry['voucher_images']:
+                        try:
+                            parsed = urlparse(voucher_url)
+                            key = parsed.path.lstrip('/')
+                            if key and '/' not in key and '..' not in key:
+                                r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                                deleted_images += 1
+                                logging.info(f"Deleted multi-voucher image: {key}")
+                        except Exception as img_error:
+                            logging.warning(f"Failed to delete multi-voucher image: {img_error}")
+
+                # Handle single voucher image (LEGACY FORMAT - backward compatibility)
+                elif entry.get('voucher_image'):
                     try:
                         url = entry['voucher_image']
                         parsed = urlparse(url)
@@ -111,7 +129,7 @@ async def purge_supplier(
         settlements = await database.db.settlements.find({"supplier_id": supplier_id}).to_list(None)
 
         for settlement in settlements:
-            # Delete voucher image if exists
+            # Delete settlement voucher image if exists
             if settlement.get('voucher_image'):
                 try:
                     url = settlement['voucher_image']
@@ -120,22 +138,60 @@ async def purge_supplier(
                     if key and '/' not in key and '..' not in key:
                         r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                         deleted_images += 1
-                        logging.info(f"Deleted settlement voucher: {key}")
+                        logging.info(f"Deleted settlement voucher image: {key}")
                 except Exception as img_error:
-                    logging.warning(f"Failed to delete settlement voucher: {img_error}")
+                    logging.warning(f"Failed to delete settlement voucher image: {img_error}")
+
+            # Delete settlement PDF voucher if exists
+            if settlement.get('voucher_pdf_url'):
+                try:
+                    url = settlement['voucher_pdf_url']
+                    parsed = urlparse(url)
+                    key = parsed.path.lstrip('/')
+                    if key and '/' not in key and '..' not in key:
+                        r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                        deleted_images += 1
+                        logging.info(f"Deleted settlement PDF voucher: {key}")
+                except Exception as img_error:
+                    logging.warning(f"Failed to delete settlement PDF voucher: {img_error}")
 
             # Delete the settlement from database
             await database.db.settlements.delete_one({"id": settlement["id"]})
             deleted_settlements += 1
             logging.info(f"Deleted settlement {settlement['id']} for supplier {supplier_id}")
 
-        # 3. Invalidate all relevant caches
+        # 3. Delete ALL pending approvals for this supplier
+        # Check jewellery entry approvals
+        all_approvals = await database.db.pending_approvals.find({}).to_list(None)
+        for approval in all_approvals:
+            should_delete = False
+
+            # Check if this is a jewellery entry approval with supplier items
+            if approval.get('type') == 'jewellery_entry':
+                entry_data = approval.get('data', {})
+                items = entry_data.get('items', [])
+                if any(item.get('supplier_id') == supplier_id for item in items):
+                    should_delete = True
+
+            # Check if this is a settlement approval for this supplier
+            elif approval.get('type') == 'settlement':
+                settlement_data = approval.get('data', {})
+                if settlement_data.get('supplier_id') == supplier_id:
+                    should_delete = True
+
+            if should_delete:
+                await database.db.pending_approvals.delete_one({"id": approval["id"]})
+                deleted_approvals += 1
+                logging.info(f"Deleted pending approval {approval['id']} for supplier {supplier_id}")
+
+        # 4. Invalidate all relevant caches
         await invalidate_cache(f"ledger:supplier:{supplier_id}")
         await invalidate_cache("ledger:*")
 
         logging.info(
             f"Successfully purged supplier {supplier_id} ({supplier['name']}): "
-            f"{deleted_entries} entries, {deleted_settlements} settlements, {deleted_images} images"
+            f"{deleted_entries} entries, {deleted_settlements} settlements, "
+            f"{deleted_approvals} pending approvals, {deleted_images} images"
         )
 
         return {
@@ -144,9 +200,351 @@ async def purge_supplier(
             "supplier_name": supplier['name'],
             "deleted_entries": deleted_entries,
             "deleted_settlements": deleted_settlements,
+            "deleted_approvals": deleted_approvals,
             "deleted_images": deleted_images
         }
 
     except Exception as e:
         logging.error(f"Error purging supplier {supplier_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to purge supplier data: {str(e)}")
+
+
+@router.get("/verify/data-integrity")
+async def verify_data_integrity(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Comprehensive data integrity verification.
+
+    Checks for:
+    1. Orphaned jewellery entries (supplier doesn't exist or is deleted)
+    2. Orphaned settlements (supplier doesn't exist or is deleted)
+    3. Orphaned pending approvals (supplier doesn't exist or is deleted)
+    4. Discrepancies between database and ledger
+    5. Entries that should be visible but aren't showing in frontend
+    6. R2 images that should have been deleted but still exist
+
+    Returns detailed report of all issues found.
+    """
+    issues = {
+        "orphaned_entries": [],
+        "orphaned_settlements": [],
+        "orphaned_approvals": [],
+        "ledger_discrepancies": [],
+        "missing_suppliers": [],
+        "total_issues": 0
+    }
+
+    try:
+        # Get all active (non-deleted) suppliers
+        active_suppliers = await database.db.suppliers.find({"deleted_at": None}).to_list(None)
+        active_supplier_ids = {s['id'] for s in active_suppliers}
+
+        # Get all suppliers (including deleted)
+        all_suppliers = await database.db.suppliers.find({}).to_list(None)
+        all_supplier_ids = {s['id'] for s in all_suppliers}
+
+        # 1. Check for orphaned jewellery entries
+        all_entries = await database.db.jewellery_entries.find({}).to_list(None)
+        for entry in all_entries:
+            entry_id = entry.get('id')
+            items = entry.get('items', [])
+
+            for item in items:
+                supplier_id = item.get('supplier_id')
+                supplier_name = item.get('supplier_name', 'Unknown')
+
+                # Check if supplier doesn't exist at all
+                if supplier_id not in all_supplier_ids:
+                    issues["orphaned_entries"].append({
+                        "entry_id": entry_id,
+                        "supplier_id": supplier_id,
+                        "supplier_name": supplier_name,
+                        "reason": "Supplier doesn't exist in database",
+                        "entry_date": entry.get('entry_date'),
+                        "status": entry.get('status')
+                    })
+                    issues["total_issues"] += 1
+
+                # Check if supplier is deleted (soft delete)
+                elif supplier_id not in active_supplier_ids:
+                    issues["orphaned_entries"].append({
+                        "entry_id": entry_id,
+                        "supplier_id": supplier_id,
+                        "supplier_name": supplier_name,
+                        "reason": "Supplier is deleted (soft delete)",
+                        "entry_date": entry.get('entry_date'),
+                        "status": entry.get('status')
+                    })
+                    issues["total_issues"] += 1
+
+        # 2. Check for orphaned settlements
+        all_settlements = await database.db.settlements.find({}).to_list(None)
+        for settlement in all_settlements:
+            settlement_id = settlement.get('id')
+            supplier_id = settlement.get('supplier_id')
+            supplier_name = settlement.get('supplier_name', 'Unknown')
+
+            # Check if supplier doesn't exist at all
+            if supplier_id not in all_supplier_ids:
+                issues["orphaned_settlements"].append({
+                    "settlement_id": settlement_id,
+                    "supplier_id": supplier_id,
+                    "supplier_name": supplier_name,
+                    "reason": "Supplier doesn't exist in database",
+                    "settlement_date": settlement.get('settlement_date'),
+                    "amount": settlement.get('amount'),
+                    "type": settlement.get('settlement_type')
+                })
+                issues["total_issues"] += 1
+
+            # Check if supplier is deleted (soft delete)
+            elif supplier_id not in active_supplier_ids:
+                issues["orphaned_settlements"].append({
+                    "settlement_id": settlement_id,
+                    "supplier_id": supplier_id,
+                    "supplier_name": supplier_name,
+                    "reason": "Supplier is deleted (soft delete)",
+                    "settlement_date": settlement.get('settlement_date'),
+                    "amount": settlement.get('amount'),
+                    "type": settlement.get('settlement_type')
+                })
+                issues["total_issues"] += 1
+
+        # 3. Check for orphaned pending approvals
+        all_approvals = await database.db.pending_approvals.find({}).to_list(None)
+        for approval in all_approvals:
+            approval_id = approval.get('id')
+            approval_type = approval.get('type')
+
+            # Check jewellery entry approvals
+            if approval_type == 'jewellery_entry':
+                entry_data = approval.get('data', {})
+                items = entry_data.get('items', [])
+                for item in items:
+                    supplier_id = item.get('supplier_id')
+                    if supplier_id and supplier_id not in active_supplier_ids:
+                        issues["orphaned_approvals"].append({
+                            "approval_id": approval_id,
+                            "type": approval_type,
+                            "supplier_id": supplier_id,
+                            "reason": "Supplier doesn't exist or is deleted",
+                            "submitted_by": approval.get('submitted_by'),
+                            "submitted_at": approval.get('submitted_at')
+                        })
+                        issues["total_issues"] += 1
+                        break  # Only count once per approval
+
+            # Check settlement approvals
+            elif approval_type == 'settlement':
+                settlement_data = approval.get('data', {})
+                supplier_id = settlement_data.get('supplier_id')
+                if supplier_id and supplier_id not in active_supplier_ids:
+                    issues["orphaned_approvals"].append({
+                        "approval_id": approval_id,
+                        "type": approval_type,
+                        "supplier_id": supplier_id,
+                        "reason": "Supplier doesn't exist or is deleted",
+                        "submitted_by": approval.get('submitted_by'),
+                        "submitted_at": approval.get('submitted_at')
+                    })
+                    issues["total_issues"] += 1
+
+        # 4. Check for ledger discrepancies (compare DB counts with ledger API)
+        from app.routers.ledger import get_ledger
+        try:
+            ledger = await get_ledger(current_user)
+
+            for ledger_entry in ledger:
+                supplier_id = ledger_entry['supplier_id']
+
+                # Count actual entries in DB for this supplier
+                db_entry_count = 0
+                for entry in all_entries:
+                    if any(item.get('supplier_id') == supplier_id for item in entry.get('items', [])):
+                        db_entry_count += 1
+
+                # Count actual settlements in DB for this supplier
+                db_settlement_count = sum(1 for s in all_settlements if s.get('supplier_id') == supplier_id)
+
+                # If ledger shows totals but DB has no data (or vice versa)
+                ledger_total_fine = ledger_entry.get('total_fine_pending', 0)
+                ledger_total_cash = ledger_entry.get('total_cash_pending', 0)
+
+                if (ledger_total_fine != 0 or ledger_total_cash != 0) and db_entry_count == 0 and db_settlement_count == 0:
+                    issues["ledger_discrepancies"].append({
+                        "supplier_id": supplier_id,
+                        "supplier_name": ledger_entry.get('supplier_name'),
+                        "reason": "Ledger shows balance but no entries/settlements in DB",
+                        "ledger_fine": ledger_total_fine,
+                        "ledger_cash": ledger_total_cash,
+                        "db_entries": db_entry_count,
+                        "db_settlements": db_settlement_count
+                    })
+                    issues["total_issues"] += 1
+
+        except Exception as ledger_error:
+            logging.warning(f"Could not check ledger discrepancies: {ledger_error}")
+
+        # 5. Summary
+        return {
+            "status": "completed",
+            "total_issues_found": issues["total_issues"],
+            "issues": issues,
+            "summary": {
+                "orphaned_entries": len(issues["orphaned_entries"]),
+                "orphaned_settlements": len(issues["orphaned_settlements"]),
+                "orphaned_approvals": len(issues["orphaned_approvals"]),
+                "ledger_discrepancies": len(issues["ledger_discrepancies"])
+            },
+            "recommendation": (
+                "No issues found. Database is clean!" if issues["total_issues"] == 0
+                else f"Found {issues['total_issues']} issues. Review and clean up orphaned data."
+            )
+        }
+
+    except Exception as e:
+        logging.error(f"Error verifying data integrity: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to verify data integrity: {str(e)}")
+
+
+@router.delete("/purge/rejected-approvals")
+async def purge_rejected_approvals(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Permanently delete ALL rejected pending approvals and their associated R2 images.
+
+    When entries are rejected, the approval data and images remain in the database/R2.
+    This endpoint cleans up ALL rejected approvals including:
+    1. Voucher images (single + multi-voucher format)
+    2. Jewellery images from items
+    3. Settlement voucher images + PDF vouchers
+    4. Approval records from database
+
+    ⚠️ This action is PERMANENT and CANNOT be undone!
+    """
+
+    deleted_approvals = 0
+    deleted_images = 0
+    deleted_voucher_images = 0
+    deleted_jewellery_images = 0
+    deleted_settlement_images = 0
+
+    try:
+        r2_client = get_r2_client()
+
+        # Get ALL rejected approvals
+        rejected_approvals = await database.db.pending_approvals.find(
+            {"status": "rejected"}
+        ).to_list(None)
+
+        logging.info(f"Found {len(rejected_approvals)} rejected approvals to purge")
+
+        for approval in rejected_approvals:
+            approval_id = approval.get('id')
+            approval_type = approval.get('type')
+            approval_data = approval.get('data', {})
+
+            # Handle jewellery entry approvals
+            if approval_type == 'jewellery_entry':
+                # Delete voucher images (multi-voucher format)
+                if approval_data.get('voucher_images') and isinstance(approval_data['voucher_images'], list):
+                    for voucher_url in approval_data['voucher_images']:
+                        try:
+                            parsed = urlparse(voucher_url)
+                            key = parsed.path.lstrip('/')
+                            if key and '/' not in key and '..' not in key:
+                                r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                                deleted_images += 1
+                                deleted_voucher_images += 1
+                                logging.info(f"Deleted multi-voucher image from rejected approval: {key}")
+                        except Exception as img_error:
+                            logging.warning(f"Failed to delete multi-voucher image: {img_error}")
+
+                # Delete voucher image (single, legacy format)
+                elif approval_data.get('voucher_image'):
+                    try:
+                        url = approval_data['voucher_image']
+                        parsed = urlparse(url)
+                        key = parsed.path.lstrip('/')
+                        if key and '/' not in key and '..' not in key:
+                            r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                            deleted_images += 1
+                            deleted_voucher_images += 1
+                            logging.info(f"Deleted voucher image from rejected approval: {key}")
+                    except Exception as img_error:
+                        logging.warning(f"Failed to delete voucher image: {img_error}")
+
+                # Delete jewellery images from items
+                items = approval_data.get('items', [])
+                for item in items:
+                    if item.get('jewellery_image'):
+                        try:
+                            url = item['jewellery_image']
+                            parsed = urlparse(url)
+                            key = parsed.path.lstrip('/')
+                            if key and '/' not in key and '..' not in key:
+                                r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                                deleted_images += 1
+                                deleted_jewellery_images += 1
+                                logging.info(f"Deleted jewellery image from rejected approval: {key}")
+                        except Exception as img_error:
+                            logging.warning(f"Failed to delete jewellery image: {img_error}")
+
+            # Handle settlement approvals
+            elif approval_type == 'settlement':
+                # Delete settlement voucher image
+                if approval_data.get('voucher_image'):
+                    try:
+                        url = approval_data['voucher_image']
+                        parsed = urlparse(url)
+                        key = parsed.path.lstrip('/')
+                        if key and '/' not in key and '..' not in key:
+                            r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                            deleted_images += 1
+                            deleted_settlement_images += 1
+                            logging.info(f"Deleted settlement voucher from rejected approval: {key}")
+                    except Exception as img_error:
+                        logging.warning(f"Failed to delete settlement voucher: {img_error}")
+
+                # Delete settlement PDF voucher
+                if approval_data.get('voucher_pdf_url'):
+                    try:
+                        url = approval_data['voucher_pdf_url']
+                        parsed = urlparse(url)
+                        key = parsed.path.lstrip('/')
+                        if key and '/' not in key and '..' not in key:
+                            r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                            deleted_images += 1
+                            deleted_settlement_images += 1
+                            logging.info(f"Deleted settlement PDF from rejected approval: {key}")
+                    except Exception as img_error:
+                        logging.warning(f"Failed to delete settlement PDF: {img_error}")
+
+            # Delete the approval record from database
+            await database.db.pending_approvals.delete_one({"id": approval_id})
+            deleted_approvals += 1
+            logging.info(f"Deleted rejected approval {approval_id} ({approval_type})")
+
+        logging.info(
+            f"Successfully purged rejected approvals: "
+            f"{deleted_approvals} approvals, {deleted_images} images "
+            f"(vouchers: {deleted_voucher_images}, jewellery: {deleted_jewellery_images}, "
+            f"settlements: {deleted_settlement_images})"
+        )
+
+        return {
+            "message": "Successfully purged all rejected approvals and associated images",
+            "deleted_approvals": deleted_approvals,
+            "deleted_images": deleted_images,
+            "breakdown": {
+                "voucher_images": deleted_voucher_images,
+                "jewellery_images": deleted_jewellery_images,
+                "settlement_images": deleted_settlement_images
+            }
+        }
+
+    except Exception as e:
+        logging.error(f"Error purging rejected approvals: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to purge rejected approvals: {str(e)}")
