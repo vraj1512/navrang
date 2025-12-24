@@ -803,11 +803,34 @@ const LedgerView = () => {
                         ))}
                       </div>
 
-                      {/* Voucher Image */}
-                      {entry.voucher_image && (
+                      {/* Voucher Images - Multi-voucher support */}
+                      {entry.voucher_images && entry.voucher_images.length > 0 ? (
+                        <div className="mb-4">
+                          <p className="text-stone-600 text-sm mb-2 font-semibold">
+                            Voucher Images ({entry.voucher_images.length} page{entry.voucher_images.length !== 1 ? 's' : ''}):
+                          </p>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                            {entry.voucher_images.map((voucherImg, idx) => (
+                              <button
+                                key={idx}
+                                onClick={() => viewImage(
+                                  voucherImg.startsWith('http') ? voucherImg : `${BACKEND_URL}/uploads/${voucherImg}`,
+                                  `Voucher Page ${idx + 1}`
+                                )}
+                                className="btn-primary text-sm px-4 py-2"
+                              >
+                                📄 Page {idx + 1}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : entry.voucher_image && (
                         <div className="mb-4">
                           <button
-                            onClick={() => viewImage(entry.voucher_image.startsWith('http') ? entry.voucher_image : `${BACKEND_URL}/uploads/${entry.voucher_image}`, "Voucher Image")}
+                            onClick={() => viewImage(
+                              entry.voucher_image.startsWith('http') ? entry.voucher_image : `${BACKEND_URL}/uploads/${entry.voucher_image}`,
+                              "Voucher Image"
+                            )}
                             className="btn-primary"
                           >
                             📄 View Voucher Image
@@ -855,8 +878,28 @@ const LedgerView = () => {
                             </p>
                           )}
 
-                          {/* Voucher Image */}
-                          {settlement.voucher_image && (
+                          {/* Voucher Images - Multi-voucher support */}
+                          {settlement.voucher_images && settlement.voucher_images.length > 0 ? (
+                            <div className="mt-4">
+                              <p className="text-green-700 text-sm mb-2 font-semibold">
+                                Voucher Images ({settlement.voucher_images.length} page{settlement.voucher_images.length !== 1 ? 's' : ''}):
+                              </p>
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                {settlement.voucher_images.map((voucherImg, idx) => (
+                                  <button
+                                    key={idx}
+                                    onClick={() => viewImage(
+                                      voucherImg.startsWith('http') ? voucherImg : `${BACKEND_URL}/uploads/${voucherImg}`,
+                                      `Settlement Voucher Page ${idx + 1}`
+                                    )}
+                                    className="btn-primary text-sm px-4 py-2"
+                                  >
+                                    📄 Page {idx + 1}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : settlement.voucher_image && (
                             <div className="mt-4">
                               <button
                                 onClick={() => viewImage(
