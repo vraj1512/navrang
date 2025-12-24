@@ -125,9 +125,6 @@ async def approve_entry(
             entry_obj = JewelleryEntry(**entry_data)
             normalized_data = entry_obj.dict()
 
-            # DEBUG: Log the normalized data
-            logging.info(f"✅ Approving entry: voucher_image={normalized_data.get('voucher_image')}, voucher_images={normalized_data.get('voucher_images')}")
-
             await database.db.jewellery_entries.insert_one(normalized_data)
 
             # Invalidate ledger cache for affected suppliers
@@ -442,7 +439,6 @@ async def edit_and_approve_entry(
             # CRITICAL: Log entry data before insert to debug disappearing entries
             logging.info(f"Inserting jewellery entry from approval {approval_id}")
             logging.info(f"Entry has {len(normalized_data.get('items', []))} items")
-            logging.info(f"Voucher images after normalization: voucher_image={normalized_data.get('voucher_image')}, voucher_images={normalized_data.get('voucher_images')}")
 
             insert_result = await database.db.jewellery_entries.insert_one(normalized_data)
             logging.info(f"Successfully inserted entry with ID: {normalized_data.get('id', 'NO_ID')}")
