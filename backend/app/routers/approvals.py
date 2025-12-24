@@ -413,7 +413,26 @@ async def edit_and_approve_entry(
 
     # Process the approved entry with updated data
     if approval["type"] == "jewellery_entry":
-        await database.db.jewellery_entries.insert_one(entry_data)
+        # CRITICAL: Log entry data before insert to debug disappearing entries
+        logging.info(f"Inserting jewellery entry from approval {approval_id}")
+        logging.info(f"Entry has {len(entry_data.get('items', []))} items")
+        logging.info(f"Voucher image: {entry_data.get('voucher_image', 'MISSING')}")
+
+        try:
+            insert_result = await database.db.jewellery_entries.insert_one(entry_data)
+            logging.info(f"Successfully inserted entry with ID: {entry_data.get('id', 'NO_ID')}")
+        except Exception as insert_error:
+            logging.error(f"CRITICAL: Failed to insert jewellery entry: {str(insert_error)}")
+            logging.error(f"Entry data keys: {list(entry_data.keys())}")
+            # Rollback approval status
+            await database.db.pending_approvals.update_one(
+                {"id": approval_id},
+                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+            )
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to save entry to database: {str(insert_error)}"
+            )
 
         # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
         supplier_ids = set(item["supplier_id"] for item in entry_data["items"])
@@ -422,7 +441,22 @@ async def edit_and_approve_entry(
         await invalidate_cache("ledger:*")
 
     elif approval["type"] == "settlement":
-        await database.db.settlements.insert_one(entry_data)
+        logging.info(f"Inserting settlement from approval {approval_id}")
+
+        try:
+            await database.db.settlements.insert_one(entry_data)
+            logging.info(f"Successfully inserted settlement")
+        except Exception as insert_error:
+            logging.error(f"CRITICAL: Failed to insert settlement: {str(insert_error)}")
+            # Rollback approval status
+            await database.db.pending_approvals.update_one(
+                {"id": approval_id},
+                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+            )
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to save settlement to database: {str(insert_error)}"
+            )
 
         # CRITICAL FIX #24: Invalidate ledger cache for settlement supplier
         await invalidate_cache(f"ledger:supplier:{entry_data['supplier_id']}")

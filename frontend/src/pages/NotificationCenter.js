@@ -1017,7 +1017,7 @@ const NotificationCenter = () => {
                               const purityVal = parseFloat(e.target.value);
                               newItems[index].purity = purityVal;
                               // Auto-disable wastage for 999 purity
-                              if (purityVal === 999) {
+                              if (purityVal >= 99.9) {
                                 newItems[index].wastage_percent = 0;
                               }
                               // Auto-calculate fine payable
@@ -1032,11 +1032,10 @@ const NotificationCenter = () => {
                             className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
                           >
                             <option value="">Select Purity</option>
-                            <option value="92">92</option>
-                            <option value="84">84</option>
-                            <option value="76">76</option>
-                            <option value="70">70</option>
-                            <option value="999">999 (Pure Gold)</option>
+                            <option value="999">999 - Pure Gold (24K)</option>
+                            <option value="92">92% - ~22K Gold</option>
+                            <option value="84">84% - ~20K Gold</option>
+                            <option value="76">76% - ~18K Gold</option>
                           </select>
                         </div>
 

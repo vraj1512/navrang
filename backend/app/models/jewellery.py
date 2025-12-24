@@ -72,10 +72,34 @@ class JewelleryEntry(BaseModel):
     entry_date: str = Field(default_factory=get_ist_now_isoformat)
     # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
     items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
-    voucher_image: str
+    # Support both single and multiple voucher images for backward compatibility
+    voucher_image: Optional[str] = None  # Deprecated but kept for backward compatibility
+    voucher_images: Optional[List[str]] = None  # New: Support multiple voucher pages
     notes: Optional[str] = None
     status: str = "pending"
     created_at: str = Field(default_factory=get_ist_now_isoformat)
+
+    @validator('voucher_images', 'voucher_image', pre=True, always=True)
+    def validate_voucher_images(cls, v, values, field):
+        """Ensure at least one voucher image (either voucher_image or voucher_images)"""
+        if field.name == 'voucher_images':
+            # If voucher_images is provided, validate it
+            if v:
+                if not isinstance(v, list):
+                    raise ValueError('voucher_images must be a list')
+                if len(v) == 0:
+                    raise ValueError('voucher_images cannot be empty')
+                if len(v) > 10:
+                    raise ValueError('Maximum 10 voucher images allowed')
+                return v
+            # If voucher_images not provided, check if voucher_image exists
+            voucher_image = values.get('voucher_image')
+            if not voucher_image:
+                # Neither provided - will be caught by validation below
+                return None
+            # Convert single voucher_image to list
+            return [voucher_image]
+        return v
 
     class Config:
         extra = "ignore"
@@ -85,10 +109,33 @@ class JewelleryEntryCreate(BaseModel):
     """Jewellery entry creation model"""
     # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
     items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
-    voucher_image: str
+    # Support both single and multiple voucher images
+    voucher_image: Optional[str] = None  # Backward compatibility
+    voucher_images: Optional[List[str]] = None  # New: Multiple voucher pages
     notes: Optional[str] = None
     status: str = "pending"
     entry_date: Optional[str] = None  # Allow updating entry_date for backdating entries
+
+    @validator('voucher_images', 'voucher_image', pre=True, always=True)
+    def validate_at_least_one_voucher(cls, v, values, field):
+        """Ensure at least one voucher image is provided"""
+        if field.name == 'voucher_images':
+            # Check if either voucher_images or voucher_image is provided
+            if v:
+                if not isinstance(v, list):
+                    raise ValueError('voucher_images must be a list')
+                if len(v) == 0:
+                    raise ValueError('At least one voucher image is required')
+                if len(v) > 10:
+                    raise ValueError('Maximum 10 voucher images allowed')
+                return v
+            voucher_image = values.get('voucher_image')
+            if not voucher_image and field.name == 'voucher_images':
+                raise ValueError('At least one voucher image is required (voucher_image or voucher_images)')
+            if voucher_image and field.name == 'voucher_images':
+                # Convert single to list
+                return [voucher_image]
+        return v
 
     @validator('entry_date')
     def validate_entry_date(cls, v):
