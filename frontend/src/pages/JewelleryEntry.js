@@ -34,8 +34,9 @@ const JewelleryEntry = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
-  const [voucherImage, setVoucherImage] = useState(null);
-  const [voucherPreview, setVoucherPreview] = useState("");
+  // Multi-voucher support
+  const [voucherImages, setVoucherImages] = useState([]);
+  const [voucherPreviews, setVoucherPreviews] = useState([]);
   const [notes, setNotes] = useState("");
 
   // Bulk mode toggle
@@ -252,18 +253,19 @@ const JewelleryEntry = () => {
       const imageUrl = response.data.url;
 
       if (type === "voucher") {
-        setVoucherImage(response.data.url);
-        setVoucherPreview(imageUrl);
-        validateField("voucherImage", response.data.url);
-        markFieldTouched("voucherImage");
+        // Add to voucher images array
+        setVoucherImages(prev => [...prev, response.data.url]);
+        setVoucherPreviews(prev => [...prev, imageUrl]);
+        validateField("voucherImages", [...voucherImages, response.data.url]);
+        markFieldTouched("voucherImages");
+        toast.success(`✅ Voucher page ${voucherImages.length + 1} uploaded!`, { id: loadingToastId });
       } else {
         const updatedItems = [...items];
         updatedItems[index].jewellery_image = response.data.url;
         updatedItems[index].jewellery_preview = imageUrl;
         setItems(updatedItems);
+        toast.success("✅ Item image uploaded successfully!", { id: loadingToastId });
       }
-
-      toast.success("✅ Image uploaded successfully!", { id: loadingToastId });
     } catch (error) {
       console.error("Error uploading image:", error);
       if (error.response) {
@@ -272,6 +274,30 @@ const JewelleryEntry = () => {
         toast.error("❌ Failed to upload image - please check connection", { id: loadingToastId });
       }
     }
+  };
+
+  // Handle multiple voucher file selection
+  const handleMultipleVoucherUpload = async (files) => {
+    if (!files || files.length === 0) return;
+
+    const fileArray = Array.from(files);
+    const maxFiles = 10;
+
+    if (voucherImages.length + fileArray.length > maxFiles) {
+      toast.error(`Maximum ${maxFiles} voucher images allowed! You can upload ${maxFiles - voucherImages.length} more.`);
+      return;
+    }
+
+    for (let i = 0; i < fileArray.length; i++) {
+      await handleImageUpload(0, fileArray[i], "voucher");
+    }
+  };
+
+  // Remove a voucher image
+  const removeVoucherImage = (indexToRemove) => {
+    setVoucherImages(prev => prev.filter((_, i) => i !== indexToRemove));
+    setVoucherPreviews(prev => prev.filter((_, i) => i !== indexToRemove));
+    toast.success(`Removed voucher page ${indexToRemove + 1}`);
   };
 
   const addItem = () => {
@@ -329,8 +355,8 @@ const JewelleryEntry = () => {
         return true;
 
       case 3:
-        if (!voucherImage) {
-          toast.error("Voucher image is mandatory");
+        if (!voucherImages || voucherImages.length === 0) {
+          toast.error("At least one voucher image is required");
           return false;
         }
         return true;
@@ -422,13 +448,13 @@ const JewelleryEntry = () => {
           item_description: item.item_description || "",
           jewellery_image: item.jewellery_image
         })),
-        voucher_image: voucherImage,
+        voucher_images: voucherImages, // Multi-voucher support
         notes: notes,
         status: "pending"
       };
 
       await apiClient.post('/jewellery-entries', entryData);
-      toast.success("✅ Jewellery entry created successfully!");
+      toast.success(`✅ Jewellery entry created successfully with ${voucherImages.length} voucher page(s)!`);
 
       // Reset form
       setCurrentStep(1);
@@ -446,8 +472,8 @@ const JewelleryEntry = () => {
         jewellery_image: null,
         jewellery_preview: ""
       }]);
-      setVoucherImage(null);
-      setVoucherPreview("");
+      setVoucherImages([]);
+      setVoucherPreviews([]);
       setNotes("");
       setFieldErrors({});
       setTouchedFields({});
@@ -698,47 +724,65 @@ const JewelleryEntry = () => {
                   </div>
 
                   <div className="space-y-6">
-                    {/* Voucher Image */}
+                    {/* Voucher Images (Multi-upload) */}
                     <div>
                       <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                        Voucher Image <span className="text-red-500">*</span>
+                        Voucher Images <span className="text-red-500">*</span>
+                        <span className="text-xs text-gray-500 ml-2">({voucherImages.length}/10 uploaded)</span>
                       </Label>
+
                       <label className="cursor-pointer block">
                         <div className={`
                           flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                          ${hasFieldError("voucherImage") ? 'border-red-500 bg-red-50' : ''}
-                          ${isFieldValid("voucherImage") ? 'border-blue-500 bg-blue-50' : ''}
-                          ${!hasFieldError("voucherImage") && !isFieldValid("voucherImage") ? 'border-gray-300 hover:border-blue-500' : ''}
+                          ${voucherImages.length === 0 ? 'border-red-300 bg-red-50/30' : 'border-blue-300 bg-blue-50/30'}
+                          hover:border-blue-500 hover:bg-blue-50
                         `}>
                           <Upload className="w-12 h-12 text-gray-400 mb-2" />
-                          <span className="text-sm text-gray-600 font-medium">Click to upload voucher</span>
-                          <span className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB</span>
+                          <span className="text-sm text-gray-600 font-medium">Click to add voucher page(s)</span>
+                          <span className="text-xs text-gray-500 mt-1">Select multiple files (PNG, JPG up to 10MB each)</span>
+                          <span className="text-xs text-blue-600 mt-1">💡 You can upload up to 10 voucher pages</span>
                         </div>
                         <input
                           type="file"
                           accept="image/*"
-                          onChange={(e) => handleImageUpload(0, e.target.files[0], "voucher")}
+                          multiple
+                          onChange={(e) => handleMultipleVoucherUpload(e.target.files)}
                           className="hidden"
                         />
                       </label>
 
-                      {hasFieldError("voucherImage") && (
-                        <div className="flex items-center mt-2 text-red-600 text-sm">
+                      {voucherImages.length === 0 && (
+                        <div className="flex items-center mt-2 text-amber-600 text-sm">
                           <AlertCircle className="w-4 h-4 mr-1" />
-                          <span>{getFieldError("voucherImage")}</span>
+                          <span>Please upload at least one voucher image</span>
                         </div>
                       )}
 
-                      {voucherPreview && (
-                        <div className="mt-4 relative inline-block">
-                          <img
-                            src={voucherPreview}
-                            alt="Voucher"
-                            className="max-w-full h-auto rounded-lg border-2 border-blue-500 shadow-md"
-                          />
-                          <div className="absolute -top-2 -right-2 bg-blue-600 rounded-full p-2">
-                            <Check className="w-4 h-4 text-white" />
-                          </div>
+                      {/* Voucher Previews Grid */}
+                      {voucherPreviews.length > 0 && (
+                        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4">
+                          {voucherPreviews.map((preview, index) => (
+                            <div key={index} className="relative group">
+                              <img
+                                src={preview}
+                                alt={`Voucher Page ${index + 1}`}
+                                className="w-full h-40 object-cover rounded-lg border-2 border-blue-500 shadow-md"
+                              />
+                              <div className="absolute -top-2 -left-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                                {index + 1}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeVoucherImage(index)}
+                                className="absolute -top-2 -right-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                              <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs px-2 py-1 rounded-b-lg">
+                                Page {index + 1}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -845,9 +889,24 @@ const JewelleryEntry = () => {
 
                   {/* Voucher Summary */}
                   <Card className="bg-white rounded-2xl shadow-lg border-0 p-6">
-                    <h3 className="font-semibold text-gray-800 mb-3">Voucher</h3>
-                    {voucherPreview && (
-                      <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg border-2 border-blue-200" />
+                    <h3 className="font-semibold text-gray-800 mb-3">
+                      Voucher Images ({voucherPreviews.length} page{voucherPreviews.length !== 1 ? 's' : ''})
+                    </h3>
+                    {voucherPreviews.length > 0 && (
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        {voucherPreviews.map((preview, index) => (
+                          <div key={index} className="relative">
+                            <img
+                              src={preview}
+                              alt={`Voucher Page ${index + 1}`}
+                              className="w-full h-40 object-cover rounded-lg border-2 border-blue-200 shadow-sm"
+                            />
+                            <div className="absolute top-2 left-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                              {index + 1}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </Card>
 
