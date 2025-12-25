@@ -8,6 +8,7 @@ import { Card } from '../components/ui/card';
 import { get, del } from '../utils/api';
 import ImageModal from '../components/ImageModal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { convertToApiUrl } from '../utils/imageUtils';
 
 const R2ImageManager = () => {
   const navigate = useNavigate();
@@ -93,8 +94,8 @@ const R2ImageManager = () => {
     });
   };
 
-  const viewImage = (imageUrl) => {
-    setCurrentImage(imageUrl);
+  const viewImage = (imageKey) => {
+    setCurrentImage(convertToApiUrl(imageKey));
     setShowImageModal(true);
   };
 
@@ -283,13 +284,16 @@ const R2ImageManager = () => {
                 {/* Image Preview */}
                 <div
                   className="relative h-48 bg-gray-200 rounded-lg overflow-hidden mb-4 cursor-pointer hover:opacity-90 transition-opacity"
-                  onClick={() => viewImage(image.url)}
+                  onClick={() => viewImage(image.key)}
                 >
                   <img
-                    src={image.url}
+                    src={convertToApiUrl(image.key)}
                     alt={image.key}
                     className="w-full h-full object-cover"
                     loading="lazy"
+                    onError={(e) => {
+                      e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="200"%3E%3Crect fill="%23f0f0f0" width="200" height="200"/%3E%3Ctext fill="%23999" x="50%25" y="50%25" text-anchor="middle" dy=".3em"%3EImage%3C/text%3E%3C/svg%3E';
+                    }}
                   />
                   {/* Type Badge - Top Left */}
                   {!image.is_orphaned && (
@@ -374,7 +378,7 @@ const R2ImageManager = () => {
                 {/* Actions */}
                 <div className="flex gap-2">
                   <Button
-                    onClick={() => viewImage(image.url)}
+                    onClick={() => viewImage(image.key)}
                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2"
                   >
                     👁️ View
