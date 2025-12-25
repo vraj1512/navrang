@@ -8,7 +8,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Union
 import logging
 import os
-from urllib.parse import urlparse  # 🚨 P0 FIX: Proper URL parsing for security
+from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper URL parsing for security
 
 # Import dependencies from app/
 from app import database
@@ -249,9 +249,8 @@ async def delete_settlement(
         if settlement.get('voucher_image'):
             try:
                 url = settlement['voucher_image']
-                # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
-                parsed = urlparse(url)
-                key = parsed.path.lstrip('/')  # Remove leading slash
+                # 🚨 P0 FIX: Extract R2 key from any URL format (handles /api/images/, old R2 URLs, etc.)
+                key = extract_r2_key_from_url(url)
                 # Validate: key must not be empty and must not contain path separators
                 if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
@@ -266,9 +265,8 @@ async def delete_settlement(
         if settlement.get('voucher_pdf_url'):
             try:
                 url = settlement['voucher_pdf_url']
-                # 🚨 P0 FIX: Use proper URL parsing to prevent path traversal attacks
-                parsed = urlparse(url)
-                key = parsed.path.lstrip('/')  # Remove leading slash
+                # 🚨 P0 FIX: Extract R2 key from any URL format (handles /api/images/, old R2 URLs, etc.)
+                key = extract_r2_key_from_url(url)
                 # Validate: key must not be empty and must not contain path separators
                 if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)

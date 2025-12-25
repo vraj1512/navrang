@@ -316,7 +316,8 @@ async def list_r2_images(
 
             images.append({
                 'key': key,
-                'url': f"{R2_PUBLIC_URL}/{key}",
+                # Note: Frontend uses convertToApiUrl(key) to get authenticated URL
+                # No need to return URL since R2 is now private
                 'size_mb': round(size_mb, 2),
                 'size_bytes': size_bytes,
                 'last_modified': obj['LastModified'].isoformat(),
