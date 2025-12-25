@@ -669,11 +669,12 @@ const LedgerView = () => {
                     {filteredEntries.length} {filteredEntries.length === 1 ? 'transaction' : 'transactions'}
                   </span>
                 </div>
-                <div className="relative">
-                  {filteredEntries.map((entry) => (
+                <div className="space-y-4">
+                  {filteredEntries.map((entry, index) => (
                     <TimelineEntry
                       key={entry.id}
                       entry={entry}
+                      entryNumber={filteredEntries.length - index}
                       type={entry.settlement_date ? 'settlement' : 'entry'}
                       onEdit={handleEditEntry}
                       onDelete={entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry}
