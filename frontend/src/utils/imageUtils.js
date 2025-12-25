@@ -6,9 +6,39 @@
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
 
 /**
+ * Extract filename from any image URL format
+ * Handles: R2 URLs, API URLs, relative paths, just filenames
+ *
+ * @param {string} imageUrl - Any image URL format
+ * @returns {string} - Just the filename
+ *
+ * @example
+ * extractFilename("https://images.nj.zexus.co/file.jpg") // "file.jpg"
+ * extractFilename("/api/images/file.jpg") // "file.jpg"
+ * extractFilename("/uploads/file.jpg") // "file.jpg"
+ * extractFilename("file.jpg") // "file.jpg"
+ */
+function extractFilename(imageUrl) {
+  if (!imageUrl) return null;
+
+  // If it's an API URL, extract filename from the path
+  if (imageUrl.includes('/api/images/')) {
+    // Extract everything after /api/images/
+    const parts = imageUrl.split('/api/images/');
+    return parts[parts.length - 1];
+  }
+
+  // For all other formats, just get the last part after the last /
+  const filename = imageUrl.split('/').pop();
+
+  // Remove any query parameters
+  return filename.split('?')[0];
+}
+
+/**
  * Convert R2 public URL to authenticated API URL
  *
- * @param {string} imageUrl - Original image URL (R2 public URL or API URL)
+ * @param {string} imageUrl - Original image URL (R2 public URL, API URL, or filename)
  * @returns {string} - Authenticated API URL
  *
  * @example
@@ -20,6 +50,14 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000'
  * convertToApiUrl("/api/images/file.jpg")
  * // Returns: "http://localhost:8000/api/images/file.jpg"
  *
+ * // Relative path (old format)
+ * convertToApiUrl("/uploads/file.jpg")
+ * // Returns: "http://localhost:8000/api/images/file.jpg"
+ *
+ * // Just filename
+ * convertToApiUrl("file.jpg")
+ * // Returns: "http://localhost:8000/api/images/file.jpg"
+ *
  * // Null/undefined
  * convertToApiUrl(null)
  * // Returns: null
@@ -27,27 +65,21 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000'
 export function convertToApiUrl(imageUrl) {
   if (!imageUrl) return null;
 
-  // Already an API URL (starts with /api/images/)
-  if (imageUrl.startsWith('/api/images/')) {
-    return `${BACKEND_URL}${imageUrl}`;
-  }
+  try {
+    // Extract just the filename (handles all formats)
+    const filename = extractFilename(imageUrl);
 
-  // Already a full API URL (contains /api/images/)
-  if (imageUrl.includes('/api/images/')) {
-    return imageUrl;
-  }
+    if (!filename) {
+      console.warn('Could not extract filename from URL:', imageUrl);
+      return null;
+    }
 
-  // R2 public URL (https://images.nj.zexus.co/filename.jpg)
-  // Extract filename from URL
-  const filename = imageUrl.split('/').pop();
-
-  if (!filename) {
-    console.warn('Invalid image URL:', imageUrl);
+    // Return authenticated API URL with just the filename
+    return `${BACKEND_URL}/api/images/${filename}`;
+  } catch (error) {
+    console.error('Error converting image URL:', imageUrl, error);
     return null;
   }
-
-  // Return authenticated API URL
-  return `${BACKEND_URL}/api/images/${filename}`;
 }
 
 /**
@@ -63,10 +95,10 @@ export function convertToApiUrls(imageUrls) {
 
 /**
  * Get image key from URL (filename only)
- * Used for deletion and management
+ * Used for deletion and R2 management
  *
- * @param {string} imageUrl - Full image URL
- * @returns {string} - Image key (filename)
+ * @param {string} imageUrl - Full image URL (any format)
+ * @returns {string} - Image key (filename only, for R2 operations)
  *
  * @example
  * getImageKey("https://images.nj.zexus.co/20251223_070215_abc.jpg")
@@ -74,8 +106,11 @@ export function convertToApiUrls(imageUrls) {
  *
  * getImageKey("/api/images/20251223_070215_abc.jpg")
  * // Returns: "20251223_070215_abc.jpg"
+ *
+ * getImageKey("/uploads/file.jpg")
+ * // Returns: "file.jpg"
  */
 export function getImageKey(imageUrl) {
   if (!imageUrl) return null;
-  return imageUrl.split('/').pop();
+  return extractFilename(imageUrl);
 }
