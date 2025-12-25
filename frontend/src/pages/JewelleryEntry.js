@@ -12,6 +12,7 @@ import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";
 import BulkEntryHelper from "../components/BulkEntryHelper";
 import ImageBrowser from "../components/ImageBrowser";
+import { convertToApiUrl } from "../utils/imageUtils";
 import {
   Check,
   ChevronRight,
@@ -308,19 +309,24 @@ const JewelleryEntry = () => {
   };
 
   // Handle image selection from browser
-  const handleSelectFromBrowser = (imageUrl) => {
+  const handleSelectFromBrowser = (imageKey) => {
+    // Convert filename to API URL for preview
+    const apiUrl = convertToApiUrl(imageKey);
+
     if (browserImageType === 'voucher') {
       if (voucherImages.length >= 10) {
         toast.error('Maximum 10 voucher images allowed!');
         return;
       }
-      setVoucherImages(prev => [...prev, imageUrl]);
-      setVoucherPreviews(prev => [...prev, imageUrl]);
+      // Store filename in voucherImages, API URL in voucherPreviews
+      setVoucherImages(prev => [...prev, imageKey]);
+      setVoucherPreviews(prev => [...prev, apiUrl]);
       toast.success(`✅ Voucher page ${voucherImages.length + 1} added from storage!`);
     } else if (browserImageType === 'jewellery' && selectedItemIndex !== null) {
       const updatedItems = [...items];
-      updatedItems[selectedItemIndex].jewellery_image = imageUrl;
-      updatedItems[selectedItemIndex].jewellery_preview = imageUrl;
+      // Store filename in jewellery_image, API URL in jewellery_preview
+      updatedItems[selectedItemIndex].jewellery_image = imageKey;
+      updatedItems[selectedItemIndex].jewellery_preview = apiUrl;
       setItems(updatedItems);
       toast.success("✅ Item image added from storage!");
     }
