@@ -570,76 +570,168 @@ const NotificationCenter = () => {
                   </div>
                 </div>
 
-                {pendingApprovals.map((approval) => (
-              <Card key={approval.id} className={`p-6 border ${selectedApprovals.includes(approval.id) ? 'border-green-400 bg-green-50 dark:bg-green-900/20' : 'border-amber-200 dark:border-gray-700'} shadow-sm hover:shadow-md transition-all`}>
-                <div className="flex flex-col lg:flex-row gap-6">
-                  {/* Checkbox */}
-                  <div className="flex items-start pt-1">
-                    <input
-                      type="checkbox"
-                      checked={selectedApprovals.includes(approval.id)}
-                      onChange={() => toggleSelectApproval(approval.id)}
-                      className="w-5 h-5 text-green-600 border-gray-300 rounded focus:ring-green-500 cursor-pointer"
-                    />
-                  </div>
+                {pendingApprovals.map((approval) => {
+                  // Get supplier name for settlements
+                  const getSupplierName = () => {
+                    if (approval.type === 'jewellery_entry' && approval.data.items && approval.data.items.length > 0) {
+                      return approval.data.items[0].supplier_name;
+                    } else if (approval.type === 'settlement') {
+                      return approval.data.supplier_name || 'Unknown Supplier';
+                    }
+                    return 'Unknown';
+                  };
 
-                  {/* Left side - Entry Details */}
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                  const supplierName = getSupplierName();
+                  const isSettlement = approval.type === 'settlement';
+                  const isJewellery = approval.type === 'jewellery_entry';
+
+                  return (
+              <Card key={approval.id} className={`overflow-hidden border-2 ${selectedApprovals.includes(approval.id) ? 'border-green-500 shadow-xl' : 'border-gray-200 dark:border-gray-700'} shadow-lg hover:shadow-2xl transition-all duration-300`}>
+                {/* Header Banner - Color coded by type */}
+                <div className={`px-6 py-4 ${isSettlement ? 'bg-gradient-to-r from-purple-600 to-pink-600' : 'bg-gradient-to-r from-emerald-600 to-teal-600'}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      {/* Checkbox */}
+                      <input
+                        type="checkbox"
+                        checked={selectedApprovals.includes(approval.id)}
+                        onChange={() => toggleSelectApproval(approval.id)}
+                        className="w-6 h-6 text-green-600 border-white rounded focus:ring-2 focus:ring-white cursor-pointer"
+                      />
+
+                      {/* Type Badge */}
+                      <div className="flex items-center gap-3">
+                        <span className="text-3xl">
+                          {isSettlement ? '💰' : '💎'}
+                        </span>
+                        <div>
+                          <h3 className="text-xl font-bold text-white">
                             {getEntryTypeLabel(approval.type)}
                           </h3>
-                          <Button
-                            onClick={() => viewFullDetails(approval)}
-                            className="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-xs px-3 py-1"
-                          >
-                            👁️ View Full Details
-                          </Button>
+                          <p className="text-sm text-white/90">
+                            ID: {approval.id.substring(0, 8)}
+                          </p>
                         </div>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Submitted by: <span className="font-medium">{approval.submitted_by_name}</span>
+                      </div>
+                    </div>
+
+                    {/* Amount Badge */}
+                    <div className="bg-white/20 backdrop-blur-sm px-6 py-3 rounded-xl border-2 border-white/30">
+                      <p className="text-sm text-white/90 font-medium">Amount</p>
+                      <p className="text-2xl font-bold text-white">
+                        {formatAmount(approval.data, approval.type)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Main Content */}
+                <div className="p-6">
+                  {/* Supplier & Submission Info - PROMINENT */}
+                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-5 mb-6 border-2 border-blue-200 dark:border-blue-700">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {/* Supplier - MOST IMPORTANT */}
+                      <div className="md:col-span-2">
+                        <div className="flex items-center gap-2 mb-2">
+                          <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+                          </svg>
+                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Supplier</span>
+                        </div>
+                        <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                          {supplierName}
                         </p>
-                        <p className="text-xs text-gray-500">
+                      </div>
+
+                      {/* Submitted By */}
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <svg className="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd"/>
+                          </svg>
+                          <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Submitted By</span>
+                        </div>
+                        <p className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                          {approval.submitted_by_name}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                           {formatDate(approval.submitted_at)}
                         </p>
                       </div>
-                      <div className="text-right ml-4">
-                        <p className="text-lg font-bold text-amber-600">
-                          {formatAmount(approval.data, approval.type)}
-                        </p>
-                        <span className="inline-block px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded-full">
-                          Pending Approval
-                        </span>
-                      </div>
                     </div>
+                  </div>
 
-                    {/* Quick Summary - Always Visible */}
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-lg mb-3 border border-blue-200">
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm">
-                          {approval.type === 'jewellery_entry' && approval.data.items && (
-                            <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {approval.data.items.length} item{approval.data.items.length > 1 ? 's' : ''} •
-                              {approval.data.items.length === 1 && approval.data.items[0].supplier_name ?
-                                ` ${approval.data.items[0].supplier_name}` : ' Multiple suppliers'}
-                            </span>
-                          )}
-                          {approval.type === 'settlement' && (
-                            <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {approval.data.settlement_type === 'fine_metal' ? `${approval.data.amount}g fine` : `₹${approval.data.amount}`} via {approval.data.mode}
-                            </span>
-                          )}
-                        </div>
-                        <Button
-                          onClick={() => toggleExpanded(approval.id)}
-                          className="bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs px-2 py-1"
-                        >
-                          {expandedApprovals[approval.id] ? '▲ Less' : '▼ More'}
-                        </Button>
+                  {/* Quick Summary - Type Specific */}
+                  <div className={`rounded-xl p-4 mb-4 border-2 ${isSettlement ? 'bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700' : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-700'}`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        {isJewellery && approval.data.items && (
+                          <div className="flex flex-wrap items-center gap-4">
+                            <div className="flex items-center gap-2">
+                              <span className="text-2xl">📦</span>
+                              <div>
+                                <p className="text-xs text-gray-600 dark:text-gray-400">Items</p>
+                                <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                                  {approval.data.items.length} {approval.data.items.length === 1 ? 'Item' : 'Items'}
+                                </p>
+                              </div>
+                            </div>
+                            {approval.data.items.length === 1 && (
+                              <>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-2xl">⚖️</span>
+                                  <div>
+                                    <p className="text-xs text-gray-600 dark:text-gray-400">Net Weight</p>
+                                    <p className="text-lg font-bold text-gray-800 dark:text-gray-200">
+                                      {approval.data.items[0].net_weight}g
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-2xl">✨</span>
+                                  <div>
+                                    <p className="text-xs text-gray-600 dark:text-gray-400">Purity</p>
+                                    <p className="text-lg font-bold text-gray-800 dark:text-gray-200">
+                                      {approval.data.items[0].purity}%
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )}
+                        {isSettlement && (
+                          <div className="flex flex-wrap items-center gap-4">
+                            <div className="flex items-center gap-2">
+                              <span className="text-2xl">💵</span>
+                              <div>
+                                <p className="text-xs text-gray-600 dark:text-gray-400">Settlement Type</p>
+                                <p className="text-lg font-bold text-purple-700 dark:text-purple-400">
+                                  {approval.data.settlement_type === 'fine_metal' ? 'Fine Metal' :
+                                   approval.data.settlement_type === 'rate_cut' ? 'Rate Cut' : 'Money'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-2xl">💳</span>
+                              <div>
+                                <p className="text-xs text-gray-600 dark:text-gray-400">Payment Mode</p>
+                                <p className="text-lg font-bold text-gray-800 dark:text-gray-200">
+                                  {approval.data.mode || 'N/A'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
+                      <Button
+                        onClick={() => toggleExpanded(approval.id)}
+                        className="bg-white hover:bg-gray-100 text-gray-700 border-2 border-gray-300 px-4 py-2 font-semibold"
+                      >
+                        {expandedApprovals[approval.id] ? '▲ Show Less' : '▼ Show More'}
+                      </Button>
                     </div>
+                  </div>
 
                     {/* Entry Details - Expandable */}
                     {expandedApprovals[approval.id] && approval.type === 'jewellery_entry' && approval.data.items && (
@@ -702,129 +794,185 @@ const NotificationCenter = () => {
                       </div>
                     )}
 
-                    {/* Notes */}
-                    {approval.data.notes && (
-                      <div className="bg-blue-50 p-3 rounded-lg mb-4">
-                        <span className="font-medium text-blue-900">Notes:</span>
-                        <p className="text-blue-800 mt-1">{approval.data.notes}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right side - Images & Actions */}
-                  <div className="lg:w-80">
-                    {/* Image Actions */}
-                    <div className="space-y-3 mb-6">
-                      {/* Multi-voucher support */}
-                      {approval.data.voucher_images && approval.data.voucher_images.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 mb-3">
-                          {approval.data.voucher_images.map((voucherImg, idx) => (
-                            <Button
-                              key={idx}
-                              onClick={() => viewImage(voucherImg, `📄 Voucher Page ${idx + 1}`)}
-                              className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs py-2"
-                            >
-                              📄 Page {idx + 1}
-                            </Button>
-                          ))}
+                  {/* Notes */}
+                  {approval.data.notes && (
+                    <div className="bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-900/20 dark:to-amber-900/20 p-4 rounded-xl border-2 border-yellow-300 dark:border-yellow-700 mb-4">
+                      <div className="flex items-start gap-2">
+                        <span className="text-2xl">📝</span>
+                        <div className="flex-1">
+                          <p className="text-xs font-semibold text-yellow-800 dark:text-yellow-400 uppercase tracking-wider mb-1">Notes</p>
+                          <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed">{approval.data.notes}</p>
                         </div>
-                      )}
-
-                      {/* Fallback for old single voucher entries */}
-                      {!approval.data.voucher_images && approval.data.voucher_image && (
-                        <Button
-                          onClick={() => viewImage(approval.data.voucher_image, '📄 Voucher Image')}
-                          className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                          📄 View Voucher Image
-                        </Button>
-                      )}
-
-                      {approval.type === 'jewellery_entry' && approval.data.items &&
-                       approval.data.items.some(item => item.jewellery_image) && (
-                        <Button
-                          onClick={() => {
-                            const item = approval.data.items.find(item => item.jewellery_image);
-                            viewImage(item.jewellery_image, '💎 Jewellery Image');
-                          }}
-                          className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-                        >
-                          💎 View Jewellery Image
-                        </Button>
-                      )}
+                      </div>
                     </div>
+                  )}
 
-                    {/* Approval Actions */}
-                    <div className="space-y-3">
+                  {/* Image & Action Buttons */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                    {/* Voucher Images */}
+                    {approval.data.voucher_images && approval.data.voucher_images.length > 0 && (
+                      <>
+                        {approval.data.voucher_images.map((voucherImg, idx) => (
+                          <Button
+                            key={idx}
+                            onClick={() => viewImage(voucherImg, `📄 Voucher Page ${idx + 1}`)}
+                            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-3 font-semibold shadow-lg"
+                          >
+                            📄 Voucher Page {idx + 1}
+                          </Button>
+                        ))}
+                      </>
+                    )}
+
+                    {/* Single Voucher */}
+                    {!approval.data.voucher_images && approval.data.voucher_image && (
                       <Button
-                        onClick={() => handleApprove(approval.id)}
-                        className="w-full bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium py-3"
+                        onClick={() => viewImage(approval.data.voucher_image, '📄 Voucher Image')}
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-3 font-semibold shadow-lg"
                       >
-                        ✅ Approve Entry
+                        📄 View Voucher
                       </Button>
+                    )}
 
-                      <Button
-                        onClick={() => openEditModal(approval)}
-                        className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3"
-                      >
-                        ✏️ Edit & Approve
-                      </Button>
-
+                    {/* Jewellery Images */}
+                    {isJewellery && approval.data.items?.some(item => item.jewellery_image) && (
                       <Button
                         onClick={() => {
-                          setSelectedApproval(approval);
-                          setShowRejectModal(true);
+                          const item = approval.data.items.find(item => item.jewellery_image);
+                          viewImage(item.jewellery_image, '💎 Jewellery Image');
                         }}
-                        className="w-full bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white font-medium py-3"
+                        className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white py-3 font-semibold shadow-lg"
                       >
-                        ❌ Reject Entry
+                        💎 View Jewellery
                       </Button>
-                    </div>
+                    )}
+
+                    {/* Full Details Button */}
+                    <Button
+                      onClick={() => viewFullDetails(approval)}
+                      className="bg-gradient-to-r from-gray-700 to-gray-900 hover:from-gray-800 hover:to-black text-white py-3 font-semibold shadow-lg"
+                    >
+                      👁️ Full Details
+                    </Button>
+                  </div>
+
+                  {/* Action Buttons - Large & Clear */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t-2 border-gray-200 dark:border-gray-700">
+                    <Button
+                      onClick={() => handleApprove(approval.id)}
+                      className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white py-4 text-lg font-bold shadow-xl transform hover:scale-105 transition-all"
+                    >
+                      <span className="text-2xl mr-2">✅</span>
+                      Approve
+                    </Button>
+
+                    <Button
+                      onClick={() => openEditModal(approval)}
+                      className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white py-4 text-lg font-bold shadow-xl transform hover:scale-105 transition-all"
+                    >
+                      <span className="text-2xl mr-2">✏️</span>
+                      Edit & Approve
+                    </Button>
+
+                    <Button
+                      onClick={() => {
+                        setSelectedApproval(approval);
+                        setShowRejectModal(true);
+                      }}
+                      className="bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white py-4 text-lg font-bold shadow-xl transform hover:scale-105 transition-all"
+                    >
+                      <span className="text-2xl mr-2">❌</span>
+                      Reject
+                    </Button>
                   </div>
                 </div>
               </Card>
-            ))}
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
         {/* Full Details Modal */}
-        {showDetailModal && selectedApproval && (
+        {showDetailModal && selectedApproval && (() => {
+          const getSupplierName = () => {
+            if (selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items && selectedApproval.data.items.length > 0) {
+              return selectedApproval.data.items[0].supplier_name;
+            } else if (selectedApproval.type === 'settlement') {
+              return selectedApproval.data.supplier_name || 'Unknown Supplier';
+            }
+            return 'Unknown';
+          };
+
+          return (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 overflow-y-auto">
-            <Card className="w-full max-w-4xl p-6 bg-white my-8 max-h-[90vh] overflow-y-auto">
-              <div className="flex justify-between items-start mb-6">
-                <div>
-                  <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-                    {getEntryTypeLabel(selectedApproval.type)} - Full Details
-                  </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Submitted by: <span className="font-semibold">{selectedApproval.submitted_by_name}</span>
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {formatDate(selectedApproval.submitted_at)}
-                  </p>
+            <Card className="w-full max-w-4xl p-0 bg-white my-8 max-h-[90vh] overflow-y-auto">
+              {/* Header with color coding */}
+              <div className={`px-6 py-5 ${selectedApproval.type === 'settlement' ? 'bg-gradient-to-r from-purple-600 to-pink-600' : 'bg-gradient-to-r from-emerald-600 to-teal-600'}`}>
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-4">
+                    <span className="text-5xl">
+                      {selectedApproval.type === 'settlement' ? '💰' : '💎'}
+                    </span>
+                    <div>
+                      <h3 className="text-3xl font-bold text-white mb-1">
+                        {getEntryTypeLabel(selectedApproval.type)} - Full Details
+                      </h3>
+                      <p className="text-white/90 text-sm">
+                        ID: {selectedApproval.id.substring(0, 12)}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={() => setShowDetailModal(false)}
+                    className="bg-white/20 hover:bg-white/30 text-white border-2 border-white/30 px-4 py-2"
+                  >
+                    ✕ Close
+                  </Button>
                 </div>
-                <Button
-                  onClick={() => setShowDetailModal(false)}
-                  className="bg-gray-50 dark:bg-gray-8000 hover:bg-gray-600 text-white"
-                >
-                  ✕ Close
-                </Button>
               </div>
 
-              {/* Entry Type Badge */}
-              <div className="mb-6 flex gap-3 items-center">
-                <span className="px-4 py-2 bg-amber-100 text-amber-800 text-sm font-medium rounded-full">
-                  {getEntryTypeLabel(selectedApproval.type)}
-                </span>
-                <span className="px-4 py-2 bg-orange-100 text-orange-800 text-sm font-medium rounded-full">
-                  Pending Approval
-                </span>
-                <span className="text-lg font-bold text-amber-600">
-                  {formatAmount(selectedApproval.data, selectedApproval.type)}
-                </span>
-              </div>
+              <div className="p-6">
+                {/* Supplier Info - VERY PROMINENT */}
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-6 mb-6 border-2 border-blue-300 dark:border-blue-700">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-6 h-6 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+                        </svg>
+                        <span className="text-sm font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Supplier</span>
+                      </div>
+                      <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+                        {getSupplierName()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd"/>
+                        </svg>
+                        <span className="text-sm font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Submitted By</span>
+                      </div>
+                      <p className="text-xl font-semibold text-gray-800 dark:text-gray-200">
+                        {selectedApproval.submitted_by_name}
+                      </p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                        {formatDate(selectedApproval.submitted_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Amount Badge */}
+                  <div className={`mt-4 px-6 py-4 rounded-xl border-2 ${selectedApproval.type === 'settlement' ? 'bg-purple-100 border-purple-300' : 'bg-emerald-100 border-emerald-300'}`}>
+                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">Total Amount</p>
+                    <p className="text-3xl font-bold text-gray-900">
+                      {formatAmount(selectedApproval.data, selectedApproval.type)}
+                    </p>
+                  </div>
+                </div>
 
               {/* Jewellery Entry Details */}
               {selectedApproval.type === 'jewellery_entry' && selectedApproval.data.items && (
@@ -949,30 +1097,34 @@ const NotificationCenter = () => {
                 </div>
               </div>
 
-              {/* Actions */}
-              <div className="flex gap-3 pt-4 border-t">
-                <Button
-                  onClick={() => {
-                    setShowDetailModal(false);
-                    handleApprove(selectedApproval.id);
-                  }}
-                  className="flex-1 bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white font-medium py-3 text-lg"
-                >
-                  ✅ Approve Entry
-                </Button>
-                <Button
-                  onClick={() => {
-                    setShowDetailModal(false);
-                    setShowRejectModal(true);
-                  }}
-                  className="flex-1 bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600 text-white font-medium py-3 text-lg"
-                >
-                  ❌ Reject Entry
-                </Button>
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-4 pt-6 border-t-2">
+                  <Button
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      handleApprove(selectedApproval.id);
+                    }}
+                    className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold py-4 text-lg shadow-xl transform hover:scale-105 transition-all"
+                  >
+                    <span className="text-2xl mr-2">✅</span>
+                    Approve Entry
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      setShowRejectModal(true);
+                    }}
+                    className="bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold py-4 text-lg shadow-xl transform hover:scale-105 transition-all"
+                  >
+                    <span className="text-2xl mr-2">❌</span>
+                    Reject Entry
+                  </Button>
+                </div>
               </div>
             </Card>
           </div>
-        )}
+          );
+        })()}
 
         {/* Reject Modal */}
         {showRejectModal && selectedApproval && (
