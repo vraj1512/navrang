@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { get } from '../utils/api';
 import { Button } from './ui/button';
 import { X, ImageIcon, AlertCircle } from 'lucide-react';
+import { convertToApiUrl } from '../utils/imageUtils';
 
 const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
   const [images, setImages] = useState([]);
@@ -26,8 +27,9 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
     }
   };
 
-  const handleSelectImage = (imageUrl) => {
-    onSelectImage(imageUrl);
+  const handleSelectImage = (imageKey) => {
+    // Return just the filename (key) - parent will handle URL conversion
+    onSelectImage(imageKey);
     onClose();
   };
 
@@ -111,12 +113,15 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
                 <div
                   key={image.key}
                   className="group relative cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 transition-all hover:shadow-lg"
-                  onClick={() => handleSelectImage(image.url)}
+                  onClick={() => handleSelectImage(image.key)}
                 >
                   <img
-                    src={image.url}
+                    src={convertToApiUrl(image.key)}
                     alt={image.key}
                     className="w-full h-48 object-cover"
+                    onError={(e) => {
+                      e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="200"%3E%3Crect fill="%23f0f0f0" width="200" height="200"/%3E%3Ctext fill="%23999" x="50%25" y="50%25" text-anchor="middle" dy=".3em"%3EImage%3C/text%3E%3C/svg%3E';
+                    }}
                   />
                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white p-2">
                     <p className="text-xs font-medium text-center mb-2 truncate w-full">
