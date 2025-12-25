@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../utils/api";
 import { API } from "../App";
+import { convertToApiUrl } from "../utils/imageUtils";
 import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
@@ -818,7 +819,7 @@ const LedgerView = () => {
                               <button
                                 key={idx}
                                 onClick={() => viewImage(
-                                  voucherImg.startsWith('http') ? voucherImg : `${BACKEND_URL}/uploads/${voucherImg}`,
+                                  convertToApiUrl(voucherImg),
                                   `Voucher Page ${idx + 1}`
                                 )}
                                 className="btn-primary text-sm px-4 py-2"
@@ -832,7 +833,7 @@ const LedgerView = () => {
                         <div className="mb-4">
                           <button
                             onClick={() => viewImage(
-                              entry.voucher_image.startsWith('http') ? entry.voucher_image : `${BACKEND_URL}/uploads/${entry.voucher_image}`,
+                              convertToApiUrl(entry.voucher_image),
                               "Voucher Image"
                             )}
                             className="btn-primary"
@@ -893,7 +894,7 @@ const LedgerView = () => {
                                   <button
                                     key={idx}
                                     onClick={() => viewImage(
-                                      voucherImg.startsWith('http') ? voucherImg : `${BACKEND_URL}/uploads/${voucherImg}`,
+                                      convertToApiUrl(voucherImg),
                                       `Settlement Voucher Page ${idx + 1}`
                                     )}
                                     className="btn-primary text-sm px-4 py-2"
@@ -907,9 +908,7 @@ const LedgerView = () => {
                             <div className="mt-4">
                               <button
                                 onClick={() => viewImage(
-                                  settlement.voucher_image.startsWith('http')
-                                    ? settlement.voucher_image
-                                    : `${BACKEND_URL}/uploads/${settlement.voucher_image}`,
+                                  convertToApiUrl(settlement.voucher_image),
                                   "Settlement Voucher"
                                 )}
                                 className="btn-primary text-sm px-4 py-2"

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { ChevronDown, ChevronUp, Download, Edit2, Trash2, Image as ImageIcon, FileText } from 'lucide-react';
+import { convertToApiUrl } from '../../utils/imageUtils';
 
 /**
  * Timeline Entry Component - Collapsible Transaction Card
@@ -136,9 +137,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = item.jewellery_image.startsWith('http')
-                        ? item.jewellery_image
-                        : `${backendUrl}/uploads/${item.jewellery_image}`;
+                      const imgUrl = convertToApiUrl(item.jewellery_image);
                       onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery Image`);
                     }}
                     className="text-purple-600 hover:text-purple-800 hover:bg-purple-50 relative"
@@ -164,9 +163,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = voucherImg.startsWith('http')
-                        ? voucherImg
-                        : `${backendUrl}/uploads/${voucherImg}`;
+                      const imgUrl = convertToApiUrl(voucherImg);
                       onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
                     }}
                     className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 relative"
@@ -188,9 +185,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                     variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = entry.voucher_image.startsWith('http')
-                        ? entry.voucher_image
-                        : `${backendUrl}/uploads/${entry.voucher_image}`;
+                      const imgUrl = convertToApiUrl(entry.voucher_image);
                       onViewImage && onViewImage(imgUrl, 'Voucher Image');
                     }}
                     className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
@@ -268,9 +263,7 @@ const TimelineEntry = ({ entry, type, onEdit, onDelete, onDownloadPDF, onViewIma
                         size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
-                          const imgUrl = item.jewellery_image.startsWith('http')
-                            ? item.jewellery_image
-                            : `${backendUrl}/uploads/${item.jewellery_image}`;
+                          const imgUrl = convertToApiUrl(item.jewellery_image);
                           onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery Image`);
                         }}
                         className="bg-purple-600 hover:bg-purple-700 text-white"
