@@ -155,19 +155,23 @@ const TimelineEntry = ({
   const cardStyle = getCardStyle();
 
   return (
-    <Card className={`
-      ${cardStyle.gradient}
-      ${cardStyle.border}
-      rounded-2xl
-      shadow-lg
-      hover:shadow-2xl
-      transition-all
-      duration-300
-      overflow-hidden
-      border-2
-      border-opacity-20
-      mb-4
-    `}>
+    <Card
+      className={`
+        ${cardStyle.gradient}
+        ${cardStyle.border}
+        rounded-2xl
+        shadow-lg
+        hover:shadow-2xl
+        transition-all
+        duration-300
+        overflow-hidden
+        border-2
+        border-opacity-20
+        mb-4
+        cursor-pointer
+      `}
+      onClick={() => setIsExpanded(!isExpanded)}
+    >
       {/* COLLAPSED SUMMARY - Rich Information Display */}
       <div className="p-5 sm:p-6">
         {/* Header Row - Entry Number, Icon, Title, Actions */}
@@ -225,7 +229,10 @@ const TimelineEntry = ({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setIsExpanded(!isExpanded)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsExpanded(!isExpanded);
+            }}
             className="flex-shrink-0 hover:bg-white/60 rounded-xl"
           >
             {isExpanded ? (
@@ -310,36 +317,96 @@ const TimelineEntry = ({
 
         {/* 🖼️ IMAGES & ACTIONS ROW */}
         <div className="flex items-center justify-between flex-wrap gap-3">
-          {/* Left: Image & Voucher Badges */}
+          {/* Left: Clickable Image & Voucher Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Jewellery Images Badge */}
-            {jewelImageCount > 0 && (
-              <div className="flex items-center gap-1 bg-purple-100 text-purple-800 rounded-full px-3 py-1.5 shadow-sm border border-purple-200">
-                <ImageIcon className="w-4 h-4" />
-                <span className="text-sm font-bold">{jewelImageCount}</span>
-                <span className="text-xs font-medium hidden sm:inline">
-                  {jewelImageCount === 1 ? 'Image' : 'Images'}
-                </span>
-              </div>
+            {/* Jewellery Images - Clickable Buttons */}
+            {!isSettlement && entry.items?.map((item, idx) => (
+              item.jewellery_image && (
+                <Button
+                  key={`jewel-preview-${idx}`}
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(item.jewellery_image);
+                    onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery`);
+                  }}
+                  className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 shadow-sm border border-purple-200 transition-all hover:shadow-md"
+                >
+                  <ImageIcon className="w-4 h-4 mr-1" />
+                  <span className="text-xs font-bold">
+                    {entry.items.length > 1 ? `Item ${idx + 1}` : 'Image'}
+                  </span>
+                </Button>
+              )
+            ))}
+
+            {/* Voucher Buttons - Clickable */}
+            {!isSettlement && entry.voucher_images && entry.voucher_images.length > 0 ? (
+              // Multiple voucher pages
+              entry.voucher_images.map((voucherImg, idx) => (
+                <Button
+                  key={`voucher-preview-${idx}`}
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(voucherImg);
+                    onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
+                  }}
+                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  <span className="text-xs font-bold">
+                    {entry.voucher_images.length > 1 ? `Page ${idx + 1}` : 'Voucher'}
+                  </span>
+                </Button>
+              ))
+            ) : (
+              // Single voucher image (legacy)
+              !isSettlement && entry.voucher_image && (
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(entry.voucher_image);
+                    onViewImage && onViewImage(imgUrl, 'Voucher');
+                  }}
+                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  <span className="text-xs font-bold">Voucher</span>
+                </Button>
+              )
             )}
 
-            {/* Voucher Badge */}
-            {voucherCount > 0 && (
-              <div className="flex items-center gap-1 bg-indigo-100 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200">
-                <FileText className="w-4 h-4" />
-                <span className="text-sm font-bold">{voucherCount}</span>
-                <span className="text-xs font-medium hidden sm:inline">
-                  {voucherCount === 1 ? 'Voucher' : 'Vouchers'}
-                </span>
-              </div>
+            {/* Settlement Voucher Button */}
+            {isSettlement && entry.voucher_image && (
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const imgUrl = convertToApiUrl(entry.voucher_image);
+                  onViewImage && onViewImage(imgUrl, 'Settlement Voucher');
+                }}
+                className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+              >
+                <FileText className="w-4 h-4 mr-1" />
+                <span className="text-xs font-bold">Voucher</span>
+              </Button>
             )}
 
-            {/* Settlement PDF Badge */}
+            {/* Settlement PDF Button */}
             {isSettlement && entry.courier && entry.insurance_value && (
-              <div className="flex items-center gap-1 bg-blue-100 text-blue-800 rounded-full px-3 py-1.5 shadow-sm border border-blue-200">
-                <Download className="w-4 h-4" />
-                <span className="text-xs font-medium">PDF</span>
-              </div>
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDownloadPDF && onDownloadPDF(entry.id);
+                }}
+                className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-3 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
+              >
+                <Download className="w-4 h-4 mr-1" />
+                <span className="text-xs font-bold">PDF</span>
+              </Button>
             )}
           </div>
 
