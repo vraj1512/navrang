@@ -130,12 +130,14 @@ async def upload_file(
                 detail="Failed to upload file to cloud storage. Please check R2 credentials."
             )
 
-        # Generate public URL
-        public_url = f"{R2_PUBLIC_URL}/{unique_filename}"
+        # SECURITY FIX: Return API URL instead of direct R2 URL
+        # Old: Direct R2 URL (public access, no authentication)
+        # New: API URL (requires authentication)
+        api_url = f"/api/images/{unique_filename}"
 
         return {
             "filename": unique_filename,
-            "url": public_url
+            "url": api_url  # Returns /api/images/{filename} instead of https://images.nj.zexus.co/{filename}
         }
 
     except HTTPException:
@@ -144,6 +146,69 @@ async def upload_file(
         logging.error(f"Upload error: {str(e)}")
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Upload failed. Please check the file and try again.")
+
+
+@router.get("/images/{image_key}")
+async def serve_image(
+    image_key: str,
+    current_user: dict = Depends(get_current_user)  # CRITICAL: Requires authentication
+):
+    """
+    Serve images through authenticated API endpoint.
+
+    This endpoint:
+    1. Requires user authentication (no public access)
+    2. Fetches image from R2 storage
+    3. Serves with correct content-type headers
+    4. Prevents direct R2 URL access
+
+    Supported image types:
+    - Voucher images (single and multi-voucher)
+    - Jewellery images
+    - Settlement images
+    - Settlement PDFs
+    """
+    try:
+        # SECURITY: Validate image_key to prevent path traversal
+        if not image_key or '/' in image_key or '..' in image_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Fetch from R2
+        client = get_r2_client()
+
+        try:
+            response = client.get_object(
+                Bucket=R2_BUCKET_NAME,
+                Key=image_key
+            )
+        except ClientError as e:
+            error_code = e.response.get('Error', {}).get('Code', '')
+            if error_code == 'NoSuchKey':
+                raise HTTPException(status_code=404, detail="Image not found")
+            logging.error(f"R2 fetch error for {image_key}: {str(e)}")
+            raise HTTPException(status_code=500, detail="Failed to fetch image")
+
+        # Read image content
+        image_content = response['Body'].read()
+        content_type = response.get('ContentType', 'application/octet-stream')
+
+        # Return image with proper headers
+        from fastapi.responses import Response
+        return Response(
+            content=image_content,
+            media_type=content_type,
+            headers={
+                "Cache-Control": "private, max-age=3600",  # Cache for 1 hour
+                "Content-Disposition": f"inline; filename=\"{image_key}\""
+            }
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error serving image {image_key}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to serve image")
+
 
 @router.get("/r2-images")
 async def list_r2_images(
