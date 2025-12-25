@@ -11,6 +11,7 @@ import { get, post, put } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
 import ImageModal from '../components/ImageModal';
+import { convertToApiUrl } from '../utils/imageUtils';
 
 const NotificationCenter = () => {
   const navigate = useNavigate();
@@ -267,7 +268,9 @@ const NotificationCenter = () => {
 
   const viewImage = (imageUrl, title = 'Image Preview') => {
     if (imageUrl) {
-      setCurrentImage(imageUrl);
+      // Convert any image URL format to authenticated API URL
+      const apiUrl = convertToApiUrl(imageUrl);
+      setCurrentImage(apiUrl);
       setImageTitle(title);
       setShowImageModal(true);
     } else {
