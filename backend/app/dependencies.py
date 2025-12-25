@@ -14,7 +14,9 @@ from .database import get_database
 from .models.user import UserRole
 
 
-security = HTTPBearer()
+# CRITICAL FIX: auto_error=False allows cookie-based auth to work
+# Without this, HTTPBearer raises 403 when <img> tags load images (no Authorization header)
+security = HTTPBearer(auto_error=False)
 
 
 async def get_user_from_db(username: str) -> Optional[dict]:
