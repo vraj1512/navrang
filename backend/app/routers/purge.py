@@ -18,6 +18,48 @@ router = APIRouter()
 # R2 Storage Configuration
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
+
+def extract_r2_key_from_url(url: str) -> str:
+    """
+    Extract R2 object key (filename) from any URL format.
+
+    Handles:
+    - Old R2 public URLs: https://images.nj.zexus.co/file.jpg → file.jpg
+    - New API URLs: /api/images/file.jpg → file.jpg
+    - Full API URLs: http://localhost:8000/api/images/file.jpg → file.jpg
+    - Relative paths: /uploads/file.jpg → file.jpg
+    - Just filenames: file.jpg → file.jpg
+
+    Args:
+        url: Image URL in any format
+
+    Returns:
+        R2 object key (just the filename)
+    """
+    if not url:
+        return None
+
+    # If it's an API URL, extract filename after /api/images/
+    if '/api/images/' in url:
+        parts = url.split('/api/images/')
+        filename = parts[-1]
+        # Remove query parameters
+        return filename.split('?')[0]
+
+    # For other URLs, parse and get just the filename
+    parsed = urlparse(url)
+    key = parsed.path.lstrip('/')
+
+    # If the key has path components (like "uploads/file.jpg"), take just the filename
+    # R2 keys are just the filename without subdirectories
+    if '/' in key:
+        key = key.split('/')[-1]
+
+    # Remove query parameters
+    key = key.split('?')[0]
+
+    return key if key else None
+
 @router.delete("/purge/supplier/{supplier_id}")
 async def purge_supplier(
     supplier_id: str,
@@ -84,9 +126,8 @@ async def purge_supplier(
                 if entry.get('voucher_images') and isinstance(entry['voucher_images'], list):
                     for voucher_url in entry['voucher_images']:
                         try:
-                            parsed = urlparse(voucher_url)
-                            key = parsed.path.lstrip('/')
-                            if key and '/' not in key and '..' not in key:
+                            key = extract_r2_key_from_url(voucher_url)
+                            if key and '..' not in key:
                                 r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                                 deleted_images += 1
                                 logging.info(f"Deleted multi-voucher image: {key}")
@@ -96,10 +137,8 @@ async def purge_supplier(
                 # Handle single voucher image (LEGACY FORMAT - backward compatibility)
                 elif entry.get('voucher_image'):
                     try:
-                        url = entry['voucher_image']
-                        parsed = urlparse(url)
-                        key = parsed.path.lstrip('/')
-                        if key and '/' not in key and '..' not in key:
+                        key = extract_r2_key_from_url(entry['voucher_image'])
+                        if key and '..' not in key:
                             r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             deleted_images += 1
                             logging.info(f"Deleted voucher image: {key}")
@@ -110,10 +149,8 @@ async def purge_supplier(
                 for item in entry.get('items', []):
                     if item.get('jewellery_image'):
                         try:
-                            url = item['jewellery_image']
-                            parsed = urlparse(url)
-                            key = parsed.path.lstrip('/')
-                            if key and '/' not in key and '..' not in key:
+                            key = extract_r2_key_from_url(item['jewellery_image'])
+                            if key and '..' not in key:
                                 r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                                 deleted_images += 1
                                 logging.info(f"Deleted jewellery image: {key}")
@@ -132,10 +169,8 @@ async def purge_supplier(
             # Delete settlement voucher image if exists
             if settlement.get('voucher_image'):
                 try:
-                    url = settlement['voucher_image']
-                    parsed = urlparse(url)
-                    key = parsed.path.lstrip('/')
-                    if key and '/' not in key and '..' not in key:
+                    key = extract_r2_key_from_url(settlement['voucher_image'])
+                    if key and '..' not in key:
                         r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                         deleted_images += 1
                         logging.info(f"Deleted settlement voucher image: {key}")
@@ -145,10 +180,8 @@ async def purge_supplier(
             # Delete settlement PDF voucher if exists
             if settlement.get('voucher_pdf_url'):
                 try:
-                    url = settlement['voucher_pdf_url']
-                    parsed = urlparse(url)
-                    key = parsed.path.lstrip('/')
-                    if key and '/' not in key and '..' not in key:
+                    key = extract_r2_key_from_url(settlement['voucher_pdf_url'])
+                    if key and '..' not in key:
                         r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                         deleted_images += 1
                         logging.info(f"Deleted settlement PDF voucher: {key}")
@@ -452,9 +485,8 @@ async def purge_rejected_approvals(
                 if approval_data.get('voucher_images') and isinstance(approval_data['voucher_images'], list):
                     for voucher_url in approval_data['voucher_images']:
                         try:
-                            parsed = urlparse(voucher_url)
-                            key = parsed.path.lstrip('/')
-                            if key and '/' not in key and '..' not in key:
+                            key = extract_r2_key_from_url(voucher_url)
+                            if key and '..' not in key:
                                 r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                                 deleted_images += 1
                                 deleted_voucher_images += 1
@@ -465,10 +497,8 @@ async def purge_rejected_approvals(
                 # Delete voucher image (single, legacy format)
                 elif approval_data.get('voucher_image'):
                     try:
-                        url = approval_data['voucher_image']
-                        parsed = urlparse(url)
-                        key = parsed.path.lstrip('/')
-                        if key and '/' not in key and '..' not in key:
+                        key = extract_r2_key_from_url(approval_data['voucher_image'])
+                        if key and '..' not in key:
                             r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             deleted_images += 1
                             deleted_voucher_images += 1
@@ -481,10 +511,8 @@ async def purge_rejected_approvals(
                 for item in items:
                     if item.get('jewellery_image'):
                         try:
-                            url = item['jewellery_image']
-                            parsed = urlparse(url)
-                            key = parsed.path.lstrip('/')
-                            if key and '/' not in key and '..' not in key:
+                            key = extract_r2_key_from_url(item['jewellery_image'])
+                            if key and '..' not in key:
                                 r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                                 deleted_images += 1
                                 deleted_jewellery_images += 1
@@ -497,10 +525,8 @@ async def purge_rejected_approvals(
                 # Delete settlement voucher image
                 if approval_data.get('voucher_image'):
                     try:
-                        url = approval_data['voucher_image']
-                        parsed = urlparse(url)
-                        key = parsed.path.lstrip('/')
-                        if key and '/' not in key and '..' not in key:
+                        key = extract_r2_key_from_url(approval_data['voucher_image'])
+                        if key and '..' not in key:
                             r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             deleted_images += 1
                             deleted_settlement_images += 1
@@ -511,10 +537,8 @@ async def purge_rejected_approvals(
                 # Delete settlement PDF voucher
                 if approval_data.get('voucher_pdf_url'):
                     try:
-                        url = approval_data['voucher_pdf_url']
-                        parsed = urlparse(url)
-                        key = parsed.path.lstrip('/')
-                        if key and '/' not in key and '..' not in key:
+                        key = extract_r2_key_from_url(approval_data['voucher_pdf_url'])
+                        if key and '..' not in key:
                             r2_client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                             deleted_images += 1
                             deleted_settlement_images += 1
