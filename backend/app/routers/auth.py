@@ -159,7 +159,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         "value": access_token,
         "httponly": True,  # Prevent XSS attacks
         "secure": is_production,  # HTTPS only in production
-        "samesite": "strict",  # CSRF protection - only send cookie in first-party context
+        "samesite": "lax",  # Allow cookie with cross-subdomain GET requests (for image loading)
         "max_age": int(token_expires.total_seconds()),
         "path": "/",
     }
