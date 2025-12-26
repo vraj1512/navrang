@@ -221,6 +221,94 @@ async def create_indexes():
         print(f"  ⚠️  Some indexes may already exist: {str(e)}")
         indexes_skipped += 1
 
+    # ============== ORDER MANAGEMENT SYSTEM ==============
+
+    # Gold Rates Collection
+    print("\n📋 Creating indexes for 'gold_rates' collection...")
+    try:
+        await db.gold_rates.create_index("id", unique=True, name="idx_gold_rates_id")
+        await db.gold_rates.create_index("rate_date", unique=True, name="idx_gold_rates_date")
+        await db.gold_rates.create_index("created_at", name="idx_gold_rates_created")
+        indexes_created += 3
+        print("  ✅ Created 3 indexes")
+    except Exception as e:
+        print(f"  ⚠️  Some indexes may already exist: {str(e)}")
+        indexes_skipped += 3
+
+    # Orders Collection
+    print("\n📋 Creating indexes for 'orders' collection...")
+    try:
+        await db.orders.create_index("id", unique=True, name="idx_orders_id")
+        await db.orders.create_index("order_number", unique=True, name="idx_orders_number")
+        await db.orders.create_index("customer_id", name="idx_orders_customer")
+        await db.orders.create_index("customer_phone", name="idx_orders_phone")
+        await db.orders.create_index("status", name="idx_orders_status")
+        await db.orders.create_index("expected_delivery_date", name="idx_orders_delivery")
+        await db.orders.create_index("created_at", name="idx_orders_created")
+        await db.orders.create_index("deleted_at", name="idx_orders_deleted")
+        await db.orders.create_index(
+            [("status", 1), ("expected_delivery_date", 1)],
+            name="idx_orders_status_delivery"
+        )
+        await db.orders.create_index(
+            [("customer_phone", 1), ("status", 1)],
+            name="idx_orders_phone_status"
+        )
+        await db.orders.create_index(
+            [("items.assigned_karigar_id", 1), ("status", 1)],
+            name="idx_orders_karigar_status"
+        )
+        indexes_created += 11
+        print("  ✅ Created 11 indexes (including 3 compound indexes)")
+    except Exception as e:
+        print(f"  ⚠️  Some indexes may already exist: {str(e)}")
+        indexes_skipped += 11
+
+    # Order Payments Collection
+    print("\n📋 Creating indexes for 'order_payments' collection...")
+    try:
+        await db.order_payments.create_index("id", unique=True, name="idx_order_payments_id")
+        await db.order_payments.create_index("receipt_number", unique=True, name="idx_order_payments_receipt")
+        await db.order_payments.create_index("order_id", name="idx_order_payments_order")
+        await db.order_payments.create_index("customer_phone", name="idx_order_payments_phone")
+        await db.order_payments.create_index("payment_date", name="idx_order_payments_date")
+        await db.order_payments.create_index("created_at", name="idx_order_payments_created")
+        indexes_created += 6
+        print("  ✅ Created 6 indexes")
+    except Exception as e:
+        print(f"  ⚠️  Some indexes may already exist: {str(e)}")
+        indexes_skipped += 6
+
+    # Order Changes Collection
+    print("\n📋 Creating indexes for 'order_changes' collection...")
+    try:
+        await db.order_changes.create_index("id", unique=True, name="idx_order_changes_id")
+        await db.order_changes.create_index("order_id", name="idx_order_changes_order")
+        await db.order_changes.create_index("change_date", name="idx_order_changes_date")
+        await db.order_changes.create_index("change_type", name="idx_order_changes_type")
+        indexes_created += 4
+        print("  ✅ Created 4 indexes")
+    except Exception as e:
+        print(f"  ⚠️  Some indexes may already exist: {str(e)}")
+        indexes_skipped += 4
+
+    # Order Reminders Collection
+    print("\n📋 Creating indexes for 'order_reminders' collection...")
+    try:
+        await db.order_reminders.create_index("id", unique=True, name="idx_order_reminders_id")
+        await db.order_reminders.create_index("order_id", name="idx_order_reminders_order")
+        await db.order_reminders.create_index("reminder_date", name="idx_order_reminders_date")
+        await db.order_reminders.create_index("status", name="idx_order_reminders_status")
+        await db.order_reminders.create_index(
+            [("status", 1), ("reminder_date", 1)],
+            name="idx_order_reminders_status_date"
+        )
+        indexes_created += 5
+        print("  ✅ Created 5 indexes (including compound index)")
+    except Exception as e:
+        print(f"  ⚠️  Some indexes may already exist: {str(e)}")
+        indexes_skipped += 5
+
     # Close connection
     client.close()
 

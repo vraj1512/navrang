@@ -24,6 +24,10 @@ from .exports import router as exports_router
 from .reports import router as reports_router
 from .purge import router as purge_router
 
+# 📦 ORDER MANAGEMENT SYSTEM
+from .gold_rates import router as gold_rates_router
+from .orders import router as orders_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -46,4 +50,7 @@ __all__ = [
     "exports_router",
     "reports_router",
     "purge_router",
+    # ORDER MANAGEMENT
+    "gold_rates_router",
+    "orders_router",
 ]
