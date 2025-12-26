@@ -235,7 +235,7 @@ class OrderItem(BaseModel):
     def validate_purity(cls, v):
         return normalize_purity(v)
 
-    @root_validator
+    @root_validator(skip_on_failure=True)
     def calculate_item_total(cls, values):
         """Calculate totals for this item"""
         weight = values.get('estimated_weight_grams', 0)
@@ -446,7 +446,7 @@ class Order(BaseModel):
     def clean_phone(cls, v):
         return clean_phone_number(v)
 
-    @root_validator
+    @root_validator(skip_on_failure=True)
     def calculate_order_totals(cls, values):
         """Calculate all totals from items"""
         items = values.get('items', [])
