@@ -1285,3 +1285,309 @@ async def get_orders_by_karigar(
     results = await database.db.orders.aggregate(pipeline).to_list(None)
 
     return results
+
+
+# ============== SCAN/OCR ORDER (Phase 5) ==============
+
+@router.post("/orders/scan/upload")
+async def upload_order_scan(
+    file: bytes = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Upload scanned order book page for OCR processing.
+
+    PHASE 5 IMPLEMENTATION NOTES:
+    1. Accept image upload (JPEG/PNG)
+    2. Upload to R2 storage
+    3. Return image URL for OCR processing
+
+    Next agent: Add actual file upload handling using UploadFile
+    """
+    # TODO: Implement file upload to R2
+    # Reference: backend/app/routers/files.py for R2 upload pattern
+
+    return {
+        "message": "Scan upload endpoint ready for implementation",
+        "status": "scaffold",
+        "next_steps": [
+            "1. Accept UploadFile parameter",
+            "2. Upload to R2 using r2_service",
+            "3. Return image_url for OCR processing"
+        ]
+    }
+
+
+@router.post("/orders/scan/extract")
+async def extract_order_from_scan(
+    image_url: str = Query(..., description="R2 URL of scanned image"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Extract order details from scanned image using OCR.
+
+    PHASE 5 IMPLEMENTATION NOTES:
+
+    OCR Options:
+    1. Tesseract (local, free) - pip install pytesseract
+    2. Google Cloud Vision (paid, better for Gujarati)
+    3. Azure Computer Vision (paid)
+
+    Expected output:
+    {
+        "raw_text": "Full OCR text",
+        "extracted": {
+            "customer_name": "Detected name",
+            "customer_phone": "Detected phone",
+            "items": [
+                {"description": "...", "weight": 0, "purity": "22K"}
+            ],
+            "total_amount": 0,
+            "delivery_date": "YYYY-MM-DD"
+        },
+        "confidence": 0.85,
+        "needs_review": true
+    }
+    """
+    # TODO: Implement OCR extraction
+    # 1. Download image from R2
+    # 2. Run OCR (Tesseract or Cloud Vision)
+    # 3. Parse text to extract structured data
+    # 4. Use Claude/GPT for intelligent extraction if needed
+
+    return {
+        "message": "OCR extraction endpoint ready for implementation",
+        "status": "scaffold",
+        "image_url": image_url,
+        "extracted": {
+            "customer_name": None,
+            "customer_phone": None,
+            "items": [],
+            "delivery_date": None,
+            "confidence": 0,
+            "raw_text": ""
+        },
+        "next_steps": [
+            "1. Install pytesseract or configure Cloud Vision",
+            "2. Download image from R2",
+            "3. Run OCR and extract text",
+            "4. Parse text using regex or AI",
+            "5. Return structured data for user review"
+        ]
+    }
+
+
+@router.post("/orders/scan/confirm")
+async def confirm_scanned_order(
+    extracted_data: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Confirm and save order from scanned/extracted data.
+
+    User reviews extracted data, makes corrections, then confirms.
+    This endpoint creates the actual order from the reviewed data.
+    """
+    # This would call the regular create_order function with source="scan"
+    # extracted_data should match OrderCreate schema
+
+    return {
+        "message": "Ready to create order from scanned data",
+        "status": "scaffold",
+        "next_steps": [
+            "1. Validate extracted_data against OrderCreate schema",
+            "2. Call create_order with source='scan'",
+            "3. Store reference to original scanned image"
+        ]
+    }
+
+
+# ============== VOICE ORDER (Phase 7) ==============
+
+@router.post("/orders/voice/upload")
+async def upload_voice_recording(
+    file: bytes = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Upload voice recording for order creation.
+
+    PHASE 7 IMPLEMENTATION NOTES:
+    1. Accept audio file (MP3, WAV, M4A, WebM)
+    2. Upload to R2 storage
+    3. Return audio URL for transcription
+
+    Father uses Google Voice typing in Gujarati on phone.
+    Audio recordings are a backup/alternative input method.
+    """
+    # TODO: Implement audio upload to R2
+    # Reference: backend/app/routers/files.py for upload pattern
+
+    return {
+        "message": "Voice upload endpoint ready for implementation",
+        "status": "scaffold",
+        "next_steps": [
+            "1. Accept UploadFile for audio",
+            "2. Upload to R2",
+            "3. Return audio_url for transcription"
+        ]
+    }
+
+
+@router.post("/orders/voice/transcribe")
+async def transcribe_voice_recording(
+    audio_url: str = Query(..., description="R2 URL of audio file"),
+    language: str = Query("gu", description="Language code: gu (Gujarati), hi (Hindi), en (English)"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Transcribe voice recording to text.
+
+    PHASE 7 IMPLEMENTATION NOTES:
+
+    Transcription Options:
+    1. OpenAI Whisper (best for multilingual)
+       - pip install openai
+       - client.audio.transcriptions.create(file, model="whisper-1")
+
+    2. Google Speech-to-Text (good for Gujarati)
+       - pip install google-cloud-speech
+
+    3. Azure Speech Services
+       - pip install azure-cognitiveservices-speech
+    """
+    # TODO: Implement transcription
+    # 1. Download audio from R2
+    # 2. Send to Whisper/Google/Azure
+    # 3. Return transcribed text
+
+    return {
+        "message": "Voice transcription endpoint ready for implementation",
+        "status": "scaffold",
+        "audio_url": audio_url,
+        "language": language,
+        "transcription": {
+            "text": "",
+            "confidence": 0,
+            "language_detected": ""
+        },
+        "next_steps": [
+            "1. Install openai or google-cloud-speech",
+            "2. Download audio from R2",
+            "3. Send to transcription API",
+            "4. Return text for extraction"
+        ]
+    }
+
+
+@router.post("/orders/voice/extract")
+async def extract_order_from_voice(
+    transcription: str = Query(..., description="Transcribed text from voice"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Extract structured order data from voice transcription using AI.
+
+    PHASE 7 IMPLEMENTATION NOTES:
+
+    Uses Claude or GPT to parse natural language into structured order.
+
+    Example input (Gujarati transliterated):
+    "Rameshbhai Patel no order che, phone 9876543210,
+     chalis gram vees karat no half set, making panso per gram,
+     das gram bavis karat ni ring with ruby,
+     delivery June pandras"
+
+    Expected output:
+    {
+        "customer_name": "Rameshbhai Patel",
+        "customer_phone": "9876543210",
+        "items": [
+            {
+                "description": "40 gram 20K Half Set",
+                "weight": 40,
+                "purity": "20K",
+                "making_rate": 500
+            },
+            {
+                "description": "10 gram 22K Ring with Ruby",
+                "weight": 10,
+                "purity": "22K",
+                "has_stones": true,
+                "stone_type": "Ruby"
+            }
+        ],
+        "delivery_date": "2025-06-15"
+    }
+    """
+    # TODO: Implement AI extraction
+    # 1. Send transcription to Claude/GPT with extraction prompt
+    # 2. Parse JSON response
+    # 3. Validate and normalize data
+    # 4. Return for user review
+
+    ai_prompt = '''
+You are extracting jewellery order details from a Gujarati/Hindi/English transcript.
+
+Extract the following:
+- Customer name (look for names like "Rameshbhai", "Patel", etc.)
+- Phone number (10-digit Indian mobile)
+- Items with:
+  - Description
+  - Weight in grams
+  - Purity (22K, 18K, 20K, 24K, 14K)
+  - Making charges (per gram or fixed)
+  - Stone details if mentioned
+- Expected delivery date
+
+Return valid JSON only.
+
+Transcript:
+{transcription}
+'''
+
+    return {
+        "message": "AI extraction endpoint ready for implementation",
+        "status": "scaffold",
+        "transcription": transcription,
+        "extracted": {
+            "customer_name": None,
+            "customer_phone": None,
+            "items": [],
+            "delivery_date": None,
+            "confidence": 0
+        },
+        "ai_prompt_template": ai_prompt,
+        "next_steps": [
+            "1. Install anthropic or openai SDK",
+            "2. Send transcription with extraction prompt",
+            "3. Parse JSON response",
+            "4. Return structured data for user review"
+        ]
+    }
+
+
+@router.post("/orders/voice/confirm")
+async def confirm_voice_order(
+    extracted_data: dict,
+    audio_url: Optional[str] = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Confirm and save order from voice-extracted data.
+
+    User reviews extracted data, makes corrections, then confirms.
+    Stores reference to original audio for audit.
+    """
+    # This would call create_order with source="voice"
+    # and store audio_url in voice_recordings array
+
+    return {
+        "message": "Ready to create order from voice data",
+        "status": "scaffold",
+        "next_steps": [
+            "1. Validate extracted_data against OrderCreate schema",
+            "2. Call create_order with source='voice'",
+            "3. Store audio_url in voice_recordings array"
+        ]
+    }
