@@ -221,6 +221,138 @@ async def create_payment_reminders():
     except Exception as e:
         logging.error(f"Error creating payment reminders: {str(e)}")
 
+async def process_order_reminders():
+    """
+    Process order reminders for upcoming deliveries and production tracking.
+
+    PHASE 6 IMPLEMENTATION - Order-specific reminders:
+    1. Check orders due within reminder window
+    2. Create reminder records if not exists
+    3. Send via WhatsApp/Push (when integrated)
+
+    Reminder Types:
+    - START_PRODUCTION: 30 days before delivery
+    - PRODUCTION_FOLLOWUP: Weekly during production
+    - DELIVERY_TOMORROW: Day before delivery
+    - DELIVERY_TODAY: Morning of delivery
+    - PAYMENT_DUE: When payment expected
+    - LOW_ADVANCE_WARNING: If advance < 30%
+    """
+    from app.database import db
+    from datetime import date, timedelta
+    import uuid
+
+    logging.info("Running scheduled job: process_order_reminders")
+
+    try:
+        today = date.today()
+
+        # 1. Find orders needing production start reminder (30 days before delivery)
+        production_start_date = today + timedelta(days=30)
+        orders_needing_production = await db.orders.find({
+            "deleted_at": None,
+            "status": "booked",
+            "expected_delivery_date": {"$lte": production_start_date.isoformat()}
+        }).to_list(None)
+
+        for order in orders_needing_production:
+            # Check if reminder already exists
+            existing = await db.order_reminders.find_one({
+                "order_id": order["id"],
+                "reminder_type": "start_production",
+                "status": {"$in": ["pending", "sent"]}
+            })
+
+            if not existing:
+                reminder = {
+                    "id": str(uuid.uuid4()),
+                    "order_id": order["id"],
+                    "order_number": order["order_number"],
+                    "customer_name": order["customer_name"],
+                    "customer_phone": order.get("customer_phone"),
+                    "reminder_type": "start_production",
+                    "reminder_date": today.isoformat(),
+                    "target": "shop",
+                    "message": f"Start production for {order['order_number']} - {order['customer_name']}. Delivery: {order['expected_delivery_date']}",
+                    "status": "pending",
+                    "channel": "push",
+                    "created_at": get_ist_now_isoformat()
+                }
+                await db.order_reminders.insert_one(reminder)
+                logging.info(f"Created production start reminder for {order['order_number']}")
+
+        # 2. Find orders with delivery tomorrow
+        tomorrow = (today + timedelta(days=1)).isoformat()
+        orders_due_tomorrow = await db.orders.find({
+            "deleted_at": None,
+            "status": {"$nin": ["delivered", "cancelled"]},
+            "expected_delivery_date": tomorrow
+        }).to_list(None)
+
+        for order in orders_due_tomorrow:
+            existing = await db.order_reminders.find_one({
+                "order_id": order["id"],
+                "reminder_type": "delivery_tomorrow",
+                "reminder_date": today.isoformat()
+            })
+
+            if not existing:
+                reminder = {
+                    "id": str(uuid.uuid4()),
+                    "order_id": order["id"],
+                    "order_number": order["order_number"],
+                    "customer_name": order["customer_name"],
+                    "customer_phone": order.get("customer_phone"),
+                    "reminder_type": "delivery_tomorrow",
+                    "reminder_date": today.isoformat(),
+                    "target": "shop",
+                    "message": f"DELIVERY TOMORROW: {order['order_number']} - {order['customer_name']}. Balance: Rs.{order.get('balance_remaining', 0):,.0f}",
+                    "status": "pending",
+                    "channel": "push",
+                    "created_at": get_ist_now_isoformat()
+                }
+                await db.order_reminders.insert_one(reminder)
+                logging.info(f"Created delivery tomorrow reminder for {order['order_number']}")
+
+        # 3. Find low advance orders (< 30% paid, not reminded this week)
+        week_ago = (today - timedelta(days=7)).isoformat()
+        low_advance_orders = await db.orders.find({
+            "deleted_at": None,
+            "status": {"$nin": ["delivered", "cancelled"]},
+            "payment_percentage": {"$lt": 30}
+        }).to_list(None)
+
+        for order in low_advance_orders:
+            existing = await db.order_reminders.find_one({
+                "order_id": order["id"],
+                "reminder_type": "low_advance_warning",
+                "created_at": {"$gte": week_ago}
+            })
+
+            if not existing:
+                reminder = {
+                    "id": str(uuid.uuid4()),
+                    "order_id": order["id"],
+                    "order_number": order["order_number"],
+                    "customer_name": order["customer_name"],
+                    "customer_phone": order.get("customer_phone"),
+                    "reminder_type": "low_advance_warning",
+                    "reminder_date": today.isoformat(),
+                    "target": "shop",
+                    "message": f"LOW ADVANCE: {order['order_number']} - Only {order.get('payment_percentage', 0):.0f}% paid. Contact {order['customer_name']}",
+                    "status": "pending",
+                    "channel": "push",
+                    "created_at": get_ist_now_isoformat()
+                }
+                await db.order_reminders.insert_one(reminder)
+                logging.info(f"Created low advance reminder for {order['order_number']}")
+
+        logging.info(f"Order reminder processing complete")
+
+    except Exception as e:
+        logging.error(f"Error in process_order_reminders: {str(e)}")
+
+
 async def send_pending_notifications():
     """Send pending payment reminder notifications via OneSignal"""
     from app.database import db
@@ -353,8 +485,16 @@ async def startup_event():
         replace_existing=True
     )
 
+    # Order Management Reminders (Phase 6)
+    scheduler.add_job(
+        process_order_reminders,
+        CronTrigger(hour=8, minute=0),  # Run daily at 8 AM IST
+        id="order_reminders",
+        replace_existing=True
+    )
+
     scheduler.start()
-    logging.info("✅ Background scheduler started with 3 jobs")
+    logging.info("✅ Background scheduler started with 4 jobs (including order reminders)")
 
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
