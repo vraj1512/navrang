@@ -426,3 +426,334 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
 
     logging.info(f"✅ Professional Samor-Style PDF generated for {voucher_id} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
+
+
+def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
+    """
+    Generate a professional Jama Chitti (Payment Receipt) PDF for order payments.
+
+    Jama Chitti (જમા ચીઠ્ઠી) = Payment receipt in Gujarati jewellery business
+
+    Args:
+        payment_data: OrderPayment dict with payment details
+        order_data: Order dict with order details
+
+    Returns:
+        PDF as bytes
+    """
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=25,
+        leftMargin=25,
+        topMargin=25,
+        bottomMargin=25
+    )
+
+    story = []
+    styles = getSampleStyleSheet()
+
+    # --- Styles ---
+    title_style = ParagraphStyle(
+        'CompanyTitle',
+        parent=styles['Heading1'],
+        fontName='Times-Bold',
+        fontSize=26,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=30
+    )
+
+    receipt_title_style = ParagraphStyle(
+        'ReceiptTitle',
+        parent=styles['Heading2'],
+        fontName='Helvetica-Bold',
+        fontSize=16,
+        textColor=colors.white,
+        alignment=TA_CENTER,
+        leading=20
+    )
+
+    company_details_style = ParagraphStyle(
+        'CompanyDetails',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_RIGHT,
+        leading=14
+    )
+
+    box_header_style = ParagraphStyle(
+        'BoxHeader',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=9,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT
+    )
+
+    box_content_style = ParagraphStyle(
+        'BoxContent',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=11,
+        textColor=colors.black,
+        alignment=TA_LEFT,
+        leading=14
+    )
+
+    amount_style = ParagraphStyle(
+        'Amount',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=18,
+        textColor=THEME_COLOR,
+        alignment=TA_CENTER,
+        leading=22
+    )
+
+    # ==================== DATA PREPARATION ====================
+    receipt_number = payment_data.get('receipt_number', 'N/A')
+    order_number = payment_data.get('order_number', 'N/A')
+    customer_name = payment_data.get('customer_name', 'N/A')
+    customer_phone = payment_data.get('customer_phone', 'N/A')
+
+    payment_date = payment_data.get('payment_date', '')
+    try:
+        date_obj = datetime.fromisoformat(payment_date.replace('Z', '+00:00'))
+        formatted_date = date_obj.strftime('%d/%m/%Y')
+    except:
+        formatted_date = payment_date[:10] if payment_date else 'N/A'
+
+    amount = payment_data.get('amount', 0)
+    payment_method = payment_data.get('payment_method', 'cash').upper()
+
+    order_total = payment_data.get('order_total', 0)
+    previous_paid = payment_data.get('previous_paid', 0)
+    total_paid_after = payment_data.get('total_paid_after', 0)
+    balance_after = payment_data.get('balance_after', 0)
+
+    notes = payment_data.get('notes', '')
+    received_by = payment_data.get('received_by_name', 'Staff')
+
+    # Gold payment details
+    is_gold_payment = payment_data.get('is_gold_payment', False)
+    gold_weight = payment_data.get('gold_weight_grams')
+    gold_purity = payment_data.get('gold_purity')
+    gold_rate = payment_data.get('gold_rate_used')
+    gold_value = payment_data.get('gold_value')
+
+    # ==================== HEADER ====================
+    company_name_para = Paragraph(COMPANY_NAME, title_style)
+    address_block = f"""
+    <b>{COMPANY_ADDRESS}</b><br/>
+    Ph: {COMPANY_PHONE}<br/>
+    <b>GSTIN: {COMPANY_GST}</b>
+    """
+    company_addr_para = Paragraph(address_block, company_details_style)
+
+    header_data = [[company_name_para, company_addr_para]]
+    header_table = Table(header_data, colWidths=[4.0*inch, 3.5*inch])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (0,0), 0),
+        ('RIGHTPADDING', (1,0), (1,0), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 12),
+    ]))
+    story.append(header_table)
+
+    # ==================== RECEIPT TITLE STRIP ====================
+    # Bilingual title: English and Gujarati
+    strip_text = Paragraph("<b>PAYMENT RECEIPT / જમા ચીઠ્ઠી (JAMA CHITTI)</b>", receipt_title_style)
+    strip_table = Table([[strip_text]], colWidths=[7.5*inch])
+    strip_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(strip_table)
+    story.append(Spacer(1, 10))
+
+    # ==================== RECEIPT & ORDER INFO ====================
+    info_data = [
+        [
+            Paragraph("RECEIPT NO:", box_header_style),
+            Paragraph(f"<b>{receipt_number}</b>", box_content_style),
+            Paragraph("DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_date}</b>", box_content_style)
+        ],
+        [
+            Paragraph("ORDER NO:", box_header_style),
+            Paragraph(f"<b>{order_number}</b>", box_content_style),
+            Paragraph("PAYMENT MODE:", box_header_style),
+            Paragraph(f"<b>{payment_method}</b>", box_content_style)
+        ],
+        [
+            Paragraph("CUSTOMER:", box_header_style),
+            Paragraph(f"<b>{customer_name.upper()}</b>", box_content_style),
+            Paragraph("PHONE:", box_header_style),
+            Paragraph(f"{customer_phone}", box_content_style)
+        ]
+    ]
+
+    info_table = Table(info_data, colWidths=[1.2*inch, 3.0*inch, 1.4*inch, 1.9*inch])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+    ]))
+    story.append(info_table)
+    story.append(Spacer(1, 15))
+
+    # ==================== PAYMENT AMOUNT (BIG) ====================
+    amount_in_words = number_to_words(amount)
+
+    amount_box_data = [
+        [Paragraph("AMOUNT RECEIVED / રકમ મળેલ:", box_header_style)],
+        [Paragraph(f"₹ {amount:,.2f}", amount_style)],
+        [Paragraph(f"({amount_in_words})", ParagraphStyle('Words', parent=box_content_style, fontSize=10, alignment=TA_CENTER))]
+    ]
+
+    amount_table = Table(amount_box_data, colWidths=[7.5*inch])
+    amount_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 1.5, THEME_COLOR),
+        ('BACKGROUND', (0,0), (-1,-1), LIGHT_THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+    ]))
+    story.append(amount_table)
+    story.append(Spacer(1, 15))
+
+    # ==================== GOLD PAYMENT DETAILS (if applicable) ====================
+    if is_gold_payment and gold_weight:
+        gold_data = [
+            [
+                Paragraph("GOLD PAYMENT DETAILS:", box_header_style),
+                "", "", ""
+            ],
+            [
+                Paragraph("Weight:", box_header_style),
+                Paragraph(f"{gold_weight:.3f} grams", box_content_style),
+                Paragraph("Purity:", box_header_style),
+                Paragraph(f"{gold_purity or '22K'}", box_content_style)
+            ],
+            [
+                Paragraph("Rate Used:", box_header_style),
+                Paragraph(f"₹{gold_rate:,.2f}/gram", box_content_style),
+                Paragraph("Gold Value:", box_header_style),
+                Paragraph(f"₹{gold_value:,.2f}", box_content_style)
+            ]
+        ]
+
+        gold_table = Table(gold_data, colWidths=[1.2*inch, 2.55*inch, 1.2*inch, 2.55*inch])
+        gold_table.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+            ('SPAN', (0,0), (-1,0)),
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#FFD700')),
+            ('BACKGROUND', (0,1), (0,-1), LIGHT_THEME_COLOR),
+            ('BACKGROUND', (2,1), (2,-1), LIGHT_THEME_COLOR),
+            ('TOPPADDING', (0,0), (-1,-1), 6),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ]))
+        story.append(gold_table)
+        story.append(Spacer(1, 15))
+
+    # ==================== PAYMENT SUMMARY ====================
+    summary_data = [
+        [
+            Paragraph("ORDER TOTAL:", box_header_style),
+            Paragraph(f"₹ {order_total:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+        ],
+        [
+            Paragraph("PREVIOUSLY PAID:", box_header_style),
+            Paragraph(f"₹ {previous_paid:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+        ],
+        [
+            Paragraph("THIS PAYMENT:", box_header_style),
+            Paragraph(f"₹ {amount:,.2f}", ParagraphStyle('RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+        ],
+        [
+            Paragraph("<b>TOTAL PAID TO DATE:</b>", box_header_style),
+            Paragraph(f"<b>₹ {total_paid_after:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT))
+        ],
+        [
+            Paragraph("<b>BALANCE REMAINING:</b>", ParagraphStyle('RedHeader', parent=box_header_style, textColor=colors.red)),
+            Paragraph(f"<b>₹ {balance_after:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, textColor=colors.red, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+        ]
+    ]
+
+    summary_table = Table(summary_data, colWidths=[4.0*inch, 3.5*inch])
+    summary_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LINEABOVE', (0,-2), (-1,-2), 1.5, BORDER_COLOR),
+    ]))
+    story.append(summary_table)
+    story.append(Spacer(1, 15))
+
+    # ==================== NOTES ====================
+    if notes:
+        notes_data = [[Paragraph(f"<b>Notes:</b> {notes}", box_content_style)]]
+        notes_table = Table(notes_data, colWidths=[7.5*inch])
+        notes_table.setStyle(TableStyle([
+            ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+            ('TOPPADDING', (0,0), (-1,-1), 8),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ]))
+        story.append(notes_table)
+        story.append(Spacer(1, 15))
+
+    # ==================== FOOTER / SIGNATURE ====================
+    footer_data = [
+        [
+            Paragraph(f"<b>Received By:</b> {received_by}", box_content_style),
+            Paragraph(f"""
+            For, <b>{COMPANY_NAME}</b>
+            <br/><br/><br/>
+            <b>Authorized Signatory</b>
+            """, ParagraphStyle('Sig', parent=box_content_style, alignment=TA_CENTER))
+        ]
+    ]
+
+    footer_table = Table(footer_data, colWidths=[4.0*inch, 3.5*inch])
+    footer_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (0,0), 'TOP'),
+        ('VALIGN', (1,0), (1,0), 'BOTTOM'),
+        ('TOPPADDING', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ('MINROWHEIGHT', (0,0), (-1,-1), 80),
+    ]))
+    story.append(footer_table)
+
+    # ==================== TIMESTAMP ====================
+    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
+    timestamp = Paragraph(
+        f"Generated: {generated_time} | This is a computer-generated receipt | Navrang Jewellers Management System",
+        ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=7, textColor=colors.gray, alignment=TA_CENTER)
+    )
+    story.append(Spacer(1, 10))
+    story.append(timestamp)
+
+    # ==================== CUSTOMER COPY STRIP ====================
+    story.append(Spacer(1, 20))
+    copy_text = Paragraph("<b>--- CUSTOMER COPY / ગ્રાહક નકલ ---</b>",
+                         ParagraphStyle('Copy', parent=styles['Normal'], fontSize=10, textColor=colors.gray, alignment=TA_CENTER))
+    story.append(copy_text)
+
+    # Build PDF
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    logging.info(f"✅ Jama Chitti PDF generated for {receipt_number} - ₹{amount:,.2f} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes

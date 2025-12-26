@@ -797,6 +797,150 @@ async def get_order_payments(
     return [OrderPayment(**p) for p in payments]
 
 
+@router.get("/order-payments/{payment_id}/pdf")
+async def generate_payment_pdf(
+    payment_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Generate Jama Chitti PDF for a payment.
+
+    Returns PDF as downloadable file.
+    """
+    from fastapi.responses import Response
+    from app.services.pdf_generator import generate_jama_chitti_pdf
+
+    payment = await database.db.order_payments.find_one({"id": payment_id})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    order = await database.db.orders.find_one({"id": payment["order_id"]})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    try:
+        pdf_bytes = generate_jama_chitti_pdf(payment, order)
+
+        # Update payment record with PDF generation info
+        await database.db.order_payments.update_one(
+            {"id": payment_id},
+            {"$set": {
+                "pdf_generated": True,
+                "pdf_generated_at": get_ist_now_isoformat()
+            }}
+        )
+
+        receipt_number = payment.get("receipt_number", "receipt")
+        filename = f"JamaChitti_{receipt_number}.pdf"
+
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+    except Exception as e:
+        logging.error(f"Failed to generate Jama Chitti PDF: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"PDF generation failed: {str(e)}")
+
+
+@router.get("/order-payments/by-receipt/{receipt_number}", response_model=OrderPayment)
+async def get_payment_by_receipt(
+    receipt_number: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get payment by receipt number (JC-2025-0001)"""
+    payment = await database.db.order_payments.find_one({
+        "receipt_number": receipt_number.upper()
+    })
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    return OrderPayment(**payment)
+
+
+@router.get("/order-payments")
+async def list_all_payments(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    customer_phone: Optional[str] = None,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    List all order payments with filtering and pagination.
+
+    For accounts and reporting purposes.
+    """
+    query = {}
+
+    if from_date:
+        query["payment_date"] = {"$gte": from_date}
+    if to_date:
+        if "payment_date" in query:
+            query["payment_date"]["$lte"] = to_date
+        else:
+            query["payment_date"] = {"$lte": to_date}
+    if customer_phone:
+        query["customer_phone"] = {"$regex": customer_phone}
+
+    result = await paginate_results(
+        collection=database.db.order_payments,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by="created_at",
+        sort_order=-1
+    )
+
+    # Add totals
+    total_amount = 0
+    for p in result["items"]:
+        total_amount += p.get("amount", 0)
+
+    result["items"] = [OrderPayment(**p).dict() for p in result["items"]]
+    result["page_total_amount"] = total_amount
+
+    return result
+
+
+@router.get("/order-payments/today-summary")
+async def get_today_payment_summary(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get summary of today's payments for dashboard"""
+    today = date.today().isoformat()
+
+    pipeline = [
+        {"$match": {"payment_date": today}},
+        {"$group": {
+            "_id": "$payment_method",
+            "count": {"$sum": 1},
+            "total": {"$sum": "$amount"}
+        }}
+    ]
+
+    results = await database.db.order_payments.aggregate(pipeline).to_list(None)
+
+    summary = {
+        "date": today,
+        "total_payments": 0,
+        "total_amount": 0,
+        "by_method": {}
+    }
+
+    for r in results:
+        summary["total_payments"] += r["count"]
+        summary["total_amount"] += r["total"]
+        summary["by_method"][r["_id"]] = {
+            "count": r["count"],
+            "amount": r["total"]
+        }
+
+    return summary
+
+
 # ============== CHANGE LOG ==============
 
 @router.post("/orders/{order_id}/changes", response_model=OrderChange)
