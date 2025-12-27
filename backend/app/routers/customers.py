@@ -68,8 +68,9 @@ async def get_customers(
         sort_order=1  # Ascending for names
     )
 
-    # Transform to Customer models
-    result["items"] = [Customer(**c).dict() for c in result["items"]]
+    # Transform to Customer models and rename "items" to "customers" for frontend compatibility
+    result["customers"] = [Customer(**c).dict() for c in result["items"]]
+    del result["items"]
     return result
 
 @router.get("/customers/{customer_id}", response_model=Customer)
