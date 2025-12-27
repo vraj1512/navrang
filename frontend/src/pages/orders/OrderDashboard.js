@@ -24,19 +24,18 @@ import {
   Search,
   Filter,
   Plus,
-  Sparkles,
-  Crown,
-  Star
+  ShoppingBag,
+  Gem
 } from 'lucide-react';
 
 /**
- * 🏆 LUXURIOUS GOLD-THEMED ORDER DASHBOARD
+ * 🎨 MODERN EMERALD GREEN ORDER DASHBOARD
  *
- * Premium jewellery-inspired design with:
- * - Gold gradients and shimmer effects
- * - Elegant animations
- * - Royal color palette
- * - Makes you LOVE it every time you see it!
+ * Award-winning design with:
+ * - Clean, minimalist interface
+ * - Emerald green accents
+ * - Professional spacing and typography
+ * - Modern card-based layout
  */
 const OrderDashboard = () => {
   const navigate = useNavigate();
@@ -46,6 +45,7 @@ const OrderDashboard = () => {
   const [loadingMetrics, setLoadingMetrics] = useState(true);
   const [ordersDueSoon, setOrdersDueSoon] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showActionMenu, setShowActionMenu] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
@@ -84,24 +84,24 @@ const OrderDashboard = () => {
 
   const getStatusColor = (status) => {
     const colors = {
-      'booked': 'from-blue-400 to-blue-600',
-      'in_progress': 'from-amber-400 to-orange-500',
-      'ready': 'from-green-400 to-emerald-600',
-      'delivered': 'from-gray-400 to-gray-600',
-      'on_hold': 'from-orange-400 to-red-500',
-      'cancelled': 'from-red-400 to-red-600'
+      'booked': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+      'in_progress': 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+      'ready': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+      'delivered': 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+      'on_hold': 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300',
+      'cancelled': 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
     };
-    return colors[status] || 'from-gray-400 to-gray-600';
+    return colors[status] || 'bg-gray-100 text-gray-700';
   };
 
   const getStatusLabel = (status) => {
     const labels = {
-      'booked': '📝 Booked',
-      'in_progress': '⚒️ In Progress',
-      'ready': '✨ Ready',
-      'delivered': '✅ Delivered',
-      'on_hold': '⏸️ On Hold',
-      'cancelled': '❌ Cancelled'
+      'booked': 'Booked',
+      'in_progress': 'Production',
+      'ready': 'Ready',
+      'delivered': 'Delivered',
+      'on_hold': 'On Hold',
+      'cancelled': 'Cancelled'
     };
     return labels[status] || status;
   };
@@ -135,372 +135,355 @@ const OrderDashboard = () => {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 dark:from-gray-900 dark:via-gray-800 dark:to-amber-900/20 pb-20">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24">
 
-        {/* PREMIUM HEADER with Gold Accents */}
-        <div className="bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 shadow-2xl sticky top-0 z-10">
+        {/* MODERN CLEAN HEADER */}
+        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
           <div className="p-4">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <Crown className="h-8 w-8 text-white animate-pulse" />
+                <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
+                  <Gem className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold text-white drop-shadow-lg flex items-center gap-2">
-                    Order Manager
-                    <Sparkles className="h-5 w-5 text-yellow-200 animate-pulse" />
+                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                    Navrang <span className="text-emerald-600">Jewellers</span>
                   </h1>
-                  <p className="text-sm text-amber-100">
-                    Premium Jewellery Orders
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    ADMIN DASHBOARD • {user?.full_name}
                   </p>
                 </div>
               </div>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                onClick={() => navigate('/orders/settings')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm border border-white/30"
+                onClick={() => navigate('/orders')}
+                className="border-gray-300 dark:border-gray-600"
               >
-                <Filter className="h-4 w-4 mr-1" />
-                Settings
+                All Orders
               </Button>
             </div>
 
-            {/* Elegant Search Bar */}
+            {/* Search Bar */}
             <div className="flex gap-2">
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-amber-700" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input
                   type="text"
-                  placeholder="Search orders, customers..."
+                  placeholder="Search Order ID, Customer, or Mobile..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSearchOrder()}
-                  className="pl-10 bg-white/90 backdrop-blur-sm border-amber-300 focus:border-white focus:ring-2 focus:ring-white/50"
+                  className="pl-10 bg-gray-50 dark:bg-gray-900 border-gray-300 dark:border-gray-700"
                 />
               </div>
               <Button
-                onClick={handleSearchOrder}
-                className="bg-white text-amber-600 hover:bg-amber-50 font-semibold shadow-lg"
+                variant="outline"
+                size="icon"
+                className="border-gray-300 dark:border-gray-700"
               >
-                Go
+                ⌘K
               </Button>
             </div>
           </div>
         </div>
 
         <div className="p-4 space-y-6">
+          {/* Good Morning Section */}
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+              Good Morning, Vraj ☀️
+            </h2>
+            {metrics && ordersDueSoon.length > 0 && (
+              <div className="flex items-center gap-2 text-sm text-orange-600 dark:text-orange-400">
+                <AlertCircle className="h-4 w-4" />
+                <p>
+                  AI Insight: <span className="font-semibold">{ordersDueSoon.length} Orders</span> are at risk of delay.
+                  {ordersDueSoon.some(order => order.assigned_karigar) && (
+                    <span> {ordersDueSoon[0].assigned_karigar} is overloaded.</span>
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
 
-          {/* 🏆 LUXURIOUS MULTI-MODAL ENTRY - PREMIUM GOLD CARDS */}
-          <div className="relative">
-            {/* Shimmer Effect Background */}
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
-
-            <Card className="relative overflow-hidden shadow-2xl border-2 border-amber-200">
-              {/* Gold Gradient Background */}
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-100 via-yellow-100 to-orange-100 opacity-50"></div>
-
-              <div className="relative p-6">
-                <div className="text-center mb-6">
-                  <div className="inline-flex items-center gap-2 mb-2">
-                    <Star className="h-6 w-6 text-amber-600 animate-spin-slow" />
-                    <h2 className="text-2xl font-bold bg-gradient-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent">
-                      Create New Order
-                    </h2>
-                    <Star className="h-6 w-6 text-amber-600 animate-spin-slow" />
-                  </div>
-                  <p className="text-sm text-amber-800">Choose your preferred method</p>
+          {/* Metric Cards - Clean Modern Design */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Active Orders */}
+            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                  <ShoppingBag className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                 </div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">ACTIVE</span>
+              </div>
+              <div className="space-y-1">
+                <p className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {loadingMetrics ? '...' : metrics?.active_orders_count || 0}
+                </p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Value: {loadingMetrics ? '...' : formatCurrency(metrics?.active_orders_value || 0)}
+                </p>
+              </div>
+            </Card>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-                  {/* VOICE ENTRY - PRIMARY GOLD */}
-                  <button
-                    onClick={handleVoiceEntry}
-                    className="group relative overflow-hidden rounded-2xl p-6 bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:via-yellow-600 hover:to-amber-700 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
-                    <div className="relative flex flex-col items-center gap-3 text-white">
-                      <div className="bg-white/20 backdrop-blur-sm p-4 rounded-full group-hover:bg-white/30 transition-all">
-                        <Mic className="h-12 w-12 animate-pulse" />
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold mb-1">🎤 Voice Entry</div>
-                        <div className="text-sm opacity-90">Speak in Gujarati/English</div>
-                      </div>
-                      <div className="absolute top-2 right-2">
-                        <Sparkles className="h-4 w-4 text-yellow-200 animate-pulse" />
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* SCAN ENTRY - SILVER/PLATINUM */}
-                  <button
-                    onClick={handleScanEntry}
-                    className="group relative overflow-hidden rounded-2xl p-6 bg-gradient-to-br from-slate-400 via-gray-300 to-slate-500 hover:from-slate-500 hover:via-gray-400 hover:to-slate-600 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
-                    <div className="relative flex flex-col items-center gap-3 text-white">
-                      <div className="bg-white/20 backdrop-blur-sm p-4 rounded-full group-hover:bg-white/30 transition-all">
-                        <Camera className="h-12 w-12" />
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold mb-1">📷 Scan Order</div>
-                        <div className="text-sm opacity-90">OCR from order book</div>
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* MANUAL ENTRY - ROSE GOLD */}
-                  <button
-                    onClick={handleManualEntry}
-                    className="group relative overflow-hidden rounded-2xl p-6 bg-gradient-to-br from-rose-400 via-pink-300 to-rose-500 hover:from-rose-500 hover:via-pink-400 hover:to-rose-600 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
-                    <div className="relative flex flex-col items-center gap-3 text-white">
-                      <div className="bg-white/20 backdrop-blur-sm p-4 rounded-full group-hover:bg-white/30 transition-all">
-                        <PenTool className="h-12 w-12" />
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xl font-bold mb-1">✍️ Manual Entry</div>
-                        <div className="text-sm opacity-90">Type order details</div>
-                      </div>
-                    </div>
-                  </button>
+            {/* Inventory */}
+            <Card className="p-4 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 hover:shadow-lg transition-shadow">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
+                  <Gem className="h-5 w-5 text-white" />
                 </div>
+                <span className="text-xs text-emerald-100">INVENTORY</span>
+              </div>
+              <div className="space-y-1 text-white">
+                <p className="text-3xl font-bold">
+                  {loadingMetrics ? '...' : metrics?.inventory_weight || 0}g
+                </p>
+                <div className="flex gap-2 text-xs">
+                  <span className="bg-white/20 px-2 py-1 rounded">
+                    22K: {metrics?.inventory_22k || 0}g
+                  </span>
+                  <span className="bg-white/20 px-2 py-1 rounded">
+                    18K: {metrics?.inventory_18k || 0}g
+                  </span>
+                </div>
+              </div>
+            </Card>
+
+            {/* Collections */}
+            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-lg flex items-center justify-center">
+                  <IndianRupee className="h-5 w-5 text-red-600 dark:text-red-400" />
+                </div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">COLLECTIONS</span>
+              </div>
+              <div className="space-y-1">
+                <p className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {loadingMetrics ? '...' : formatCurrency(metrics?.pending_collections || 0)}
+                </p>
+                <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {metrics?.overdue_count || 0} Overdue
+                </p>
+              </div>
+            </Card>
+
+            {/* Production */}
+            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
+                  <Package className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                </div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">PRODUCTION</span>
+              </div>
+              <div className="space-y-1">
+                <p className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {loadingMetrics ? '...' : metrics?.production_percentage || 0}%
+                </p>
+                <p className="text-sm text-emerald-600 dark:text-emerald-400">On Schedule</p>
               </div>
             </Card>
           </div>
 
-          {/* PREMIUM METRICS CARDS */}
-          {loadingMetrics ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map(i => (
-                <Card key={i} className="p-4 animate-pulse bg-gradient-to-br from-amber-50 to-yellow-50">
-                  <div className="h-20 bg-amber-200/50 rounded-lg"></div>
+          {/* Filter Tabs */}
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
+            <Button
+              variant="default"
+              size="sm"
+              className="bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 rounded-full px-4 font-medium"
+            >
+              All Orders
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
+            >
+              <span className="w-2 h-2 bg-orange-500 rounded-full mr-2"></span>
+              Production
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
+            >
+              <span className="w-2 h-2 bg-emerald-500 rounded-full mr-2"></span>
+              Ready
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
+            >
+              <span className="w-2 h-2 bg-red-500 rounded-full mr-2"></span>
+              Disputes
+            </Button>
+          </div>
+
+          {/* Recent Orders - Modern Cards */}
+          {ordersDueSoon && ordersDueSoon.length > 0 && (
+            <div className="space-y-3">
+              {ordersDueSoon.slice(0, 5).map((order) => (
+                <Card
+                  key={order.id}
+                  onClick={() => navigate(`/orders/${order.id}`)}
+                  className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-all cursor-pointer"
+                >
+                  <div className="flex items-start gap-4">
+                    {/* Customer Avatar */}
+                    <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-lg">
+                        {order.customer_name?.charAt(0) || 'N'}
+                      </span>
+                    </div>
+
+                    {/* Order Details */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <h3 className="font-bold text-gray-900 dark:text-white">
+                            {order.customer_name}
+                          </h3>
+                          <p className="text-sm text-gray-500 dark:text-gray-400">
+                            {order.customer_phone || 'No phone'}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                            <IndianRupee className="h-4 w-4" />
+                            {formatCurrency(order.grand_total || 0).replace('₹', '')}/g
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {order.order_number}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Order Items Images */}
+                      {order.items && order.items.length > 0 && (
+                        <div className="flex gap-2 mb-3">
+                          {order.items.slice(0, 2).map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="relative w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden"
+                            >
+                              {item.design_images && item.design_images.length > 0 ? (
+                                <img
+                                  src={item.design_images[0]}
+                                  alt={item.item_type}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                  <Package className="h-6 w-6" />
+                                </div>
+                              )}
+                              <div className="absolute bottom-0 right-0 bg-black/70 text-white text-xs px-1 rounded-tl">
+                                {item.estimated_weight_grams}g
+                              </div>
+                            </div>
+                          ))}
+                          {order.items.length > 2 && (
+                            <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm font-medium">
+                              +{order.items.length - 2}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Footer Info */}
+                      <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                          <User className="h-4 w-4" />
+                          <span>{order.assigned_karigar || 'Unassigned'}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-gray-400" />
+                          <span className="text-gray-600 dark:text-gray-300">
+                            {formatDate(order.expected_delivery_date)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Status and Payment */}
+                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <Badge className={`${getStatusColor(order.status)} text-xs font-medium px-2 py-1`}>
+                          {getStatusLabel(order.status)}
+                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            Payment ({order.payment_percentage?.toFixed(0) || 0}%)
+                          </span>
+                          <div className="w-16 h-1 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500"
+                              style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </Card>
               ))}
             </div>
-          ) : metrics ? (
-            <>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          )}
+        </div>
 
-                {/* Total Orders - Gold */}
-                <Card
-                  className="group p-5 hover:shadow-2xl transition-all cursor-pointer bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-100 border-2 border-amber-200 hover:border-amber-400 transform hover:scale-105"
-                  onClick={() => navigate('/orders')}
-                >
-                  <div className="flex flex-col items-center text-center gap-2">
-                    <div className="bg-gradient-to-br from-amber-500 to-yellow-600 p-3 rounded-xl shadow-lg group-hover:shadow-xl transition-shadow">
-                      <Package className="h-8 w-8 text-white" />
-                    </div>
-                    <div>
-                      <p className="text-3xl font-bold bg-gradient-to-r from-amber-700 to-yellow-600 bg-clip-text text-transparent">
-                        {metrics.total_orders || 0}
-                      </p>
-                      <p className="text-xs text-amber-700 font-semibold mt-1">Total Orders</p>
-                    </div>
-                  </div>
-                </Card>
+        {/* Floating Action Button with Modern Menu */}
+        <div className="fixed bottom-6 right-6 z-50">
+          {showActionMenu && (
+            <div className="absolute bottom-20 right-0 space-y-3 mb-2">
+              {/* Gujarati Voice */}
+              <Button
+                onClick={() => {
+                  setShowActionMenu(false);
+                  handleVoiceEntry();
+                }}
+                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
+              >
+                <Mic className="h-5 w-5 text-emerald-600" />
+                <span className="font-medium">Gujarati Voice</span>
+              </Button>
 
-                {/* In Progress - Orange Gold */}
-                <Card
-                  className="group p-5 hover:shadow-2xl transition-all cursor-pointer bg-gradient-to-br from-orange-100 via-amber-50 to-orange-100 border-2 border-orange-200 hover:border-orange-400 transform hover:scale-105"
-                  onClick={() => navigate('/orders?status=in_progress')}
-                >
-                  <div className="flex flex-col items-center text-center gap-2">
-                    <div className="bg-gradient-to-br from-orange-500 to-amber-600 p-3 rounded-xl shadow-lg group-hover:shadow-xl transition-shadow">
-                      <Clock className="h-8 w-8 text-white" />
-                    </div>
-                    <div>
-                      <p className="text-3xl font-bold bg-gradient-to-r from-orange-700 to-amber-600 bg-clip-text text-transparent">
-                        {metrics.in_progress_count || 0}
-                      </p>
-                      <p className="text-xs text-orange-700 font-semibold mt-1">In Progress</p>
-                    </div>
-                  </div>
-                </Card>
+              {/* Scan Receipt */}
+              <Button
+                onClick={() => {
+                  setShowActionMenu(false);
+                  handleScanEntry();
+                }}
+                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
+              >
+                <Camera className="h-5 w-5 text-blue-600" />
+                <span className="font-medium">Scan Receipt</span>
+              </Button>
 
-                {/* Ready - Emerald */}
-                <Card
-                  className="group p-5 hover:shadow-2xl transition-all cursor-pointer bg-gradient-to-br from-emerald-100 via-green-50 to-emerald-100 border-2 border-emerald-200 hover:border-emerald-400 transform hover:scale-105"
-                  onClick={() => navigate('/orders?status=ready')}
-                >
-                  <div className="flex flex-col items-center text-center gap-2">
-                    <div className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 rounded-xl shadow-lg group-hover:shadow-xl transition-shadow">
-                      <CheckCircle2 className="h-8 w-8 text-white" />
-                    </div>
-                    <div>
-                      <p className="text-3xl font-bold bg-gradient-to-r from-emerald-700 to-green-600 bg-clip-text text-transparent">
-                        {metrics.ready_count || 0}
-                      </p>
-                      <p className="text-xs text-emerald-700 font-semibold mt-1">Ready</p>
-                    </div>
-                  </div>
-                </Card>
-
-                {/* Total Value - Purple/Royal */}
-                <Card className="group p-5 hover:shadow-2xl transition-all bg-gradient-to-br from-purple-100 via-violet-50 to-purple-100 border-2 border-purple-200 hover:border-purple-400 transform hover:scale-105">
-                  <div className="flex flex-col items-center text-center gap-2">
-                    <div className="bg-gradient-to-br from-purple-500 to-violet-600 p-3 rounded-xl shadow-lg group-hover:shadow-xl transition-shadow">
-                      <IndianRupee className="h-8 w-8 text-white" />
-                    </div>
-                    <div>
-                      <p className="text-xl font-bold bg-gradient-to-r from-purple-700 to-violet-600 bg-clip-text text-transparent">
-                        {formatCurrency(metrics.total_order_value || 0)}
-                      </p>
-                      <p className="text-xs text-purple-700 font-semibold mt-1">Total Value</p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-
-              {/* Urgent Actions - Premium Alert */}
-              {metrics.urgent_actions && metrics.urgent_actions.length > 0 && (
-                <Card className="p-5 bg-gradient-to-br from-red-50 via-pink-50 to-red-50 border-2 border-red-300 shadow-xl">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="bg-gradient-to-br from-red-500 to-pink-600 p-2 rounded-lg">
-                      <AlertCircle className="h-6 w-6 text-white animate-pulse" />
-                    </div>
-                    <h3 className="text-lg font-bold bg-gradient-to-r from-red-700 to-pink-600 bg-clip-text text-transparent">
-                      Urgent Actions Required
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {metrics.urgent_actions.map((action, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-sm text-red-800">
-                        <span className="text-red-600 font-bold">•</span>
-                        <span>{action}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-            </>
-          ) : null}
-
-          {/* Orders Due Soon - Elegant List */}
-          {ordersDueSoon && ordersDueSoon.length > 0 && (
-            <Card className="p-5 bg-gradient-to-br from-white to-amber-50/50 border-2 border-amber-200 shadow-xl">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold bg-gradient-to-r from-amber-700 to-yellow-600 bg-clip-text text-transparent flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-amber-600" />
-                  Orders Due Soon
-                </h3>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navigate('/orders')}
-                  className="text-amber-700 hover:bg-amber-100"
-                >
-                  View All
-                </Button>
-              </div>
-              <div className="space-y-3">
-                {ordersDueSoon.slice(0, 5).map((order) => {
-                  const daysUntil = getDaysUntilDelivery(order.expected_delivery_date);
-                  const isUrgent = daysUntil !== null && daysUntil <= 7;
-
-                  return (
-                    <div
-                      key={order.id}
-                      onClick={() => navigate(`/orders/${order.id}`)}
-                      className="group p-4 bg-gradient-to-r from-amber-50 to-yellow-50 hover:from-amber-100 hover:to-yellow-100 rounded-xl border-2 border-amber-200 hover:border-amber-400 shadow-md hover:shadow-xl transition-all cursor-pointer transform hover:scale-102"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-amber-900">{order.order_number}</span>
-                          <Badge className={`bg-gradient-to-r ${getStatusColor(order.status)} text-white border-0 shadow-md`}>
-                            {getStatusLabel(order.status)}
-                          </Badge>
-                        </div>
-                        {isUrgent && (
-                          <Badge className="bg-gradient-to-r from-red-500 to-pink-600 text-white border-0 shadow-md animate-pulse">
-                            {daysUntil === 0 ? '🔥 Today' : `⚡ ${daysUntil}d left`}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-amber-800 mb-2">
-                        <User className="h-4 w-4" />
-                        <span className="font-semibold">{order.customer_name}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-amber-700">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {formatDate(order.expected_delivery_date)}
-                        </span>
-                        <span className="font-bold text-amber-900">{formatCurrency(order.grand_total)}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
+              {/* New Order */}
+              <Button
+                onClick={() => {
+                  setShowActionMenu(false);
+                  handleManualEntry();
+                }}
+                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
+              >
+                <PenTool className="h-5 w-5 text-orange-600" />
+                <span className="font-medium">New Order</span>
+              </Button>
+            </div>
           )}
 
-          {/* Financial Summary - Premium Cards */}
-          <div className="grid grid-cols-2 gap-4">
-            <Card className="p-5 bg-gradient-to-br from-green-100 via-emerald-50 to-green-100 border-2 border-green-200 shadow-xl">
-              <div className="text-center">
-                <div className="bg-gradient-to-br from-green-500 to-emerald-600 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg">
-                  <TrendingUp className="h-6 w-6 text-white" />
-                </div>
-                <p className="text-2xl font-bold bg-gradient-to-r from-green-700 to-emerald-600 bg-clip-text text-transparent">
-                  {metrics?.payment_collected_this_month ? formatCurrency(metrics.payment_collected_this_month) : '₹0'}
-                </p>
-                <p className="text-xs text-green-700 font-semibold mt-2">Collected This Month</p>
-              </div>
-            </Card>
-
-            <Card className="p-5 bg-gradient-to-br from-orange-100 via-amber-50 to-orange-100 border-2 border-orange-200 shadow-xl">
-              <div className="text-center">
-                <div className="bg-gradient-to-br from-orange-500 to-amber-600 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg">
-                  <Clock className="h-6 w-6 text-white" />
-                </div>
-                <p className="text-2xl font-bold bg-gradient-to-r from-orange-700 to-amber-600 bg-clip-text text-transparent">
-                  {metrics?.pending_balance ? formatCurrency(metrics.pending_balance) : '₹0'}
-                </p>
-                <p className="text-xs text-orange-700 font-semibold mt-2">Pending Balance</p>
-              </div>
-            </Card>
-          </div>
-
-          {/* View All Orders - Luxurious CTA */}
-          <button
-            onClick={() => navigate('/orders')}
-            className="w-full group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 hover:from-amber-600 hover:via-yellow-600 hover:to-amber-600 shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-300"
+          {/* Main FAB */}
+          <Button
+            onClick={() => setShowActionMenu(!showActionMenu)}
+            className="w-14 h-14 rounded-full bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 shadow-2xl flex items-center justify-center"
           >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
-            <div className="relative flex items-center justify-center gap-3 text-white text-xl font-bold">
-              <Package className="h-6 w-6" />
-              <span>View All Orders</span>
-              <Sparkles className="h-5 w-5 animate-pulse" />
-            </div>
-          </button>
+            <Plus className={`h-6 w-6 transition-transform ${showActionMenu ? 'rotate-45' : ''}`} />
+          </Button>
         </div>
       </div>
     </PullToRefresh>
   );
 };
-
-// Custom CSS for shimmer animation (add to global CSS or styled component)
-const style = document.createElement('style');
-style.textContent = `
-  @keyframes shimmer {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(100%); }
-  }
-  .animate-shimmer {
-    animation: shimmer 3s infinite;
-  }
-  @keyframes spin-slow {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  .animate-spin-slow {
-    animation: spin-slow 3s linear infinite;
-  }
-`;
-document.head.appendChild(style);
 
 export default OrderDashboard;
