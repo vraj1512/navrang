@@ -439,6 +439,43 @@ async def send_pending_notifications():
     except Exception as e:
         logging.error(f"Error in send_pending_notifications: {str(e)}")
 
+
+async def cleanup_old_cache():
+    """
+    Maintenance job: Clean up expired cache entries and log stats
+    Runs daily at 3:00 AM IST
+
+    Note: Redis handles TTL expiry automatically, but this provides visibility
+    into cache performance and can trigger manual cleanup if needed.
+    """
+    logging.info("Running scheduled job: cleanup_old_cache")
+
+    try:
+        # Get Redis client
+        if redis_client:
+            # Get cache statistics
+            info = await redis_client.info('stats')
+            total_commands = info.get('total_commands_processed', 0)
+
+            # Get keyspace info
+            keyspace_info = await redis_client.info('keyspace')
+            db_keys = keyspace_info.get('db0', {})
+
+            logging.info(f"✅ Cache Stats: {total_commands} commands processed")
+            if db_keys:
+                logging.info(f"   Cache Keys: {db_keys}")
+
+            # Optional: Clear dashboard cache to force fresh data
+            # (Uncomment if you want aggressive cache clearing)
+            # await redis_client.delete(*await redis_client.keys("dashboard:*"))
+            # logging.info("   Cleared dashboard cache keys")
+        else:
+            logging.debug("Redis not configured, skipping cache cleanup")
+
+    except Exception as e:
+        logging.error(f"Error in cleanup_old_cache: {str(e)}")
+
+
 # ============ STARTUP/SHUTDOWN EVENTS ============
 
 @app.on_event("startup")
@@ -493,8 +530,21 @@ async def startup_event():
         replace_existing=True
     )
 
+    # Cache cleanup and maintenance
+    scheduler.add_job(
+        cleanup_old_cache,
+        CronTrigger(hour=3, minute=0),  # Run daily at 3 AM IST
+        id="cache_cleanup",
+        replace_existing=True
+    )
+
     scheduler.start()
-    logging.info("✅ Background scheduler started with 4 jobs (including order reminders)")
+    logging.info("✅ Background scheduler started with 5 jobs:")
+    logging.info("   • 02:00 AM - Update overdue statuses")
+    logging.info("   • 03:00 AM - Cache cleanup & maintenance")
+    logging.info("   • 08:00 AM - Process order reminders")
+    logging.info("   • Every 6h - Create payment reminders")
+    logging.info("   • Hourly   - Send pending notifications (11 AM - 9 PM)")
 
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
