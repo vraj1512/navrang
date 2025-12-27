@@ -757,3 +757,331 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
 
     logging.info(f"✅ Jama Chitti PDF generated for {receipt_number} - ₹{amount:,.2f} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
+
+
+def generate_order_receipt_pdf(order_data: dict) -> bytes:
+    """
+    Generate a professional Order Receipt PDF with item details and images.
+
+    Args:
+        order_data: Order dict with full order details including items
+
+    Returns:
+        PDF as bytes
+    """
+    from reportlab.platypus import Image as RLImage
+    import requests
+    from io import BytesIO
+    import os
+
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=25,
+        leftMargin=25,
+        topMargin=25,
+        bottomMargin=25
+    )
+
+    story = []
+    styles = getSampleStyleSheet()
+
+    # --- Styles ---
+    title_style = ParagraphStyle(
+        'CompanyTitle',
+        parent=styles['Heading1'],
+        fontName='Times-Bold',
+        fontSize=26,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=30
+    )
+
+    receipt_title_style = ParagraphStyle(
+        'ReceiptTitle',
+        parent=styles['Heading2'],
+        fontName='Helvetica-Bold',
+        fontSize=16,
+        textColor=colors.white,
+        alignment=TA_CENTER,
+        leading=20
+    )
+
+    company_details_style = ParagraphStyle(
+        'CompanyDetails',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_RIGHT,
+        leading=14
+    )
+
+    box_header_style = ParagraphStyle(
+        'BoxHeader',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=9,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT
+    )
+
+    box_content_style = ParagraphStyle(
+        'BoxContent',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_LEFT,
+        leading=12
+    )
+
+    # ==================== DATA PREPARATION ====================
+    order_number = order_data.get('order_number', 'N/A')
+    customer_name = order_data.get('customer_name', 'N/A')
+    customer_phone = order_data.get('customer_phone', 'N/A')
+    customer_address = order_data.get('customer_address', 'N/A')
+
+    order_date = order_data.get('created_at', '')
+    try:
+        date_obj = datetime.fromisoformat(order_date.replace('Z', '+00:00'))
+        formatted_order_date = date_obj.strftime('%d/%m/%Y')
+    except:
+        formatted_order_date = order_date[:10] if order_date else 'N/A'
+
+    delivery_date = order_data.get('expected_delivery_date', '')
+    try:
+        del_date_obj = datetime.fromisoformat(delivery_date.replace('Z', '+00:00'))
+        formatted_delivery_date = del_date_obj.strftime('%d/%m/%Y')
+    except:
+        formatted_delivery_date = delivery_date[:10] if delivery_date else 'N/A'
+
+    status = order_data.get('status', 'booked').upper()
+    items = order_data.get('items', [])
+
+    subtotal = order_data.get('subtotal', 0)
+    discount_amount = order_data.get('discount_amount', 0)
+    grand_total = order_data.get('grand_total', 0)
+    total_paid = order_data.get('total_paid', 0)
+    balance_remaining = order_data.get('balance_remaining', 0)
+    payment_percentage = order_data.get('payment_percentage', 0)
+
+    special_instructions = order_data.get('special_instructions', '')
+
+    # ==================== HEADER ====================
+    company_name_para = Paragraph(COMPANY_NAME, title_style)
+    address_block = f"""
+    <b>{COMPANY_ADDRESS}</b><br/>
+    Ph: {COMPANY_PHONE}<br/>
+    <b>GSTIN: {COMPANY_GST}</b>
+    """
+    company_addr_para = Paragraph(address_block, company_details_style)
+
+    header_data = [[company_name_para, company_addr_para]]
+    header_table = Table(header_data, colWidths=[4.0*inch, 3.5*inch])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (0,0), 0),
+        ('RIGHTPADDING', (1,0), (1,0), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 12),
+    ]))
+    story.append(header_table)
+
+    # ==================== ORDER TITLE STRIP ====================
+    strip_text = Paragraph("<b>ORDER RECEIPT / ઓર્ડર રસીદ</b>", receipt_title_style)
+    strip_table = Table([[strip_text]], colWidths=[7.5*inch])
+    strip_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(strip_table)
+    story.append(Spacer(1, 10))
+
+    # ==================== ORDER & CUSTOMER INFO ====================
+    info_data = [
+        [
+            Paragraph("ORDER NO:", box_header_style),
+            Paragraph(f"<b>{order_number}</b>", box_content_style),
+            Paragraph("DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_order_date}</b>", box_content_style)
+        ],
+        [
+            Paragraph("STATUS:", box_header_style),
+            Paragraph(f"<b>{status}</b>", box_content_style),
+            Paragraph("DELIVERY DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_delivery_date}</b>", box_content_style)
+        ],
+        [
+            Paragraph("CUSTOMER:", box_header_style),
+            Paragraph(f"<b>{customer_name.upper()}</b>", box_content_style),
+            Paragraph("PHONE:", box_header_style),
+            Paragraph(f"{customer_phone}", box_content_style)
+        ]
+    ]
+
+    if customer_address and customer_address != 'N/A':
+        info_data.append([
+            Paragraph("ADDRESS:", box_header_style),
+            Paragraph(f"{customer_address}", box_content_style),
+            "", ""
+        ])
+
+    info_table = Table(info_data, colWidths=[1.2*inch, 3.0*inch, 1.4*inch, 1.9*inch])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+    ]))
+    story.append(info_table)
+    story.append(Spacer(1, 12))
+
+    # ==================== ORDER ITEMS TABLE ====================
+    items_header = [
+        Paragraph("<b>S.No</b>", ParagraphStyle('H_Center', parent=box_header_style, alignment=TA_CENTER)),
+        Paragraph("<b>ITEM DESCRIPTION</b>", box_header_style),
+        Paragraph("<b>WEIGHT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
+        Paragraph("<b>RATE</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
+        Paragraph("<b>AMOUNT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
+    ]
+
+    items_data = [items_header]
+
+    for idx, item in enumerate(items, 1):
+        item_desc = f"{item.get('item_type', 'Item').upper()} ({item.get('purity', '22K')})"
+        if item.get('description'):
+            item_desc += f"\n{item['description'][:50]}"
+
+        row = [
+            Paragraph(str(idx), ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
+            Paragraph(item_desc, box_content_style),
+            Paragraph(f"{item.get('estimated_weight_grams', 0):.2f}g", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(f"₹{item.get('locked_gold_rate', 0):,.0f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(f"₹{item.get('item_total', 0):,.2f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold'))
+        ]
+        items_data.append(row)
+
+    items_table = Table(items_data, colWidths=[0.5*inch, 3.0*inch, 1.0*inch, 1.0*inch, 2.0*inch])
+    items_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_THEME_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(items_table)
+    story.append(Spacer(1, 12))
+
+    # ==================== FINANCIAL SUMMARY ====================
+    summary_data = [
+        [
+            Paragraph("SUBTOTAL:", box_header_style),
+            Paragraph(f"₹ {subtotal:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+        ]
+    ]
+
+    if discount_amount > 0:
+        summary_data.append([
+            Paragraph(f"DISCOUNT ({order_data.get('discount_percent', 0)}%):", box_header_style),
+            Paragraph(f"- ₹ {discount_amount:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red))
+        ])
+
+    summary_data.extend([
+        [
+            Paragraph("<b>GRAND TOTAL:</b>", box_header_style),
+            Paragraph(f"<b>₹ {grand_total:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold', fontSize=12))
+        ],
+        [
+            Paragraph("AMOUNT PAID:", box_header_style),
+            Paragraph(f"₹ {total_paid:,.2f} ({payment_percentage:.0f}%)", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.green))
+        ],
+        [
+            Paragraph("<b>BALANCE DUE:</b>", ParagraphStyle('RedHeader', parent=box_header_style, textColor=colors.red)),
+            Paragraph(f"<b>₹ {balance_remaining:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red, fontName='Helvetica-Bold', fontSize=12))
+        ]
+    ])
+
+    summary_table = Table(summary_data, colWidths=[5.0*inch, 2.5*inch])
+    summary_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LINEABOVE', (0,-2), (-1,-2), 1.5, BORDER_COLOR),
+    ]))
+    story.append(summary_table)
+    story.append(Spacer(1, 12))
+
+    # ==================== SPECIAL INSTRUCTIONS ====================
+    if special_instructions:
+        inst_data = [[Paragraph(f"<b>Special Instructions:</b><br/>{special_instructions}", box_content_style)]]
+        inst_table = Table(inst_data, colWidths=[7.5*inch])
+        inst_table.setStyle(TableStyle([
+            ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+            ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#FFFACD')),
+            ('TOPPADDING', (0,0), (-1,-1), 8),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ]))
+        story.append(inst_table)
+        story.append(Spacer(1, 12))
+
+    # ==================== TERMS & CONDITIONS ====================
+    terms_text = """
+    <b>TERMS & CONDITIONS:</b><br/>
+    1. Delivery date is approximate and may vary based on production schedule.<br/>
+    2. Final weight and billing will be done at the time of delivery.<br/>
+    3. Advance paid is non-refundable for custom orders.<br/>
+    4. Items will not be delivered unless full payment is received.<br/>
+    5. Please check items carefully at the time of delivery.<br/>
+    6. Subject to Junagadh Jurisdiction.
+    """
+    terms_para = Paragraph(terms_text, ParagraphStyle('Terms', parent=box_content_style, fontSize=8, leading=10))
+
+    terms_table = Table([[terms_para]], colWidths=[7.5*inch])
+    terms_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(terms_table)
+    story.append(Spacer(1, 15))
+
+    # ==================== SIGNATURE ====================
+    sig_data = [
+        [
+            Paragraph("<b>Customer Signature</b><br/><br/><br/>___________________", box_content_style),
+            Paragraph(f"For, <b>{COMPANY_NAME}</b><br/><br/><br/><b>Authorized Signatory</b>", ParagraphStyle('Sig', parent=box_content_style, alignment=TA_CENTER))
+        ]
+    ]
+
+    sig_table = Table(sig_data, colWidths=[3.75*inch, 3.75*inch])
+    sig_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
+        ('TOPPADDING', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ('MINROWHEIGHT', (0,0), (-1,-1), 60),
+    ]))
+    story.append(sig_table)
+
+    # ==================== TIMESTAMP ====================
+    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
+    timestamp = Paragraph(
+        f"Generated: {generated_time} | This is a computer-generated order receipt | Navrang Jewellers Management System",
+        ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=7, textColor=colors.gray, alignment=TA_CENTER)
+    )
+    story.append(Spacer(1, 10))
+    story.append(timestamp)
+
+    # Build PDF
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    logging.info(f"✅ Order Receipt PDF generated for {order_number} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes
