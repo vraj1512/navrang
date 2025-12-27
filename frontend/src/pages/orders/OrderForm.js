@@ -10,6 +10,8 @@ import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
 import { get, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
+import VoiceRecorder from '../../components/ai/VoiceRecorder';
+import OrderScanner from '../../components/ai/OrderScanner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,7 +25,10 @@ import {
   CheckCircle2,
   Star,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Sparkles,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
 /**
@@ -94,6 +99,10 @@ const OrderForm = () => {
   });
 
   const [loading, setLoading] = useState(false);
+
+  // AI Services state
+  const [showAIPanel, setShowAIPanel] = useState(false);
+  const [aiLanguage, setAiLanguage] = useState('gujarati');
 
   useEffect(() => {
     fetchTodayRate();
@@ -398,6 +407,149 @@ const OrderForm = () => {
     };
   };
 
+  // ========== AI HANDLERS ==========
+
+  const handleVoiceExtract = (extractedData) => {
+    console.log('Voice extracted data:', extractedData);
+
+    // Auto-fill customer if provided
+    if (extractedData.customer_name || extractedData.customer_phone) {
+      setNewCustomer({
+        name: extractedData.customer_name || '',
+        phone: extractedData.customer_phone || '',
+        whatsapp: extractedData.customer_phone || '',
+        address: ''
+      });
+      toast.success('✅ Customer details auto-filled from voice!');
+    }
+
+    // Auto-fill items if provided
+    if (extractedData.items && extractedData.items.length > 0) {
+      const newItems = extractedData.items.map(item => ({
+        item_type: item.item_type || 'custom',
+        description: item.description || '',
+        purity: item.purity || '22K',
+        estimated_weight_grams: item.estimated_weight_grams || '',
+        locked_gold_rate: todayRate?.[item.purity] || '',
+        making_charge_type: 'per_gram',
+        making_rate_per_gram: '',
+        making_charges: '',
+        stone_charges: '',
+        design_images: []
+      }));
+      setItems(prev => [...prev, ...newItems]);
+      toast.success(`✅ ${newItems.length} item(s) added from voice!`);
+    }
+
+    // Auto-fill delivery date if provided
+    if (extractedData.delivery_date) {
+      setOrderData(prev => ({
+        ...prev,
+        expected_delivery_date: extractedData.delivery_date
+      }));
+      toast.success('✅ Delivery date set from voice!');
+    }
+
+    // Auto-fill special instructions
+    if (extractedData.special_instructions) {
+      setOrderData(prev => ({
+        ...prev,
+        special_instructions: extractedData.special_instructions
+      }));
+    }
+
+    // Move to next step
+    if (currentStep === 1) {
+      setCurrentStep(2);
+    }
+  };
+
+  const handleFormScan = (scannedData) => {
+    console.log('Scanned form data:', scannedData);
+
+    // Auto-fill customer
+    if (scannedData.customer_name || scannedData.customer_phone) {
+      setNewCustomer({
+        name: scannedData.customer_name || '',
+        phone: scannedData.customer_phone || '',
+        whatsapp: scannedData.customer_whatsapp || scannedData.customer_phone || '',
+        address: scannedData.customer_address || ''
+      });
+      toast.success('✅ Customer details auto-filled from scanned form!');
+    }
+
+    // Auto-fill items
+    if (scannedData.items && scannedData.items.length > 0) {
+      const newItems = scannedData.items.map(item => ({
+        item_type: item.item_type || 'custom',
+        description: item.description || '',
+        purity: item.purity || '22K',
+        estimated_weight_grams: item.estimated_weight_grams || '',
+        locked_gold_rate: todayRate?.[item.purity] || '',
+        making_charge_type: 'per_gram',
+        making_rate_per_gram: '',
+        making_charges: '',
+        stone_charges: item.stone_charges || '',
+        design_images: [],
+        size: item.size || '',
+        has_stones: item.has_stones || false,
+        stone_details: item.stone_details || ''
+      }));
+      setItems(prev => [...prev, ...newItems]);
+      toast.success(`✅ ${newItems.length} item(s) added from scanned form!`);
+    }
+
+    // Auto-fill delivery date
+    if (scannedData.delivery_date) {
+      setOrderData(prev => ({
+        ...prev,
+        expected_delivery_date: scannedData.delivery_date
+      }));
+    }
+
+    // Auto-fill special instructions
+    if (scannedData.special_instructions) {
+      setOrderData(prev => ({
+        ...prev,
+        special_instructions: scannedData.special_instructions
+      }));
+    }
+
+    // Auto-fill advance payment
+    if (scannedData.advance_paid) {
+      setAdvancePayment(prev => ({
+        ...prev,
+        amount: scannedData.advance_paid.toString()
+      }));
+    }
+
+    // Move to next step
+    if (currentStep === 1) {
+      setCurrentStep(2);
+    }
+  };
+
+  const handleJewelryDetect = (jewelryData) => {
+    console.log('Detected jewelry:', jewelryData);
+
+    // Auto-fill current item with detected data
+    setCurrentItem(prev => ({
+      ...prev,
+      item_type: jewelryData.item_type || prev.item_type,
+      description: jewelryData.description || prev.description,
+      purity: jewelryData.purity_estimate || prev.purity,
+      estimated_weight_grams: jewelryData.estimated_weight_grams?.toString() || prev.estimated_weight_grams,
+      locked_gold_rate: todayRate?.[jewelryData.purity_estimate] || prev.locked_gold_rate,
+      has_stones: jewelryData.has_stones || false
+    }));
+
+    toast.success('✅ Item details auto-filled from jewelry photo!', {
+      description: `Detected: ${jewelryData.item_type} | Style: ${jewelryData.design_style}`
+    });
+  };
+
+  // ========== END AI HANDLERS ==========
+
   const handleSubmitOrder = async () => {
     try {
       setLoading(true);
@@ -605,6 +757,71 @@ const OrderForm = () => {
             ></div>
           </div>
         </div>
+      </div>
+
+      {/* 🤖 AI SMART ENTRY PANEL */}
+      <div className="p-4">
+        <Card className="overflow-hidden border-2 border-gradient-to-r from-purple-300 to-blue-300 shadow-xl">
+          <button
+            onClick={() => setShowAIPanel(!showAIPanel)}
+            className="w-full p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white flex items-center justify-between hover:from-purple-700 hover:to-blue-700 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-6 w-6 animate-pulse" />
+              <div className="text-left">
+                <h3 className="font-bold text-lg">AI Smart Order Entry</h3>
+                <p className="text-xs text-purple-100">Voice recording or scan order forms to auto-fill</p>
+              </div>
+            </div>
+            {showAIPanel ? (
+              <ChevronUp className="h-6 w-6" />
+            ) : (
+              <ChevronDown className="h-6 w-6" />
+            )}
+          </button>
+
+          {showAIPanel && (
+            <div className="p-6 bg-gradient-to-br from-purple-50 to-blue-50 space-y-6">
+              {/* Language Selector */}
+              <div className="flex items-center justify-center gap-4">
+                <label className="text-sm font-semibold text-gray-700">Language:</label>
+                <select
+                  value={aiLanguage}
+                  onChange={(e) => setAiLanguage(e.target.value)}
+                  className="px-4 py-2 border-2 border-purple-300 rounded-lg font-semibold text-purple-900 focus:ring-2 focus:ring-purple-500"
+                >
+                  <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                  <option value="hindi">Hindi (हिन्दी)</option>
+                  <option value="english">English</option>
+                </select>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Voice Recorder */}
+                <VoiceRecorder
+                  onExtract={handleVoiceExtract}
+                  language={aiLanguage}
+                />
+
+                {/* Order Scanner */}
+                <OrderScanner
+                  onScan={handleFormScan}
+                  onJewelryDetect={handleJewelryDetect}
+                />
+              </div>
+
+              <div className="text-center p-4 bg-white rounded-lg border-2 border-purple-200">
+                <p className="text-sm text-purple-900 font-semibold mb-2">
+                  ✨ How it works:
+                </p>
+                <p className="text-xs text-gray-700">
+                  <strong>Voice:</strong> Speak order details and AI will transcribe & extract data •
+                  <strong> Scan:</strong> Upload handwritten/printed forms or jewelry photos for automatic data entry
+                </p>
+              </div>
+            </div>
+          )}
+        </Card>
       </div>
 
       <div className="p-4 space-y-4">
