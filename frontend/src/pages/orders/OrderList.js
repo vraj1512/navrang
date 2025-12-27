@@ -232,61 +232,60 @@ const OrderList = () => {
               {orders.map(order => (
                 <Card
                   key={order.id}
-                  className="p-4 bg-white/80 backdrop-blur-sm border-2 border-gray-200 hover:border-gray-400 shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer transform hover:scale-[1.02]"
+                  className="p-3 bg-white border border-gray-200 hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer"
                   onClick={() => navigate(`/orders/${order.id}`)}
                 >
-                  {/* Header */}
-                  <div className="flex items-start justify-between mb-3">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                        <span className="font-bold text-lg text-emerald-900">
-                          {order.order_number}
+                  {/* Compact Header */}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <div className="flex-shrink-0 w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center">
+                        <span className="text-emerald-700 font-bold text-xs">
+                          {order.customer_name?.charAt(0) || 'N'}
                         </span>
-                        <Badge className={`${getStatusColor(order.status)} text-white text-xs border-0 shadow-md`}>
-                          {getStatusLabel(order.status)}
-                        </Badge>
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-emerald-700">
-                        <User className="h-4 w-4" />
-                        <span className="font-semibold">{order.customer_name}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-gray-900 truncate">
+                            {order.order_number}
+                          </span>
+                          <Badge className={`${getStatusColor(order.status)} text-white text-xs border-0 px-1.5 py-0`}>
+                            {getStatusLabel(order.status)}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-gray-600 truncate">{order.customer_name}</p>
                       </div>
                     </div>
-                    <div className="bg-gradient-to-br from-gray-100 to-gray-200 p-2 rounded-full">
-                      <ChevronRight className="h-5 w-5 text-emerald-600" />
+                    <ChevronRight className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                  </div>
+
+                  {/* Compact Financial Grid */}
+                  <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                    <div>
+                      <p className="text-gray-500">Items</p>
+                      <p className="font-bold text-gray-900">{order.total_items_count || 0}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500">Total</p>
+                      <p className="font-bold text-gray-900">{formatCurrency(order.grand_total).replace('₹', '₹')}</p>
+                    </div>
+                    <div>
+                      <p className="text-green-600">Paid</p>
+                      <p className="font-bold text-green-700">{formatCurrency(order.total_paid).replace('₹', '₹')}</p>
+                    </div>
+                    <div>
+                      <p className="text-orange-600">Balance</p>
+                      <p className="font-bold text-orange-700">{formatCurrency(order.balance_remaining).replace('₹', '₹')}</p>
                     </div>
                   </div>
 
-                  {/* Financial Grid */}
-                  <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t-2 border-gray-200">
-                    <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-2 rounded-lg border border-gray-200">
-                      <p className="text-xs text-emerald-700 mb-1">Items</p>
-                      <p className="text-sm font-bold text-emerald-900">{order.total_items_count || 0} pieces</p>
+                  {/* Compact Footer */}
+                  <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1 text-gray-600">
+                      <Calendar className="h-3 w-3" />
+                      <span>{formatDate(order.expected_delivery_date)}</span>
                     </div>
-                    <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-2 rounded-lg border border-gray-200">
-                      <p className="text-xs text-emerald-700 mb-1">Total Amount</p>
-                      <p className="text-sm font-bold text-emerald-900">{formatCurrency(order.grand_total)}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-2 rounded-lg border border-green-200">
-                      <p className="text-xs text-green-700 mb-1">Paid</p>
-                      <p className="text-sm font-bold text-green-900">{formatCurrency(order.total_paid)}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-orange-50 to-red-50 p-2 rounded-lg border border-orange-200">
-                      <p className="text-xs text-orange-700 mb-1">Balance</p>
-                      <p className="text-sm font-bold text-orange-900">{formatCurrency(order.balance_remaining)}</p>
-                    </div>
-                  </div>
-
-                  {/* Footer */}
-                  <div className="mt-3 pt-3 border-t-2 border-gray-200 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs text-emerald-700">
-                      <div className="bg-emerald-100 p-1 rounded">
-                        <Calendar className="h-3 w-3 text-emerald-600" />
-                      </div>
-                      <span className="font-semibold">Delivery: {formatDate(order.expected_delivery_date)}</span>
-                    </div>
-                    <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-3 py-1 rounded-full text-xs font-bold shadow-md">
-                      {order.payment_percentage?.toFixed(0)}% paid
+                    <div className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
+                      {order.payment_percentage?.toFixed(0)}%
                     </div>
                   </div>
                 </Card>
