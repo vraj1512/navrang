@@ -515,8 +515,8 @@ class OrderCreate(BaseModel):
     items: List[OrderItemCreate] = Field(..., min_items=1, max_items=50)
 
     # Discount
-    discount_percent: Optional[float] = None
-    discount_amount: Optional[float] = None
+    discount_percent: Optional[float] = Field(None, ge=0, le=100)
+    discount_amount: Optional[float] = Field(None, ge=0, le=100_000_000)
     discount_reason: Optional[str] = None
 
     # Advance payment
