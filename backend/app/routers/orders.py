@@ -221,7 +221,7 @@ async def create_order(
         reference_images=order_data.reference_images,
         items=order_items,
         discount_percent=order_data.discount_percent,
-        discount_amount=order_data.discount_amount,
+        discount_amount=order_data.discount_amount or 0,  # 🎯 FIX: Convert None to 0
         discount_reason=order_data.discount_reason,
         expected_delivery_date=order_data.expected_delivery_date,
         source=order_data.source,
