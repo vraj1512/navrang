@@ -161,11 +161,63 @@ const OrderForm = () => {
     try {
       const response = await get(`/orders/${id}`);
       const order = response.data;
-      // Populate form with existing data
-      // ... implementation for edit mode
+
+      // Populate customer data
+      if (order.customer_id) {
+        try {
+          const customerResponse = await get(`/customers/${order.customer_id}`);
+          setSelectedCustomer(customerResponse.data);
+        } catch (err) {
+          // Customer might not exist, use order data
+          setNewCustomer({
+            name: order.customer_name || '',
+            phone: order.customer_phone || '',
+            whatsapp: order.customer_whatsapp || '',
+            address: order.customer_address || ''
+          });
+        }
+      } else {
+        setNewCustomer({
+          name: order.customer_name || '',
+          phone: order.customer_phone || '',
+          whatsapp: order.customer_whatsapp || '',
+          address: order.customer_address || ''
+        });
+      }
+
+      // Populate items
+      if (order.items && order.items.length > 0) {
+        setItems(order.items.map(item => ({
+          ...item,
+          id: item.id || `temp_${Date.now()}_${Math.random()}`
+        })));
+      }
+
+      // Populate order details
+      setOrderData({
+        expected_delivery_date: order.expected_delivery_date?.split('T')[0] || '',
+        discount_percent: order.discount_percent || 0,
+        discount_amount: order.discount_amount || 0,
+        special_instructions: order.special_instructions || '',
+        gst_applicable: false, // Can't determine from saved order
+        hallmark_charges: 0
+      });
+
+      // Populate advance payment if exists
+      if (order.total_paid > 0 && order.payments && order.payments.length > 0) {
+        const firstPayment = order.payments[0];
+        setAdvancePayment({
+          amount: firstPayment.amount || '',
+          payment_method: firstPayment.payment_method || 'cash',
+          notes: firstPayment.notes || ''
+        });
+      }
+
+      toast.success('Order loaded for editing');
     } catch (error) {
       console.error('Error fetching order:', error);
       toast.error('Failed to load order');
+      navigate('/orders/dashboard');
     }
   };
 
