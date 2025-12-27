@@ -28,6 +28,9 @@ from .purge import router as purge_router
 from .gold_rates import router as gold_rates_router
 from .orders import router as orders_router
 
+# 🤖 AI SERVICES (Phase 13 & 14)
+from .ai import router as ai_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -53,4 +56,6 @@ __all__ = [
     # ORDER MANAGEMENT
     "gold_rates_router",
     "orders_router",
+    # AI SERVICES
+    "ai_router",
 ]
