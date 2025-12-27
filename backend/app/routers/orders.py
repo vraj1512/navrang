@@ -914,6 +914,276 @@ async def update_order_status(
     return Order(**updated_order).dict()
 
 
+@router.get("/orders/{order_id}/pdf")
+async def generate_order_pdf(
+    order_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Generate Order Receipt PDF.
+
+    Returns PDF as downloadable file with order details, items, and financials.
+    """
+    from fastapi.responses import Response
+    from app.services.pdf_generator import generate_order_receipt_pdf
+
+    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    try:
+        pdf_bytes = generate_order_receipt_pdf(order)
+
+        order_number = order.get("order_number", "order")
+        filename = f"Order_{order_number}.pdf"
+
+        logging.info(f"Generated order PDF for {order_number}")
+
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Content-Type": "application/pdf"
+            }
+        )
+    except Exception as e:
+        logging.error(f"Error generating order PDF: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"PDF generation failed: {str(e)}")
+
+
+@router.post("/orders/{order_id}/delivery/confirm")
+async def confirm_delivery(
+    order_id: str,
+    delivery_notes: Optional[str] = None,
+    customer_feedback: Optional[str] = None,
+    customer_rating: Optional[int] = None,
+    delivery_signature_image: Optional[str] = None,
+    delivery_photos: List[str] = [],
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Confirm order delivery with photos, signature, and feedback.
+
+    Automatically updates order status to 'delivered'.
+    """
+    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if order["status"] == "delivered":
+        raise HTTPException(status_code=400, detail="Order already delivered")
+
+    if order["status"] not in ["ready", "in_progress"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot deliver order with status: {order['status']}"
+        )
+
+    # Update order with delivery details
+    update_data = {
+        "status": OrderStatus.DELIVERED.value,
+        "actual_delivery_date": get_ist_now_isoformat(),
+        "delivery_confirmed_at": get_ist_now_isoformat(),
+        "delivery_confirmed_by": current_user["id"],
+        "delivery_notes": delivery_notes,
+        "customer_feedback": customer_feedback,
+        "customer_rating": customer_rating,
+        "delivery_signature_image": delivery_signature_image,
+        "delivery_photos": delivery_photos,
+        "updated_at": get_ist_now_isoformat(),
+        "updated_by": current_user["id"]
+    }
+
+    await database.db.orders.update_one(
+        {"id": order_id},
+        {"$set": update_data}
+    )
+
+    # Create audit log
+    await create_audit_log(
+        action="delivery_confirmed",
+        resource_type="order",
+        resource_id=order_id,
+        user=current_user,
+        details={
+            "order_number": order["order_number"],
+            "delivery_notes": delivery_notes,
+            "customer_rating": customer_rating,
+            "photo_count": len(delivery_photos),
+            "has_signature": bool(delivery_signature_image)
+        }
+    )
+
+    logging.info(f"Order {order['order_number']} delivery confirmed by {current_user.get('name')}")
+
+    # Fetch updated order
+    updated_order = await database.db.orders.find_one({"id": order_id})
+    return Order(**updated_order).dict()
+
+
+@router.get("/orders/analytics/sales-report")
+async def get_sales_analytics(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Get sales analytics for a date range.
+
+    Returns:
+    - Total sales
+    - Order count
+    - Sales by item type
+    - Sales by purity
+    - Payment collection stats
+    - Top customers
+    """
+    from datetime import datetime, timedelta
+
+    # Default to last 30 days if no dates provided
+    if not end_date:
+        end_date = datetime.now().isoformat()
+    if not start_date:
+        start_date = (datetime.now() - timedelta(days=30)).isoformat()
+
+    query = {
+        "deleted_at": None,
+        "order_date": {"$gte": start_date, "$lte": end_date}
+    }
+
+    orders = await database.db.orders.find(query).to_list(length=10000)
+
+    # Calculate metrics
+    total_orders = len(orders)
+    total_sales = sum(order.get("grand_total", 0) for order in orders)
+    total_collected = sum(order.get("total_paid", 0) for order in orders)
+    total_pending = sum(order.get("balance_remaining", 0) for order in orders)
+
+    # Sales by status
+    status_breakdown = {}
+    for order in orders:
+        status = order.get("status", "unknown")
+        if status not in status_breakdown:
+            status_breakdown[status] = {"count": 0, "total_value": 0}
+        status_breakdown[status]["count"] += 1
+        status_breakdown[status]["total_value"] += order.get("grand_total", 0)
+
+    # Sales by item type
+    item_type_sales = {}
+    for order in orders:
+        items = order.get("items", [])
+        for item in items:
+            item_type = item.get("item_type", "unknown")
+            if item_type not in item_type_sales:
+                item_type_sales[item_type] = {"count": 0, "total_value": 0, "total_weight": 0}
+            item_type_sales[item_type]["count"] += item.get("quantity", 1)
+            item_type_sales[item_type]["total_value"] += item.get("item_total", 0)
+            item_type_sales[item_type]["total_weight"] += item.get("estimated_weight_grams", 0) * item.get("quantity", 1)
+
+    # Sales by purity
+    purity_sales = {}
+    for order in orders:
+        items = order.get("items", [])
+        for item in items:
+            purity = item.get("purity", "unknown")
+            if purity not in purity_sales:
+                purity_sales[purity] = {"count": 0, "total_value": 0, "total_weight": 0}
+            purity_sales[purity]["count"] += item.get("quantity", 1)
+            purity_sales[purity]["total_value"] += item.get("item_total", 0)
+            purity_sales[purity]["total_weight"] += item.get("estimated_weight_grams", 0) * item.get("quantity", 1)
+
+    # Top customers
+    customer_sales = {}
+    for order in orders:
+        customer_name = order.get("customer_name", "Unknown")
+        if customer_name not in customer_sales:
+            customer_sales[customer_name] = {
+                "customer_phone": order.get("customer_phone"),
+                "order_count": 0,
+                "total_value": 0,
+                "total_paid": 0
+            }
+        customer_sales[customer_name]["order_count"] += 1
+        customer_sales[customer_name]["total_value"] += order.get("grand_total", 0)
+        customer_sales[customer_name]["total_paid"] += order.get("total_paid", 0)
+
+    # Sort top customers by total value
+    top_customers = sorted(
+        [{"name": k, **v} for k, v in customer_sales.items()],
+        key=lambda x: x["total_value"],
+        reverse=True
+    )[:10]
+
+    return {
+        "period": {
+            "start_date": start_date,
+            "end_date": end_date
+        },
+        "summary": {
+            "total_orders": total_orders,
+            "total_sales": round(total_sales, 2),
+            "total_collected": round(total_collected, 2),
+            "total_pending": round(total_pending, 2),
+            "collection_percentage": round((total_collected / total_sales * 100) if total_sales > 0 else 0, 2),
+            "average_order_value": round(total_sales / total_orders, 2) if total_orders > 0 else 0
+        },
+        "by_status": status_breakdown,
+        "by_item_type": item_type_sales,
+        "by_purity": purity_sales,
+        "top_customers": top_customers
+    }
+
+
+@router.get("/orders/analytics/pending-collections")
+async def get_pending_collections(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Get list of orders with pending payments.
+
+    Sorted by balance amount (highest first).
+    """
+    query = {
+        "deleted_at": None,
+        "status": {"$nin": ["cancelled", "delivered"]},
+        "balance_remaining": {"$gt": 0}
+    }
+
+    orders = await database.db.orders.find(query).to_list(length=1000)
+
+    # Sort by balance remaining (highest first)
+    orders_sorted = sorted(
+        orders,
+        key=lambda x: x.get("balance_remaining", 0),
+        reverse=True
+    )
+
+    pending_orders = []
+    for order in orders_sorted:
+        pending_orders.append({
+            "id": order["id"],
+            "order_number": order["order_number"],
+            "customer_name": order["customer_name"],
+            "customer_phone": order["customer_phone"],
+            "order_date": order["order_date"],
+            "expected_delivery_date": order.get("expected_delivery_date"),
+            "status": order["status"],
+            "grand_total": order["grand_total"],
+            "total_paid": order["total_paid"],
+            "balance_remaining": order["balance_remaining"],
+            "payment_percentage": order.get("payment_percentage", 0)
+        })
+
+    total_pending = sum(o["balance_remaining"] for o in pending_orders)
+
+    return {
+        "total_pending_amount": round(total_pending, 2),
+        "pending_orders_count": len(pending_orders),
+        "orders": pending_orders
+    }
+
+
 @router.get("/order-payments/{payment_id}/pdf")
 async def generate_payment_pdf(
     payment_id: str,

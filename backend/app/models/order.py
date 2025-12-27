@@ -410,6 +410,17 @@ class Order(BaseModel):
     quality_check_passed: Optional[bool] = None
     quality_check_notes: Optional[str] = None
 
+    # ========== DELIVERY ==========
+    delivery_scheduled_time: Optional[str] = None
+    delivery_confirmed_at: Optional[str] = None
+    delivery_confirmed_by: Optional[str] = None
+    delivery_signature_image: Optional[str] = None
+    delivery_photos: List[str] = Field(default_factory=list)
+    delivery_notes: Optional[str] = None
+    final_weight_verification: Optional[dict] = None  # {item_id: {estimated: X, actual: Y}}
+    customer_feedback: Optional[str] = None
+    customer_rating: Optional[int] = None  # 1-5 stars
+
     # ========== SOURCE & AI ==========
     source: str = "manual"  # manual, voice, scan, whatsapp
     voice_recordings: List[str] = Field(default_factory=list)

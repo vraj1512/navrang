@@ -46,7 +46,11 @@ const OrderDetail = () => {
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
     payment_method: 'cash',
-    notes: ''
+    notes: '',
+    is_gold_payment: false,
+    gold_weight_grams: '',
+    gold_purity: '22K',
+    gold_rate_used: ''
   });
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
@@ -56,6 +60,15 @@ const OrderDetail = () => {
     notes: ''
   });
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  const [deliveryForm, setDeliveryForm] = useState({
+    delivery_notes: '',
+    customer_feedback: '',
+    customer_rating: 5,
+    delivery_signature_image: '',
+    delivery_photos: []
+  });
+  const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
   useEffect(() => {
     fetchOrderDetail();
@@ -92,13 +105,38 @@ const OrderDetail = () => {
       return;
     }
 
+    // Validate gold payment fields if gold payment is selected
+    if (paymentForm.is_gold_payment) {
+      if (!paymentForm.gold_weight_grams || parseFloat(paymentForm.gold_weight_grams) <= 0) {
+        toast.error('Please enter valid gold weight');
+        return;
+      }
+      if (!paymentForm.gold_purity) {
+        toast.error('Please select gold purity');
+        return;
+      }
+    }
+
     try {
       setSubmittingPayment(true);
-      await post(`/orders/${id}/payments`, {
+
+      const paymentData = {
         amount: parseFloat(paymentForm.amount),
         payment_method: paymentForm.payment_method,
-        notes: paymentForm.notes
-      });
+        notes: paymentForm.notes,
+        is_gold_payment: paymentForm.is_gold_payment
+      };
+
+      // Add gold payment fields if applicable
+      if (paymentForm.is_gold_payment) {
+        paymentData.gold_weight_grams = parseFloat(paymentForm.gold_weight_grams);
+        paymentData.gold_purity = paymentForm.gold_purity;
+        if (paymentForm.gold_rate_used) {
+          paymentData.gold_rate_used = parseFloat(paymentForm.gold_rate_used);
+        }
+      }
+
+      await post(`/orders/${id}/payments`, paymentData);
 
       toast.success('Payment added successfully!');
 
@@ -106,7 +144,11 @@ const OrderDetail = () => {
       setPaymentForm({
         amount: '',
         payment_method: 'cash',
-        notes: ''
+        notes: '',
+        is_gold_payment: false,
+        gold_weight_grams: '',
+        gold_purity: '22K',
+        gold_rate_used: ''
       });
       setShowPaymentModal(false);
 
@@ -163,6 +205,70 @@ const OrderDetail = () => {
       toast.error(error.response?.data?.detail || 'Failed to update status');
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleDeliveryConfirmation = async (e) => {
+    e.preventDefault();
+
+    try {
+      setConfirmingDelivery(true);
+
+      await apiClient.post(`/orders/${id}/delivery/confirm`, null, {
+        params: {
+          delivery_notes: deliveryForm.delivery_notes || undefined,
+          customer_feedback: deliveryForm.customer_feedback || undefined,
+          customer_rating: deliveryForm.customer_rating,
+          delivery_signature_image: deliveryForm.delivery_signature_image || undefined,
+          delivery_photos: deliveryForm.delivery_photos.length > 0 ? deliveryForm.delivery_photos : undefined
+        }
+      });
+
+      toast.success('✅ Delivery confirmed! Order status updated to Delivered.');
+
+      // Reset form and close modal
+      setDeliveryForm({
+        delivery_notes: '',
+        customer_feedback: '',
+        customer_rating: 5,
+        delivery_signature_image: '',
+        delivery_photos: []
+      });
+      setShowDeliveryModal(false);
+
+      // Refresh order
+      fetchOrderDetail();
+    } catch (error) {
+      console.error('Error confirming delivery:', error);
+      toast.error(error.response?.data?.detail || 'Failed to confirm delivery');
+    } finally {
+      setConfirmingDelivery(false);
+    }
+  };
+
+  const handleDeliveryPhotoUpload = async (file) => {
+    if (!file) return;
+
+    const loadingToastId = toast.loading("Uploading delivery photo...");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await apiClient.post('/upload', formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+
+      const imageUrl = response.data.url;
+
+      setDeliveryForm(prev => ({
+        ...prev,
+        delivery_photos: [...prev.delivery_photos, imageUrl]
+      }));
+
+      toast.success('Photo uploaded!', { id: loadingToastId });
+    } catch (error) {
+      toast.error('Upload failed', { id: loadingToastId });
     }
   };
 
@@ -288,6 +394,24 @@ const OrderDetail = () => {
               <Edit className="h-4 w-4 mr-1" />
               Edit Order
             </Button>
+            <Button
+              size="sm"
+              onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
+              className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold"
+            >
+              <Download className="h-4 w-4 mr-1" />
+              PDF
+            </Button>
+            {(order.status === 'ready' || order.status === 'in_progress') && (
+              <Button
+                size="sm"
+                onClick={() => setShowDeliveryModal(true)}
+                className="bg-gradient-to-r from-green-600 to-emerald-700 text-white hover:from-green-700 hover:to-emerald-800 font-semibold animate-pulse"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+                Deliver
+              </Button>
+            )}
             <Button
               size="sm"
               onClick={() => setShowPaymentModal(true)}
@@ -518,6 +642,29 @@ const OrderDetail = () => {
                       </Badge>
                     </div>
                   </div>
+                  {payment.is_gold_payment && (
+                    <div className="mt-3 p-3 bg-yellow-100/50 border border-yellow-300 rounded-lg">
+                      <p className="text-xs font-bold text-yellow-800 mb-2">💰 Gold Payment Details</p>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <p className="text-yellow-700">Weight</p>
+                          <p className="font-semibold text-yellow-900">{payment.gold_weight_grams}g</p>
+                        </div>
+                        <div>
+                          <p className="text-yellow-700">Purity</p>
+                          <p className="font-semibold text-yellow-900">{payment.gold_purity}</p>
+                        </div>
+                        <div>
+                          <p className="text-yellow-700">Rate</p>
+                          <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_rate_used)}/g</p>
+                        </div>
+                        <div>
+                          <p className="text-yellow-700">Gold Value</p>
+                          <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_value)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {payment.notes && (
                     <p className="text-xs text-green-600 mt-2 p-2 bg-white/60 rounded border border-green-200">
                       {payment.notes}
@@ -598,6 +745,92 @@ const OrderDetail = () => {
                   <option value="cheque">Cheque</option>
                 </select>
               </div>
+
+              {/* Gold Payment Toggle */}
+              <div className="border-t border-gray-200 pt-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={paymentForm.is_gold_payment}
+                    onChange={(e) => setPaymentForm({
+                      ...paymentForm,
+                      is_gold_payment: e.target.checked,
+                      gold_weight_grams: e.target.checked ? paymentForm.gold_weight_grams : '',
+                      gold_purity: e.target.checked ? paymentForm.gold_purity : '22K',
+                      gold_rate_used: e.target.checked ? paymentForm.gold_rate_used : ''
+                    })}
+                    className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 rounded"
+                  />
+                  <span className="text-sm font-semibold text-emerald-900">
+                    💰 Gold Payment (Old Gold Exchange)
+                  </span>
+                </label>
+                <p className="text-xs text-gray-500 mt-1 ml-6">
+                  Customer is paying with old gold jewellery
+                </p>
+              </div>
+
+              {/* Gold Payment Fields - Conditional */}
+              {paymentForm.is_gold_payment && (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 space-y-3">
+                  <p className="text-xs font-semibold text-yellow-800 mb-2">Gold Payment Details</p>
+
+                  {/* Gold Weight */}
+                  <div>
+                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                      Gold Weight (grams) *
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      placeholder="Enter weight in grams"
+                      value={paymentForm.gold_weight_grams}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, gold_weight_grams: e.target.value })}
+                      required={paymentForm.is_gold_payment}
+                    />
+                  </div>
+
+                  {/* Gold Purity */}
+                  <div>
+                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                      Gold Purity *
+                    </label>
+                    <select
+                      value={paymentForm.gold_purity}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, gold_purity: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      required={paymentForm.is_gold_payment}
+                    >
+                      <option value="24K">24K (999)</option>
+                      <option value="22K">22K (916)</option>
+                      <option value="20K">20K</option>
+                      <option value="18K">18K (750)</option>
+                      <option value="14K">14K</option>
+                    </select>
+                  </div>
+
+                  {/* Gold Rate */}
+                  <div>
+                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                      Gold Rate (per gram)
+                    </label>
+                    <div className="relative">
+                      <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-600" />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="Leave blank for today's rate"
+                        value={paymentForm.gold_rate_used}
+                        onChange={(e) => setPaymentForm({ ...paymentForm, gold_rate_used: e.target.value })}
+                        className="pl-10"
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Optional - Will use today's rate if not specified
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Notes */}
               <div>
@@ -719,6 +952,131 @@ const OrderDetail = () => {
                   disabled={updatingStatus}
                 >
                   {updatingStatus ? 'Updating...' : 'Change Status'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delivery Confirmation Modal */}
+        <Dialog open={showDeliveryModal} onOpenChange={setShowDeliveryModal}>
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900">🚚 Confirm Delivery</DialogTitle>
+              <DialogDescription>
+                Mark order {order?.order_number} as delivered. Add photos, signature, and customer feedback.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleDeliveryConfirmation} className="space-y-4 mt-4">
+              {/* Delivery Photos */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Delivery Photos ({deliveryForm.delivery_photos.length}/10)
+                </label>
+                <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer">
+                  <Download className="w-5 h-5 text-emerald-600 mr-2" />
+                  <span className="text-sm text-emerald-700">Upload Delivery Photos</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => handleDeliveryPhotoUpload(e.target.files[0])}
+                    className="hidden"
+                  />
+                </label>
+                {deliveryForm.delivery_photos.length > 0 && (
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {deliveryForm.delivery_photos.map((photo, idx) => (
+                      <div key={idx} className="relative">
+                        <img
+                          src={`${process.env.REACT_APP_BACKEND_URL}${photo}`}
+                          alt={`Delivery ${idx + 1}`}
+                          className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryForm(prev => ({
+                            ...prev,
+                            delivery_photos: prev.delivery_photos.filter((_, i) => i !== idx)
+                          }))}
+                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                        >
+                          <Download className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Customer Rating */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Customer Rating (Optional)
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map(rating => (
+                    <button
+                      key={rating}
+                      type="button"
+                      onClick={() => setDeliveryForm({ ...deliveryForm, customer_rating: rating })}
+                      className={`text-3xl transition-all ${
+                        rating <= deliveryForm.customer_rating ? 'text-yellow-400' : 'text-gray-300'
+                      }`}
+                    >
+                      ⭐
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-gray-600 self-center">
+                    {deliveryForm.customer_rating}/5
+                  </span>
+                </div>
+              </div>
+
+              {/* Customer Feedback */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Customer Feedback (Optional)
+                </label>
+                <textarea
+                  placeholder="What did the customer say about the jewellery?"
+                  value={deliveryForm.customer_feedback}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, customer_feedback: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={3}
+                />
+              </div>
+
+              {/* Delivery Notes */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Delivery Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Any delivery notes or observations..."
+                  value={deliveryForm.delivery_notes}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, delivery_notes: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={2}
+                />
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDeliveryModal(false)}
+                  className="flex-1"
+                  disabled={confirmingDelivery}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white"
+                  disabled={confirmingDelivery}
+                >
+                  {confirmingDelivery ? 'Confirming...' : '✅ Confirm Delivery'}
                 </Button>
               </div>
             </form>
