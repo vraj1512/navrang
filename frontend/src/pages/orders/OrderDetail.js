@@ -16,7 +16,6 @@ import {
   Download,
   Plus,
   CheckCircle2,
-  CheckCircle2,
   Star,
   MapPin
 } from 'lucide-react';
