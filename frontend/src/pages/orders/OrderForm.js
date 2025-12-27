@@ -271,27 +271,79 @@ const OrderForm = () => {
 
       const totals = calculateOrderTotals();
 
+      // 🎯 PRODUCTION FIX: Match backend OrderCreate schema exactly
       const orderPayload = {
+        // Customer info (Required)
         customer_id: selectedCustomer?.id || null,
         customer_name: selectedCustomer?.name || newCustomer.name,
         customer_phone: selectedCustomer?.contact || newCustomer.phone,
-        customer_whatsapp: selectedCustomer?.whatsapp || newCustomer.whatsapp,
-        customer_address: selectedCustomer?.address || newCustomer.address,
-        items: items,
-        total_items_count: totals.itemsCount,
-        total_weight_grams: totals.totalWeight,
-        subtotal: totals.subtotal,
-        discount_percent: orderData.discount_percent || 0,
-        discount_amount: totals.discountAmount,
-        gst_applicable: orderData.gst_applicable,
-        cgst: totals.cgst,
-        sgst: totals.sgst,
-        hallmark_charges: totals.hallmarkCharges,
-        grand_total: totals.grandTotal,
+        customer_whatsapp: selectedCustomer?.whatsapp || newCustomer.whatsapp || '',
+        customer_address: selectedCustomer?.address || newCustomer.address || '',
+        create_customer_record: !selectedCustomer, // Create if new customer
+
+        // Items (Required - array of OrderItemCreate)
+        items: items.map(item => ({
+          item_type: item.item_type || 'custom',
+          description: item.description,
+          purity: item.purity,
+          estimated_weight_grams: parseFloat(item.estimated_weight_grams),
+          locked_gold_rate: parseFloat(item.locked_gold_rate),
+          making_charge_type: item.making_charge_type || 'per_gram',
+          making_rate_per_gram: item.making_charge_type === 'per_gram' ? parseFloat(item.making_rate_per_gram || 0) : null,
+          making_charges_fixed: item.making_charge_type === 'fixed' ? parseFloat(item.making_charges || 0) : null,
+          stone_charges: parseFloat(item.stone_charges || 0),
+          hallmark_charges: parseFloat(item.hallmark_charges || 0) + (orderData.gst_applicable ? totals.totalGst / items.length : totals.hallmarkCharges / items.length),
+          other_charges: parseFloat(item.other_charges || 0),
+          design_images: item.design_images || [],
+          quantity: 1,
+          has_stones: (item.stone_charges || 0) > 0
+        })),
+
+        // Discount (Optional)
+        discount_percent: orderData.discount_percent || null,
+        discount_amount: totals.discountAmount || null,
+        discount_reason: orderData.discount_percent > 0 ? 'Customer discount' : null,
+
+        // Timeline (Required)
         expected_delivery_date: orderData.expected_delivery_date,
-        special_instructions: orderData.special_instructions,
-        source: 'manual'
+
+        // Additional info (Optional)
+        special_instructions: orderData.special_instructions || null,
+        occasion: null,
+        order_notes: orderData.gst_applicable
+          ? `GST Applicable (3% total) - CGST: ₹${totals.cgst.toFixed(2)}, SGST: ₹${totals.sgst.toFixed(2)} | Total GST: ₹${totals.totalGst.toFixed(2)}`
+          : (totals.hallmarkCharges > 0 ? `Hallmark Charges: ₹${totals.hallmarkCharges.toFixed(2)}` : null),
+
+        // Advance payment (Optional but recommended)
+        advance_amount: parseFloat(advancePayment.amount) || null,
+        advance_payment_method: advancePayment.payment_method || 'cash',
+        advance_notes: advancePayment.notes || null,
+
+        // Source
+        source: 'manual',
+        reference_images: []
       };
+
+      // Validate required fields
+      if (!orderPayload.customer_name || !orderPayload.customer_phone) {
+        toast.error('Customer name and phone are required');
+        setLoading(false);
+        return;
+      }
+
+      if (!orderPayload.items || orderPayload.items.length === 0) {
+        toast.error('At least one item is required');
+        setLoading(false);
+        return;
+      }
+
+      if (!orderPayload.expected_delivery_date) {
+        toast.error('Expected delivery date is required');
+        setLoading(false);
+        return;
+      }
+
+      console.log('📤 Submitting order to backend:', JSON.stringify(orderPayload, null, 2));
 
       const response = isEditMode
         ? await put(`/orders/${id}`, orderPayload)
@@ -299,22 +351,13 @@ const OrderForm = () => {
 
       const orderId = response.data.id;
 
-      // If advance payment is provided, record it
-      if (advancePayment.amount && parseFloat(advancePayment.amount) > 0) {
-        await post(`/orders/${orderId}/payments`, {
-          amount: parseFloat(advancePayment.amount),
-          payment_method: advancePayment.payment_method,
-          payment_date: new Date().toISOString().split('T')[0],
-          notes: advancePayment.notes
-        });
-      }
-
       toast.success(isEditMode ? 'Order updated successfully!' : 'Order created successfully!');
       navigate(`/orders/${orderId}`);
 
     } catch (error) {
-      console.error('Error saving order:', error);
-      toast.error(error.response?.data?.detail || 'Failed to save order');
+      console.error('❌ Error saving order:', error);
+      console.error('Response:', error.response?.data);
+      toast.error(error.response?.data?.detail || 'Failed to save order. Check console for details.');
     } finally {
       setLoading(false);
     }
