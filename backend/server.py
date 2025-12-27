@@ -48,6 +48,8 @@ from app.routers import (
     # 📦 ORDER MANAGEMENT SYSTEM
     gold_rates_router,
     orders_router,
+    # 🤖 AI SERVICES
+    ai_router,
 )
 
 # Validate configuration on startup
@@ -111,7 +113,10 @@ app.include_router(purge_router, prefix="/api")
 app.include_router(gold_rates_router, prefix="/api")
 app.include_router(orders_router, prefix="/api")
 
-logging.info("✅ All 120+ API endpoints loaded across 21 routers")
+# 🤖 AI SERVICES (Phase 13 & 14)
+app.include_router(ai_router, prefix="/api")
+
+logging.info("✅ All 130+ API endpoints loaded across 22 routers (including AI services)")
 
 # ============ CORS CONFIGURATION ============
 
