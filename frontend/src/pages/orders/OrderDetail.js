@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { get, post } from '../../utils/api';
+import apiClient from '../../utils/api';
 import {
   ArrowLeft,
   User,
@@ -48,6 +49,13 @@ const OrderDetail = () => {
     notes: ''
   });
   const [submittingPayment, setSubmittingPayment] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [statusForm, setStatusForm] = useState({
+    new_status: '',
+    karigar_name: '',
+    notes: ''
+  });
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
     fetchOrderDetail();
@@ -110,6 +118,51 @@ const OrderDetail = () => {
       toast.error(error.response?.data?.detail || 'Failed to add payment');
     } finally {
       setSubmittingPayment(false);
+    }
+  };
+
+  const handleStatusChange = async (e) => {
+    e.preventDefault();
+
+    if (!statusForm.new_status) {
+      toast.error('Please select a status');
+      return;
+    }
+
+    // Validate karigar for in_progress status
+    if (statusForm.new_status === 'in_progress' && !statusForm.karigar_name) {
+      toast.error('Karigar name is required when moving to production');
+      return;
+    }
+
+    try {
+      setUpdatingStatus(true);
+
+      await apiClient.patch(`/orders/${id}/status`, null, {
+        params: {
+          new_status: statusForm.new_status,
+          karigar_name: statusForm.karigar_name || undefined,
+          notes: statusForm.notes || undefined
+        }
+      });
+
+      toast.success('Order status updated successfully!');
+
+      // Reset form and close modal
+      setStatusForm({
+        new_status: '',
+        karigar_name: '',
+        notes: ''
+      });
+      setShowStatusModal(false);
+
+      // Refresh order
+      fetchOrderDetail();
+    } catch (error) {
+      console.error('Error updating status:', error);
+      toast.error(error.response?.data?.detail || 'Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -219,6 +272,14 @@ const OrderDetail = () => {
 
           {/* Quick Actions */}
           <div className="flex gap-2 overflow-x-auto scrollbar-hide">
+            <Button
+              size="sm"
+              onClick={() => setShowStatusModal(true)}
+              className="bg-gradient-to-r from-purple-500 to-purple-600 text-white hover:from-purple-600 hover:to-purple-700 font-semibold"
+            >
+              <Star className="h-4 w-4 mr-1" />
+              Change Status
+            </Button>
             <Button
               size="sm"
               onClick={() => navigate(`/orders/${id}/edit`)}
@@ -569,6 +630,95 @@ const OrderDetail = () => {
                   disabled={submittingPayment}
                 >
                   {submittingPayment ? 'Adding...' : 'Add Payment'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Status Change Modal */}
+        <Dialog open={showStatusModal} onOpenChange={setShowStatusModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900">Change Order Status</DialogTitle>
+              <DialogDescription>
+                Update order {order?.order_number} status. Current: <strong>{order?.status}</strong>
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleStatusChange} className="space-y-4 mt-4">
+              {/* New Status */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  New Status *
+                </label>
+                <select
+                  value={statusForm.new_status}
+                  onChange={(e) => setStatusForm({ ...statusForm, new_status: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  required
+                >
+                  <option value="">Select status...</option>
+                  <option value="booked">Booked</option>
+                  <option value="in_progress">In Production</option>
+                  <option value="ready">Ready for Delivery</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="on_hold">On Hold</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="dispute">Dispute</option>
+                </select>
+              </div>
+
+              {/* Karigar Name (only for in_progress) */}
+              {statusForm.new_status === 'in_progress' && (
+                <div>
+                  <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                    Karigar Name *
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="Enter karigar name"
+                    value={statusForm.karigar_name}
+                    onChange={(e) => setStatusForm({ ...statusForm, karigar_name: e.target.value })}
+                    className="w-full"
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Required when moving to production
+                  </p>
+                </div>
+              )}
+
+              {/* Notes */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Reason for status change..."
+                  value={statusForm.notes}
+                  onChange={(e) => setStatusForm({ ...statusForm, notes: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={3}
+                />
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowStatusModal(false)}
+                  className="flex-1"
+                  disabled={updatingStatus}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white"
+                  disabled={updatingStatus}
+                >
+                  {updatingStatus ? 'Updating...' : 'Change Status'}
                 </Button>
               </div>
             </form>

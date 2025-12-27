@@ -812,6 +812,108 @@ async def get_order_payments(
     return {"payments": [OrderPayment(**p).dict() for p in payments]}
 
 
+@router.patch("/orders/{order_id}/status")
+async def update_order_status(
+    order_id: str,
+    new_status: OrderStatus,
+    karigar_id: Optional[str] = None,
+    karigar_name: Optional[str] = None,
+    notes: Optional[str] = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Update order status with workflow validation.
+
+    Valid transitions:
+    - booked → in_progress (requires karigar assignment)
+    - in_progress → ready
+    - ready → delivered
+    - any → on_hold
+    - any → cancelled
+    - any → dispute
+    """
+    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    old_status = order["status"]
+
+    # Validate status transition
+    valid_transitions = {
+        "booked": ["in_progress", "on_hold", "cancelled", "dispute"],
+        "in_progress": ["ready", "on_hold", "cancelled", "dispute"],
+        "ready": ["delivered", "in_progress", "on_hold", "cancelled", "dispute"],
+        "delivered": [],  # Final state
+        "on_hold": ["booked", "in_progress", "cancelled"],
+        "cancelled": [],  # Final state
+        "dispute": ["booked", "in_progress", "ready", "cancelled"]
+    }
+
+    if new_status.value == old_status:
+        raise HTTPException(status_code=400, detail="Order is already in this status")
+
+    if new_status.value not in valid_transitions.get(old_status, []):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid status transition from {old_status} to {new_status.value}"
+        )
+
+    # Validate karigar assignment for in_progress
+    if new_status == OrderStatus.IN_PROGRESS and not karigar_name:
+        raise HTTPException(
+            status_code=400,
+            detail="Karigar assignment is required when moving to 'in_progress' status"
+        )
+
+    # Update order status
+    update_data = {
+        "status": new_status.value,
+        "updated_at": get_ist_now_isoformat(),
+        "updated_by": current_user["id"]
+    }
+
+    # Add timestamp fields based on status
+    if new_status == OrderStatus.IN_PROGRESS:
+        update_data["production_started_at"] = get_ist_now_isoformat()
+        update_data["assigned_karigar_id"] = karigar_id
+        update_data["assigned_karigar_name"] = karigar_name
+    elif new_status == OrderStatus.READY:
+        update_data["production_completed_at"] = get_ist_now_isoformat()
+    elif new_status == OrderStatus.DELIVERED:
+        update_data["delivered_at"] = get_ist_now_isoformat()
+        update_data["delivered_by"] = current_user["id"]
+    elif new_status == OrderStatus.CANCELLED:
+        update_data["cancelled_at"] = get_ist_now_isoformat()
+        update_data["cancelled_by"] = current_user["id"]
+        update_data["cancellation_reason"] = notes
+
+    await database.db.orders.update_one(
+        {"id": order_id},
+        {"$set": update_data}
+    )
+
+    # Create audit log
+    await create_audit_log(
+        action="status_change",
+        resource_type="order",
+        resource_id=order_id,
+        user=current_user,
+        details={
+            "old_status": old_status,
+            "new_status": new_status.value,
+            "karigar_name": karigar_name,
+            "notes": notes,
+            "order_number": order["order_number"]
+        }
+    )
+
+    logging.info(f"Order {order['order_number']} status changed: {old_status} → {new_status.value}")
+
+    # Fetch updated order
+    updated_order = await database.db.orders.find_one({"id": order_id})
+    return Order(**updated_order).dict()
+
+
 @router.get("/order-payments/{payment_id}/pdf")
 async def generate_payment_pdf(
     payment_id: str,
