@@ -749,6 +749,7 @@ class OrderReminder(BaseModel):
 
 class OrderSummary(BaseModel):
     """Order dashboard summary"""
+    # Status counts
     total_orders: int = 0
     booked: int = 0
     in_progress: int = 0
@@ -757,14 +758,32 @@ class OrderSummary(BaseModel):
     on_hold: int = 0
     cancelled: int = 0
 
+    # Active orders (booked + in_progress + ready)
+    active_orders_count: int = 0
+    active_orders_value: float = 0.0
+
+    # Financial totals
     total_order_value: float = 0.0
     total_collected: float = 0.0
     total_pending: float = 0.0
+    pending_collections: float = 0.0  # Same as total_pending
 
+    # Due counts
     due_this_week: int = 0
     due_this_month: int = 0
     overdue: int = 0
+    overdue_count: int = 0  # Same as overdue
     low_advance_orders: int = 0
+
+    # Inventory metrics
+    inventory_weight: float = 0.0
+    inventory_22k: float = 0.0
+    inventory_18k: float = 0.0
+    inventory_24k: float = 0.0
+    inventory_20k: float = 0.0
+
+    # Production metrics
+    production_percentage: float = 0.0  # Percentage of orders on schedule
 
 
 class OrderDueItem(BaseModel):
