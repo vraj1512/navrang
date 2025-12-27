@@ -639,8 +639,7 @@ class OrderPayment(BaseModel):
 
 
 class OrderPaymentCreate(BaseModel):
-    """Order payment creation model"""
-    order_id: str
+    """Order payment creation model - order_id comes from URL path parameter"""
     amount: float = Field(..., gt=0, le=100_000_000)
     payment_date: Optional[str] = None
     payment_method: PaymentMethod = PaymentMethod.CASH
