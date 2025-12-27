@@ -372,7 +372,9 @@ async def list_orders(
         sort_order=sort_order
     )
 
-    result["items"] = [Order(**o).dict() for o in result["items"]]
+    # Convert 'items' to 'orders' for frontend compatibility
+    result["orders"] = [Order(**o).dict() for o in result["items"]]
+    del result["items"]
     return result
 
 
@@ -1193,7 +1195,7 @@ async def get_order_summary(
     return summary
 
 
-@router.get("/orders/dashboard/due-soon", response_model=List[OrderDueItem])
+@router.get("/orders/dashboard/due-soon")
 async def get_orders_due_soon(
     days: int = Query(7, ge=1, le=30),
     limit: int = Query(20, ge=1, le=100),
@@ -1251,7 +1253,8 @@ async def get_orders_due_soon(
             urgent_level=urgent
         ))
 
-    return result
+    # Return as object with "orders" key for frontend compatibility
+    return {"orders": [item.dict() for item in result]}
 
 
 @router.get("/orders/dashboard/by-karigar")
