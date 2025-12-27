@@ -249,9 +249,9 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-100 dark:from-gray-900 dark:via-amber-900/10 dark:to-gray-900 transition-colors">
-      {/* 🏆 LUXURY GOLD JEWELLERY THEME - Premium Dashboard */}
-      <div className="bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 border-b-2 border-amber-400 shadow-2xl sticky top-0 z-50 transition-colors">
+    <div className="min-h-screen bg-gray-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+      {/* 🎨 MODERN EMERALD GREEN THEME - Professional Dashboard */}
+      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm sticky top-0 z-50 transition-colors">
         <div className="px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -262,8 +262,10 @@ const Dashboard = () => {
                   className="w-10 h-10 rounded-lg shadow-lg object-contain"
                 />
                 <div>
-                  <h1 className="text-xl font-bold text-white drop-shadow-lg font-heading">Navrang Jewellers</h1>
-                  <p className="text-sm text-amber-100">Premium Jewellery Management</p>
+                  <h1 className="text-xl font-bold text-gray-900 dark:text-white font-heading">
+                    Navrang <span className="text-emerald-600">Jewellers</span>
+                  </h1>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Business Management System</p>
                 </div>
               </div>
             </div>
@@ -271,15 +273,15 @@ const Dashboard = () => {
             <div className="flex items-center space-x-3">
               <NotificationSystem />
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-medium text-white">{user?.full_name}</p>
-                <div className="inline-flex px-2 py-1 rounded-full text-xs font-medium border bg-white/20 text-white border-white/40">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{user?.full_name}</p>
+                <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(user?.role)}`}>
                   {user?.role?.toUpperCase()}
                 </div>
               </div>
               {/* Dark Mode Toggle */}
               <button
                 onClick={toggleDarkMode}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-sm transition-colors group"
+                className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 transition-colors group"
                 aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                 title={darkMode ? "Light mode" : "Dark mode"}
               >
@@ -295,14 +297,14 @@ const Dashboard = () => {
               </button>
               <button
                 onClick={() => setShowChangePassword(true)}
-                className="bg-white/90 hover:bg-white text-amber-700 px-4 py-2 rounded-lg transition-colors text-sm font-bold hidden sm:block shadow-lg"
+                className="bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium hidden sm:block"
                 title="Change Password"
               >
                 🔑 Change Password
               </button>
               <button
                 onClick={handleLogout}
-                className="bg-white/90 hover:bg-white text-amber-700 px-4 py-2 rounded-lg transition-colors text-sm font-bold shadow-lg"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium"
               >
                 Logout
               </button>
@@ -314,19 +316,19 @@ const Dashboard = () => {
       {/* Main Content with Pull-to-Refresh */}
       <PullToRefresh onRefresh={handleRefresh} pullingContent="">
         <div className="px-4 py-6 max-w-7xl mx-auto">
-        {/* 🏆 LUXURY GOLD WELCOME SECTION */}
+        {/* 🎨 MODERN WELCOME SECTION */}
         <div className="mb-4 sm:mb-6">
-          <Card className="bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 border-0 p-3 sm:p-5 shadow-2xl">
+          <Card className="bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 p-3 sm:p-5 shadow-lg">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center shadow-lg flex-shrink-0 animate-pulse">
-                <span className="text-xl sm:text-2xl">👑</span>
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center shadow-lg flex-shrink-0">
+                <span className="text-xl sm:text-2xl">👋</span>
               </div>
               <div>
-                <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white drop-shadow-lg font-heading">
+                <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white font-heading">
                   Welcome back, {user?.full_name}!
                 </h2>
-                <p className="text-amber-100 text-xs sm:text-sm">
-                  {user?.role === 'admin' ? 'Full system access' : `${accessibleModules.length} modules available`} • Premium Jewellery Management
+                <p className="text-emerald-100 text-xs sm:text-sm">
+                  {user?.role === 'admin' ? 'Full system access' : `${accessibleModules.length} modules available`}
                 </p>
               </div>
             </div>
