@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { ArrowLeft, Camera, Upload, Settings, RotateCw, Crown, Sparkles } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Settings, RotateCw, CheckCircle2, Star } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
@@ -64,9 +64,9 @@ const ScanOrderEntry = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 dark:from-gray-900 dark:via-amber-900/10 dark:to-gray-900 pb-20">
+    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
       {/* 🏆 LUXURY GOLD HEADER */}
-      <div className="bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 shadow-2xl sticky top-0 z-10">
+      <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
         <div className="p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -85,9 +85,9 @@ const ScanOrderEntry = () => {
                 <div>
                   <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     Scan Order Entry
-                    <Sparkles className="h-4 w-4 text-yellow-200 animate-pulse" />
+                    <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-amber-100">OCR from order book</p>
+                  <p className="text-xs text-emerald-100">OCR from order book</p>
                 </div>
               </div>
             </div>
@@ -100,7 +100,7 @@ const ScanOrderEntry = () => {
               <Settings className="h-4 w-4" />
             </Button>
           </div>
-          <Badge className="bg-white/90 text-amber-700 border-0 font-bold text-xs">
+          <Badge className="bg-white/90 text-emerald-700 border-0 font-bold text-xs">
             🚧 Phase 2: AI Integration Coming Soon
           </Badge>
         </div>
@@ -108,17 +108,17 @@ const ScanOrderEntry = () => {
 
       <div className="p-4 space-y-6">
         {/* Upload Interface */}
-        <Card className="p-8 bg-white/80 backdrop-blur-sm border-2 border-amber-200 shadow-xl">
+        <Card className="p-8 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
           <div className="text-center">
             {!selectedImage ? (
               <>
                 <div className="mb-6">
-                  <div className="inline-flex items-center justify-center w-32 h-32 bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 rounded-full shadow-2xl">
+                  <div className="inline-flex items-center justify-center w-32 h-32 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl">
                     <Camera className="h-16 w-16 text-white" />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold mb-2 text-amber-900">Upload Order Book Page</h2>
-                <p className="text-amber-700 mb-6">
+                <h2 className="text-2xl font-bold mb-2 text-emerald-900">Upload Order Book Page</h2>
+                <p className="text-emerald-700 mb-6">
                   Take a photo or upload an image
                 </p>
                 <input
@@ -133,7 +133,7 @@ const ScanOrderEntry = () => {
                   <Button
                     size="lg"
                     onClick={() => fileInputRef.current?.click()}
-                    className="bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white font-bold shadow-xl"
+                    className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-xl"
                   >
                     <Camera className="h-5 w-5 mr-2" />
                     Take Photo
@@ -142,7 +142,7 @@ const ScanOrderEntry = () => {
                     size="lg"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-amber-300 text-amber-700 hover:bg-amber-50 font-semibold"
+                    className="border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
                   >
                     <Upload className="h-5 w-5 mr-2" />
                     Upload Image
@@ -154,13 +154,13 @@ const ScanOrderEntry = () => {
                 <img
                   src={selectedImage}
                   alt="Selected order book page"
-                  className="max-w-full h-auto rounded-lg mb-4 border-4 border-amber-400 shadow-lg"
+                  className="max-w-full h-auto rounded-lg mb-4 border-4 border-gray-400 shadow-lg"
                 />
                 <div className="flex gap-3 justify-center">
                   <Button
                     onClick={handleScan}
                     disabled={processing}
-                    className="bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white font-bold shadow-xl"
+                    className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-xl"
                   >
                     {processing ? (
                       <>
@@ -180,7 +180,7 @@ const ScanOrderEntry = () => {
                       setSelectedImage(null);
                       setExtractedData(null);
                     }}
-                    className="border-amber-300 text-amber-700 hover:bg-amber-50 font-semibold"
+                    className="border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
                   >
                     <RotateCw className="h-5 w-5 mr-2" />
                     Retake
@@ -196,7 +196,7 @@ const ScanOrderEntry = () => {
           <Card className="p-6 bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-green-900 flex items-center gap-2">
-                <Crown className="h-5 w-5" />
+                <CheckCircle2 className="h-5 w-5" />
                 Extracted Data:
               </h3>
               <Badge className="bg-green-600 text-white border-0 shadow-md">
@@ -219,7 +219,7 @@ const ScanOrderEntry = () => {
               </p>
               <div className="flex gap-2">
                 <Button
-                  className="flex-1 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white font-bold"
+                  className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold"
                   onClick={() => navigate('/orders/new')}
                 >
                   Review & Edit
@@ -239,7 +239,7 @@ const ScanOrderEntry = () => {
         {/* Instructions */}
         <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 shadow-xl">
           <h3 className="font-bold mb-3 text-blue-900 flex items-center gap-2">
-            <Crown className="h-5 w-5" />
+            <CheckCircle2 className="h-5 w-5" />
             Tips for best results:
           </h3>
           <ul className="list-disc list-inside space-y-2 text-sm text-blue-800">
@@ -280,7 +280,7 @@ const ScanOrderEntry = () => {
         {/* Fallback Button */}
         <Button
           variant="outline"
-          className="w-full border-amber-300 text-amber-700 hover:bg-amber-50 font-semibold"
+          className="w-full border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
           onClick={() => navigate('/orders/new')}
         >
           Use Manual Entry Instead

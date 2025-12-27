@@ -16,8 +16,8 @@ import {
   Download,
   Plus,
   CheckCircle2,
-  Crown,
-  Sparkles,
+  CheckCircle2,
+  Star,
   MapPin
 } from 'lucide-react';
 
@@ -70,7 +70,7 @@ const OrderDetail = () => {
   const getStatusColor = (status) => {
     const colors = {
       'booked': 'bg-gradient-to-r from-blue-500 to-blue-600',
-      'in_progress': 'bg-gradient-to-r from-amber-500 to-yellow-500',
+      'in_progress': 'bg-gradient-to-r from-emerald-500 to-yellow-500',
       'ready': 'bg-gradient-to-r from-green-500 to-emerald-500',
       'delivered': 'bg-gradient-to-r from-gray-500 to-gray-600',
       'on_hold': 'bg-gradient-to-r from-orange-500 to-orange-600',
@@ -111,9 +111,9 @@ const OrderDetail = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 p-4">
-        <Card className="p-8 animate-pulse bg-white/80 border-amber-200">
-          <div className="h-40 bg-gradient-to-r from-amber-100 to-yellow-100 rounded"></div>
+      <div className="min-h-screen bg-gradient-to-br bg-gray-50 p-4">
+        <Card className="p-8 animate-pulse bg-white/80 border-gray-200">
+          <div className="h-40 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded"></div>
         </Card>
       </div>
     );
@@ -121,15 +121,15 @@ const OrderDetail = () => {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 p-4">
-        <Card className="p-8 text-center bg-white/80 backdrop-blur-sm border-amber-200">
-          <div className="bg-gradient-to-br from-amber-100 to-yellow-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Package className="h-8 w-8 text-amber-600" />
+      <div className="min-h-screen bg-gradient-to-br bg-gray-50 p-4">
+        <Card className="p-8 text-center bg-white/80 backdrop-blur-sm border-gray-200">
+          <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Package className="h-8 w-8 text-emerald-600" />
           </div>
-          <p className="text-amber-900 font-semibold mb-4">Order not found</p>
+          <p className="text-emerald-900 font-semibold mb-4">Order not found</p>
           <Button
             onClick={() => navigate('/orders')}
-            className="bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white font-bold"
+            className="bg-gradient-to-r from-emerald-600 to-yellow-600 hover:from-emerald-700 hover:to-yellow-700 text-white font-bold"
           >
             Back to Orders
           </Button>
@@ -139,9 +139,9 @@ const OrderDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 dark:from-gray-900 dark:via-amber-900/10 dark:to-gray-900 pb-20">
+    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
       {/* 🏆 LUXURY GOLD HEADER */}
-      <div className="bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 shadow-2xl sticky top-0 z-10">
+      <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
         <div className="p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -155,14 +155,14 @@ const OrderDetail = () => {
               </Button>
               <div className="flex items-center gap-3">
                 <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <Crown className="h-6 w-6 text-white animate-pulse" />
+                  <CheckCircle2 className="h-6 w-6 text-white animate-pulse" />
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     {order.order_number}
-                    <Sparkles className="h-4 w-4 text-yellow-200 animate-pulse" />
+                    <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-amber-100">Premium Jewellery Order</p>
+                  <p className="text-xs text-emerald-100">Premium Jewellery Order</p>
                 </div>
               </div>
             </div>
@@ -176,7 +176,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => navigate(`/orders/${id}/edit`)}
-              className="bg-white/90 text-amber-700 hover:bg-white font-semibold"
+              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold"
             >
               <Edit className="h-4 w-4 mr-1" />
               Edit Order
@@ -184,7 +184,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => navigate(`/orders/${id}/payment`)}
-              className="bg-white/90 text-amber-700 hover:bg-white font-semibold"
+              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold"
             >
               <Plus className="h-4 w-4 mr-1" />
               Add Payment
@@ -195,25 +195,25 @@ const OrderDetail = () => {
 
       <div className="p-4 space-y-4">
         {/* Customer Info - Premium Card */}
-        <Card className="p-5 bg-gradient-to-br from-white via-amber-50/30 to-yellow-50/30 backdrop-blur-sm border-2 border-amber-200 shadow-xl">
-          <h3 className="font-bold mb-4 text-amber-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-amber-100 to-yellow-100 p-2 rounded-lg">
-              <User className="h-5 w-5 text-amber-600" />
+        <Card className="p-5 bg-gradient-to-br from-white via-amber-50/30 to-yellow-50/30 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+          <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
+            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-2 rounded-lg">
+              <User className="h-5 w-5 text-emerald-600" />
             </div>
             Customer Information
           </h3>
           <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-amber-200">
-              <User className="h-5 w-5 text-amber-600" />
+            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-gray-200">
+              <User className="h-5 w-5 text-emerald-600" />
               <div>
-                <p className="text-xs text-amber-700">Name</p>
-                <p className="font-bold text-amber-900">{order.customer_name}</p>
+                <p className="text-xs text-emerald-700">Name</p>
+                <p className="font-bold text-emerald-900">{order.customer_name}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-amber-200">
-              <Phone className="h-5 w-5 text-amber-600" />
+            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-gray-200">
+              <Phone className="h-5 w-5 text-emerald-600" />
               <div>
-                <p className="text-xs text-amber-700">Phone</p>
+                <p className="text-xs text-emerald-700">Phone</p>
                 <a
                   href={`tel:${order.customer_phone}`}
                   className="font-bold text-blue-600 hover:underline"
@@ -222,21 +222,21 @@ const OrderDetail = () => {
                 </a>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-amber-100 to-yellow-100 rounded-lg border border-amber-300">
-              <Calendar className="h-5 w-5 text-amber-700" />
+            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded-lg border border-gray-300">
+              <Calendar className="h-5 w-5 text-emerald-700" />
               <div>
-                <p className="text-xs text-amber-700">Expected Delivery</p>
-                <p className="font-bold text-amber-900">{formatDate(order.expected_delivery_date)}</p>
+                <p className="text-xs text-emerald-700">Expected Delivery</p>
+                <p className="font-bold text-emerald-900">{formatDate(order.expected_delivery_date)}</p>
               </div>
             </div>
           </div>
         </Card>
 
         {/* Order Items - Showcase Design */}
-        <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-amber-200 shadow-xl">
-          <h3 className="font-bold mb-4 text-amber-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-amber-100 to-yellow-100 p-2 rounded-lg">
-              <Package className="h-5 w-5 text-amber-600" />
+        <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+          <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
+            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-2 rounded-lg">
+              <Package className="h-5 w-5 text-emerald-600" />
             </div>
             Order Items ({order.items?.length || 0})
           </h3>
@@ -244,37 +244,37 @@ const OrderDetail = () => {
             {order.items && order.items.map((item, idx) => (
               <div
                 key={item.id || idx}
-                className="p-4 bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 rounded-xl border-2 border-amber-200 hover:border-amber-400 transition-all duration-300 hover:shadow-lg"
+                className="p-4 bg-gradient-to-br bg-gray-50 rounded-xl border-2 border-gray-200 hover:border-gray-400 transition-all duration-300 hover:shadow-lg"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <Crown className="h-4 w-4 text-amber-600" />
-                      <p className="font-bold text-lg text-amber-900">{item.item_type}</p>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <p className="font-bold text-lg text-emerald-900">{item.item_type}</p>
                     </div>
-                    <p className="text-sm text-amber-700">{item.description}</p>
+                    <p className="text-sm text-emerald-700">{item.description}</p>
                   </div>
-                  <Badge className="bg-gradient-to-r from-amber-500 to-yellow-500 text-white border-0 shadow-md">
+                  <Badge className="bg-gradient-to-r from-emerald-500 to-yellow-500 text-white border-0 shadow-md">
                     {item.purity}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-amber-200">
-                    <p className="text-xs text-amber-700">Weight</p>
-                    <p className="font-bold text-amber-900">{item.estimated_weight_grams}g</p>
+                  <div className="text-center p-2 bg-white/60 rounded-lg border border-gray-200">
+                    <p className="text-xs text-emerald-700">Weight</p>
+                    <p className="font-bold text-emerald-900">{item.estimated_weight_grams}g</p>
                   </div>
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-amber-200">
-                    <p className="text-xs text-amber-700">Rate</p>
-                    <p className="font-bold text-amber-900">₹{item.locked_gold_rate}/g</p>
+                  <div className="text-center p-2 bg-white/60 rounded-lg border border-gray-200">
+                    <p className="text-xs text-emerald-700">Rate</p>
+                    <p className="font-bold text-emerald-900">₹{item.locked_gold_rate}/g</p>
                   </div>
-                  <div className="text-center p-2 bg-gradient-to-r from-amber-100 to-yellow-100 rounded-lg border border-amber-300">
-                    <p className="text-xs text-amber-700">Total</p>
-                    <p className="font-bold text-amber-900">{formatCurrency(item.item_total)}</p>
+                  <div className="text-center p-2 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded-lg border border-gray-300">
+                    <p className="text-xs text-emerald-700">Total</p>
+                    <p className="font-bold text-emerald-900">{formatCurrency(item.item_total)}</p>
                   </div>
                 </div>
                 {item.item_status && (
-                  <div className="mt-3 pt-3 border-t-2 border-amber-200">
-                    <Badge variant="secondary" className="text-xs bg-amber-100 text-amber-700 border-amber-300">
+                  <div className="mt-3 pt-3 border-t-2 border-gray-200">
+                    <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 border-gray-300">
                       Status: {item.item_status}
                     </Badge>
                   </div>
@@ -285,7 +285,7 @@ const OrderDetail = () => {
         </Card>
 
         {/* Financial Summary - Premium Gold Card */}
-        <Card className="p-5 bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 border-0 shadow-2xl">
+        <Card className="p-5 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl">
           <h3 className="font-bold mb-4 text-white flex items-center gap-2 drop-shadow-lg">
             <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
               <IndianRupee className="h-5 w-5 text-white" />
@@ -293,7 +293,7 @@ const OrderDetail = () => {
             Financial Summary
           </h3>
           <div className="space-y-3 text-white">
-            <div className="flex justify-between text-amber-100">
+            <div className="flex justify-between text-emerald-100">
               <span>Subtotal</span>
               <span className="font-semibold">{formatCurrency(order.subtotal || 0)}</span>
             </div>
@@ -303,7 +303,7 @@ const OrderDetail = () => {
                 <span className="font-semibold">- {formatCurrency(order.discount_amount)}</span>
               </div>
             )}
-            <div className="flex justify-between text-amber-100">
+            <div className="flex justify-between text-emerald-100">
               <span>After Discount</span>
               <span className="font-semibold">{formatCurrency((order.subtotal || 0) - (order.discount_amount || 0))}</span>
             </div>
@@ -319,14 +319,14 @@ const OrderDetail = () => {
                 </div>
               </>
             ) : order.hallmark_charges > 0 && (
-              <div className="flex justify-between text-amber-100">
+              <div className="flex justify-between text-emerald-100">
                 <span>Hallmark Charges</span>
                 <span className="font-semibold">+ {formatCurrency(order.hallmark_charges)}</span>
               </div>
             )}
             <div className="flex justify-between text-2xl font-bold pt-3 border-t-2 border-white/30 drop-shadow-lg">
               <span className="flex items-center gap-2">
-                <Crown className="h-6 w-6 animate-pulse" />
+                <CheckCircle2 className="h-6 w-6 animate-pulse" />
                 GRAND TOTAL
               </span>
               <span>{formatCurrency(order.grand_total)}</span>
@@ -350,7 +350,7 @@ const OrderDetail = () => {
               </div>
               <div className="w-full bg-white/30 rounded-full h-3 overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-white via-yellow-100 to-white h-3 rounded-full transition-all duration-500 shadow-lg"
+                  className="bg-gradient-to-r from-white via-emerald-100 to-white h-3 rounded-full transition-all duration-500 shadow-lg"
                   style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
                 ></div>
               </div>
@@ -360,8 +360,8 @@ const OrderDetail = () => {
 
         {/* Payment History */}
         {payments.length > 0 && (
-          <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-amber-200 shadow-xl">
-            <h3 className="font-bold mb-4 text-amber-900 flex items-center gap-2">
+          <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+            <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
               <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-2 rounded-lg">
                 <CheckCircle2 className="h-5 w-5 text-green-600" />
               </div>
