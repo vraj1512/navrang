@@ -1135,9 +1135,12 @@ async def get_order_summary(
     results = await database.db.orders.aggregate(pipeline).to_list(None)
 
     summary = OrderSummary()
+    active_statuses = ["booked", "in_progress", "ready"]
+
     for r in results:
         status = r["_id"]
         count = r["count"]
+
         if status == "booked":
             summary.booked = count
         elif status == "in_progress":
@@ -1151,6 +1154,11 @@ async def get_order_summary(
         elif status == "cancelled":
             summary.cancelled = count
 
+        # Track active orders (not delivered/cancelled)
+        if status in active_statuses:
+            summary.active_orders_count += count
+            summary.active_orders_value += r["total_value"]
+
         summary.total_order_value += r["total_value"]
         summary.total_collected += r["total_collected"]
         summary.total_pending += r["total_pending"]
@@ -1159,6 +1167,9 @@ async def get_order_summary(
         summary.booked, summary.in_progress, summary.ready,
         summary.delivered, summary.on_hold, summary.cancelled
     ])
+
+    # Pending collections (same as total_pending)
+    summary.pending_collections = summary.total_pending
 
     # Due counts
     summary.due_this_week = await database.db.orders.count_documents({
@@ -1185,6 +1196,7 @@ async def get_order_summary(
         "status": {"$nin": ["delivered", "cancelled"]},
         "expected_delivery_date": {"$lt": today.isoformat()}
     })
+    summary.overdue_count = summary.overdue  # Duplicate for frontend compatibility
 
     # Low advance (less than 30% paid)
     summary.low_advance_orders = await database.db.orders.count_documents({
@@ -1192,6 +1204,43 @@ async def get_order_summary(
         "status": {"$nin": ["delivered", "cancelled"]},
         "payment_percentage": {"$lt": 30}
     })
+
+    # Calculate inventory weight by purity from active orders
+    inventory_pipeline = [
+        {"$match": {
+            "deleted_at": None,
+            "status": {"$in": ["booked", "in_progress"]}
+        }},
+        {"$unwind": "$items"},
+        {"$group": {
+            "_id": "$items.purity",
+            "total_weight": {"$sum": "$items.estimated_weight_grams"}
+        }}
+    ]
+
+    inventory_results = await database.db.orders.aggregate(inventory_pipeline).to_list(None)
+
+    for inv in inventory_results:
+        purity = inv["_id"]
+        weight = inv["total_weight"] or 0
+        summary.inventory_weight += weight
+
+        if purity in ["22K", "22 KT", "916"]:
+            summary.inventory_22k += weight
+        elif purity in ["18K", "18 KT", "750"]:
+            summary.inventory_18k += weight
+        elif purity in ["24K", "24 KT", "999"]:
+            summary.inventory_24k += weight
+        elif purity in ["20K", "20 KT"]:
+            summary.inventory_20k += weight
+
+    # Production percentage (orders on schedule)
+    total_active = summary.active_orders_count
+    if total_active > 0:
+        on_schedule = total_active - summary.overdue
+        summary.production_percentage = round((on_schedule / total_active) * 100, 1)
+    else:
+        summary.production_percentage = 100.0
 
     return summary
 
