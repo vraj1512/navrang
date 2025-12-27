@@ -283,7 +283,7 @@ const OrderForm = () => {
 
         // Items (Required - array of OrderItemCreate)
         items: items.map(item => ({
-          item_type: item.item_type || 'custom',
+          item_type: (item.item_type || 'custom').toLowerCase().replace(/\s+/g, '_'), // Convert to lowercase enum format
           description: item.description,
           purity: item.purity,
           estimated_weight_grams: parseFloat(item.estimated_weight_grams),
