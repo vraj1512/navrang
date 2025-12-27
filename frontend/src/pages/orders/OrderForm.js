@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import imageCompression from 'browser-image-compression';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -8,6 +9,7 @@ import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
 import { get, post, put } from '../../utils/api';
+import apiClient from '../../utils/api';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,7 +21,9 @@ import {
   Plus,
   X,
   CheckCircle2,
-  Star
+  Star,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 
 /**
@@ -187,6 +191,83 @@ const OrderForm = () => {
     setSelectedCustomer(customer);
     setCustomers([]);
     setSearchQuery('');
+  };
+
+  // 📸 IMAGE COMPRESSION AND UPLOAD
+  const compressImage = async (file) => {
+    const options = {
+      maxSizeMB: 1,
+      maxWidthOrHeight: 1920,
+      useWebWorker: true,
+      quality: 0.85,  // 85% compression as requested
+      preserveExif: false,
+    };
+
+    try {
+      const compressedFile = await imageCompression(file, options);
+      return compressedFile;
+    } catch (error) {
+      console.error('Error compressing image:', error);
+      toast.error("Image compression failed, using original");
+      return file;
+    }
+  };
+
+  const handleImageUpload = async (file) => {
+    if (!file) return null;
+
+    // Check if already 10 images
+    if (currentItem.design_images && currentItem.design_images.length >= 10) {
+      toast.error('Maximum 10 images allowed per item!');
+      return null;
+    }
+
+    const loadingToastId = toast.loading("Compressing image...");
+
+    try {
+      const compressedFile = await compressImage(file);
+      toast.loading("Uploading to cloud...", { id: loadingToastId });
+
+      const formData = new FormData();
+      const finalFile = new File(
+        [compressedFile],
+        file.name,
+        {
+          type: file.type,
+          lastModified: Date.now()
+        }
+      );
+
+      formData.append("file", finalFile);
+
+      const response = await apiClient.post('/upload', formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+
+      const imageUrl = response.data.url; // Returns /api/images/{filename}
+
+      // Add to current item's design_images array
+      setCurrentItem(prev => ({
+        ...prev,
+        design_images: [...(prev.design_images || []), imageUrl]
+      }));
+
+      toast.success(`✅ Image ${(currentItem.design_images?.length || 0) + 1} uploaded!`, { id: loadingToastId });
+      return imageUrl;
+
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast.error(error.response?.data?.detail || "Upload failed", { id: loadingToastId });
+      return null;
+    }
+  };
+
+  const removeItemImage = (indexToRemove) => {
+    setCurrentItem(prev => ({
+      ...prev,
+      design_images: prev.design_images.filter((_, i) => i !== indexToRemove)
+    }));
+    toast.success(`Removed image ${indexToRemove + 1}`);
   };
 
   const handleAddItem = () => {
@@ -696,9 +777,58 @@ const OrderForm = () => {
                     className="mt-1 border-gray-300 focus:border-emerald-500 focus:ring-emerald-500"
                   />
                 </div>
+
+                {/* 📸 MULTI-IMAGE UPLOAD SECTION */}
+                <div className="border-t border-gray-200 pt-4 mt-4">
+                  <Label className="text-emerald-900 flex items-center gap-2 mb-3">
+                    <ImageIcon className="h-4 w-4" />
+                    Item Images (Optional - Up to 10 images)
+                  </Label>
+
+                  <label
+                    htmlFor="item-image-upload"
+                    className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-5 h-5 text-emerald-600 mr-2" />
+                    <span className="text-sm text-emerald-700">Upload Design Images</span>
+                    <input
+                      id="item-image-upload"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => handleImageUpload(e.target.files[0])}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {/* Image Thumbnails */}
+                  {currentItem.design_images && currentItem.design_images.length > 0 && (
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      {currentItem.design_images.map((imageUrl, idx) => (
+                        <div key={idx} className="relative group">
+                          <img
+                            src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+                            alt={`Design ${idx + 1}`}
+                            className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500 shadow-md"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeItemImage(idx)}
+                            className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs px-1 py-0.5 text-center rounded-b-lg">
+                            {idx + 1}/{currentItem.design_images.length}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <Button
                   onClick={handleAddItem}
-                  className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg"
+                  className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg mt-4"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Add Item to Order
@@ -712,15 +842,35 @@ const OrderForm = () => {
                 <h3 className="font-bold mb-3 text-emerald-900">Added Items ({items.length})</h3>
                 <div className="space-y-2">
                   {items.map(item => (
-                    <div key={item.id} className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg flex items-start justify-between border border-gray-200">
-                      <div className="flex-1">
-                        <p className="font-semibold text-emerald-900">{item.item_type} ({item.purity})</p>
-                        <p className="text-sm text-emerald-700">{item.estimated_weight_grams}g × ₹{item.locked_gold_rate}/g</p>
-                        <p className="font-bold text-emerald-600 mt-1">{formatCurrency(item.item_total)}</p>
+                    <div key={item.id} className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <p className="font-semibold text-emerald-900">{item.item_type} ({item.purity})</p>
+                          <p className="text-sm text-emerald-700">{item.estimated_weight_grams}g × ₹{item.locked_gold_rate}/g</p>
+                          <p className="font-bold text-emerald-600 mt-1">{formatCurrency(item.item_total)}</p>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => handleRemoveItem(item.id)} className="text-red-600 hover:bg-red-50">
+                          <X className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => handleRemoveItem(item.id)} className="text-red-600 hover:bg-red-50">
-                        <X className="h-4 w-4" />
-                      </Button>
+                      {/* Item Images Thumbnails */}
+                      {item.design_images && item.design_images.length > 0 && (
+                        <div className="flex gap-2 mt-2 overflow-x-auto">
+                          {item.design_images.slice(0, 5).map((imageUrl, idx) => (
+                            <img
+                              key={idx}
+                              src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+                              alt={`${item.item_type} ${idx + 1}`}
+                              className="w-12 h-12 object-cover rounded border border-emerald-500 flex-shrink-0"
+                            />
+                          ))}
+                          {item.design_images.length > 5 && (
+                            <div className="w-12 h-12 bg-emerald-100 rounded flex items-center justify-center text-xs text-emerald-700 font-bold flex-shrink-0">
+                              +{item.design_images.length - 5}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                   <div className="pt-3 border-t border-gray-200">
