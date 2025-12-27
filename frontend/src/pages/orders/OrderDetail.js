@@ -19,7 +19,8 @@ import {
   Plus,
   CheckCircle2,
   Star,
-  MapPin
+  MapPin,
+  Image as ImageIcon
 } from 'lucide-react';
 
 /**
@@ -317,6 +318,32 @@ const OrderDetail = () => {
                     <p className="font-bold text-emerald-900">{formatCurrency(item.item_total)}</p>
                   </div>
                 </div>
+
+                {/* Item Design Images Gallery */}
+                {item.design_images && item.design_images.length > 0 && (
+                  <div className="mt-4 pt-3 border-t border-gray-200">
+                    <p className="text-xs text-emerald-700 font-semibold mb-2 flex items-center gap-1">
+                      <ImageIcon className="h-3 w-3" />
+                      Design Images ({item.design_images.length})
+                    </p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {item.design_images.map((imageUrl, imgIdx) => (
+                        <div key={imgIdx} className="relative group">
+                          <img
+                            src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+                            alt={`${item.item_type} design ${imgIdx + 1}`}
+                            className="w-full aspect-square object-cover rounded-lg border-2 border-emerald-500 shadow-md cursor-pointer hover:scale-105 transition-transform"
+                            onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`, '_blank')}
+                          />
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs px-1 py-0.5 text-center rounded-b-lg">
+                            {imgIdx + 1}/{item.design_images.length}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {item.item_status && (
                   <div className="mt-3 pt-3 border-t-2 border-gray-200">
                     <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 border-gray-300">
