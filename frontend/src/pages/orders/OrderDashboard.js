@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import PullToRefresh from 'react-simple-pull-to-refresh';
+import RatesTicker from '../../components/RatesTicker';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -134,11 +135,15 @@ const OrderDashboard = () => {
   };
 
   return (
-    <PullToRefresh onRefresh={handleRefresh}>
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24">
+    <>
+      {/* 💰 BSC-STYLE RATES TICKER */}
+      <RatesTicker />
 
-        {/* MODERN CLEAN HEADER */}
-        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
+      <PullToRefresh onRefresh={handleRefresh}>
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24">
+
+          {/* MODERN CLEAN HEADER */}
+          <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
           <div className="p-4">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
@@ -483,6 +488,7 @@ const OrderDashboard = () => {
         </div>
       </div>
     </PullToRefresh>
+    </>
   );
 };
 
