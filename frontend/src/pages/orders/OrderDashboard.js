@@ -344,107 +344,60 @@ const OrderDashboard = () => {
             </Button>
           </div>
 
-          {/* Recent Orders - Modern Cards */}
+          {/* Recent Orders - Compact Cards */}
           {ordersDueSoon && ordersDueSoon.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {ordersDueSoon.slice(0, 5).map((order) => (
                 <Card
                   key={order.id}
                   onClick={() => navigate(`/orders/${order.id}`)}
-                  className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-all cursor-pointer"
+                  className="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer"
                 >
-                  <div className="flex items-start gap-4">
-                    {/* Customer Avatar */}
-                    <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white font-bold text-lg">
+                  <div className="flex items-center gap-3">
+                    {/* Customer Avatar - Smaller */}
+                    <div className="w-10 h-10 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-sm">
                         {order.customer_name?.charAt(0) || 'N'}
                       </span>
                     </div>
 
-                    {/* Order Details */}
+                    {/* Order Details - Compact */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <h3 className="font-bold text-gray-900 dark:text-white">
-                            {order.customer_name}
-                          </h3>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {order.customer_phone || 'No phone'}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                            <IndianRupee className="h-4 w-4" />
-                            {formatCurrency(order.grand_total || 0).replace('₹', '')}/g
-                          </p>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                              {order.customer_name}
+                            </h3>
+                            <Badge className={`${getStatusColor(order.status)} text-xs px-1.5 py-0`}>
+                              {getStatusLabel(order.status)}
+                            </Badge>
+                          </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
                             {order.order_number}
                           </p>
                         </div>
-                      </div>
-
-                      {/* Order Items Images */}
-                      {order.items && order.items.length > 0 && (
-                        <div className="flex gap-2 mb-3">
-                          {order.items.slice(0, 2).map((item, idx) => (
-                            <div
-                              key={idx}
-                              className="relative w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden"
-                            >
-                              {item.design_images && item.design_images.length > 0 ? (
-                                <img
-                                  src={item.design_images[0]}
-                                  alt={item.item_type}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                  <Package className="h-6 w-6" />
-                                </div>
-                              )}
-                              <div className="absolute bottom-0 right-0 bg-black/70 text-white text-xs px-1 rounded-tl">
-                                {item.estimated_weight_grams}g
-                              </div>
-                            </div>
-                          ))}
-                          {order.items.length > 2 && (
-                            <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm font-medium">
-                              +{order.items.length - 2}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Footer Info */}
-                      <div className="flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                          <User className="h-4 w-4" />
-                          <span>{order.assigned_karigar || 'Unassigned'}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-gray-400" />
-                          <span className="text-gray-600 dark:text-gray-300">
+                        <div className="text-right flex-shrink-0 ml-2">
+                          <p className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                            {formatCurrency(order.grand_total || 0)}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
                             {formatDate(order.expected_delivery_date)}
-                          </span>
+                          </p>
                         </div>
                       </div>
 
-                      {/* Status and Payment */}
-                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-                        <Badge className={`${getStatusColor(order.status)} text-xs font-medium px-2 py-1`}>
-                          {getStatusLabel(order.status)}
-                        </Badge>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            Payment ({order.payment_percentage?.toFixed(0) || 0}%)
-                          </span>
-                          <div className="w-16 h-1 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-emerald-500"
-                              style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
-                            ></div>
-                          </div>
+                      {/* Compact Payment Progress */}
+                      <div className="flex items-center gap-2 mt-2">
+                        <div className="flex-1 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500"
+                            style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
+                          ></div>
                         </div>
+                        <span className="text-xs text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">
+                          {order.payment_percentage?.toFixed(0) || 0}%
+                        </span>
                       </div>
                     </div>
                   </div>
