@@ -20,6 +20,7 @@ import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";
 import R2ImageManager from "./pages/R2ImageManager";
 import ReportsPage from "./pages/ReportsPage";
+import Settings from "./pages/Settings";
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
 import OrderDashboard from "./pages/orders/OrderDashboard";
@@ -209,6 +210,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* ⚙️ Settings - Admin Only */}
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <Settings />
                 </ProtectedRoute>
               }
             />

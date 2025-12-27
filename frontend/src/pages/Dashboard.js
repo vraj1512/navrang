@@ -5,11 +5,13 @@ import { toast } from 'sonner';
 import PullToRefresh from 'react-simple-pull-to-refresh';
 import NotificationSystem from '../components/NotificationSystem';
 import DashboardNotifications from '../components/DashboardNotifications';
+import RatesTicker from '../components/RatesTicker';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { post, get } from '../utils/api';
+import { Settings } from 'lucide-react';
 
 // 🎨 Phase 2: Dashboard Analytics Components
 import {
@@ -250,8 +252,11 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+      {/* 💰 BSC-STYLE RATES TICKER - Top of page */}
+      <RatesTicker />
+
       {/* 🎨 MODERN EMERALD GREEN THEME - Professional Dashboard */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm sticky top-0 z-50 transition-colors">
+      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm sticky top-0 z-40 transition-colors">
         <div className="px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -278,6 +283,16 @@ const Dashboard = () => {
                   {user?.role?.toUpperCase()}
                 </div>
               </div>
+              {/* Settings Button - Admin Only */}
+              {user?.role === 'admin' && (
+                <button
+                  onClick={() => navigate('/settings')}
+                  className="p-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:hover:bg-emerald-800/40 transition-colors group"
+                  title="Settings"
+                >
+                  <Settings className="h-5 w-5 text-emerald-600 dark:text-emerald-400 group-hover:rotate-90 transition-transform duration-300" />
+                </button>
+              )}
               {/* Dark Mode Toggle */}
               <button
                 onClick={toggleDarkMode}
