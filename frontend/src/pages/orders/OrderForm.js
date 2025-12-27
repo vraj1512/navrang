@@ -357,7 +357,28 @@ const OrderForm = () => {
     } catch (error) {
       console.error('❌ Error saving order:', error);
       console.error('Response:', error.response?.data);
-      toast.error(error.response?.data?.detail || 'Failed to save order. Check console for details.');
+
+      // Parse validation errors from FastAPI/Pydantic
+      if (error.response?.data?.detail) {
+        const detail = error.response.data.detail;
+
+        if (Array.isArray(detail)) {
+          // FastAPI validation errors
+          const errors = detail.map(err => {
+            const field = err.loc ? err.loc.join('.') : 'unknown';
+            return `${field}: ${err.msg}`;
+          }).join('\n');
+
+          console.error('🚨 VALIDATION ERRORS:\n', errors);
+          toast.error(`Validation failed:\n${errors}`, { duration: 10000 });
+        } else if (typeof detail === 'string') {
+          toast.error(detail);
+        } else {
+          toast.error('Failed to save order. Check console for details.');
+        }
+      } else {
+        toast.error('Failed to save order. Check console for details.');
+      }
     } finally {
       setLoading(false);
     }
