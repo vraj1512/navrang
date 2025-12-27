@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
+import { Input } from '../../components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { get, post } from '../../utils/api';
 import {
   ArrowLeft,
@@ -38,6 +40,13 @@ const OrderDetail = () => {
   const [order, setOrder] = useState(null);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    payment_method: 'cash',
+    notes: ''
+  });
+  const [submittingPayment, setSubmittingPayment] = useState(false);
 
   useEffect(() => {
     fetchOrderDetail();
@@ -63,6 +72,43 @@ const OrderDetail = () => {
       setPayments(response.data.payments || []);
     } catch (error) {
       console.error('Error fetching payments:', error);
+    }
+  };
+
+  const handleAddPayment = async (e) => {
+    e.preventDefault();
+
+    if (!paymentForm.amount || parseFloat(paymentForm.amount) <= 0) {
+      toast.error('Please enter a valid payment amount');
+      return;
+    }
+
+    try {
+      setSubmittingPayment(true);
+      await post(`/orders/${id}/payments`, {
+        amount: parseFloat(paymentForm.amount),
+        payment_method: paymentForm.payment_method,
+        notes: paymentForm.notes
+      });
+
+      toast.success('Payment added successfully!');
+
+      // Reset form and close modal
+      setPaymentForm({
+        amount: '',
+        payment_method: 'cash',
+        notes: ''
+      });
+      setShowPaymentModal(false);
+
+      // Refresh order and payments
+      fetchOrderDetail();
+      fetchPayments();
+    } catch (error) {
+      console.error('Error adding payment:', error);
+      toast.error(error.response?.data?.detail || 'Failed to add payment');
+    } finally {
+      setSubmittingPayment(false);
     }
   };
 
@@ -182,7 +228,7 @@ const OrderDetail = () => {
             </Button>
             <Button
               size="sm"
-              onClick={() => navigate(`/orders/${id}/payment`)}
+              onClick={() => setShowPaymentModal(true)}
               className="bg-white/90 text-emerald-700 hover:bg-white font-semibold"
             >
               <Plus className="h-4 w-4 mr-1" />
@@ -408,11 +454,99 @@ const OrderDetail = () => {
         {/* Add Payment Button - Prominent CTA */}
         <Button
           className="w-full h-14 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-2xl text-lg"
-          onClick={() => navigate(`/orders/${id}/payment`)}
+          onClick={() => setShowPaymentModal(true)}
         >
           <Plus className="h-6 w-6 mr-2" />
           Add Payment
         </Button>
+
+        {/* Payment Modal */}
+        <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900">Add Payment</DialogTitle>
+              <DialogDescription>
+                Add a payment for order {order?.order_number}. Balance remaining: {formatCurrency(order?.balance_remaining || 0)}
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleAddPayment} className="space-y-4 mt-4">
+              {/* Amount */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Payment Amount *
+                </label>
+                <div className="relative">
+                  <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-600" />
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="Enter amount"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                    className="pl-10"
+                    required
+                  />
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Maximum: {formatCurrency(order?.balance_remaining || 0)}
+                </p>
+              </div>
+
+              {/* Payment Method */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Payment Method *
+                </label>
+                <select
+                  value={paymentForm.payment_method}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  required
+                >
+                  <option value="cash">Cash</option>
+                  <option value="card">Card</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="cheque">Cheque</option>
+                </select>
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Payment notes or remarks"
+                  value={paymentForm.notes}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={3}
+                />
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowPaymentModal(false)}
+                  className="flex-1"
+                  disabled={submittingPayment}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+                  disabled={submittingPayment}
+                >
+                  {submittingPayment ? 'Adding...' : 'Add Payment'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

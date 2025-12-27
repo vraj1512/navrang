@@ -798,7 +798,7 @@ async def record_payment(
     return payment
 
 
-@router.get("/orders/{order_id}/payments", response_model=List[OrderPayment])
+@router.get("/orders/{order_id}/payments")
 async def get_order_payments(
     order_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
@@ -808,7 +808,8 @@ async def get_order_payments(
         "order_id": order_id
     }).sort("created_at", 1).to_list(None)
 
-    return [OrderPayment(**p) for p in payments]
+    # Return as object with "payments" key for frontend compatibility
+    return {"payments": [OrderPayment(**p).dict() for p in payments]}
 
 
 @router.get("/order-payments/{payment_id}/pdf")
