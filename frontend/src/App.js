@@ -21,6 +21,14 @@ import DataManagement from "./pages/DataManagement";
 import R2ImageManager from "./pages/R2ImageManager";
 import ReportsPage from "./pages/ReportsPage";
 
+// 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
+import OrderDashboard from "./pages/orders/OrderDashboard";
+import OrderList from "./pages/orders/OrderList";
+import OrderDetail from "./pages/orders/OrderDetail";
+import OrderForm from "./pages/orders/OrderForm";
+import VoiceOrderEntry from "./pages/orders/VoiceOrderEntry";
+import ScanOrderEntry from "./pages/orders/ScanOrderEntry";
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -201,6 +209,77 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 📦 ORDER MANAGER - WORLD-CLASS MULTI-MODAL ORDER SYSTEM */}
+            {/* Order Dashboard - Main Hub */}
+            <Route
+              path="/orders/dashboard"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Order List - Browse All Orders */}
+            <Route
+              path="/orders"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderList />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Order Detail - Single Order View */}
+            <Route
+              path="/orders/:id"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderDetail />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Manual Order Entry */}
+            <Route
+              path="/orders/new"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderForm />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Edit Order */}
+            <Route
+              path="/orders/:id/edit"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderForm />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 🎤 Voice Order Entry - AI-Powered */}
+            <Route
+              path="/orders/voice"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <VoiceOrderEntry />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 📷 Scan Order Entry - OCR-Powered */}
+            <Route
+              path="/orders/scan"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <ScanOrderEntry />
                 </ProtectedRoute>
               }
             />
