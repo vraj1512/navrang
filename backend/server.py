@@ -543,11 +543,42 @@ async def startup_event():
         replace_existing=True
     )
 
+    # WhatsApp Reminder Jobs (Phase 15)
+    from app.services.scheduled_reminders import (
+        send_delivery_reminders,
+        send_payment_reminders,
+        send_overdue_delivery_alerts
+    )
+
+    scheduler.add_job(
+        send_delivery_reminders,
+        CronTrigger(hour=10, minute=0, timezone='Asia/Kolkata'),  # 10 AM IST
+        id="whatsapp_delivery_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_payment_reminders,
+        CronTrigger(hour=17, minute=0, timezone='Asia/Kolkata'),  # 5 PM IST
+        id="whatsapp_payment_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_overdue_delivery_alerts,
+        CronTrigger(hour=11, minute=0, timezone='Asia/Kolkata'),  # 11 AM IST
+        id="whatsapp_overdue_alerts",
+        replace_existing=True
+    )
+
     scheduler.start()
-    logging.info("✅ Background scheduler started with 5 jobs:")
+    logging.info("✅ Background scheduler started with 8 jobs:")
     logging.info("   • 02:00 AM - Update overdue statuses")
     logging.info("   • 03:00 AM - Cache cleanup & maintenance")
     logging.info("   • 08:00 AM - Process order reminders")
+    logging.info("   • 10:00 AM - WhatsApp delivery reminders")
+    logging.info("   • 11:00 AM - WhatsApp overdue delivery alerts")
+    logging.info("   • 05:00 PM - WhatsApp payment reminders")
     logging.info("   • Every 6h - Create payment reminders")
     logging.info("   • Hourly   - Send pending notifications (11 AM - 9 PM)")
 

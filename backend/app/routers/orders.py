@@ -293,6 +293,30 @@ async def create_order(
         }
     )
 
+    # 📱 Send WhatsApp order confirmation
+    try:
+        from app.services.whatsapp_service import (
+            send_whatsapp_message,
+            format_order_confirmation_message,
+            NotificationType
+        )
+
+        message = format_order_confirmation_message(order.dict())
+        whatsapp_result = await send_whatsapp_message(
+            phone=order.customer_phone,
+            message=message,
+            notification_type=NotificationType.ORDER_CONFIRMATION
+        )
+
+        if whatsapp_result.get("success"):
+            logging.info(f"✅ WhatsApp order confirmation sent to {order.customer_phone}")
+        else:
+            logging.warning(f"⚠️ WhatsApp failed: {whatsapp_result.get('error')}")
+
+    except Exception as e:
+        logging.error(f"❌ WhatsApp notification error: {e}")
+        # Don't fail order creation if WhatsApp fails
+
     logging.info(f"Order {order_number} created for {order.customer_name} - {len(order_items)} items, Total: ₹{order.grand_total}")
 
     return order
@@ -795,6 +819,42 @@ async def record_payment(
 
     logging.info(f"Payment ₹{payment_data.amount} recorded for order {order['order_number']} - Receipt: {receipt_number}")
 
+    # 📱 Send WhatsApp payment confirmation
+    try:
+        from app.services.whatsapp_service import (
+            send_whatsapp_message,
+            format_payment_confirmation_message,
+            NotificationType
+        )
+
+        # Prepare payment data for message formatting
+        payment_info = {
+            "order_number": order["order_number"],
+            "customer_name": order["customer_name"],
+            "payment_amount": payment_data.amount,
+            "payment_method": payment_data.payment_method,
+            "receipt_number": receipt_number,
+            "total_paid": new_total_paid,
+            "balance_remaining": new_balance,
+            "order_total": order["grand_total"]
+        }
+
+        message = format_payment_confirmation_message(payment_info)
+        whatsapp_result = await send_whatsapp_message(
+            phone=order["customer_phone"],
+            message=message,
+            notification_type=NotificationType.PAYMENT_CONFIRMATION
+        )
+
+        if whatsapp_result.get("success"):
+            logging.info(f"✅ WhatsApp payment confirmation sent to {order['customer_phone']}")
+        else:
+            logging.warning(f"⚠️ WhatsApp failed: {whatsapp_result.get('error')}")
+
+    except Exception as e:
+        logging.error(f"❌ WhatsApp payment notification error: {e}")
+        # Don't fail payment recording if WhatsApp fails
+
     return payment
 
 
@@ -909,6 +969,50 @@ async def update_order_status(
 
     logging.info(f"Order {order['order_number']} status changed: {old_status} → {new_status.value}")
 
+    # 📱 Send WhatsApp status update notification for key statuses
+    if new_status.value in ["ready", "delivered"]:
+        try:
+            from app.services.whatsapp_service import (
+                send_whatsapp_message,
+                format_order_ready_message,
+                format_status_update_message,
+                NotificationType
+            )
+
+            # Use specific message template based on status
+            if new_status.value == "ready":
+                message_data = {
+                    "order_number": order["order_number"],
+                    "customer_name": order["customer_name"],
+                    "delivery_date": order.get("delivery_date", "Soon")
+                }
+                message = format_order_ready_message(message_data)
+                notification_type = NotificationType.ORDER_READY
+            else:  # delivered
+                status_data = {
+                    "order_number": order["order_number"],
+                    "customer_name": order["customer_name"],
+                    "new_status": new_status.value,
+                    "status_message": "Your order has been delivered! Thank you for choosing us."
+                }
+                message = format_status_update_message(status_data)
+                notification_type = NotificationType.STATUS_UPDATE
+
+            whatsapp_result = await send_whatsapp_message(
+                phone=order["customer_phone"],
+                message=message,
+                notification_type=notification_type
+            )
+
+            if whatsapp_result.get("success"):
+                logging.info(f"✅ WhatsApp status update ({new_status.value}) sent to {order['customer_phone']}")
+            else:
+                logging.warning(f"⚠️ WhatsApp failed: {whatsapp_result.get('error')}")
+
+        except Exception as e:
+            logging.error(f"❌ WhatsApp status notification error: {e}")
+            # Don't fail status update if WhatsApp fails
+
     # Fetch updated order
     updated_order = await database.db.orders.find_one({"id": order_id})
     return Order(**updated_order).dict()
@@ -1016,6 +1120,40 @@ async def confirm_delivery(
     )
 
     logging.info(f"Order {order['order_number']} delivery confirmed by {current_user.get('name')}")
+
+    # 📱 Send WhatsApp delivery confirmation
+    try:
+        from app.services.whatsapp_service import (
+            send_whatsapp_message,
+            format_status_update_message,
+            NotificationType
+        )
+
+        delivery_data = {
+            "order_number": order["order_number"],
+            "customer_name": order["customer_name"],
+            "new_status": "delivered",
+            "status_message": "✅ Your order has been delivered! Thank you for choosing us. We hope you love your jewelry!"
+        }
+
+        if customer_rating:
+            delivery_data["status_message"] += f"\n\nThank you for rating us {customer_rating}/5 ⭐"
+
+        message = format_status_update_message(delivery_data)
+        whatsapp_result = await send_whatsapp_message(
+            phone=order["customer_phone"],
+            message=message,
+            notification_type=NotificationType.STATUS_UPDATE
+        )
+
+        if whatsapp_result.get("success"):
+            logging.info(f"✅ WhatsApp delivery confirmation sent to {order['customer_phone']}")
+        else:
+            logging.warning(f"⚠️ WhatsApp failed: {whatsapp_result.get('error')}")
+
+    except Exception as e:
+        logging.error(f"❌ WhatsApp delivery notification error: {e}")
+        # Don't fail delivery confirmation if WhatsApp fails
 
     # Fetch updated order
     updated_order = await database.db.orders.find_one({"id": order_id})
