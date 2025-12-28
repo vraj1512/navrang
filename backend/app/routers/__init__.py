@@ -34,6 +34,9 @@ from .ai import router as ai_router
 # 📱 WHATSAPP WEB (Phase 15)
 from .whatsapp_web import router as whatsapp_web_router
 
+# 📨 BULK WHATSAPP MARKETING
+from .bulk_whatsapp import router as bulk_whatsapp_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -63,4 +66,6 @@ __all__ = [
     "ai_router",
     # WHATSAPP WEB
     "whatsapp_web_router",
+    # BULK WHATSAPP
+    "bulk_whatsapp_router",
 ]
