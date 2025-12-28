@@ -31,6 +31,9 @@ from .orders import router as orders_router
 # 🤖 AI SERVICES (Phase 13 & 14)
 from .ai import router as ai_router
 
+# 📱 WHATSAPP WEB (Phase 15)
+from .whatsapp_web import router as whatsapp_web_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -58,4 +61,6 @@ __all__ = [
     "orders_router",
     # AI SERVICES
     "ai_router",
+    # WHATSAPP WEB
+    "whatsapp_web_router",
 ]
