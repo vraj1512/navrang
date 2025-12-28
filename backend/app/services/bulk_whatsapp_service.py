@@ -210,8 +210,17 @@ class BulkWhatsAppService:
             if not whatsapp_web_client.is_authenticated:
                 raise ValueError("WhatsApp not connected. Please scan QR code first.")
 
-            # Get WhatsApp number (for self messages)
-            whatsapp_number = campaign.whatsapp_number or "+917600003038"  # Default fallback
+            # Get connected WhatsApp number for self-messages
+            # This is the number that is currently logged into WhatsApp Web
+            whatsapp_number = campaign.whatsapp_number
+
+            if not whatsapp_number:
+                # If not set in campaign, try to detect from WhatsApp Web client
+                # User should provide this during campaign creation
+                raise ValueError(
+                    "WhatsApp number not set for self-messages. "
+                    "Please set your connected WhatsApp number in campaign settings."
+                )
 
             # Update campaign status
             await database.db.bulk_whatsapp_campaigns.update_one(

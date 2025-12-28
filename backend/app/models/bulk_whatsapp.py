@@ -137,6 +137,7 @@ class CreateCampaignRequest(BaseModel):
     name: str
     description: Optional[str] = None
     message_template: str
+    whatsapp_number: str = Field(..., description="Your connected WhatsApp number (for self-messages)")
     delay_between_messages: int = Field(default=3, ge=2, le=5)
     self_message_interval: int = Field(default=10, ge=5, le=20)
 
