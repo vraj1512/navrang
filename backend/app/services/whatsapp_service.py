@@ -1,0 +1,441 @@
+"""
+WhatsApp Notification Service - Phase 15
+
+Sends automated WhatsApp notifications for:
+- Order confirmations
+- Payment confirmations
+- Delivery reminders
+- Payment reminders
+- Order ready notifications
+
+Supports multiple providers:
+- Twilio WhatsApp API (Recommended for production)
+- WhatsApp Business API
+- Local testing mode (logs only)
+"""
+
+import os
+import logging
+from typing import Optional, Dict
+from datetime import datetime, timedelta
+from enum import Enum
+
+
+class WhatsAppProvider(str, Enum):
+    TWILIO = "twilio"
+    WHATSAPP_BUSINESS = "whatsapp_business"
+    TEST_MODE = "test_mode"
+
+
+class NotificationType(str, Enum):
+    ORDER_CONFIRMATION = "order_confirmation"
+    PAYMENT_RECEIVED = "payment_received"
+    DELIVERY_REMINDER = "delivery_reminder"
+    PAYMENT_REMINDER = "payment_reminder"
+    ORDER_READY = "order_ready"
+    STATUS_UPDATE = "status_update"
+
+
+class WhatsAppConfig:
+    """WhatsApp notification configuration"""
+
+    # Provider selection
+    PROVIDER = os.getenv("WHATSAPP_PROVIDER", WhatsAppProvider.TEST_MODE)
+
+    # Twilio Configuration
+    TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
+    TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
+    TWILIO_WHATSAPP_NUMBER = os.getenv("TWILIO_WHATSAPP_NUMBER", "whatsapp:+14155238886")
+
+    # WhatsApp Business API
+    WHATSAPP_BUSINESS_PHONE_ID = os.getenv("WHATSAPP_BUSINESS_PHONE_ID")
+    WHATSAPP_BUSINESS_TOKEN = os.getenv("WHATSAPP_BUSINESS_TOKEN")
+
+    # Notification settings
+    ENABLE_NOTIFICATIONS = os.getenv("ENABLE_WHATSAPP_NOTIFICATIONS", "true").lower() == "true"
+    BUSINESS_NAME = os.getenv("BUSINESS_NAME", "Navrang Jewellers")
+    BUSINESS_PHONE = os.getenv("BUSINESS_PHONE", "+91-XXXXXXXXXX")
+    BUSINESS_ADDRESS = os.getenv("BUSINESS_ADDRESS", "Choksi Bazar, Junagadh")
+
+    # Reminder timings
+    DELIVERY_REMINDER_DAYS_BEFORE = int(os.getenv("DELIVERY_REMINDER_DAYS_BEFORE", "1"))
+    PAYMENT_REMINDER_DAYS_AFTER = int(os.getenv("PAYMENT_REMINDER_DAYS_AFTER", "3"))
+
+    @classmethod
+    def is_twilio_configured(cls) -> bool:
+        return bool(cls.TWILIO_ACCOUNT_SID and cls.TWILIO_AUTH_TOKEN)
+
+    @classmethod
+    def is_whatsapp_business_configured(cls) -> bool:
+        return bool(cls.WHATSAPP_BUSINESS_PHONE_ID and cls.WHATSAPP_BUSINESS_TOKEN)
+
+
+async def send_whatsapp_message(
+    phone: str,
+    message: str,
+    notification_type: NotificationType = NotificationType.ORDER_CONFIRMATION
+) -> Dict:
+    """
+    Send WhatsApp message using configured provider.
+
+    Args:
+        phone: Customer phone number (with country code)
+        message: Message text
+        notification_type: Type of notification
+
+    Returns:
+        {
+            "success": True/False,
+            "message_sid": "SM...",
+            "provider": "twilio",
+            "sent_at": "2025-01-15T10:30:00"
+        }
+    """
+    if not WhatsAppConfig.ENABLE_NOTIFICATIONS:
+        logging.info(f"WhatsApp notifications disabled. Would have sent: {message[:50]}...")
+        return {
+            "success": False,
+            "error": "Notifications disabled",
+            "provider": "none"
+        }
+
+    # Clean phone number
+    phone_cleaned = clean_phone_number(phone)
+
+    # Select provider
+    provider = WhatsAppConfig.PROVIDER
+
+    if provider == WhatsAppProvider.TWILIO and WhatsAppConfig.is_twilio_configured():
+        return await _send_via_twilio(phone_cleaned, message, notification_type)
+    elif provider == WhatsAppProvider.WHATSAPP_BUSINESS and WhatsAppConfig.is_whatsapp_business_configured():
+        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
+    else:
+        # Test mode - just log
+        return _send_test_mode(phone_cleaned, message, notification_type)
+
+
+async def _send_via_twilio(phone: str, message: str, notification_type: NotificationType) -> Dict:
+    """Send WhatsApp message via Twilio API"""
+    try:
+        from twilio.rest import Client
+
+        client = Client(
+            WhatsAppConfig.TWILIO_ACCOUNT_SID,
+            WhatsAppConfig.TWILIO_AUTH_TOKEN
+        )
+
+        # Ensure phone has country code
+        if not phone.startswith('+'):
+            phone = f'+91{phone}'
+
+        whatsapp_message = client.messages.create(
+            from_=WhatsAppConfig.TWILIO_WHATSAPP_NUMBER,
+            body=message,
+            to=f'whatsapp:{phone}'
+        )
+
+        logging.info(f"✅ WhatsApp sent via Twilio: {whatsapp_message.sid} to {phone}")
+
+        return {
+            "success": True,
+            "message_sid": whatsapp_message.sid,
+            "provider": "twilio",
+            "sent_at": datetime.now().isoformat(),
+            "to": phone,
+            "type": notification_type
+        }
+
+    except Exception as e:
+        logging.error(f"❌ Twilio WhatsApp error: {e}")
+        return {
+            "success": False,
+            "error": str(e),
+            "provider": "twilio"
+        }
+
+
+async def _send_via_whatsapp_business(phone: str, message: str, notification_type: NotificationType) -> Dict:
+    """Send WhatsApp message via WhatsApp Business API"""
+    try:
+        import httpx
+
+        url = f"https://graph.facebook.com/v18.0/{WhatsAppConfig.WHATSAPP_BUSINESS_PHONE_ID}/messages"
+
+        headers = {
+            "Authorization": f"Bearer {WhatsAppConfig.WHATSAPP_BUSINESS_TOKEN}",
+            "Content-Type": "application/json"
+        }
+
+        # Ensure phone has country code
+        if not phone.startswith('+'):
+            phone = f'91{phone}'
+        else:
+            phone = phone.replace('+', '')
+
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": phone,
+            "type": "text",
+            "text": {
+                "body": message
+            }
+        }
+
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, headers=headers, json=payload)
+            response.raise_for_status()
+            result = response.json()
+
+        logging.info(f"✅ WhatsApp sent via Business API to {phone}")
+
+        return {
+            "success": True,
+            "message_id": result.get("messages", [{}])[0].get("id"),
+            "provider": "whatsapp_business",
+            "sent_at": datetime.now().isoformat(),
+            "to": phone,
+            "type": notification_type
+        }
+
+    except Exception as e:
+        logging.error(f"❌ WhatsApp Business API error: {e}")
+        return {
+            "success": False,
+            "error": str(e),
+            "provider": "whatsapp_business"
+        }
+
+
+def _send_test_mode(phone: str, message: str, notification_type: NotificationType) -> Dict:
+    """Test mode - just log the message"""
+    logging.info(f"""
+    ════════════════════════════════════════
+    📱 WhatsApp Message (TEST MODE)
+    ════════════════════════════════════════
+    To: {phone}
+    Type: {notification_type}
+
+    Message:
+    {message}
+    ════════════════════════════════════════
+    """)
+
+    return {
+        "success": True,
+        "message_id": f"test_{datetime.now().timestamp()}",
+        "provider": "test_mode",
+        "sent_at": datetime.now().isoformat(),
+        "to": phone,
+        "type": notification_type
+    }
+
+
+def clean_phone_number(phone: str) -> str:
+    """Clean phone number (remove spaces, dashes, etc.)"""
+    return ''.join(filter(str.isdigit, phone))
+
+
+# ========== MESSAGE TEMPLATES ==========
+
+def format_order_confirmation_message(order: dict) -> str:
+    """Format order confirmation WhatsApp message"""
+    customer_name = order.get("customer_name", "")
+    order_number = order.get("order_number", "N/A")
+    total_amount = order.get("grand_total", 0)
+    items_count = len(order.get("items", []))
+    delivery_date = order.get("expected_delivery_date", "").split('T')[0] if order.get("expected_delivery_date") else "TBD"
+
+    # Format items
+    items_text = ""
+    for idx, item in enumerate(order.get("items", [])[:3], 1):
+        items_text += f"\n{idx}. {item.get('item_type', 'Item').title()} - {item.get('purity', '22K')} ({item.get('estimated_weight_grams', 0)}g)"
+
+    if len(order.get("items", [])) > 3:
+        items_text += f"\n... and {len(order['items']) - 3} more items"
+
+    message = f"""🎉 *Order Confirmed!*
+
+नमस्ते {customer_name},
+
+Your order has been confirmed at {WhatsAppConfig.BUSINESS_NAME}.
+
+📋 *Order Details:*
+Order No: {order_number}
+Items: {items_count}
+{items_text}
+
+💰 *Amount:*
+Total: ₹{total_amount:,.2f}
+Paid: ₹{order.get('total_paid', 0):,.2f}
+Balance: ₹{order.get('balance_remaining', 0):,.2f}
+
+📅 *Expected Delivery:*
+{delivery_date}
+
+Thank you for choosing {WhatsAppConfig.BUSINESS_NAME}! We will keep you updated on your order progress.
+
+📞 Contact: {WhatsAppConfig.BUSINESS_PHONE}
+📍 {WhatsAppConfig.BUSINESS_ADDRESS}"""
+
+    return message
+
+
+def format_payment_confirmation_message(payment: dict, order: dict) -> str:
+    """Format payment confirmation WhatsApp message"""
+    customer_name = order.get("customer_name", "")
+    receipt_number = payment.get("receipt_number", "N/A")
+    amount = payment.get("amount", 0)
+    payment_method = payment.get("payment_method", "cash").upper()
+    balance = payment.get("balance_after", 0)
+
+    message = f"""✅ *Payment Received!*
+
+नमस्ते {customer_name},
+
+We have received your payment.
+
+🧾 *Receipt Details:*
+Receipt No: {receipt_number}
+Amount Paid: ₹{amount:,.2f}
+Payment Mode: {payment_method}
+
+💰 *Order Balance:*
+Remaining: ₹{balance:,.2f}
+
+Order No: {order.get('order_number', 'N/A')}
+
+Thank you for your payment!
+
+📞 {WhatsAppConfig.BUSINESS_NAME}
+{WhatsAppConfig.BUSINESS_PHONE}"""
+
+    return message
+
+
+def format_delivery_reminder_message(order: dict) -> str:
+    """Format delivery reminder WhatsApp message"""
+    customer_name = order.get("customer_name", "")
+    order_number = order.get("order_number", "N/A")
+    delivery_date = order.get("expected_delivery_date", "").split('T')[0]
+    balance = order.get("balance_remaining", 0)
+
+    message = f"""🔔 *Delivery Reminder*
+
+नमस्ते {customer_name},
+
+Your order is ready for delivery tomorrow!
+
+📋 Order No: {order_number}
+📅 Delivery Date: {delivery_date}
+💰 Balance: ₹{balance:,.2f}
+
+{"⚠️ Please complete payment before pickup." if balance > 0 else "✅ Payment complete. Ready for pickup!"}
+
+📞 Contact us: {WhatsAppConfig.BUSINESS_PHONE}
+📍 {WhatsAppConfig.BUSINESS_ADDRESS}
+
+See you soon!
+{WhatsAppConfig.BUSINESS_NAME}"""
+
+    return message
+
+
+def format_payment_reminder_message(order: dict) -> str:
+    """Format payment reminder WhatsApp message"""
+    customer_name = order.get("customer_name", "")
+    order_number = order.get("order_number", "N/A")
+    balance = order.get("balance_remaining", 0)
+    total = order.get("grand_total", 0)
+    paid_percent = (order.get("total_paid", 0) / total * 100) if total > 0 else 0
+
+    message = f"""💰 *Payment Reminder*
+
+नमस्ते {customer_name},
+
+Gentle reminder about pending payment for your order.
+
+📋 Order No: {order_number}
+💵 Total Amount: ₹{total:,.2f}
+✅ Paid: ₹{order.get('total_paid', 0):,.2f} ({paid_percent:.0f}%)
+⏳ Balance: ₹{balance:,.2f}
+
+Please complete the payment at your earliest convenience.
+
+Payment Methods:
+• Cash
+• Card
+• UPI
+• Bank Transfer
+
+📞 Contact: {WhatsAppConfig.BUSINESS_PHONE}
+📍 {WhatsAppConfig.BUSINESS_ADDRESS}
+
+Thank you!
+{WhatsAppConfig.BUSINESS_NAME}"""
+
+    return message
+
+
+def format_order_ready_message(order: dict) -> str:
+    """Format order ready notification"""
+    customer_name = order.get("customer_name", "")
+    order_number = order.get("order_number", "N/A")
+    balance = order.get("balance_remaining", 0)
+
+    message = f"""✨ *Your Order is Ready!*
+
+नमस्ते {customer_name},
+
+Great news! Your order is ready for pickup.
+
+📋 Order No: {order_number}
+✅ Status: Ready for Delivery
+💰 Balance: ₹{balance:,.2f}
+
+{"⚠️ Please complete payment before pickup." if balance > 0 else "✅ Payment complete. Ready for pickup!"}
+
+Please visit us at your convenience to collect your order.
+
+📍 {WhatsAppConfig.BUSINESS_ADDRESS}
+📞 {WhatsAppConfig.BUSINESS_PHONE}
+
+We look forward to seeing you!
+{WhatsAppConfig.BUSINESS_NAME}"""
+
+    return message
+
+
+def format_status_update_message(order: dict, old_status: str, new_status: str) -> str:
+    """Format order status update message"""
+    customer_name = order.get("customer_name", "")
+    order_number = order.get("order_number", "N/A")
+
+    status_display = {
+        "booked": "Booked",
+        "in_progress": "In Production",
+        "ready": "Ready for Delivery",
+        "delivered": "Delivered",
+        "on_hold": "On Hold",
+        "cancelled": "Cancelled"
+    }
+
+    message = f"""🔄 *Order Status Update*
+
+नमस्ते {customer_name},
+
+Your order status has been updated.
+
+📋 Order No: {order_number}
+📊 Status: {status_display.get(new_status, new_status.title())}
+
+We will keep you updated on further progress.
+
+📞 {WhatsAppConfig.BUSINESS_PHONE}
+
+{WhatsAppConfig.BUSINESS_NAME}"""
+
+    return message
+
+
+# Export singleton config
+whatsapp_config = WhatsAppConfig()
