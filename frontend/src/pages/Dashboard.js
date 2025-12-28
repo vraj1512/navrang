@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
-import DashboardNotifications from '../components/DashboardNotifications';
 import RatesTicker from '../components/RatesTicker';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -161,7 +160,6 @@ const Dashboard = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                <DashboardNotifications />
                 <Button
                   variant="ghost"
                   size="sm"
