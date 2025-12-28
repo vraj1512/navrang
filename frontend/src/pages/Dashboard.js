@@ -160,7 +160,7 @@ const Dashboard = () => {
           title: 'Gold Rates',
           description: 'Daily rate management',
           icon: '💰',
-          path: '/orders/dashboard',
+          path: '/gold-rates',
           gradient: 'from-yellow-500 to-yellow-600',
           bgLight: 'bg-yellow-50 dark:bg-yellow-900/20',
           roles: ['admin', 'staff']

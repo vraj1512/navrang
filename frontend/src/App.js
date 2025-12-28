@@ -31,6 +31,10 @@ import OrderForm from "./pages/orders/OrderForm";
 import VoiceOrderEntry from "./pages/orders/VoiceOrderEntry";
 import ScanOrderEntry from "./pages/orders/ScanOrderEntry";
 import OrderTemplates from "./pages/orders/OrderTemplates";  // Phase 16
+import OrderTemplateForm from "./pages/orders/OrderTemplateForm";  // Phase 16
+
+// 💰 Gold Rates Management
+import GoldRatesManagement from "./pages/GoldRatesManagement";
 
 // 📨 Bulk WhatsApp Marketing System
 import BulkWhatsAppDashboard from "./pages/bulk-whatsapp/BulkWhatsAppDashboard";
@@ -324,6 +328,36 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <OrderTemplates />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Create Template */}
+            <Route
+              path="/orders/templates/create"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderTemplateForm />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Edit Template */}
+            <Route
+              path="/orders/templates/edit/:id"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderTemplateForm />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 💰 Gold Rates Management */}
+            <Route
+              path="/gold-rates"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <GoldRatesManagement />
                 </ProtectedRoute>
               }
             />

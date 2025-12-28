@@ -63,16 +63,29 @@ const OrderTemplates = () => {
         }
       });
 
+      if (!response.ok) {
+        // HTTP error (401, 403, 500, etc.)
+        console.error('HTTP error:', response.status);
+        toast.error(`Failed to load templates (${response.status})`);
+        setTemplates([]);
+        return;
+      }
+
       const data = await response.json();
 
-      if (response.ok && data.success) {
-        setTemplates(data.templates);
+      if (data.success) {
+        // Success - even if templates array is empty
+        setTemplates(data.templates || []);
       } else {
-        toast.error('Failed to load templates');
+        // API returned success: false
+        console.error('API error:', data.detail);
+        toast.error(data.detail || 'Failed to load templates');
+        setTemplates([]);
       }
     } catch (error) {
       console.error('Fetch templates error:', error);
-      toast.error('Failed to load templates');
+      toast.error('Network error - Failed to load templates');
+      setTemplates([]);
     } finally {
       setLoading(false);
     }
