@@ -28,6 +28,7 @@ from .purge import router as purge_router
 from .gold_rates import router as gold_rates_router
 from .orders import router as orders_router
 from .order_templates import router as order_templates_router  # Phase 16
+from .inventory import router as inventory_router  # Phase 17
 
 # 🤖 AI SERVICES (Phase 13 & 14)
 from .ai import router as ai_router
@@ -64,6 +65,7 @@ __all__ = [
     "gold_rates_router",
     "orders_router",
     "order_templates_router",  # Phase 16
+    "inventory_router",  # Phase 17
     # AI SERVICES
     "ai_router",
     # WHATSAPP WEB

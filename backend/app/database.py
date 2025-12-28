@@ -228,6 +228,16 @@ async def create_database_indexes():
         await safe_create_index(db.order_templates, "deleted_at", name="idx_order_templates_deleted_at")
         await safe_create_index(db.order_templates, [("category", 1), ("is_active", 1)], name="idx_order_templates_category_active")
 
+        # 📦 Phase 17: Inventory collection indexes
+        await safe_create_index(db.inventory_balances, "purity", unique=True, name="idx_inventory_balances_purity")
+        await safe_create_index(db.inventory_balances, "last_updated", name="idx_inventory_balances_last_updated")
+        await safe_create_index(db.inventory_transactions, "id", unique=True, name="idx_inventory_transactions_id")
+        await safe_create_index(db.inventory_transactions, "transaction_type", name="idx_inventory_transactions_type")
+        await safe_create_index(db.inventory_transactions, "purity", name="idx_inventory_transactions_purity")
+        await safe_create_index(db.inventory_transactions, "order_id", name="idx_inventory_transactions_order_id")
+        await safe_create_index(db.inventory_transactions, "created_at", name="idx_inventory_transactions_created_at")
+        await safe_create_index(db.inventory_transactions, [("purity", 1), ("created_at", -1)], name="idx_inventory_transactions_purity_date")
+
         logging.info("✅ Database indexes created successfully")
 
     except Exception as e:
