@@ -30,6 +30,7 @@ import OrderDetail from "./pages/orders/OrderDetail";
 import OrderForm from "./pages/orders/OrderForm";
 import VoiceOrderEntry from "./pages/orders/VoiceOrderEntry";
 import ScanOrderEntry from "./pages/orders/ScanOrderEntry";
+import OrderTemplates from "./pages/orders/OrderTemplates";  // Phase 16
 
 // 📨 Bulk WhatsApp Marketing System
 import BulkWhatsAppDashboard from "./pages/bulk-whatsapp/BulkWhatsAppDashboard";
@@ -309,6 +310,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <ScanOrderEntry />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 📋 Order Templates - Phase 16 */}
+            <Route
+              path="/orders/templates"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderTemplates />
                 </ProtectedRoute>
               }
             />
