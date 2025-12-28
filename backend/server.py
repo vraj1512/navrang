@@ -49,6 +49,7 @@ from app.routers import (
     gold_rates_router,
     orders_router,
     order_templates_router,  # Phase 16
+    inventory_router,  # Phase 17
     # 🤖 AI SERVICES
     ai_router,
     # 📱 WHATSAPP WEB
@@ -119,6 +120,7 @@ app.include_router(purge_router, prefix="/api")
 app.include_router(gold_rates_router, prefix="/api")
 app.include_router(orders_router, prefix="/api")
 app.include_router(order_templates_router, prefix="/api")  # Phase 16: Order Templates
+app.include_router(inventory_router, prefix="/api")  # Phase 17: Inventory Integration
 
 # 🤖 AI SERVICES (Phase 13 & 14)
 app.include_router(ai_router, prefix="/api")
