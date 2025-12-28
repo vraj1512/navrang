@@ -11,32 +11,26 @@ import { Input } from '../../components/ui/input';
 import { get } from '../../utils/api';
 import {
   Package,
-  Calendar,
   TrendingUp,
   AlertCircle,
   Mic,
   Camera,
   PenTool,
-  Clock,
   IndianRupee,
-  User,
   CheckCircle2,
-  XCircle,
   Search,
-  Filter,
   Plus,
   ShoppingBag,
-  Gem
+  Gem,
+  ArrowLeft,
+  Clock,
+  Users
 } from 'lucide-react';
 
 /**
- * 🎨 MODERN EMERALD GREEN ORDER DASHBOARD
+ * 📊 ORDER ANALYTICS & GOLD RATES DASHBOARD
  *
- * Award-winning design with:
- * - Clean, minimalist interface
- * - Emerald green accents
- * - Professional spacing and typography
- * - Modern card-based layout
+ * Focused dashboard for order metrics and gold rates
  */
 const OrderDashboard = () => {
   const navigate = useNavigate();
@@ -55,16 +49,13 @@ const OrderDashboard = () => {
   const fetchDashboardData = async () => {
     try {
       setLoadingMetrics(true);
-
-      // 🎯 PRODUCTION: Try to fetch from API, fallback to placeholder data
       try {
         const summaryResponse = await get('/orders/dashboard/summary');
         setMetrics(summaryResponse.data);
         const dueSoonResponse = await get('/orders/dashboard/due-soon');
         setOrdersDueSoon(dueSoonResponse.data.orders || []);
       } catch (apiError) {
-        // API not ready yet - use placeholder metrics
-        console.log('Using placeholder metrics (API not available yet)');
+        console.log('Using placeholder metrics');
         setMetrics({
           total_orders: 0,
           in_production: 0,
@@ -74,11 +65,6 @@ const OrderDashboard = () => {
           pending_collections: 0
         });
         setOrdersDueSoon([]);
-        // Only show toast on first visit
-        if (!localStorage.getItem('order_api_notified')) {
-          toast.info('Order dashboard ready - Start creating orders!');
-          localStorage.setItem('order_api_notified', 'true');
-        }
       }
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -89,12 +75,10 @@ const OrderDashboard = () => {
 
   const handleRefresh = async () => {
     await fetchDashboardData();
+    toast.success('Dashboard refreshed!');
     return Promise.resolve();
   };
 
-  const handleManualEntry = () => navigate('/orders/new');
-  const handleVoiceEntry = () => navigate('/orders/voice');
-  const handleScanEntry = () => navigate('/orders/scan');
   const handleSearchOrder = () => {
     if (searchQuery.trim()) {
       navigate(`/orders?search=${encodeURIComponent(searchQuery)}`);
@@ -143,322 +127,268 @@ const OrderDashboard = () => {
     }).format(date);
   };
 
-  const getDaysUntilDelivery = (deliveryDate) => {
-    if (!deliveryDate) return null;
-    const today = new Date();
-    const delivery = new Date(deliveryDate);
-    const diffTime = delivery - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };
+  // Quick Actions
+  const quickActions = [
+    {
+      title: 'New Order',
+      description: 'Manual entry',
+      icon: PenTool,
+      path: '/orders/new',
+      gradient: 'from-blue-500 to-blue-600',
+      bgLight: 'bg-blue-50 dark:bg-blue-900/20'
+    },
+    {
+      title: 'Voice Order',
+      description: 'AI-powered',
+      icon: Mic,
+      path: '/orders/voice',
+      gradient: 'from-purple-500 to-purple-600',
+      bgLight: 'bg-purple-50 dark:bg-purple-900/20',
+      badge: 'AI'
+    },
+    {
+      title: 'Scan Order',
+      description: 'OCR scan',
+      icon: Camera,
+      path: '/orders/scan',
+      gradient: 'from-cyan-500 to-cyan-600',
+      bgLight: 'bg-cyan-50 dark:bg-cyan-900/20',
+      badge: 'AI'
+    },
+    {
+      title: 'All Orders',
+      description: 'View list',
+      icon: ShoppingBag,
+      path: '/orders',
+      gradient: 'from-emerald-500 to-emerald-600',
+      bgLight: 'bg-emerald-50 dark:bg-emerald-900/20'
+    }
+  ];
 
   return (
     <>
-      {/* 💰 BSC-STYLE RATES TICKER */}
       <RatesTicker />
 
-      <PullToRefresh onRefresh={handleRefresh}>
-        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24">
-
-          {/* MODERN CLEAN HEADER */}
-          <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-4">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        {/* Header */}
+        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm sticky top-0 z-40">
+          <div className="px-4 py-4">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
-                  <Gem className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                    Navrang <span className="text-emerald-600">Jewellers</span>
-                  </h1>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    ADMIN DASHBOARD • {user?.full_name}
-                  </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => navigate('/')}
+                  className="hover:bg-gray-100 dark:hover:bg-gray-700"
+                  title="Back to Dashboard"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
+                    <Gem className="h-6 w-6 text-white" />
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-bold text-gray-900 dark:text-white font-heading">
+                      Order Analytics
+                    </h1>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Metrics & Gold Rates</p>
+                  </div>
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/orders')}
-                className="border-gray-300 dark:border-gray-600"
-              >
-                All Orders
-              </Button>
-            </div>
-
-            {/* Search Bar */}
-            <div className="flex gap-2">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  type="text"
-                  placeholder="Search Order ID, Customer, or Mobile..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSearchOrder()}
-                  className="pl-10 bg-gray-50 dark:bg-gray-900 border-gray-300 dark:border-gray-700"
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="icon"
-                className="border-gray-300 dark:border-gray-700"
-              >
-                ⌘K
-              </Button>
             </div>
           </div>
         </div>
 
-        <div className="p-4 space-y-6">
-          {/* Good Morning Section */}
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Good Morning, Vraj ☀️
-            </h2>
-            {metrics && ordersDueSoon.length > 0 && (
-              <div className="flex items-center gap-2 text-sm text-orange-600 dark:text-orange-400">
-                <AlertCircle className="h-4 w-4" />
-                <p>
-                  AI Insight: <span className="font-semibold">{ordersDueSoon.length} Orders</span> are at risk of delay.
-                  {ordersDueSoon.some(order => order.assigned_karigar) && (
-                    <span> {ordersDueSoon[0].assigned_karigar} is overloaded.</span>
-                  )}
-                </p>
+        <PullToRefresh onRefresh={handleRefresh} pullingContent="">
+          <div className="px-4 py-6 max-w-7xl mx-auto space-y-6">
+            {/* Search Bar */}
+            <Card className="p-4 border-2">
+              <div className="flex gap-2">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                  <Input
+                    type="text"
+                    placeholder="Search Order ID, Customer, or Mobile..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleSearchOrder()}
+                    className="pl-10 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                  />
+                </div>
+                <Button
+                  onClick={handleSearchOrder}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  Search
+                </Button>
+              </div>
+            </Card>
+
+            {/* Metrics Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="p-4 bg-white dark:bg-gray-800 border-2">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                    <ShoppingBag className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                    {loadingMetrics ? '...' : metrics?.total_orders || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Total Orders</p>
+                </div>
+              </Card>
+
+              <Card className="p-4 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
+                    <Gem className="h-5 w-5 text-white" />
+                  </div>
+                </div>
+                <div className="space-y-1 text-white">
+                  <p className="text-2xl font-bold">
+                    {loadingMetrics ? '...' : metrics?.inventory_weight || 0}g
+                  </p>
+                  <p className="text-sm text-emerald-100">Gold Inventory</p>
+                </div>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-gray-800 border-2">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
+                    <Package className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                    {loadingMetrics ? '...' : metrics?.in_production || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">In Production</p>
+                </div>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-gray-800 border-2">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
+                    <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                    {loadingMetrics ? '...' : metrics?.ready_for_delivery || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Ready to Deliver</p>
+                </div>
+              </Card>
+            </div>
+
+            {/* Quick Actions */}
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4 font-heading">
+                Quick Actions
+              </h3>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {quickActions.map((action, idx) => (
+                  <Card
+                    key={idx}
+                    onClick={() => navigate(action.path)}
+                    className={`${action.bgLight} cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-xl border-2 hover:border-emerald-400 dark:hover:border-emerald-500 group`}
+                  >
+                    <div className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${action.gradient} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}>
+                          <action.icon className="h-6 w-6 text-white" />
+                        </div>
+                        {action.badge && (
+                          <Badge className="bg-purple-600 text-white text-xs">{action.badge}</Badge>
+                        )}
+                      </div>
+                      <h4 className="font-bold text-base text-gray-900 dark:text-white mb-1">
+                        {action.title}
+                      </h4>
+                      <p className="text-xs text-gray-600 dark:text-gray-400">
+                        {action.description}
+                      </p>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+
+            {/* Recent Orders */}
+            {ordersDueSoon && ordersDueSoon.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-white font-heading">
+                    Orders Due Soon
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate('/orders')}
+                    className="border-gray-300 dark:border-gray-600"
+                  >
+                    View All
+                  </Button>
+                </div>
+                <div className="space-y-3">
+                  {ordersDueSoon.slice(0, 5).map((order) => (
+                    <Card
+                      key={order.id}
+                      onClick={() => navigate(`/orders/${order.id}`)}
+                      className="p-4 bg-white dark:bg-gray-800 border-2 hover:border-emerald-400 hover:shadow-lg transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
+                          <span className="text-white font-bold">
+                            {order.customer_name?.charAt(0) || 'N'}
+                          </span>
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                                {order.customer_name}
+                              </h4>
+                              <Badge className={`${getStatusColor(order.status)} text-xs`}>
+                                {getStatusLabel(order.status)}
+                              </Badge>
+                            </div>
+                            <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                              {formatCurrency(order.grand_total || 0)}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                            <p>{order.order_number}</p>
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{formatDate(order.expected_delivery_date)}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 mt-2">
+                            <div className="flex-1 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-emerald-500"
+                                style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
+                              ></div>
+                            </div>
+                            <span className="text-xs text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">
+                              {order.payment_percentage?.toFixed(0) || 0}% paid
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
               </div>
             )}
           </div>
-
-          {/* Metric Cards - Clean Modern Design */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Active Orders */}
-            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                  <ShoppingBag className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                </div>
-                <span className="text-xs text-gray-500 dark:text-gray-400">ACTIVE</span>
-              </div>
-              <div className="space-y-1">
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                  {loadingMetrics ? '...' : metrics?.active_orders_count || 0}
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Value: {loadingMetrics ? '...' : formatCurrency(metrics?.active_orders_value || 0)}
-                </p>
-              </div>
-            </Card>
-
-            {/* Inventory */}
-            <Card className="p-4 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 hover:shadow-lg transition-shadow">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
-                  <Gem className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-xs text-emerald-100">INVENTORY</span>
-              </div>
-              <div className="space-y-1 text-white">
-                <p className="text-3xl font-bold">
-                  {loadingMetrics ? '...' : metrics?.inventory_weight || 0}g
-                </p>
-                <div className="flex gap-2 text-xs">
-                  <span className="bg-white/20 px-2 py-1 rounded">
-                    22K: {metrics?.inventory_22k || 0}g
-                  </span>
-                  <span className="bg-white/20 px-2 py-1 rounded">
-                    18K: {metrics?.inventory_18k || 0}g
-                  </span>
-                </div>
-              </div>
-            </Card>
-
-            {/* Collections */}
-            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-lg flex items-center justify-center">
-                  <IndianRupee className="h-5 w-5 text-red-600 dark:text-red-400" />
-                </div>
-                <span className="text-xs text-gray-500 dark:text-gray-400">COLLECTIONS</span>
-              </div>
-              <div className="space-y-1">
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                  {loadingMetrics ? '...' : formatCurrency(metrics?.pending_collections || 0)}
-                </p>
-                <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" />
-                  {metrics?.overdue_count || 0} Overdue
-                </p>
-              </div>
-            </Card>
-
-            {/* Production */}
-            <Card className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
-                  <Package className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-                </div>
-                <span className="text-xs text-gray-500 dark:text-gray-400">PRODUCTION</span>
-              </div>
-              <div className="space-y-1">
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                  {loadingMetrics ? '...' : metrics?.production_percentage || 0}%
-                </p>
-                <p className="text-sm text-emerald-600 dark:text-emerald-400">On Schedule</p>
-              </div>
-            </Card>
-          </div>
-
-          {/* Filter Tabs */}
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
-            <Button
-              variant="default"
-              size="sm"
-              className="bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 rounded-full px-4 font-medium"
-            >
-              All Orders
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
-            >
-              <span className="w-2 h-2 bg-orange-500 rounded-full mr-2"></span>
-              Production
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
-            >
-              <span className="w-2 h-2 bg-emerald-500 rounded-full mr-2"></span>
-              Ready
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-gray-300 dark:border-gray-700 rounded-full px-4"
-            >
-              <span className="w-2 h-2 bg-red-500 rounded-full mr-2"></span>
-              Disputes
-            </Button>
-          </div>
-
-          {/* Recent Orders - Compact Cards */}
-          {ordersDueSoon && ordersDueSoon.length > 0 && (
-            <div className="space-y-2">
-              {ordersDueSoon.slice(0, 5).map((order) => (
-                <Card
-                  key={order.id}
-                  onClick={() => navigate(`/orders/${order.id}`)}
-                  className="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Customer Avatar - Smaller */}
-                    <div className="w-10 h-10 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-white font-bold text-sm">
-                        {order.customer_name?.charAt(0) || 'N'}
-                      </span>
-                    </div>
-
-                    {/* Order Details - Compact */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                              {order.customer_name}
-                            </h3>
-                            <Badge className={`${getStatusColor(order.status)} text-xs px-1.5 py-0`}>
-                              {getStatusLabel(order.status)}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {order.order_number}
-                          </p>
-                        </div>
-                        <div className="text-right flex-shrink-0 ml-2">
-                          <p className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                            {formatCurrency(order.grand_total || 0)}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {formatDate(order.expected_delivery_date)}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Compact Payment Progress */}
-                      <div className="flex items-center gap-2 mt-2">
-                        <div className="flex-1 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-500"
-                            style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
-                          ></div>
-                        </div>
-                        <span className="text-xs text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">
-                          {order.payment_percentage?.toFixed(0) || 0}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Floating Action Button with Modern Menu */}
-        <div className="fixed bottom-6 right-6 z-50">
-          {showActionMenu && (
-            <div className="absolute bottom-20 right-0 space-y-3 mb-2">
-              {/* Gujarati Voice */}
-              <Button
-                onClick={() => {
-                  setShowActionMenu(false);
-                  handleVoiceEntry();
-                }}
-                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
-              >
-                <Mic className="h-5 w-5 text-emerald-600" />
-                <span className="font-medium">Gujarati Voice</span>
-              </Button>
-
-              {/* Scan Receipt */}
-              <Button
-                onClick={() => {
-                  setShowActionMenu(false);
-                  handleScanEntry();
-                }}
-                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
-              >
-                <Camera className="h-5 w-5 text-blue-600" />
-                <span className="font-medium">Scan Receipt</span>
-              </Button>
-
-              {/* New Order */}
-              <Button
-                onClick={() => {
-                  setShowActionMenu(false);
-                  handleManualEntry();
-                }}
-                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 shadow-lg rounded-full px-6 py-3 flex items-center gap-3 border border-gray-200 dark:border-gray-700"
-              >
-                <PenTool className="h-5 w-5 text-orange-600" />
-                <span className="font-medium">New Order</span>
-              </Button>
-            </div>
-          )}
-
-          {/* Main FAB */}
-          <Button
-            onClick={() => setShowActionMenu(!showActionMenu)}
-            className="w-14 h-14 rounded-full bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 shadow-2xl flex items-center justify-center"
-          >
-            <Plus className={`h-6 w-6 transition-transform ${showActionMenu ? 'rotate-45' : ''}`} />
-          </Button>
-        </div>
+        </PullToRefresh>
       </div>
-    </PullToRefresh>
     </>
   );
 };

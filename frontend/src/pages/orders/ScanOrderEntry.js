@@ -73,8 +73,9 @@ const ScanOrderEntry = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate('/orders/dashboard')}
+                onClick={() => navigate('/')}
                 className="text-white hover:bg-white/20 backdrop-blur-sm"
+                title="Back to Dashboard"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
