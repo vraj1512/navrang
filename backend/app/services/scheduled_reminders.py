@@ -12,7 +12,7 @@ Uses APScheduler for background task scheduling.
 import logging
 from datetime import datetime, timedelta
 from typing import List, Dict
-from app.database import database
+from app import database
 from app.services.whatsapp_service import (
     send_whatsapp_message,
     format_delivery_reminder_message,
