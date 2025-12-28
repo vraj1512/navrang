@@ -23,6 +23,7 @@ import ReportsPage from "./pages/ReportsPage";
 import Settings from "./pages/Settings";
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
+import OrderHub from "./pages/orders/OrderHub";  // NEW: Hub showing all 15 phases
 import OrderDashboard from "./pages/orders/OrderDashboard";
 import OrderList from "./pages/orders/OrderList";
 import OrderDetail from "./pages/orders/OrderDetail";
@@ -225,6 +226,17 @@ function App() {
             />
 
             {/* 📦 ORDER MANAGER - WORLD-CLASS MULTI-MODAL ORDER SYSTEM */}
+
+            {/* Order Hub - ALL 15 PHASES VISIBLE */}
+            <Route
+              path="/orders/hub"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <OrderHub />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Order Dashboard - Main Hub */}
             <Route
               path="/orders/dashboard"
