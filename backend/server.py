@@ -76,12 +76,13 @@ app = FastAPI(
 
 # ============ RATE LIMITING SETUP ============
 
+# 🚨 P1 FIX: Use Redis for rate limiting (supports multiple server instances)
 # Global rate limit: 1000 requests per minute per IP (prevents DoS)
 # Individual endpoints can have stricter limits
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/minute"],  # Global limit for all endpoints
-    storage_uri="memory://",  # Use in-memory storage (switch to Redis for production cluster)
+    storage_uri=Config.REDIS_URL,  # Redis storage for production cluster support
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

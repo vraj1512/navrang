@@ -168,6 +168,57 @@ async def create_database_indexes():
         await safe_create_index(db.audit_logs, "action", name="idx_audit_logs_action")
         await safe_create_index(db.audit_logs, "timestamp", name="idx_audit_logs_timestamp")
 
+        # 🚨 P0 FIX: Orders collection indexes
+        await safe_create_index(db.orders, "id", unique=True, name="idx_orders_id")
+        await safe_create_index(db.orders, "order_number", unique=True, name="idx_orders_order_number")
+        await safe_create_index(db.orders, "status", name="idx_orders_status")
+        await safe_create_index(db.orders, "customer_phone", name="idx_orders_customer_phone")
+        await safe_create_index(db.orders, "expected_delivery_date", name="idx_orders_delivery_date")
+        await safe_create_index(db.orders, [("status", 1), ("expected_delivery_date", 1)], name="idx_orders_status_delivery")
+        await safe_create_index(db.orders, "created_at", name="idx_orders_created_at")
+
+        # 🚨 P0 FIX: Order payments collection indexes
+        await safe_create_index(db.order_payments, "id", unique=True, name="idx_order_payments_id")
+        await safe_create_index(db.order_payments, "order_id", name="idx_order_payments_order_id")
+        await safe_create_index(db.order_payments, "receipt_number", unique=True, name="idx_order_payments_receipt_number")
+        await safe_create_index(db.order_payments, "payment_date", name="idx_order_payments_payment_date")
+
+        # 🚨 P0 FIX: Order changes collection indexes
+        await safe_create_index(db.order_changes, "id", unique=True, name="idx_order_changes_id")
+        await safe_create_index(db.order_changes, "order_id", name="idx_order_changes_order_id")
+        await safe_create_index(db.order_changes, "change_date", name="idx_order_changes_change_date")
+
+        # 🚨 P0 FIX: Order reminders collection indexes
+        await safe_create_index(db.order_reminders, "id", unique=True, name="idx_order_reminders_id")
+        await safe_create_index(db.order_reminders, "order_id", name="idx_order_reminders_order_id")
+        await safe_create_index(db.order_reminders, "reminder_date", name="idx_order_reminders_reminder_date")
+        await safe_create_index(db.order_reminders, "status", name="idx_order_reminders_status")
+        await safe_create_index(db.order_reminders, [("status", 1), ("reminder_date", 1)], name="idx_order_reminders_status_date")
+
+        # 🚨 P0 FIX: Gold rates collection indexes
+        await safe_create_index(db.gold_rates, "id", unique=True, name="idx_gold_rates_id")
+        await safe_create_index(db.gold_rates, "rate_date", unique=True, name="idx_gold_rates_rate_date")
+        await safe_create_index(db.gold_rates, [("rate_date", -1)], name="idx_gold_rates_rate_date_desc")
+
+        # 🚨 P0 FIX: Bulk WhatsApp campaigns collection indexes
+        await safe_create_index(db.bulk_whatsapp_campaigns, "id", unique=True, name="idx_bulk_campaigns_id")
+        await safe_create_index(db.bulk_whatsapp_campaigns, "status", name="idx_bulk_campaigns_status")
+        await safe_create_index(db.bulk_whatsapp_campaigns, "created_at", name="idx_bulk_campaigns_created_at")
+        await safe_create_index(db.bulk_whatsapp_campaigns, [("status", 1), ("created_at", -1)], name="idx_bulk_campaigns_status_date")
+
+        # 🚨 P0 FIX: Bulk WhatsApp recipients collection indexes
+        await safe_create_index(db.bulk_whatsapp_recipients, "id", unique=True, name="idx_bulk_recipients_id")
+        await safe_create_index(db.bulk_whatsapp_recipients, "campaign_id", name="idx_bulk_recipients_campaign_id")
+        await safe_create_index(db.bulk_whatsapp_recipients, "phone", name="idx_bulk_recipients_phone")
+        await safe_create_index(db.bulk_whatsapp_recipients, "message_status", name="idx_bulk_recipients_message_status")
+        await safe_create_index(db.bulk_whatsapp_recipients, [("campaign_id", 1), ("message_status", 1)], name="idx_bulk_recipients_campaign_status")
+
+        # 🚨 P0 FIX: Bulk WhatsApp logs collection indexes
+        await safe_create_index(db.bulk_whatsapp_logs, "id", unique=True, name="idx_bulk_logs_id")
+        await safe_create_index(db.bulk_whatsapp_logs, "campaign_id", name="idx_bulk_logs_campaign_id")
+        await safe_create_index(db.bulk_whatsapp_logs, "created_at", name="idx_bulk_logs_created_at")
+        await safe_create_index(db.bulk_whatsapp_logs, [("campaign_id", 1), ("created_at", -1)], name="idx_bulk_logs_campaign_date")
+
         logging.info("✅ Database indexes created successfully")
 
     except Exception as e:
