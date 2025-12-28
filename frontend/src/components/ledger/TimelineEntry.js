@@ -340,41 +340,78 @@ const TimelineEntry = ({
               )
             ))}
 
-            {/* Voucher Buttons - Clickable */}
+            {/* Voucher Buttons - Clickable (View) + Downloadable */}
             {!isSettlement && entry.voucher_images && entry.voucher_images.length > 0 ? (
               // Multiple voucher pages
               entry.voucher_images.map((voucherImg, idx) => (
-                <Button
-                  key={`voucher-preview-${idx}`}
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const imgUrl = convertToApiUrl(voucherImg);
-                    onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
-                  }}
-                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
-                >
-                  <FileText className="w-4 h-4 mr-1" />
-                  <span className="text-xs font-bold">
-                    {entry.voucher_images.length > 1 ? `Page ${idx + 1}` : 'Voucher'}
-                  </span>
-                </Button>
+                <div key={`voucher-preview-${idx}`} className="flex gap-1">
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = convertToApiUrl(voucherImg);
+                      onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
+                    }}
+                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                  >
+                    <FileText className="w-4 h-4 mr-1" />
+                    <span className="text-xs font-bold">
+                      {entry.voucher_images.length > 1 ? `Page ${idx + 1}` : 'Voucher'}
+                    </span>
+                  </Button>
+                  {/* Download button for physical signatures */}
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = convertToApiUrl(voucherImg);
+                      const a = document.createElement('a');
+                      a.href = imgUrl;
+                      a.download = `voucher_page_${idx + 1}_${entry.id}.jpg`;
+                      a.target = '_blank';
+                      a.click();
+                    }}
+                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
+                    title="Download for physical signature"
+                  >
+                    <Download className="w-3 h-3" />
+                  </Button>
+                </div>
               ))
             ) : (
               // Single voucher image (legacy)
               !isSettlement && entry.voucher_image && (
-                <Button
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const imgUrl = convertToApiUrl(entry.voucher_image);
-                    onViewImage && onViewImage(imgUrl, 'Voucher');
-                  }}
-                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
-                >
-                  <FileText className="w-4 h-4 mr-1" />
-                  <span className="text-xs font-bold">Voucher</span>
-                </Button>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = convertToApiUrl(entry.voucher_image);
+                      onViewImage && onViewImage(imgUrl, 'Voucher');
+                    }}
+                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                  >
+                    <FileText className="w-4 h-4 mr-1" />
+                    <span className="text-xs font-bold">Voucher</span>
+                  </Button>
+                  {/* Download button for physical signatures */}
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = convertToApiUrl(entry.voucher_image);
+                      const a = document.createElement('a');
+                      a.href = imgUrl;
+                      a.download = `voucher_${entry.id}.jpg`;
+                      a.target = '_blank';
+                      a.click();
+                    }}
+                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
+                    title="Download for physical signature"
+                  >
+                    <Download className="w-3 h-3" />
+                  </Button>
+                </div>
               )
             )}
 
@@ -394,8 +431,8 @@ const TimelineEntry = ({
               </Button>
             )}
 
-            {/* Settlement PDF Button */}
-            {isSettlement && entry.courier && entry.insurance_value && (
+            {/* Settlement PDF Button - Show if has voucher OR courier+insurance */}
+            {isSettlement && (entry.voucher_image || (entry.courier && entry.insurance_value)) && (
               <Button
                 size="sm"
                 onClick={(e) => {
@@ -637,7 +674,8 @@ const TimelineEntry = ({
                     View Voucher
                   </Button>
                 )}
-                {entry.courier && entry.insurance_value && (
+                {/* Show PDF download if has voucher OR courier+insurance */}
+                {(entry.voucher_image || (entry.courier && entry.insurance_value)) && (
                   <Button
                     onClick={(e) => {
                       e.stopPropagation();
