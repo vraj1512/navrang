@@ -51,9 +51,13 @@ async def create_campaign(
         "name": "New Year 2025 Campaign",
         "description": "Send New Year wishes to all customers",
         "message_template": "Hey {fn}, Happy New Year from Navrang Jewellers! 🎉",
+        "whatsapp_number": "+917600003038",
         "delay_between_messages": 3,
         "self_message_interval": 10
     }
+
+    Note: whatsapp_number should be YOUR number connected to WhatsApp Web.
+    Self-messages will be sent to this number every N messages for anti-ban.
     """
     try:
         # Create campaign
@@ -61,6 +65,7 @@ async def create_campaign(
             name=request.name,
             description=request.description,
             message_template=request.message_template,
+            whatsapp_number=request.whatsapp_number,  # Connected WhatsApp number
             delay_between_messages=request.delay_between_messages,
             self_message_interval=request.self_message_interval,
             created_by=current_user["id"],

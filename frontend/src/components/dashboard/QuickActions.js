@@ -72,6 +72,24 @@ const QuickActions = ({ userRole }) => {
       bgLight: 'bg-cyan-50 dark:bg-cyan-900/20',
       path: '/reports',
       roles: ['admin']
+    },
+    {
+      title: 'Bulk WhatsApp',
+      description: 'Send marketing campaigns',
+      icon: '📨',
+      color: 'from-green-500 to-emerald-600',
+      bgLight: 'bg-green-50 dark:bg-green-900/20',
+      path: '/bulk-whatsapp',
+      roles: ['admin']
+    },
+    {
+      title: 'Order Hub',
+      description: 'Manage customer orders',
+      icon: '📦',
+      color: 'from-purple-500 to-purple-600',
+      bgLight: 'bg-purple-50 dark:bg-purple-900/20',
+      path: '/orders/hub',
+      roles: ['admin', 'staff']
     }
   ];
 
