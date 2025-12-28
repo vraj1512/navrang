@@ -38,6 +38,9 @@ import CreateCampaign from "./pages/bulk-whatsapp/CreateCampaign";
 import UploadRecipients from "./pages/bulk-whatsapp/UploadRecipients";
 import CampaignDetail from "./pages/bulk-whatsapp/CampaignDetail";
 
+// 🔍 Customer Portal - Phase 18
+import TrackOrder from "./pages/TrackOrder";
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -81,7 +84,8 @@ function App() {
             <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
-            
+            <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
+
             {/* Main Dashboard - Homepage for authenticated users */}
             <Route 
               path="/" 
