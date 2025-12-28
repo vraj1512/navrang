@@ -219,6 +219,15 @@ async def create_database_indexes():
         await safe_create_index(db.bulk_whatsapp_logs, "created_at", name="idx_bulk_logs_created_at")
         await safe_create_index(db.bulk_whatsapp_logs, [("campaign_id", 1), ("created_at", -1)], name="idx_bulk_logs_campaign_date")
 
+        # 📦 Phase 16: Order Templates collection indexes
+        await safe_create_index(db.order_templates, "id", unique=True, name="idx_order_templates_id")
+        await safe_create_index(db.order_templates, "category", name="idx_order_templates_category")
+        await safe_create_index(db.order_templates, "is_active", name="idx_order_templates_is_active")
+        await safe_create_index(db.order_templates, "is_public", name="idx_order_templates_is_public")
+        await safe_create_index(db.order_templates, "created_by_id", name="idx_order_templates_created_by_id")
+        await safe_create_index(db.order_templates, "deleted_at", name="idx_order_templates_deleted_at")
+        await safe_create_index(db.order_templates, [("category", 1), ("is_active", 1)], name="idx_order_templates_category_active")
+
         logging.info("✅ Database indexes created successfully")
 
     except Exception as e:
