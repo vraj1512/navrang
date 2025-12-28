@@ -226,7 +226,7 @@ const OrderForm = () => {
     } catch (error) {
       console.error('Error fetching order:', error);
       toast.error('Failed to load order');
-      navigate('/orders/dashboard');
+      navigate('/');
     }
   };
 
@@ -726,7 +726,7 @@ const OrderForm = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate('/orders/dashboard')}
+                onClick={() => navigate('/')}
                 className="text-white hover:bg-white/20 backdrop-blur-sm"
               >
                 <ArrowLeft className="h-5 w-5" />
