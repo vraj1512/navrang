@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { ArrowLeft, Camera, Upload, Settings, RotateCw, CheckCircle2, Star } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, RotateCw, CheckCircle2, Star } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
@@ -92,14 +92,6 @@ const ScanOrderEntry = () => {
                 </div>
               </div>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/orders/settings')}
-              className="text-white hover:bg-white/20 backdrop-blur-sm"
-            >
-              <Settings className="h-4 w-4" />
-            </Button>
           </div>
           <Badge className="bg-white/90 text-emerald-700 border-0 font-bold text-xs">
             🚧 Phase 2: AI Integration Coming Soon
@@ -250,32 +242,6 @@ const ScanOrderEntry = () => {
             <li>Works with both handwritten and printed text</li>
             <li>Supports Gujarati and English text</li>
           </ul>
-        </Card>
-
-        {/* Configuration Notice */}
-        <Card className="p-6 bg-gradient-to-br from-yellow-50 to-amber-100 border-2 border-yellow-300 shadow-xl">
-          <h3 className="font-bold mb-2 text-yellow-900 flex items-center gap-2">
-            <Settings className="h-5 w-5" />
-            OCR Configuration Required
-          </h3>
-          <p className="text-sm text-yellow-800 mb-3">
-            To enable scan entry, configure your preferred OCR provider in Settings:
-          </p>
-          <ul className="text-sm text-yellow-800 space-y-1 mb-4">
-            <li>• Google Cloud Vision (Recommended for Gujarati)</li>
-            <li>• Tesseract OCR (Free, open-source)</li>
-            <li>• Azure Computer Vision</li>
-            <li>• Data extraction: Claude, GPT-4, Gemini</li>
-          </ul>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/orders/settings')}
-            className="border-yellow-400 text-yellow-800 hover:bg-yellow-50"
-          >
-            <Settings className="h-4 w-4 mr-2" />
-            Configure OCR Settings
-          </Button>
         </Card>
 
         {/* Fallback Button */}

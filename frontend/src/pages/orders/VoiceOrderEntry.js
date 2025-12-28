@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { ArrowLeft, Mic, StopCircle, Settings, CheckCircle2, Star } from 'lucide-react';
+import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
@@ -63,14 +63,6 @@ const VoiceOrderEntry = () => {
                 </div>
               </div>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/orders/settings')}
-              className="text-white hover:bg-white/20 backdrop-blur-sm"
-            >
-              <Settings className="h-4 w-4" />
-            </Button>
           </div>
           <Badge className="bg-white/90 text-emerald-700 border-0 font-bold text-xs">
             🚧 Phase 2: AI Integration Coming Soon
