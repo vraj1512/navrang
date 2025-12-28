@@ -20,7 +20,7 @@ from app.services.ai_vision_service import (
     detect_jewelry_type
 )
 from app.config.ai_config import ai_config
-from app.middleware.auth_middleware import require_role
+from app.dependencies import require_role
 from app.models.user import UserRole
 
 
