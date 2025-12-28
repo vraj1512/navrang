@@ -84,6 +84,51 @@ const BulkWhatsAppDashboard = () => {
     }
   };
 
+  const handleStartCampaign = async (campaignId, campaignName) => {
+    try {
+      const response = await post(`/bulk-whatsapp/campaigns/${campaignId}/start`);
+      if (response.data.success) {
+        toast.success(`Campaign "${campaignName}" started successfully!`);
+        fetchCampaigns();
+      } else {
+        toast.error(response.data.detail || 'Failed to start campaign');
+      }
+    } catch (error) {
+      console.error('Error starting campaign:', error);
+      toast.error('Failed to start campaign');
+    }
+  };
+
+  const handlePauseCampaign = async (campaignId, campaignName) => {
+    try {
+      const response = await post(`/bulk-whatsapp/campaigns/${campaignId}/pause`);
+      if (response.data.success) {
+        toast.success(`Campaign "${campaignName}" paused`);
+        fetchCampaigns();
+      } else {
+        toast.error(response.data.detail || 'Failed to pause campaign');
+      }
+    } catch (error) {
+      console.error('Error pausing campaign:', error);
+      toast.error('Failed to pause campaign');
+    }
+  };
+
+  const handleResumeCampaign = async (campaignId, campaignName) => {
+    try {
+      const response = await post(`/bulk-whatsapp/campaigns/${campaignId}/resume`);
+      if (response.data.success) {
+        toast.success(`Campaign "${campaignName}" resumed!`);
+        fetchCampaigns();
+      } else {
+        toast.error(response.data.detail || 'Failed to resume campaign');
+      }
+    } catch (error) {
+      console.error('Error resuming campaign:', error);
+      toast.error('Failed to resume campaign');
+    }
+  };
+
   const getStatusColor = (status) => {
     const colors = {
       draft: 'bg-gray-100 text-gray-700 border-gray-300',
@@ -267,6 +312,42 @@ const BulkWhatsAppDashboard = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {/* Start button - show for draft, ready, and paused campaigns */}
+                      {(campaign.status === 'ready' || campaign.status === 'draft') && (
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                          onClick={() => handleStartCampaign(campaign.id, campaign.name)}
+                        >
+                          <Play className="h-4 w-4 mr-1" />
+                          Start
+                        </Button>
+                      )}
+
+                      {/* Resume button - show for paused campaigns */}
+                      {campaign.status === 'paused' && (
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                          onClick={() => handleResumeCampaign(campaign.id, campaign.name)}
+                        >
+                          <Play className="h-4 w-4 mr-1" />
+                          Resume
+                        </Button>
+                      )}
+
+                      {/* Pause button - show for running campaigns */}
+                      {campaign.status === 'running' && (
+                        <Button
+                          size="sm"
+                          className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                          onClick={() => handlePauseCampaign(campaign.id, campaign.name)}
+                        >
+                          <Pause className="h-4 w-4 mr-1" />
+                          Pause
+                        </Button>
+                      )}
+
                       <Button
                         variant="outline"
                         size="sm"
@@ -276,7 +357,7 @@ const BulkWhatsAppDashboard = () => {
                         View
                       </Button>
 
-                      {campaign.status === 'draft' || campaign.status === 'ready' || campaign.status === 'paused' ? (
+                      {(campaign.status === 'draft' || campaign.status === 'ready' || campaign.status === 'paused' || campaign.status === 'completed' || campaign.status === 'failed') && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -285,7 +366,7 @@ const BulkWhatsAppDashboard = () => {
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
-                      ) : null}
+                      )}
                     </div>
                   </div>
 
