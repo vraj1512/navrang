@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
 import logging
+import os
+from urllib.parse import urlparse
 
 # Import dependencies from app/
 from app import database
@@ -15,6 +17,10 @@ from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_ledger_access
 from app.services.cache_service import invalidate_cache
+from app.services.r2_service import get_r2_client
+
+# R2 Configuration
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -22,6 +28,110 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+# ==================== HELPER FUNCTIONS ====================
+
+def extract_r2_key_from_url(url: str) -> str:
+    """
+    Extract R2 object key from full URL.
+
+    Example:
+    https://pub-xxxxx.r2.dev/jewellery/2024/12/xxx.jpg
+    -> jewellery/2024/12/xxx.jpg
+    """
+    if not url:
+        return None
+
+    try:
+        parsed = urlparse(url)
+        # Remove leading slash if present
+        key = parsed.path.lstrip('/')
+        return key
+    except Exception as e:
+        logging.error(f"Failed to parse URL {url}: {e}")
+        return None
+
+
+def delete_image_from_r2(image_url: str) -> bool:
+    """
+    Delete image from R2 storage given its full URL.
+
+    Returns True if deleted successfully, False otherwise.
+    """
+    if not image_url:
+        return False
+
+    try:
+        key = extract_r2_key_from_url(image_url)
+        if not key:
+            logging.warning(f"Could not extract key from URL: {image_url}")
+            return False
+
+        client = get_r2_client()
+        client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+        logging.info(f"Deleted orphaned image: {key}")
+        return True
+    except Exception as e:
+        logging.error(f"Failed to delete image {image_url}: {e}")
+        return False
+
+
+def cleanup_rejected_approval_images(approval_data: dict):
+    """
+    Delete all images associated with a rejected approval.
+
+    Handles both jewellery entries and settlements.
+    """
+    approval_type = approval_data.get("type")
+    data = approval_data.get("data", {})
+
+    deleted_count = 0
+    failed_count = 0
+
+    if approval_type == "jewellery_entry":
+        # Delete voucher images
+        voucher_images = data.get("voucher_images", [])
+        if isinstance(voucher_images, list):
+            for img_url in voucher_images:
+                if delete_image_from_r2(img_url):
+                    deleted_count += 1
+                else:
+                    failed_count += 1
+
+        # Also check old single voucher_image field
+        voucher_image = data.get("voucher_image")
+        if voucher_image and voucher_image not in voucher_images:
+            if delete_image_from_r2(voucher_image):
+                deleted_count += 1
+            else:
+                failed_count += 1
+
+        # Delete jewellery item images
+        items = data.get("items", [])
+        for item in items:
+            jewellery_image = item.get("jewellery_image")
+            if jewellery_image:
+                if delete_image_from_r2(jewellery_image):
+                    deleted_count += 1
+                else:
+                    failed_count += 1
+
+    elif approval_type == "settlement":
+        # Delete settlement voucher image
+        voucher_image = data.get("voucher_image")
+        if voucher_image:
+            if delete_image_from_r2(voucher_image):
+                deleted_count += 1
+            else:
+                failed_count += 1
+
+    if deleted_count > 0:
+        logging.info(f"Cleaned up {deleted_count} orphaned images from rejected {approval_type}")
+    if failed_count > 0:
+        logging.warning(f"Failed to delete {failed_count} images from rejected {approval_type}")
+
+    return {"deleted": deleted_count, "failed": failed_count}
 
 
 @router.post("/approvals")
@@ -526,7 +636,12 @@ async def reject_entry(
     rejection_data: dict,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Reject a pending entry (Admin only)"""
+    """
+    Reject a pending entry (Admin only)
+
+    IMPORTANT: This will delete all associated images (vouchers, jewellery photos)
+    from R2 storage to prevent orphaned files.
+    """
     # CRITICAL FIX #25: Check if approval is still pending before rejecting
     # Use atomic update with status check to prevent invalid state transitions
     update_result = await database.db.pending_approvals.find_one_and_update(
@@ -552,7 +667,20 @@ async def reject_entry(
             detail="Approval has already been processed. Refresh to see current status."
         )
 
-    return {"message": "Entry rejected"}
+    # 🗑️ CLEANUP: Delete all images associated with rejected approval
+    # This prevents orphaned images in R2 storage
+    cleanup_result = cleanup_rejected_approval_images(update_result)
+
+    logging.info(
+        f"Rejected approval {approval_id} by {current_user['username']}. "
+        f"Deleted {cleanup_result['deleted']} images, failed {cleanup_result['failed']}"
+    )
+
+    return {
+        "message": "Entry rejected",
+        "images_deleted": cleanup_result["deleted"],
+        "images_failed": cleanup_result["failed"]
+    }
 
 @router.get("/approvals/count")
 async def get_approval_count(current_user: dict = Depends(require_ledger_access)):
