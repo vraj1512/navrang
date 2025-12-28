@@ -32,27 +32,48 @@ const RatesTicker = () => {
     usd_inr: 0
   });
 
-  // Fetch rates from localStorage or API
+  // Fetch rates from Gold Rates API
   useEffect(() => {
-    const savedRates = localStorage.getItem('navrang_rates');
-    if (savedRates) {
+    const fetchRates = async () => {
       try {
-        const parsed = JSON.parse(savedRates);
-        setRates(prev => ({ ...prev, ...parsed }));
-      } catch (e) {
-        console.error('Error parsing saved rates:', e);
-      }
-    }
+        const token = localStorage.getItem('token');
+        if (!token) return;
 
-    // Listen for rate updates
-    const handleRateUpdate = (event) => {
-      if (event.detail) {
-        setRates(prev => ({ ...prev, ...event.detail }));
+        const response = await fetch('/api/gold-rates/today', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setRates({
+            gold_24k: data.rate_24k,
+            gold_22k: data.rate_22k,
+            gold_20k: data.rate_22k * 0.93, // Approximate 20K from 22K
+            gold_18k: data.rate_18k,
+            silver: data.silver_rate,
+            usd_inr: 83.40, // Default USD/INR
+            announcement: 'LIVE RATES UPDATED'
+          });
+
+          // Update changes if trend data available
+          if (data.change_from_yesterday !== undefined && data.change_from_yesterday !== null) {
+            setChanges(prev => ({
+              ...prev,
+              gold_22k: data.change_from_yesterday
+            }));
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching gold rates:', error);
       }
     };
 
-    window.addEventListener('ratesUpdated', handleRateUpdate);
-    return () => window.removeEventListener('ratesUpdated', handleRateUpdate);
+    fetchRates();
+    // Refresh rates every 5 minutes
+    const interval = setInterval(fetchRates, 5 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const getTrendIcon = (value) => {
