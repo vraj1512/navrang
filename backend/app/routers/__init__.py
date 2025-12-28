@@ -29,6 +29,7 @@ from .gold_rates import router as gold_rates_router
 from .orders import router as orders_router
 from .order_templates import router as order_templates_router  # Phase 16
 from .inventory import router as inventory_router  # Phase 17
+from .customer_portal import router as customer_portal_router  # Phase 18
 
 # 🤖 AI SERVICES (Phase 13 & 14)
 from .ai import router as ai_router
@@ -66,6 +67,7 @@ __all__ = [
     "orders_router",
     "order_templates_router",  # Phase 16
     "inventory_router",  # Phase 17
+    "customer_portal_router",  # Phase 18
     # AI SERVICES
     "ai_router",
     # WHATSAPP WEB
