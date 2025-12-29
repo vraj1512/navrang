@@ -41,6 +41,7 @@ import BulkWhatsAppDashboard from "./pages/bulk-whatsapp/BulkWhatsAppDashboard";
 import CreateCampaign from "./pages/bulk-whatsapp/CreateCampaign";
 import UploadRecipients from "./pages/bulk-whatsapp/UploadRecipients";
 import CampaignDetail from "./pages/bulk-whatsapp/CampaignDetail";
+import WhatsAppConnection from "./pages/WhatsAppConnection";
 
 // 🔍 Customer Portal - Phase 18
 import TrackOrder from "./pages/TrackOrder";
@@ -400,6 +401,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <CampaignDetail />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* WhatsApp Web Connection */}
+            <Route
+              path="/whatsapp-connection"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <WhatsAppConnection />
                 </ProtectedRoute>
               }
             />

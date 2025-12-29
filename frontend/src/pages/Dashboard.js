@@ -131,6 +131,7 @@ const Dashboard = () => {
 
     // Marketing
     { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'], category: 'marketing' },
+    { title: 'WA Connection', icon: MessageSquare, path: '/whatsapp-connection', roles: ['admin'], badge: 'NEW', category: 'marketing' },
 
     // Analytics & Reports
     { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'], category: 'analytics' },
