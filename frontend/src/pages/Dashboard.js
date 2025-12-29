@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import NotificationSystem from '../components/NotificationSystem';
 import RatesTicker from '../components/RatesTicker';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -171,7 +170,6 @@ const Dashboard = () => {
 
   return (
     <>
-      <NotificationSystem />
       <RatesTicker />
 
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">

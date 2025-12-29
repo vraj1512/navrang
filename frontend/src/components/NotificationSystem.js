@@ -166,7 +166,7 @@ const NotificationSystem = () => {
   }
 
   return (
-    <div className="fixed top-12 right-4 z-40 md:top-4">
+    <>
       {/* Notification Sound */}
       <audio ref={audioRef} preload="auto">
         <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmYfCjCS1e/IeS4GJH/M7tiNOwkXZ7jr5J9NEQ1Mn9vvs2ceET2QuO/GeBYOIpHU8+6JOQgTYrfs6aJQEQs=" type="audio/wav" />
@@ -351,11 +351,11 @@ const NotificationSystem = () => {
       {/* Close dropdown when clicking outside */}
       {showDropdown && (
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-30"
           onClick={() => setShowDropdown(false)}
         />
       )}
-    </div>
+    </>
   );
 };
 
