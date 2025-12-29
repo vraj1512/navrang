@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import NotificationSystem from './NotificationSystem';
 
 const Header = ({ title, subtitle }) => {
   const navigate = useNavigate();
@@ -65,6 +66,9 @@ const Header = ({ title, subtitle }) => {
             </div>
 
             <div className="flex items-center space-x-1 sm:space-x-2">
+              {/* Notification Bell - Integrated before dark mode toggle */}
+              <NotificationSystem />
+
               {/* 🎨 Phase 1: Enhanced Dark Mode Toggle */}
               <button
                 onClick={toggleDarkMode}
@@ -83,15 +87,6 @@ const Header = ({ title, subtitle }) => {
                 )}
               </button>
 
-              {user?.role === 'admin' && (
-                <button
-                  onClick={() => navigate('/notifications')}
-                  className="bg-destructive/10 hover:bg-destructive/20 text-destructive-foreground px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
-                >
-                  <span className="hidden sm:inline">🔔 Notifications</span>
-                  <span className="sm:hidden">🔔</span>
-                </button>
-              )}
               <button
                 onClick={() => navigate('/suppliers')}
                 className="bg-secondary/10 hover:bg-secondary/20 text-secondary-foreground px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
