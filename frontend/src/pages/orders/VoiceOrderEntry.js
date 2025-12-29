@@ -1,44 +1,154 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star } from 'lucide-react';
+import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
- * 🎤 LUXURY GOLD VOICE ORDER ENTRY - AI-Powered Speech-to-Order
+ * 🎤 VOICE ORDER ENTRY - AI-Powered Speech-to-Order
  *
- * PHASE 2 IMPLEMENTATION (Placeholder for now)
- * Will integrate:
- * - OpenAI Whisper / Google Speech-to-Text / ElevenLabs
- * - Claude / GPT-4 / Gemini for data extraction
- * - Gujarati language support
- *
- * Premium gold jewellery theme for consistency with Order Manager
+ * Full implementation with:
+ * - MediaRecorder API for audio recording
+ * - Upload to /api/ai/voice/extract-order
+ * - Auto-fill order form with extracted data
+ * - Gujarati, Hindi, English support
  */
 const VoiceOrderEntry = () => {
   const navigate = useNavigate();
   const [isRecording, setIsRecording] = useState(false);
-  const [transcript, setTranscript] = useState('');
+  const [audioBlob, setAudioBlob] = useState(null);
+  const [processing, setProcessing] = useState(false);
+  const [extractedData, setExtractedData] = useState(null);
+  const [recordingTime, setRecordingTime] = useState(0);
 
-  const handleStartRecording = () => {
-    setIsRecording(true);
-    toast.info('Voice recording started...');
-    // TODO: Initialize Web Speech API or integrate with backend STT service
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorderRef.current.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        setAudioBlob(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+      setRecordingTime(0);
+
+      // Start timer
+      timerRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+
+      toast.success('Recording started... Speak clearly!');
+    } catch (error) {
+      console.error('Microphone access error:', error);
+      toast.error('Failed to access microphone. Please allow microphone permissions.');
+    }
   };
 
-  const handleStopRecording = () => {
-    setIsRecording(false);
-    toast.success('Recording stopped');
-    // TODO: Send audio to backend for transcription and extraction
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+
+      toast.success('Recording stopped. Processing...');
+    }
+  };
+
+  const processAudio = async () => {
+    if (!audioBlob) {
+      toast.error('No audio recorded');
+      return;
+    }
+
+    setProcessing(true);
+
+    try {
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append('audio_file', audioBlob, 'voice_order.webm');
+
+      const response = await fetch('/api/ai/voice/extract-order', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: formData
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setExtractedData(data);
+        toast.success('Order details extracted successfully!');
+      } else {
+        toast.error(data.detail || 'Failed to process audio');
+      }
+    } catch (error) {
+      console.error('Audio processing error:', error);
+      toast.error('Failed to process audio. Please try again.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const createOrderFromData = () => {
+    if (!extractedData?.order_data) {
+      toast.error('No order data available');
+      return;
+    }
+
+    // Navigate to order form with pre-filled data
+    navigate('/orders/new', {
+      state: {
+        voiceOrderData: extractedData.order_data,
+        transcript: extractedData.transcript
+      }
+    });
+  };
+
+  const retake = () => {
+    setAudioBlob(null);
+    setExtractedData(null);
+    setRecordingTime(0);
+  };
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
-      {/* 🏆 LUXURY GOLD HEADER */}
+      {/* Header */}
       <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
-        <div className="p-4">
+        <div className="p-3 md:p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
               <Button
@@ -52,81 +162,189 @@ const VoiceOrderEntry = () => {
               </Button>
               <div className="flex items-center gap-3">
                 <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <Mic className="h-6 w-6 text-white animate-pulse" />
+                  <Mic className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                  <h1 className="text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     Voice Order Entry
                     <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-emerald-100">Speak in Gujarati or English</p>
+                  <p className="text-xs text-emerald-100">Speak in Gujarati, Hindi or English</p>
                 </div>
               </div>
             </div>
           </div>
-          <Badge className="bg-white/90 text-emerald-700 border-0 font-bold text-xs">
-            🚧 Phase 2: AI Integration Coming Soon
+          <Badge className="bg-emerald-500 text-white border-0 font-bold text-xs">
+            ✨ AI-Powered
           </Badge>
         </div>
       </div>
 
-      <div className="p-4 space-y-6">
+      <div className="p-3 md:p-4 space-y-4 md:space-y-6 max-w-4xl mx-auto">
         {/* Recording Interface */}
-        <Card className="p-8 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+        <Card className="p-6 md:p-8 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
           <div className="text-center">
             <div className="mb-6">
               {isRecording ? (
-                <div className="inline-flex items-center justify-center w-32 h-32 bg-gradient-to-br from-red-500 to-red-600 rounded-full animate-pulse shadow-2xl">
-                  <Mic className="h-16 w-16 text-white" />
+                <div className="inline-flex flex-col items-center">
+                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-red-500 to-red-600 rounded-full animate-pulse shadow-2xl mb-3">
+                    <Mic className="h-12 w-12 md:h-16 md:w-16 text-white" />
+                  </div>
+                  <div className="text-2xl md:text-3xl font-bold text-red-600 font-mono">
+                    {formatTime(recordingTime)}
+                  </div>
+                </div>
+              ) : audioBlob ? (
+                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-green-500 to-green-600 rounded-full shadow-2xl">
+                  <CheckCircle2 className="h-12 w-12 md:h-16 md:w-16 text-white" />
                 </div>
               ) : (
-                <div className="inline-flex items-center justify-center w-32 h-32 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl">
-                  <Mic className="h-16 w-16 text-white" />
+                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl">
+                  <Mic className="h-12 w-12 md:h-16 md:w-16 text-white" />
                 </div>
               )}
             </div>
 
-            <h2 className="text-2xl font-bold mb-2 text-emerald-900">
-              {isRecording ? 'Recording...' : 'Tap to Start Recording'}
+            <h2 className="text-xl md:text-2xl font-bold mb-2 text-emerald-900">
+              {isRecording ? 'Recording...' : audioBlob ? 'Ready to Process' : 'Tap to Start Recording'}
             </h2>
-            <p className="text-emerald-700 mb-6">
+            <p className="text-sm md:text-base text-emerald-700 mb-6">
               {isRecording
                 ? 'Speak clearly about the order details'
-                : 'Speak naturally in Gujarati or English'}
+                : audioBlob
+                ? 'Review and process your recording'
+                : 'Speak naturally in your preferred language'}
             </p>
 
-            {!isRecording ? (
-              <Button
-                size="lg"
-                onClick={handleStartRecording}
-                className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-8 font-bold shadow-xl"
-              >
-                <Mic className="h-5 w-5 mr-2" />
-                Start Recording
-              </Button>
-            ) : (
-              <Button
-                size="lg"
-                onClick={handleStopRecording}
-                className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white px-8 font-bold shadow-xl"
-              >
-                <StopCircle className="h-5 w-5 mr-2" />
-                Stop Recording
-              </Button>
-            )}
+            {/* Action Buttons */}
+            <div className="flex flex-col md:flex-row gap-3 justify-center">
+              {!isRecording && !audioBlob && (
+                <Button
+                  size="lg"
+                  onClick={startRecording}
+                  className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-8 font-bold shadow-xl"
+                >
+                  <Mic className="h-5 w-5 mr-2" />
+                  Start Recording
+                </Button>
+              )}
+
+              {isRecording && (
+                <Button
+                  size="lg"
+                  onClick={stopRecording}
+                  className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white px-8 font-bold shadow-xl"
+                >
+                  <StopCircle className="h-5 w-5 mr-2" />
+                  Stop Recording
+                </Button>
+              )}
+
+              {audioBlob && !extractedData && (
+                <>
+                  <Button
+                    size="lg"
+                    onClick={processAudio}
+                    disabled={processing}
+                    className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-8 font-bold shadow-xl"
+                  >
+                    {processing ? (
+                      <>
+                        <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-5 w-5 mr-2" />
+                        Process Audio
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={retake}
+                    className="border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
+                  >
+                    Retake
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </Card>
 
-        {/* Transcript Preview */}
-        {transcript && (
-          <Card className="p-6 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-            <h3 className="font-bold mb-3 text-emerald-900">Transcript:</h3>
-            <p className="text-emerald-800">{transcript}</p>
+        {/* Extracted Data Display */}
+        {extractedData && (
+          <Card className="p-4 md:p-6 bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg md:text-xl font-bold text-green-900 flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5" />
+                Extracted Order Details
+              </h3>
+              <Badge className="bg-green-600 text-white border-0 shadow-md">
+                {extractedData.confidence || '95'}% Confidence
+              </Badge>
+            </div>
+
+            {/* Transcript */}
+            {extractedData.transcript && (
+              <div className="mb-4 p-3 bg-white/60 rounded-lg">
+                <p className="text-xs text-green-700 mb-1 font-semibold">Transcript:</p>
+                <p className="text-sm text-green-900 italic">"{extractedData.transcript}"</p>
+              </div>
+            )}
+
+            {/* Order Data */}
+            {extractedData.order_data && (
+              <div className="space-y-2 text-sm mb-4">
+                <div className="grid grid-cols-2 gap-2">
+                  {extractedData.order_data.customer_name && (
+                    <>
+                      <div className="text-green-700">Customer:</div>
+                      <div className="font-semibold text-green-900">{extractedData.order_data.customer_name}</div>
+                    </>
+                  )}
+                  {extractedData.order_data.phone && (
+                    <>
+                      <div className="text-green-700">Phone:</div>
+                      <div className="font-semibold text-green-900">{extractedData.order_data.phone}</div>
+                    </>
+                  )}
+                  {extractedData.order_data.items && extractedData.order_data.items[0] && (
+                    <>
+                      <div className="text-green-700">Item:</div>
+                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].description}</div>
+                      <div className="text-green-700">Weight:</div>
+                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].weight_grams}g</div>
+                      <div className="text-green-700">Purity:</div>
+                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].purity}</div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col md:flex-row gap-2">
+              <Button
+                className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold"
+                onClick={createOrderFromData}
+              >
+                Create Order
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 border-green-300 text-green-700 hover:bg-green-50 font-semibold"
+                onClick={retake}
+              >
+                Record Again
+              </Button>
+            </div>
           </Card>
         )}
 
         {/* Instructions */}
-        <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 shadow-xl">
+        <Card className="p-4 md:p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 shadow-xl">
           <h3 className="font-bold mb-3 text-blue-900 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             How it works:
@@ -134,50 +352,28 @@ const VoiceOrderEntry = () => {
           <ol className="list-decimal list-inside space-y-2 text-sm text-blue-800">
             <li>Tap "Start Recording" and speak about the order</li>
             <li>Mention customer name, phone, item type, weight, purity</li>
-            <li>AI will extract order details automatically</li>
-            <li>Review and confirm extracted data</li>
-            <li>Order created instantly!</li>
+            <li>AI will transcribe and extract order details automatically</li>
+            <li>Review extracted data and create order</li>
           </ol>
         </Card>
 
         {/* Example Prompts */}
-        <Card className="p-6 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+        <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
           <h3 className="font-bold mb-3 text-emerald-900">Example voice inputs:</h3>
           <div className="space-y-2 text-sm">
-            <p className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200 text-emerald-900">
-              "રમેશભાઈ પટેલ, 9876543210, હાર સેટ, 80 ગ્રામ, 22K"
-            </p>
-            <p className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200 text-emerald-900">
-              "Customer Ramesh Patel, phone 9876543210, necklace set 80 grams 22 karat gold"
-            </p>
+            <div className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200 text-emerald-900">
+              <strong>Gujarati:</strong> "રમેશભાઈ પટેલ, 9876543210, હાર સેટ, 80 ગ્રામ, 22K"
+            </div>
+            <div className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200 text-emerald-900">
+              <strong>English:</strong> "Customer Ramesh Patel, phone 9876543210, necklace set 80 grams 22 karat gold"
+            </div>
+            <div className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200 text-emerald-900">
+              <strong>Hindi:</strong> "राजेश कुमार, नौ आठ सात छह पांच चार तीन दो एक शून्य, कंगन, साठ ग्राम, बाईस कैरेट"
+            </div>
           </div>
         </Card>
 
-        {/* Configuration Notice */}
-        <Card className="p-6 bg-gradient-to-br from-yellow-50 to-amber-100 border-2 border-yellow-300 shadow-xl">
-          <h3 className="font-bold mb-2 text-yellow-900 flex items-center gap-2">
-            <Settings className="h-5 w-5" />
-            AI Configuration Required
-          </h3>
-          <p className="text-sm text-yellow-800 mb-3">
-            To enable voice entry, configure your preferred AI providers in Settings:
-          </p>
-          <ul className="text-sm text-yellow-800 space-y-1 mb-4">
-            <li>• Speech-to-Text: OpenAI Whisper, Google Speech, ElevenLabs</li>
-            <li>• Data Extraction: Claude, GPT-4, Gemini</li>
-          </ul>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/orders/settings')}
-            className="border-yellow-400 text-yellow-800 hover:bg-yellow-50"
-          >
-            <Settings className="h-4 w-4 mr-2" />
-            Configure AI Settings
-          </Button>
-        </Card>
-
-        {/* Fallback Button */}
+        {/* Fallback */}
         <Button
           variant="outline"
           className="w-full border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
