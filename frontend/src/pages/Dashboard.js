@@ -10,7 +10,7 @@ import { get } from '../utils/api';
 import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
-  BarChart3, MessageSquare, Search, Moon, Sun
+  BarChart3, MessageSquare, Search, Moon, Sun, Settings as SettingsIcon
 } from 'lucide-react';
 
 /**
@@ -115,7 +115,11 @@ const Dashboard = () => {
     { title: 'Installments', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'] },
     { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'] },
     { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'] },
-    { title: 'Track Order', icon: Search, path: '/track-order', roles: ['admin', 'staff'] }
+    { title: 'Track Order', icon: Search, path: '/track-order', roles: ['admin', 'staff'] },
+    { title: 'Data Manager', icon: BarChart3, path: '/data-management', roles: ['admin'], badge: '⚠️' },
+    { title: 'R2 Images', icon: Camera, path: '/r2-images', roles: ['admin'] },
+    { title: 'Users', icon: Users, path: '/users', roles: ['admin'] },
+    { title: 'Settings', icon: SettingsIcon, path: '/settings', roles: ['admin'] }
   ];
 
   // 📊 STATS
