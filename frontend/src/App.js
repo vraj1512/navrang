@@ -46,6 +46,9 @@ import WhatsAppConnection from "./pages/WhatsAppConnection";
 // 🔍 Customer Portal - Phase 18
 import TrackOrder from "./pages/TrackOrder";
 
+// 💳 Customer Finance
+import CustomerDebits from "./pages/CustomerDebits";
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -411,6 +414,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <WhatsAppConnection />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Customer Debits */}
+            <Route
+              path="/customer-debits"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <CustomerDebits />
                 </ProtectedRoute>
               }
             />
