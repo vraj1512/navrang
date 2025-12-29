@@ -25,12 +25,12 @@ class GoldRate(BaseModel):
     # Rates per gram for different purities
     rate_24k: float = Field(..., gt=0, le=100000, description="24K rate per gram")
     rate_22k: float = Field(..., gt=0, le=100000, description="22K rate per gram")
-    rate_20k: Optional[float] = Field(None, gt=0, le=100000, description="20K rate per gram")
-    rate_18k: Optional[float] = Field(None, gt=0, le=100000, description="18K rate per gram")
-    rate_14k: Optional[float] = Field(None, gt=0, le=100000, description="14K rate per gram")
+    rate_20k: Optional[float] = Field(None, description="20K rate per gram")
+    rate_18k: Optional[float] = Field(None, description="18K rate per gram")
+    rate_14k: Optional[float] = Field(None, description="14K rate per gram")
 
     # Silver rate (optional)
-    silver_rate: Optional[float] = Field(None, gt=0, le=10000, description="Silver rate per gram")
+    silver_rate: Optional[float] = Field(None, gt=0, le=500000, description="Silver rate per kg (not gram)")
 
     # Source of rate
     source: str = "manual"  # "manual", "radhika_api", "imported"
@@ -68,10 +68,10 @@ class GoldRateCreate(BaseModel):
 
     rate_24k: float = Field(..., gt=0, le=100000)
     rate_22k: float = Field(..., gt=0, le=100000)
-    rate_20k: Optional[float] = Field(None, gt=0, le=100000)
-    rate_18k: Optional[float] = Field(None, gt=0, le=100000)
-    rate_14k: Optional[float] = Field(None, gt=0, le=100000)
-    silver_rate: Optional[float] = Field(None, gt=0, le=10000)
+    rate_20k: Optional[float] = Field(None)
+    rate_18k: Optional[float] = Field(None)
+    rate_14k: Optional[float] = Field(None)
+    silver_rate: Optional[float] = Field(None, gt=0, le=500000)
 
     market_name: Optional[str] = "Ahmedabad"
     notes: Optional[str] = None
@@ -80,6 +80,15 @@ class GoldRateCreate(BaseModel):
     def set_rate_date(cls, v):
         if v is None:
             return date.today().isoformat()
+        return v
+
+    @validator('rate_20k', 'rate_18k', 'rate_14k', 'silver_rate', pre=True)
+    def convert_zero_to_none(cls, v):
+        """Convert 0 to None for optional rates"""
+        if v == 0 or v == 0.0:
+            return None
+        if v is not None and v < 0:
+            raise ValueError('Rate cannot be negative')
         return v
 
     @validator('rate_22k')
@@ -94,11 +103,20 @@ class GoldRateUpdate(BaseModel):
     """Gold rate update model"""
     rate_24k: Optional[float] = Field(None, gt=0, le=100000)
     rate_22k: Optional[float] = Field(None, gt=0, le=100000)
-    rate_20k: Optional[float] = Field(None, gt=0, le=100000)
-    rate_18k: Optional[float] = Field(None, gt=0, le=100000)
-    rate_14k: Optional[float] = Field(None, gt=0, le=100000)
-    silver_rate: Optional[float] = Field(None, gt=0, le=10000)
+    rate_20k: Optional[float] = Field(None)
+    rate_18k: Optional[float] = Field(None)
+    rate_14k: Optional[float] = Field(None)
+    silver_rate: Optional[float] = Field(None, gt=0, le=500000)
     notes: Optional[str] = None
+
+    @validator('rate_20k', 'rate_18k', 'rate_14k', 'silver_rate', pre=True)
+    def convert_zero_to_none(cls, v):
+        """Convert 0 to None for optional rates"""
+        if v == 0 or v == 0.0:
+            return None
+        if v is not None and v < 0:
+            raise ValueError('Rate cannot be negative')
+        return v
 
 
 class GoldRateHistory(BaseModel):
