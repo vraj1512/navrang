@@ -11,7 +11,7 @@ import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
   BarChart3, MessageSquare, Search, Moon, Sun, Settings as SettingsIcon,
-  Trash2, Bell, LayoutDashboard
+  Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock, CreditCard
 } from 'lucide-react';
 
 /**
@@ -119,9 +119,15 @@ const Dashboard = () => {
     { title: 'Supplier Master', icon: Users, path: '/supplier-master', roles: ['admin', 'staff'], category: 'operations' },
     { title: 'Settlement', icon: DollarSign, path: '/settlement', roles: ['admin', 'staff'], category: 'operations' },
     { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'], badge: 'NEW', category: 'operations' },
 
     // Customer & Finance
     { title: 'Installments', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'], category: 'finance' },
+    { title: 'Customer Debits', icon: CreditCard, path: '/customer-debits', roles: ['admin', 'staff'], badge: 'NEW', category: 'finance' },
+    { title: 'Reminders', icon: Clock, path: '/payment-reminders', roles: ['admin', 'staff'], badge: 'NEW', category: 'finance' },
+
+    // Approvals & Workflow
+    { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'], badge: 'NEW', category: 'workflow' },
 
     // Marketing
     { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'], category: 'marketing' },
