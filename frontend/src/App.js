@@ -41,9 +41,20 @@ import BulkWhatsAppDashboard from "./pages/bulk-whatsapp/BulkWhatsAppDashboard";
 import CreateCampaign from "./pages/bulk-whatsapp/CreateCampaign";
 import UploadRecipients from "./pages/bulk-whatsapp/UploadRecipients";
 import CampaignDetail from "./pages/bulk-whatsapp/CampaignDetail";
+import WhatsAppConnection from "./pages/WhatsAppConnection";
 
 // 🔍 Customer Portal - Phase 18
 import TrackOrder from "./pages/TrackOrder";
+
+// 💳 Customer Finance
+import CustomerDebits from "./pages/CustomerDebits";
+import PaymentReminders from "./pages/PaymentReminders";
+
+// ✅ Approvals & Workflow
+import ApprovalsPage from "./pages/ApprovalsPage";
+
+// 🏦 Inventory
+import GoldInventory from "./pages/GoldInventory";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -400,6 +411,56 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <CampaignDetail />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* WhatsApp Web Connection */}
+            <Route
+              path="/whatsapp-connection"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <WhatsAppConnection />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Customer Debits */}
+            <Route
+              path="/customer-debits"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <CustomerDebits />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Payment Reminders */}
+            <Route
+              path="/payment-reminders"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <PaymentReminders />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Approvals */}
+            <Route
+              path="/approvals"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <ApprovalsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Gold Inventory */}
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <GoldInventory />
                 </ProtectedRoute>
               }
             />

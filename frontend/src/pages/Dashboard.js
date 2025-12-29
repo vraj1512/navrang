@@ -10,7 +10,8 @@ import { get } from '../utils/api';
 import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
-  BarChart3, MessageSquare, Search, Moon, Sun
+  BarChart3, MessageSquare, Search, Moon, Sun, Settings as SettingsIcon,
+  Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock, CreditCard
 } from 'lucide-react';
 
 /**
@@ -102,20 +103,48 @@ const Dashboard = () => {
     }
   ];
 
-  // ⚡ QUICK ACCESS - Secondary actions
+  // ⚡ QUICK ACCESS - All Modules
   const quickAccess = [
-    { title: 'All Orders', icon: ListChecks, path: '/orders', roles: ['admin', 'staff'] },
-    { title: 'Voice Order', icon: Mic, path: '/orders/voice', roles: ['admin', 'staff'], badge: 'AI' },
-    { title: 'Scan Order', icon: Camera, path: '/orders/scan', roles: ['admin', 'staff'], badge: 'AI' },
-    { title: 'Order Hub', icon: Package, path: '/orders/hub', roles: ['admin', 'staff'] },
-    { title: 'Settlement', icon: DollarSign, path: '/settlement', roles: ['admin', 'staff'] },
-    { title: 'Suppliers', icon: Users, path: '/suppliers', roles: ['admin', 'staff'] },
-    { title: 'Templates', icon: ListChecks, path: '/orders/templates', roles: ['admin', 'staff'] },
-    { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'] },
-    { title: 'Installments', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'] },
-    { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'] },
-    { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'] },
-    { title: 'Track Order', icon: Search, path: '/track-order', roles: ['admin', 'staff'] }
+    // Order Management
+    { title: 'All Orders', icon: ListChecks, path: '/orders', roles: ['admin', 'staff'], category: 'orders' },
+    { title: 'Order Dashboard', icon: LayoutDashboard, path: '/orders/dashboard', roles: ['admin', 'staff'], category: 'orders' },
+    { title: 'Voice Order', icon: Mic, path: '/orders/voice', roles: ['admin', 'staff'], badge: 'AI', category: 'orders' },
+    { title: 'Scan Order', icon: Camera, path: '/orders/scan', roles: ['admin', 'staff'], badge: 'AI', category: 'orders' },
+    { title: 'Order Hub', icon: Package, path: '/orders/hub', roles: ['admin', 'staff'], category: 'orders' },
+    { title: 'Templates', icon: ListChecks, path: '/orders/templates', roles: ['admin', 'staff'], category: 'orders' },
+    { title: 'Track Order', icon: Search, path: '/track-order', roles: ['admin', 'staff'], category: 'orders' },
+
+    // Supplier & Jewellery Operations
+    { title: 'Suppliers', icon: Users, path: '/suppliers', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Supplier Master', icon: Users, path: '/supplier-master', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Settlement', icon: DollarSign, path: '/settlement', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'], badge: 'NEW', category: 'operations' },
+
+    // Customer & Finance
+    { title: 'Installments', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'], category: 'finance' },
+    { title: 'Customer Debits', icon: CreditCard, path: '/customer-debits', roles: ['admin', 'staff'], badge: 'NEW', category: 'finance' },
+    { title: 'Reminders', icon: Clock, path: '/payment-reminders', roles: ['admin', 'staff'], badge: 'NEW', category: 'finance' },
+
+    // Approvals & Workflow
+    { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'], badge: 'NEW', category: 'workflow' },
+
+    // Marketing
+    { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'], category: 'marketing' },
+    { title: 'WA Connection', icon: MessageSquare, path: '/whatsapp-connection', roles: ['admin'], badge: 'NEW', category: 'marketing' },
+
+    // Analytics & Reports
+    { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'], category: 'analytics' },
+
+    // System & Admin
+    { title: 'Notifications', icon: Bell, path: '/notifications', roles: ['admin'], category: 'system' },
+    { title: 'Users', icon: Users, path: '/users', roles: ['admin'], category: 'system' },
+    { title: 'R2 Images', icon: Camera, path: '/r2-images', roles: ['admin'], category: 'system' },
+    { title: 'Settings', icon: SettingsIcon, path: '/settings', roles: ['admin'], category: 'system' },
+
+    // Danger Zone
+    { title: 'Data Manager', icon: BarChart3, path: '/data-management', roles: ['admin'], badge: '⚠️', category: 'danger' },
+    { title: 'Purge Data', icon: Trash2, path: '/purge', roles: ['admin'], badge: '🔥', category: 'danger' }
   ];
 
   // 📊 STATS
