@@ -35,6 +35,7 @@ const GoldRatesManagement = () => {
     rate_date: new Date().toISOString().split('T')[0],
     rate_24k: '',
     rate_22k: '',
+    rate_20k: '',
     rate_18k: '',
     rate_14k: '',
     silver_rate: '',
@@ -65,6 +66,7 @@ const GoldRatesManagement = () => {
           rate_date: data.date,
           rate_24k: data.rate_24k,
           rate_22k: data.rate_22k,
+          rate_20k: data.rate_20k || '',
           rate_18k: data.rate_18k,
           rate_14k: data.rate_14k,
           silver_rate: data.silver_rate,
@@ -114,6 +116,7 @@ const GoldRatesManagement = () => {
           ...formData,
           rate_24k: parseFloat(formData.rate_24k),
           rate_22k: parseFloat(formData.rate_22k),
+          rate_20k: parseFloat(formData.rate_20k) || null,
           rate_18k: parseFloat(formData.rate_18k) || 0,
           rate_14k: parseFloat(formData.rate_14k) || 0,
           silver_rate: parseFloat(formData.silver_rate) || 0
@@ -188,19 +191,21 @@ const GoldRatesManagement = () => {
               <Calendar className="h-5 w-5" />
               Today's Rate - {new Date(todayRate.date).toLocaleDateString('en-IN')}
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
                 <p className="text-xs text-yellow-100 mb-1">24K Gold</p>
-                <p className="text-2xl font-bold flex items-center gap-1">
+                <p className="text-xl md:text-2xl font-bold flex items-center gap-1">
                   ₹{todayRate.rate_24k}
                 </p>
+                <p className="text-[10px] text-yellow-200">per gram</p>
               </div>
               <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
                 <p className="text-xs text-yellow-100 mb-1">22K Gold</p>
-                <p className="text-2xl font-bold flex items-center gap-1">
+                <p className="text-xl md:text-2xl font-bold flex items-center gap-1">
                   ₹{todayRate.rate_22k}
                   {todayRate.trend && getTrendIcon(todayRate.trend)}
                 </p>
+                <p className="text-[10px] text-yellow-200">per gram</p>
                 {todayRate.change_from_yesterday && (
                   <p className={`text-xs ${getTrendColor(todayRate.trend)}`}>
                     {todayRate.change_from_yesterday > 0 ? '+' : ''}
@@ -208,17 +213,27 @@ const GoldRatesManagement = () => {
                   </p>
                 )}
               </div>
+              {todayRate.rate_20k && (
+                <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
+                  <p className="text-xs text-yellow-100 mb-1">20K Gold</p>
+                  <p className="text-xl md:text-2xl font-bold">₹{todayRate.rate_20k}</p>
+                  <p className="text-[10px] text-yellow-200">per gram</p>
+                </div>
+              )}
               <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
                 <p className="text-xs text-yellow-100 mb-1">18K Gold</p>
-                <p className="text-2xl font-bold">₹{todayRate.rate_18k}</p>
+                <p className="text-xl md:text-2xl font-bold">₹{todayRate.rate_18k}</p>
+                <p className="text-[10px] text-yellow-200">per gram</p>
               </div>
               <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
                 <p className="text-xs text-yellow-100 mb-1">14K Gold</p>
-                <p className="text-2xl font-bold">₹{todayRate.rate_14k}</p>
+                <p className="text-xl md:text-2xl font-bold">₹{todayRate.rate_14k}</p>
+                <p className="text-[10px] text-yellow-200">per gram</p>
               </div>
               <div className="bg-white/20 backdrop-blur-sm rounded-lg p-3">
                 <p className="text-xs text-yellow-100 mb-1">Silver</p>
-                <p className="text-2xl font-bold">₹{todayRate.silver_rate}</p>
+                <p className="text-xl md:text-2xl font-bold">₹{todayRate.silver_rate}</p>
+                <p className="text-[10px] text-yellow-200">per kg</p>
               </div>
             </div>
           </Card>
@@ -257,61 +272,81 @@ const GoldRatesManagement = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
-                <Label htmlFor="rate_24k">24K Gold Rate (₹/gram) *</Label>
+                <Label htmlFor="rate_24k" className="font-semibold">24K Gold Rate (₹/gram) *</Label>
                 <Input
                   id="rate_24k"
                   type="number"
                   step="0.01"
                   value={formData.rate_24k}
                   onChange={(e) => setFormData({ ...formData, rate_24k: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 text-lg font-mono"
+                  placeholder="7800.00"
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="rate_22k">22K Gold Rate (₹/gram) *</Label>
+                <Label htmlFor="rate_22k" className="font-semibold">22K Gold Rate (₹/gram) *</Label>
                 <Input
                   id="rate_22k"
                   type="number"
                   step="0.01"
                   value={formData.rate_22k}
                   onChange={(e) => setFormData({ ...formData, rate_22k: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 text-lg font-mono"
+                  placeholder="7200.00"
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="rate_18k">18K Gold Rate (₹/gram)</Label>
+                <Label htmlFor="rate_20k" className="font-semibold">20K Gold Rate (₹/gram)</Label>
+                <Input
+                  id="rate_20k"
+                  type="number"
+                  step="0.01"
+                  value={formData.rate_20k}
+                  onChange={(e) => setFormData({ ...formData, rate_20k: e.target.value })}
+                  className="mt-1 text-lg font-mono"
+                  placeholder="6700.00"
+                />
+              </div>
+              <div>
+                <Label htmlFor="rate_18k" className="font-semibold">18K Gold Rate (₹/gram)</Label>
                 <Input
                   id="rate_18k"
                   type="number"
                   step="0.01"
                   value={formData.rate_18k}
                   onChange={(e) => setFormData({ ...formData, rate_18k: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 text-lg font-mono"
+                  placeholder="6200.00"
                 />
               </div>
               <div>
-                <Label htmlFor="rate_14k">14K Gold Rate (₹/gram)</Label>
+                <Label htmlFor="rate_14k" className="font-semibold">14K Gold Rate (₹/gram)</Label>
                 <Input
                   id="rate_14k"
                   type="number"
                   step="0.01"
                   value={formData.rate_14k}
                   onChange={(e) => setFormData({ ...formData, rate_14k: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 text-lg font-mono"
+                  placeholder="5500.00"
                 />
               </div>
               <div>
-                <Label htmlFor="silver_rate">Silver Rate (₹/gram)</Label>
+                <Label htmlFor="silver_rate" className="font-semibold flex items-center gap-2">
+                  <span className="text-gray-400">⚪</span> Silver Rate (₹/kg)
+                </Label>
                 <Input
                   id="silver_rate"
                   type="number"
                   step="0.01"
                   value={formData.silver_rate}
                   onChange={(e) => setFormData({ ...formData, silver_rate: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 text-lg font-mono"
+                  placeholder="92000.00"
                 />
+                <p className="text-xs text-slate-500 mt-1">Enter rate per kilogram</p>
               </div>
             </div>
 
