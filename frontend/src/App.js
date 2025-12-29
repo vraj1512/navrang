@@ -48,6 +48,13 @@ import TrackOrder from "./pages/TrackOrder";
 
 // 💳 Customer Finance
 import CustomerDebits from "./pages/CustomerDebits";
+import PaymentReminders from "./pages/PaymentReminders";
+
+// ✅ Approvals & Workflow
+import ApprovalsPage from "./pages/ApprovalsPage";
+
+// 🏦 Inventory
+import GoldInventory from "./pages/GoldInventory";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -424,6 +431,36 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <CustomerDebits />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Payment Reminders */}
+            <Route
+              path="/payment-reminders"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <PaymentReminders />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Approvals */}
+            <Route
+              path="/approvals"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <ApprovalsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Gold Inventory */}
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <GoldInventory />
                 </ProtectedRoute>
               }
             />
