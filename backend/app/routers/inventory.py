@@ -404,34 +404,36 @@ async def sync_gold_rates(
     Updates total_value for each purity based on latest rates
     """
     try:
-        # Get latest rates
-        rates = await db.gold_rates.find({}).sort("rate_date", -1).limit(10).to_list(None)
+        # Get latest gold rate entry
+        latest_rate = await db.gold_rates.find_one({}, sort=[("rate_date", -1)])
 
-        if not rates:
+        if not latest_rate:
             return {
-                "success": True,
-                "message": "No gold rates found"
+                "success": False,
+                "message": "No gold rates found. Please add gold rates first."
             }
 
-        # Build rate map (latest rate for each purity)
-        rate_map = {}
-        for rate in rates:
-            purity = rate.get("purity", "").upper()
-            if purity not in rate_map:
-                rate_map[purity] = rate.get("rate_per_gram", 0)
+        # Build rate map from latest gold rate entry
+        rate_map = {
+            "24K": latest_rate.get("rate_24k", 0),
+            "22K": latest_rate.get("rate_22k", 0),
+            "20K": latest_rate.get("rate_20k", 0) if latest_rate.get("rate_20k") else 0,
+            "18K": latest_rate.get("rate_18k", 0) if latest_rate.get("rate_18k") else 0,
+            "14K": latest_rate.get("rate_14k", 0) if latest_rate.get("rate_14k") else 0
+        }
 
         # Update balances
         balances = await db.inventory_balances.find({}).to_list(None)
         updated_count = 0
 
         for balance in balances:
-            purity = balance["purity"]
-            if purity in rate_map:
+            purity = balance["purity"].upper()
+            if purity in rate_map and rate_map[purity] > 0:
                 new_rate = rate_map[purity]
                 new_value = balance["current_stock_grams"] * new_rate
 
                 await db.inventory_balances.update_one(
-                    {"purity": purity},
+                    {"purity": balance["purity"]},
                     {
                         "$set": {
                             "current_rate_per_gram": new_rate,
@@ -441,13 +443,15 @@ async def sync_gold_rates(
                     }
                 )
                 updated_count += 1
+                logging.info(f"Updated {purity} inventory: {balance['current_stock_grams']}g × ₹{new_rate}/g = ₹{new_value}")
 
-        logging.info(f"Synced {updated_count} inventory balances with latest gold rates")
+        logging.info(f"Synced {updated_count} inventory balances with latest gold rates from {latest_rate['rate_date']}")
 
         return {
             "success": True,
-            "message": f"Synced {updated_count} purities with latest rates",
-            "rate_map": rate_map
+            "message": f"Synced {updated_count} purities with rates from {latest_rate['rate_date']}",
+            "rate_date": latest_rate["rate_date"],
+            "rate_map": {k: v for k, v in rate_map.items() if v > 0}
         }
 
     except Exception as e:

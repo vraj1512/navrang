@@ -118,7 +118,7 @@ const VoiceOrderEntry = () => {
   };
 
   const createOrderFromData = () => {
-    if (!extractedData?.order_data) {
+    if (!extractedData?.extracted_data) {
       toast.error('No order data available');
       return;
     }
@@ -126,8 +126,8 @@ const VoiceOrderEntry = () => {
     // Navigate to order form with pre-filled data
     navigate('/orders/new', {
       state: {
-        voiceOrderData: extractedData.order_data,
-        transcript: extractedData.transcript
+        voiceOrderData: extractedData.extracted_data,
+        transcript: extractedData.transcription
       }
     });
   };
@@ -288,37 +288,37 @@ const VoiceOrderEntry = () => {
             </div>
 
             {/* Transcript */}
-            {extractedData.transcript && (
+            {extractedData.transcription && (
               <div className="mb-4 p-3 bg-white/60 rounded-lg">
                 <p className="text-xs text-green-700 mb-1 font-semibold">Transcript:</p>
-                <p className="text-sm text-green-900 italic">"{extractedData.transcript}"</p>
+                <p className="text-sm text-green-900 italic">"{extractedData.transcription}"</p>
               </div>
             )}
 
             {/* Order Data */}
-            {extractedData.order_data && (
+            {extractedData.extracted_data && (
               <div className="space-y-2 text-sm mb-4">
                 <div className="grid grid-cols-2 gap-2">
-                  {extractedData.order_data.customer_name && (
+                  {extractedData.extracted_data.customer_name && (
                     <>
                       <div className="text-green-700">Customer:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.customer_name}</div>
+                      <div className="font-semibold text-green-900">{extractedData.extracted_data.customer_name}</div>
                     </>
                   )}
-                  {extractedData.order_data.phone && (
+                  {extractedData.extracted_data.phone && (
                     <>
                       <div className="text-green-700">Phone:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.phone}</div>
+                      <div className="font-semibold text-green-900">{extractedData.extracted_data.phone}</div>
                     </>
                   )}
-                  {extractedData.order_data.items && extractedData.order_data.items[0] && (
+                  {extractedData.extracted_data.items && extractedData.extracted_data.items[0] && (
                     <>
                       <div className="text-green-700">Item:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].description}</div>
+                      <div className="font-semibold text-green-900">{extractedData.extracted_data.items[0].description}</div>
                       <div className="text-green-700">Weight:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].weight_grams}g</div>
+                      <div className="font-semibold text-green-900">{extractedData.extracted_data.items[0].weight_grams}g</div>
                       <div className="text-green-700">Purity:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].purity}</div>
+                      <div className="font-semibold text-green-900">{extractedData.extracted_data.items[0].purity}</div>
                     </>
                   )}
                 </div>

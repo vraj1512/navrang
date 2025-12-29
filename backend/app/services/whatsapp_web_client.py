@@ -45,6 +45,10 @@ class WhatsAppWebClient:
     def initialize_driver(self):
         """Initialize Chrome driver with WhatsApp Web"""
         try:
+            # Ensure user data directory exists
+            user_data_dir = "/tmp/whatsapp_chrome_profile"
+            os.makedirs(user_data_dir, exist_ok=True)
+
             chrome_options = Options()
             chrome_options.add_argument("--headless")  # Run in background
             chrome_options.add_argument("--no-sandbox")
@@ -53,11 +57,17 @@ class WhatsAppWebClient:
             chrome_options.add_argument("--window-size=1920,1080")
 
             # User data directory for session persistence
-            user_data_dir = "/tmp/whatsapp_chrome_profile"
             chrome_options.add_argument(f"--user-data-dir={user_data_dir}")
 
             # Initialize driver
-            self.driver = webdriver.Chrome(options=chrome_options)
+            try:
+                self.driver = webdriver.Chrome(options=chrome_options)
+            except Exception as driver_error:
+                logging.error(f"❌ ChromeDriver error: {driver_error}")
+                logging.error("💡 Make sure Chrome and ChromeDriver are installed on the server")
+                logging.error("💡 For Render deployment, add buildpack: https://github.com/heroku/heroku-buildpack-google-chrome")
+                raise Exception("Chrome/ChromeDriver not available. Please install Chrome and ChromeDriver on the server.")
+
             self.driver.get("https://web.whatsapp.com")
 
             logging.info("✅ WhatsApp Web driver initialized")
