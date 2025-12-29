@@ -119,6 +119,7 @@ async def extract_order_from_voice(
         )
 
         return {
+            "success": True,
             "transcription": transcription_result["transcription"],
             "transcription_provider": transcription_result["provider"],
             "duration_seconds": transcription_result.get("duration_seconds"),

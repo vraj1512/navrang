@@ -52,9 +52,9 @@ const PaymentReminders = () => {
       const data = await response.json();
 
       if (response.ok) {
-        setReminders(data.reminders || []);
+        setReminders(data.items || []);
       } else {
-        toast.error('Failed to load reminders');
+        toast.error(data.detail || 'Failed to load reminders');
       }
     } catch (error) {
       console.error('Fetch reminders error:', error);

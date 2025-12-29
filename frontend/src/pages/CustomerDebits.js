@@ -58,9 +58,9 @@ const CustomerDebits = () => {
       const data = await response.json();
 
       if (response.ok) {
-        setDebits(data.debits || []);
+        setDebits(data.items || []);
       } else {
-        toast.error('Failed to load debits');
+        toast.error(data.detail || 'Failed to load debits');
       }
     } catch (error) {
       console.error('Fetch debits error:', error);
