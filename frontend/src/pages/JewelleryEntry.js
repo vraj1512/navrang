@@ -258,19 +258,23 @@ const JewelleryEntry = () => {
         headers: { "Content-Type": "multipart/form-data" }
       });
 
+      // CRITICAL FIX: Convert relative API URL to full URL for preview
+      // Backend returns: "/api/images/filename.jpg"
+      // Frontend needs: "https://api.nj.zexus.co/api/images/filename.jpg"
       const imageUrl = response.data.url;
+      const fullImageUrl = convertToApiUrl(imageUrl);
 
       if (type === "voucher") {
         // Add to voucher images array
         setVoucherImages(prev => [...prev, response.data.url]);
-        setVoucherPreviews(prev => [...prev, imageUrl]);
+        setVoucherPreviews(prev => [...prev, fullImageUrl]);  // Use full URL for preview
         validateField("voucherImages", [...voucherImages, response.data.url]);
         markFieldTouched("voucherImages");
         toast.success(`✅ Voucher page ${voucherImages.length + 1} uploaded!`, { id: loadingToastId });
       } else {
         const updatedItems = [...items];
         updatedItems[index].jewellery_image = response.data.url;
-        updatedItems[index].jewellery_preview = imageUrl;
+        updatedItems[index].jewellery_preview = fullImageUrl;  // Use full URL for preview
         setItems(updatedItems);
         toast.success("✅ Item image uploaded successfully!", { id: loadingToastId });
       }

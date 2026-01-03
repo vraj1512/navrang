@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../utils/api";
+import { convertToApiUrl } from "../utils/imageUtils";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -181,8 +182,14 @@ const SettlementForm = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      setVoucherImage(response.data.url);
-      setVoucherPreview(response.data.url);
+      // CRITICAL FIX: Convert relative API URL to full URL for preview
+      // Backend returns: "/api/images/filename.jpg"
+      // Frontend needs: "https://api.nj.zexus.co/api/images/filename.jpg"
+      const imageUrl = response.data.url;
+      const fullImageUrl = convertToApiUrl(imageUrl);
+
+      setVoucherImage(imageUrl);
+      setVoucherPreview(fullImageUrl);  // Use full URL for preview
       toast.success('✅ Voucher uploaded & compressed!', { id: loadingToastId });
     } catch (error) {
       console.error('Error uploading voucher:', error);
