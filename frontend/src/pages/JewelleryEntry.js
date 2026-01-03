@@ -70,7 +70,78 @@ const JewelleryEntry = () => {
 
   useEffect(() => {
     fetchSuppliers();
+    loadDraft();
   }, []);
+
+  // 🚨 CRITICAL FIX: Auto-save draft to prevent orphaned images
+  useEffect(() => {
+    // Save draft whenever form state changes (debounced)
+    const timer = setTimeout(() => {
+      if (selectedSupplier || items.some(item => item.jewellery_image) || voucherImages.length > 0) {
+        saveDraft();
+      }
+    }, 1000); // Debounce 1 second
+
+    return () => clearTimeout(timer);
+  }, [selectedSupplier, items, voucherImages, voucherPreviews, notes, currentStep]);
+
+  // Save draft to localStorage
+  const saveDraft = () => {
+    try {
+      const draft = {
+        selectedSupplier,
+        items,
+        voucherImages,
+        voucherPreviews,
+        notes,
+        currentStep,
+        savedAt: new Date().toISOString()
+      };
+      localStorage.setItem('jewellery_entry_draft', JSON.stringify(draft));
+    } catch (error) {
+      console.error('Error saving draft:', error);
+    }
+  };
+
+  // Load draft from localStorage
+  const loadDraft = () => {
+    try {
+      const draftStr = localStorage.getItem('jewellery_entry_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        const savedAt = new Date(draft.savedAt);
+        const hoursSince = (new Date() - savedAt) / (1000 * 60 * 60);
+
+        // Only restore if saved within last 24 hours
+        if (hoursSince < 24) {
+          const restore = window.confirm(
+            `Found unsaved entry from ${savedAt.toLocaleString()}. Would you like to continue where you left off?`
+          );
+          if (restore) {
+            setSelectedSupplier(draft.selectedSupplier);
+            setItems(draft.items);
+            setVoucherImages(draft.voucherImages);
+            setVoucherPreviews(draft.voucherPreviews);
+            setNotes(draft.notes || '');
+            setCurrentStep(draft.currentStep || 1);
+            toast.success('Draft restored! Continue your entry.');
+          } else {
+            clearDraft();
+          }
+        } else {
+          // Draft too old, clear it
+          clearDraft();
+        }
+      }
+    } catch (error) {
+      console.error('Error loading draft:', error);
+    }
+  };
+
+  // Clear draft
+  const clearDraft = () => {
+    localStorage.removeItem('jewellery_entry_draft');
+  };
 
   const fetchSuppliers = async () => {
     try {
@@ -504,6 +575,9 @@ const JewelleryEntry = () => {
 
       await apiClient.post('/jewellery-entries', entryData);
       toast.success(`✅ Jewellery entry created successfully with ${voucherImages.length} voucher page(s)!`);
+
+      // Clear draft from localStorage
+      clearDraft();
 
       // Reset form
       setCurrentStep(1);
