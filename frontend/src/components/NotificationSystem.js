@@ -160,11 +160,18 @@ const NotificationSystem = () => {
     return `${data.fine_payable || 0}g fine`;
   };
 
+  // Debug logging
+  console.log('NotificationSystem - User:', user);
+  console.log('NotificationSystem - isAdmin():', isAdmin());
+  console.log('NotificationSystem - user?.role:', user?.role);
+
   // Don't show for non-admin users
   if (!isAdmin()) {
+    console.log('NotificationSystem - Returning null (not admin)');
     return null;
   }
 
+  console.log('NotificationSystem - Rendering notification bell');
   return (
     <>
       {/* Notification Sound */}
