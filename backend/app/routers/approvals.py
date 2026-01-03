@@ -8,7 +8,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
 import logging
 import os
-from urllib.parse import urlparse
+from app.utils.image_utils import extract_r2_key_from_url  # 🚨 CRITICAL FIX: Use centralized URL parser
 
 # Import dependencies from app/
 from app import database
@@ -31,27 +31,6 @@ router = APIRouter()
 
 
 # ==================== HELPER FUNCTIONS ====================
-
-def extract_r2_key_from_url(url: str) -> str:
-    """
-    Extract R2 object key from full URL.
-
-    Example:
-    https://pub-xxxxx.r2.dev/jewellery/2024/12/xxx.jpg
-    -> jewellery/2024/12/xxx.jpg
-    """
-    if not url:
-        return None
-
-    try:
-        parsed = urlparse(url)
-        # Remove leading slash if present
-        key = parsed.path.lstrip('/')
-        return key
-    except Exception as e:
-        logging.error(f"Failed to parse URL {url}: {e}")
-        return None
-
 
 def delete_image_from_r2(image_url: str) -> bool:
     """
