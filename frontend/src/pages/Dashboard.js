@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import NotificationSystem from '../components/NotificationSystem';
 import RatesTicker from '../components/RatesTicker';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -187,6 +188,9 @@ const Dashboard = () => {
               </div>
 
               <div className="flex items-center gap-1 md:gap-3">
+                {/* Notification Bell - Before dark mode toggle */}
+                <NotificationSystem />
+
                 <Button
                   variant="ghost"
                   size="sm"
