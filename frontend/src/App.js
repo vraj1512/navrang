@@ -36,13 +36,6 @@ import OrderTemplateForm from "./pages/orders/OrderTemplateForm";  // Phase 16
 // 💰 Gold Rates Management
 import GoldRatesManagement from "./pages/GoldRatesManagement";
 
-// 📨 Bulk WhatsApp Marketing System
-import BulkWhatsAppDashboard from "./pages/bulk-whatsapp/BulkWhatsAppDashboard";
-import CreateCampaign from "./pages/bulk-whatsapp/CreateCampaign";
-import UploadRecipients from "./pages/bulk-whatsapp/UploadRecipients";
-import CampaignDetail from "./pages/bulk-whatsapp/CampaignDetail";
-import WhatsAppConnection from "./pages/WhatsAppConnection";
-
 // 🔍 Customer Portal - Phase 18
 import TrackOrder from "./pages/TrackOrder";
 
@@ -369,58 +362,6 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <GoldRatesManagement />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* 📨 BULK WHATSAPP MARKETING SYSTEM */}
-
-            {/* Bulk WhatsApp Dashboard - Campaign List */}
-            <Route
-              path="/bulk-whatsapp"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <BulkWhatsAppDashboard />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Create New Campaign */}
-            <Route
-              path="/bulk-whatsapp/create"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <CreateCampaign />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Upload Recipients for Campaign */}
-            <Route
-              path="/bulk-whatsapp/campaigns/:campaignId/upload"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <UploadRecipients />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Campaign Detail & Progress */}
-            <Route
-              path="/bulk-whatsapp/campaigns/:campaignId"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <CampaignDetail />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* WhatsApp Web Connection */}
-            <Route
-              path="/whatsapp-connection"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <WhatsAppConnection />
                 </ProtectedRoute>
               }
             />

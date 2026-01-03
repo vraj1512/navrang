@@ -53,10 +53,6 @@ from app.routers import (
     customer_portal_router,  # Phase 18
     # 🤖 AI SERVICES
     ai_router,
-    # 📱 WHATSAPP WEB
-    whatsapp_web_router,
-    # 📨 BULK WHATSAPP
-    bulk_whatsapp_router,
 )
 
 # Validate configuration on startup
@@ -127,13 +123,7 @@ app.include_router(customer_portal_router, prefix="/api")  # Phase 18: Customer 
 # 🤖 AI SERVICES (Phase 13 & 14)
 app.include_router(ai_router, prefix="/api")
 
-# 📱 WHATSAPP WEB (Phase 15)
-app.include_router(whatsapp_web_router, prefix="/api")
-
-# 📨 BULK WHATSAPP MARKETING
-app.include_router(bulk_whatsapp_router, prefix="/api")
-
-logging.info("✅ All 150+ API endpoints loaded across 24 routers (including AI, WhatsApp & Bulk Marketing)")
+logging.info("✅ All 140+ API endpoints loaded across 22 routers (including AI Services)")
 
 # ============ CORS CONFIGURATION ============
 

@@ -129,10 +129,6 @@ const Dashboard = () => {
     // Approvals & Workflow
     { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'], badge: 'NEW', category: 'workflow' },
 
-    // Marketing
-    { title: 'WhatsApp', icon: MessageSquare, path: '/bulk-whatsapp', roles: ['admin'], category: 'marketing' },
-    { title: 'WA Connection', icon: MessageSquare, path: '/whatsapp-connection', roles: ['admin'], badge: 'NEW', category: 'marketing' },
-
     // Analytics & Reports
     { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'], category: 'analytics' },
 
