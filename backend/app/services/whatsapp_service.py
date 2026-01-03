@@ -24,7 +24,7 @@ from enum import Enum
 class WhatsAppProvider(str, Enum):
     TWILIO = "twilio"
     WHATSAPP_BUSINESS = "whatsapp_business"
-    WHATSAPP_WEB = "whatsapp_web"  # User's personal WhatsApp (scan QR code)
+    META_API = "meta_api"  # Meta WhatsApp Business API (Cloud API)
     TEST_MODE = "test_mode"
 
 
@@ -110,8 +110,8 @@ async def send_whatsapp_message(
         return await _send_via_twilio(phone_cleaned, message, notification_type)
     elif provider == WhatsAppProvider.WHATSAPP_BUSINESS and WhatsAppConfig.is_whatsapp_business_configured():
         return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
-    elif provider == WhatsAppProvider.WHATSAPP_WEB:
-        return await _send_via_whatsapp_web(phone_cleaned, message, notification_type)
+    elif provider == WhatsAppProvider.META_API and WhatsAppConfig.is_whatsapp_business_configured():
+        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
     else:
         # Test mode - just log
         return _send_test_mode(phone_cleaned, message, notification_type)
@@ -206,39 +206,6 @@ async def _send_via_whatsapp_business(phone: str, message: str, notification_typ
             "success": False,
             "error": str(e),
             "provider": "whatsapp_business"
-        }
-
-
-async def _send_via_whatsapp_web(phone: str, message: str, notification_type: NotificationType) -> Dict:
-    """Send WhatsApp message via WhatsApp Web (user's personal account)"""
-    try:
-        from app.services.whatsapp_web_client import send_whatsapp_web_message
-
-        result = await send_whatsapp_web_message(phone, message)
-
-        if result.get("success"):
-            logging.info(f"✅ WhatsApp sent via WhatsApp Web to {phone}")
-            return {
-                "success": True,
-                "provider": "whatsapp_web",
-                "sent_at": result.get("timestamp", datetime.now().isoformat()),
-                "to": phone,
-                "type": notification_type
-            }
-        else:
-            logging.error(f"❌ WhatsApp Web error: {result.get('error')}")
-            return {
-                "success": False,
-                "error": result.get("error", "Unknown error"),
-                "provider": "whatsapp_web"
-            }
-
-    except Exception as e:
-        logging.error(f"❌ WhatsApp Web error: {e}")
-        return {
-            "success": False,
-            "error": str(e),
-            "provider": "whatsapp_web"
         }
 
 
