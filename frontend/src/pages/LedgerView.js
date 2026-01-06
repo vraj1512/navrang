@@ -22,7 +22,8 @@ import {
   TrendingUp,
   TrendingDown,
   DollarSign,
-  Scale
+  Scale,
+  Calculator
 } from 'lucide-react';
 
 // 🎨 NEW: Smart Ledger Components
@@ -42,6 +43,7 @@ const LedgerView = () => {
   const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
   const [editingEntry, setEditingEntry] = useState(null);
   const [editingSettlement, setEditingSettlement] = useState(null);
+  const [showCalculation, setShowCalculation] = useState(false);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -712,9 +714,18 @@ const LedgerView = () => {
                   <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Transaction Timeline
                   </h3>
-                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
-                    {filteredEntries.length} {filteredEntries.length === 1 ? 'transaction' : 'transactions'}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <Button
+                      onClick={() => setShowCalculation(true)}
+                      className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-lg"
+                    >
+                      <Calculator className="w-4 h-4 mr-2" />
+                      Verify Calculation
+                    </Button>
+                    <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                      {filteredEntries.length} {filteredEntries.length === 1 ? 'transaction' : 'transactions'}
+                    </span>
+                  </div>
                 </div>
                 <div className="space-y-4">
                   {filteredEntries.map((entry, index) => (
@@ -1354,6 +1365,123 @@ const LedgerView = () => {
                 >
                   Cancel
                 </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Calculation Breakdown Modal */}
+      <Dialog open={showCalculation} onOpenChange={setShowCalculation}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl flex items-center gap-2">
+              <Calculator className="w-6 h-6 text-blue-600" />
+              Calculation Verification
+            </DialogTitle>
+          </DialogHeader>
+
+          {supplierDetails && supplierDetails.calculation_breakdown && (
+            <div className="space-y-6 mt-4">
+              {/* Fine Metal Calculation */}
+              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 rounded-xl p-5 border-2 border-amber-200">
+                <h3 className="text-lg font-bold text-amber-800 mb-4 flex items-center gap-2">
+                  <Scale className="w-5 h-5" />
+                  Fine Metal Balance
+                </h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Total from Entries:</span>
+                    <span className="font-bold text-amber-700 text-lg">
+                      +{supplierDetails.calculation_breakdown.fine_calculation.total_from_entries.toFixed(3)}g
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Total Settled:</span>
+                    <span className="font-bold text-green-700 text-lg">
+                      -{supplierDetails.calculation_breakdown.fine_calculation.total_settled.toFixed(3)}g
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Total Returned:</span>
+                    <span className="font-bold text-red-700 text-lg">
+                      -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
+                    </span>
+                  </div>
+                  <hr className="border-amber-300 my-3" />
+                  <div className="flex justify-between items-center text-lg font-bold">
+                    <span className="text-amber-900">BALANCE:</span>
+                    <span className="text-amber-900 text-2xl">
+                      {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                  {supplierDetails.calculation_breakdown.fine_calculation.formula}
+                </div>
+              </div>
+
+              {/* Cash Calculation */}
+              <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-5 border-2 border-green-200">
+                <h3 className="text-lg font-bold text-green-800 mb-4 flex items-center gap-2">
+                  <DollarSign className="w-5 h-5" />
+                  Cash Balance
+                </h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Total from Entries:</span>
+                    <span className="font-bold text-green-700 text-lg">
+                      +₹{supplierDetails.calculation_breakdown.cash_calculation.total_from_entries.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Rate Cut Conversions:</span>
+                    <span className="font-bold text-amber-700 text-lg">
+                      +₹{supplierDetails.calculation_breakdown.cash_calculation.total_rate_cut_added.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-700">Total Cash Paid:</span>
+                    <span className="font-bold text-red-700 text-lg">
+                      -₹{supplierDetails.calculation_breakdown.cash_calculation.total_cash_paid.toLocaleString()}
+                    </span>
+                  </div>
+                  <hr className="border-green-300 my-3" />
+                  <div className="flex justify-between items-center text-lg font-bold">
+                    <span className="text-green-900">BALANCE:</span>
+                    <span className="text-green-900 text-2xl">
+                      ₹{supplierDetails.calculation_breakdown.cash_calculation.balance.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                  {supplierDetails.calculation_breakdown.cash_calculation.formula}
+                </div>
+              </div>
+
+              {/* Transaction Summary */}
+              <div className="bg-gray-50 rounded-xl p-5">
+                <h4 className="font-bold text-gray-800 mb-3">Transaction Summary</h4>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <p className="text-gray-600 text-sm mb-1">Entries</p>
+                    <p className="text-3xl font-bold text-purple-600">
+                      {supplierDetails.calculation_breakdown.counts.entries}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600 text-sm mb-1">Settlements</p>
+                    <p className="text-3xl font-bold text-green-600">
+                      {supplierDetails.calculation_breakdown.counts.settlements}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600 text-sm mb-1">Returns</p>
+                    <p className="text-3xl font-bold text-red-600">
+                      {supplierDetails.calculation_breakdown.counts.returns}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           )}
