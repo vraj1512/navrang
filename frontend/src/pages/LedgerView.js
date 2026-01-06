@@ -25,10 +25,8 @@ import {
   Scale
 } from 'lucide-react';
 
-// 🎨 NEW: Smart Ledger Components
-import TimelineEntry from "../components/ledger/TimelineEntry";
+// 🎨 Smart Ledger Components
 import BalanceTracker from "../components/ledger/BalanceTracker";
-import SmartFilters from "../components/ledger/SmartFilters";
 import ImprovedLedgerDisplay from "../components/ledger/ImprovedLedgerDisplay";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -38,7 +36,6 @@ const LedgerView = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [supplierDetails, setSupplierDetails] = useState(null);
-  const [fullEntries, setFullEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
   const [editingEntry, setEditingEntry] = useState(null);
@@ -83,7 +80,6 @@ const LedgerView = () => {
   const fetchSupplierDetails = async (supplierId) => {
     if (!supplierId) {
       setSupplierDetails(null);
-      setFullEntries([]);
       return;
     }
 
