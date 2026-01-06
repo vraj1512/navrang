@@ -195,9 +195,28 @@ const SupplierReturnForm = () => {
     }
   };
 
-  const handleDownloadPDF = () => {
-    if (returnId) {
-      window.open(`/api/supplier-returns/${returnId}/pdf`, '_blank');
+  const handleDownloadPDF = async () => {
+    if (!returnId) return;
+
+    try {
+      const response = await apiClient.get(`/supplier-returns/${returnId}/pdf`, {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `supplier_return_${returnId.slice(-6)}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast.success('Return voucher PDF downloaded successfully!');
+    } catch (error) {
+      console.error('Error downloading return PDF:', error);
+      toast.error('Failed to download PDF. Please try again.');
     }
   };
 
