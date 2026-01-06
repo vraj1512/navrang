@@ -543,6 +543,22 @@ const TimelineEntry = ({
                 <span className="hidden sm:inline">Delete</span>
               </Button>
             )}
+
+            {/* 🚨 NEW: Delete button for supplier returns */}
+            {isSupplierReturn && (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete && onDelete(entry.id, entry.date);
+                }}
+                className="rounded-lg shadow-md hover:shadow-lg transition-all bg-red-600 hover:bg-red-700"
+              >
+                <Trash2 className="w-4 h-4 mr-1" />
+                <span className="hidden sm:inline">Delete</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
