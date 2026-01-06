@@ -497,6 +497,37 @@ const TimelineEntry = ({
                 PDF
               </Button>
             )}
+
+            {/* Return PDF Download */}
+            {isSupplierReturn && (
+              <Button
+                size="sm"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  try {
+                    const apiClient = (await import('../../utils/api')).default;
+                    const response = await apiClient.get(`/supplier-returns/${entry.id}/pdf`, {
+                      responseType: 'blob'
+                    });
+                    const blob = new Blob([response.data], { type: 'application/pdf' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `return_${entry.id.slice(-6)}_${new Date().toISOString().split('T')[0]}.pdf`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Error downloading return PDF:', error);
+                  }
+                }}
+                className="bg-red-100 hover:bg-red-200 text-red-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+              >
+                <Download className="w-3 h-3 mr-1" />
+                Return PDF
+              </Button>
+            )}
           </div>
 
           {/* Action Buttons */}
