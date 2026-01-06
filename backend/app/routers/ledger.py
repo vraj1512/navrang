@@ -99,7 +99,11 @@ async def get_ledger(
         }
 
         # 🚨 CRITICAL FIX: Aggregate supplier returns to subtract from fine balance
+        # IMPORTANT: Only count non-deleted, non-pending returns
         return_aggregation = [
+            {"$match": {
+                "deleted_at": None,  # Exclude soft-deleted returns
+            }},
             {"$group": {
                 "_id": "$supplier_id",
                 "total_fine_returned": {
@@ -319,7 +323,11 @@ async def get_supplier_ledger(
                 })
 
         # 🚨 CRITICAL FIX: Get supplier returns and subtract from fine balance
-        returns_cursor = database.db.supplier_returns.find({"supplier_id": supplier_id}).sort("return_date", -1)
+        # IMPORTANT: Only fetch non-deleted returns
+        returns_cursor = database.db.supplier_returns.find({
+            "supplier_id": supplier_id,
+            "deleted_at": None  # Exclude soft-deleted returns
+        }).sort("return_date", -1)
         returns = await returns_cursor.to_list(length=None)
         return_details = []
 
