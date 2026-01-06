@@ -119,8 +119,25 @@ const LedgerView = () => {
           }));
       }
 
-      // Combine approved and pending entries
-      allEntries = [...allEntries, ...pendingEntries];
+      // 🚨 CRITICAL FIX: Include supplier returns from ledger response
+      let supplierReturns = [];
+      if (ledgerRes.data.returns && Array.isArray(ledgerRes.data.returns)) {
+        // Transform returns to match entry structure for timeline display
+        supplierReturns = ledgerRes.data.returns.map(returnItem => ({
+          ...returnItem,
+          // Use return_date as entry_date for timeline sorting
+          entry_date: returnItem.date,
+          // Mark as supplier return for display logic
+          isSupplierReturn: true,
+          // Preserve all return-specific fields
+          return_reason: returnItem.reason,
+          courier: returnItem.courier,
+          tracking_number: returnItem.tracking_number
+        }));
+      }
+
+      // Combine approved entries, pending entries, and supplier returns
+      allEntries = [...allEntries, ...pendingEntries, ...supplierReturns];
 
       // Filter entries for this supplier
       const supplierEntries = allEntries.filter(entry =>
@@ -675,7 +692,7 @@ const LedgerView = () => {
                       key={entry.id}
                       entry={entry}
                       entryNumber={filteredEntries.length - index}
-                      type={entry.settlement_date ? 'settlement' : 'entry'}
+                      type={entry.isSupplierReturn ? 'return' : (entry.settlement_date ? 'settlement' : 'entry')}
                       onEdit={handleEditEntry}
                       onDelete={entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry}
                       onDownloadPDF={downloadSettlementPDF}

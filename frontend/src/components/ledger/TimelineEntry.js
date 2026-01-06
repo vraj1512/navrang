@@ -44,6 +44,7 @@ const TimelineEntry = ({
   const [isExpanded, setIsExpanded] = useState(false);
 
   const isSettlement = type === 'settlement';
+  const isSupplierReturn = type === 'return';
   const isPending = entry.status === 'pending';
 
   // Format date beautifully - "23 Dec 2024 • 6:30 PM"
@@ -71,6 +72,21 @@ const TimelineEntry = ({
         purities: [],
         itemCount: 0,
         notes: entry.notes || ''
+      };
+    }
+
+    if (isSupplierReturn) {
+      // Parse the fine metal returned from the amount string (e.g., "5.0g (Returned)")
+      const fineReturned = parseFloat(entry.amount) || 0;
+      return {
+        totalFine: fineReturned,
+        totalCash: 0,
+        purities: [],
+        itemCount: 1,
+        notes: entry.notes || '',
+        returnReason: entry.return_reason || entry.reason,
+        courier: entry.courier,
+        trackingNumber: entry.tracking_number
       };
     }
 
@@ -120,6 +136,17 @@ const TimelineEntry = ({
 
   // Determine card styling based on type
   const getCardStyle = () => {
+    if (isSupplierReturn) {
+      return {
+        gradient: 'bg-gradient-to-br from-red-50 via-orange-50 to-rose-50',
+        border: 'border-l-4 border-red-500',
+        accentColor: 'text-red-700',
+        badgeColor: 'bg-red-100 text-red-800',
+        icon: '📦',
+        iconBg: 'bg-gradient-to-br from-red-400 to-orange-500'
+      };
+    }
+
     if (isSettlement) {
       return {
         gradient: 'bg-gradient-to-br from-emerald-50 via-green-50 to-teal-50',
@@ -199,11 +226,16 @@ const TimelineEntry = ({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <h3 className="text-xl font-bold text-gray-900">
-                {isSettlement ? 'Settlement' : 'Jewellery Entry'}
+                {isSupplierReturn ? 'Supplier Return' : (isSettlement ? 'Settlement' : 'Jewellery Entry')}
               </h3>
               {isPending && (
                 <Badge className="bg-yellow-500 text-white text-xs px-2 py-0.5">
                   PENDING
+                </Badge>
+              )}
+              {isSupplierReturn && summary.returnReason && (
+                <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
+                  {summary.returnReason.toUpperCase().replace('_', ' ')}
                 </Badge>
               )}
             </div>
@@ -274,17 +306,17 @@ const TimelineEntry = ({
 
           {/* Total Fine & Cash - Large, Prominent Display */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Total Fine Payable */}
-            {((!isSettlement && summary.totalFine > 0) || (isSettlement && summary.totalFine > 0)) && (
-              <div className="bg-gradient-to-br from-amber-100 to-yellow-100 rounded-xl p-3 border-2 border-amber-200">
+            {/* Total Fine Payable / Fine Returned */}
+            {((!isSettlement && !isSupplierReturn && summary.totalFine > 0) || (isSettlement && summary.totalFine > 0) || (isSupplierReturn && summary.totalFine > 0)) && (
+              <div className={`bg-gradient-to-br ${isSupplierReturn ? 'from-red-100 to-orange-100 border-red-200' : 'from-amber-100 to-yellow-100 border-amber-200'} rounded-xl p-3 border-2`}>
                 <div className="flex items-center gap-2 mb-1">
-                  <Scale className="w-4 h-4 text-amber-700" />
-                  <span className="text-xs font-semibold text-amber-700 uppercase">
-                    {isSettlement ? 'Fine Settled' : 'Fine Payable'}
+                  <Scale className={`w-4 h-4 ${isSupplierReturn ? 'text-red-700' : 'text-amber-700'}`} />
+                  <span className={`text-xs font-semibold ${isSupplierReturn ? 'text-red-700' : 'text-amber-700'} uppercase`}>
+                    {isSupplierReturn ? 'Fine Returned' : (isSettlement ? 'Fine Settled' : 'Fine Payable')}
                   </span>
                 </div>
-                <p className="text-2xl font-bold text-amber-800">
-                  {isSettlement ? '-' : '+'}{summary.totalFine.toFixed(3)}g
+                <p className={`text-2xl font-bold ${isSupplierReturn ? 'text-red-800' : 'text-amber-800'}`}>
+                  {isSupplierReturn ? '-' : (isSettlement ? '-' : '+')}{summary.totalFine.toFixed(3)}g
                 </p>
               </div>
             )}
@@ -304,6 +336,26 @@ const TimelineEntry = ({
               </div>
             )}
           </div>
+
+          {/* Shipping Details (for supplier returns) */}
+          {isSupplierReturn && (summary.courier || summary.trackingNumber) && (
+            <div className="mt-3 bg-red-50 rounded-lg p-3 border border-red-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                {summary.courier && (
+                  <div>
+                    <span className="font-semibold text-red-900">Courier:</span>
+                    <span className="ml-2 text-gray-700">{summary.courier}</span>
+                  </div>
+                )}
+                {summary.trackingNumber && (
+                  <div>
+                    <span className="font-semibold text-red-900">Tracking:</span>
+                    <span className="ml-2 text-gray-700 font-mono">{summary.trackingNumber}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Notes Preview - First Line */}
           {summary.notes && (
