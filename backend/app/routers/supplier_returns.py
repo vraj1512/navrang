@@ -305,6 +305,88 @@ async def delete_supplier_return(
         raise HTTPException(status_code=500, detail=f"Failed to delete supplier return: {str(e)}")
 
 
+@router.post("/supplier-returns/bulk-delete")
+async def bulk_delete_duplicate_returns(
+    entry_id: str,
+    item_index: int,
+    keep_return_id: str = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    EMERGENCY ENDPOINT: Bulk delete duplicate returns for the same entry+item.
+    Keeps the specified return_id, deletes all others.
+
+    Use case: Clean up when same item was returned multiple times by mistake.
+    """
+    try:
+        from app.utils.datetime_utils import get_ist_now_isoformat
+
+        # Find all returns for this entry+item
+        all_returns = await database.db.supplier_returns.find({
+            "entry_id": entry_id,
+            "item_index": item_index,
+            "deleted_at": None
+        }).to_list(None)
+
+        if len(all_returns) == 0:
+            raise HTTPException(status_code=404, detail="No returns found for this entry+item")
+
+        if len(all_returns) == 1:
+            return {
+                "message": "Only 1 return found, no duplicates to delete",
+                "kept_count": 1,
+                "deleted_count": 0
+            }
+
+        # If keep_return_id not specified, keep the first one (oldest)
+        if not keep_return_id:
+            all_returns.sort(key=lambda x: x.get('created_at', ''))
+            keep_return_id = all_returns[0]['id']
+
+        # Verify the keep_return_id exists
+        keep_return = next((r for r in all_returns if r['id'] == keep_return_id), None)
+        if not keep_return:
+            raise HTTPException(status_code=400, detail=f"Return ID {keep_return_id} not found in this entry+item")
+
+        # Get supplier_id for cache invalidation
+        supplier_id = keep_return['supplier_id']
+
+        # Delete all others
+        duplicates = [r for r in all_returns if r['id'] != keep_return_id]
+
+        deleted_ids = []
+        for dup in duplicates:
+            result = await database.db.supplier_returns.update_one(
+                {"id": dup['id']},
+                {"$set": {
+                    "deleted_at": get_ist_now_isoformat(),
+                    "deleted_by": current_user["username"],
+                    "deletion_reason": f"Duplicate return - keeping {keep_return_id[-6:]}"
+                }}
+            )
+            if result.modified_count > 0:
+                deleted_ids.append(dup['id'][-6:])
+
+        # Invalidate cache
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache("ledger:all")
+
+        return {
+            "message": "Duplicate returns deleted successfully",
+            "kept_return_id": keep_return_id[-6:],
+            "deleted_count": len(deleted_ids),
+            "deleted_ids": deleted_ids,
+            "entry_id": entry_id,
+            "item_index": item_index
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error bulk deleting duplicate returns: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to bulk delete: {str(e)}")
+
+
 @router.get("/suppliers/{supplier_id}/entries")
 async def get_supplier_entries(
     supplier_id: str,
