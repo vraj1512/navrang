@@ -106,8 +106,9 @@ async def create_supplier_return(
         return_dict["created_by_name"] = current_user["full_name"]
         await database.db.supplier_returns.insert_one(return_dict)
 
-        # Invalidate supplier ledger cache
+        # 🚨 CRITICAL FIX: Invalidate BOTH supplier-specific AND global ledger cache
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+        await invalidate_cache("ledger:all")  # ✅ FIX: Invalidate global ledger too
 
         return return_obj
 

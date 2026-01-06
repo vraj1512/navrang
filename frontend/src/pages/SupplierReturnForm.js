@@ -178,12 +178,14 @@ const SupplierReturnForm = () => {
       if (response.data.id) {
         // Direct creation (admin)
         setReturnId(response.data.id);
-        toast.success('Supplier return created successfully!');
-        setTimeout(() => navigate('/'), 2000);
+        toast.success('Supplier return created successfully! PDF available for download.');
+        // Don't navigate immediately - let user download PDF
       } else if (response.data.approval_id) {
         // Sent for approval (staff)
-        toast.success('Return submitted for admin approval');
-        setTimeout(() => navigate('/'), 2000);
+        toast.success('Return submitted for admin approval. PDF will be available after approval.', {
+          duration: 4000
+        });
+        setTimeout(() => navigate('/'), 3000);
       }
     } catch (error) {
       console.error('Error creating supplier return:', error);
