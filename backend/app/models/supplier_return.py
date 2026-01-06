@@ -62,6 +62,10 @@ class SupplierReturn(BaseModel):
     acknowledged_at: Optional[str] = None
     acknowledged_by_supplier: Optional[bool] = False
 
+    # Soft delete support
+    deleted_at: Optional[str] = None
+    deleted_by: Optional[str] = None
+
     class Config:
         extra = "ignore"
 

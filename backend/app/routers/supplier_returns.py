@@ -86,6 +86,18 @@ async def create_supplier_return(
                 detail=f"Item does not belong to supplier '{return_obj.supplier_name}'"
             )
 
+        # 🚨 CRITICAL: Check for duplicate returns (prevent counting same item multiple times)
+        existing_return = await database.db.supplier_returns.find_one({
+            "entry_id": return_obj.entry_id,
+            "item_index": return_obj.item_index,
+            "deleted_at": None  # Only check non-deleted returns
+        })
+        if existing_return:
+            raise HTTPException(
+                status_code=400,
+                detail=f"This item has already been returned (Return ID: {existing_return['id'][-6:]}). Cannot create duplicate return."
+            )
+
         # Check if user requires approval
         if current_user.get("requires_approval", True) and current_user["role"] != "admin":
             approval = PendingApproval(
@@ -253,16 +265,39 @@ async def delete_supplier_return(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
-    Delete a supplier return (Admin only).
-    This is a hard delete - use with caution in production.
+    Soft delete a supplier return (Admin only).
+    Sets deleted_at timestamp instead of hard deleting.
+    This ensures ledger calculations remain correct.
     """
     try:
-        result = await database.db.supplier_returns.delete_one({"id": return_id})
+        from app.utils.datetime_utils import get_ist_now_isoformat
 
-        if result.deleted_count == 0:
+        # Check if return exists
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
-        return {"message": "Supplier return deleted successfully"}
+        # Check if already deleted
+        if supplier_return.get('deleted_at'):
+            raise HTTPException(status_code=400, detail="Supplier return already deleted")
+
+        # Soft delete: Set deleted_at timestamp
+        result = await database.db.supplier_returns.update_one(
+            {"id": return_id},
+            {"$set": {
+                "deleted_at": get_ist_now_isoformat(),
+                "deleted_by": current_user["username"]
+            }}
+        )
+
+        if result.modified_count == 0:
+            raise HTTPException(status_code=500, detail="Failed to delete supplier return")
+
+        # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
+        await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
+        await invalidate_cache("ledger:all")
+
+        return {"message": "Supplier return deleted successfully (soft delete)"}
     except HTTPException:
         raise
     except Exception as e:
@@ -278,6 +313,7 @@ async def get_supplier_entries(
     """
     Get all jewellery entries for a specific supplier (for return selection).
     Only returns entries that have items from this supplier.
+    Marks items that have already been returned (to prevent duplicates).
     """
     try:
         # Find all entries that contain items from this supplier
@@ -286,15 +322,32 @@ async def get_supplier_entries(
             "status": {"$ne": "deleted"}  # Exclude deleted entries
         }).sort("entry_date", -1).to_list(None)
 
+        # 🚨 CRITICAL: Get all existing returns to mark already-returned items
+        existing_returns = await database.db.supplier_returns.find({
+            "supplier_id": supplier_id,
+            "deleted_at": None  # Only count non-deleted returns
+        }).to_list(None)
+
+        # Create a set of (entry_id, item_index) tuples for already-returned items
+        returned_items = {
+            (ret['entry_id'], ret['item_index'])
+            for ret in existing_returns
+        }
+
         # Filter and format entries
         result = []
         for entry in entries:
             # Get only items from this supplier
-            supplier_items = [
-                {**item, "item_index": idx}
-                for idx, item in enumerate(entry['items'])
-                if item['supplier_id'] == supplier_id
-            ]
+            supplier_items = []
+            for idx, item in enumerate(entry['items']):
+                if item['supplier_id'] == supplier_id:
+                    # Mark if already returned
+                    already_returned = (entry['id'], idx) in returned_items
+                    supplier_items.append({
+                        **item,
+                        "item_index": idx,
+                        "already_returned": already_returned  # NEW: Flag to prevent duplicate returns
+                    })
 
             if supplier_items:
                 result.append({
