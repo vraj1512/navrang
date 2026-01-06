@@ -98,6 +98,31 @@ async def get_ledger(
             for group in settlement_groups_list
         }
 
+        # 🚨 CRITICAL FIX: Aggregate supplier returns to subtract from fine balance
+        return_aggregation = [
+            {"$group": {
+                "_id": "$supplier_id",
+                "total_fine_returned": {
+                    "$sum": {
+                        "$cond": [
+                            {"$ifNull": ["$fine_metal_returned", False]},
+                            {"$toDouble": "$fine_metal_returned"},
+                            0
+                        ]
+                    }
+                }
+            }}
+        ]
+
+        returns_cursor = database.db.supplier_returns.aggregate(return_aggregation)
+        returns_list = await returns_cursor.to_list(length=None)
+
+        # Convert to dict for fast lookup
+        supplier_returns = {
+            item['_id']: item['total_fine_returned']
+            for item in returns_list
+        }
+
         # Get all suppliers (removed 1000 limit - fetch all)
         # Soft delete: Only include non-deleted suppliers in ledger
         suppliers_cursor = database.db.suppliers.find({"deleted_at": None})
@@ -113,6 +138,10 @@ async def get_ledger(
             totals = entry_totals.get(supplier_id, {'fine': 0, 'cash': 0})
             total_fine = totals['fine']
             total_cash = totals['cash']
+
+            # 🚨 CRITICAL FIX: Subtract supplier returns from fine balance
+            fine_returned = supplier_returns.get(supplier_id, 0)
+            total_fine -= fine_returned
 
             # Subtract settlements for this supplier
             settlements = settlement_groups.get(supplier_id, [])
@@ -289,6 +318,27 @@ async def get_supplier_ledger(
                     "created_by_name": settlement.get('created_by_name')
                 })
 
+        # 🚨 CRITICAL FIX: Get supplier returns and subtract from fine balance
+        returns_cursor = database.db.supplier_returns.find({"supplier_id": supplier_id}).sort("return_date", -1)
+        returns = await returns_cursor.to_list(length=None)
+        return_details = []
+
+        for return_doc in returns:
+            fine_returned = return_doc.get('fine_metal_returned', 0)
+            total_fine -= fine_returned
+            return_details.append({
+                "id": return_doc['id'],
+                "date": return_doc['return_date'],
+                "type": "Item Returned",
+                "amount": f"{fine_returned}g (Returned)",
+                "reason": return_doc.get('return_reason', 'N/A').replace('_', ' ').title(),
+                "notes": return_doc.get('return_notes', ''),
+                "courier": return_doc.get('courier', 'N/A'),
+                "tracking_number": return_doc.get('tracking_number', 'N/A'),
+                "created_by": return_doc.get('created_by'),
+                "created_by_name": return_doc.get('created_by_name')
+            })
+
         # Remove MongoDB _id from supplier before creating Supplier model
         if '_id' in supplier:
             del supplier['_id']
@@ -299,7 +349,8 @@ async def get_supplier_ledger(
             "total_fine_pending": round(total_fine, 3),
             "total_cash_pending": round(total_cash, 2),
             "entries": entry_details,
-            "settlements": settlement_details
+            "settlements": settlement_details,
+            "returns": return_details  # 🚨 CRITICAL FIX: Include returns in ledger display
         }
 
         # Cache result for 5 minutes
