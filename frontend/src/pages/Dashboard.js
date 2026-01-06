@@ -11,7 +11,7 @@ import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
   BarChart3, MessageSquare, Search, Moon, Sun, Settings as SettingsIcon,
-  Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock, CreditCard
+  Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock, CreditCard, PackageX
 } from 'lucide-react';
 
 /**
@@ -118,6 +118,7 @@ const Dashboard = () => {
     { title: 'Suppliers', icon: Users, path: '/suppliers', roles: ['admin', 'staff'], category: 'operations' },
     { title: 'Supplier Master', icon: Users, path: '/supplier-master', roles: ['admin', 'staff'], category: 'operations' },
     { title: 'Settlement', icon: DollarSign, path: '/settlement', roles: ['admin', 'staff'], category: 'operations' },
+    { title: 'Supplier Returns', icon: PackageX, path: '/supplier-returns', roles: ['admin', 'staff'], category: 'operations', badge: 'NEW' },
     { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'], category: 'operations' },
     { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'], badge: 'NEW', category: 'operations' },
 

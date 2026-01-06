@@ -12,6 +12,7 @@ import SupplierMaster from "./pages/SupplierMaster";
 import JewelleryEntry from "./pages/JewelleryEntry";
 import LedgerView from "./pages/LedgerView";
 import SettlementForm from "./pages/SettlementForm";
+import SupplierReturnForm from "./pages/SupplierReturnForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
@@ -147,13 +148,21 @@ function App() {
                 </ProtectedRoute>
               } 
             />
-            <Route 
-              path="/settlement" 
+            <Route
+              path="/settlement"
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <SettlementForm />
                 </ProtectedRoute>
-              } 
+              }
+            />
+            <Route
+              path="/supplier-returns"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <SupplierReturnForm />
+                </ProtectedRoute>
+              }
             />
             <Route 
               path="/purge" 

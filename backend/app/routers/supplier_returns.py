@@ -1,0 +1,358 @@
+"""
+Supplier Returns API Routes
+Handle returns of faulty/damaged items to suppliers
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime, timezone
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from typing import Union, Optional
+import logging
+import os
+
+from app import database
+from app.models.supplier_return import SupplierReturn, SupplierReturnCreate, SupplierReturnUpdate, ReturnReason
+from app.models.approval import PendingApproval, ApprovalResponse
+from app.models.user import UserRole
+from app.utils.pagination import paginate_results
+from app.dependencies import get_current_user, require_role
+from app.services.cache_service import invalidate_cache
+
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+
+@router.post("/supplier-returns", response_model=Union[SupplierReturn, ApprovalResponse])
+@limiter.limit("30/minute")
+async def create_supplier_return(
+    request: Request,
+    supplier_return: SupplierReturnCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Create a new supplier return for faulty/damaged items.
+
+    **Workflow:**
+    1. Validate supplier exists
+    2. Validate entry exists
+    3. Validate item_index is within entry's items array
+    4. Create return record (or send to approval if staff)
+    """
+    try:
+        return_obj = SupplierReturn(**supplier_return.dict())
+
+        # Validate supplier exists and is not deleted
+        supplier = await database.db.suppliers.find_one({
+            "id": return_obj.supplier_id,
+            "deleted_at": None
+        })
+        if not supplier:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Supplier with ID '{return_obj.supplier_id}' not found or has been deleted"
+            )
+
+        # Validate supplier name matches
+        if return_obj.supplier_name != supplier['name']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{return_obj.supplier_name}'"
+            )
+
+        # Validate jewellery entry exists
+        entry = await database.db.jewellery_entries.find_one({
+            "id": return_obj.entry_id
+        })
+        if not entry:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Jewellery entry with ID '{return_obj.entry_id}' not found"
+            )
+
+        # Validate item_index is within range
+        if return_obj.item_index >= len(entry['items']):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid item_index {return_obj.item_index}. Entry has only {len(entry['items'])} items"
+            )
+
+        # Validate entry belongs to the specified supplier
+        entry_item = entry['items'][return_obj.item_index]
+        if entry_item['supplier_id'] != return_obj.supplier_id:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Item does not belong to supplier '{return_obj.supplier_name}'"
+            )
+
+        # Check if user requires approval
+        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+            approval = PendingApproval(
+                type="supplier_return",
+                data=return_obj.dict(),
+                submitted_by=current_user["username"],
+                submitted_by_name=current_user["full_name"]
+            )
+            await database.db.pending_approvals.insert_one(approval.dict())
+            return ApprovalResponse(
+                message="Supplier return submitted for admin approval",
+                approval_id=approval.id
+            )
+
+        # Admin can create directly
+        return_dict = return_obj.dict()
+        return_dict["created_by"] = current_user["username"]
+        return_dict["created_by_name"] = current_user["full_name"]
+        await database.db.supplier_returns.insert_one(return_dict)
+
+        # Invalidate supplier ledger cache
+        await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+
+        return return_obj
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        logging.error(f"Validation error creating supplier return: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logging.error(f"Error creating supplier return: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to create supplier return: {str(e)}")
+
+
+@router.get("/supplier-returns")
+async def get_supplier_returns(
+    supplier_id: Optional[str] = None,
+    status: Optional[str] = None,
+    return_reason: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get all supplier returns with optional filters.
+
+    **Filters:**
+    - supplier_id: Filter by supplier
+    - status: Filter by return status (pending, shipped, acknowledged, completed)
+    - return_reason: Filter by reason (faulty, wrong_item, etc.)
+    """
+    try:
+        query = {}
+
+        if supplier_id:
+            query["supplier_id"] = supplier_id
+
+        if status:
+            query["status"] = status
+
+        if return_reason:
+            query["return_reason"] = return_reason
+
+        cursor = database.db.supplier_returns.find(query).sort("created_at", -1)
+        returns = await paginate_results(cursor, skip, limit)
+
+        total = await database.db.supplier_returns.count_documents(query)
+
+        return {
+            "returns": returns,
+            "total": total,
+            "skip": skip,
+            "limit": limit
+        }
+    except Exception as e:
+        logging.error(f"Error fetching supplier returns: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch supplier returns: {str(e)}")
+
+
+@router.get("/supplier-returns/{return_id}")
+async def get_supplier_return(
+    return_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get a specific supplier return by ID"""
+    try:
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        if not supplier_return:
+            raise HTTPException(status_code=404, detail="Supplier return not found")
+
+        # Also fetch the original entry for reference
+        entry = await database.db.jewellery_entries.find_one({"id": supplier_return['entry_id']})
+        if entry:
+            supplier_return['original_entry'] = {
+                "id": entry['id'],
+                "entry_date": entry['entry_date'],
+                "item": entry['items'][supplier_return['item_index']] if supplier_return['item_index'] < len(entry['items']) else None
+            }
+
+        return supplier_return
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error fetching supplier return: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch supplier return: {str(e)}")
+
+
+@router.put("/supplier-returns/{return_id}")
+async def update_supplier_return(
+    return_id: str,
+    update_data: SupplierReturnUpdate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Update supplier return (status, tracking, etc.)
+
+    **Updatable fields:**
+    - status
+    - tracking_number
+    - acknowledged_by_supplier
+    - return_notes
+    """
+    try:
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        if not supplier_return:
+            raise HTTPException(status_code=404, detail="Supplier return not found")
+
+        update_dict = {k: v for k, v in update_data.dict().items() if v is not None}
+
+        if not update_dict:
+            raise HTTPException(status_code=400, detail="No fields to update")
+
+        # Add acknowledgement timestamp if supplier acknowledged
+        if update_data.acknowledged_by_supplier:
+            update_dict["acknowledged_at"] = get_ist_now_isoformat()
+
+        result = await database.db.supplier_returns.update_one(
+            {"id": return_id},
+            {"$set": update_dict}
+        )
+
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="Supplier return not found or no changes made")
+
+        # Invalidate cache
+        await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
+
+        updated_return = await database.db.supplier_returns.find_one({"id": return_id})
+        return updated_return
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error updating supplier return: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update supplier return: {str(e)}")
+
+
+@router.delete("/supplier-returns/{return_id}")
+async def delete_supplier_return(
+    return_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Delete a supplier return (Admin only).
+    This is a hard delete - use with caution in production.
+    """
+    try:
+        result = await database.db.supplier_returns.delete_one({"id": return_id})
+
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Supplier return not found")
+
+        return {"message": "Supplier return deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error deleting supplier return: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete supplier return: {str(e)}")
+
+
+@router.get("/suppliers/{supplier_id}/entries")
+async def get_supplier_entries(
+    supplier_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get all jewellery entries for a specific supplier (for return selection).
+    Only returns entries that have items from this supplier.
+    """
+    try:
+        # Find all entries that contain items from this supplier
+        entries = await database.db.jewellery_entries.find({
+            "items.supplier_id": supplier_id,
+            "status": {"$ne": "deleted"}  # Exclude deleted entries
+        }).sort("entry_date", -1).to_list(None)
+
+        # Filter and format entries
+        result = []
+        for entry in entries:
+            # Get only items from this supplier
+            supplier_items = [
+                {**item, "item_index": idx}
+                for idx, item in enumerate(entry['items'])
+                if item['supplier_id'] == supplier_id
+            ]
+
+            if supplier_items:
+                result.append({
+                    "id": entry['id'],
+                    "entry_date": entry['entry_date'],
+                    "items": supplier_items,
+                    "voucher_images": entry.get('voucher_images', []),
+                    "notes": entry.get('notes')
+                })
+
+        return {"entries": result, "total": len(result)}
+
+    except Exception as e:
+        logging.error(f"Error fetching supplier entries: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch supplier entries: {str(e)}")
+
+
+@router.get("/supplier-returns/{return_id}/pdf")
+async def generate_return_pdf(
+    return_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Generate PDF voucher for a supplier return.
+    Similar to settlement PDF but for item returns.
+    """
+    try:
+        from app.services.pdf_generator import generate_supplier_return_pdf
+
+        # Fetch return data
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        if not supplier_return:
+            raise HTTPException(status_code=404, detail="Supplier return not found")
+
+        # Fetch supplier data
+        supplier = await database.db.suppliers.find_one({"id": supplier_return['supplier_id']})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+
+        # Fetch original entry (optional, for reference)
+        entry = await database.db.jewellery_entries.find_one({"id": supplier_return['entry_id']})
+
+        # Generate PDF
+        pdf_bytes = generate_supplier_return_pdf(supplier_return, supplier, entry)
+
+        # Return PDF
+        from fastapi.responses import Response
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"inline; filename=supplier_return_{return_id[-6:]}.pdf"
+            }
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error generating return PDF: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {str(e)}")

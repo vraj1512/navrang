@@ -16,6 +16,7 @@ from .suppliers import router as suppliers_router
 from .files import router as files_router
 from .jewellery import router as jewellery_router
 from .settlements import router as settlements_router
+from .supplier_returns import router as supplier_returns_router  # Supplier returns
 from .ledger import router as ledger_router
 from .analytics import router as analytics_router
 # 🎯 NEW PHASE IMPLEMENTATIONS
@@ -49,6 +50,7 @@ __all__ = [
     "files_router",
     "jewellery_router",
     "settlements_router",
+    "supplier_returns_router",  # Supplier returns
     "ledger_router",
     "analytics_router",
     # NEW

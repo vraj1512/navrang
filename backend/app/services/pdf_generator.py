@@ -1085,3 +1085,332 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
 
     logging.info(f"✅ Order Receipt PDF generated for {order_number} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
+
+
+def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_data: dict = None) -> bytes:
+    """
+    Generate a professional Supplier Return Voucher PDF
+    Similar to settlement voucher but for returning faulty/damaged items to suppliers
+    """
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=20,
+        leftMargin=20,
+        topMargin=20,
+        bottomMargin=20
+    )
+
+    story = []
+    styles = getSampleStyleSheet()
+
+    # --- Styles ---
+    title_style = ParagraphStyle(
+        'CompanyTitle',
+        parent=styles['Heading1'],
+        fontName='Times-Bold',
+        fontSize=28,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=32
+    )
+
+    company_details_style = ParagraphStyle(
+        'CompanyDetails',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_RIGHT,
+        leading=14
+    )
+
+    box_header_style = ParagraphStyle(
+        'BoxHeader',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=8,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT
+    )
+
+    box_content_style = ParagraphStyle(
+        'BoxContent',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_LEFT,
+        leading=12
+    )
+
+    terms_style = ParagraphStyle(
+        'Terms',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=7,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=9
+    )
+
+    # ==================== DATA PREPARATION ====================
+    return_date = return_data.get('return_date', datetime.now().isoformat())
+    full_return_id = return_data.get('id', 'N/A')
+    return_id = full_return_id[-6:] if len(full_return_id) > 6 else full_return_id
+
+    try:
+        date_obj = datetime.fromisoformat(return_date.replace('Z', '+00:00'))
+        formatted_date = date_obj.strftime('%d/%m/%Y')
+    except:
+        formatted_date = return_date[:10]
+
+    supplier_name = supplier_data.get('name') or return_data.get('supplier_name') or 'N/A'
+    phone = supplier_data.get('contact') or 'N/A'
+    supplier_gst = supplier_data.get('gst_number') or 'N/A'
+    supplier_address = (supplier_data.get('address') or 'N/A')
+
+    # Return details
+    return_reason = return_data.get('return_reason', 'faulty').upper()
+    insurance_amount = return_data.get('insurance_value') or 0.0
+    weight_grams = return_data.get('fine_metal_returned') or 0.0
+    courier_name = return_data.get('courier') or 'N/A'
+    tracking_number = return_data.get('tracking_number') or 'Pending'
+    remarks = return_data.get('return_notes') or ''
+
+    # Item details
+    item_description = return_data.get('item_description') or 'Item description not available'
+    purity = return_data.get('purity') or 0.0
+    gross_weight = return_data.get('gross_weight') or 0.0
+    net_weight = return_data.get('net_weight') or 0.0
+
+    # ==================== HEADER LAYOUT ====================
+    company_name_para = Paragraph(COMPANY_NAME, title_style)
+    address_block = f"""
+    <b>{COMPANY_ADDRESS}</b><br/>
+    Ph: {COMPANY_PHONE}<br/>
+    Email: {COMPANY_EMAIL}<br/>
+    <b>GSTIN: {COMPANY_GST}</b>
+    """
+    company_addr_para = Paragraph(address_block, company_details_style)
+
+    header_data = [[company_name_para, company_addr_para]]
+    header_table = Table(header_data, colWidths=[4.0*inch, 3.5*inch])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (0,0), 0),
+        ('RIGHTPADDING', (1,0), (1,0), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 15),
+    ]))
+    story.append(header_table)
+
+    # ==================== RETURN CHALLAN STRIP ====================
+    strip_text = Paragraph("<b>SUPPLIER RETURN VOUCHER</b>", ParagraphStyle('Strip', fontSize=12, textColor=colors.white, alignment=TA_CENTER))
+    strip_table = Table([[strip_text]], colWidths=[7.5*inch])
+    strip_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(strip_table)
+
+    # ==================== RETURN DETAILS GRID ====================
+    info_data = [
+        [
+            Paragraph("RETURN VOUCHER NO:", box_header_style),
+            Paragraph(f"<b>RV-{return_id}</b>", box_content_style),
+            Paragraph("DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_date}</b>", box_content_style)
+        ],
+        [
+            Paragraph("SUPPLIER NAME:", box_header_style),
+            Paragraph(f"<b>{supplier_name.upper()}</b>", box_content_style),
+            Paragraph("SUPPLIER GST:", box_header_style),
+            Paragraph(f"{supplier_gst}", box_content_style)
+        ],
+        [
+            Paragraph("CONTACT:", box_header_style),
+            Paragraph(f"{phone}", box_content_style),
+            Paragraph("RETURN REASON:", box_header_style),
+            Paragraph(f"<b>{return_reason}</b>", box_content_style)
+        ],
+        [
+            Paragraph("ADDRESS:", box_header_style),
+            Paragraph(f"{supplier_address}", box_content_style),
+            Paragraph("", box_header_style),
+            Paragraph("", box_content_style)
+        ]
+    ]
+    info_table = Table(info_data, colWidths=[1.4*inch, 2.35*inch, 1.4*inch, 2.35*inch])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(Spacer(1, 5))
+    story.append(info_table)
+
+    # ==================== ITEM DETAILS ====================
+    story.append(Spacer(1, 15))
+
+    item_details_data = [
+        [Paragraph("<b>ITEM DETAILS</b>", box_header_style), "", "", ""],
+        [
+            Paragraph("DESCRIPTION:", box_header_style),
+            Paragraph(f"{item_description}", box_content_style),
+            Paragraph("PURITY:", box_header_style),
+            Paragraph(f"<b>{purity}</b>", box_content_style)
+        ],
+        [
+            Paragraph("GROSS WEIGHT:", box_header_style),
+            Paragraph(f"<b>{gross_weight:.3f} gms</b>", box_content_style),
+            Paragraph("NET WEIGHT:", box_header_style),
+            Paragraph(f"<b>{net_weight:.3f} gms</b>", box_content_style)
+        ],
+        [
+            Paragraph("FINE METAL RETURNED:", box_header_style),
+            Paragraph(f"<b style='color: red; font-size: 12pt'>{weight_grams:.3f} gms</b>", box_content_style),
+            Paragraph("", box_header_style),
+            Paragraph("", box_content_style)
+        ]
+    ]
+    item_table = Table(item_details_data, colWidths=[1.4*inch, 2.35*inch, 1.4*inch, 2.35*inch])
+    item_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), THEME_COLOR),
+        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+        ('BACKGROUND', (0,1), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,1), (2,-1), LIGHT_THEME_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('SPAN', (0,0), (3,0)),
+    ]))
+    story.append(item_table)
+
+    # ==================== SHIPPING DETAILS ====================
+    story.append(Spacer(1, 15))
+
+    shipping_data = [
+        [Paragraph("<b>SHIPPING & INSURANCE DETAILS</b>", box_header_style), "", "", ""],
+        [
+            Paragraph("COURIER:", box_header_style),
+            Paragraph(f"<b>{courier_name}</b>", box_content_style),
+            Paragraph("TRACKING NO:", box_header_style),
+            Paragraph(f"{tracking_number}", box_content_style)
+        ],
+        [
+            Paragraph("INSURANCE VALUE:", box_header_style),
+            Paragraph(f"<b style='font-size: 12pt'>₹ {insurance_amount:,.2f}</b>", box_content_style),
+            Paragraph("", box_header_style),
+            Paragraph("", box_content_style)
+        ],
+        [
+            Paragraph("AMOUNT IN WORDS:", box_header_style),
+            Paragraph(f"{number_to_words(insurance_amount)}", box_content_style),
+            Paragraph("", box_header_style),
+            Paragraph("", box_content_style)
+        ]
+    ]
+    shipping_table = Table(shipping_data, colWidths=[1.4*inch, 2.35*inch, 1.4*inch, 2.35*inch])
+    shipping_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), THEME_COLOR),
+        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+        ('BACKGROUND', (0,1), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,1), (2,-1), LIGHT_THEME_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('SPAN', (0,0), (3,0)),
+        ('SPAN', (1,3), (3,3)),
+    ]))
+    story.append(shipping_table)
+
+    # ==================== REMARKS ====================
+    if remarks:
+        story.append(Spacer(1, 15))
+        remarks_data = [
+            [Paragraph("<b>REMARKS/NOTES:</b>", box_header_style)],
+            [Paragraph(f"{remarks}", box_content_style)]
+        ]
+        remarks_table = Table(remarks_data, colWidths=[7.5*inch])
+        remarks_table.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+            ('BACKGROUND', (0,0), (-1,0), LIGHT_THEME_COLOR),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+            ('LEFTPADDING', (0,0), (-1,-1), 6),
+            ('RIGHTPADDING', (0,0), (-1,-1), 6),
+            ('TOPPADDING', (0,0), (-1,-1), 4),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ]))
+        story.append(remarks_table)
+
+    # ==================== TERMS & CONDITIONS ====================
+    story.append(Spacer(1, 15))
+
+    terms_text = """
+    <b>TERMS & CONDITIONS:</b><br/>
+    1. This return voucher is issued for defective/faulty items supplied by the supplier mentioned above.<br/>
+    2. The item(s) mentioned in this voucher are being returned via courier service with insurance coverage.<br/>
+    3. Supplier is requested to acknowledge receipt and issue credit note/replacement within 7 working days.<br/>
+    4. Any damage during transit will be claimed through insurance. Courier tracking number provided above.<br/>
+    5. This is an official document generated by Navrang Jewellers ERP System.<br/>
+    """
+    terms_para = Paragraph(terms_text, terms_style)
+    terms_table = Table([[terms_para]], colWidths=[7.5*inch])
+    terms_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,-1), LIGHT_THEME_COLOR),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(terms_table)
+
+    # ==================== SIGNATURE SECTION ====================
+    story.append(Spacer(1, 25))
+
+    sig_data = [
+        [
+            Paragraph("<b>AUTHORIZED SIGNATORY</b><br/>(Navrang Jewellers)", box_content_style),
+            "",
+            Paragraph("<b>SUPPLIER ACKNOWLEDGEMENT</b><br/>(Stamp & Signature)", box_content_style)
+        ]
+    ]
+    sig_table = Table(sig_data, colWidths=[2.5*inch, 2.5*inch, 2.5*inch])
+    sig_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LINEABOVE', (0,0), (0,0), 1, colors.black),
+        ('LINEABOVE', (2,0), (2,0), 1, colors.black),
+    ]))
+    story.append(sig_table)
+
+    # ==================== TIMESTAMP ====================
+    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
+    timestamp = Paragraph(
+        f"Generated: {generated_time} | This is a computer-generated supplier return voucher | Navrang Jewellers Management System",
+        ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=7, textColor=colors.gray, alignment=TA_CENTER)
+    )
+    story.append(Spacer(1, 10))
+    story.append(timestamp)
+
+    # Build PDF
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    logging.info(f"✅ Supplier Return PDF generated for RV-{return_id} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes

@@ -39,6 +39,7 @@ from app.routers import (
     files_router,
     jewellery_router,
     settlements_router,
+    supplier_returns_router,  # Supplier returns (faulty items)
     ledger_router,
     analytics_router,
     health_router,
@@ -105,6 +106,7 @@ app.include_router(suppliers_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(jewellery_router, prefix="/api")
 app.include_router(settlements_router, prefix="/api")
+app.include_router(supplier_returns_router, prefix="/api")  # Supplier returns
 app.include_router(ledger_router, prefix="/api")
 app.include_router(analytics_router, prefix="/api")
 # 🎯 NEW PHASE IMPLEMENTATIONS
