@@ -15,8 +15,11 @@ import {
   Scale,
   FileText,
   ExternalLink,
-  CheckCircle
+  CheckCircle,
+  Image as ImageIcon,
+  Eye
 } from 'lucide-react';
+import { convertToApiUrl } from '../../utils/imageUtils';
 
 /**
  * 🎨 IMPROVED LEDGER DISPLAY
@@ -31,8 +34,14 @@ import {
 const ImprovedLedgerDisplay = ({ ledgerData, onRefresh }) => {
   const [expandedEntries, setExpandedEntries] = useState(new Set());
   const [showCalculation, setShowCalculation] = useState(false);
+  const [imageModal, setImageModal] = useState({ open: false, url: '', title: '' });
 
   if (!ledgerData) return null;
+
+  // View image in modal
+  const viewImage = (url, title) => {
+    setImageModal({ open: true, url: convertToApiUrl(url), title });
+  };
 
   const { entries = [], settlements = [], returns = [], calculation_breakdown } = ledgerData;
 
@@ -208,8 +217,65 @@ const ImprovedLedgerDisplay = ({ ledgerData, onRefresh }) => {
                               </div>
                             )}
                           </div>
+
+                          {/* Item Image Button */}
+                          {item.jewellery_image && (
+                            <div className="mt-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  viewImage(item.jewellery_image, `${item.item_id} - Image`);
+                                }}
+                                className="text-xs"
+                              >
+                                <ImageIcon className="w-3 h-3 mr-1" />
+                                View Item Image
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       ))}
+
+                      {/* Entry Voucher Images */}
+                      {(entry.voucher_image || (entry.voucher_images && entry.voucher_images.length > 0)) && (
+                        <div className="bg-blue-50 rounded p-3 border border-blue-200">
+                          <p className="text-xs font-semibold text-blue-800 mb-2">Voucher Images:</p>
+                          <div className="flex flex-wrap gap-2">
+                            {entry.voucher_image && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  viewImage(entry.voucher_image, `${entry.entry_short_id} - Voucher`);
+                                }}
+                                className="text-xs bg-white"
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                View Voucher
+                              </Button>
+                            )}
+                            {entry.voucher_images && entry.voucher_images.map((img, idx) => (
+                              <Button
+                                key={idx}
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  viewImage(img, `${entry.entry_short_id} - Voucher ${idx + 1}`);
+                                }}
+                                className="text-xs bg-white"
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                Voucher {idx + 1}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {entry.notes && (
                         <div className="bg-blue-50 rounded p-2 text-sm text-gray-700 italic">
                           📝 {entry.notes}
@@ -511,6 +577,26 @@ const ImprovedLedgerDisplay = ({ ledgerData, onRefresh }) => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Image Viewer Modal */}
+      <Dialog open={imageModal.open} onOpenChange={(open) => setImageModal({ ...imageModal, open })}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{imageModal.title}</DialogTitle>
+          </DialogHeader>
+          <div className="flex items-center justify-center">
+            <img
+              src={imageModal.url}
+              alt={imageModal.title}
+              className="max-w-full max-h-[70vh] object-contain rounded-lg"
+              onError={(e) => {
+                e.target.src = '/placeholder-image.png';
+                toast.error('Failed to load image');
+              }}
+            />
+          </div>
         </DialogContent>
       </Dialog>
     </div>
