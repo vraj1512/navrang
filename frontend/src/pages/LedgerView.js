@@ -707,12 +707,70 @@ const LedgerView = () => {
               className="mb-8"
             />
 
-            {/* 🎨 Transaction Timeline */}
-            {filteredEntries && filteredEntries.length > 0 ? (
+            {/* 🎨 Jewellery Entries Section */}
+            {filteredEntries && filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
-                    Transaction Timeline
+                    Jewellery Entries
+                  </h3>
+                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                    {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length} {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
+                <div className="space-y-4">
+                  {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).map((entry, index) => (
+                    <TimelineEntry
+                      key={entry.id}
+                      entry={entry}
+                      entryNumber={filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length - index}
+                      type="entry"
+                      onEdit={handleEditEntry}
+                      onDelete={handleDeleteEntry}
+                      onDownloadPDF={downloadSettlementPDF}
+                      onViewImage={viewImage}
+                      backendUrl={BACKEND_URL}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 🎨 Settlements Section */}
+            {filteredEntries && filteredEntries.filter(e => e.settlement_date).length > 0 && (
+              <div className="mb-8">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                    Settlements
+                  </h3>
+                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                    {filteredEntries.filter(e => e.settlement_date).length} {filteredEntries.filter(e => e.settlement_date).length === 1 ? 'settlement' : 'settlements'}
+                  </span>
+                </div>
+                <div className="space-y-4">
+                  {filteredEntries.filter(e => e.settlement_date).map((entry, index) => (
+                    <TimelineEntry
+                      key={entry.id}
+                      entry={entry}
+                      entryNumber={filteredEntries.filter(e => e.settlement_date).length - index}
+                      type="settlement"
+                      onEdit={handleEditEntry}
+                      onDelete={handleDeleteSettlement}
+                      onDownloadPDF={downloadSettlementPDF}
+                      onViewImage={viewImage}
+                      backendUrl={BACKEND_URL}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 🎨 Supplier Returns Section */}
+            {filteredEntries && filteredEntries.filter(e => e.isSupplierReturn).length > 0 && (
+              <div className="mb-8">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                    Supplier Returns
                   </h3>
                   <div className="flex items-center gap-3">
                     <Button
@@ -723,19 +781,19 @@ const LedgerView = () => {
                       Verify Calculation
                     </Button>
                     <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
-                      {filteredEntries.length} {filteredEntries.length === 1 ? 'transaction' : 'transactions'}
+                      {filteredEntries.filter(e => e.isSupplierReturn).length} {filteredEntries.filter(e => e.isSupplierReturn).length === 1 ? 'return' : 'returns'}
                     </span>
                   </div>
                 </div>
                 <div className="space-y-4">
-                  {filteredEntries.map((entry, index) => (
+                  {filteredEntries.filter(e => e.isSupplierReturn).map((entry, index) => (
                     <TimelineEntry
                       key={entry.id}
                       entry={entry}
-                      entryNumber={filteredEntries.length - index}
-                      type={entry.isSupplierReturn ? 'return' : (entry.settlement_date ? 'settlement' : 'entry')}
+                      entryNumber={filteredEntries.filter(e => e.isSupplierReturn).length - index}
+                      type="return"
                       onEdit={handleEditEntry}
-                      onDelete={entry.isSupplierReturn ? handleDeleteReturn : (entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry)}
+                      onDelete={handleDeleteReturn}
                       onDownloadPDF={downloadSettlementPDF}
                       onViewImage={viewImage}
                       backendUrl={BACKEND_URL}
@@ -743,7 +801,10 @@ const LedgerView = () => {
                   ))}
                 </div>
               </div>
-            ) : (
+            )}
+
+            {/* Empty State */}
+            {(!filteredEntries || filteredEntries.length === 0) && (
               <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
                 <div className="text-6xl mb-4">🔍</div>
                 <p className="text-2xl text-stone-600 font-semibold">
