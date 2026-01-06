@@ -667,28 +667,16 @@ const LedgerView = () => {
               </Button>
             </div>
 
-            {/* 🚀 NEW: Improved Ledger Display with Expandable Entries & Calculation Verification */}
-            <ImprovedLedgerDisplay
-              ledgerData={supplierDetails}
-              onRefresh={() => fetchSupplierDetails(selectedSupplierId)}
+            {/* 🎨 Smart Filters */}
+            <SmartFilters
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              selectedFilter={selectedFilter}
+              onFilterChange={setSelectedFilter}
+              className="mb-8"
             />
 
-            {/* 🎨 LEGACY: Smart Filters & Timeline View (keeping for compatibility) */}
-            <div className="mt-12 pt-8 border-t-4 border-dashed border-gray-300">
-              <details className="mb-8">
-                <summary className="text-xl font-bold text-gray-600 cursor-pointer hover:text-gray-800 flex items-center gap-2">
-                  📜 Timeline View (Legacy - Click to Expand)
-                </summary>
-                <div className="mt-6">
-                  <SmartFilters
-                    searchTerm={searchTerm}
-                    onSearchChange={setSearchTerm}
-                    selectedFilter={selectedFilter}
-                    onFilterChange={setSelectedFilter}
-                    className="mb-8"
-                  />
-
-            {/* 🎨 NEW: Unified Timeline View - All Transactions */}
+            {/* 🎨 Transaction Timeline */}
             {filteredEntries && filteredEntries.length > 0 ? (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
