@@ -64,7 +64,7 @@ async def get_suppliers(
         escaped_search = re.escape(search)
         search_query = {"$or": [
             {"name": {"$regex": escaped_search, "$options": "i"}},
-            {"contact_person": {"$regex": escaped_search, "$options": "i"}}
+            {"contact": {"$regex": escaped_search, "$options": "i"}}  # ✅ FIX: Changed contact_person → contact
         ]}
         # Combine soft delete filter with search query
         query = {"$and": [query, search_query]} if query else search_query
