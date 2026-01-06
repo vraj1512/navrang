@@ -13,23 +13,22 @@ import {
   Calendar,
   Scale,
   DollarSign,
-  Sparkles,
   User
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
 /**
- * 🎨 REDESIGNED Timeline Entry Component - Modern Card Design
+ * 🎨 MODERN LEDGER ENTRY DESIGN
  *
- * Revolutionary UX Features:
- * ✨ Rich Summary View - See everything at a glance without expanding
- * 🎯 Smart Purity Display - Shows all unique purities (e.g., "92% • 18K • 22K")
- * 💎 Total Fine Payable - Aggregated across all items
- * 📝 Notes Preview - First line visible in summary
- * 🖼️ Visual Badges - Image and voucher count badges
- * 🎨 Gradient Cards - Beautiful color-coded design
- * 📅 Exact Dates - No more "2 days ago" confusion
- * 🔢 Entry Numbers - Easy reference (#Entry 123)
+ * Shows ALL information in collapsed view:
+ * - Unique IDs (E-, S-, RV-)
+ * - Item count & purity badges
+ * - Total fine & cash (large, prominent)
+ * - Images & voucher buttons
+ * - Notes preview
+ * - Date & creator
+ *
+ * Expandable for detailed item breakdown
  */
 const TimelineEntry = ({
   entry,
@@ -47,7 +46,20 @@ const TimelineEntry = ({
   const isSupplierReturn = type === 'return';
   const isPending = entry.status === 'pending';
 
-  // Format date beautifully - "23 Dec 2024 • 6:30 PM"
+  // Generate short ID from full ID
+  const getShortId = () => {
+    if (!entry.id) return '';
+
+    if (isSupplierReturn) {
+      return `RV-${entry.id.slice(-6)}`;
+    } else if (isSettlement) {
+      return `S-${entry.id.slice(-6)}`;
+    } else {
+      return `E-${entry.id.slice(-6)}`;
+    }
+  };
+
+  // Format date
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     const dateStr = date.toLocaleDateString('en-GB', {
@@ -60,11 +72,11 @@ const TimelineEntry = ({
       minute: '2-digit',
       hour12: true
     });
-    return `${dateStr} • ${timeStr}`;
+    return { date: dateStr, time: timeStr };
   };
 
-  // Calculate summary for jewellery entries
-  const getEntrySummary = () => {
+  // Calculate summary
+  const getSummary = () => {
     if (isSettlement) {
       return {
         totalFine: entry.amount || 0,
@@ -76,14 +88,13 @@ const TimelineEntry = ({
     }
 
     if (isSupplierReturn) {
-      // Parse the fine metal returned from the amount string (e.g., "5.0g (Returned)")
-      const fineReturned = parseFloat(entry.amount) || 0;
+      const fineReturned = parseFloat(entry.amount) || parseFloat(entry.fine_metal_returned) || 0;
       return {
         totalFine: fineReturned,
         totalCash: 0,
-        purities: [],
+        purities: entry.purity ? [entry.purity] : [],
         itemCount: 1,
-        notes: entry.notes || '',
+        notes: entry.notes || entry.return_notes || '',
         returnReason: entry.return_reason || entry.reason,
         courier: entry.courier,
         trackingNumber: entry.tracking_number
@@ -100,7 +111,6 @@ const TimelineEntry = ({
       };
     }
 
-    // Calculate totals and collect unique purities
     const totalFine = entry.items.reduce((sum, item) =>
       sum + (parseFloat(item.fine_payable) || 0), 0
     );
@@ -109,10 +119,9 @@ const TimelineEntry = ({
       sum + (parseFloat(item.extra_charges) || 0), 0
     );
 
-    // Get unique purities
     const uniquePurities = [...new Set(
       entry.items.map(item => item.purity).filter(Boolean)
-    )].sort((a, b) => b - a); // Descending order
+    )].sort((a, b) => b - a);
 
     return {
       totalFine,
@@ -123,59 +132,57 @@ const TimelineEntry = ({
     };
   };
 
-  const summary = getEntrySummary();
+  const summary = getSummary();
+  const formattedDate = formatDate(entry.entry_date || entry.settlement_date || entry.return_date || entry.date);
+  const shortId = getShortId();
 
-  // Count images and vouchers
-  const jewelImageCount = !isSettlement
-    ? entry.items?.filter(item => item.jewellery_image).length || 0
+  // Count images
+  const jewelImageCount = !isSettlement && entry.items
+    ? entry.items.filter(item => item.jewellery_image).length
     : 0;
 
   const voucherCount = !isSettlement
     ? (entry.voucher_images?.length || (entry.voucher_image ? 1 : 0))
     : (entry.voucher_image ? 1 : 0);
 
-  // Determine card styling based on type
+  // Card styling
   const getCardStyle = () => {
     if (isSupplierReturn) {
       return {
-        gradient: 'bg-gradient-to-br from-red-50 via-orange-50 to-rose-50',
+        gradient: 'bg-gradient-to-br from-red-50 to-orange-50',
         border: 'border-l-4 border-red-500',
-        accentColor: 'text-red-700',
-        badgeColor: 'bg-red-100 text-red-800',
+        badgeColor: 'bg-red-600',
         icon: '📦',
-        iconBg: 'bg-gradient-to-br from-red-400 to-orange-500'
+        title: 'Supplier Return'
       };
     }
 
     if (isSettlement) {
       return {
-        gradient: 'bg-gradient-to-br from-emerald-50 via-green-50 to-teal-50',
+        gradient: 'bg-gradient-to-br from-emerald-50 to-green-50',
         border: 'border-l-4 border-emerald-500',
-        accentColor: 'text-emerald-700',
-        badgeColor: 'bg-emerald-100 text-emerald-800',
+        badgeColor: 'bg-emerald-600',
         icon: '💰',
-        iconBg: 'bg-gradient-to-br from-emerald-400 to-green-500'
+        title: 'Settlement'
       };
     }
 
     if (isPending) {
       return {
-        gradient: 'bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50',
+        gradient: 'bg-gradient-to-br from-amber-50 to-yellow-50',
         border: 'border-l-4 border-amber-500',
-        accentColor: 'text-amber-700',
-        badgeColor: 'bg-amber-100 text-amber-800',
+        badgeColor: 'bg-amber-600',
         icon: '⏳',
-        iconBg: 'bg-gradient-to-br from-amber-400 to-yellow-500'
+        title: 'Jewellery Entry'
       };
     }
 
     return {
-      gradient: 'bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50',
+      gradient: 'bg-gradient-to-br from-purple-50 to-pink-50',
       border: 'border-l-4 border-purple-500',
-      accentColor: 'text-purple-700',
-      badgeColor: 'bg-purple-100 text-purple-800',
+      badgeColor: 'bg-purple-600',
       icon: '💎',
-      iconBg: 'bg-gradient-to-br from-purple-400 to-pink-500'
+      title: 'Jewellery Entry'
     };
   };
 
@@ -187,287 +194,258 @@ const TimelineEntry = ({
         ${cardStyle.gradient}
         ${cardStyle.border}
         rounded-2xl
-        shadow-lg
-        hover:shadow-2xl
+        shadow-md
+        hover:shadow-xl
         transition-all
-        duration-300
-        overflow-hidden
-        border-2
-        border-opacity-20
+        duration-200
+        border
         mb-4
-        cursor-pointer
       `}
-      onClick={() => setIsExpanded(!isExpanded)}
     >
-      {/* COLLAPSED SUMMARY - Rich Information Display */}
-      <div className="p-5 sm:p-6">
-        {/* Header Row - Entry Number, Icon, Title, Actions */}
-        <div className="flex items-start gap-4 mb-4">
-          {/* Entry Icon with Number Badge */}
-          <div className="relative flex-shrink-0">
-            <div className={`
-              w-14 h-14
-              rounded-2xl
-              ${cardStyle.iconBg}
-              flex items-center justify-center
-              shadow-lg
-              text-3xl
-            `}>
-              {cardStyle.icon}
-            </div>
+      {/* MAIN CONTENT - Always visible */}
+      <div className="p-6">
+        {/* Header Row */}
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-3">
+            {/* Entry Number Badge */}
             {entryNumber && (
-              <div className="absolute -top-2 -right-2 bg-white text-xs font-bold text-gray-700 rounded-full w-6 h-6 flex items-center justify-center shadow-md border-2 border-gray-200">
-                #{entryNumber}
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600 to-pink-600 text-white flex items-center justify-center shadow-lg">
+                <span className="text-lg font-bold">#{entryNumber}</span>
               </div>
             )}
-          </div>
 
-          {/* Title & Date */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <h3 className="text-xl font-bold text-gray-900">
-                {isSupplierReturn ? 'Supplier Return' : (isSettlement ? 'Settlement' : 'Jewellery Entry')}
-              </h3>
-              {isPending && (
-                <Badge className="bg-yellow-500 text-white text-xs px-2 py-0.5">
-                  PENDING
-                </Badge>
-              )}
-              {isSupplierReturn && summary.returnReason && (
-                <Badge className="bg-red-500 text-white text-xs px-2 py-0.5">
-                  {summary.returnReason.toUpperCase().replace('_', ' ')}
-                </Badge>
-              )}
-            </div>
-
-            {/* Date with Calendar Icon */}
-            <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
-              <Calendar className="w-4 h-4" />
-              <span className="font-medium">
-                {formatDate(entry.entry_date || entry.settlement_date)}
-              </span>
-            </div>
-
-            {/* Creator Badge */}
-            {entry.created_by_name && (
-              <div className="flex items-center gap-1.5 text-xs text-blue-700 bg-blue-100 rounded-full px-3 py-1 w-fit">
-                <User className="w-3 h-3" />
-                <span className="font-semibold">{entry.created_by_name}</span>
+            {/* Icon & Title */}
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-2xl">{cardStyle.icon}</span>
+                <h3 className="text-xl font-bold text-gray-900">{cardStyle.title}</h3>
+                {isPending && (
+                  <Badge className="bg-yellow-500 text-white text-xs">PENDING</Badge>
+                )}
+                {isSupplierReturn && summary.returnReason && (
+                  <Badge className="bg-red-500 text-white text-xs">
+                    {summary.returnReason.toUpperCase().replace('_', ' ')}
+                  </Badge>
+                )}
               </div>
-            )}
+
+              {/* Date & ID */}
+              <div className="flex items-center gap-3 text-sm text-gray-600">
+                <div className="flex items-center gap-1">
+                  <Calendar className="w-4 h-4" />
+                  <span className="font-medium">{formattedDate.date} • {formattedDate.time}</span>
+                </div>
+                {shortId && (
+                  <Badge className={`${cardStyle.badgeColor} text-white font-mono text-xs`}>
+                    {shortId}
+                  </Badge>
+                )}
+              </div>
+
+              {/* Creator */}
+              {entry.created_by_name && (
+                <div className="flex items-center gap-1 mt-1 text-xs text-blue-700 bg-blue-100 rounded-full px-2 py-0.5 w-fit">
+                  <User className="w-3 h-3" />
+                  <span className="font-semibold">{entry.created_by_name}</span>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Expand/Collapse Button - Top Right */}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsExpanded(!isExpanded);
-            }}
-            className="flex-shrink-0 hover:bg-white/60 rounded-xl"
-          >
-            {isExpanded ? (
-              <ChevronUp className="w-5 h-5 text-gray-700" />
-            ) : (
-              <ChevronDown className="w-5 h-5 text-gray-700" />
-            )}
-          </Button>
+          {/* Expand Button */}
+          {!isSettlement && summary.itemCount > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="hover:bg-white/60"
+            >
+              {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+            </Button>
+          )}
         </div>
 
-        {/* 🎯 RICH SUMMARY SECTION - The Heart of the Redesign */}
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 mb-4 border-2 border-white/50 shadow-sm">
-          {/* Purity Badges (for jewellery) & Total Fine/Cash */}
-          <div className="flex flex-wrap items-center gap-3 mb-3">
-            {/* Purity Tags - Shows ALL unique purities */}
-            {!isSettlement && summary.purities.length > 0 && (
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600" />
-                <div className="flex flex-wrap gap-1.5">
-                  {summary.purities.map((purity, idx) => (
-                    <Badge
-                      key={idx}
-                      className="bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm px-3 py-1 font-bold shadow-md"
-                    >
-                      {purity}%
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Item Count Badge */}
-            {!isSettlement && summary.itemCount > 1 && (
-              <Badge className="bg-indigo-100 text-indigo-800 text-sm px-3 py-1 font-semibold">
+        {/* Purity & Item Count Badges */}
+        {!isSettlement && (summary.purities.length > 0 || summary.itemCount > 0) && (
+          <div className="flex items-center gap-2 mb-4">
+            {summary.purities.map((purity, idx) => (
+              <Badge key={idx} className="bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold px-3 py-1">
+                {purity}%
+              </Badge>
+            ))}
+            {summary.itemCount > 1 && (
+              <Badge className="bg-indigo-100 text-indigo-800 font-semibold px-3 py-1">
                 {summary.itemCount} Items
               </Badge>
             )}
           </div>
+        )}
 
-          {/* Total Fine & Cash - Large, Prominent Display */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Total Fine Payable / Fine Returned */}
-            {((!isSettlement && !isSupplierReturn && summary.totalFine > 0) || (isSettlement && summary.totalFine > 0) || (isSupplierReturn && summary.totalFine > 0)) && (
-              <div className={`bg-gradient-to-br ${isSupplierReturn ? 'from-red-100 to-orange-100 border-red-200' : 'from-amber-100 to-yellow-100 border-amber-200'} rounded-xl p-3 border-2`}>
-                <div className="flex items-center gap-2 mb-1">
-                  <Scale className={`w-4 h-4 ${isSupplierReturn ? 'text-red-700' : 'text-amber-700'}`} />
-                  <span className={`text-xs font-semibold ${isSupplierReturn ? 'text-red-700' : 'text-amber-700'} uppercase`}>
-                    {isSupplierReturn ? 'Fine Returned' : (isSettlement ? 'Fine Settled' : 'Fine Payable')}
-                  </span>
-                </div>
-                <p className={`text-2xl font-bold ${isSupplierReturn ? 'text-red-800' : 'text-amber-800'}`}>
-                  {isSupplierReturn ? '-' : (isSettlement ? '-' : '+')}{summary.totalFine.toFixed(3)}g
-                </p>
+        {/* TOTALS - Large & Prominent */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          {/* Fine Payable/Returned/Settled */}
+          {summary.totalFine > 0 && (
+            <div className={`rounded-xl p-4 border-2 ${
+              isSupplierReturn
+                ? 'bg-gradient-to-br from-red-100 to-orange-100 border-red-200'
+                : isSettlement
+                ? 'bg-gradient-to-br from-green-100 to-emerald-100 border-green-200'
+                : 'bg-gradient-to-br from-amber-100 to-yellow-100 border-amber-200'
+            }`}>
+              <div className="flex items-center gap-2 mb-1">
+                <Scale className={`w-4 h-4 ${
+                  isSupplierReturn ? 'text-red-700' : isSettlement ? 'text-green-700' : 'text-amber-700'
+                }`} />
+                <span className={`text-xs font-semibold uppercase ${
+                  isSupplierReturn ? 'text-red-700' : isSettlement ? 'text-green-700' : 'text-amber-700'
+                }`}>
+                  {isSupplierReturn ? 'Fine Returned' : (isSettlement ? 'Fine Settled' : 'Fine Payable')}
+                </span>
               </div>
-            )}
-
-            {/* Total Cash */}
-            {summary.totalCash > 0 && (
-              <div className="bg-gradient-to-br from-green-100 to-emerald-100 rounded-xl p-3 border-2 border-green-200">
-                <div className="flex items-center gap-2 mb-1">
-                  <DollarSign className="w-4 h-4 text-green-700" />
-                  <span className="text-xs font-semibold text-green-700 uppercase">
-                    {isSettlement ? 'Cash Paid' : 'Extra Charges'}
-                  </span>
-                </div>
-                <p className="text-2xl font-bold text-green-800">
-                  {isSettlement ? '-' : ''}₹{summary.totalCash.toLocaleString()}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Shipping Details (for supplier returns) */}
-          {isSupplierReturn && (summary.courier || summary.trackingNumber) && (
-            <div className="mt-3 bg-red-50 rounded-lg p-3 border border-red-200">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                {summary.courier && (
-                  <div>
-                    <span className="font-semibold text-red-900">Courier:</span>
-                    <span className="ml-2 text-gray-700">{summary.courier}</span>
-                  </div>
-                )}
-                {summary.trackingNumber && (
-                  <div>
-                    <span className="font-semibold text-red-900">Tracking:</span>
-                    <span className="ml-2 text-gray-700 font-mono">{summary.trackingNumber}</span>
-                  </div>
-                )}
-              </div>
+              <p className={`text-3xl font-bold ${
+                isSupplierReturn ? 'text-red-800' : isSettlement ? 'text-green-800' : 'text-amber-800'
+              }`}>
+                {isSupplierReturn || isSettlement ? '-' : '+'}{summary.totalFine.toFixed(3)}g
+              </p>
             </div>
           )}
 
-          {/* Notes Preview - First Line */}
-          {summary.notes && (
-            <div className="mt-3 bg-blue-50 rounded-lg p-3 border border-blue-200">
-              <p className="text-sm text-gray-700 line-clamp-2 italic">
-                📝 {summary.notes}
+          {/* Cash */}
+          {summary.totalCash > 0 && (
+            <div className="bg-gradient-to-br from-green-100 to-emerald-100 rounded-xl p-4 border-2 border-green-200">
+              <div className="flex items-center gap-2 mb-1">
+                <DollarSign className="w-4 h-4 text-green-700" />
+                <span className="text-xs font-semibold text-green-700 uppercase">
+                  {isSettlement ? 'Cash Paid' : 'Extra Charges'}
+                </span>
+              </div>
+              <p className="text-3xl font-bold text-green-800">
+                {isSettlement ? '-' : ''}₹{summary.totalCash.toLocaleString()}
               </p>
             </div>
           )}
         </div>
 
-        {/* 🖼️ IMAGES & ACTIONS ROW */}
+        {/* Shipping Details (for returns) */}
+        {isSupplierReturn && (summary.courier || summary.trackingNumber) && (
+          <div className="bg-red-50 rounded-lg p-3 border border-red-200 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+              {summary.courier && (
+                <div>
+                  <span className="font-semibold text-red-900">Courier:</span>
+                  <span className="ml-2 text-gray-700">{summary.courier}</span>
+                </div>
+              )}
+              {summary.trackingNumber && summary.trackingNumber !== 'N/A' && (
+                <div>
+                  <span className="font-semibold text-red-900">Tracking:</span>
+                  <span className="ml-2 text-gray-700 font-mono">{summary.trackingNumber}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Notes Preview */}
+        {summary.notes && (
+          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
+            <p className="text-sm text-gray-700 italic">
+              📝 {summary.notes}
+            </p>
+          </div>
+        )}
+
+        {/* Images & Actions Row */}
         <div className="flex items-center justify-between flex-wrap gap-3">
-          {/* Left: Clickable Image & Voucher Buttons */}
+          {/* Image & Voucher Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Jewellery Images - Clickable Buttons */}
+            {/* Jewellery Images */}
             {!isSettlement && entry.items?.map((item, idx) => (
               item.jewellery_image && (
                 <Button
-                  key={`jewel-preview-${idx}`}
+                  key={`img-${idx}`}
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     const imgUrl = convertToApiUrl(item.jewellery_image);
-                    onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery`);
+                    onViewImage && onViewImage(imgUrl, `Item ${idx + 1}`);
                   }}
-                  className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 shadow-sm border border-purple-200 transition-all hover:shadow-md"
+                  className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
-                  <ImageIcon className="w-4 h-4 mr-1" />
-                  <span className="text-xs font-bold">
-                    {entry.items.length > 1 ? `Item ${idx + 1}` : 'Image'}
-                  </span>
+                  <ImageIcon className="w-3 h-3 mr-1" />
+                  Item {idx + 1}
                 </Button>
               )
             ))}
 
-            {/* Voucher Buttons - Clickable (View) + Downloadable */}
-            {!isSettlement && entry.voucher_images && entry.voucher_images.length > 0 ? (
-              // Multiple voucher pages
-              entry.voucher_images.map((voucherImg, idx) => (
-                <div key={`voucher-preview-${idx}`} className="flex gap-1">
+            {/* Voucher Images */}
+            {!isSettlement && entry.voucher_images?.length > 0 ? (
+              entry.voucher_images.map((img, idx) => (
+                <div key={`voucher-${idx}`} className="flex gap-1">
                   <Button
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = convertToApiUrl(voucherImg);
+                      const imgUrl = convertToApiUrl(img);
                       onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
                     }}
-                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
                   >
-                    <FileText className="w-4 h-4 mr-1" />
-                    <span className="text-xs font-bold">
-                      {entry.voucher_images.length > 1 ? `Page ${idx + 1}` : 'Voucher'}
-                    </span>
+                    <FileText className="w-3 h-3 mr-1" />
+                    Page {idx + 1}
                   </Button>
-                  {/* Download button for physical signatures */}
                   <Button
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = convertToApiUrl(voucherImg);
+                      const imgUrl = convertToApiUrl(img);
                       const a = document.createElement('a');
                       a.href = imgUrl;
-                      a.download = `voucher_page_${idx + 1}_${entry.id}.jpg`;
+                      a.download = `voucher_page_${idx + 1}.jpg`;
                       a.target = '_blank';
                       a.click();
                     }}
-                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
-                    title="Download for physical signature"
+                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5"
+                    title="Download"
                   >
                     <Download className="w-3 h-3" />
                   </Button>
                 </div>
               ))
-            ) : (
-              // Single voucher image (legacy)
-              !isSettlement && entry.voucher_image && (
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const imgUrl = convertToApiUrl(entry.voucher_image);
-                      onViewImage && onViewImage(imgUrl, 'Voucher');
-                    }}
-                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
-                  >
-                    <FileText className="w-4 h-4 mr-1" />
-                    <span className="text-xs font-bold">Voucher</span>
-                  </Button>
-                  {/* Download button for physical signatures */}
-                  <Button
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const imgUrl = convertToApiUrl(entry.voucher_image);
-                      const a = document.createElement('a');
-                      a.href = imgUrl;
-                      a.download = `voucher_${entry.id}.jpg`;
-                      a.target = '_blank';
-                      a.click();
-                    }}
-                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
-                    title="Download for physical signature"
-                  >
-                    <Download className="w-3 h-3" />
-                  </Button>
-                </div>
-              )
-            )}
+            ) : !isSettlement && entry.voucher_image ? (
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(entry.voucher_image);
+                    onViewImage && onViewImage(imgUrl, 'Voucher');
+                  }}
+                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                >
+                  <FileText className="w-3 h-3 mr-1" />
+                  Voucher
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(entry.voucher_image);
+                    const a = document.createElement('a');
+                    a.href = imgUrl;
+                    a.download = `voucher_${entry.id}.jpg`;
+                    a.target = '_blank';
+                    a.click();
+                  }}
+                  className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5"
+                  title="Download"
+                >
+                  <Download className="w-3 h-3" />
+                </Button>
+              </div>
+            ) : null}
 
-            {/* Settlement Voucher Button */}
+            {/* Settlement Voucher/PDF */}
             {isSettlement && entry.voucher_image && (
               <Button
                 size="sm"
@@ -476,14 +454,12 @@ const TimelineEntry = ({
                   const imgUrl = convertToApiUrl(entry.voucher_image);
                   onViewImage && onViewImage(imgUrl, 'Settlement Voucher');
                 }}
-                className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 shadow-sm border border-indigo-200 transition-all hover:shadow-md"
+                className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
               >
-                <FileText className="w-4 h-4 mr-1" />
-                <span className="text-xs font-bold">Voucher</span>
+                <FileText className="w-3 h-3 mr-1" />
+                Voucher
               </Button>
             )}
-
-            {/* Settlement PDF Button - Show if has voucher OR courier+insurance */}
             {isSettlement && (entry.voucher_image || (entry.courier && entry.insurance_value)) && (
               <Button
                 size="sm"
@@ -491,282 +467,113 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onDownloadPDF && onDownloadPDF(entry.id);
                 }}
-                className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-3 py-1.5 shadow-sm border border-blue-200 transition-all hover:shadow-md"
+                className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-3 py-1.5 text-xs font-semibold"
               >
-                <Download className="w-4 h-4 mr-1" />
-                <span className="text-xs font-bold">PDF</span>
+                <Download className="w-3 h-3 mr-1" />
+                PDF
               </Button>
             )}
           </div>
 
-          {/* Right: Quick Actions */}
+          {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            {!isPending && !isSettlement && (
-              <>
-                <Button
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit && onEdit(entry);
-                  }}
-                  className="bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all"
-                >
-                  <Edit2 className="w-4 h-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete && onDelete(entry.id, entry.entry_date);
-                  }}
-                  className="rounded-lg shadow-md hover:shadow-lg transition-all"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  <span className="hidden sm:inline">Delete</span>
-                </Button>
-              </>
-            )}
-
-            {isSettlement && (
+            {!isPending && !isSettlement && !isSupplierReturn && (
               <Button
                 size="sm"
-                variant="destructive"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDelete && onDelete(entry.id, entry.settlement_date);
+                  onEdit && onEdit(entry);
                 }}
-                className="rounded-lg shadow-md hover:shadow-lg transition-all"
+                className="bg-amber-600 hover:bg-amber-700 text-white rounded-lg px-4 py-2 font-semibold"
               >
-                <Trash2 className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">Delete</span>
+                <Edit2 className="w-4 h-4 mr-1" />
+                Edit
               </Button>
             )}
 
-            {/* 🚨 NEW: Delete button for supplier returns */}
-            {isSupplierReturn && (
+            {((!isPending && !isSettlement && !isSupplierReturn) || isSettlement || isSupplierReturn) && (
               <Button
                 size="sm"
                 variant="destructive"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDelete && onDelete(entry.id, entry.date);
+                  onDelete && onDelete(
+                    entry.id,
+                    entry.settlement_type || entry.type,
+                    entry.entry_date || entry.settlement_date || entry.return_date || entry.date
+                  );
                 }}
-                className="rounded-lg shadow-md hover:shadow-lg transition-all bg-red-600 hover:bg-red-700"
+                className="bg-red-600 hover:bg-red-700 text-white rounded-lg px-4 py-2 font-semibold"
               >
                 <Trash2 className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">Delete</span>
+                Delete
               </Button>
             )}
           </div>
         </div>
       </div>
 
-      {/* 📖 EXPANDED DETAILS - Full Information */}
-      {isExpanded && (
-        <div className="border-t-2 border-white/50 bg-white/40 backdrop-blur-sm p-5 sm:p-6 space-y-4">
-          {/* Jewellery Entry - All Items */}
-          {!isSettlement && entry.items?.map((item, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-xl p-4 border-2 border-purple-200 shadow-md"
-            >
-              {/* Item Header */}
-              <div className="flex items-center justify-between mb-4">
-                <h5 className="font-bold text-gray-900 text-lg flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-white flex items-center justify-center text-sm font-bold">
+      {/* EXPANDED DETAILS */}
+      {isExpanded && !isSettlement && entry.items && entry.items.length > 0 && (
+        <div className="border-t border-gray-200 bg-white/50 p-6 space-y-3">
+          <h4 className="font-bold text-gray-900 mb-3">Item Details</h4>
+          {entry.items.map((item, idx) => (
+            <div key={idx} className="bg-white rounded-xl p-4 border-2 border-purple-200 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h5 className="font-bold text-gray-900 flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-white flex items-center justify-center text-sm font-bold">
                     {idx + 1}
                   </div>
-                  Item {idx + 1} {entry.items.length > 1 && `of ${entry.items.length}`}
+                  Item {idx + 1}
                 </h5>
-
-                {/* Item Actions */}
-                <div className="flex gap-2">
-                  {item.jewellery_image && (
-                    <Button
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const imgUrl = convertToApiUrl(item.jewellery_image);
-                        onViewImage && onViewImage(imgUrl, `Item ${idx + 1} - Jewellery`);
-                      }}
-                      className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white shadow-md"
-                    >
-                      <ImageIcon className="w-4 h-4 mr-1" />
-                      View Image
-                    </Button>
-                  )}
-                </div>
+                {item.jewellery_image && (
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const imgUrl = convertToApiUrl(item.jewellery_image);
+                      onViewImage && onViewImage(imgUrl, `Item ${idx + 1}`);
+                    }}
+                    className="bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    <ImageIcon className="w-4 h-4 mr-1" />
+                    View Image
+                  </Button>
+                )}
               </div>
 
-              {/* Item Details Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                <div className="bg-purple-50 rounded-lg p-3 border border-purple-200">
-                  <p className="text-xs text-purple-600 font-semibold mb-1">PURITY</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                <div className="bg-purple-50 rounded p-2">
+                  <p className="text-xs text-purple-600 font-semibold mb-0.5">Purity</p>
                   <p className="text-lg font-bold text-purple-900">{item.purity}%</p>
                 </div>
-                <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                  <p className="text-xs text-blue-600 font-semibold mb-1">GROSS WT</p>
+                <div className="bg-blue-50 rounded p-2">
+                  <p className="text-xs text-blue-600 font-semibold mb-0.5">Gross Wt.</p>
                   <p className="text-lg font-bold text-blue-900">{item.gross_weight}g</p>
                 </div>
-                <div className="bg-green-50 rounded-lg p-3 border border-green-200">
-                  <p className="text-xs text-green-600 font-semibold mb-1">NET WT</p>
+                <div className="bg-green-50 rounded p-2">
+                  <p className="text-xs text-green-600 font-semibold mb-0.5">Net Wt.</p>
                   <p className="text-lg font-bold text-green-900">{item.net_weight}g</p>
                 </div>
-                <div className="bg-amber-50 rounded-lg p-3 border border-amber-200">
-                  <p className="text-xs text-amber-600 font-semibold mb-1">WASTAGE</p>
-                  <p className="text-lg font-bold text-amber-900">{item.wastage_percent}%</p>
+                <div className="bg-amber-50 rounded p-2">
+                  <p className="text-xs text-amber-600 font-semibold mb-0.5">Fine Payable</p>
+                  <p className="text-lg font-bold text-amber-900">{item.fine_payable}g</p>
                 </div>
-                <div className="bg-orange-50 rounded-lg p-3 border border-orange-200">
-                  <p className="text-xs text-orange-600 font-semibold mb-1">FINE PAYABLE</p>
-                  <p className="text-lg font-bold text-orange-900">{item.fine_payable}g</p>
-                </div>
-                <div className="bg-rose-50 rounded-lg p-3 border border-rose-200">
-                  <p className="text-xs text-rose-600 font-semibold mb-1">EXTRA CHARGES</p>
-                  <p className="text-lg font-bold text-rose-900">₹{item.extra_charges}</p>
-                </div>
-                {item.item_type && (
-                  <div className="col-span-2 bg-indigo-50 rounded-lg p-3 border border-indigo-200">
-                    <p className="text-xs text-indigo-600 font-semibold mb-1">ITEM TYPE</p>
-                    <p className="text-lg font-bold text-indigo-900">{item.item_type}</p>
+                {item.extra_charges > 0 && (
+                  <div className="bg-green-50 rounded p-2">
+                    <p className="text-xs text-green-600 font-semibold mb-0.5">Extra Charges</p>
+                    <p className="text-lg font-bold text-green-900">₹{item.extra_charges}</p>
                   </div>
                 )}
               </div>
 
-              {/* Item Notes */}
               {item.notes && (
-                <div className="mt-3 bg-gray-50 rounded-lg p-3 border border-gray-200">
-                  <p className="text-sm text-gray-700">
-                    <span className="font-semibold">Notes:</span> {item.notes}
-                  </p>
+                <div className="mt-2 bg-gray-50 rounded p-2 text-sm text-gray-700">
+                  <span className="font-semibold">Notes:</span> {item.notes}
                 </div>
               )}
             </div>
           ))}
-
-          {/* Voucher Images - Grid Display */}
-          {!isSettlement && entry.voucher_images && entry.voucher_images.length > 0 && (
-            <div className="bg-white rounded-xl p-4 border-2 border-indigo-200">
-              <h5 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                Voucher Images ({entry.voucher_images.length})
-              </h5>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {entry.voucher_images.map((voucherImg, idx) => (
-                  <Button
-                    key={idx}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const imgUrl = convertToApiUrl(voucherImg);
-                      onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
-                    }}
-                    className="h-24 bg-gradient-to-br from-indigo-100 to-purple-100 hover:from-indigo-200 hover:to-purple-200 border-2 border-indigo-300 rounded-lg flex flex-col items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
-                  >
-                    <FileText className="w-8 h-8 text-indigo-700" />
-                    <span className="text-xs font-semibold text-indigo-900">Page {idx + 1}</span>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Single Voucher Image (Legacy Support) */}
-          {!isSettlement && entry.voucher_image && !entry.voucher_images && (
-            <div className="bg-white rounded-xl p-4 border-2 border-indigo-200">
-              <h5 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                Voucher Image
-              </h5>
-              <Button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const imgUrl = convertToApiUrl(entry.voucher_image);
-                  onViewImage && onViewImage(imgUrl, 'Voucher');
-                }}
-                className="w-full h-24 bg-gradient-to-br from-indigo-100 to-purple-100 hover:from-indigo-200 hover:to-purple-200 border-2 border-indigo-300 rounded-lg flex flex-col items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
-              >
-                <FileText className="w-8 h-8 text-indigo-700" />
-                <span className="text-xs font-semibold text-indigo-900">View Voucher</span>
-              </Button>
-            </div>
-          )}
-
-          {/* Settlement Details */}
-          {isSettlement && (
-            <div className="bg-white rounded-xl p-4 border-2 border-green-200">
-              <h5 className="font-bold text-gray-900 mb-3">Settlement Details</h5>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                <div className="bg-green-50 rounded-lg p-3 border border-green-200">
-                  <p className="text-xs text-green-600 font-semibold mb-1">TYPE</p>
-                  <p className="text-lg font-bold text-green-900">{entry.settlement_type || 'Payment'}</p>
-                </div>
-                {entry.amount > 0 && (
-                  <div className="bg-emerald-50 rounded-lg p-3 border border-emerald-200">
-                    <p className="text-xs text-emerald-600 font-semibold mb-1">FINE METAL</p>
-                    <p className="text-lg font-bold text-emerald-900">{entry.amount}g</p>
-                  </div>
-                )}
-                {entry.cash_paid > 0 && (
-                  <div className="bg-teal-50 rounded-lg p-3 border border-teal-200">
-                    <p className="text-xs text-teal-600 font-semibold mb-1">CASH PAID</p>
-                    <p className="text-lg font-bold text-teal-900">₹{entry.cash_paid.toLocaleString()}</p>
-                  </div>
-                )}
-                {entry.payment_method && (
-                  <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                    <p className="text-xs text-blue-600 font-semibold mb-1">METHOD</p>
-                    <p className="text-lg font-bold text-blue-900">{entry.payment_method}</p>
-                  </div>
-                )}
-                {entry.rate_per_gram && (
-                  <div className="bg-purple-50 rounded-lg p-3 border border-purple-200">
-                    <p className="text-xs text-purple-600 font-semibold mb-1">RATE/GRAM</p>
-                    <p className="text-lg font-bold text-purple-900">₹{entry.rate_per_gram.toLocaleString()}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Settlement Voucher & PDF */}
-              <div className="mt-4 flex gap-3">
-                {entry.voucher_image && (
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const imgUrl = convertToApiUrl(entry.voucher_image);
-                      onViewImage && onViewImage(imgUrl, 'Settlement Voucher');
-                    }}
-                    className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-md flex-1"
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    View Voucher
-                  </Button>
-                )}
-                {/* Show PDF download if has voucher OR courier+insurance */}
-                {(entry.voucher_image || (entry.courier && entry.insurance_value)) && (
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDownloadPDF && onDownloadPDF(entry.id);
-                    }}
-                    className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-md flex-1"
-                  >
-                    <Download className="w-4 h-4 mr-2" />
-                    Download PDF
-                  </Button>
-                )}
-              </div>
-
-              {/* Settlement Notes */}
-              {entry.notes && (
-                <div className="mt-3 bg-gray-50 rounded-lg p-3 border border-gray-200">
-                  <p className="text-sm text-gray-700">
-                    <span className="font-semibold">Notes:</span> {entry.notes}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
     </Card>
