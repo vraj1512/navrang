@@ -392,37 +392,62 @@ const SupplierReturnForm = () => {
             </h3>
 
             <div className="space-y-3">
-              {selectedEntry.items.map((item, index) => (
-                <Card
-                  key={item.item_index}
-                  onClick={() => handleItemSelect(item, item.item_index)}
-                  className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
-                >
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div>
-                      <p className="text-xs text-gray-500">Purity</p>
-                      <p className="font-bold text-gray-900 dark:text-white">{item.purity}</p>
+              {selectedEntry.items.map((item, index) => {
+                const isAlreadyReturned = item.already_returned;
+                return (
+                  <Card
+                    key={item.item_index}
+                    onClick={() => {
+                      if (isAlreadyReturned) {
+                        toast.error('This item has already been returned and cannot be returned again.');
+                        return;
+                      }
+                      handleItemSelect(item, item.item_index);
+                    }}
+                    className={`p-4 transition-all ${
+                      isAlreadyReturned
+                        ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-800'
+                        : 'cursor-pointer hover:border-red-500 hover:shadow-lg'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
+                        <div>
+                          <p className="text-xs text-gray-500">Purity</p>
+                          <p className="font-bold text-gray-900 dark:text-white">{item.purity}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Gross Weight</p>
+                          <p className="font-bold text-gray-900 dark:text-white">{item.gross_weight}g</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Net Weight</p>
+                          <p className="font-bold text-gray-900 dark:text-white">{item.net_weight}g</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Fine Payable</p>
+                          <p className={`font-bold ${isAlreadyReturned ? 'text-gray-400' : 'text-red-600'}`}>
+                            {item.fine_payable}g
+                          </p>
+                        </div>
+                      </div>
+                      {isAlreadyReturned && (
+                        <Badge className="bg-gray-500 text-white">Already Returned</Badge>
+                      )}
                     </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Gross Weight</p>
-                      <p className="font-bold text-gray-900 dark:text-white">{item.gross_weight}g</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Net Weight</p>
-                      <p className="font-bold text-gray-900 dark:text-white">{item.net_weight}g</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Fine Payable</p>
-                      <p className="font-bold text-red-600">{item.fine_payable}g</p>
-                    </div>
-                  </div>
-                  {item.item_description && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                      {item.item_description}
-                    </p>
-                  )}
-                </Card>
-              ))}
+                    {item.item_description && (
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                        {item.item_description}
+                      </p>
+                    )}
+                    {isAlreadyReturned && (
+                      <p className="text-xs text-gray-500 mt-2 italic">
+                        ⚠️ This item has already been returned to the supplier
+                      </p>
+                    )}
+                  </Card>
+                );
+              })}
             </div>
           </Card>
         )}
