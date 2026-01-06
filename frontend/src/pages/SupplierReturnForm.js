@@ -54,6 +54,7 @@ const SupplierReturnForm = () => {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [returnId, setReturnId] = useState(null);
+  const [fetchError, setFetchError] = useState(null);
 
   useEffect(() => {
     if (currentStep === 1) {
@@ -70,11 +71,19 @@ const SupplierReturnForm = () => {
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
-      const response = await get('/suppliers');
-      setSuppliers(response.data.suppliers || []);
+      setFetchError(null);
+      const response = await get('/suppliers?page_size=100');
+      // ✅ FIX: Backend returns paginated response { items: [], total: X }
+      setSuppliers(response.data.items || []);
+
+      if (!response.data.items || response.data.items.length === 0) {
+        setFetchError('No suppliers found. Please add suppliers first.');
+      }
     } catch (error) {
       console.error('Error fetching suppliers:', error);
-      toast.error('Failed to fetch suppliers');
+      const errorMsg = error.response?.data?.detail || 'Failed to fetch suppliers. Please try again.';
+      setFetchError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -274,6 +283,28 @@ const SupplierReturnForm = () => {
 
             {loading ? (
               <p className="text-gray-500">Loading suppliers...</p>
+            ) : fetchError ? (
+              <div className="text-center py-8">
+                <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                <p className="text-red-600 dark:text-red-400 mb-4">{fetchError}</p>
+                <Button
+                  onClick={fetchSuppliers}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  Retry Loading Suppliers
+                </Button>
+              </div>
+            ) : suppliers.length === 0 ? (
+              <div className="text-center py-8">
+                <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-500 mb-4">No suppliers found. Please add suppliers first.</p>
+                <Button
+                  onClick={() => navigate('/suppliers')}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  Add Supplier
+                </Button>
+              </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {suppliers.filter(s => !s.deleted_at).map((supplier) => (
