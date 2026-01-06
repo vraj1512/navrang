@@ -212,55 +212,61 @@ async def get_supplier_ledger(
 
     # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
     try:
-        # 🚀 PERFORMANCE FIX: Match documents BEFORE unwind (uses index, 10x faster)
-        entry_aggregation = [
-            # Step 1: Filter documents that contain items from this supplier (BEFORE unwind)
-            {"$match": {"items.supplier_id": supplier_id}},
+        # 🚀 NEW STRUCTURE: Get full entries grouped with their items
+        # Find all entries that have items from this supplier
+        all_entries = await database.db.jewellery_entries.find({
+            "items.supplier_id": supplier_id,
+            "status": {"$ne": "deleted"}
+        }).sort("entry_date", -1).to_list(None)
 
-            # Step 2: Unwind items array (only for filtered documents)
-            {"$unwind": "$items"},
+        # Process entries and calculate totals
+        entry_details = []
+        total_fine = 0
+        total_cash = 0
 
-            # Step 3: Filter again to get only this supplier's items (after unwind)
-            {"$match": {"items.supplier_id": supplier_id}},
+        for entry in all_entries:
+            # Filter items for this supplier only
+            supplier_items = []
+            entry_fine_total = 0
+            entry_cash_total = 0
 
-            # Project the fields we need (exclude MongoDB _id to avoid ObjectId serialization error)
-            {"$project": {
-                "_id": 0,  # CRITICAL: Exclude MongoDB ObjectId from response
-                "entry_id": "$id",
-                "entry_date": "$entry_date",
-                "fine_payable": {
-                    "$cond": [
-                        {"$ifNull": ["$items.fine_payable", False]},
-                        {"$toDouble": "$items.fine_payable"},
-                        0
-                    ]
-                },
-                "extra_charges": {
-                    "$cond": [
-                        {"$ifNull": ["$items.extra_charges", False]},
-                        {"$toDouble": "$items.extra_charges"},
-                        0
-                    ]
-                },
-                # CRITICAL FIX: Include voucher images for ledger display
-                "voucher_image": "$voucher_image",  # Legacy single image
-                "voucher_images": "$voucher_images",  # New multi-image support
-                "notes": "$notes",  # Also include notes for reference
-                # Audit trail: Include creator information
-                "created_by": "$created_by",
-                "created_by_name": "$created_by_name"
-            }},
+            for idx, item in enumerate(entry.get('items', [])):
+                if item.get('supplier_id') == supplier_id:
+                    fine = float(item.get('fine_payable', 0))
+                    cash = float(item.get('extra_charges', 0))
+                    entry_fine_total += fine
+                    entry_cash_total += cash
 
-            # Sort by date (most recent first)
-            {"$sort": {"entry_date": -1}}
-        ]
+                    supplier_items.append({
+                        "item_index": idx,
+                        "item_id": f"{entry['id'][-6:]}-I{idx+1}",  # Unique item ID
+                        "item_type": item.get('item_type', 'Item'),
+                        "item_description": item.get('item_description'),
+                        "purity": item.get('purity', 0),
+                        "gross_weight": item.get('gross_weight', 0),
+                        "net_weight": item.get('net_weight', 0),
+                        "fine_payable": fine,
+                        "extra_charges": cash,
+                        "jewellery_image": item.get('jewellery_image')
+                    })
 
-        entry_details_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
-        entry_details = await entry_details_cursor.to_list(length=None)
+            if supplier_items:
+                total_fine += entry_fine_total
+                total_cash += entry_cash_total
 
-        # Calculate totals from aggregated results
-        total_fine = sum(entry['fine_payable'] for entry in entry_details)
-        total_cash = sum(entry['extra_charges'] for entry in entry_details)
+                entry_details.append({
+                    "entry_id": entry['id'],
+                    "entry_short_id": f"E-{entry['id'][-6:]}",  # Short unique ID
+                    "entry_date": entry['entry_date'],
+                    "items": supplier_items,
+                    "entry_fine_total": round(entry_fine_total, 3),
+                    "entry_cash_total": round(entry_cash_total, 2),
+                    "voucher_image": entry.get('voucher_image'),
+                    "voucher_images": entry.get('voucher_images', []),
+                    "notes": entry.get('notes'),
+                    "created_by": entry.get('created_by'),
+                    "created_by_name": entry.get('created_by_name')
+                })
 
         # Get settlements (removed 1000 limit - fetch all)
         settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
@@ -272,53 +278,61 @@ async def get_supplier_ledger(
                 total_fine -= settlement['amount']
                 settlement_details.append({
                     "id": settlement['id'],
+                    "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
                     "type": "Fine Metal Payment",
-                    "amount": f"{settlement['amount']}g",
+                    "settlement_type": "fine_metal",
+                    "amount": settlement['amount'],
+                    "amount_display": f"{settlement['amount']}g",
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
-                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "voucher_image": settlement.get('voucher_image'),
+                    "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
             elif settlement['settlement_type'] == 'rate_cut':
-                total_fine -= settlement['amount']  # Subtract from fine metal owed
+                total_fine -= settlement['amount']
                 rate = settlement.get('rate_per_gram', 11150)
                 cash_equivalent = settlement['amount'] * rate
-                # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
-                total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
+                total_cash += cash_equivalent
 
-                # NEW: If cash was actually paid during this rate cut, subtract it
-                cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
+                cash_paid = settlement.get('cash_paid') or 0
                 if cash_paid > 0:
-                    total_cash -= cash_paid  # Subtract actual cash paid
+                    total_cash -= cash_paid
 
-                # Display details
                 amount_str = f"{settlement['amount']}g @ ₹{rate}/g = ₹{cash_equivalent}"
                 if cash_paid > 0:
                     amount_str += f" (Cash paid: ₹{cash_paid})"
 
                 settlement_details.append({
                     "id": settlement['id'],
+                    "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
                     "type": "Rate Cut",
-                    "amount": amount_str,
+                    "settlement_type": "rate_cut",
+                    "amount": settlement['amount'],
+                    "rate_per_gram": rate,
+                    "cash_equivalent": cash_equivalent,
+                    "cash_paid": cash_paid,
+                    "amount_display": amount_str,
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
-                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "voucher_image": settlement.get('voucher_image'),
+                    "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
             elif settlement['settlement_type'] == 'money':
-                # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
                 cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
                 total_cash -= cash_paid
                 settlement_details.append({
                     "id": settlement['id'],
+                    "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
                     "type": "Cash Payment",
-                    "amount": f"₹{cash_paid}",  # CRITICAL FIX: Display cash_paid instead of amount
+                    "settlement_type": "money",
+                    "amount": cash_paid,
+                    "amount_display": f"₹{cash_paid}",
                     "notes": settlement.get('notes', ''),
-                    "voucher_image": settlement.get('voucher_image'),  # CRITICAL FIX: Include voucher image in response
-                    "created_by": settlement.get('created_by'),  # Audit trail: Who created this settlement
+                    "voucher_image": settlement.get('voucher_image'),
+                    "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
 
@@ -334,15 +348,34 @@ async def get_supplier_ledger(
         for return_doc in returns:
             fine_returned = return_doc.get('fine_metal_returned', 0)
             total_fine -= fine_returned
+
+            # Link to original entry
+            entry_id = return_doc.get('entry_id')
+            item_index = return_doc.get('item_index', 0)
+
             return_details.append({
                 "id": return_doc['id'],
+                "short_id": f"RV-{return_doc['id'][-6:]}",  # Short unique ID
                 "date": return_doc['return_date'],
                 "type": "Item Returned",
-                "amount": f"{fine_returned}g (Returned)",
+                "amount": fine_returned,
+                "amount_display": f"{fine_returned}g (Returned)",
                 "reason": return_doc.get('return_reason', 'N/A').replace('_', ' ').title(),
                 "notes": return_doc.get('return_notes', ''),
                 "courier": return_doc.get('courier', 'N/A'),
                 "tracking_number": return_doc.get('tracking_number', 'N/A'),
+                "insurance_value": return_doc.get('insurance_value', 0),
+                # Link to original entry and item
+                "entry_id": entry_id,
+                "entry_short_id": f"E-{entry_id[-6:]}" if entry_id else None,
+                "item_index": item_index,
+                "item_id": f"{entry_id[-6:]}-I{item_index+1}" if entry_id else None,
+                "item_description": return_doc.get('item_description'),
+                # Return item details
+                "purity": return_doc.get('purity', 0),
+                "gross_weight": return_doc.get('gross_weight', 0),
+                "net_weight": return_doc.get('net_weight', 0),
+                # Audit trail
                 "created_by": return_doc.get('created_by'),
                 "created_by_name": return_doc.get('created_by_name')
             })
@@ -351,14 +384,47 @@ async def get_supplier_ledger(
         if '_id' in supplier:
             del supplier['_id']
 
-        # Prepare result
+        # Calculate breakdown for verification
+        total_entries_fine = sum(e['entry_fine_total'] for e in entry_details)
+        total_entries_cash = sum(e['entry_cash_total'] for e in entry_details)
+
+        total_settlements_fine = sum(s['amount'] for s in settlement_details if s['settlement_type'] in ['fine_metal', 'rate_cut'])
+        total_settlements_cash = sum(s['amount'] for s in settlement_details if s['settlement_type'] == 'money')
+        total_rate_cut_cash = sum(s.get('cash_equivalent', 0) for s in settlement_details if s['settlement_type'] == 'rate_cut')
+        total_rate_cut_cash_paid = sum(s.get('cash_paid', 0) for s in settlement_details if s['settlement_type'] == 'rate_cut')
+
+        total_returns_fine = sum(r['amount'] for r in return_details)
+
+        # Prepare result with calculation breakdown
         result = {
-            "supplier": Supplier(**supplier).dict(),  # Convert to dict for caching
+            "supplier": Supplier(**supplier).dict(),
             "total_fine_pending": round(total_fine, 3),
             "total_cash_pending": round(total_cash, 2),
             "entries": entry_details,
             "settlements": settlement_details,
-            "returns": return_details  # 🚨 CRITICAL FIX: Include returns in ledger display
+            "returns": return_details,
+            # 🚨 NEW: Calculation breakdown for verification
+            "calculation_breakdown": {
+                "fine_calculation": {
+                    "total_from_entries": round(total_entries_fine, 3),
+                    "total_settled": round(total_settlements_fine, 3),
+                    "total_returned": round(total_returns_fine, 3),
+                    "formula": f"{total_entries_fine:.3f}g (entries) - {total_settlements_fine:.3f}g (settlements) - {total_returns_fine:.3f}g (returns) = {total_fine:.3f}g",
+                    "balance": round(total_fine, 3)
+                },
+                "cash_calculation": {
+                    "total_from_entries": round(total_entries_cash, 2),
+                    "total_rate_cut_added": round(total_rate_cut_cash, 2),
+                    "total_cash_paid": round(total_settlements_cash + total_rate_cut_cash_paid, 2),
+                    "formula": f"₹{total_entries_cash:.2f} (entries) + ₹{total_rate_cut_cash:.2f} (rate cuts) - ₹{total_settlements_cash + total_rate_cut_cash_paid:.2f} (payments) = ₹{total_cash:.2f}",
+                    "balance": round(total_cash, 2)
+                },
+                "counts": {
+                    "entries": len(entry_details),
+                    "settlements": len(settlement_details),
+                    "returns": len(return_details)
+                }
+            }
         }
 
         # Cache result for 5 minutes
