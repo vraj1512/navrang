@@ -7,7 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
-import { get, post } from '../utils/api';
+import apiClient, { get, post } from '../utils/api';
 import {
   ArrowLeft,
   ArrowRight,
