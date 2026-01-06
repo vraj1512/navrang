@@ -17,8 +17,7 @@ import {
   ExternalLink,
   CheckCircle,
   Image as ImageIcon,
-  Eye,
-  Trash2
+  Eye
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
@@ -78,26 +77,6 @@ const ImprovedLedgerDisplay = ({ ledgerData, onRefresh }) => {
     } catch (error) {
       console.error('Error downloading return PDF:', error);
       toast.error('Failed to download PDF. Please try again.');
-    }
-  };
-
-  // Delete return
-  const deleteReturn = async (returnId, returnShortId) => {
-    if (!window.confirm(`Are you sure you want to delete return ${returnShortId}? This will recalculate the ledger balance.`)) {
-      return;
-    }
-
-    try {
-      await apiClient.delete(`/supplier-returns/${returnId}`);
-      toast.success(`Return ${returnShortId} deleted successfully! Refreshing ledger...`);
-
-      // Refresh ledger data
-      setTimeout(() => {
-        onRefresh();
-      }, 500);
-    } catch (error) {
-      console.error('Error deleting return:', error);
-      toast.error('Failed to delete return. Please try again.');
     }
   };
 
@@ -472,15 +451,6 @@ const ImprovedLedgerDisplay = ({ ledgerData, onRefresh }) => {
                     >
                       <Download className="w-4 h-4 mr-1" />
                       PDF
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => deleteReturn(returnItem.id, returnItem.short_id)}
-                      className="bg-red-800 hover:bg-red-900 text-white"
-                    >
-                      <Trash2 className="w-4 h-4 mr-1" />
-                      Delete
                     </Button>
                     {returnItem.created_by_name && (
                       <span className="text-xs text-gray-500">by {returnItem.created_by_name}</span>

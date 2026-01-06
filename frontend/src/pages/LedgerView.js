@@ -25,8 +25,10 @@ import {
   Scale
 } from 'lucide-react';
 
-// 🎨 Smart Ledger Components
+// 🎨 NEW: Smart Ledger Components
+import TimelineEntry from "../components/ledger/TimelineEntry";
 import BalanceTracker from "../components/ledger/BalanceTracker";
+import SmartFilters from "../components/ledger/SmartFilters";
 import ImprovedLedgerDisplay from "../components/ledger/ImprovedLedgerDisplay";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -36,6 +38,7 @@ const LedgerView = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [supplierDetails, setSupplierDetails] = useState(null);
+  const [fullEntries, setFullEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imageModal, setImageModal] = useState({ open: false, url: "", title: "" });
   const [editingEntry, setEditingEntry] = useState(null);
@@ -80,6 +83,7 @@ const LedgerView = () => {
   const fetchSupplierDetails = async (supplierId) => {
     if (!supplierId) {
       setSupplierDetails(null);
+      setFullEntries([]);
       return;
     }
 
@@ -663,13 +667,28 @@ const LedgerView = () => {
               </Button>
             </div>
 
-            {/* 🚀 MODERN LEDGER DISPLAY - All-in-One View with Expandable Entries & Calculation Verification */}
+            {/* 🚀 NEW: Improved Ledger Display with Expandable Entries & Calculation Verification */}
             <ImprovedLedgerDisplay
               ledgerData={supplierDetails}
               onRefresh={() => fetchSupplierDetails(selectedSupplierId)}
             />
 
-            {/* 🗑️ REMOVED: Legacy timeline view - keeping only modern display above */}
+            {/* 🎨 LEGACY: Smart Filters & Timeline View (keeping for compatibility) */}
+            <div className="mt-12 pt-8 border-t-4 border-dashed border-gray-300">
+              <details className="mb-8">
+                <summary className="text-xl font-bold text-gray-600 cursor-pointer hover:text-gray-800 flex items-center gap-2">
+                  📜 Timeline View (Legacy - Click to Expand)
+                </summary>
+                <div className="mt-6">
+                  <SmartFilters
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    selectedFilter={selectedFilter}
+                    onFilterChange={setSelectedFilter}
+                    className="mb-8"
+                  />
+
+            {/* 🎨 NEW: Unified Timeline View - All Transactions */}
             {filteredEntries && filteredEntries.length > 0 ? (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
