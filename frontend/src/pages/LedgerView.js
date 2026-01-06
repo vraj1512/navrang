@@ -747,9 +747,6 @@ const LedgerView = () => {
                 </p>
               </Card>
             )}
-                </div>
-              </details>
-            </div>
 
             {/* OLD CODE BELOW - KEEPING FOR BACKWARDS COMPAT IN CASE OF BUGS */}
             {false && fullEntries && fullEntries.length > 0 && (
