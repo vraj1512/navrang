@@ -326,6 +326,30 @@ const TimelineEntry = ({
           )}
         </div>
 
+        {/* Link to Original Entry (for returns) */}
+        {isSupplierReturn && entry.entry_short_id && (
+          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
+            <div className="flex items-center gap-2 text-sm">
+              <FileText className="w-4 h-4 text-blue-700" />
+              <span className="font-semibold text-blue-900">From Entry:</span>
+              <Badge className="bg-purple-600 text-white font-mono">
+                {entry.entry_short_id}
+              </Badge>
+              {entry.item_id && (
+                <>
+                  <span className="text-gray-600">→</span>
+                  <Badge className="bg-indigo-100 text-indigo-800 font-mono text-xs">
+                    {entry.item_id}
+                  </Badge>
+                </>
+              )}
+            </div>
+            {entry.item_description && (
+              <p className="text-sm text-gray-700 mt-2">{entry.item_description}</p>
+            )}
+          </div>
+        )}
+
         {/* Shipping Details (for returns) */}
         {isSupplierReturn && (summary.courier || summary.trackingNumber) && (
           <div className="bg-red-50 rounded-lg p-3 border border-red-200 mb-4">
