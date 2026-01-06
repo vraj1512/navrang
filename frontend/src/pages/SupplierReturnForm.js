@@ -1,0 +1,496 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Badge } from '../components/ui/badge';
+import { get, post } from '../utils/api';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Package,
+  FileText,
+  Truck,
+  AlertCircle,
+  Download
+} from 'lucide-react';
+
+/**
+ * 📦 SUPPLIER RETURN FORM - 4-Step Wizard
+ * Handle returns of faulty/damaged items to suppliers
+ *
+ * Steps:
+ * 1. Select Supplier
+ * 2. Select Entry from supplier
+ * 3. Select Item from entry
+ * 4. Enter shipping details (insurance, courier)
+ */
+const SupplierReturnForm = () => {
+  const navigate = useNavigate();
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = 4;
+
+  // Form State
+  const [suppliers, setSuppliers] = useState([]);
+  const [selectedSupplier, setSelectedSupplier] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedItemIndex, setSelectedItemIndex] = useState(null);
+
+  // Return Details
+  const [returnDetails, setReturnDetails] = useState({
+    return_reason: 'faulty',
+    insurance_value: '',
+    courier: '',
+    tracking_number: '',
+    return_notes: ''
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [returnId, setReturnId] = useState(null);
+
+  useEffect(() => {
+    if (currentStep === 1) {
+      fetchSuppliers();
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (selectedSupplier && currentStep === 2) {
+      fetchSupplierEntries(selectedSupplier.id);
+    }
+  }, [selectedSupplier, currentStep]);
+
+  const fetchSuppliers = async () => {
+    try {
+      setLoading(true);
+      const response = await get('/suppliers');
+      setSuppliers(response.data.suppliers || []);
+    } catch (error) {
+      console.error('Error fetching suppliers:', error);
+      toast.error('Failed to fetch suppliers');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchSupplierEntries = async (supplierId) => {
+    try {
+      setLoading(true);
+      const response = await get(`/suppliers/${supplierId}/entries`);
+      setEntries(response.data.entries || []);
+
+      if (response.data.entries.length === 0) {
+        toast.error('No entries found for this supplier');
+      }
+    } catch (error) {
+      console.error('Error fetching entries:', error);
+      toast.error('Failed to fetch jewellery entries');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSupplierSelect = (supplier) => {
+    setSelectedSupplier(supplier);
+    setSelectedEntry(null);
+    setSelectedItem(null);
+    setSelectedItemIndex(null);
+    setCurrentStep(2);
+  };
+
+  const handleEntrySelect = (entry) => {
+    setSelectedEntry(entry);
+    setSelectedItem(null);
+    setSelectedItemIndex(null);
+    setCurrentStep(3);
+  };
+
+  const handleItemSelect = (item, index) => {
+    setSelectedItem(item);
+    setSelectedItemIndex(index);
+
+    // Auto-fill some fields from item
+    setReturnDetails(prev => ({
+      ...prev,
+      insurance_value: (item.fine_payable * 7000).toFixed(2) // Estimate based on fine metal
+    }));
+
+    setCurrentStep(4);
+  };
+
+  const handleSubmit = async () => {
+    // Validation
+    if (!returnDetails.insurance_value || parseFloat(returnDetails.insurance_value) <= 0) {
+      toast.error('Please enter a valid insurance value');
+      return;
+    }
+
+    if (!returnDetails.courier || returnDetails.courier.trim() === '') {
+      toast.error('Please enter courier name');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const payload = {
+        supplier_id: selectedSupplier.id,
+        supplier_name: selectedSupplier.name,
+        entry_id: selectedEntry.id,
+        entry_date: selectedEntry.entry_date,
+        item_index: selectedItemIndex,
+
+        // Item details
+        item_description: selectedItem.item_description || `${selectedItem.purity} purity item`,
+        purity: selectedItem.purity,
+        gross_weight: selectedItem.gross_weight,
+        net_weight: selectedItem.net_weight,
+        fine_metal_returned: selectedItem.fine_payable,
+
+        // Return details
+        return_reason: returnDetails.return_reason,
+        return_notes: returnDetails.return_notes,
+
+        // Shipping
+        insurance_value: parseFloat(returnDetails.insurance_value),
+        courier: returnDetails.courier,
+        tracking_number: returnDetails.tracking_number || null
+      };
+
+      const response = await post('/supplier-returns', payload);
+
+      if (response.data.id) {
+        // Direct creation (admin)
+        setReturnId(response.data.id);
+        toast.success('Supplier return created successfully!');
+        setTimeout(() => navigate('/'), 2000);
+      } else if (response.data.approval_id) {
+        // Sent for approval (staff)
+        toast.success('Return submitted for admin approval');
+        setTimeout(() => navigate('/'), 2000);
+      }
+    } catch (error) {
+      console.error('Error creating supplier return:', error);
+      toast.error(error.response?.data?.detail || 'Failed to create supplier return');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDownloadPDF = () => {
+    if (returnId) {
+      window.open(`/api/supplier-returns/${returnId}/pdf`, '_blank');
+    }
+  };
+
+  const goBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    } else {
+      navigate('/');
+    }
+  };
+
+  // Step indicators
+  const steps = [
+    { num: 1, label: 'Select Supplier', icon: Package },
+    { num: 2, label: 'Select Entry', icon: FileText },
+    { num: 3, label: 'Select Item', icon: AlertCircle },
+    { num: 4, label: 'Shipping Details', icon: Truck }
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-red-600 to-red-700 shadow-lg sticky top-0 z-10">
+        <div className="p-4">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={goBack}
+                className="text-white hover:bg-white/20"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div>
+                <h1 className="text-xl font-bold text-white">Supplier Return</h1>
+                <p className="text-sm text-red-100">Return faulty/damaged items</p>
+              </div>
+            </div>
+            <Badge className="bg-red-500 text-white border-0">
+              Step {currentStep} of {totalSteps}
+            </Badge>
+          </div>
+
+          {/* Step Indicators */}
+          <div className="flex justify-between items-center">
+            {steps.map((step, idx) => (
+              <div key={step.num} className="flex items-center flex-1">
+                <div className={`flex flex-col items-center ${idx < steps.length - 1 ? 'flex-1' : ''}`}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                    currentStep >= step.num
+                      ? 'bg-white text-red-600'
+                      : 'bg-red-800 text-white'
+                  }`}>
+                    {currentStep > step.num ? (
+                      <Check className="h-5 w-5" />
+                    ) : (
+                      <step.icon className="h-5 w-5" />
+                    )}
+                  </div>
+                  <p className={`text-xs mt-1 text-center ${
+                    currentStep >= step.num ? 'text-white font-semibold' : 'text-red-200'
+                  }`}>
+                    {step.label}
+                  </p>
+                </div>
+                {idx < steps.length - 1 && (
+                  <div className={`flex-1 h-1 mx-2 ${
+                    currentStep > step.num ? 'bg-white' : 'bg-red-800'
+                  }`} />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-4 max-w-4xl mx-auto space-y-4">
+        {/* Step 1: Select Supplier */}
+        {currentStep === 1 && (
+          <Card className="p-6">
+            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+              Select Supplier
+            </h3>
+
+            {loading ? (
+              <p className="text-gray-500">Loading suppliers...</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {suppliers.filter(s => !s.deleted_at).map((supplier) => (
+                  <Card
+                    key={supplier.id}
+                    onClick={() => handleSupplierSelect(supplier)}
+                    className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
+                  >
+                    <h4 className="font-bold text-gray-900 dark:text-white">{supplier.name}</h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">{supplier.contact}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-500">{supplier.address}</p>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Step 2: Select Entry */}
+        {currentStep === 2 && selectedSupplier && (
+          <Card className="p-6">
+            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+              Select Entry from {selectedSupplier.name}
+            </h3>
+
+            {loading ? (
+              <p className="text-gray-500">Loading entries...</p>
+            ) : entries.length === 0 ? (
+              <p className="text-gray-500">No entries found for this supplier</p>
+            ) : (
+              <div className="space-y-3">
+                {entries.map((entry) => (
+                  <Card
+                    key={entry.id}
+                    onClick={() => handleEntrySelect(entry)}
+                    className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-bold text-gray-900 dark:text-white">
+                          Entry Date: {new Date(entry.entry_date).toLocaleDateString()}
+                        </h4>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {entry.items.length} item(s)
+                        </p>
+                        {entry.notes && (
+                          <p className="text-xs text-gray-500 mt-1">{entry.notes}</p>
+                        )}
+                      </div>
+                      <ArrowRight className="h-5 w-5 text-gray-400" />
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Step 3: Select Item */}
+        {currentStep === 3 && selectedEntry && (
+          <Card className="p-6">
+            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+              Select Item to Return
+            </h3>
+
+            <div className="space-y-3">
+              {selectedEntry.items.map((item, index) => (
+                <Card
+                  key={item.item_index}
+                  onClick={() => handleItemSelect(item, item.item_index)}
+                  className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
+                >
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                      <p className="text-xs text-gray-500">Purity</p>
+                      <p className="font-bold text-gray-900 dark:text-white">{item.purity}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Gross Weight</p>
+                      <p className="font-bold text-gray-900 dark:text-white">{item.gross_weight}g</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Net Weight</p>
+                      <p className="font-bold text-gray-900 dark:text-white">{item.net_weight}g</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Fine Payable</p>
+                      <p className="font-bold text-red-600">{item.fine_payable}g</p>
+                    </div>
+                  </div>
+                  {item.item_description && (
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                      {item.item_description}
+                    </p>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* Step 4: Shipping Details */}
+        {currentStep === 4 && selectedItem && (
+          <Card className="p-6">
+            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+              Shipping & Insurance Details
+            </h3>
+
+            <div className="space-y-4">
+              {/* Selected Item Summary */}
+              <Card className="p-4 bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800">
+                <h4 className="font-bold text-red-900 dark:text-red-100 mb-2">Item to Return:</h4>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+                  <div>
+                    <p className="text-gray-600 dark:text-gray-400">Purity:</p>
+                    <p className="font-bold text-gray-900 dark:text-white">{selectedItem.purity}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600 dark:text-gray-400">Net Weight:</p>
+                    <p className="font-bold text-gray-900 dark:text-white">{selectedItem.net_weight}g</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600 dark:text-gray-400">Fine Metal:</p>
+                    <p className="font-bold text-red-600">{selectedItem.fine_payable}g</p>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Return Reason */}
+              <div>
+                <Label>Return Reason</Label>
+                <select
+                  value={returnDetails.return_reason}
+                  onChange={(e) => setReturnDetails({ ...returnDetails, return_reason: e.target.value })}
+                  className="w-full p-2 border rounded dark:bg-gray-800 dark:border-gray-700"
+                >
+                  <option value="faulty">Faulty</option>
+                  <option value="wrong_item">Wrong Item</option>
+                  <option value="quality_issue">Quality Issue</option>
+                  <option value="damage_in_transit">Damage in Transit</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              {/* Insurance Value */}
+              <div>
+                <Label>Insurance Value (₹) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={returnDetails.insurance_value}
+                  onChange={(e) => setReturnDetails({ ...returnDetails, insurance_value: e.target.value })}
+                  placeholder="Enter insurance amount"
+                  required
+                />
+              </div>
+
+              {/* Courier */}
+              <div>
+                <Label>Courier Service *</Label>
+                <Input
+                  type="text"
+                  value={returnDetails.courier}
+                  onChange={(e) => setReturnDetails({ ...returnDetails, courier: e.target.value })}
+                  placeholder="e.g., Blue Dart, DTDC, FedEx"
+                  required
+                />
+              </div>
+
+              {/* Tracking Number (Optional) */}
+              <div>
+                <Label>Tracking Number (Optional)</Label>
+                <Input
+                  type="text"
+                  value={returnDetails.tracking_number}
+                  onChange={(e) => setReturnDetails({ ...returnDetails, tracking_number: e.target.value })}
+                  placeholder="Enter tracking number if available"
+                />
+              </div>
+
+              {/* Notes */}
+              <div>
+                <Label>Notes/Remarks</Label>
+                <Textarea
+                  value={returnDetails.return_notes}
+                  onChange={(e) => setReturnDetails({ ...returnDetails, return_notes: e.target.value })}
+                  placeholder="Additional notes about the return..."
+                  rows={3}
+                />
+              </div>
+
+              {/* Submit Button */}
+              <Button
+                onClick={handleSubmit}
+                disabled={submitting}
+                className="w-full bg-red-600 hover:bg-red-700 text-white"
+              >
+                {submitting ? 'Creating Return...' : 'Create Supplier Return'}
+              </Button>
+
+              {/* Download PDF (if created) */}
+              {returnId && (
+                <Button
+                  onClick={handleDownloadPDF}
+                  variant="outline"
+                  className="w-full border-red-600 text-red-600 hover:bg-red-50"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download Return Voucher PDF
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default SupplierReturnForm;
