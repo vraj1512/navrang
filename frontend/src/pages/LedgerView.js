@@ -29,7 +29,6 @@ import {
 import TimelineEntry from "../components/ledger/TimelineEntry";
 import BalanceTracker from "../components/ledger/BalanceTracker";
 import SmartFilters from "../components/ledger/SmartFilters";
-import ImprovedLedgerDisplay from "../components/ledger/ImprovedLedgerDisplay";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -217,6 +216,36 @@ const LedgerView = () => {
           const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
       const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete settlement: ${errorMsg}`);
+        }
+      },
+    });
+  };
+
+  const handleDeleteReturn = (returnId, returnDate) => {
+    const formattedDate = returnDate ? new Date(returnDate).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }) : 'this return';
+
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Supplier Return',
+      description: `Are you sure you want to delete the supplier return from ${formattedDate}?\n\nThis will restore the item to the ledger balance and cannot be undone.`,
+      confirmText: 'Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await apiClient.delete(`/supplier-returns/${returnId}`);
+          toast.success("Supplier return deleted successfully. Ledger balance has been updated.");
+          if (selectedSupplierId) {
+            fetchSupplierDetails(selectedSupplierId);
+          }
+        } catch (error) {
+          console.error("Error deleting supplier return:", error);
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+          toast.error(`Failed to delete return: ${errorMsg}`);
         }
       },
     });
@@ -695,7 +724,7 @@ const LedgerView = () => {
                       entryNumber={filteredEntries.length - index}
                       type={entry.isSupplierReturn ? 'return' : (entry.settlement_date ? 'settlement' : 'entry')}
                       onEdit={handleEditEntry}
-                      onDelete={entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry}
+                      onDelete={entry.isSupplierReturn ? handleDeleteReturn : (entry.settlement_date ? handleDeleteSettlement : handleDeleteEntry)}
                       onDownloadPDF={downloadSettlementPDF}
                       onViewImage={viewImage}
                       backendUrl={BACKEND_URL}
