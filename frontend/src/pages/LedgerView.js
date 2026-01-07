@@ -100,8 +100,6 @@ const LedgerView = () => {
 
       setSupplierDetails(ledgerRes.data);
 
-      console.log('🔍 DEBUG: Ledger API response:', ledgerRes.data);
-
       // ✅ USE LEDGER API DATA DIRECTLY (already filtered for this supplier!)
       let allEntries = [];
 
@@ -114,7 +112,6 @@ const LedgerView = () => {
           supplier_id: supplierId // Ensure supplier_id is set
         }));
         allEntries = [...entries];
-        console.log('📦 DEBUG: Entries from ledger:', entries.length);
       }
 
       // Add settlements from ledger API (already filtered for this supplier)
@@ -125,7 +122,6 @@ const LedgerView = () => {
           supplier_id: supplierId // Ensure supplier_id is set
         }));
         allEntries = [...allEntries, ...settlements];
-        console.log('💰 DEBUG: Settlements from ledger:', settlements.length);
       }
 
       // Add returns from ledger API (already filtered for this supplier)
@@ -140,16 +136,7 @@ const LedgerView = () => {
           supplier_id: supplierId // Ensure supplier_id is set
         }));
         allEntries = [...allEntries, ...returns];
-        console.log('📥 DEBUG: Returns from ledger:', returns.length);
-        console.log('📥 DEBUG: Return IDs:', returns.map(r => r.short_id || r.id));
       }
-
-      console.log('📊 DEBUG: Total combined entries:', allEntries.length);
-      console.log('📊 DEBUG: Breakdown:', {
-        entries: allEntries.filter(e => !e.settlement_date && !e.isSupplierReturn).length,
-        settlements: allEntries.filter(e => e.settlement_date).length,
-        returns: allEntries.filter(e => e.isSupplierReturn).length
-      });
 
       setFullEntries(allEntries);
     } catch (error) {
@@ -829,305 +816,6 @@ const LedgerView = () => {
               </Card>
             )}
 
-            {/* OLD CODE BELOW - KEEPING FOR BACKWARDS COMPAT IN CASE OF BUGS */}
-            {false && fullEntries && fullEntries.length > 0 && (
-              <div className="mb-8">
-                <div className="space-y-6">
-                  {fullEntries.map((entry) => (
-                    <Card key={entry.id} className="bg-white dark:bg-gray-800 p-8 rounded-3xl shadow-xl border-2 border-amber-200 hover:border-amber-400 transition-colors">
-                      <div className="flex justify-between items-start mb-6">
-                        <div>
-                          <p className="font-semibold text-stone-800 mb-2 text-lg flex items-center gap-2">
-                            <span className="text-2xl">📅</span>
-                            {new Date(entry.entry_date).toLocaleDateString('en-IN', { 
-                              day: 'numeric', 
-                              month: 'long', 
-                              year: 'numeric' 
-                            })}
-                          </p>
-                          <div className={`inline-block px-4 py-2 rounded-full text-sm font-semibold ${
-                            entry.status === 'approved' ? 'bg-blue-100 text-blue-800 border border-blue-300' :
-                            entry.status === 'settled' ? 'bg-green-100 text-green-800 border border-green-300' :
-                            entry.status === 'dispute' ? 'bg-yellow-100 text-yellow-800 border border-yellow-300' :
-                            'bg-red-100 text-red-800 border border-red-300'
-                          }`}>
-                            {entry.status.toUpperCase()}
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          {!entry.isPendingApproval && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleEditEntry(entry);
-                              }}
-                              className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
-                              data-testid={`edit-entry-${entry.id}`}
-                              title="Edit entry"
-                            >
-                              ✏️
-                            </button>
-                          )}
-                          {!entry.isPendingApproval && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleDeleteEntry(entry.id, entry.entry_date);
-                              }}
-                              className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
-                              data-testid={`delete-entry-${entry.id}`}
-                              title="Delete entry"
-                            >
-                              🗑️
-                            </button>
-                          )}
-                          {entry.isPendingApproval && (
-                            <span className="text-sm text-amber-700 bg-amber-100 px-4 py-2 rounded-lg font-semibold">
-                              ⏳ Awaiting Approval
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Items */}
-                      <div className="space-y-4 mb-6">
-                        {entry.items.filter(item => item.supplier_id === selectedSupplierId).map((item, idx) => (
-                          <div key={idx} className="p-6 bg-amber-50 rounded-2xl border-2 border-amber-200">
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Purity</p>
-                                <p className="font-bold text-stone-900 text-xl">{item.purity}</p>
-                              </div>
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Gross Weight</p>
-                                <p className="font-bold text-stone-900 text-xl">{item.gross_weight}g</p>
-                              </div>
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Net Weight</p>
-                                <p className="font-bold text-stone-900 text-xl">{item.net_weight}g</p>
-                              </div>
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Wastage %</p>
-                                <p className="font-bold text-stone-900 text-xl">{item.wastage_percent}%</p>
-                              </div>
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Fine Payable (999)</p>
-                                <p className="font-bold text-stone-900 text-xl">{item.fine_payable}g</p>
-                              </div>
-                              <div>
-                                <p className="text-amber-600 text-sm mb-1">Extra Charges</p>
-                                <p className="font-bold text-stone-900 text-xl">₹{item.extra_charges}</p>
-                              </div>
-                            </div>
-                            
-                            {/* Jewellery Image Button */}
-                            {item.jewellery_image && (
-                              <button
-                                onClick={() => viewImage(item.jewellery_image.startsWith('http') ? item.jewellery_image : `${BACKEND_URL}/uploads/${item.jewellery_image}`, "Jewellery Image")}
-                                className="btn-secondary mt-3"
-                              >
-                                🖼️ View Jewellery Image
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Voucher Images - Multi-voucher support */}
-                      {entry.voucher_images && entry.voucher_images.length > 0 ? (
-                        <div className="mb-4">
-                          <p className="text-stone-600 text-sm mb-2 font-semibold">
-                            Voucher Images ({entry.voucher_images.length} page{entry.voucher_images.length !== 1 ? 's' : ''}):
-                          </p>
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                            {entry.voucher_images.map((voucherImg, idx) => (
-                              <button
-                                key={idx}
-                                onClick={() => viewImage(
-                                  convertToApiUrl(voucherImg),
-                                  `Voucher Page ${idx + 1}`
-                                )}
-                                className="btn-primary text-sm px-4 py-2"
-                              >
-                                📄 Page {idx + 1}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ) : entry.voucher_image && (
-                        <div className="mb-4">
-                          <button
-                            onClick={() => viewImage(
-                              convertToApiUrl(entry.voucher_image),
-                              "Voucher Image"
-                            )}
-                            className="btn-primary"
-                          >
-                            📄 View Voucher Image
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Notes */}
-                      {entry.notes && (
-                        <div className="p-4 bg-stone-50 rounded-xl">
-                          <p className="text-stone-600 text-sm mb-1 font-semibold">Notes:</p>
-                          <p className="text-stone-800">{entry.notes}</p>
-                        </div>
-                      )}
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Settlements */}
-            {supplierDetails.settlements && supplierDetails.settlements.length > 0 && (
-              <div className="mb-8">
-                <h3 className="text-3xl font-bold text-stone-800 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Settlements
-                </h3>
-                <div className="space-y-4">
-                  {supplierDetails.settlements.map((settlement, idx) => (
-                    <Card key={idx} className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-2xl shadow-lg border-2 border-green-300 hover:border-green-400 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <p className="font-bold text-green-900 mb-2 text-xl">{settlement.type}</p>
-                          <p className="text-sm text-green-700 mb-3 flex items-center gap-2">
-                            <span className="text-xl">📅</span>
-                            {new Date(settlement.date).toLocaleDateString('en-IN', { 
-                              day: 'numeric', 
-                              month: 'long', 
-                              year: 'numeric' 
-                            })}
-                          </p>
-                          <p className="font-bold text-green-900 text-2xl mb-2">{settlement.amount}</p>
-                          {settlement.notes && (
-                            <p className="text-sm text-green-700 mt-3 bg-green-100 p-3 rounded-lg">
-                              <span className="font-semibold">Note:</span> {settlement.notes}
-                            </p>
-                          )}
-
-                          {/* Voucher Images - Multi-voucher support */}
-                          {settlement.voucher_images && settlement.voucher_images.length > 0 ? (
-                            <div className="mt-4">
-                              <p className="text-green-700 text-sm mb-2 font-semibold">
-                                Voucher Images ({settlement.voucher_images.length} page{settlement.voucher_images.length !== 1 ? 's' : ''}):
-                              </p>
-                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                {settlement.voucher_images.map((voucherImg, idx) => (
-                                  <button
-                                    key={idx}
-                                    onClick={() => viewImage(
-                                      convertToApiUrl(voucherImg),
-                                      `Settlement Voucher Page ${idx + 1}`
-                                    )}
-                                    className="btn-primary text-sm px-4 py-2"
-                                  >
-                                    📄 Page {idx + 1}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          ) : settlement.voucher_image && (
-                            <div className="mt-4">
-                              <button
-                                onClick={() => viewImage(
-                                  convertToApiUrl(settlement.voucher_image),
-                                  "Settlement Voucher"
-                                )}
-                                className="btn-primary text-sm px-4 py-2"
-                              >
-                                📄 View Settlement Voucher
-                              </button>
-                            </div>
-                          )}
-
-                          {/* 🎯 FIX: Download PDF Button - Only show if settlement has voucher data */}
-                          {(settlement.courier && settlement.insurance_value) && (
-                            <div className="mt-4">
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    const response = await apiClient.get(`/exports/settlement/${settlement.id}/pdf`, {
-                                      responseType: 'blob'
-                                    });
-                                    const blob = new Blob([response.data], { type: 'application/pdf' });
-                                    const url = window.URL.createObjectURL(blob);
-                                    const a = document.createElement('a');
-                                    a.href = url;
-                                    a.download = `settlement_${settlement.id}_${new Date().toISOString().split('T')[0]}.pdf`;
-                                    document.body.appendChild(a);
-                                    a.click();
-                                    document.body.removeChild(a);
-                                    window.URL.revokeObjectURL(url);
-                                    toast.success("PDF downloaded successfully!");
-                                  } catch (error) {
-                                    console.error("Error downloading PDF:", error);
-                                    toast.error("Failed to download PDF");
-                                  }
-                                }}
-                                className="btn-primary text-sm px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg shadow-lg"
-                              >
-                                📥 Download Settlement PDF
-                              </button>
-                              <span className="ml-3 text-sm text-gray-600">
-                                Courier: <span className="font-semibold text-emerald-700">{settlement.courier}</span>
-                              </span>
-                              <span className="ml-3 text-sm text-gray-600">
-                                Insurance: <span className="font-semibold text-emerald-700">₹{settlement.insurance_value.toLocaleString('en-IN')}</span>
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleEditSettlement(settlement);
-                            }}
-                            className="text-blue-600 hover:text-blue-800 font-bold px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
-                            title="Edit settlement"
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleDeleteSettlement(settlement.id, settlement.type, settlement.date);
-                            }}
-                            className="text-red-600 hover:text-red-800 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors"
-                            title="Delete settlement"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* No Data */}
-            {(!fullEntries || fullEntries.length === 0) && 
-             (!supplierDetails.settlements || supplierDetails.settlements.length === 0) && (
-              <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
-                <div className="text-6xl mb-4">📭</div>
-                <p className="text-2xl text-stone-600 font-semibold">No transactions found</p>
-                <p className="text-stone-500 mt-2">This supplier has no entries or settlements yet</p>
-              </Card>
-            )}
-          </div>
-        )}
 
         {/* Initial State */}
         {!loading && !selectedSupplierId && (
