@@ -815,7 +815,8 @@ const LedgerView = () => {
                 </p>
               </Card>
             )}
-
+          </div>
+        )}
 
         {/* Initial State */}
         {!loading && !selectedSupplierId && (
