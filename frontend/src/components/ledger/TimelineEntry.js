@@ -78,12 +78,32 @@ const TimelineEntry = ({
   // Calculate summary
   const getSummary = () => {
     if (isSettlement) {
+      // Parse settlement type and amounts correctly
+      const settlementType = entry.settlement_type || entry.type || '';
+      let totalFine = 0;
+      let totalCash = 0;
+
+      if (settlementType.toLowerCase().includes('fine') || settlementType.toLowerCase().includes('metal')) {
+        // Fine metal payment
+        totalFine = parseFloat(entry.amount) || 0;
+      } else if (settlementType.toLowerCase().includes('rate') || settlementType.toLowerCase().includes('cut')) {
+        // Rate cut - shows fine metal converted, cash is in cash_paid
+        totalFine = parseFloat(entry.amount) || 0;
+        totalCash = parseFloat(entry.cash_paid) || 0;
+      } else {
+        // Cash payment
+        totalCash = parseFloat(entry.cash_paid || entry.amount) || 0;
+      }
+
       return {
-        totalFine: entry.amount || 0,
-        totalCash: entry.cash_paid || 0,
+        totalFine,
+        totalCash,
         purities: [],
         itemCount: 0,
-        notes: entry.notes || ''
+        notes: entry.notes || '',
+        settlementType,
+        ratePerGram: entry.rate_per_gram || null,
+        paymentMethod: entry.payment_method || null
       };
     }
 
@@ -325,6 +345,32 @@ const TimelineEntry = ({
             </div>
           )}
         </div>
+
+        {/* Settlement Details (Rate Cut Info) */}
+        {isSettlement && summary.ratePerGram && (
+          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="font-semibold text-blue-900">Rate per Gram:</span>
+                <span className="ml-2 text-gray-700 font-bold">₹{summary.ratePerGram.toLocaleString()}</span>
+              </div>
+              {summary.totalFine > 0 && summary.totalCash > 0 && (
+                <div>
+                  <span className="font-semibold text-blue-900">Conversion:</span>
+                  <span className="ml-2 text-gray-700 font-mono text-xs">
+                    {summary.totalFine.toFixed(3)}g × ₹{summary.ratePerGram.toLocaleString()} = ₹{(summary.totalFine * summary.ratePerGram).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              {summary.paymentMethod && (
+                <div>
+                  <span className="font-semibold text-blue-900">Method:</span>
+                  <span className="ml-2 text-gray-700">{summary.paymentMethod}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Link to Original Entry (for returns) */}
         {isSupplierReturn && entry.entry_short_id && (
