@@ -100,64 +100,58 @@ const LedgerView = () => {
 
       setSupplierDetails(ledgerRes.data);
 
-      // Handle jewellery entries (approved/settled)
+      console.log('🔍 DEBUG: Ledger API response:', ledgerRes.data);
+
+      // ✅ USE LEDGER API DATA DIRECTLY (already filtered for this supplier!)
       let allEntries = [];
-      if (entriesRes.data.items && Array.isArray(entriesRes.data.items)) {
-        allEntries = entriesRes.data.items;
-      } else if (Array.isArray(entriesRes.data)) {
-        allEntries = entriesRes.data;
+
+      // Add entries from ledger API (already filtered for this supplier)
+      if (ledgerRes.data.entries && Array.isArray(ledgerRes.data.entries)) {
+        const entries = ledgerRes.data.entries.map(entry => ({
+          ...entry,
+          id: entry.entry_id,
+          entry_date: entry.entry_date,
+          supplier_id: supplierId // Ensure supplier_id is set
+        }));
+        allEntries = [...entries];
+        console.log('📦 DEBUG: Entries from ledger:', entries.length);
       }
 
-      // Handle pending approvals
-      let pendingEntries = [];
-      if (pendingRes.data.items && Array.isArray(pendingRes.data.items)) {
-        pendingEntries = pendingRes.data.items
-          .filter(approval => approval.status === 'pending' && approval.type === 'jewellery_entry')
-          .map(approval => ({
-            ...approval.data,
-            id: approval.id,
-            status: 'pending',
-            isPendingApproval: true
-          }));
+      // Add settlements from ledger API (already filtered for this supplier)
+      if (ledgerRes.data.settlements && Array.isArray(ledgerRes.data.settlements)) {
+        const settlements = ledgerRes.data.settlements.map(settlement => ({
+          ...settlement,
+          settlement_date: settlement.date,
+          supplier_id: supplierId // Ensure supplier_id is set
+        }));
+        allEntries = [...allEntries, ...settlements];
+        console.log('💰 DEBUG: Settlements from ledger:', settlements.length);
       }
 
-      // 🚨 CRITICAL FIX: Include supplier returns from ledger response
-      let supplierReturns = [];
-      console.log('🔍 DEBUG: Ledger response:', ledgerRes.data);
-      console.log('🔍 DEBUG: Returns data:', ledgerRes.data.returns);
-
+      // Add returns from ledger API (already filtered for this supplier)
       if (ledgerRes.data.returns && Array.isArray(ledgerRes.data.returns)) {
-        // Transform returns to match entry structure for timeline display
-        supplierReturns = ledgerRes.data.returns.map(returnItem => ({
+        const returns = ledgerRes.data.returns.map(returnItem => ({
           ...returnItem,
-          // Use return_date as entry_date for timeline sorting
           entry_date: returnItem.date,
-          // Mark as supplier return for display logic
           isSupplierReturn: true,
-          // Preserve all return-specific fields
           return_reason: returnItem.reason,
           courier: returnItem.courier,
-          tracking_number: returnItem.tracking_number
+          tracking_number: returnItem.tracking_number,
+          supplier_id: supplierId // Ensure supplier_id is set
         }));
-        console.log('✅ DEBUG: Processed supplier returns:', supplierReturns);
-      } else {
-        console.warn('⚠️ DEBUG: No returns found in ledger response');
+        allEntries = [...allEntries, ...returns];
+        console.log('📥 DEBUG: Returns from ledger:', returns.length);
+        console.log('📥 DEBUG: Return IDs:', returns.map(r => r.short_id || r.id));
       }
 
-      // Combine approved entries, pending entries, and supplier returns
-      allEntries = [...allEntries, ...pendingEntries, ...supplierReturns];
-      console.log('📊 DEBUG: Combined allEntries:', allEntries.length, 'entries');
+      console.log('📊 DEBUG: Total combined entries:', allEntries.length);
+      console.log('📊 DEBUG: Breakdown:', {
+        entries: allEntries.filter(e => !e.settlement_date && !e.isSupplierReturn).length,
+        settlements: allEntries.filter(e => e.settlement_date).length,
+        returns: allEntries.filter(e => e.isSupplierReturn).length
+      });
 
-      // Filter entries for this supplier
-      const supplierEntries = allEntries.filter(entry =>
-        entry.supplier_id === supplierId ||
-        (entry.items && Array.isArray(entry.items) && entry.items.some(item => item.supplier_id === supplierId))
-      );
-
-      console.log('🎯 DEBUG: Filtered supplier entries:', supplierEntries.length, 'entries');
-      console.log('📦 DEBUG: Returns in filtered entries:', supplierEntries.filter(e => e.isSupplierReturn).length);
-
-      setFullEntries(supplierEntries);
+      setFullEntries(allEntries);
     } catch (error) {
       console.error("Error fetching supplier details:", error);
       const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
