@@ -123,6 +123,9 @@ const LedgerView = () => {
 
       // 🚨 CRITICAL FIX: Include supplier returns from ledger response
       let supplierReturns = [];
+      console.log('🔍 DEBUG: Ledger response:', ledgerRes.data);
+      console.log('🔍 DEBUG: Returns data:', ledgerRes.data.returns);
+
       if (ledgerRes.data.returns && Array.isArray(ledgerRes.data.returns)) {
         // Transform returns to match entry structure for timeline display
         supplierReturns = ledgerRes.data.returns.map(returnItem => ({
@@ -136,16 +139,23 @@ const LedgerView = () => {
           courier: returnItem.courier,
           tracking_number: returnItem.tracking_number
         }));
+        console.log('✅ DEBUG: Processed supplier returns:', supplierReturns);
+      } else {
+        console.warn('⚠️ DEBUG: No returns found in ledger response');
       }
 
       // Combine approved entries, pending entries, and supplier returns
       allEntries = [...allEntries, ...pendingEntries, ...supplierReturns];
+      console.log('📊 DEBUG: Combined allEntries:', allEntries.length, 'entries');
 
       // Filter entries for this supplier
       const supplierEntries = allEntries.filter(entry =>
         entry.supplier_id === supplierId ||
         (entry.items && Array.isArray(entry.items) && entry.items.some(item => item.supplier_id === supplierId))
       );
+
+      console.log('🎯 DEBUG: Filtered supplier entries:', supplierEntries.length, 'entries');
+      console.log('📦 DEBUG: Returns in filtered entries:', supplierEntries.filter(e => e.isSupplierReturn).length);
 
       setFullEntries(supplierEntries);
     } catch (error) {
@@ -766,7 +776,12 @@ const LedgerView = () => {
             )}
 
             {/* 🎨 Supplier Returns Section */}
-            {filteredEntries && filteredEntries.filter(e => e.isSupplierReturn).length > 0 && (
+            {(() => {
+              const returns = filteredEntries ? filteredEntries.filter(e => e.isSupplierReturn) : [];
+              console.log('🎨 RENDER DEBUG: Supplier returns count:', returns.length);
+              console.log('🎨 RENDER DEBUG: Returns:', returns);
+              return returns.length > 0;
+            })() && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
