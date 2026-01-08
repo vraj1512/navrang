@@ -5,21 +5,13 @@ import { Button } from '../ui/button';
 import { get } from '../../utils/api';
 import {
   Package, Sparkles, DollarSign, PackageX, CheckSquare,
-  Users, TrendingUp, Clock, ArrowRight, RefreshCw
+  Users, TrendingUp, Clock, ArrowRight, RefreshCw, ShoppingCart
 } from 'lucide-react';
 
 /**
- * 🔥 LIVE ACTIVITY FEED
+ * 🔥 LIVE ACTIVITY FEED - REAL DATA
  *
- * Shows recent activities across the system:
- * - Orders created
- * - Entries added
- * - Settlements made
- * - Returns processed
- * - Payments received
- * - Approvals granted
- *
- * Auto-refreshes every 30 seconds
+ * Shows recent activities across the system with REAL backend data
  */
 const ActivityFeed = () => {
   const navigate = useNavigate();
@@ -27,72 +19,79 @@ const ActivityFeed = () => {
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState(new Date());
 
-  // Fetch activities
+  // Fetch activities from backend
   const fetchActivities = async () => {
     try {
       setLoading(true);
-      // TODO: Replace with actual API endpoint when backend is ready
-      // const response = await get('/analytics/recent-activity');
-      // setActivities(response.data);
+      const response = await get('/analytics/recent-activity?limit=10');
 
-      // Mock data for now
-      const mockActivities = [
-        {
-          id: '1',
-          type: 'order',
-          icon: 'Package',
-          title: 'Order #1234 created by Vraj',
-          timestamp: new Date(Date.now() - 2 * 60 * 1000), // 2 minutes ago
-          path: '/orders/1234',
-          color: 'text-blue-600 dark:text-blue-400',
-          bgColor: 'bg-blue-50 dark:bg-blue-900/20'
-        },
-        {
-          id: '2',
-          type: 'entry',
-          icon: 'Sparkles',
-          title: 'Entry E-67f771 approved',
-          timestamp: new Date(Date.now() - 15 * 60 * 1000), // 15 minutes ago
-          path: '/ledger',
-          color: 'text-purple-600 dark:text-purple-400',
-          bgColor: 'bg-purple-50 dark:bg-purple-900/20'
-        },
-        {
-          id: '3',
-          type: 'settlement',
-          icon: 'DollarSign',
-          title: 'Settlement S-abc123 completed',
-          timestamp: new Date(Date.now() - 30 * 60 * 1000), // 30 minutes ago
-          path: '/ledger',
-          color: 'text-emerald-600 dark:text-emerald-400',
-          bgColor: 'bg-emerald-50 dark:bg-emerald-900/20'
-        },
-        {
-          id: '4',
-          type: 'return',
-          icon: 'PackageX',
-          title: 'Return RV-xyz789 processed',
-          timestamp: new Date(Date.now() - 60 * 60 * 1000), // 1 hour ago
-          path: '/supplier-returns',
-          color: 'text-red-600 dark:text-red-400',
-          bgColor: 'bg-red-50 dark:bg-red-900/20'
-        },
-        {
-          id: '5',
-          type: 'payment',
-          icon: 'TrendingUp',
-          title: 'Payment ₹50,000 received - Order #1220',
-          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-          path: '/customer-installments',
-          color: 'text-amber-600 dark:text-amber-400',
-          bgColor: 'bg-amber-50 dark:bg-amber-900/20'
+      // Transform backend data to UI format
+      const transformedActivities = response.data.activity.map(item => {
+        // Determine icon, color, and path based on type
+        let icon = 'Package';
+        let color = 'text-blue-600 dark:text-blue-400';
+        let bgColor = 'bg-blue-50 dark:bg-blue-900/20';
+        let path = '/ledger';
+        let title = item.description;
+
+        switch (item.type) {
+          case 'entry':
+            icon = 'Sparkles';
+            color = 'text-purple-600 dark:text-purple-400';
+            bgColor = 'bg-purple-50 dark:bg-purple-900/20';
+            title = `📝 ${item.description}`;
+            path = '/ledger';
+            break;
+          case 'settlement':
+            icon = 'DollarSign';
+            color = 'text-emerald-600 dark:text-emerald-400';
+            bgColor = 'bg-emerald-50 dark:bg-emerald-900/20';
+            title = `💰 ${item.description}`;
+            path = '/ledger';
+            break;
+          case 'order':
+            icon = 'ShoppingCart';
+            color = 'text-blue-600 dark:text-blue-400';
+            bgColor = 'bg-blue-50 dark:bg-blue-900/20';
+            title = `🛒 ${item.description}`;
+            path = `/orders/${item.id}`;
+            break;
+          case 'return':
+            icon = 'PackageX';
+            color = 'text-red-600 dark:text-red-400';
+            bgColor = 'bg-red-50 dark:bg-red-900/20';
+            title = `📦 ${item.description}`;
+            path = '/supplier-returns';
+            break;
+          case 'approval':
+            icon = 'CheckSquare';
+            color = 'text-orange-600 dark:text-orange-400';
+            bgColor = 'bg-orange-50 dark:bg-orange-900/20';
+            title = `✅ ${item.description}`;
+            path = '/approvals';
+            break;
+          default:
+            break;
         }
-      ];
 
-      setActivities(mockActivities);
+        return {
+          id: item.id,
+          type: item.type,
+          icon,
+          title,
+          timestamp: new Date(item.date),
+          path,
+          color,
+          bgColor
+        };
+      });
+
+      setActivities(transformedActivities);
       setLastRefresh(new Date());
     } catch (error) {
       console.error('Error fetching activities:', error);
+      // If API fails, show empty state (no mock data fallback)
+      setActivities([]);
     } finally {
       setLoading(false);
     }
@@ -107,7 +106,7 @@ const ActivityFeed = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       fetchActivities();
-    }, 30000); // 30 seconds
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);
@@ -115,7 +114,7 @@ const ActivityFeed = () => {
   // Format relative time
   const getRelativeTime = (timestamp) => {
     const now = new Date();
-    const diff = Math.floor((now - timestamp) / 1000); // difference in seconds
+    const diff = Math.floor((now - timestamp) / 1000);
 
     if (diff < 60) return `${diff}s`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m`;
@@ -132,7 +131,8 @@ const ActivityFeed = () => {
       PackageX,
       CheckSquare,
       Users,
-      TrendingUp
+      TrendingUp,
+      ShoppingCart
     };
     return icons[iconName] || Package;
   };
@@ -164,11 +164,12 @@ const ActivityFeed = () => {
         </h2>
         <div className="flex items-center gap-2">
           <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-            Auto-refresh
+            Auto-refresh • 30s
           </span>
           <button
             onClick={fetchActivities}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+            disabled={loading}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
             title="Refresh now"
           >
             <RefreshCw className={`h-4 w-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
@@ -179,7 +180,7 @@ const ActivityFeed = () => {
       {/* Activity List */}
       {activities.length > 0 ? (
         <div className="space-y-2">
-          {activities.map((activity, index) => {
+          {activities.slice(0, 5).map((activity) => {
             const Icon = getIcon(activity.icon);
             return (
               <button
@@ -205,7 +206,7 @@ const ActivityFeed = () => {
                   </div>
 
                   {/* Title */}
-                  <p className="flex-1 text-sm md:text-base font-medium text-slate-800 dark:text-white">
+                  <p className="flex-1 text-sm md:text-base font-medium text-slate-800 dark:text-white line-clamp-1">
                     {activity.title}
                   </p>
 
@@ -221,12 +222,13 @@ const ActivityFeed = () => {
       ) : (
         <div className="text-center py-8 text-slate-500 dark:text-gray-400">
           <div className="text-4xl mb-2">📭</div>
-          <p className="text-sm">No recent activity</p>
+          <p className="text-sm font-semibold">No recent activity</p>
+          <p className="text-xs mt-1">Activities will appear here as they happen</p>
         </div>
       )}
 
       {/* View All Link */}
-      {activities.length > 0 && (
+      {activities.length > 5 && (
         <div className="mt-4 pt-4 border-t border-slate-200 dark:border-gray-700">
           <Button
             variant="ghost"
