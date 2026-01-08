@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import apiClient from "../utils/api";
 import { API } from "../App";
 import { convertToApiUrl } from "../utils/imageUtils";
@@ -35,6 +35,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const LedgerView = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [supplierDetails, setSupplierDetails] = useState(null);
@@ -62,6 +63,19 @@ const LedgerView = () => {
   useEffect(() => {
     fetchSuppliers();
   }, []);
+
+  // 🚀 NEW: Auto-select supplier from URL parameter
+  useEffect(() => {
+    const supplierIdFromUrl = searchParams.get('supplier');
+    if (supplierIdFromUrl && suppliers.length > 0) {
+      // Only auto-select if the supplier exists in the list
+      const supplierExists = suppliers.some(s => s.id === supplierIdFromUrl);
+      if (supplierExists && selectedSupplierId !== supplierIdFromUrl) {
+        setSelectedSupplierId(supplierIdFromUrl);
+        fetchSupplierDetails(supplierIdFromUrl);
+      }
+    }
+  }, [searchParams, suppliers]);
 
   const fetchSuppliers = async () => {
     try {
@@ -616,24 +630,28 @@ const LedgerView = () => {
   }, [filteredEntries]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       <Toaster position="top-right" />
 
-      {/* Modern Header */}
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-green-700 text-white shadow-lg">
-        <div className="container mx-auto px-4 sm:px-6 py-6">
+      {/* 🎨 REDESIGNED: Modern Header with Gradient */}
+      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40 shadow-sm">
+        <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-6">
           <button
             onClick={() => navigate("/")}
-            className="flex items-center text-white/90 hover:text-white mb-4 transition-colors"
+            className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 mb-3 transition-colors group"
             data-testid="back-to-dashboard-btn"
           >
-            <ChevronLeft className="w-5 h-5 mr-1" />
+            <ChevronLeft className="w-5 h-5 mr-1 group-hover:-translate-x-1 transition-transform" />
             <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Supplier Ledger</h1>
-              <p className="text-emerald-100 mt-1">View balances and export transactions</p>
+              <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+                Supplier Ledger
+              </h1>
+              <p className="text-slate-600 dark:text-gray-400 mt-2 text-sm md:text-base">
+                View balances, track transactions, and export reports
+              </p>
             </div>
 
             {/* Export Buttons - Show only when supplier is selected */}
@@ -641,17 +659,17 @@ const LedgerView = () => {
               <div className="flex flex-col sm:flex-row gap-2">
                 <Button
                   onClick={handleExportCSV}
-                  className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors backdrop-blur-sm"
+                  className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   <FileText className="w-4 h-4" />
-                  <span className="font-medium">CSV</span>
+                  <span className="font-medium">Export CSV</span>
                 </Button>
                 <Button
                   onClick={handleExportExcel}
-                  className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors backdrop-blur-sm"
+                  className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
-                  <span className="font-medium">Excel</span>
+                  <span className="font-medium">Export Excel</span>
                 </Button>
               </div>
             )}
@@ -659,22 +677,28 @@ const LedgerView = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-6xl">
-        {/* Supplier Selection Card - Modern Design */}
-        <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 mb-6">
-          <div className="flex items-center mb-4">
-            <Scale className="w-6 h-6 text-emerald-600 mr-2" />
-            <h2 className="text-xl font-bold text-gray-800">Select Supplier</h2>
+      <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-6 md:py-8">
+        {/* 🎨 REDESIGNED: Supplier Selection Card with Modern Gradient Design */}
+        <Card className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-2xl shadow-xl border-2 border-slate-200 dark:border-gray-700 p-6 md:p-8 mb-6 animate-fadeIn">
+          <div className="flex items-center mb-6">
+            <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl mr-3 shadow-lg">
+              <Scale className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl md:text-2xl font-bold text-slate-800 dark:text-white">Select Supplier</h2>
+              <p className="text-sm text-slate-600 dark:text-gray-400">Choose supplier to view detailed ledger</p>
+            </div>
           </div>
 
           <div>
-            <Label className="text-sm font-medium text-gray-700 mb-2 block">
-              Choose supplier to view ledger
+            <Label className="text-sm font-semibold text-slate-700 dark:text-gray-300 mb-3 block flex items-center gap-2">
+              <span className="text-emerald-600 dark:text-emerald-400">●</span>
+              Supplier Name
             </Label>
             <select
               value={selectedSupplierId}
               onChange={(e) => handleSupplierChange(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 transition-all text-base"
+              className="w-full px-5 py-4 rounded-xl border-2 border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-slate-800 dark:text-white focus:border-emerald-500 dark:focus:border-emerald-400 focus:outline-none focus:ring-4 focus:ring-emerald-100 dark:focus:ring-emerald-900/30 transition-all text-base font-medium shadow-sm hover:border-emerald-400 dark:hover:border-emerald-500"
               data-testid="supplier-select"
             >
               <option value="">-- Select Supplier --</option>
@@ -701,21 +725,25 @@ const LedgerView = () => {
             {/* 🎨 NEW: Smart Balance Tracker */}
             <BalanceTracker supplierDetails={supplierDetails} className="mb-8" />
 
-            {/* Quick Actions Bar - Mobile Optimized */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
+            {/* 🎨 REDESIGNED: Quick Actions Bar with Modern Gradients */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8 animate-fadeIn" style={{ animationDelay: '0.1s' }}>
               <Button
                 onClick={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center justify-center gap-2 font-semibold transition-colors"
+                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-all transform hover:scale-105"
               >
-                <Plus className="w-5 h-5" />
-                Record Settlement
+                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <span>Record Settlement</span>
               </Button>
               <Button
                 onClick={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
-                className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center justify-center gap-2 font-semibold transition-colors"
+                className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-all transform hover:scale-105"
               >
-                <Plus className="w-5 h-5" />
-                Add Jewellery Entry
+                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <span>Add Jewellery Entry</span>
               </Button>
             </div>
 
