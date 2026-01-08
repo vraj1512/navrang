@@ -63,6 +63,15 @@ const Dashboard = () => {
     navigate('/login');
   };
 
+  // Get greeting based on time of day
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return '🌅 Good Morning';
+    if (hour < 17) return '☀️ Good Afternoon';
+    if (hour < 20) return '🌆 Good Evening';
+    return '🌙 Good Night';
+  };
+
   const toggleCategory = (category) => {
     setExpandedCategories(prev => ({
       ...prev,
@@ -210,7 +219,7 @@ const Dashboard = () => {
                 Navrang Jewellers
               </h1>
               <p className="text-xs md:text-sm text-slate-600 dark:text-gray-400 mt-0.5">
-                Welcome, <span className="font-semibold">{user?.full_name}</span>
+                {getGreeting()}, <span className="font-semibold">{user?.full_name}</span>!
               </p>
             </div>
 
@@ -240,12 +249,12 @@ const Dashboard = () => {
 
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-8">
         {/* 🔍 GLOBAL SEARCH */}
-        <div className="mb-6 md:mb-8">
+        <div className="mb-6 md:mb-8 animate-fadeIn">
           <GlobalSearch modules={moduleCategories} hasRole={hasRole} />
         </div>
 
         {/* 🚀 QUICK ACTIONS */}
-        <div className="mb-6 md:mb-8">
+        <div className="mb-6 md:mb-8 animate-fadeIn" style={{ animationDelay: '0.1s' }}>
           <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white mb-3 md:mb-4 flex items-center gap-2">
             <Sparkles className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
             Quick Actions
@@ -274,12 +283,12 @@ const Dashboard = () => {
         </div>
 
         {/* 🔥 LIVE ACTIVITY FEED */}
-        <div className="mb-6 md:mb-8">
+        <div className="mb-6 md:mb-8 animate-fadeIn" style={{ animationDelay: '0.2s' }}>
           <ActivityFeed />
         </div>
 
         {/* 📱 ALL MODULES */}
-        <div>
+        <div className="animate-fadeIn" style={{ animationDelay: '0.3s' }}>
           <div className="flex items-center justify-between mb-3 md:mb-4">
             <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
               <Package className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
