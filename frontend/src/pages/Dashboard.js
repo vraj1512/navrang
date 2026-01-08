@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
+import ActivityFeed from '../components/dashboard/ActivityFeed';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
@@ -299,20 +300,9 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* 🔥 LIVE ACTIVITY FEED - Will be added in Phase 2 */}
+        {/* 🔥 LIVE ACTIVITY FEED */}
         <div className="mb-6 md:mb-8">
-          <Card className="p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                🔥 Live Activity
-              </h2>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Auto-refresh</span>
-            </div>
-            <div className="text-center py-12 text-slate-500 dark:text-gray-400">
-              <div className="text-5xl mb-3">⏳</div>
-              <p className="text-sm">Activity feed coming in Phase 2...</p>
-            </div>
-          </Card>
+          <ActivityFeed />
         </div>
 
         {/* 📱 ALL MODULES */}
