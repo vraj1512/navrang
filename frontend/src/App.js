@@ -11,6 +11,7 @@ import Module1Dashboard from "./pages/Module1Dashboard";
 import SupplierMaster from "./pages/SupplierMaster";
 import JewelleryEntry from "./pages/JewelleryEntry";
 import LedgerView from "./pages/LedgerView";
+import MasterLedgerAnalytics from "./pages/MasterLedgerAnalytics";
 import SettlementForm from "./pages/SettlementForm";
 import SupplierReturnForm from "./pages/SupplierReturnForm";
 import PurgeModule from "./pages/PurgeModule";
@@ -140,13 +141,21 @@ function App() {
                 </ProtectedRoute>
               } 
             />
-            <Route 
-              path="/ledger" 
+            <Route
+              path="/ledger"
               element={
                 <ProtectedRoute>
                   <LedgerView />
                 </ProtectedRoute>
-              } 
+              }
+            />
+            <Route
+              path="/master-ledger-analytics"
+              element={
+                <ProtectedRoute>
+                  <MasterLedgerAnalytics />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/settlement"
