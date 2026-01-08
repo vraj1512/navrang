@@ -12,7 +12,7 @@ import {
   FileText,
   Calendar,
   Scale,
-  DollarSign,
+  HandCoins,
   User
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
@@ -343,7 +343,7 @@ const TimelineEntry = ({
           {summary.totalCash > 0 && (
             <div className="bg-gradient-to-br from-green-100 to-emerald-100 rounded-xl p-4 border-2 border-green-200">
               <div className="flex items-center gap-2 mb-1">
-                <DollarSign className="w-4 h-4 text-green-700" />
+                <HandCoins className="w-4 h-4 text-green-700" />
                 <span className="text-xs font-semibold text-green-700 uppercase">
                   {isSettlement ? 'Cash Paid' : 'Extra Charges'}
                 </span>
