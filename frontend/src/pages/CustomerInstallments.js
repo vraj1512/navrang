@@ -1177,9 +1177,14 @@ const CustomerInstallments = () => {
           onCloseDebitModals={() => {
             setShowAddDebit(false);
             setShowDebitPayment(false);
+            setSelectedDebit(null);
             setDebitForm({
               customer_id: selectedCustomer?.id || '',
               total_amount: '', owed_amount: '', description: '', due_date: ''
+            });
+            setDebitPaymentForm({
+              payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
+              payment_method: 'cash', notes: ''
             });
           }}
 

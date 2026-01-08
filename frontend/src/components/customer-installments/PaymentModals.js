@@ -589,9 +589,9 @@ const PaymentModals = ({
         {selectedDebit && (
           <>
             <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedDebit.description}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedDebit.description || 'Pending Bill'}</p>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                Remaining: ₹{(selectedDebit.debit_amount - selectedDebit.paid_amount).toLocaleString('en-IN')}
+                Remaining: ₹{((selectedDebit.debit_amount || 0) - (selectedDebit.paid_amount || 0)).toLocaleString('en-IN')}
               </p>
             </div>
             <form onSubmit={onDebitPayment} className="space-y-5">
@@ -605,7 +605,7 @@ const PaymentModals = ({
                     id="debitPaymentAmount"
                     type="number"
                     step="0.01"
-                    max={selectedDebit.debit_amount - selectedDebit.paid_amount}
+                    max={(selectedDebit.debit_amount || 0) - (selectedDebit.paid_amount || 0)}
                     value={debitPaymentForm.payment_amount}
                     onChange={(e) => onDebitPaymentFormChange('payment_amount', e.target.value)}
                     className="pl-10 h-12 border-2"
