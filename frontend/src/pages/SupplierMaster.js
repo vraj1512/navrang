@@ -7,7 +7,6 @@ import { Label } from "../components/ui/label";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/sonner";
-import Header from "../components/Header";
 import Pagination from "../components/Pagination";
 import { Search } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -319,34 +318,50 @@ const SupplierMaster = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 transition-colors">
       <Toaster position="top-right" />
-      
-      {/* Header */}
-      <Header 
-        title="Supplier Master" 
-        subtitle="Manage your suppliers and karigars" 
-      />
 
-      <div className="container mx-auto px-4 py-8">
+      {/* 🎨 Modern Header */}
+      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-3 md:py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl md:text-3xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+                Supplier Master Dashboard
+              </h1>
+              <p className="text-xs md:text-sm text-slate-600 dark:text-gray-400 mt-0.5">
+                Manage suppliers, view balances, and track transactions
+              </p>
+            </div>
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              ← Back to Dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-8">
         {/* Add Supplier Button */}
         {!showForm && (
-          <div className="mb-8">
-            <button
+          <div className="mb-6 md:mb-8 animate-fadeIn">
+            <Button
               onClick={() => setShowForm(true)}
-              className="btn-primary text-xl py-4 px-8"
+              className="bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-semibold px-8 py-6 text-lg rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
               data-testid="add-supplier-btn"
             >
               + Add New Supplier
-            </button>
+            </Button>
           </div>
         )}
 
         {/* Add/Edit Form */}
         {showForm && (
-          <div className="mb-8 fade-in">
-            <Card className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl border-2 border-amber-200">
-              <h2 className="text-2xl font-bold text-amber-900 mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
+          <div className="mb-8 animate-fadeIn">
+            <Card className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-6 md:p-8 rounded-2xl shadow-xl border-2 border-slate-200 dark:border-gray-700">
+              <h2 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent mb-6">
                 {editingId ? "Edit Supplier" : "Add New Supplier"}
               </h2>
               
@@ -561,10 +576,10 @@ const SupplierMaster = () => {
                   )}
                 </div>
 
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-3">
                   <Button
                     type="submit"
-                    className="btn-primary flex-1"
+                    className="flex-1 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-semibold py-6 rounded-xl shadow-lg hover:shadow-xl transition-all"
                     data-testid="save-supplier-btn"
                   >
                     {editingId ? "Update Supplier" : "Save Supplier"}
@@ -572,7 +587,8 @@ const SupplierMaster = () => {
                   <Button
                     type="button"
                     onClick={handleCancel}
-                    className="btn-secondary flex-1"
+                    variant="outline"
+                    className="flex-1 border-2 py-6 rounded-xl font-semibold"
                     data-testid="cancel-supplier-btn"
                   >
                     Cancel
@@ -585,24 +601,33 @@ const SupplierMaster = () => {
 
         {/* Search Bar */}
         {!showForm && (
-          <div className="mb-6">
-            <Card className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow">
-              <form onSubmit={handleSearch} className="flex gap-2">
+          <div className="mb-6 md:mb-8 animate-fadeIn" style={{ animationDelay: '0.1s' }}>
+            <Card className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 shadow-lg">
+              <form onSubmit={handleSearch} className="p-4 flex flex-col sm:flex-row gap-3">
                 <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                  <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 h-5 w-5" />
                   <Input
                     type="text"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Search suppliers by name or contact..."
-                    className="pl-10"
+                    className="pl-12 py-6 rounded-xl bg-slate-50 dark:bg-gray-700 border-2 border-slate-200 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 text-base"
                   />
                 </div>
-                <Button type="submit" disabled={loading}>
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white px-8 py-6 rounded-xl font-semibold"
+                >
                   Search
                 </Button>
                 {searchTerm && (
-                  <Button type="button" variant="outline" onClick={handleClearSearch}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleClearSearch}
+                    className="border-2 px-6 py-6 rounded-xl"
+                  >
                     Clear
                   </Button>
                 )}
@@ -613,106 +638,142 @@ const SupplierMaster = () => {
 
         {/* Loading State */}
         {loading && (
-          <div className="text-center py-12">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-amber-500 border-t-transparent"></div>
-            <p className="mt-4 text-amber-700">Loading suppliers...</p>
+          <div className="text-center py-12 animate-fadeIn">
+            <div className="inline-block animate-spin rounded-full h-16 w-16 border-4 border-emerald-500 border-t-transparent shadow-lg"></div>
+            <p className="mt-6 text-lg font-semibold text-slate-700 dark:text-gray-300">Loading suppliers...</p>
           </div>
         )}
 
-        {/* Suppliers List */}
+        {/* Suppliers Grid */}
         {!loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="animate-fadeIn" style={{ animationDelay: '0.2s' }}>
             {suppliers.length === 0 ? (
-              <div className="col-span-full text-center py-12">
-                <p className="text-xl text-amber-700">
-                  {searchTerm ? "No suppliers found matching your search." : "No suppliers added yet. Click \"Add New Supplier\" to get started."}
+              <Card className="p-12 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 text-center">
+                <div className="text-6xl mb-4">👥</div>
+                <p className="text-xl font-semibold text-slate-700 dark:text-gray-300 mb-2">
+                  {searchTerm ? "No suppliers found" : "No suppliers yet"}
                 </p>
-              </div>
+                <p className="text-sm text-slate-500 dark:text-gray-400">
+                  {searchTerm ? "Try a different search term" : "Click \"Add New Supplier\" to get started"}
+                </p>
+              </Card>
             ) : (
-            suppliers.map((supplier) => {
-              const balance = ledgerData[supplier.id] || { finePending: 0, cashPending: 0 };
-              const hasPending = balance.finePending !== 0 || balance.cashPending !== 0;
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
+                {suppliers.map((supplier) => {
+                  const balance = ledgerData[supplier.id] || { finePending: 0, cashPending: 0 };
+                  const hasPending = balance.finePending !== 0 || balance.cashPending !== 0;
 
-              return (
-                <div
-                  key={supplier.id}
-                  className="jewellery-card fade-in hover:shadow-2xl transition-all duration-300"
-                  data-testid={`supplier-card-${supplier.id}`}
-                >
-                  {/* Header with Avatar and Actions */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white text-xl font-bold">
-                        {supplier.name.charAt(0).toUpperCase()}
+                  return (
+                    <Card
+                      key={supplier.id}
+                      className="group relative overflow-hidden bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 hover:border-emerald-400 dark:hover:border-emerald-600 transition-all duration-300 hover:scale-105 hover:shadow-2xl p-5"
+                      data-testid={`supplier-card-${supplier.id}`}
+                    >
+                      {/* Edit/Delete Buttons */}
+                      <div className="absolute top-3 right-3 flex gap-1 z-10">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEdit(supplier);
+                          }}
+                          className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+                          data-testid={`edit-supplier-${supplier.id}`}
+                          title="Edit Supplier"
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(supplier.id);
+                          }}
+                          className="p-2 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                          data-testid={`delete-supplier-${supplier.id}`}
+                          title="Delete Supplier"
+                        >
+                          🗑️
+                        </button>
                       </div>
-                      <div>
-                        <h3 className="text-lg font-bold text-amber-900 dark:text-amber-100" style={{ fontFamily: "'Playfair Display', serif" }}>
+
+                      {/* Avatar and Name */}
+                      <div className="flex flex-col items-center mb-4 pt-2">
+                        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg mb-3 group-hover:scale-110 transition-transform">
+                          {supplier.name.charAt(0).toUpperCase()}
+                        </div>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white text-center mb-1">
                           {supplier.name}
                         </h3>
                         {supplier.contact && (
-                          <p className="text-sm text-amber-600 dark:text-amber-400">
+                          <p className="text-sm text-slate-600 dark:text-gray-400 flex items-center gap-1">
                             📞 {supplier.contact}
                           </p>
                         )}
+                        {supplier.city && (
+                          <p className="text-xs text-slate-500 dark:text-gray-500 mt-1">
+                            📍 {supplier.city}
+                          </p>
+                        )}
                       </div>
-                    </div>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => handleEdit(supplier)}
-                        className="text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-sm px-2 py-1"
-                        data-testid={`edit-supplier-${supplier.id}`}
-                        title="Edit Supplier"
-                      >
-                        ✏️
-                      </button>
-                      <button
-                        onClick={() => handleDelete(supplier.id)}
-                        className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-sm px-2 py-1"
-                        data-testid={`delete-supplier-${supplier.id}`}
-                        title="Delete Supplier"
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </div>
 
-                  {/* Balance Indicators */}
-                  <div className="border-t border-amber-200 dark:border-amber-700 pt-3 mb-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className={`p-3 rounded-lg ${balance.finePending > 0 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-green-50 dark:bg-green-900/20'}`}>
-                        <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Fine Owed</p>
-                        <p className={`text-lg font-bold ${balance.finePending > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-green-700 dark:text-green-400'}`}>
-                          {balance.finePending.toFixed(3)}g
-                        </p>
+                      {/* Balance Cards */}
+                      <div className="grid grid-cols-2 gap-2 mb-4">
+                        <div className={`p-3 rounded-xl text-center ${
+                          balance.finePending > 0
+                            ? 'bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-200 dark:border-orange-800'
+                            : 'bg-green-50 dark:bg-green-900/20 border-2 border-green-200 dark:border-green-800'
+                        }`}>
+                          <p className="text-[10px] uppercase font-semibold text-slate-600 dark:text-gray-400 mb-1">
+                            Fine Owed
+                          </p>
+                          <p className={`text-base font-bold ${
+                            balance.finePending > 0
+                              ? 'text-orange-700 dark:text-orange-400'
+                              : 'text-green-700 dark:text-green-400'
+                          }`}>
+                            {balance.finePending.toFixed(3)}g
+                          </p>
+                        </div>
+                        <div className={`p-3 rounded-xl text-center ${
+                          balance.cashPending > 0
+                            ? 'bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800'
+                            : 'bg-green-50 dark:bg-green-900/20 border-2 border-green-200 dark:border-green-800'
+                        }`}>
+                          <p className="text-[10px] uppercase font-semibold text-slate-600 dark:text-gray-400 mb-1">
+                            Cash Owed
+                          </p>
+                          <p className={`text-base font-bold ${
+                            balance.cashPending > 0
+                              ? 'text-red-700 dark:text-red-400'
+                              : 'text-green-700 dark:text-green-400'
+                          }`}>
+                            ₹{balance.cashPending.toLocaleString('en-IN')}
+                          </p>
+                        </div>
                       </div>
-                      <div className={`p-3 rounded-lg ${balance.cashPending > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-green-50 dark:bg-green-900/20'}`}>
-                        <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Cash Owed</p>
-                        <p className={`text-lg font-bold ${balance.cashPending > 0 ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                          ₹{balance.cashPending.toLocaleString('en-IN')}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Quick Actions */}
-                  <div className="flex gap-2 mt-4">
-                    <button
-                      onClick={() => navigate(`/ledger?supplier=${supplier.id}`)}
-                      className="flex-1 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-all shadow-sm"
-                    >
-                      📊 View Ledger
-                    </button>
-                    <button
-                      onClick={() => navigate(`/settlement?supplier=${supplier.id}`)}
-                      className="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-all shadow-sm"
-                    >
-                      💰 Add Entry
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
+                      {/* Action Buttons */}
+                      <div className="flex flex-col gap-2">
+                        <button
+                          onClick={() => navigate(`/ledger?supplier=${supplier.id}`)}
+                          className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-sm font-semibold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+                        >
+                          📊 View Ledger
+                        </button>
+                        <button
+                          onClick={() => navigate(`/settlement?supplier=${supplier.id}`)}
+                          className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm font-semibold py-3 px-4 rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+                        >
+                          💰 Settle Payment
+                        </button>
+                      </div>
+
+                      {/* Hover Gradient Overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-cyan-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
