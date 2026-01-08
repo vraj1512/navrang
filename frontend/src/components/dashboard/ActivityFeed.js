@@ -4,7 +4,7 @@ import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { get } from '../../utils/api';
 import {
-  Package, Sparkles, DollarSign, PackageX, CheckSquare,
+  Package, Sparkles, HandCoins, PackageX, CheckSquare,
   Users, TrendingUp, Clock, ArrowRight, RefreshCw, ShoppingCart
 } from 'lucide-react';
 
@@ -44,7 +44,7 @@ const ActivityFeed = () => {
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&entry=${item.id}` : '/ledger';
             break;
           case 'settlement':
-            icon = 'DollarSign';
+            icon = 'HandCoins';
             color = 'text-emerald-600 dark:text-emerald-400';
             bgColor = 'bg-emerald-50 dark:bg-emerald-900/20';
             title = `💰 ${item.description}`;
@@ -129,7 +129,7 @@ const ActivityFeed = () => {
     const icons = {
       Package,
       Sparkles,
-      DollarSign,
+      HandCoins,
       PackageX,
       CheckSquare,
       Users,

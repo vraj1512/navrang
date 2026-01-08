@@ -21,7 +21,7 @@ import {
   ChevronLeft,
   TrendingUp,
   TrendingDown,
-  DollarSign,
+  HandCoins,
   Scale,
   Calculator
 } from 'lucide-react';
@@ -95,6 +95,11 @@ const LedgerView = () => {
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }, 500);
+
+      // 🎯 Remove highlight after 3 seconds
+      setTimeout(() => {
+        setHighlightedEntryId(null);
+      }, 3000);
     }
 
     if (settlementId) {
@@ -106,6 +111,11 @@ const LedgerView = () => {
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }, 500);
+
+      // 🎯 Remove highlight after 3 seconds
+      setTimeout(() => {
+        setHighlightedSettlementId(null);
+      }, 3000);
     }
   }, [searchParams, fullEntries]);
 
@@ -764,7 +774,7 @@ const LedgerView = () => {
                 className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-all transform hover:scale-105"
               >
                 <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                  <DollarSign className="w-5 h-5" />
+                  <HandCoins className="w-5 h-5" />
                 </div>
                 <span>Record Settlement</span>
               </Button>

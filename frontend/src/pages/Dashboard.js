@@ -10,7 +10,7 @@ import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
 import {
   Package, Users, TrendingUp, LogOut,
-  PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
+  PlusCircle, ListChecks, Mic, Camera, HandCoins, Sparkles,
   BarChart3, Search, Moon, Sun, Settings as SettingsIcon,
   Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock,
   CreditCard, PackageX
@@ -76,7 +76,7 @@ const Dashboard = () => {
     {
       title: 'Settlement',
       subtitle: 'Pay/Return suppliers',
-      icon: DollarSign,
+      icon: HandCoins,
       path: '/settlement',
       gradient: 'from-emerald-500 to-teal-500',
       roles: ['admin', 'staff']
@@ -124,7 +124,7 @@ const Dashboard = () => {
       modules: [
         { title: 'Suppliers', icon: Users, path: '/suppliers', roles: ['admin', 'staff'] },
         { title: 'Supplier Master', icon: Users, path: '/supplier-master', roles: ['admin', 'staff'] },
-        { title: 'Settlement', icon: DollarSign, path: '/settlement', roles: ['admin', 'staff'] },
+        { title: 'Settlement', icon: HandCoins, path: '/settlement', roles: ['admin', 'staff'] },
         { title: 'Supplier Returns', icon: PackageX, path: '/supplier-returns', roles: ['admin', 'staff'], badge: 'NEW' },
         { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'] },
         { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'], badge: 'NEW' }
