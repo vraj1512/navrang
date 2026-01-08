@@ -3,7 +3,7 @@
  * Modern card-based customer selection with search and pagination
  */
 import React from 'react';
-import { Search, UserPlus, Edit2, Trash2, Users } from 'lucide-react';
+import { Search, UserPlus, Edit2, Trash2, Users, RotateCcw, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -19,10 +19,14 @@ const CustomerList = ({
   totalPages,
   totalItems,
   pageSize,
+  showDeleted = false,
+  onShowDeletedChange,
   onCustomerSelect,
   onAddCustomer,
   onEditCustomer,
   onDeleteCustomer,
+  onRestoreCustomer,
+  onForceDeleteCustomer,
   onSearch,
   onClearSearch,
   onSearchInputChange,
@@ -58,7 +62,7 @@ const CustomerList = ({
 
       {/* Search Bar */}
       <div className="p-6 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-800/50">
-        <form onSubmit={onSearch} className="flex gap-3">
+        <form onSubmit={onSearch} className="flex gap-3 mb-4">
           <div className="flex-1 relative group">
             <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-amber-500 h-5 w-5 transition-colors" />
             <Input
@@ -87,6 +91,34 @@ const CustomerList = ({
             </Button>
           )}
         </form>
+
+        {/* Show Deleted Toggle */}
+        <div className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-xl border-2 border-gray-200 dark:border-gray-700">
+          <div className="flex items-center gap-3">
+            {showDeleted ? (
+              <Eye className="h-5 w-5 text-red-600" />
+            ) : (
+              <EyeOff className="h-5 w-5 text-gray-400" />
+            )}
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-gray-100">
+                {showDeleted ? 'Showing Deleted Customers' : 'Show Deleted Customers'}
+              </p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {showDeleted ? 'View and restore soft-deleted customers' : 'Toggle to view deleted customers'}
+              </p>
+            </div>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showDeleted}
+              onChange={(e) => onShowDeletedChange(e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-14 h-7 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-amber-300 dark:peer-focus:ring-amber-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all dark:border-gray-600 peer-checked:bg-red-600"></div>
+          </label>
+        </div>
       </div>
 
       {/* Loading State */}
@@ -115,13 +147,22 @@ const CustomerList = ({
                 <div
                   key={customer.id}
                   className={`group relative overflow-hidden rounded-xl transition-all duration-300 ${
-                    isSelected
+                    customer.deleted_at
+                      ? 'bg-gradient-to-br from-red-50 to-gray-100 dark:from-red-900/20 dark:to-gray-800 border-3 border-red-400 dark:border-red-600 opacity-75'
+                      : isSelected
                       ? 'bg-gradient-to-br from-amber-100 via-orange-100 to-amber-50 dark:from-amber-900/40 dark:via-orange-900/30 dark:to-amber-800/20 border-3 border-amber-500 dark:border-amber-600 shadow-2xl scale-105'
                       : 'bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 hover:border-amber-300 dark:hover:border-amber-600 hover:shadow-xl hover:scale-102'
                   }`}
                 >
+                  {/* Deleted Badge */}
+                  {customer.deleted_at && (
+                    <div className="absolute top-2 left-2 px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full shadow-lg z-10">
+                      DELETED
+                    </div>
+                  )}
+
                   {/* Selection Indicator */}
-                  {isSelected && (
+                  {isSelected && !customer.deleted_at && (
                     <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600"></div>
                   )}
 
@@ -162,34 +203,63 @@ const CustomerList = ({
 
                       {/* Action Buttons */}
                       <div className="flex gap-1.5 flex-shrink-0">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditCustomer(customer);
-                          }}
-                          className={`p-2.5 rounded-lg transition-all duration-300 ${
-                            isSelected
-                              ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-md'
-                              : 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50'
-                          }`}
-                          title="Edit customer"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteCustomer(customer.id);
-                          }}
-                          className={`p-2.5 rounded-lg transition-all duration-300 ${
-                            isSelected
-                              ? 'bg-red-500 text-white hover:bg-red-600 shadow-md'
-                              : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50'
-                          }`}
-                          title="Delete customer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {customer.deleted_at ? (
+                          // Deleted customer buttons
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRestoreCustomer(customer.id);
+                              }}
+                              className="p-2.5 rounded-lg transition-all duration-300 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
+                              title="Restore customer"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onForceDeleteCustomer(customer.id);
+                              }}
+                              className="p-2.5 rounded-lg transition-all duration-300 bg-red-600 text-white hover:bg-red-700 shadow-md"
+                              title="Permanently delete (cannot be undone)"
+                            >
+                              <AlertTriangle className="h-4 w-4" />
+                            </button>
+                          </>
+                        ) : (
+                          // Active customer buttons
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditCustomer(customer);
+                              }}
+                              className={`p-2.5 rounded-lg transition-all duration-300 ${
+                                isSelected
+                                  ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-md'
+                                  : 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+                              }`}
+                              title="Edit customer"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteCustomer(customer.id);
+                              }}
+                              className={`p-2.5 rounded-lg transition-all duration-300 ${
+                                isSelected
+                                  ? 'bg-red-500 text-white hover:bg-red-600 shadow-md'
+                                  : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50'
+                              }`}
+                              title="Delete customer (soft delete)"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
