@@ -64,6 +64,7 @@ const CustomerInstallments = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
 
   // UI state
   const [activeTab, setActiveTab] = useState('installments'); // installments, debits, pending_bills
@@ -154,7 +155,7 @@ const CustomerInstallments = () => {
   // Initial load and pagination
   useEffect(() => {
     fetchCustomers();
-  }, [currentPage, searchTerm]);
+  }, [currentPage, searchTerm, showDeleted]);
 
   // Start notification scheduler when component mounts
   useEffect(() => {
@@ -190,7 +191,8 @@ const CustomerInstallments = () => {
       const params = new URLSearchParams({
         page: currentPage.toString(),
         page_size: pageSize.toString(),
-        ...(searchTerm && { search: searchTerm })
+        ...(searchTerm && { search: searchTerm }),
+        ...(showDeleted && { include_deleted: 'true' })
       });
 
       const response = await get(`/customers?${params.toString()}`);
@@ -416,14 +418,14 @@ const CustomerInstallments = () => {
 
     setConfirmDialog({
       open: true,
-      title: 'Delete Customer',
-      description: `Are you sure you want to delete ${customerName}? This will also delete all their installment plans and payment history.\n\nThis action cannot be undone.`,
+      title: 'Soft Delete Customer',
+      description: `Are you sure you want to delete ${customerName}?\n\nThis is a SOFT DELETE - customer will be hidden but data preserved.\nYou can restore them later using "Show Deleted Customers" toggle.`,
       confirmText: 'Delete',
       confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
           await del(`/customers/${customerId}`);
-          toast.success('Customer deleted successfully');
+          toast.success('Customer soft deleted successfully');
 
           // Clear selection if deleted customer was selected
           if (selectedCustomer?.id === customerId) {
@@ -436,8 +438,67 @@ const CustomerInstallments = () => {
           await fetchCustomers();
         } catch (error) {
           const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
           toast.error(`Failed to delete customer: ${errorMsg}`);
+        }
+      },
+    });
+  };
+
+  const handleRestoreCustomer = (customerId) => {
+    const customer = customers.find(c => c.id === customerId);
+    const customerName = customer?.name || 'this customer';
+
+    setConfirmDialog({
+      open: true,
+      title: 'Restore Customer',
+      description: `Restore ${customerName}?\n\nCustomer will reappear in the active customer list with all their data intact.`,
+      confirmText: 'Restore',
+      confirmVariant: 'default',
+      onConfirm: async () => {
+        try {
+          await post(`/customers/${customerId}/restore`, {});
+          toast.success(`Customer ${customerName} restored successfully!`);
+
+          // Refresh customer list
+          await fetchCustomers();
+        } catch (error) {
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+          toast.error(`Failed to restore customer: ${errorMsg}`);
+        }
+      },
+    });
+  };
+
+  const handleForceDeleteCustomer = (customerId) => {
+    const customer = customers.find(c => c.id === customerId);
+    const customerName = customer?.name || 'this customer';
+
+    setConfirmDialog({
+      open: true,
+      title: '🔥 PERMANENT DELETE - DANGER ZONE',
+      description: `⚠️ PERMANENTLY DELETE ${customerName}?\n\n🚨 THIS CANNOT BE UNDONE!\n\nThis will PERMANENTLY remove:\n- Customer record\n- All installment plans\n- All payment history\n- All pending bills\n- All reminders\n\nOnly use this for testing or data cleanup.\n\nType "DELETE" in the next confirmation to proceed.`,
+      confirmText: 'Force Delete',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`/customers/${customerId}?force=true`);
+          toast.success(`Customer ${customerName} permanently deleted`);
+
+          // Clear selection if deleted customer was selected
+          if (selectedCustomer?.id === customerId) {
+            setSelectedCustomer(null);
+            setInstallmentPlans([]);
+            setCustomerDebits([]);
+          }
+
+          // Refresh customer list
+          await fetchCustomers();
+        } catch (error) {
+          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
+          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
+          toast.error(`Failed to force delete customer: ${errorMsg}`);
         }
       },
     });
@@ -1027,10 +1088,14 @@ const CustomerInstallments = () => {
           totalPages={totalPages}
           totalItems={totalItems}
           pageSize={pageSize}
+          showDeleted={showDeleted}
+          onShowDeletedChange={setShowDeleted}
           onCustomerSelect={handleCustomerSelect}
           onAddCustomer={() => setShowAddCustomer(true)}
           onEditCustomer={handleEditCustomer}
           onDeleteCustomer={handleDeleteCustomer}
+          onRestoreCustomer={handleRestoreCustomer}
+          onForceDeleteCustomer={handleForceDeleteCustomer}
           onSearch={handleSearch}
           onClearSearch={handleClearSearch}
           onSearchInputChange={setSearchInput}
