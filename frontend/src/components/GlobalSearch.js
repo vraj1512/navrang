@@ -120,7 +120,7 @@ const GlobalSearch = ({ modules, hasRole }) => {
   };
 
   return (
-    <div ref={searchRef} className="relative">
+    <div ref={searchRef} className="relative z-[100]">
       {/* Search Input */}
       <div className="relative">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
@@ -153,7 +153,7 @@ const GlobalSearch = ({ modules, hasRole }) => {
       {showResults && (
         <div
           ref={resultsRef}
-          className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto z-50"
+          className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto z-[110]"
         >
           {filteredModules.length > 0 ? (
             <div className="p-2">
