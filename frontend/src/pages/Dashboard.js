@@ -156,6 +156,8 @@ const Dashboard = () => {
       icon: BarChart3,
       color: 'text-cyan-600 dark:text-cyan-400',
       modules: [
+        { title: 'Ledger', icon: BarChart3, path: '/ledger', roles: ['admin', 'staff', 'karigar'] },
+        { title: 'Master Ledger Analytics', icon: BarChart3, path: '/master-ledger-analytics', roles: ['admin', 'staff'], badge: 'NEW' },
         { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'] }
       ]
     },
