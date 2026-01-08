@@ -245,8 +245,13 @@ async def get_supplier_ledger(
                         "purity": item.get('purity', 0),
                         "gross_weight": item.get('gross_weight', 0),
                         "net_weight": item.get('net_weight', 0),
+                        "wastage_percent": item.get('wastage_percent', 0),  # ✅ ADD wastage_percent
+                        "ghat_weight": item.get('ghat_weight', 0),  # ✅ ADD ghat_weight
                         "fine_payable": fine,
                         "extra_charges": cash,
+                        "box_number": item.get('box_number'),  # ✅ ADD box_number
+                        "melting_percent": item.get('melting_percent', 0),  # ✅ ADD melting_percent
+                        "notes": item.get('notes'),  # ✅ ADD item notes
                         "jewellery_image": item.get('jewellery_image')
                     })
 
