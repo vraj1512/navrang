@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
+import GlobalSearch from '../components/GlobalSearch';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
@@ -32,7 +33,6 @@ const Dashboard = () => {
     if (saved !== null) return saved === 'true';
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
-  const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({
     orders: true,
     operations: false,
@@ -50,18 +50,6 @@ const Dashboard = () => {
       document.documentElement.classList.remove('dark');
     }
   }, [darkMode]);
-
-  // Keyboard shortcut for search (Ctrl+K)
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        document.getElementById('global-search')?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   const toggleDarkMode = () => {
     const newMode = !darkMode;
@@ -253,22 +241,7 @@ const Dashboard = () => {
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-8">
         {/* 🔍 GLOBAL SEARCH */}
         <div className="mb-6 md:mb-8">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-            <input
-              id="global-search"
-              type="text"
-              placeholder="Search orders, suppliers, customers... (Ctrl+K)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base md:text-lg shadow-lg"
-            />
-            <div className="absolute right-4 top-1/2 -translate-y-1/2">
-              <kbd className="hidden md:inline-block px-2 py-1 text-xs font-semibold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 rounded">
-                Ctrl+K
-              </kbd>
-            </div>
-          </div>
+          <GlobalSearch modules={moduleCategories} hasRole={hasRole} />
         </div>
 
         {/* 🚀 QUICK ACTIONS */}

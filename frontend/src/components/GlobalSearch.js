@@ -1,0 +1,229 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search, X, ArrowRight } from 'lucide-react';
+
+/**
+ * 🔍 GLOBAL SEARCH COMPONENT
+ *
+ * Instant search across:
+ * - Modules
+ * - Orders (future: when backend ready)
+ * - Suppliers (future: when backend ready)
+ * - Customers (future: when backend ready)
+ *
+ * Features:
+ * - Ctrl+K shortcut
+ * - Instant filtering
+ * - Keyboard navigation
+ * - Click outside to close
+ */
+const GlobalSearch = ({ modules, hasRole }) => {
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showResults, setShowResults] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const searchRef = useRef(null);
+  const resultsRef = useRef(null);
+
+  // Filter modules based on search query
+  const filteredModules = searchQuery.trim()
+    ? modules
+        .flatMap(category =>
+          category.modules
+            .filter(m => hasRole(m.roles))
+            .filter(m =>
+              m.title.toLowerCase().includes(searchQuery.toLowerCase())
+            )
+            .map(m => ({ ...m, category: category.title }))
+        )
+        .slice(0, 8) // Limit to 8 results
+    : [];
+
+  // Keyboard shortcut (Ctrl+K)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('global-search')?.focus();
+      }
+
+      // Escape to close
+      if (e.key === 'Escape') {
+        setShowResults(false);
+        setSearchQuery('');
+        document.getElementById('global-search')?.blur();
+      }
+
+      // Arrow navigation
+      if (showResults && filteredModules.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSelectedIndex(prev =>
+            prev < filteredModules.length - 1 ? prev + 1 : 0
+          );
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSelectedIndex(prev =>
+            prev > 0 ? prev - 1 : filteredModules.length - 1
+          );
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (filteredModules[selectedIndex]) {
+            navigate(filteredModules[selectedIndex].path);
+            setShowResults(false);
+            setSearchQuery('');
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showResults, filteredModules, selectedIndex, navigate]);
+
+  // Click outside to close
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setShowResults(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Reset selected index when results change
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [searchQuery]);
+
+  // Show results when typing
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setShowResults(true);
+    } else {
+      setShowResults(false);
+    }
+  }, [searchQuery]);
+
+  const handleModuleClick = (module) => {
+    navigate(module.path);
+    setShowResults(false);
+    setSearchQuery('');
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setShowResults(false);
+    document.getElementById('global-search')?.focus();
+  };
+
+  return (
+    <div ref={searchRef} className="relative">
+      {/* Search Input */}
+      <div className="relative">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+        <input
+          id="global-search"
+          type="text"
+          placeholder="Search modules, orders, suppliers... (Ctrl+K)"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onFocus={() => searchQuery.trim() && setShowResults(true)}
+          className="w-full pl-12 pr-24 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base md:text-lg shadow-lg"
+        />
+        <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+          {searchQuery && (
+            <button
+              onClick={clearSearch}
+              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+              title="Clear search"
+            >
+              <X className="h-4 w-4 text-slate-400" />
+            </button>
+          )}
+          <kbd className="hidden md:inline-block px-2 py-1 text-xs font-semibold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 rounded">
+            Ctrl+K
+          </kbd>
+        </div>
+      </div>
+
+      {/* Search Results Dropdown */}
+      {showResults && (
+        <div
+          ref={resultsRef}
+          className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto z-50"
+        >
+          {filteredModules.length > 0 ? (
+            <div className="p-2">
+              {/* Results Header */}
+              <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
+                Modules ({filteredModules.length})
+              </div>
+
+              {/* Results List */}
+              {filteredModules.map((module, index) => {
+                const Icon = module.icon;
+                const isSelected = index === selectedIndex;
+                return (
+                  <button
+                    key={`${module.category}-${module.title}`}
+                    onClick={() => handleModuleClick(module)}
+                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all ${
+                      isSelected
+                        ? 'bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-400 dark:border-emerald-600'
+                        : 'hover:bg-slate-50 dark:hover:bg-gray-700/50 border-2 border-transparent'
+                    }`}
+                  >
+                    {/* Icon */}
+                    <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-2 rounded-lg">
+                      <Icon className="h-4 w-4 text-white" />
+                    </div>
+
+                    {/* Title & Category */}
+                    <div className="flex-1 text-left">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-white">
+                        {module.title}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-gray-400">
+                        {module.category}
+                      </p>
+                    </div>
+
+                    {/* Badge */}
+                    {module.badge && (
+                      <span className="text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full">
+                        {module.badge}
+                      </span>
+                    )}
+
+                    {/* Arrow */}
+                    {isSelected && (
+                      <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Search Tip */}
+              <div className="px-3 py-2 mt-2 border-t border-slate-200 dark:border-gray-700">
+                <p className="text-[10px] md:text-xs text-slate-400 dark:text-gray-500">
+                  💡 Tip: Use arrow keys to navigate, Enter to select, Esc to close
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-8 text-center text-slate-500 dark:text-gray-400">
+              <div className="text-4xl mb-2">🔍</div>
+              <p className="text-sm font-semibold">No results found</p>
+              <p className="text-xs mt-1">Try a different search term</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default GlobalSearch;
