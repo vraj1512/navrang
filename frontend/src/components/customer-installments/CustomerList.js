@@ -10,7 +10,7 @@ import { Input } from '../ui/input';
 import Pagination from '../Pagination';
 
 const CustomerList = ({
-  customers,
+  customers = [],  // Default to empty array
   selectedCustomer,
   loading,
   searchInput,
@@ -27,6 +27,9 @@ const CustomerList = ({
   onClearSearch,
   onSearchInputChange,
 }) => {
+  // Ensure customers is always an array
+  const safeCustomers = Array.isArray(customers) ? customers : [];
+
   return (
     <Card className="overflow-hidden border-2 border-amber-100 dark:border-amber-900/30 shadow-xl">
       {/* Header with Gradient */}
@@ -105,7 +108,7 @@ const CustomerList = ({
       {!loading && (
         <div className="p-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-            {customers.map((customer) => {
+            {safeCustomers.map((customer) => {
               const isSelected = selectedCustomer?.id === customer.id;
 
               return (
@@ -201,7 +204,7 @@ const CustomerList = ({
           </div>
 
           {/* Empty State */}
-          {customers.length === 0 && (
+          {safeCustomers.length === 0 && (
             <div className="text-center py-16 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-800/50 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-700 mb-4">
                 <Users className="h-10 w-10 text-gray-400 dark:text-gray-500" />
