@@ -100,6 +100,9 @@ const LedgerView = () => {
 
       setSupplierDetails(ledgerRes.data);
 
+      // Get supplier name from response
+      const supplierName = ledgerRes.data.supplier?.name || '';
+
       // ✅ USE LEDGER API DATA DIRECTLY (already filtered for this supplier!)
       let allEntries = [];
 
@@ -109,7 +112,14 @@ const LedgerView = () => {
           ...entry,
           id: entry.entry_id,
           entry_date: entry.entry_date,
-          supplier_id: supplierId // Ensure supplier_id is set
+          supplier_id: supplierId, // Ensure supplier_id is set
+          supplier_name: supplierName, // ✅ ADD supplier_name to entry
+          // ✅ Also add supplier info to each item
+          items: entry.items?.map(item => ({
+            ...item,
+            supplier_id: supplierId,
+            supplier_name: supplierName
+          })) || []
         }));
         allEntries = [...entries];
       }
@@ -119,7 +129,8 @@ const LedgerView = () => {
         const settlements = ledgerRes.data.settlements.map(settlement => ({
           ...settlement,
           settlement_date: settlement.date,
-          supplier_id: supplierId // Ensure supplier_id is set
+          supplier_id: supplierId, // Ensure supplier_id is set
+          supplier_name: supplierName // ✅ ADD supplier_name
         }));
         allEntries = [...allEntries, ...settlements];
       }
@@ -133,7 +144,8 @@ const LedgerView = () => {
           return_reason: returnItem.reason,
           courier: returnItem.courier,
           tracking_number: returnItem.tracking_number,
-          supplier_id: supplierId // Ensure supplier_id is set
+          supplier_id: supplierId, // Ensure supplier_id is set
+          supplier_name: supplierName // ✅ ADD supplier_name
         }));
         allEntries = [...allEntries, ...returns];
       }
@@ -316,12 +328,23 @@ const LedgerView = () => {
     if (!editingEntry) return;
 
     try {
-      // Ensure each item has supplier_id and supplier_name
+      // ✅ Get the correct supplier name from supplierDetails
+      const supplierName = supplierDetails?.supplier?.name || '';
+
+      // ✅ Ensure each item has supplier_id and supplier_name (double-check for safety)
       const itemsWithSupplierInfo = editingEntry.items.map(item => ({
         ...item,
-        supplier_id: editingEntry.supplier_id || selectedSupplierId,
-        supplier_name: editingEntry.supplier_name || supplierDetails?.name
+        supplier_id: item.supplier_id || editingEntry.supplier_id || selectedSupplierId,
+        supplier_name: item.supplier_name || editingEntry.supplier_name || supplierName
       }));
+
+      // 🐛 DEBUG: Log to verify supplier info is present
+      console.log('🔍 Updating entry with items:', itemsWithSupplierInfo.map(i => ({
+        supplier_id: i.supplier_id,
+        supplier_name: i.supplier_name,
+        description: i.item_description
+      })));
+      console.log('📦 Supplier details:', supplierDetails?.supplier);
 
       // Prepare complete entry object for PUT request
       const updateData = {
@@ -343,8 +366,8 @@ const LedgerView = () => {
         await fetchSupplierDetails(selectedSupplierId);
       }
     } catch (error) {
-      console.error("Error updating entry:", error);
-      console.error("Error details:", error.response);
+      console.error("❌ Error updating entry:", error);
+      console.error("❌ Error response:", error.response?.data);
       const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Failed to update entry";
       const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Update failed: ${errorMsg}`);
