@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, ArrowRight } from 'lucide-react';
 
@@ -22,8 +23,10 @@ const GlobalSearch = ({ modules, hasRole }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
   const searchRef = useRef(null);
   const resultsRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Filter modules based on search query
   const filteredModules = searchQuery.trim()
@@ -98,14 +101,40 @@ const GlobalSearch = ({ modules, hasRole }) => {
     setSelectedIndex(0);
   }, [searchQuery]);
 
+  // Calculate dropdown position based on input position
+  const updateDropdownPosition = () => {
+    if (inputRef.current) {
+      const rect = inputRef.current.getBoundingClientRect();
+      setDropdownPosition({
+        top: rect.bottom + window.scrollY + 8, // 8px gap (mt-2)
+        left: rect.left + window.scrollX,
+        width: rect.width
+      });
+    }
+  };
+
   // Show results when typing
   useEffect(() => {
     if (searchQuery.trim()) {
+      updateDropdownPosition();
       setShowResults(true);
     } else {
       setShowResults(false);
     }
   }, [searchQuery]);
+
+  // Update position on window resize or scroll
+  useEffect(() => {
+    if (showResults) {
+      const handleUpdate = () => updateDropdownPosition();
+      window.addEventListener('resize', handleUpdate);
+      window.addEventListener('scroll', handleUpdate, true);
+      return () => {
+        window.removeEventListener('resize', handleUpdate);
+        window.removeEventListener('scroll', handleUpdate, true);
+      };
+    }
+  }, [showResults]);
 
   const handleModuleClick = (module) => {
     navigate(module.path);
@@ -120,19 +149,26 @@ const GlobalSearch = ({ modules, hasRole }) => {
   };
 
   return (
-    <div ref={searchRef} className="relative z-[9999]">
-      {/* Search Input */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-        <input
-          id="global-search"
-          type="text"
-          placeholder="Search modules, orders, suppliers... (Ctrl+K)"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onFocus={() => searchQuery.trim() && setShowResults(true)}
-          className="w-full pl-12 pr-24 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base md:text-lg shadow-lg"
-        />
+    <>
+      <div ref={searchRef} className="relative">
+        {/* Search Input */}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+          <input
+            ref={inputRef}
+            id="global-search"
+            type="text"
+            placeholder="Search modules, orders, suppliers... (Ctrl+K)"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => {
+              if (searchQuery.trim()) {
+                updateDropdownPosition();
+                setShowResults(true);
+              }
+            }}
+            className="w-full pl-12 pr-24 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base md:text-lg shadow-lg"
+          />
         <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
           {searchQuery && (
             <button
@@ -147,13 +183,21 @@ const GlobalSearch = ({ modules, hasRole }) => {
             Ctrl+K
           </kbd>
         </div>
+        </div>
       </div>
 
-      {/* Search Results Dropdown */}
-      {showResults && (
+      {/* Search Results Dropdown - Rendered via Portal */}
+      {showResults && ReactDOM.createPortal(
         <div
           ref={resultsRef}
-          className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto z-[10000]"
+          style={{
+            position: 'fixed',
+            top: `${dropdownPosition.top}px`,
+            left: `${dropdownPosition.left}px`,
+            width: `${dropdownPosition.width}px`,
+            zIndex: 9999
+          }}
+          className="bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto"
         >
           {filteredModules.length > 0 ? (
             <div className="p-2">
@@ -220,9 +264,10 @@ const GlobalSearch = ({ modules, hasRole }) => {
               <p className="text-xs mt-1">Try a different search term</p>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
-    </div>
+    </>
   );
 };
 
