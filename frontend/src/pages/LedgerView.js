@@ -1287,7 +1287,7 @@ const LedgerView = () => {
               {/* Cash Calculation */}
               <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-5 border-2 border-green-200">
                 <h3 className="text-lg font-bold text-green-800 mb-4 flex items-center gap-2">
-                  <DollarSign className="w-5 h-5" />
+                  <HandCoins className="w-5 h-5" />
                   Cash Balance
                 </h3>
                 <div className="space-y-2 text-sm">
