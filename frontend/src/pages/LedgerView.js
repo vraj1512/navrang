@@ -60,6 +60,10 @@ const LedgerView = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
 
+  // 🎯 NEW: Highlight specific entry/settlement from URL
+  const [highlightedEntryId, setHighlightedEntryId] = useState(null);
+  const [highlightedSettlementId, setHighlightedSettlementId] = useState(null);
+
   useEffect(() => {
     fetchSuppliers();
   }, []);
@@ -76,6 +80,34 @@ const LedgerView = () => {
       }
     }
   }, [searchParams, suppliers]);
+
+  // 🎯 NEW: Auto-highlight and scroll to specific entry/settlement from URL
+  useEffect(() => {
+    const entryId = searchParams.get('entry');
+    const settlementId = searchParams.get('settlement');
+
+    if (entryId) {
+      setHighlightedEntryId(entryId);
+      // Scroll to entry after a short delay to ensure it's rendered
+      setTimeout(() => {
+        const element = document.getElementById(`entry-${entryId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 500);
+    }
+
+    if (settlementId) {
+      setHighlightedSettlementId(settlementId);
+      // Scroll to settlement after a short delay to ensure it's rendered
+      setTimeout(() => {
+        const element = document.getElementById(`settlement-${settlementId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 500);
+    }
+  }, [searchParams, fullEntries]);
 
   const fetchSuppliers = async () => {
     try {
@@ -769,17 +801,19 @@ const LedgerView = () => {
                 </div>
                 <div className="space-y-4">
                   {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).map((entry, index) => (
-                    <TimelineEntry
-                      key={entry.id}
-                      entry={entry}
-                      entryNumber={filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length - index}
-                      type="entry"
-                      onEdit={handleEditEntry}
-                      onDelete={handleDeleteEntry}
-                      onDownloadPDF={downloadSettlementPDF}
-                      onViewImage={viewImage}
-                      backendUrl={BACKEND_URL}
-                    />
+                    <div key={entry.id} id={`entry-${entry.id}`}>
+                      <TimelineEntry
+                        entry={entry}
+                        entryNumber={filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length - index}
+                        type="entry"
+                        highlighted={highlightedEntryId === entry.id}
+                        onEdit={handleEditEntry}
+                        onDelete={handleDeleteEntry}
+                        onDownloadPDF={downloadSettlementPDF}
+                        onViewImage={viewImage}
+                        backendUrl={BACKEND_URL}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -798,17 +832,19 @@ const LedgerView = () => {
                 </div>
                 <div className="space-y-4">
                   {filteredEntries.filter(e => e.settlement_date).map((entry, index) => (
-                    <TimelineEntry
-                      key={entry.id}
-                      entry={entry}
-                      entryNumber={filteredEntries.filter(e => e.settlement_date).length - index}
-                      type="settlement"
-                      onEdit={handleEditEntry}
-                      onDelete={handleDeleteSettlement}
-                      onDownloadPDF={downloadSettlementPDF}
-                      onViewImage={viewImage}
-                      backendUrl={BACKEND_URL}
-                    />
+                    <div key={entry.id} id={`settlement-${entry.id}`}>
+                      <TimelineEntry
+                        entry={entry}
+                        entryNumber={filteredEntries.filter(e => e.settlement_date).length - index}
+                        type="settlement"
+                        highlighted={highlightedSettlementId === entry.id}
+                        onEdit={handleEditEntry}
+                        onDelete={handleDeleteSettlement}
+                        onDownloadPDF={downloadSettlementPDF}
+                        onViewImage={viewImage}
+                        backendUrl={BACKEND_URL}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>

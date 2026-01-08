@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -34,6 +34,7 @@ const TimelineEntry = ({
   entry,
   type,
   entryNumber,
+  highlighted = false,
   onEdit,
   onDelete,
   onDownloadPDF,
@@ -41,6 +42,13 @@ const TimelineEntry = ({
   backendUrl
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+
+  // 🎯 Auto-expand when highlighted from URL
+  useEffect(() => {
+    if (highlighted) {
+      setIsExpanded(true);
+    }
+  }, [highlighted]);
 
   const isSettlement = type === 'settlement';
   const isSupplierReturn = type === 'return';
@@ -220,6 +228,7 @@ const TimelineEntry = ({
         duration-200
         border
         mb-4
+        ${highlighted ? 'ring-4 ring-amber-400 ring-offset-2 shadow-2xl animate-pulse' : ''}
       `}
     >
       {/* MAIN CONTENT - Always visible */}
