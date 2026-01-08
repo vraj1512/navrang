@@ -126,9 +126,16 @@ async def update_customer(
 @router.delete("/customers/{customer_id}")
 async def delete_customer(
     customer_id: str,
+    force: bool = False,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Delete customer (Admin only)"""
+    """Delete customer (Admin only)
+
+    Args:
+        customer_id: Customer ID to delete
+        force: If True, permanently delete even with outstanding balances (DANGEROUS!)
+        current_user: Current authenticated admin user
+    """
     try:
         # Get customer info before deletion for audit log (including deleted for error handling)
         customer_to_delete = await database.db.customers.find_one({"id": customer_id})
@@ -164,16 +171,49 @@ async def delete_customer(
         ]).to_list(length=1)
         sales_count = sales_result[0]["count"] if sales_result else 0
 
-        # Prevent deletion if customer has outstanding balance, pending reminders, or sales history
+        # FORCE DELETE: Permanently delete everything (DANGEROUS!)
+        if force:
+            logging.warning(f"🔥 FORCE DELETE requested for customer {customer_id} by {current_user.get('username')}")
+
+            # AUDIT LOG: Force deletion
+            await create_audit_log(
+                action="force_delete",
+                resource_type="customer",
+                resource_id=customer_id,
+                user=current_user,
+                details={
+                    "customer_name": customer_to_delete.get("name"),
+                    "customer_contact": customer_to_delete.get("contact"),
+                    "warning": "PERMANENT DELETION - ALL DATA REMOVED",
+                    "debits_count": debits_count,
+                    "plans_count": plans_count,
+                    "reminders_count": reminders_count,
+                    "sales_count": sales_count
+                }
+            )
+
+            # Delete all related records PERMANENTLY
+            await database.db.customer_debits.delete_many({"customer_id": customer_id})
+            await database.db.installment_plans.delete_many({"customer_id": customer_id})
+            await database.db.installment_payments.delete_many({"customer_id": customer_id})
+            await database.db.payment_reminders.delete_many({"customer_id": customer_id})
+            await database.db.sales_entries.delete_many({"customer_id": customer_id})
+
+            # Permanently delete customer record
+            await database.db.customers.delete_one({"id": customer_id})
+
+            return {"message": f"Customer '{customer_to_delete.get('name')}' PERMANENTLY deleted (force=true)"}
+
+        # Prevent soft deletion if customer has outstanding balance, pending reminders, or sales history
         if debits_count > 0 or plans_count > 0 or reminders_count > 0 or sales_count > 0:
             raise HTTPException(
                 status_code=400,
                 detail=f"Cannot delete customer '{customer_to_delete.get('name')}' - has {debits_count} pending bills, {plans_count} active installment plans, {reminders_count} pending reminders, and {sales_count} sales entries. Please settle all accounts first or use soft delete."
             )
 
-        # AUDIT LOG: Customer deletion
+        # AUDIT LOG: Soft deletion
         await create_audit_log(
-            action="delete",
+            action="soft_delete",
             resource_type="customer",
             resource_id=customer_id,
             user=current_user,
@@ -189,7 +229,7 @@ async def delete_customer(
             {"id": customer_id},
             {"$set": {"deleted_at": deletion_timestamp}}
         )
-        return {"message": f"Customer '{customer_to_delete.get('name')}' deleted successfully"}
+        return {"message": f"Customer '{customer_to_delete.get('name')}' soft deleted successfully"}
     except HTTPException:
         raise
     except Exception as e:
