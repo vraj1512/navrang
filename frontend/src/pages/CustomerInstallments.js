@@ -195,8 +195,13 @@ const CustomerInstallments = () => {
 
       const response = await get(`/customers?${params.toString()}`);
 
-      // Handle paginated response
-      if (response.data.items) {
+      // Handle paginated response - backend returns "customers" key
+      if (response.data.customers) {
+        setCustomers(response.data.customers);
+        setTotalPages(response.data.total_pages);
+        setTotalItems(response.data.total);
+      } else if (response.data.items) {
+        // Legacy support for old "items" key
         setCustomers(response.data.items);
         setTotalPages(response.data.total_pages);
         setTotalItems(response.data.total);
