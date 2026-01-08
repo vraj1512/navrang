@@ -348,6 +348,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "entry",
                 "id": entry['id'],
+                "supplier_id": entry.get('supplier_id'),
                 "date": entry.get('entry_date', entry.get('created_at')),
                 "description": f"Jewellery entry with {len(entry.get('items', []))} items",
                 "status": entry.get('status', 'pending')
@@ -357,6 +358,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "settlement",
                 "id": settlement['id'],
+                "supplier_id": settlement.get('supplier_id'),
                 "date": settlement.get('settlement_date', settlement.get('created_at')),
                 "description": f"{settlement.get('settlement_type', 'Settlement')} - {settlement.get('supplier_name', 'Unknown')}",
                 "amount": settlement.get('amount', 0)
