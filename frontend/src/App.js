@@ -22,7 +22,6 @@ import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";
 import R2ImageManager from "./pages/R2ImageManager";
 import ReportsPage from "./pages/ReportsPage";
-import Settings from "./pages/Settings";
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
 import OrderHub from "./pages/orders/OrderHub";  // NEW: Hub showing all 15 phases
@@ -34,9 +33,6 @@ import VoiceOrderEntry from "./pages/orders/VoiceOrderEntry";
 import ScanOrderEntry from "./pages/orders/ScanOrderEntry";
 import OrderTemplates from "./pages/orders/OrderTemplates";  // Phase 16
 import OrderTemplateForm from "./pages/orders/OrderTemplateForm";  // Phase 16
-
-// 💰 Gold Rates Management
-import GoldRatesManagement from "./pages/GoldRatesManagement";
 
 // 🔍 Customer Portal - Phase 18
 import TrackOrder from "./pages/TrackOrder";
@@ -252,16 +248,6 @@ function App() {
               }
             />
 
-            {/* ⚙️ Settings - Admin Only */}
-            <Route
-              path="/settings"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <Settings />
-                </ProtectedRoute>
-              }
-            />
-
             {/* 📦 ORDER MANAGER - WORLD-CLASS MULTI-MODAL ORDER SYSTEM */}
 
             {/* Order Hub - ALL 15 PHASES VISIBLE */}
@@ -370,16 +356,6 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <OrderTemplateForm />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* 💰 Gold Rates Management */}
-            <Route
-              path="/gold-rates"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <GoldRatesManagement />
                 </ProtectedRoute>
               }
             />

@@ -169,8 +169,7 @@ const Dashboard = () => {
       modules: [
         { title: 'Notifications', icon: Bell, path: '/notifications', roles: ['admin'] },
         { title: 'Users', icon: Users, path: '/users', roles: ['admin'] },
-        { title: 'R2 Images', icon: Camera, path: '/r2-images', roles: ['admin'] },
-        { title: 'Settings', icon: SettingsIcon, path: '/settings', roles: ['admin'] }
+        { title: 'R2 Images', icon: Camera, path: '/r2-images', roles: ['admin'] }
       ]
     },
     {
