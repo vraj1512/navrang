@@ -13,7 +13,7 @@ import {
   PlusCircle, ListChecks, Mic, Camera, DollarSign, Sparkles,
   BarChart3, Search, Moon, Sun, Settings as SettingsIcon,
   Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock,
-  CreditCard, PackageX, ChevronDown, ChevronUp
+  CreditCard, PackageX
 } from 'lucide-react';
 
 /**
@@ -32,15 +32,6 @@ const Dashboard = () => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-  const [expandedCategories, setExpandedCategories] = useState({
-    orders: true,
-    operations: false,
-    finance: false,
-    workflow: false,
-    analytics: false,
-    system: false,
-    danger: false
   });
 
   useEffect(() => {
@@ -70,22 +61,6 @@ const Dashboard = () => {
     if (hour < 17) return '☀️ Good Afternoon';
     if (hour < 20) return '🌆 Good Evening';
     return '🌙 Good Night';
-  };
-
-  const toggleCategory = (category) => {
-    setExpandedCategories(prev => ({
-      ...prev,
-      [category]: !prev[category]
-    }));
-  };
-
-  const expandAll = () => {
-    const allExpanded = Object.values(expandedCategories).every(v => v);
-    const newState = {};
-    Object.keys(expandedCategories).forEach(key => {
-      newState[key] = !allExpanded;
-    });
-    setExpandedCategories(newState);
   };
 
   // 🚀 QUICK ACTIONS - 4 Primary Actions
@@ -287,87 +262,70 @@ const Dashboard = () => {
           <ActivityFeed />
         </div>
 
-        {/* 📱 ALL MODULES */}
+        {/* 📱 ALL MODULES - NEW GRID DESIGN */}
         <div className="animate-fadeIn" style={{ animationDelay: '0.3s' }}>
-          <div className="flex items-center justify-between mb-3 md:mb-4">
-            <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-              <Package className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
-              All Modules
-            </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={expandAll}
-              className="text-xs md:text-sm px-3"
-            >
-              {Object.values(expandedCategories).every(v => v) ? 'Collapse All' : 'Expand All'}
-            </Button>
-          </div>
+          <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white mb-4 md:mb-6 flex items-center gap-2">
+            <Package className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
+            All Modules
+          </h2>
 
-          <div className="space-y-3 md:space-y-4">
-            {moduleCategories.map(category => {
-              const CategoryIcon = category.icon;
-              const visibleModules = category.modules.filter(m => hasRole(m.roles));
-              if (visibleModules.length === 0) return null;
+          {/* Module Grid - Grouped by Category */}
+          {moduleCategories.map(category => {
+            const CategoryIcon = category.icon;
+            const visibleModules = category.modules.filter(m => hasRole(m.roles));
+            if (visibleModules.length === 0) return null;
 
-              return (
-                <Card key={category.id} className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 overflow-hidden">
-                  {/* Category Header */}
-                  <button
-                    onClick={() => toggleCategory(category.id)}
-                    className="w-full px-4 md:px-6 py-3 md:py-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-gray-700/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <CategoryIcon className={`h-5 w-5 md:h-6 md:w-6 ${category.color}`} />
-                      <span className="font-bold text-slate-800 dark:text-white text-sm md:text-base">
-                        {category.title}
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-gray-400">
-                        ({visibleModules.length})
-                      </span>
-                    </div>
-                    {expandedCategories[category.id] ? (
-                      <ChevronUp className="h-5 w-5 text-slate-400" />
-                    ) : (
-                      <ChevronDown className="h-5 w-5 text-slate-400" />
-                    )}
-                  </button>
+            return (
+              <div key={category.id} className="mb-6 md:mb-8">
+                {/* Category Header */}
+                <div className="flex items-center gap-2 mb-3 md:mb-4">
+                  <CategoryIcon className={`h-5 w-5 ${category.color}`} />
+                  <h3 className="text-base md:text-lg font-bold text-slate-800 dark:text-white">
+                    {category.title}
+                  </h3>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-700 px-2 py-1 rounded-full">
+                    {visibleModules.length}
+                  </span>
+                </div>
 
-                  {/* Modules Grid */}
-                  {expandedCategories[category.id] && (
-                    <div className="px-4 md:px-6 pb-4 md:pb-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-3 border-t border-slate-200 dark:border-gray-700 pt-4">
-                      {visibleModules.map((module, idx) => {
-                        const ModuleIcon = module.icon;
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => navigate(module.path)}
-                            className="group p-3 md:p-4 rounded-xl bg-slate-50 dark:bg-gray-700/50 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 border-2 border-transparent hover:border-emerald-400 dark:hover:border-emerald-600 transition-all text-left"
-                          >
-                            <div className="flex items-start gap-2 md:gap-3">
-                              <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-1.5 md:p-2 rounded-lg group-hover:scale-110 transition-transform">
-                                <ModuleIcon className="h-4 w-4 md:h-5 md:w-5 text-white" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs md:text-sm font-semibold text-slate-800 dark:text-white truncate">
-                                  {module.title}
-                                </p>
-                                {module.badge && (
-                                  <span className="inline-block mt-1 text-[10px] md:text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-1.5 md:px-2 py-0.5 rounded-full">
-                                    {module.badge}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
-          </div>
+                {/* Modules Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 md:gap-4">
+                  {visibleModules.map((module) => {
+                    const ModuleIcon = module.icon;
+                    return (
+                      <Card
+                        key={module.title}
+                        onClick={() => navigate(module.path)}
+                        className="group relative overflow-hidden cursor-pointer bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 hover:border-emerald-400 dark:hover:border-emerald-600 transition-all duration-300 hover:scale-105 hover:shadow-xl p-4 md:p-5"
+                      >
+                        {/* Badge */}
+                        {module.badge && (
+                          <div className="absolute top-2 right-2 text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full font-semibold z-10">
+                            {module.badge}
+                          </div>
+                        )}
+
+                        {/* Icon */}
+                        <div className="mb-3 flex justify-center">
+                          <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 md:p-4 rounded-2xl group-hover:scale-110 transition-transform shadow-lg">
+                            <ModuleIcon className="h-6 w-6 md:h-7 md:w-7 text-white" />
+                          </div>
+                        </div>
+
+                        {/* Title */}
+                        <p className="text-sm md:text-base font-bold text-slate-800 dark:text-white text-center line-clamp-2 min-h-[40px] flex items-center justify-center">
+                          {module.title}
+                        </p>
+
+                        {/* Hover Effect */}
+                        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-cyan-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
