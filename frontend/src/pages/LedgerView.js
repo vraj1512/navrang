@@ -316,9 +316,16 @@ const LedgerView = () => {
     if (!editingEntry) return;
 
     try {
+      // Ensure each item has supplier_id and supplier_name
+      const itemsWithSupplierInfo = editingEntry.items.map(item => ({
+        ...item,
+        supplier_id: editingEntry.supplier_id || selectedSupplierId,
+        supplier_name: editingEntry.supplier_name || supplierDetails?.name
+      }));
+
       // Prepare complete entry object for PUT request
       const updateData = {
-        items: editingEntry.items,
+        items: itemsWithSupplierInfo,
         voucher_image: editingEntry.voucher_image || null,
         voucher_images: editingEntry.voucher_images || null,  // CRITICAL: Include multi-voucher support
         notes: editingEntry.notes || null,
