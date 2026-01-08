@@ -40,16 +40,16 @@ const ActivityFeed = () => {
             color = 'text-purple-600 dark:text-purple-400';
             bgColor = 'bg-purple-50 dark:bg-purple-900/20';
             title = `📝 ${item.description}`;
-            // Include supplier_id in path for auto-selection
-            path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}` : '/ledger';
+            // Include supplier_id AND entry_id for auto-selection and highlight
+            path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&entry=${item.id}` : '/ledger';
             break;
           case 'settlement':
             icon = 'DollarSign';
             color = 'text-emerald-600 dark:text-emerald-400';
             bgColor = 'bg-emerald-50 dark:bg-emerald-900/20';
             title = `💰 ${item.description}`;
-            // Include supplier_id in path for auto-selection
-            path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}` : '/ledger';
+            // Include supplier_id AND settlement_id for auto-selection and highlight
+            path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&settlement=${item.id}` : '/ledger';
             break;
           case 'order':
             icon = 'ShoppingCart';
