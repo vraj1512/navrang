@@ -406,14 +406,27 @@ function App() {
 
           {/* Toast notifications */}
           <Toaster
-            position="top-right"
+            position="top-center"
             richColors
             closeButton
+            expand={false}
+            style={{
+              top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
+            }}
             toastOptions={{
+              duration: 3000,
+              style: {
+                marginTop: 'env(safe-area-inset-top)',
+                maxWidth: '90vw',
+              },
               classNames: {
-                toast: 'bg-white dark:bg-gray-800 border-amber-500 dark:border-amber-600',
-                title: 'text-amber-900 dark:text-amber-100',
-                description: 'text-amber-700 dark:text-amber-300',
+                toast: 'bg-white dark:bg-gray-800 border-2 border-emerald-500 dark:border-emerald-600 shadow-2xl',
+                title: 'text-gray-900 dark:text-gray-100 font-semibold',
+                description: 'text-gray-700 dark:text-gray-300',
+                success: 'border-emerald-500 dark:border-emerald-600',
+                error: 'border-red-500 dark:border-red-600',
+                warning: 'border-amber-500 dark:border-amber-600',
+                info: 'border-blue-500 dark:border-blue-600',
               }
             }}
           />
