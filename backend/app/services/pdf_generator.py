@@ -266,7 +266,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         Paragraph("<b>S.No.</b>", ParagraphStyle('H_Center', parent=box_header_style, alignment=TA_CENTER)),
         Paragraph("<b>ITEM NAME / DESCRIPTION</b>", ParagraphStyle('H_Left', parent=box_header_style, alignment=TA_LEFT)),
         Paragraph("<b>GROSS WEIGHT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
-        Paragraph("<b>AMOUNT (Rs.)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
+        Paragraph("<b>AMOUNT (₹)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
     ]
     
     # Data Row (User requested Insurance Amount to be in Amount column)
@@ -312,7 +312,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     remarks_para = Paragraph(f"<b>Remarks:</b> {remarks}", box_content_style)
     
     # Approx Amount (Insurance Value)
-    approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value Rs.:</b> {insurance_amount:,.2f}", 
+    approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value ₹:</b> {insurance_amount:,.2f}",
                                ParagraphStyle('Amt', parent=box_content_style, fontSize=11, textColor=THEME_COLOR))
     
     words_para = Paragraph(f"<b>Amount in Words:</b><br/>{amount_in_words}", 
