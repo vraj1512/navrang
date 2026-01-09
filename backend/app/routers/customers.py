@@ -142,9 +142,9 @@ async def delete_customer(
         if not customer_to_delete:
             raise HTTPException(status_code=404, detail="Customer not found")
 
-        # Check if already soft deleted
-        if customer_to_delete.get("deleted_at"):
-            raise HTTPException(status_code=400, detail="Customer is already deleted")
+        # Check if already soft deleted (only block for regular soft delete, not force delete)
+        if customer_to_delete.get("deleted_at") and not force:
+            raise HTTPException(status_code=400, detail="Customer is already deleted. Use force=true to permanently delete.")
 
         # 🚨 P1 FIX: Use aggregation instead of 4 separate count queries (4x faster!)
         debits_result = await database.db.customer_debits.aggregate([
