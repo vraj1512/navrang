@@ -453,17 +453,51 @@ async def update_order(
 @router.delete("/orders/{order_id}")
 async def cancel_order(
     order_id: str,
-    reason: str = Query(..., min_length=10, description="Cancellation reason"),
+    force: bool = Query(False, description="Permanently delete order (cannot be undone)"),
+    reason: str = Query(None, min_length=10, description="Cancellation reason"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
-    Cancel/soft-delete an order.
+    Cancel/soft-delete an order, or permanently delete with force=true.
 
-    Admin only. Requires reason.
+    Admin only. Requires reason for soft delete.
     """
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    # For force delete, find any order (even already deleted)
+    if force:
+        existing = await database.db.orders.find_one({"id": order_id})
+    else:
+        existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
+
+    # FORCE DELETE: Permanently delete order and all related data
+    if force:
+        logging.warning(f"🔥 FORCE DELETE requested for order {order_id} by {current_user.get('username')}")
+
+        # Delete all related payment records
+        payments_result = await database.db.order_payments.delete_many({"order_id": order_id})
+        logging.info(f"Deleted {payments_result.deleted_count} payment records for order {order_id}")
+
+        # Delete the order itself
+        await database.db.orders.delete_one({"id": order_id})
+
+        await create_audit_log(
+            action="force_delete",
+            resource_type="order",
+            resource_id=order_id,
+            user=current_user,
+            details={"order_number": existing["order_number"], "warning": "PERMANENTLY DELETED"}
+        )
+
+        return {
+            "message": f"Order '{existing['order_number']}' PERMANENTLY deleted (force=true)",
+            "order_number": existing["order_number"]
+        }
+
+    # SOFT DELETE: Mark as cancelled
+    if not reason:
+        raise HTTPException(status_code=400, detail="Cancellation reason is required for soft delete")
 
     await database.db.orders.update_one(
         {"id": order_id},
