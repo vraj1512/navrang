@@ -610,10 +610,21 @@ const OrderForm = () => {
       };
 
       // Validate required fields
-      if (!orderPayload.customer_name || !orderPayload.customer_phone) {
-        toast.error('Customer name and phone are required');
-        setLoading(false);
-        return;
+      // If existing customer selected, only validate that we have customer_id
+      // If new customer, validate name and phone
+      if (selectedCustomer) {
+        if (!selectedCustomer.id) {
+          toast.error('Selected customer is invalid');
+          setLoading(false);
+          return;
+        }
+      } else {
+        // New customer validation
+        if (!newCustomer.name || !newCustomer.phone) {
+          toast.error('Customer name and phone are required for new customers');
+          setLoading(false);
+          return;
+        }
       }
 
       if (!orderPayload.items || orderPayload.items.length === 0) {

@@ -21,7 +21,8 @@ import {
   CheckCircle2,
   Star,
   MapPin,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Trash2
 } from 'lucide-react';
 
 /**
@@ -69,6 +70,8 @@ const OrderDetail = () => {
     delivery_photos: []
   });
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
+  const [showForceDeleteModal, setShowForceDeleteModal] = useState(false);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   useEffect(() => {
     fetchOrderDetail();
@@ -272,6 +275,26 @@ const OrderDetail = () => {
     }
   };
 
+  const handleForceDelete = async () => {
+    try {
+      setDeletingOrder(true);
+
+      // Call API with force=true parameter
+      await apiClient.delete(`/orders/${id}?force=true`);
+
+      toast.success(`Order ${order.order_number} permanently deleted`);
+      setShowForceDeleteModal(false);
+
+      // Navigate back to orders list
+      navigate('/orders');
+    } catch (error) {
+      console.error('Error deleting order:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete order');
+    } finally {
+      setDeletingOrder(false);
+    }
+  };
+
   const getStatusColor = (status) => {
     const colors = {
       'booked': 'bg-gradient-to-r from-blue-500 to-blue-600',
@@ -419,6 +442,14 @@ const OrderDetail = () => {
             >
               <Plus className="h-4 w-4 mr-1" />
               Add Payment
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowForceDeleteModal(true)}
+              className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold"
+            >
+              <Trash2 className="h-4 w-4 mr-1" />
+              Force Delete
             </Button>
           </div>
         </div>
@@ -1080,6 +1111,51 @@ const OrderDetail = () => {
                 </Button>
               </div>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Force Delete Confirmation Dialog */}
+        <Dialog open={showForceDeleteModal} onOpenChange={setShowForceDeleteModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-red-600">⚠️ PERMANENT DELETE WARNING</DialogTitle>
+              <DialogDescription className="space-y-3 pt-2">
+                <p className="font-bold text-gray-900 dark:text-gray-100">
+                  This will <span className="text-red-600">PERMANENTLY DELETE</span> this order and ALL its data:
+                </p>
+                <ul className="list-disc list-inside text-sm space-y-1 text-gray-700 dark:text-gray-300">
+                  <li>Order details and items</li>
+                  <li>Payment history ({payments.length} payment{payments.length !== 1 ? 's' : ''})</li>
+                  <li>Status history and audit logs</li>
+                </ul>
+                <p className="text-red-600 font-bold text-sm">
+                  ⚠️ This action CANNOT be undone!
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Order: <span className="font-mono font-bold">{order?.order_number}</span>
+                </p>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex gap-3 mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowForceDeleteModal(false)}
+                className="flex-1"
+                disabled={deletingOrder}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleForceDelete}
+                className="flex-1 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold"
+                disabled={deletingOrder}
+              >
+                {deletingOrder ? 'Deleting...' : '🗑️ DELETE FOREVER'}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
       </div>

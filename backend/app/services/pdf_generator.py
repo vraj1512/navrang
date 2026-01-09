@@ -266,7 +266,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         Paragraph("<b>S.No.</b>", ParagraphStyle('H_Center', parent=box_header_style, alignment=TA_CENTER)),
         Paragraph("<b>ITEM NAME / DESCRIPTION</b>", ParagraphStyle('H_Left', parent=box_header_style, alignment=TA_LEFT)),
         Paragraph("<b>GROSS WEIGHT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
-        Paragraph("<b>AMOUNT (₹)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
+        Paragraph("<b>AMOUNT (Rs.)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
     ]
     
     # Data Row (User requested Insurance Amount to be in Amount column)
@@ -312,7 +312,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     remarks_para = Paragraph(f"<b>Remarks:</b> {remarks}", box_content_style)
     
     # Approx Amount (Insurance Value)
-    approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value ₹:</b> {insurance_amount:,.2f}",
+    approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value Rs.:</b> {insurance_amount:,.2f}",
                                ParagraphStyle('Amt', parent=box_content_style, fontSize=11, textColor=THEME_COLOR))
     
     words_para = Paragraph(f"<b>Amount in Words:</b><br/>{amount_in_words}", 
@@ -616,7 +616,7 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
 
     amount_box_data = [
         [Paragraph("AMOUNT RECEIVED / રકમ મળેલ:", box_header_style)],
-        [Paragraph(f"₹ {amount:,.2f}", amount_style)],
+        [Paragraph(f"Rs. {amount:,.2f}", amount_style)],
         [Paragraph(f"({amount_in_words})", ParagraphStyle('Words', parent=box_content_style, fontSize=10, alignment=TA_CENTER))]
     ]
 
@@ -646,9 +646,9 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
             ],
             [
                 Paragraph("Rate Used:", box_header_style),
-                Paragraph(f"₹{gold_rate:,.2f}/gram", box_content_style),
+                Paragraph(f"Rs. {gold_rate:,.2f}/gram", box_content_style),
                 Paragraph("Gold Value:", box_header_style),
-                Paragraph(f"₹{gold_value:,.2f}", box_content_style)
+                Paragraph(f"Rs. {gold_value:,.2f}", box_content_style)
             ]
         ]
 
@@ -669,23 +669,23 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
     summary_data = [
         [
             Paragraph("ORDER TOTAL:", box_header_style),
-            Paragraph(f"₹ {order_total:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+            Paragraph(f"Rs. {order_total:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
         ],
         [
             Paragraph("PREVIOUSLY PAID:", box_header_style),
-            Paragraph(f"₹ {previous_paid:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+            Paragraph(f"Rs. {previous_paid:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
         ],
         [
             Paragraph("THIS PAYMENT:", box_header_style),
-            Paragraph(f"₹ {amount:,.2f}", ParagraphStyle('RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+            Paragraph(f"Rs. {amount:,.2f}", ParagraphStyle('RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
         ],
         [
             Paragraph("<b>TOTAL PAID TO DATE:</b>", box_header_style),
-            Paragraph(f"<b>₹ {total_paid_after:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT))
+            Paragraph(f"<b>Rs. {total_paid_after:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT))
         ],
         [
             Paragraph("<b>BALANCE REMAINING:</b>", ParagraphStyle('RedHeader', parent=box_header_style, textColor=colors.red)),
-            Paragraph(f"<b>₹ {balance_after:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, textColor=colors.red, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+            Paragraph(f"<b>Rs. {balance_after:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, textColor=colors.red, fontName='Helvetica-Bold', alignment=TA_RIGHT))
         ]
     ]
 
@@ -961,8 +961,8 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
             Paragraph(str(idx), ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
             Paragraph(item_desc, box_content_style),
             Paragraph(f"{item.get('estimated_weight_grams', 0):.2f}g", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
-            Paragraph(f"₹{item.get('locked_gold_rate', 0):,.0f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
-            Paragraph(f"₹{item.get('item_total', 0):,.2f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold'))
+            Paragraph(f"Rs. {item.get('locked_gold_rate', 0):,.0f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(f"Rs. {item.get('item_total', 0):,.2f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold'))
         ]
         items_data.append(row)
 
@@ -981,28 +981,28 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
     summary_data = [
         [
             Paragraph("SUBTOTAL:", box_header_style),
-            Paragraph(f"₹ {subtotal:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
+            Paragraph(f"Rs. {subtotal:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT))
         ]
     ]
 
     if discount_amount > 0:
         summary_data.append([
             Paragraph(f"DISCOUNT ({order_data.get('discount_percent', 0)}%):", box_header_style),
-            Paragraph(f"- ₹ {discount_amount:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red))
+            Paragraph(f"- Rs. {discount_amount:,.2f}", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red))
         ])
 
     summary_data.extend([
         [
             Paragraph("<b>GRAND TOTAL:</b>", box_header_style),
-            Paragraph(f"<b>₹ {grand_total:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold', fontSize=12))
+            Paragraph(f"<b>Rs. {grand_total:,.2f}</b>", ParagraphStyle('RightBold', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold', fontSize=12))
         ],
         [
             Paragraph("AMOUNT PAID:", box_header_style),
-            Paragraph(f"₹ {total_paid:,.2f} ({payment_percentage:.0f}%)", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.green))
+            Paragraph(f"Rs. {total_paid:,.2f} ({payment_percentage:.0f}%)", ParagraphStyle('Right', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.green))
         ],
         [
             Paragraph("<b>BALANCE DUE:</b>", ParagraphStyle('RedHeader', parent=box_header_style, textColor=colors.red)),
-            Paragraph(f"<b>₹ {balance_remaining:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red, fontName='Helvetica-Bold', fontSize=12))
+            Paragraph(f"<b>Rs. {balance_remaining:,.2f}</b>", ParagraphStyle('RightRed', parent=box_content_style, alignment=TA_RIGHT, textColor=colors.red, fontName='Helvetica-Bold', fontSize=12))
         ]
     ])
 
@@ -1310,7 +1310,7 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
         ],
         [
             Paragraph("INSURANCE VALUE:", box_header_style),
-            Paragraph(f"<b style='font-size: 12pt'>₹ {insurance_amount:,.2f}</b>", box_content_style),
+            Paragraph(f"<b style='font-size: 12pt'>Rs. {insurance_amount:,.2f}</b>", box_content_style),
             Paragraph("", box_header_style),
             Paragraph("", box_content_style)
         ],
