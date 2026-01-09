@@ -29,6 +29,7 @@ from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
+from app.services.r2_service import delete_files_from_r2
 
 router = APIRouter(tags=["Orders"])
 
@@ -475,6 +476,28 @@ async def cancel_order(
     if force:
         logging.warning(f"🔥 FORCE DELETE requested for order {order_id} by {current_user.get('username')}")
 
+        # Collect all image URLs from the order for R2 deletion
+        images_to_delete = []
+
+        # 1. Collect design images from order items
+        for item in existing.get("items", []):
+            if item.get("design_images"):
+                images_to_delete.extend(item["design_images"])
+
+        # 2. Collect delivery photos
+        if existing.get("delivery_photos"):
+            images_to_delete.extend(existing["delivery_photos"])
+
+        # 3. Collect delivery signature image
+        if existing.get("delivery_signature_image"):
+            images_to_delete.append(existing["delivery_signature_image"])
+
+        # Delete images from R2 storage
+        if images_to_delete:
+            logging.info(f"🗑️ Deleting {len(images_to_delete)} images from R2...")
+            deletion_result = delete_files_from_r2(images_to_delete)
+            logging.info(f"✅ R2 deletion result: {deletion_result['deleted']} deleted, {deletion_result['failed']} failed")
+
         # Delete all related payment records
         payments_result = await database.db.order_payments.delete_many({"order_id": order_id})
         logging.info(f"Deleted {payments_result.deleted_count} payment records for order {order_id}")
@@ -487,12 +510,19 @@ async def cancel_order(
             resource_type="order",
             resource_id=order_id,
             user=current_user,
-            details={"order_number": existing["order_number"], "warning": "PERMANENTLY DELETED"}
+            details={
+                "order_number": existing["order_number"],
+                "warning": "PERMANENTLY DELETED",
+                "images_deleted": deletion_result.get("deleted", 0) if images_to_delete else 0,
+                "payments_deleted": payments_result.deleted_count
+            }
         )
 
         return {
             "message": f"Order '{existing['order_number']}' PERMANENTLY deleted (force=true)",
-            "order_number": existing["order_number"]
+            "order_number": existing["order_number"],
+            "images_deleted": deletion_result.get("deleted", 0) if images_to_delete else 0,
+            "payments_deleted": payments_result.deleted_count
         }
 
     # SOFT DELETE: Mark as cancelled

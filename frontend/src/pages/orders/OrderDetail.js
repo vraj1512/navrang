@@ -280,9 +280,17 @@ const OrderDetail = () => {
       setDeletingOrder(true);
 
       // Call API with force=true parameter
-      await apiClient.delete(`/orders/${id}?force=true`);
+      const response = await apiClient.delete(`/orders/${id}?force=true`);
 
-      toast.success(`Order ${order.order_number} permanently deleted`);
+      // Show detailed deletion summary
+      const { images_deleted, payments_deleted } = response.data;
+      const deletionSummary = [
+        order.order_number,
+        images_deleted > 0 ? `${images_deleted} image${images_deleted !== 1 ? 's' : ''}` : null,
+        payments_deleted > 0 ? `${payments_deleted} payment${payments_deleted !== 1 ? 's' : ''}` : null
+      ].filter(Boolean).join(' + ');
+
+      toast.success(`✅ DELETED: ${deletionSummary}`);
       setShowForceDeleteModal(false);
 
       // Navigate back to orders list
