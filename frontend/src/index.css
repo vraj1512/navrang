@@ -250,3 +250,27 @@ code {
     min-height: 44px;
   }
 }
+
+/* 🔔 Toast Notifications Mobile Optimizations */
+[data-sonner-toaster] {
+  padding-top: max(1rem, env(safe-area-inset-top)) !important;
+  padding-left: env(safe-area-inset-left) !important;
+  padding-right: env(safe-area-inset-right) !important;
+}
+
+[data-sonner-toast] {
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+  border-radius: 0.75rem !important;
+  font-size: 0.875rem !important;
+}
+
+/* Mobile: Full width toasts on small screens */
+@media (max-width: 640px) {
+  [data-sonner-toast] {
+    width: calc(100vw - 2rem) !important;
+    max-width: none !important;
+    margin-left: 1rem !important;
+    margin-right: 1rem !important;
+  }
+}
