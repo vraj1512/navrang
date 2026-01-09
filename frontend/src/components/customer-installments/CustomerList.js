@@ -171,13 +171,13 @@ const CustomerList = ({
                     <div className="flex justify-between items-start gap-3">
                       <button
                         onClick={() => onCustomerSelect(customer)}
-                        className="flex-1 text-left group/button"
+                        className="flex-1 text-left group/button min-w-0 overflow-hidden"
                       >
                         <div className="flex items-center gap-2 mb-2">
                           {isSelected && (
                             <div className="flex-shrink-0 w-2 h-2 rounded-full bg-amber-500 animate-pulse"></div>
                           )}
-                          <p className={`font-bold text-lg ${
+                          <p className={`font-bold text-lg truncate ${
                             isSelected
                               ? 'text-amber-900 dark:text-amber-100'
                               : 'text-gray-900 dark:text-gray-100 group-hover/button:text-amber-700 dark:group-hover/button:text-amber-400'
@@ -187,16 +187,16 @@ const CustomerList = ({
                         </div>
 
                         {customer.contact && (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-1">
-                            <span className="text-base">📱</span>
-                            <span className="font-medium">{customer.contact}</span>
+                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-1 min-w-0">
+                            <span className="text-base flex-shrink-0">📱</span>
+                            <span className="font-medium truncate">{customer.contact}</span>
                           </div>
                         )}
 
                         {customer.address && (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                            <span className="text-base">📍</span>
-                            <span className="truncate">{customer.address}</span>
+                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 min-w-0">
+                            <span className="text-base flex-shrink-0">📍</span>
+                            <span className="truncate block" title={customer.address}>{customer.address}</span>
                           </div>
                         )}
                       </button>
