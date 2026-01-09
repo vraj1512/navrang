@@ -75,3 +75,68 @@ def get_r2_client():
                     )
 
     return s3_client
+
+
+def delete_file_from_r2(file_url: str) -> bool:
+    """
+    Delete a file from R2 storage given its public URL.
+
+    Args:
+        file_url: Full public URL of the file (e.g., https://pub-xxx.r2.dev/images/abc123.jpg)
+
+    Returns:
+        bool: True if deletion succeeded, False otherwise
+
+    Example:
+        delete_file_from_r2("https://pub-xxx.r2.dev/images/photo.jpg")
+    """
+    try:
+        if not file_url or not file_url.startswith('http'):
+            logging.warning(f"Invalid file URL for deletion: {file_url}")
+            return False
+
+        # Extract the object key from the URL
+        # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
+        # We need: path/to/file.jpg
+        parts = file_url.split('.r2.dev/')
+        if len(parts) < 2:
+            logging.warning(f"Could not parse R2 URL: {file_url}")
+            return False
+
+        object_key = parts[1]
+
+        # Get R2 client and delete
+        client = get_r2_client()
+        client.delete_object(
+            Bucket=Config.R2_BUCKET_NAME,
+            Key=object_key
+        )
+
+        logging.info(f"✅ Deleted file from R2: {object_key}")
+        return True
+
+    except Exception as e:
+        logging.error(f"❌ Failed to delete file from R2: {file_url} - {e}")
+        return False
+
+
+def delete_files_from_r2(file_urls: list[str]) -> dict:
+    """
+    Delete multiple files from R2 storage.
+
+    Args:
+        file_urls: List of full public URLs
+
+    Returns:
+        dict: {"deleted": int, "failed": int}
+    """
+    deleted_count = 0
+    failed_count = 0
+
+    for url in file_urls:
+        if delete_file_from_r2(url):
+            deleted_count += 1
+        else:
+            failed_count += 1
+
+    return {"deleted": deleted_count, "failed": failed_count}
