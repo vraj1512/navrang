@@ -35,37 +35,41 @@ const Header = ({ title, subtitle }) => {
   };
 
   return (
-    <div className="bg-card dark:bg-card border-b border-border shadow-sm sticky top-0 z-50 safe-area transition-all duration-300">
+    <div className="bg-card dark:bg-card border-b border-border shadow-sm sticky top-0 z-50 transition-all duration-300" style={{
+      paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+      paddingLeft: 'env(safe-area-inset-left)',
+      paddingRight: 'env(safe-area-inset-right)'
+    }}>
       <div className="px-3 sm:px-4 py-2 sm:py-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           {/* Back Button & Title */}
-          <div className="flex items-center space-x-2 sm:space-x-4 flex-1 min-w-0">
+          <div className="flex items-center space-x-1.5 sm:space-x-4 flex-1 min-w-0 overflow-hidden">
             <button
               onClick={() => navigate('/dashboard')}
-              className="flex items-center space-x-1 sm:space-x-2 text-primary hover:text-primary/80 transition-colors flex-shrink-0 font-medium"
+              className="flex items-center space-x-1 text-primary hover:text-primary/80 transition-colors flex-shrink-0 font-medium"
             >
               <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
               </svg>
-              <span className="text-sm sm:text-base">Dashboard</span>
+              <span className="text-xs sm:text-base hidden xs:inline">Dash</span>
             </button>
 
-            <div className="border-l border-border h-4 sm:h-6 hidden sm:block"></div>
+            <div className="border-l border-border h-4 sm:h-6 hidden sm:block flex-shrink-0"></div>
 
-            <div className="min-w-0 flex-1">
-              <h1 className="text-base sm:text-xl font-bold text-foreground truncate font-heading">{title}</h1>
-              {subtitle && <p className="text-xs sm:text-sm text-muted-foreground truncate">{subtitle}</p>}
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <h1 className="text-sm sm:text-xl font-bold text-foreground truncate font-heading">{title}</h1>
+              {subtitle && <p className="text-xs sm:text-sm text-muted-foreground truncate hidden sm:block">{subtitle}</p>}
             </div>
           </div>
 
           {/* User Info & Actions */}
-          <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
-            <div className="text-right hidden md:block">
+          <div className="flex items-center space-x-1 sm:space-x-3 flex-shrink-0">
+            <div className="text-right hidden lg:block">
               <p className="text-sm font-medium text-foreground truncate max-w-24">{user?.full_name}</p>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">{user?.role}</p>
             </div>
 
-            <div className="flex items-center space-x-1 sm:space-x-2">
+            <div className="flex items-center space-x-0.5 sm:space-x-2">
               {/* Notification Bell - Integrated before dark mode toggle */}
               <NotificationSystem />
 
