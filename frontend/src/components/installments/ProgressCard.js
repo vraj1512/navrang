@@ -225,7 +225,6 @@ const ProgressCard = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  console.log('💰 Pay Now clicked for plan:', plan.id);
                   onRecordPayment(plan);
                 }}
                 type="button"

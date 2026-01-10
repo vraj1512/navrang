@@ -37,62 +37,52 @@ router = APIRouter(tags=["Orders"])
 # ============== HELPER FUNCTIONS ==============
 
 async def generate_order_number() -> str:
-    """Generate unique order number: NJ-YYYY-NNNN"""
+    """
+    🔒 P0 FIX: Generate unique order number using atomic counter
+    
+    THREAD-SAFE: Uses MongoDB's atomic find_one_and_update to prevent race conditions
+    Example: Two simultaneous orders will get NJ-2026-0100 and NJ-2026-0101 (never duplicates)
+    """
+    from pymongo import ReturnDocument
+    
     year = date.today().year
     prefix = f"NJ-{year}-"
-
-    # Get highest order number for this year
-    last_order = await database.db.orders.find_one(
-        {"order_number": {"$regex": f"^{prefix}"}},
-        sort=[("order_number", -1)]
+    counter_id = f"order_number_{year}"
+    
+    # ✅ ATOMIC INCREMENT - guaranteed unique across concurrent requests
+    counter_doc = await database.db.counters.find_one_and_update(
+        {"_id": counter_id},
+        {"$inc": {"sequence": 1}},
+        upsert=True,  # Create if doesn't exist
+        return_document=ReturnDocument.AFTER
     )
-
-    if last_order:
-        try:
-            # CRITICAL FIX: Validate format before parsing
-            order_num_str = last_order["order_number"].split("-")[-1]
-            if not order_num_str.isdigit():
-                logging.error(f"Invalid order number format: {last_order['order_number']}")
-                new_num = 1
-            else:
-                last_num = int(order_num_str)
-                new_num = last_num + 1
-        except (ValueError, IndexError, KeyError) as e:
-            logging.error(f"Order number parsing failed: {e}. Starting from 1.")
-            new_num = 1
-    else:
-        new_num = 1
-
-    return f"{prefix}{new_num:04d}"
+    
+    sequence_number = counter_doc["sequence"]
+    return f"{prefix}{sequence_number:04d}"
 
 
 async def generate_receipt_number() -> str:
-    """Generate unique receipt number: JC-YYYY-NNNN"""
+    """
+    🔒 P0 FIX: Generate unique receipt number using atomic counter
+    
+    THREAD-SAFE: Uses MongoDB's atomic find_one_and_update to prevent race conditions
+    """
+    from pymongo import ReturnDocument
+    
     year = date.today().year
     prefix = f"JC-{year}-"
-
-    last_receipt = await database.db.order_payments.find_one(
-        {"receipt_number": {"$regex": f"^{prefix}"}},
-        sort=[("receipt_number", -1)]
+    counter_id = f"receipt_number_{year}"
+    
+    # ✅ ATOMIC INCREMENT - guaranteed unique
+    counter_doc = await database.db.counters.find_one_and_update(
+        {"_id": counter_id},
+        {"$inc": {"sequence": 1}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER
     )
-
-    if last_receipt:
-        try:
-            # CRITICAL FIX: Validate format before parsing
-            receipt_num_str = last_receipt["receipt_number"].split("-")[-1]
-            if not receipt_num_str.isdigit():
-                logging.error(f"Invalid receipt number format: {last_receipt['receipt_number']}")
-                new_num = 1
-            else:
-                last_num = int(receipt_num_str)
-                new_num = last_num + 1
-        except (ValueError, IndexError, KeyError) as e:
-            logging.error(f"Receipt number parsing failed: {e}. Starting from 1.")
-            new_num = 1
-    else:
-        new_num = 1
-
-    return f"{prefix}{new_num:04d}"
+    
+    sequence_number = counter_doc["sequence"]
+    return f"{prefix}{sequence_number:04d}"
 
 
 async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> float:
