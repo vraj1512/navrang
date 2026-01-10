@@ -476,35 +476,69 @@ async def cancel_order(
     if force:
         logging.warning(f"🔥 FORCE DELETE requested for order {order_id} by {current_user.get('username')}")
 
-        # Collect all image URLs from the order for R2 deletion
+        # STEP 1: Collect all image URLs from the order (for R2 deletion AFTER database cleanup)
         images_to_delete = []
 
-        # 1. Collect design images from order items
+        # Collect design images from order items
         for item in existing.get("items", []):
             if item.get("design_images"):
                 images_to_delete.extend(item["design_images"])
 
-        # 2. Collect delivery photos
+        # Collect delivery photos
         if existing.get("delivery_photos"):
             images_to_delete.extend(existing["delivery_photos"])
 
-        # 3. Collect delivery signature image
+        # Collect delivery signature image
         if existing.get("delivery_signature_image"):
             images_to_delete.append(existing["delivery_signature_image"])
 
-        # Delete images from R2 storage
+        logging.info(f"📋 Collected {len(images_to_delete)} images for R2 cleanup after database deletion")
+
+        # STEP 2: Delete from DATABASE FIRST (most critical - prevents broken references)
+        try:
+            # Delete all related payment records
+            payments_result = await database.db.order_payments.delete_many({"order_id": order_id})
+            logging.info(f"✅ Deleted {payments_result.deleted_count} payment records from database")
+
+            # Delete the order itself from database
+            await database.db.orders.delete_one({"id": order_id})
+            logging.info(f"✅ Deleted order {existing['order_number']} from database")
+
+        except Exception as e:
+            logging.error(f"❌ CRITICAL: Database deletion failed for order {order_id}: {e}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete order from database: {str(e)}"
+            )
+
+        # STEP 3: Now delete images from R2 (best effort - won't block if fails)
+        r2_deleted = 0
+        r2_failed = 0
+        r2_failed_urls = []
+
         if images_to_delete:
-            logging.info(f"🗑️ Deleting {len(images_to_delete)} images from R2...")
-            deletion_result = delete_files_from_r2(images_to_delete)
-            logging.info(f"✅ R2 deletion result: {deletion_result['deleted']} deleted, {deletion_result['failed']} failed")
+            logging.info(f"🗑️ Starting R2 cleanup: {len(images_to_delete)} images...")
+            try:
+                deletion_result = delete_files_from_r2(images_to_delete)
+                r2_deleted = deletion_result.get("deleted", 0)
+                r2_failed = deletion_result.get("failed", 0)
+                r2_failed_urls = deletion_result.get("failed_urls", [])
 
-        # Delete all related payment records
-        payments_result = await database.db.order_payments.delete_many({"order_id": order_id})
-        logging.info(f"Deleted {payments_result.deleted_count} payment records for order {order_id}")
+                if r2_failed > 0:
+                    # Log failed deletions for manual cleanup
+                    logging.error(f"⚠️ R2 CLEANUP FAILED: {r2_failed} images NOT deleted from R2!")
+                    logging.error(f"💰 COST WARNING: {r2_failed} orphaned images in R2 storage for order {existing['order_number']}")
+                    logging.error(f"🔧 Manual cleanup URLs logged in audit trail")
+                else:
+                    logging.info(f"✅ R2 cleanup complete: {r2_deleted}/{len(images_to_delete)} images deleted successfully")
 
-        # Delete the order itself
-        await database.db.orders.delete_one({"id": order_id})
+            except Exception as e:
+                logging.error(f"❌ R2 deletion exception: {e}")
+                logging.error(f"💰 URGENT: {len(images_to_delete)} images may be orphaned in R2!")
+                r2_failed_urls = images_to_delete  # Assume all failed
+                # Don't raise - database is already clean, R2 cleanup can be done manually
 
+        # STEP 4: Create audit log with detailed R2 cleanup info
         await create_audit_log(
             action="force_delete",
             resource_type="order",
@@ -513,15 +547,19 @@ async def cancel_order(
             details={
                 "order_number": existing["order_number"],
                 "warning": "PERMANENTLY DELETED",
-                "images_deleted": deletion_result.get("deleted", 0) if images_to_delete else 0,
-                "payments_deleted": payments_result.deleted_count
+                "images_deleted_from_r2": r2_deleted,
+                "images_failed_r2": r2_failed,
+                "payments_deleted": payments_result.deleted_count,
+                "orphaned_r2_urls": r2_failed_urls,  # For manual cleanup
+                "r2_cleanup_status": "complete" if r2_failed == 0 else "FAILED - MANUAL CLEANUP NEEDED"
             }
         )
 
         return {
             "message": f"Order '{existing['order_number']}' PERMANENTLY deleted (force=true)",
             "order_number": existing["order_number"],
-            "images_deleted": deletion_result.get("deleted", 0) if images_to_delete else 0,
+            "images_deleted": r2_deleted,
+            "images_failed": r2_failed,
             "payments_deleted": payments_result.deleted_count
         }
 

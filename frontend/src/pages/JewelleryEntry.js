@@ -377,7 +377,23 @@ const JewelleryEntry = () => {
   };
 
   // Remove a voucher image
-  const removeVoucherImage = (indexToRemove) => {
+  const removeVoucherImage = async (indexToRemove) => {
+    const imageToDelete = voucherImages[indexToRemove];
+
+    if (imageToDelete) {
+      try {
+        // Extract filename from "/api/images/filename.jpg"
+        const imageKey = imageToDelete.split('/').pop();
+
+        // Delete from R2 storage
+        await apiClient.delete(`/upload/${imageKey}`);
+        console.log(`✅ Deleted from R2: ${imageKey}`);
+      } catch (error) {
+        console.error('Failed to delete image from R2:', error);
+        // Continue with removal even if R2 deletion fails (best effort)
+      }
+    }
+
     setVoucherImages(prev => prev.filter((_, i) => i !== indexToRemove));
     setVoucherPreviews(prev => prev.filter((_, i) => i !== indexToRemove));
     toast.success(`Removed voucher page ${indexToRemove + 1}`);

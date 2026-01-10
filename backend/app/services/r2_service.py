@@ -77,12 +77,13 @@ def get_r2_client():
     return s3_client
 
 
-def delete_file_from_r2(file_url: str) -> bool:
+def delete_file_from_r2(file_url: str, max_retries: int = 3) -> bool:
     """
-    Delete a file from R2 storage given its public URL.
+    Delete a file from R2 storage given its public URL, with retries.
 
     Args:
         file_url: Full public URL of the file (e.g., https://pub-xxx.r2.dev/images/abc123.jpg)
+        max_retries: Number of retry attempts (default: 3)
 
     Returns:
         bool: True if deletion succeeded, False otherwise
@@ -90,53 +91,80 @@ def delete_file_from_r2(file_url: str) -> bool:
     Example:
         delete_file_from_r2("https://pub-xxx.r2.dev/images/photo.jpg")
     """
-    try:
-        if not file_url or not file_url.startswith('http'):
-            logging.warning(f"Invalid file URL for deletion: {file_url}")
-            return False
-
-        # Extract the object key from the URL
-        # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
-        # We need: path/to/file.jpg
-        parts = file_url.split('.r2.dev/')
-        if len(parts) < 2:
-            logging.warning(f"Could not parse R2 URL: {file_url}")
-            return False
-
-        object_key = parts[1]
-
-        # Get R2 client and delete
-        client = get_r2_client()
-        client.delete_object(
-            Bucket=Config.R2_BUCKET_NAME,
-            Key=object_key
-        )
-
-        logging.info(f"✅ Deleted file from R2: {object_key}")
-        return True
-
-    except Exception as e:
-        logging.error(f"❌ Failed to delete file from R2: {file_url} - {e}")
+    if not file_url or not file_url.startswith('http'):
+        logging.warning(f"Invalid file URL for deletion: {file_url}")
         return False
+
+    # Extract the object key from the URL
+    # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
+    # We need: path/to/file.jpg
+    parts = file_url.split('.r2.dev/')
+    if len(parts) < 2:
+        logging.warning(f"Could not parse R2 URL: {file_url}")
+        return False
+
+    object_key = parts[1]
+
+    # Try deletion with retries
+    for attempt in range(max_retries):
+        try:
+            # Get R2 client and delete
+            client = get_r2_client()
+            client.delete_object(
+                Bucket=Config.R2_BUCKET_NAME,
+                Key=object_key
+            )
+
+            logging.info(f"✅ Deleted file from R2: {object_key}")
+            return True
+
+        except Exception as e:
+            if attempt < max_retries - 1:
+                logging.warning(f"⚠️ Retry {attempt + 1}/{max_retries} for {object_key}: {e}")
+                # Continue to next retry
+            else:
+                # Final attempt failed
+                logging.error(f"❌ Failed to delete file from R2 after {max_retries} attempts: {file_url} - {e}")
+                return False
+
+    return False
 
 
 def delete_files_from_r2(file_urls: list[str]) -> dict:
     """
-    Delete multiple files from R2 storage.
+    Delete multiple files from R2 storage with aggressive retry.
 
     Args:
         file_urls: List of full public URLs
 
     Returns:
-        dict: {"deleted": int, "failed": int}
+        dict: {
+            "deleted": int,
+            "failed": int,
+            "failed_urls": list[str]  # URLs that failed after all retries
+        }
     """
     deleted_count = 0
     failed_count = 0
+    failed_urls = []
+
+    logging.info(f"🗑️ Batch deleting {len(file_urls)} files from R2...")
 
     for url in file_urls:
-        if delete_file_from_r2(url):
+        if delete_file_from_r2(url, max_retries=3):
             deleted_count += 1
         else:
             failed_count += 1
+            failed_urls.append(url)
+            logging.error(f"💰 COST ALERT: Failed to delete {url} - will cost $$$ in R2 storage!")
 
-    return {"deleted": deleted_count, "failed": failed_count}
+    if failed_urls:
+        logging.error(f"💸 URGENT: {len(failed_urls)} orphaned images in R2 - MANUAL CLEANUP NEEDED:")
+        for url in failed_urls:
+            logging.error(f"  🔗 {url}")
+
+    return {
+        "deleted": deleted_count,
+        "failed": failed_count,
+        "failed_urls": failed_urls
+    }
