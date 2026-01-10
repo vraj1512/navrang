@@ -5,7 +5,6 @@ import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
-import { Toaster } from '../components/ui/sonner';
 import {
   TrendingUp,
   TrendingDown,
@@ -171,7 +170,6 @@ const MasterLedgerAnalytics = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
-      <Toaster position="top-right" />
 
       {/* Header */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50 shadow-sm">

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import { Toaster } from '../components/ui/sonner';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get, del } from '../utils/api';
@@ -160,8 +159,6 @@ const R2ImageManager = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Toaster position="top-right" />
-
       {/* Header */}
       <div className="relative bg-gradient-to-r from-blue-900 via-indigo-800 to-purple-900 text-white shadow-2xl">
         <div className="absolute inset-0 bg-black/10"></div>

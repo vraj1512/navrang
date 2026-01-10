@@ -8,7 +8,6 @@ import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
-import { Toaster } from "../components/ui/sonner";
 import imageCompression from "browser-image-compression";
 import {
   Check,
@@ -375,7 +374,6 @@ const SettlementForm = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      <Toaster position="top-right" />
 
       {/* Modern Header */}
       <div className="bg-gradient-to-r from-amber-700 via-amber-600 to-orange-600 text-white shadow-lg">

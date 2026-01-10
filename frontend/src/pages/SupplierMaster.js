@@ -6,7 +6,6 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
-import { Toaster } from "../components/ui/sonner";
 import Pagination from "../components/Pagination";
 import { Search } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -319,7 +318,6 @@ const SupplierMaster = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 transition-colors">
-      <Toaster position="top-right" />
 
       {/* 🎨 Modern Header */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50 shadow-sm">
