@@ -12,24 +12,41 @@ import { Label } from '../ui/label';
 import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
+  // 🐛 DEBUG: Track modal open/close state
+  useEffect(() => {
+    console.log(`🎯 [MODAL WRAPPER] ${title} - isOpen changed to:`, isOpen);
+  }, [isOpen, title]);
+
   // Lock body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
+      console.log(`🔒 [MODAL WRAPPER] ${title} - Locking body scroll`);
       document.body.style.overflow = 'hidden';
     } else {
+      console.log(`🔓 [MODAL WRAPPER] ${title} - Unlocking body scroll`);
       document.body.style.overflow = 'unset';
     }
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, [isOpen, title]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    console.log(`❌ [MODAL WRAPPER] ${title} - Not rendering (isOpen=false)`);
+    return null;
+  }
+
+  console.log(`✅ [MODAL WRAPPER] ${title} - Rendering modal (isOpen=true)`);
 
   const handleBackdropClick = (e) => {
+    console.log(`🎯 [MODAL WRAPPER] ${title} - Backdrop click detected`);
+    console.log(`🎯 [MODAL WRAPPER] ${title} - e.target === e.currentTarget:`, e.target === e.currentTarget);
     // Only close if clicking the backdrop itself, not its children
     if (e.target === e.currentTarget) {
+      console.log(`🎯 [MODAL WRAPPER] ${title} - Closing modal (backdrop clicked)`);
       onClose();
+    } else {
+      console.log(`🎯 [MODAL WRAPPER] ${title} - Not closing (clicked inside modal)`);
     }
   };
 
@@ -130,6 +147,13 @@ const PaymentModals = ({
   onCloseFollowUpModal,
   formatDate,
 }) => {
+  // 🐛 DEBUG: Track showRecordPayment prop changes
+  useEffect(() => {
+    console.log('🎯 [PAYMENT MODALS] showRecordPayment prop changed to:', showRecordPayment);
+    console.log('🎯 [PAYMENT MODALS] selectedPlan:', selectedPlan);
+    console.log('🎯 [PAYMENT MODALS] paymentForm:', paymentForm);
+  }, [showRecordPayment, selectedPlan, paymentForm]);
+
   return (
     <>
       {/* Add Customer Modal */}

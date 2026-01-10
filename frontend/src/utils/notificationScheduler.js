@@ -147,7 +147,6 @@ export const sendNotification = async (title, message, data = {}) => {
  */
 export const checkInstallmentReminders = async (installmentPlans, customers) => {
   if (!isWithinNotificationWindow()) {
-    console.log('⏰ Outside notification window (11am-8pm IST), skipping reminders');
     return [];
   }
 
@@ -246,7 +245,6 @@ export const checkInstallmentReminders = async (installmentPlans, customers) => 
  */
 export const checkPendingBillReminders = async (debits, customers) => {
   if (!isWithinNotificationWindow()) {
-    console.log('⏰ Outside notification window (11am-8pm IST), skipping reminders');
     return [];
   }
 
@@ -355,7 +353,6 @@ export const checkAllReminders = async (installmentPlans, pendingBills, customer
   if (allReminders.length > 0) {
     console.log(`✅ Sent ${allReminders.length} reminders:`, allReminders);
   } else {
-    console.log('✅ No reminders due at this time');
   }
 
   return allReminders;
@@ -384,6 +381,5 @@ export const startReminderScheduler = (installmentPlans, pendingBills, customers
 export const stopReminderScheduler = (intervalId) => {
   if (intervalId) {
     clearInterval(intervalId);
-    console.log('⏹️ Stopped reminder scheduler');
   }
 };

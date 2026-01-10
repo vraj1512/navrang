@@ -21,34 +21,44 @@ export const AuthProvider = ({ children }) => {
   // CRITICAL FIX #64: Restore authentication on mount (token + cookie dual approach)
   useEffect(() => {
     const checkAuth = async () => {
-      const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
-      const savedToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+      try {
+        const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
+        const savedToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
 
-      if (savedUser && savedToken) {
-        try {
-          // Restore Authorization header from saved token
-          setAuthToken(savedToken);
+        if (savedUser && savedToken) {
+          try {
+            // Restore Authorization header from saved token
+            setAuthToken(savedToken);
 
-          // Verify token is still valid by calling /auth/me
-          const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
-            withCredentials: true, // Send httpOnly cookie (if available)
-            headers: {
-              'Authorization': `Bearer ${savedToken}` // Fallback to header
+            // Verify token is still valid by calling /auth/me
+            const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
+              withCredentials: true, // Send httpOnly cookie (if available)
+              headers: {
+                'Authorization': `Bearer ${savedToken}` // Fallback to header
+              }
+            });
+
+            // If successful, restore user
+            setUser(JSON.parse(savedUser));
+          } catch (error) {
+            // Token/cookie expired or invalid - clear everything and force re-login
+            console.log('Session expired or invalid - please log in again');
+            try {
+              localStorage.removeItem('nj_user');
+              sessionStorage.removeItem('nj_user');
+              localStorage.removeItem('nj_token');
+              sessionStorage.removeItem('nj_token');
+            } catch (storageError) {
+              // Private mode or storage quota exceeded
+              console.warn('Storage cleanup failed:', storageError);
             }
-          });
-
-          // If successful, restore user
-          setUser(JSON.parse(savedUser));
-        } catch (error) {
-          // Token/cookie expired or invalid - clear everything and force re-login
-          console.log('Session expired or invalid - please log in again');
-          localStorage.removeItem('nj_user');
-          sessionStorage.removeItem('nj_user');
-          localStorage.removeItem('nj_token');
-          sessionStorage.removeItem('nj_token');
-          setAuthToken(null);
-          setUser(null);
+            setAuthToken(null);
+            setUser(null);
+          }
         }
+      } catch (storageError) {
+        // CRITICAL FIX: Handle private mode or storage unavailable
+        console.warn('Storage access failed:', storageError);
       }
 
       setIsLoading(false);
@@ -76,10 +86,15 @@ export const AuthProvider = ({ children }) => {
       // CRITICAL FIX #64: Set Authorization header as fallback alongside httpOnly cookie
       setAuthToken(access_token);
 
-      // Store user data and token for persistence across sessions
-      const storage = rememberMe ? localStorage : sessionStorage;
-      storage.setItem('nj_user', JSON.stringify(userData));
-      storage.setItem('nj_token', access_token); // Store for session restoration
+      // CRITICAL FIX: Store user data and token with error handling for private mode
+      try {
+        const storage = rememberMe ? localStorage : sessionStorage;
+        storage.setItem('nj_user', JSON.stringify(userData));
+        storage.setItem('nj_token', access_token);
+      } catch (storageError) {
+        // Private mode or quota exceeded - app still works with cookies
+        console.warn('Storage unavailable (private mode?). Using session-only auth.', storageError);
+      }
 
       return { success: true, user: userData };
     } catch (error) {

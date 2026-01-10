@@ -222,7 +222,13 @@ const ProgressCard = ({
           {plan.is_active && (
             <>
               <Button
-                onClick={() => onRecordPayment(plan)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  console.log('💰 Pay Now clicked for plan:', plan.id);
+                  onRecordPayment(plan);
+                }}
+                type="button"
                 className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white text-sm"
               >
                 💰 Pay Now
