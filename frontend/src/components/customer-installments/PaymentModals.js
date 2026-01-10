@@ -388,7 +388,7 @@ const PaymentModals = ({
                 id="paymentAmount"
                 type="number"
                 step="0.01"
-                value={paymentForm.amount}
+                value={paymentForm?.amount || ''}
                 onChange={(e) => onPaymentFormChange('amount', e.target.value)}
                 className="pl-10 h-12 border-2"
                 required
@@ -402,7 +402,7 @@ const PaymentModals = ({
             <Input
               id="paymentDate"
               type="date"
-              value={paymentForm.payment_date}
+              value={paymentForm?.payment_date || ''}
               onChange={(e) => onPaymentFormChange('payment_date', e.target.value)}
               className="mt-2 h-12 border-2"
               required
@@ -414,7 +414,7 @@ const PaymentModals = ({
             </Label>
             <select
               id="paymentMethod"
-              value={paymentForm.payment_method}
+              value={paymentForm?.payment_method || 'cash'}
               onChange={(e) => onPaymentFormChange('payment_method', e.target.value)}
               className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
             >
@@ -431,7 +431,7 @@ const PaymentModals = ({
             </Label>
             <Input
               id="paymentNotes"
-              value={paymentForm.notes}
+              value={paymentForm?.notes || ''}
               onChange={(e) => onPaymentFormChange('notes', e.target.value)}
               className="mt-2 h-12 border-2"
             />
@@ -468,7 +468,7 @@ const PaymentModals = ({
                 id="editPaymentAmount"
                 type="number"
                 step="0.01"
-                value={editPaymentForm.amount}
+                value={editPaymentForm?.amount || ''}
                 onChange={(e) => onEditPaymentFormChange('amount', e.target.value)}
                 className="pl-10 h-12 border-2"
                 required
@@ -482,7 +482,7 @@ const PaymentModals = ({
             <Input
               id="editPaymentDate"
               type="date"
-              value={editPaymentForm.payment_date}
+              value={editPaymentForm?.payment_date || ''}
               onChange={(e) => onEditPaymentFormChange('payment_date', e.target.value)}
               className="mt-2 h-12 border-2"
               required
@@ -494,7 +494,7 @@ const PaymentModals = ({
             </Label>
             <select
               id="editPaymentMethod"
-              value={editPaymentForm.payment_method}
+              value={editPaymentForm?.payment_method || 'cash'}
               onChange={(e) => onEditPaymentFormChange('payment_method', e.target.value)}
               className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
             >
@@ -511,7 +511,7 @@ const PaymentModals = ({
             </Label>
             <Input
               id="editPaymentNotes"
-              value={editPaymentForm.notes}
+              value={editPaymentForm?.notes || ''}
               onChange={(e) => onEditPaymentFormChange('notes', e.target.value)}
               className="mt-2 h-12 border-2"
             />
@@ -551,7 +551,7 @@ const PaymentModals = ({
                 id="totalAmount"
                 type="number"
                 step="0.01"
-                value={debitForm.total_amount}
+                value={debitForm?.total_amount || ''}
                 onChange={(e) => onDebitFormChange('total_amount', e.target.value)}
                 placeholder="200000"
                 className="pl-10 h-12 border-2"
@@ -571,7 +571,7 @@ const PaymentModals = ({
                 id="owedAmount"
                 type="number"
                 step="0.01"
-                value={debitForm.owed_amount}
+                value={debitForm?.owed_amount || ''}
                 onChange={(e) => onDebitFormChange('owed_amount', e.target.value)}
                 placeholder="10000"
                 className="pl-10 h-12 border-2"
@@ -582,7 +582,7 @@ const PaymentModals = ({
           </div>
 
           {/* Auto-calculated display */}
-          {debitForm.total_amount && debitForm.owed_amount && (
+          {debitForm?.total_amount && debitForm?.owed_amount && (
             <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-4">
               <p className="text-sm text-green-900 dark:text-green-100 font-semibold">
                 <strong>Already Paid:</strong> ₹{(parseFloat(debitForm.total_amount) - parseFloat(debitForm.owed_amount)).toLocaleString('en-IN')}
@@ -597,7 +597,7 @@ const PaymentModals = ({
             <Input
               id="dueDate"
               type="date"
-              value={debitForm.due_date}
+              value={debitForm?.due_date || ''}
               onChange={(e) => onDebitFormChange('due_date', e.target.value)}
               className="mt-2 h-12 border-2"
               required
@@ -611,7 +611,7 @@ const PaymentModals = ({
             </Label>
             <textarea
               id="description"
-              value={debitForm.description}
+              value={debitForm?.description || ''}
               onChange={(e) => onDebitFormChange('description', e.target.value)}
               placeholder="Gold necklace, earrings..."
               rows="3"
@@ -666,8 +666,8 @@ const PaymentModals = ({
                     id="debitPaymentAmount"
                     type="number"
                     step="0.01"
-                    max={(selectedDebit.debit_amount || 0) - (selectedDebit.paid_amount || 0)}
-                    value={debitPaymentForm.payment_amount}
+                    max={(selectedDebit?.debit_amount || 0) - (selectedDebit?.paid_amount || 0)}
+                    value={debitPaymentForm?.payment_amount || ''}
                     onChange={(e) => onDebitPaymentFormChange('payment_amount', e.target.value)}
                     className="pl-10 h-12 border-2"
                     required
@@ -681,7 +681,7 @@ const PaymentModals = ({
                 <Input
                   id="debitPaymentDate"
                   type="date"
-                  value={debitPaymentForm.payment_date}
+                  value={debitPaymentForm?.payment_date || ''}
                   onChange={(e) => onDebitPaymentFormChange('payment_date', e.target.value)}
                   className="mt-2 h-12 border-2"
                   required
@@ -693,7 +693,7 @@ const PaymentModals = ({
                 </Label>
                 <select
                   id="debitPaymentMethod"
-                  value={debitPaymentForm.payment_method}
+                  value={debitPaymentForm?.payment_method || 'cash'}
                   onChange={(e) => onDebitPaymentFormChange('payment_method', e.target.value)}
                   className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
                 >
@@ -710,7 +710,7 @@ const PaymentModals = ({
                 </Label>
                 <Input
                   id="debitPaymentNotes"
-                  value={debitPaymentForm.notes}
+                  value={debitPaymentForm?.notes || ''}
                   onChange={(e) => onDebitPaymentFormChange('notes', e.target.value)}
                   className="mt-2 h-12 border-2"
                 />
