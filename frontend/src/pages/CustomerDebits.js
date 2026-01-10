@@ -10,6 +10,7 @@ import {
   CheckCircle2, AlertCircle, Search, IndianRupee
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { get, post } from '../utils/api';
 
 /**
  * 💳 Customer Debits Management
@@ -44,24 +45,13 @@ const CustomerDebits = () => {
   const fetchDebits = async () => {
     setLoading(true);
     try {
-      let url = '/api/customer-debits?page_size=50';
+      let url = '/customer-debits?page_size=50';
       if (statusFilter !== 'all') {
         url += `&status=${statusFilter}`;
       }
 
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setDebits(data.items || []);
-      } else {
-        toast.error(data.detail || 'Failed to load debits');
-      }
+      const data = await get(url);
+      setDebits(data.items || []);
     } catch (error) {
       console.error('Fetch debits error:', error);
       toast.error('Failed to load debits');
@@ -74,36 +64,22 @@ const CustomerDebits = () => {
     e.preventDefault();
 
     try {
-      const response = await fetch('/api/customer-debits', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          debit_amount: parseFloat(formData.debit_amount),
-          due_date: formData.due_date || null
-        })
+      await post('/customer-debits', {
+        ...formData,
+        debit_amount: parseFloat(formData.debit_amount),
+        due_date: formData.due_date || null
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Debit entry created successfully');
-        setShowCreateForm(false);
-        setFormData({
-          customer_id: '',
-          customer_name: '',
-          debit_amount: '',
-          reason: '',
-          due_date: '',
-          notes: ''
-        });
-        fetchDebits();
-      } else {
-        toast.error(data.detail || 'Failed to create debit');
-      }
+      toast.success('Debit entry created successfully');
+      setShowCreateForm(false);
+      setFormData({
+        customer_id: '',
+        customer_name: '',
+        debit_amount: '',
+        reason: '',
+        due_date: '',
+        notes: ''
+      });
+      fetchDebits();
     } catch (error) {
       console.error('Create debit error:', error);
       toast.error('Failed to create debit');
@@ -113,30 +89,23 @@ const CustomerDebits = () => {
   const handleRecordPayment = async (debitId, amount) => {
     const paymentAmount = prompt(`Enter payment amount for debit ${debitId}:`, amount);
 
-    if (!paymentAmount) return;
+    // CRITICAL FIX: Validate numeric input
+    if (!paymentAmount || paymentAmount.trim().length === 0) return;
+    
+    const numericAmount = parseFloat(paymentAmount);
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+      toast.error('Invalid payment amount');
+      return;
+    }
 
     try {
-      const response = await fetch(`/api/customer-debits/${debitId}/payments`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          amount: parseFloat(paymentAmount),
-          payment_method: 'cash',
-          notes: ''
-        })
+      await post(`/customer-debits/${debitId}/payments`, {
+        amount: numericAmount,
+        payment_method: 'cash',
+        notes: ''
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Payment recorded successfully');
-        fetchDebits();
-      } else {
-        toast.error(data.detail || 'Failed to record payment');
-      }
+      toast.success('Payment recorded successfully');
+      fetchDebits();
     } catch (error) {
       console.error('Record payment error:', error);
       toast.error('Failed to record payment');

@@ -9,6 +9,7 @@ import {
   ArrowLeft, Clock, Plus, Bell, Calendar, MessageSquare, Search
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { get, post } from '../utils/api';
 
 /**
  * ⏰ Payment Reminders Management
@@ -43,19 +44,8 @@ const PaymentReminders = () => {
   const fetchReminders = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`/api/payment-reminders?status=${statusFilter}&page_size=50`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setReminders(data.items || []);
-      } else {
-        toast.error(data.detail || 'Failed to load reminders');
-      }
+      const data = await get(`/payment-reminders?status=${statusFilter}&page_size=50`);
+      setReminders(data.items || []);
     } catch (error) {
       console.error('Fetch reminders error:', error);
       toast.error('Failed to load reminders');
@@ -68,35 +58,21 @@ const PaymentReminders = () => {
     e.preventDefault();
 
     try {
-      const response = await fetch('/api/payment-reminders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          amount: parseFloat(formData.amount)
-        })
+      await post('/payment-reminders', {
+        ...formData,
+        amount: parseFloat(formData.amount)
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Reminder created successfully');
-        setShowCreateForm(false);
-        setFormData({
-          customer_id: '',
-          customer_name: '',
-          amount: '',
-          due_date: '',
-          reminder_type: 'whatsapp',
-          notes: ''
-        });
-        fetchReminders();
-      } else {
-        toast.error(data.detail || 'Failed to create reminder');
-      }
+      toast.success('Reminder created successfully');
+      setShowCreateForm(false);
+      setFormData({
+        customer_id: '',
+        customer_name: '',
+        amount: '',
+        due_date: '',
+        reminder_type: 'whatsapp',
+        notes: ''
+      });
+      fetchReminders();
     } catch (error) {
       console.error('Create reminder error:', error);
       toast.error('Failed to create reminder');
@@ -105,21 +81,9 @@ const PaymentReminders = () => {
 
   const handleSendReminder = async (reminderId) => {
     try {
-      const response = await fetch(`/api/payment-reminders/${reminderId}/send`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Reminder sent successfully');
-        fetchReminders();
-      } else {
-        toast.error(data.detail || 'Failed to send reminder');
-      }
+      await post(`/payment-reminders/${reminderId}/send`, {});
+      toast.success('Reminder sent successfully');
+      fetchReminders();
     } catch (error) {
       console.error('Send reminder error:', error);
       toast.error('Failed to send reminder');

@@ -176,8 +176,9 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
         formatted_date = date_obj.strftime('%d/%m/%Y')
-    except:
-        formatted_date = voucher_date[:10]
+    except (ValueError, TypeError, AttributeError) as e:
+        logging.warning(f"Date parsing failed for '{voucher_date}': {e}")
+        formatted_date = voucher_date[:10] if isinstance(voucher_date, str) and len(voucher_date) >= 10 else 'N/A'
 
     customer_name = supplier_data.get('name') or 'N/A'
     phone = supplier_data.get('contact') or 'N/A'
@@ -525,7 +526,8 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
     try:
         date_obj = datetime.fromisoformat(payment_date.replace('Z', '+00:00'))
         formatted_date = date_obj.strftime('%d/%m/%Y')
-    except:
+    except (ValueError, TypeError, AttributeError) as e:
+        logging.warning(f"Payment date parsing failed for '{payment_date}': {e}")
         formatted_date = payment_date[:10] if payment_date else 'N/A'
 
     amount = payment_data.get('amount', 0)
@@ -848,14 +850,16 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
     try:
         date_obj = datetime.fromisoformat(order_date.replace('Z', '+00:00'))
         formatted_order_date = date_obj.strftime('%d/%m/%Y')
-    except:
+    except (ValueError, TypeError, AttributeError) as e:
+        logging.warning(f"Order date parsing failed for '{order_date}': {e}")
         formatted_order_date = order_date[:10] if order_date else 'N/A'
 
     delivery_date = order_data.get('expected_delivery_date', '')
     try:
         del_date_obj = datetime.fromisoformat(delivery_date.replace('Z', '+00:00'))
         formatted_delivery_date = del_date_obj.strftime('%d/%m/%Y')
-    except:
+    except (ValueError, TypeError, AttributeError) as e:
+        logging.warning(f"Delivery date parsing failed for '{delivery_date}': {e}")
         formatted_delivery_date = delivery_date[:10] if delivery_date else 'N/A'
 
     status = order_data.get('status', 'booked').upper()
@@ -1164,8 +1168,9 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     try:
         date_obj = datetime.fromisoformat(return_date.replace('Z', '+00:00'))
         formatted_date = date_obj.strftime('%d/%m/%Y')
-    except:
-        formatted_date = return_date[:10]
+    except (ValueError, TypeError, AttributeError) as e:
+        logging.warning(f"Return date parsing failed for '{return_date}': {e}")
+        formatted_date = return_date[:10] if isinstance(return_date, str) and len(return_date) >= 10 else 'N/A'
 
     supplier_name = supplier_data.get('name') or return_data.get('supplier_name') or 'N/A'
     phone = supplier_data.get('contact') or 'N/A'

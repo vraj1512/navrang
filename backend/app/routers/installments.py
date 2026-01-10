@@ -474,7 +474,11 @@ async def update_installment_payment(
     ]
 
     result = await database.db.installment_payments.aggregate(aggregation).to_list(length=1)
-    total_paid = result[0]["total_paid"] if result else 0
+    # CRITICAL FIX: Guard against empty aggregation results
+    if result and len(result) > 0:
+        total_paid = result[0].get("total_paid", 0)
+    else:
+        total_paid = 0
     remaining = plan["total_amount"] - total_paid
 
     # Update plan with calculated totals
@@ -559,7 +563,11 @@ async def delete_installment_payment(
         ]
 
         result = await database.db.installment_payments.aggregate(aggregation).to_list(length=1)
-        total_paid = result[0]["total_paid"] if result else 0
+        # CRITICAL FIX: Guard against empty aggregation results
+        if result and len(result) > 0:
+            total_paid = result[0].get("total_paid", 0)
+        else:
+            total_paid = 0
         remaining = plan["total_amount"] - total_paid
 
         await database.db.installment_plans.update_one(

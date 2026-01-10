@@ -8,6 +8,7 @@ import {
   ArrowLeft, CheckSquare, XCircle, CheckCircle2, Clock, Search, User
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { get, post } from '../utils/api';
 
 /**
  * ✅ Approvals Workflow Management
@@ -32,19 +33,8 @@ const ApprovalsPage = () => {
   const fetchApprovals = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`/api/approvals?status=${statusFilter}&page_size=50`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setApprovals(data.approvals || []);
-      } else {
-        toast.error('Failed to load approvals');
-      }
+      const data = await get(`/approvals?status=${statusFilter}&page_size=50`);
+      setApprovals(data.approvals || []);
     } catch (error) {
       console.error('Fetch approvals error:', error);
       toast.error('Failed to load approvals');
@@ -55,27 +45,14 @@ const ApprovalsPage = () => {
 
   const handleApprove = async (approvalId) => {
     const comment = prompt('Add approval comment (optional):');
+    if (!comment && comment !== '') return;
 
     try {
-      const response = await fetch(`/api/approvals/${approvalId}/approve`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          comment: comment || ''
-        })
+      await post(`/approvals/${approvalId}/approve`, {
+        comment: comment || ''
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Entry approved successfully');
-        fetchApprovals();
-      } else {
-        toast.error(data.detail || 'Failed to approve entry');
-      }
+      toast.success('Entry approved successfully');
+      fetchApprovals();
     } catch (error) {
       console.error('Approve error:', error);
       toast.error('Failed to approve entry');
@@ -85,31 +62,17 @@ const ApprovalsPage = () => {
   const handleReject = async (approvalId) => {
     const reason = prompt('Reason for rejection (required):');
 
-    if (!reason) {
+    if (!reason || reason.trim().length === 0) {
       toast.error('Rejection reason is required');
       return;
     }
 
     try {
-      const response = await fetch(`/api/approvals/${approvalId}/reject`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          reason: reason
-        })
+      await post(`/approvals/${approvalId}/reject`, {
+        reason: reason
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Entry rejected');
-        fetchApprovals();
-      } else {
-        toast.error(data.detail || 'Failed to reject entry');
-      }
+      toast.success('Entry rejected');
+      fetchApprovals();
     } catch (error) {
       console.error('Reject error:', error);
       toast.error('Failed to reject entry');
