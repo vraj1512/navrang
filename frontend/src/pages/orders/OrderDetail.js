@@ -387,97 +387,97 @@ const OrderDetail = () => {
     <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
       {/* 🏆 LUXURY GOLD HEADER */}
       <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
-        <div className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-3">
+        <div className="p-3 md:p-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/orders')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm"
+                className="text-white hover:bg-white/20 backdrop-blur-sm p-2"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4 md:h-5 md:w-5" />
               </Button>
-              <div className="flex items-center gap-3">
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <CheckCircle2 className="h-6 w-6 text-white animate-pulse" />
+              <div className="flex items-center gap-2 md:gap-3">
+                <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg md:rounded-xl">
+                  <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     {order.order_number}
-                    <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-yellow-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-emerald-100">Premium Jewellery Order</p>
+                  <p className="text-[10px] md:text-xs text-emerald-100">Premium Jewellery Order</p>
                 </div>
               </div>
             </div>
-            <Badge className={`${getStatusColor(order.status)} text-white border-0 shadow-lg font-bold`}>
+            <Badge className={`${getStatusColor(order.status)} text-white border-0 shadow-lg font-bold text-xs md:text-sm px-2 md:px-3 py-1 self-start sm:self-auto`}>
               {getStatusLabel(order.status)}
             </Badge>
           </div>
 
           {/* Quick Actions */}
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide">
+          <div className="flex gap-1.5 md:gap-2 overflow-x-auto scrollbar-hide pb-1">
             <Button
               size="sm"
               onClick={() => setShowStatusModal(true)}
-              className="bg-gradient-to-r from-purple-500 to-purple-600 text-white hover:from-purple-600 hover:to-purple-700 font-semibold"
+              className="bg-gradient-to-r from-purple-500 to-purple-600 text-white hover:from-purple-600 hover:to-purple-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
-              <Star className="h-4 w-4 mr-1" />
-              Change Status
+              <Star className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+              <span className="hidden sm:inline">Change</span> Status
             </Button>
             <Button
               size="sm"
               onClick={() => navigate(`/orders/${id}/edit`)}
-              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold"
+              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
-              <Edit className="h-4 w-4 mr-1" />
-              Edit Order
+              <Edit className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+              Edit
             </Button>
             <Button
               size="sm"
               onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
-              className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold"
+              className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
-              <Download className="h-4 w-4 mr-1" />
+              <Download className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               PDF
             </Button>
             {(order.status === 'ready' || order.status === 'in_progress') && (
               <Button
                 size="sm"
                 onClick={() => setShowDeliveryModal(true)}
-                className="bg-gradient-to-r from-green-600 to-emerald-700 text-white hover:from-green-700 hover:to-emerald-800 font-semibold animate-pulse"
+                className="bg-gradient-to-r from-green-600 to-emerald-700 text-white hover:from-green-700 hover:to-emerald-800 font-semibold animate-pulse text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
               >
-                <CheckCircle2 className="h-4 w-4 mr-1" />
+                <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 Deliver
               </Button>
             )}
             <Button
               size="sm"
               onClick={() => setShowPaymentModal(true)}
-              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold"
+              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
-              <Plus className="h-4 w-4 mr-1" />
-              Add Payment
+              <Plus className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+              <span className="hidden sm:inline">Add</span> Payment
             </Button>
             <Button
               size="sm"
               onClick={() => setShowForceDeleteModal(true)}
-              className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold"
+              className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
-              <Trash2 className="h-4 w-4 mr-1" />
-              Force Delete
+              <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+              <span className="hidden sm:inline">Force</span> Delete
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* Customer Info - Premium Card */}
-        <Card className="p-5 bg-gradient-to-br from-white via-amber-50/30 to-yellow-50/30 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-2 rounded-lg">
-              <User className="h-5 w-5 text-emerald-600" />
+        <Card className="p-4 md:p-5 bg-gradient-to-br from-white via-amber-50/30 to-yellow-50/30 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
+            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-1.5 md:p-2 rounded-lg">
+              <User className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
             </div>
             Customer Information
           </h3>
@@ -512,10 +512,10 @@ const OrderDetail = () => {
         </Card>
 
         {/* Order Items - Showcase Design */}
-        <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-2 rounded-lg">
-              <Package className="h-5 w-5 text-emerald-600" />
+        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
+            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-1.5 md:p-2 rounded-lg">
+              <Package className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
             </div>
             Order Items ({order.items?.length || 0})
           </h3>
@@ -590,10 +590,10 @@ const OrderDetail = () => {
         </Card>
 
         {/* Financial Summary - Premium Gold Card */}
-        <Card className="p-5 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl">
-          <h3 className="font-bold mb-4 text-white flex items-center gap-2 drop-shadow-lg">
-            <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-              <IndianRupee className="h-5 w-5 text-white" />
+        <Card className="p-4 md:p-5 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-white flex items-center gap-2 drop-shadow-lg">
+            <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg">
+              <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-white" />
             </div>
             Financial Summary
           </h3>
@@ -665,10 +665,10 @@ const OrderDetail = () => {
 
         {/* Payment History */}
         {payments.length > 0 && (
-          <Card className="p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-            <h3 className="font-bold mb-4 text-emerald-900 flex items-center gap-2">
-              <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-2 rounded-lg">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+          <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+            <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
+              <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-1.5 md:p-2 rounded-lg">
+                <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
               </div>
               Payment History ({payments.length})
             </h3>

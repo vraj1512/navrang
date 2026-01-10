@@ -747,39 +747,39 @@ const OrderForm = () => {
     <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
       {/* 🏆 LUXURY GOLD HEADER */}
       <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
-        <div className="p-4">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
+        <div className="p-3 md:p-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2 md:gap-3">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm"
+                className="text-white hover:bg-white/20 backdrop-blur-sm p-2"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4 md:h-5 md:w-5" />
               </Button>
-              <div className="flex items-center gap-3">
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <CheckCircle2 className="h-6 w-6 text-white animate-pulse" />
+              <div className="flex items-center gap-2 md:gap-3">
+                <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg md:rounded-xl">
+                  <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     {isEditMode ? 'Edit Order' : 'Create New Order'}
-                    <Star className="h-4 w-4 text-emerald-200 animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-emerald-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-emerald-100">Manual Entry - Premium Jewellery</p>
+                  <p className="text-[10px] md:text-xs text-emerald-100">Manual Entry - Premium Jewellery</p>
                 </div>
               </div>
             </div>
-            <Badge className="bg-white/90 text-emerald-700 border-0 font-bold">
+            <Badge className="bg-white/90 text-emerald-700 border-0 font-bold text-xs md:text-sm px-2 md:px-3 py-1">
               Step {currentStep} of {totalSteps}
             </Badge>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full bg-white/30 backdrop-blur-sm rounded-full h-3 overflow-hidden">
+          <div className="w-full bg-white/30 backdrop-blur-sm rounded-full h-2 md:h-3 overflow-hidden">
             <div
-              className="bg-gradient-to-r bg-emerald-500 h-3 rounded-full transition-all duration-500 shadow-lg"
+              className="bg-gradient-to-r bg-emerald-500 h-2 md:h-3 rounded-full transition-all duration-500 shadow-lg"
               style={{ width: `${(currentStep / totalSteps) * 100}%` }}
             ></div>
           </div>
@@ -787,35 +787,35 @@ const OrderForm = () => {
       </div>
 
       {/* 🤖 AI SMART ENTRY PANEL */}
-      <div className="p-4">
+      <div className="p-3 md:p-4">
         <Card className="overflow-hidden border-2 border-gradient-to-r from-purple-300 to-blue-300 shadow-xl">
           <button
             onClick={() => setShowAIPanel(!showAIPanel)}
-            className="w-full p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white flex items-center justify-between hover:from-purple-700 hover:to-blue-700 transition-all"
+            className="w-full p-3 md:p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white flex items-center justify-between hover:from-purple-700 hover:to-blue-700 transition-all"
           >
-            <div className="flex items-center gap-3">
-              <Sparkles className="h-6 w-6 animate-pulse" />
+            <div className="flex items-center gap-2 md:gap-3">
+              <Sparkles className="h-5 w-5 md:h-6 md:w-6 animate-pulse" />
               <div className="text-left">
-                <h3 className="font-bold text-lg">AI Smart Order Entry</h3>
-                <p className="text-xs text-purple-100">Voice recording or scan order forms to auto-fill</p>
+                <h3 className="font-bold text-sm md:text-base lg:text-lg">AI Smart Order Entry</h3>
+                <p className="text-[10px] md:text-xs text-purple-100 hidden sm:block">Voice recording or scan order forms to auto-fill</p>
               </div>
             </div>
             {showAIPanel ? (
-              <ChevronUp className="h-6 w-6" />
+              <ChevronUp className="h-5 w-5 md:h-6 md:w-6" />
             ) : (
-              <ChevronDown className="h-6 w-6" />
+              <ChevronDown className="h-5 w-5 md:h-6 md:w-6" />
             )}
           </button>
 
           {showAIPanel && (
-            <div className="p-6 bg-gradient-to-br from-purple-50 to-blue-50 space-y-6">
+            <div className="p-4 md:p-6 bg-gradient-to-br from-purple-50 to-blue-50 space-y-4 md:space-y-6">
               {/* Language Selector */}
-              <div className="flex items-center justify-center gap-4">
-                <label className="text-sm font-semibold text-gray-700">Language:</label>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-center gap-2 sm:gap-4">
+                <label className="text-xs md:text-sm font-semibold text-gray-700">Language:</label>
                 <select
                   value={aiLanguage}
                   onChange={(e) => setAiLanguage(e.target.value)}
-                  className="px-4 py-2 border-2 border-purple-300 rounded-lg font-semibold text-purple-900 focus:ring-2 focus:ring-purple-500"
+                  className="w-full sm:w-auto px-3 md:px-4 py-1.5 md:py-2 border-2 border-purple-300 rounded-lg text-sm md:text-base font-semibold text-purple-900 focus:ring-2 focus:ring-purple-500"
                 >
                   <option value="gujarati">Gujarati (ગુજરાતી)</option>
                   <option value="hindi">Hindi (हिन्दी)</option>
@@ -823,7 +823,7 @@ const OrderForm = () => {
                 </select>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                 {/* Voice Recorder */}
                 <VoiceRecorder
                   onExtract={handleVoiceExtract}
@@ -837,11 +837,11 @@ const OrderForm = () => {
                 />
               </div>
 
-              <div className="text-center p-4 bg-white rounded-lg border-2 border-purple-200">
-                <p className="text-sm text-purple-900 font-semibold mb-2">
+              <div className="text-center p-3 md:p-4 bg-white rounded-lg border-2 border-purple-200">
+                <p className="text-xs md:text-sm text-purple-900 font-semibold mb-2">
                   ✨ How it works:
                 </p>
-                <p className="text-xs text-gray-700">
+                <p className="text-[10px] md:text-xs text-gray-700">
                   <strong>Voice:</strong> Speak order details and AI will transcribe & extract data •
                   <strong> Scan:</strong> Upload handwritten/printed forms or jewelry photos for automatic data entry
                 </p>
@@ -851,12 +851,12 @@ const OrderForm = () => {
         </Card>
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* STEP 1: Customer Selection */}
         {currentStep === 1 && (
-          <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-            <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-emerald-900">
-              <User className="h-5 w-5 text-emerald-600" />
+          <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
+            <h2 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
+              <User className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
               Customer Information
             </h2>
 
@@ -955,32 +955,32 @@ const OrderForm = () => {
 
         {/* STEP 2: Add Items */}
         {currentStep === 2 && (
-          <div className="space-y-4">
+          <div className="space-y-3 md:space-y-4">
             {/* Gold Rate Display */}
             {todayRate && (
-              <Card className="p-4 bg-gradient-to-r from-emerald-500 to-emerald-600 border-0 shadow-2xl">
-                <p className="text-sm font-semibold mb-2 text-white drop-shadow">Today's Gold Rate:</p>
+              <Card className="p-3 md:p-4 bg-gradient-to-r from-emerald-500 to-emerald-600 border-0 shadow-2xl">
+                <p className="text-xs md:text-sm font-semibold mb-2 text-white drop-shadow">Today's Gold Rate:</p>
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-emerald-100">24K</p>
-                    <p className="font-bold text-white text-lg">₹{todayRate.rate_24k}/g</p>
+                    <p className="text-[10px] md:text-xs text-emerald-100">24K</p>
+                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_24k}/g</p>
                   </div>
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-emerald-100">22K</p>
-                    <p className="font-bold text-white text-lg">₹{todayRate.rate_22k}/g</p>
+                    <p className="text-[10px] md:text-xs text-emerald-100">22K</p>
+                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_22k}/g</p>
                   </div>
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-emerald-100">18K</p>
-                    <p className="font-bold text-white text-lg">₹{todayRate.rate_18k || 'N/A'}/g</p>
+                    <p className="text-[10px] md:text-xs text-emerald-100">18K</p>
+                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_18k || 'N/A'}/g</p>
                   </div>
                 </div>
               </Card>
             )}
 
             {/* Current Item Form */}
-            <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900">
-                <Package className="h-5 w-5 text-emerald-600" />
+            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
+                <Package className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
                 Add Order Item
               </h3>
               <div className="space-y-3">
@@ -1183,11 +1183,11 @@ const OrderForm = () => {
 
         {/* STEP 3: Discount & GST/Hallmark */}
         {currentStep === 3 && (
-          <div className="space-y-4">
+          <div className="space-y-3 md:space-y-4">
             {/* Discount Section */}
-            <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900">
-                <IndianRupee className="h-5 w-5 text-green-600" />
+            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
+                <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
                 Apply Discount (Optional)
               </h3>
               <div className="space-y-4">
@@ -1344,10 +1344,10 @@ const OrderForm = () => {
 
         {/* STEP 4: Delivery & Payment */}
         {currentStep === 4 && (
-          <div className="space-y-4">
-            <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900">
-                <Calendar className="h-5 w-5 text-orange-600" />
+          <div className="space-y-3 md:space-y-4">
+            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
+                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-orange-600" />
                 Delivery Details
               </h3>
               <div className="space-y-4">
@@ -1420,10 +1420,10 @@ const OrderForm = () => {
 
         {/* STEP 5: Review & Confirm */}
         {currentStep === 5 && (
-          <div className="space-y-4">
-            <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900">
-                <Check className="h-5 w-5 text-green-600" />
+          <div className="space-y-3 md:space-y-4">
+            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
+                <Check className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
                 Review Order
               </h3>
 
@@ -1512,34 +1512,34 @@ const OrderForm = () => {
         )}
 
         {/* Navigation Buttons */}
-        <div className="flex gap-3 mt-6">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-4 md:mt-6">
           {currentStep > 1 && (
             <Button
               variant="outline"
               onClick={prevStep}
-              className="flex-1 border-gray-300 text-emerald-700 hover:bg-emerald-50"
+              className="flex-1 border-gray-300 text-emerald-700 hover:bg-emerald-50 text-sm md:text-base h-11 md:h-12"
             >
-              <ArrowLeft className="h-4 w-4 mr-2" />
+              <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
               Previous
             </Button>
           )}
           {currentStep < totalSteps ? (
             <Button
               onClick={nextStep}
-              className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg"
+              className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg text-sm md:text-base h-11 md:h-12"
             >
               Next
-              <ArrowRight className="h-4 w-4 ml-2" />
+              <ArrowRight className="h-3 w-3 md:h-4 md:w-4 ml-2" />
             </Button>
           ) : (
             <Button
               onClick={handleSubmitOrder}
               disabled={loading}
-              className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-2xl"
+              className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-2xl text-sm md:text-base h-11 md:h-12"
             >
               {loading ? 'Creating Order...' : (
                 <>
-                  <Check className="h-4 w-4 mr-2" />
+                  <Check className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                   {isEditMode ? 'Update Order' : 'Create Order'}
                 </>
               )}

@@ -281,67 +281,67 @@ const OrderHub = () => {
   const comingSoonFeatures = features.filter(f => f.status === 'coming_soon');
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-6">
       {/* Header */}
-      <div className="max-w-7xl mx-auto mb-8">
-        <div className="flex items-center justify-between">
+      <div className="max-w-7xl mx-auto mb-6 md:mb-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-bold text-slate-800 flex items-center gap-3">
-              <Package className="h-10 w-10 text-emerald-600" />
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-800 flex items-center gap-2 md:gap-3">
+              <Package className="h-8 w-8 md:h-10 md:w-10 text-emerald-600" />
               Order Management Hub
             </h1>
-            <p className="text-slate-600 mt-2">
+            <p className="text-sm md:text-base text-slate-600 mt-2">
               Complete order lifecycle management - {activeFeatures.length} features active
             </p>
           </div>
 
-          <Badge variant="outline" className="text-lg px-4 py-2 bg-emerald-50 border-emerald-200 text-emerald-700">
-            <Sparkles className="h-4 w-4 mr-2" />
+          <Badge variant="outline" className="text-sm md:text-lg px-3 md:px-4 py-1.5 md:py-2 bg-emerald-50 border-emerald-200 text-emerald-700 self-start md:self-auto">
+            <Sparkles className="h-3 w-3 md:h-4 md:w-4 mr-2" />
             15 Phases Complete
           </Badge>
         </div>
       </div>
 
       {/* Quick Actions */}
-      <div className="max-w-7xl mx-auto mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="max-w-7xl mx-auto mb-6 md:mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
           <Button
             size="lg"
-            className="h-16 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg"
+            className="h-14 md:h-16 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg text-sm md:text-base"
             onClick={() => navigate('/orders/new')}
           >
-            <Plus className="h-5 w-5 mr-2" />
+            <Plus className="h-4 w-4 md:h-5 md:w-5 mr-2" />
             New Order (Manual)
           </Button>
           <Button
             size="lg"
             variant="outline"
-            className="h-16 border-2 border-purple-300 hover:bg-purple-50"
+            className="h-14 md:h-16 border-2 border-purple-300 hover:bg-purple-50 text-sm md:text-base"
             onClick={() => navigate('/orders/voice')}
           >
-            <Mic className="h-5 w-5 mr-2 text-purple-600" />
+            <Mic className="h-4 w-4 md:h-5 md:w-5 mr-2 text-purple-600" />
             Voice Order (AI)
           </Button>
           <Button
             size="lg"
             variant="outline"
-            className="h-16 border-2 border-blue-300 hover:bg-blue-50"
+            className="h-14 md:h-16 border-2 border-blue-300 hover:bg-blue-50 text-sm md:text-base sm:col-span-2 md:col-span-1"
             onClick={() => navigate('/orders/scan')}
           >
-            <Camera className="h-5 w-5 mr-2 text-blue-600" />
+            <Camera className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
             Scan Order (AI)
           </Button>
         </div>
       </div>
 
       {/* Active Features Grid */}
-      <div className="max-w-7xl mx-auto mb-12">
-        <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-          <Zap className="h-6 w-6 text-emerald-600" />
+      <div className="max-w-7xl mx-auto mb-8 md:mb-12">
+        <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
+          <Zap className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
           Active Features
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
           {activeFeatures.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -354,31 +354,31 @@ const OrderHub = () => {
                   }
                 }}
               >
-                <div className="p-6">
+                <div className="p-4 md:p-6">
                   {/* Phase Badge */}
-                  <div className="absolute top-4 right-4">
-                    <Badge variant="outline" className="text-xs">
+                  <div className="absolute top-3 right-3 md:top-4 md:right-4">
+                    <Badge variant="outline" className="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5">
                       Phase {feature.phase}
                     </Badge>
                   </div>
 
                   {/* Icon */}
-                  <div className="mb-4">
-                    <Icon className={`h-10 w-10 ${iconColorClasses[feature.color]}`} />
+                  <div className="mb-3 md:mb-4">
+                    <Icon className={`h-8 w-8 md:h-10 md:w-10 ${iconColorClasses[feature.color]}`} />
                   </div>
 
                   {/* Title */}
-                  <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
-                    {feature.title}
+                  <h3 className="text-base md:text-lg font-bold text-slate-800 mb-2 flex items-center gap-2 flex-wrap">
+                    <span className="break-words">{feature.title}</span>
                     {feature.badge && (
-                      <Badge className="text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white">
+                      <Badge className="text-[10px] md:text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-1.5 py-0.5">
                         {feature.badge}
                       </Badge>
                     )}
                   </h3>
 
                   {/* Description */}
-                  <p className="text-sm text-slate-600">
+                  <p className="text-xs md:text-sm text-slate-600">
                     {feature.description}
                   </p>
                 </div>
@@ -390,12 +390,12 @@ const OrderHub = () => {
 
       {/* Coming Soon */}
       <div className="max-w-7xl mx-auto">
-        <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-          <Calendar className="h-6 w-6 text-slate-400" />
+        <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
+          <Calendar className="h-5 w-5 md:h-6 md:w-6 text-slate-400" />
           Coming Soon
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
           {comingSoonFeatures.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -403,22 +403,22 @@ const OrderHub = () => {
                 key={feature.phase}
                 className="relative overflow-hidden border-2 border-dashed border-slate-300 bg-slate-50 opacity-60"
               >
-                <div className="p-6">
-                  <div className="absolute top-4 right-4">
-                    <Badge variant="secondary" className="text-xs">
+                <div className="p-4 md:p-6">
+                  <div className="absolute top-3 right-3 md:top-4 md:right-4">
+                    <Badge variant="secondary" className="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5">
                       Phase {feature.phase}
                     </Badge>
                   </div>
 
-                  <div className="mb-4">
-                    <Icon className="h-10 w-10 text-slate-400" />
+                  <div className="mb-3 md:mb-4">
+                    <Icon className="h-8 w-8 md:h-10 md:w-10 text-slate-400" />
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-600 mb-2">
+                  <h3 className="text-base md:text-lg font-bold text-slate-600 mb-2 break-words">
                     {feature.title}
                   </h3>
 
-                  <p className="text-sm text-slate-500">
+                  <p className="text-xs md:text-sm text-slate-500">
                     {feature.description}
                   </p>
                 </div>
@@ -429,11 +429,13 @@ const OrderHub = () => {
       </div>
 
       {/* Footer Stats */}
-      <div className="max-w-7xl mx-auto mt-12 text-center">
-        <p className="text-slate-500">
-          <span className="font-bold text-emerald-600">{activeFeatures.length} phases</span> active •{' '}
-          <span className="font-bold text-slate-400">{comingSoonFeatures.length} phases</span> coming soon •{' '}
-          <span className="font-bold text-slate-600">5 phases</span> planned
+      <div className="max-w-7xl mx-auto mt-8 md:mt-12 text-center px-4">
+        <p className="text-xs md:text-sm text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
+          <span><span className="font-bold text-emerald-600">{activeFeatures.length} phases</span> active</span>
+          <span className="hidden sm:inline">•</span>
+          <span><span className="font-bold text-slate-400">{comingSoonFeatures.length} phases</span> coming soon</span>
+          <span className="hidden sm:inline">•</span>
+          <span><span className="font-bold text-slate-600">5 phases</span> planned</span>
         </p>
       </div>
     </div>
