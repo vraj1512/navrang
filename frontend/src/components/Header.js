@@ -5,8 +5,9 @@ import NotificationSystem from './NotificationSystem';
 
 const Header = ({ title, subtitle }) => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const [darkMode, setDarkMode] = useState(false);
+  const [versions, setVersions] = useState({ frontend: 'loading...', backend: 'loading...' });
 
   // Initialize dark mode from localStorage
   useEffect(() => {
@@ -16,6 +17,25 @@ const Header = ({ title, subtitle }) => {
       document.documentElement.classList.add('dark');
     }
   }, []);
+
+  // Fetch version info (admin only)
+  useEffect(() => {
+    if (isAdmin && isAdmin()) {
+      // Frontend version from public/VERSION file
+      fetch('/VERSION')
+        .then(res => res.text())
+        .then(version => setVersions(prev => ({ ...prev, frontend: version.trim() })))
+        .catch(() => setVersions(prev => ({ ...prev, frontend: 'unknown' })));
+
+      // Backend version from health endpoint
+      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/detailed`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      })
+        .then(res => res.json())
+        .then(data => setVersions(prev => ({ ...prev, backend: data.version })))
+        .catch(() => setVersions(prev => ({ ...prev, backend: 'unknown' })));
+    }
+  }, [isAdmin]);
 
   // Toggle dark mode
   const toggleDarkMode = () => {
@@ -67,6 +87,12 @@ const Header = ({ title, subtitle }) => {
             <div className="text-right hidden lg:block">
               <p className="text-sm font-medium text-foreground truncate max-w-24">{user?.full_name}</p>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">{user?.role}</p>
+              {isAdmin && isAdmin() && (
+                <div className="text-[10px] text-muted-foreground/60 font-mono mt-0.5 flex gap-1">
+                  <span title={`Frontend: ${versions.frontend}`}>FE:{versions.frontend.substring(0,7)}</span>
+                  <span title={`Backend: ${versions.backend}`}>BE:{versions.backend.substring(0,7)}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center space-x-0.5 sm:space-x-2">
