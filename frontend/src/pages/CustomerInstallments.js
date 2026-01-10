@@ -1171,12 +1171,17 @@ const CustomerInstallments = () => {
               <DebitManagement
                 customerDebits={customerDebits}
                 onRecordPayment={(debit) => {
-                  setSelectedDebit(debit);
-                  setDebitPaymentForm(prev => ({
-                    ...prev,
-                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
-                  }));
-                  setShowDebitPayment(true);
+                  console.log('🟢 Pay button clicked for debit:', debit);
+                  // Use setTimeout to ensure event fully completes before opening modal
+                  setTimeout(() => {
+                    console.log('🟢 Opening debit payment modal');
+                    setSelectedDebit(debit);
+                    setDebitPaymentForm(prev => ({
+                      ...prev,
+                      payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
+                    }));
+                    setShowDebitPayment(true);
+                  }, 0);
                 }}
                 onSetFollowUp={handleSetFollowUp}
                 onDeleteDebit={handleDeleteDebit}
