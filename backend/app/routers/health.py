@@ -56,16 +56,27 @@ async def health_check():
 async def detailed_health_check(_: dict = Depends(get_current_user)):
     """
     🚨 P1 FIX: Detailed health check with metrics (requires authentication)
-    
+
     Returns detailed system metrics for admin monitoring
     Requires authentication to prevent information disclosure
     """
     from app.config import Config
-    
+    import os
+
+    # Read version from VERSION file (git commit hash)
+    version = "unknown"
+    try:
+        version_file = os.path.join(os.path.dirname(__file__), "..", "..", "VERSION")
+        if os.path.exists(version_file):
+            with open(version_file, 'r') as f:
+                version = f.read().strip()
+    except Exception as e:
+        logging.warning(f"Failed to read VERSION file: {e}")
+
     detailed_status = {
         "status": "healthy",
         "timestamp": get_ist_now_isoformat(),
-        "version": "1.0.0",
+        "version": version,  # Git commit hash
         "environment": "production",
         "services": {},
         "metrics": {}
