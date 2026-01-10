@@ -36,10 +36,12 @@ async def connect_redis():
         await redis_client.ping()
 
         logging.info("✅ Connected to Redis successfully")
+        return redis_client
 
     except Exception as e:
         logging.warning(f"⚠️ Could not connect to Redis: {e}. Caching disabled.")
         redis_client = None
+        raise
 
 
 async def close_redis():
@@ -53,6 +55,7 @@ async def close_redis():
         logging.info("🔄 Closing Redis connection...")
         await redis_client.close()
         logging.info("✅ Redis connection closed")
+        redis_client = None
 
 
 async def get_cached(key: str):

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import date, timedelta, datetime
 from typing import Optional, List
 import logging
+from pymongo import ReturnDocument
 
 from app import database
 from app.models.order import (
@@ -659,30 +660,55 @@ async def add_order_item(
     )
 
     # Add item to order
-    items = [OrderItem(**i) for i in existing["items"]]
-    items.append(new_item)
+    timestamp_push = get_ist_now_isoformat()
 
-    # Recalculate totals
-    order = Order(**{**existing, "items": items})
-
-    await database.db.orders.update_one(
-        {"id": order_id},
-        {"$set": {
-            "items": [i.dict() for i in items],
-            "total_items_count": order.total_items_count,
-            "total_weight_grams": order.total_weight_grams,
-            "total_gold_value": order.total_gold_value,
-            "total_making_charges": order.total_making_charges,
-            "total_stone_charges": order.total_stone_charges,
-            "total_hallmark_charges": order.total_hallmark_charges,
-            "total_other_charges": order.total_other_charges,
-            "subtotal": order.subtotal,
-            "grand_total": order.grand_total,
-            "balance_remaining": order.balance_remaining,
-            "updated_at": get_ist_now_isoformat(),
-            "updated_by": current_user["id"]
-        }}
+    # Atomic push with concurrency safeguard
+    updated_order = await database.db.orders.find_one_and_update(
+        {
+            "id": order_id,
+            "deleted_at": None,
+            "status": {"$nin": ["delivered", "cancelled"]}
+        },
+        {
+            "$push": {"items": new_item.dict()},
+            "$set": {
+                "updated_at": timestamp_push,
+                "updated_by": current_user["id"]
+            }
+        },
+        return_document=ReturnDocument.AFTER
     )
+
+    if not updated_order:
+        raise HTTPException(status_code=409, detail="Order could not be updated. Please refresh and try again.")
+
+    # Recalculate totals after atomic update
+    order = Order(**updated_order)
+
+    totals_timestamp = get_ist_now_isoformat()
+    update_result = await database.db.orders.update_one(
+        {"id": order_id, "updated_at": timestamp_push},
+        {
+            "$set": {
+                "total_items_count": order.total_items_count,
+                "total_weight_grams": order.total_weight_grams,
+                "total_gold_value": order.total_gold_value,
+                "total_making_charges": order.total_making_charges,
+                "total_stone_charges": order.total_stone_charges,
+                "total_hallmark_charges": order.total_hallmark_charges,
+                "total_other_charges": order.total_other_charges,
+                "subtotal": order.subtotal,
+                "grand_total": order.grand_total,
+                "balance_remaining": order.balance_remaining,
+                "payment_percentage": order.payment_percentage,
+                "updated_at": totals_timestamp,
+                "updated_by": current_user["id"]
+            }
+        }
+    )
+
+    if update_result.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Order totals changed concurrently. Please refresh and retry.")
 
     # Log change
     change = OrderChange(
@@ -717,41 +743,61 @@ async def update_order_item(
     if existing["status"] in ["delivered", "cancelled"]:
         raise HTTPException(status_code=400, detail="Cannot modify delivered/cancelled orders")
 
-    # Find and update item
-    items = existing["items"]
-    item_found = False
-    for i, item in enumerate(items):
-        if item["id"] == item_id:
-            item_found = True
-            update_dict = {k: v for k, v in item_data.dict().items() if v is not None}
-            items[i] = {**item, **update_dict}
-            break
+    update_dict = {k: v for k, v in item_data.dict().items() if v is not None}
 
-    if not item_found:
-        raise HTTPException(status_code=404, detail="Item not found in order")
+    if not update_dict:
+        return Order(**existing)
 
-    # Convert to OrderItem objects and recalculate
-    item_objects = [OrderItem(**i) for i in items]
-    order = Order(**{**existing, "items": item_objects})
+    mutable_fields = update_dict.copy()
+    # Ensure nested structures like design_images replace entire list safely
+    field_updates = {f"items.$.{key}": value for key, value in mutable_fields.items()}
+    timestamp_item_update = get_ist_now_isoformat()
 
-    await database.db.orders.update_one(
-        {"id": order_id},
-        {"$set": {
-            "items": [i.dict() for i in item_objects],
-            "total_items_count": order.total_items_count,
-            "total_weight_grams": order.total_weight_grams,
-            "total_gold_value": order.total_gold_value,
-            "total_making_charges": order.total_making_charges,
-            "total_stone_charges": order.total_stone_charges,
-            "total_hallmark_charges": order.total_hallmark_charges,
-            "total_other_charges": order.total_other_charges,
-            "subtotal": order.subtotal,
-            "grand_total": order.grand_total,
-            "balance_remaining": order.balance_remaining,
-            "updated_at": get_ist_now_isoformat(),
-            "updated_by": current_user["id"]
-        }}
+    update_result = await database.db.orders.update_one(
+        {
+            "id": order_id,
+            "deleted_at": None,
+            "items.id": item_id
+        },
+        {
+            "$set": {
+                **field_updates,
+                "updated_at": timestamp_item_update,
+                "updated_by": current_user["id"]
+            }
+        }
     )
+
+    if update_result.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Order item could not be updated. Please refresh and retry.")
+
+    updated = await database.db.orders.find_one({"id": order_id})
+    order = Order(**updated)
+
+    totals_timestamp = get_ist_now_isoformat()
+    totals_update = await database.db.orders.update_one(
+        {"id": order_id, "updated_at": timestamp_push},
+        {
+            "$set": {
+                "total_items_count": order.total_items_count,
+                "total_weight_grams": order.total_weight_grams,
+                "total_gold_value": order.total_gold_value,
+                "total_making_charges": order.total_making_charges,
+                "total_stone_charges": order.total_stone_charges,
+                "total_hallmark_charges": order.total_hallmark_charges,
+                "total_other_charges": order.total_other_charges,
+                "subtotal": order.subtotal,
+                "grand_total": order.grand_total,
+                "balance_remaining": order.balance_remaining,
+                "payment_percentage": order.payment_percentage,
+                "updated_at": totals_timestamp,
+                "updated_by": current_user["id"]
+            }
+        }
+    )
+
+    if totals_update.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Order totals changed concurrently. Please refresh and retry.")
 
     # Log change
     change = OrderChange(
@@ -789,35 +835,57 @@ async def remove_order_item(
     if len(existing["items"]) <= 1:
         raise HTTPException(status_code=400, detail="Cannot remove last item. Cancel the order instead.")
 
-    # Find and remove item
-    items = [i for i in existing["items"] if i["id"] != item_id]
-    if len(items) == len(existing["items"]):
+    # Remove item atomically
+    removed_item = next((i for i in existing["items"] if i["id"] == item_id), None)
+    if not removed_item:
         raise HTTPException(status_code=404, detail="Item not found in order")
 
-    removed_item = next(i for i in existing["items"] if i["id"] == item_id)
-
-    # Recalculate
-    item_objects = [OrderItem(**i) for i in items]
-    order = Order(**{**existing, "items": item_objects})
-
-    await database.db.orders.update_one(
-        {"id": order_id},
-        {"$set": {
-            "items": items,
-            "total_items_count": order.total_items_count,
-            "total_weight_grams": order.total_weight_grams,
-            "total_gold_value": order.total_gold_value,
-            "total_making_charges": order.total_making_charges,
-            "total_stone_charges": order.total_stone_charges,
-            "total_hallmark_charges": order.total_hallmark_charges,
-            "total_other_charges": order.total_other_charges,
-            "subtotal": order.subtotal,
-            "grand_total": order.grand_total,
-            "balance_remaining": order.balance_remaining,
-            "updated_at": get_ist_now_isoformat(),
-            "updated_by": current_user["id"]
-        }}
+    timestamp_remove = get_ist_now_isoformat()
+    update_result = await database.db.orders.update_one(
+        {
+            "id": order_id,
+            "deleted_at": None,
+            "items.id": item_id
+        },
+        {
+            "$pull": {"items": {"id": item_id}},
+            "$set": {
+                "updated_at": timestamp_remove,
+                "updated_by": current_user["id"]
+            }
+        }
     )
+
+    if update_result.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Order item could not be removed. Please refresh and try again.")
+
+    updated = await database.db.orders.find_one({"id": order_id})
+    order = Order(**updated)
+
+    totals_timestamp = get_ist_now_isoformat()
+    totals_update = await database.db.orders.update_one(
+        {"id": order_id, "updated_at": timestamp_remove},
+        {
+            "$set": {
+                "total_items_count": order.total_items_count,
+                "total_weight_grams": order.total_weight_grams,
+                "total_gold_value": order.total_gold_value,
+                "total_making_charges": order.total_making_charges,
+                "total_stone_charges": order.total_stone_charges,
+                "total_hallmark_charges": order.total_hallmark_charges,
+                "total_other_charges": order.total_other_charges,
+                "subtotal": order.subtotal,
+                "grand_total": order.grand_total,
+                "balance_remaining": order.balance_remaining,
+                "payment_percentage": order.payment_percentage,
+                "updated_at": totals_timestamp,
+                "updated_by": current_user["id"]
+            }
+        }
+    )
+
+    if totals_update.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Order totals changed concurrently. Please refresh and retry.")
 
     # Log change
     change = OrderChange(
@@ -872,15 +940,98 @@ async def record_payment(
         if not payment_data.amount or payment_data.amount == gold_value:
             payment_data.amount = gold_value
 
-    # Check payment doesn't exceed balance
-    current_balance = order["balance_remaining"]
-    if payment_data.amount > current_balance + 1:  # Small tolerance for rounding
+    # Normalize payment amount (round to 2 decimals)
+    payment_amount = round(float(payment_data.amount or 0), 2)
+    payment_data.amount = payment_amount
+
+    if payment_amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than zero")
+
+    # Check payment doesn't exceed balance (pre-check for user feedback)
+    current_total_paid = float(order.get("total_paid", 0))
+    current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
+
+    if payment_amount > current_balance + 1:
         raise HTTPException(
             status_code=400,
-            detail=f"Payment ₹{payment_data.amount} exceeds balance ₹{current_balance}"
+            detail=f"Payment ₹{payment_amount} exceeds balance ₹{current_balance}"
         )
 
     receipt_number = await generate_receipt_number()
+    now_iso = get_ist_now_isoformat()
+
+    # Atomic order update with optimistic concurrency (total_paid must match)
+    updated_order = await database.db.orders.find_one_and_update(
+        {
+            "id": order_id,
+            "deleted_at": None,
+            "status": {"$ne": "cancelled"},
+            "total_paid": current_total_paid,
+            "balance_remaining": {"$gte": payment_amount - 0.01}
+        },
+        [
+            {
+                "$set": {
+                    "total_paid": {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
+                    "balance_remaining": {
+                        "$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]
+                    },
+                    "payment_count": {
+                        "$add": [{"$ifNull": ["$payment_count", 0]}, 1]
+                    },
+                    "payment_percentage": {
+                        "$round": [
+                            {
+                                "$multiply": [
+                                    {
+                                        "$cond": [
+                                            {"$gt": ["$grand_total", 0]},
+                                            {
+                                                "$divide": [
+                                                    {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
+                                                    "$grand_total"
+                                                ]
+                                            },
+                                            0
+                                        ]
+                                    },
+                                    100
+                                ]
+                            },
+                            2
+                        ]
+                    },
+                    "updated_at": now_iso,
+                    "updated_by": current_user["id"]
+                }
+            },
+            {
+                "$set": {
+                    "balance_remaining": {
+                        "$cond": [
+                            {"$lt": ["$balance_remaining", 0]},
+                            0,
+                            "$balance_remaining"
+                        ]
+                    }
+                }
+            }
+        ],
+        return_document=ReturnDocument.AFTER
+    )
+
+    if not updated_order:
+        logging.warning(
+            "Payment concurrency issue for order %s: refresh required",
+            order["order_number"]
+        )
+        raise HTTPException(
+            status_code=409,
+            detail="Payment could not be recorded. Order balance changed. Please refresh and try again."
+        )
+
+    previous_paid = float(updated_order["total_paid"]) - payment_amount
+    balance_after = float(updated_order.get("balance_remaining", 0))
 
     payment = OrderPayment(
         order_id=order_id,
@@ -888,13 +1039,13 @@ async def record_payment(
         customer_name=order["customer_name"],
         customer_phone=order["customer_phone"],
         payment_date=payment_data.payment_date,
-        amount=payment_data.amount,
+        amount=payment_amount,
         payment_method=payment_data.payment_method,
         receipt_number=receipt_number,
         order_total=order["grand_total"],
-        previous_paid=order["total_paid"],
-        total_paid_after=order["total_paid"] + payment_data.amount,
-        balance_after=order["balance_remaining"] - payment_data.amount,
+        previous_paid=previous_paid,
+        total_paid_after=updated_order["total_paid"],
+        balance_after=balance_after,
         notes=payment_data.notes,
         is_gold_payment=payment_data.is_gold_payment,
         gold_weight_grams=payment_data.gold_weight_grams,
@@ -907,22 +1058,6 @@ async def record_payment(
 
     await database.db.order_payments.insert_one(payment.dict())
 
-    # Update order
-    new_total_paid = order["total_paid"] + payment_data.amount
-    new_balance = order["grand_total"] - new_total_paid
-    new_percentage = round((new_total_paid / order["grand_total"]) * 100, 2)
-
-    await database.db.orders.update_one(
-        {"id": order_id},
-        {"$set": {
-            "total_paid": new_total_paid,
-            "balance_remaining": new_balance,
-            "payment_percentage": new_percentage,
-            "payment_count": order.get("payment_count", 0) + 1,
-            "updated_at": get_ist_now_isoformat()
-        }}
-    )
-
     await create_audit_log(
         action="payment",
         resource_type="order",
@@ -930,13 +1065,18 @@ async def record_payment(
         user=current_user,
         details={
             "receipt_number": receipt_number,
-            "amount": payment_data.amount,
+            "amount": payment_amount,
             "method": payment_data.payment_method,
             "order_number": order["order_number"]
         }
     )
 
-    logging.info(f"Payment ₹{payment_data.amount} recorded for order {order['order_number']} - Receipt: {receipt_number}")
+    logging.info(
+        "Payment ₹%s recorded for order %s - Receipt: %s",
+        payment_amount,
+        order["order_number"],
+        receipt_number
+    )
 
     # 📱 Send WhatsApp payment confirmation
     try:
@@ -950,11 +1090,11 @@ async def record_payment(
         payment_info = {
             "order_number": order["order_number"],
             "customer_name": order["customer_name"],
-            "payment_amount": payment_data.amount,
+            "payment_amount": payment_amount,
             "payment_method": payment_data.payment_method,
             "receipt_number": receipt_number,
-            "total_paid": new_total_paid,
-            "balance_remaining": new_balance,
+            "total_paid": updated_order["total_paid"],
+            "balance_remaining": balance_after,
             "order_total": order["grand_total"]
         }
 
