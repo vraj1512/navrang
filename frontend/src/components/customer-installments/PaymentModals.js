@@ -2,7 +2,8 @@
  * Payment Modals Component
  * All modal forms for customer installments with modern UI
  */
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, User, CreditCard, DollarSign, FileText, Bell, Download, Share2, Copy } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
@@ -11,6 +12,18 @@ import { Label } from '../ui/label';
 import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleBackdropClick = (e) => {
@@ -20,12 +33,17 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn"
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+      style={{ zIndex: 9999 }}
       onClick={handleBackdropClick}
+      onMouseDown={(e) => e.stopPropagation()}
     >
-      <Card className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}>
+      <Card
+        className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 bg-gradient-to-r from-amber-500 to-orange-600 p-5 flex justify-between items-center z-10">
           <h3 className="text-xl font-bold text-white">{title}</h3>
           <button
@@ -40,12 +58,15 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-6">
+        <div className="p-6" onClick={(e) => e.stopPropagation()}>
           {children}
         </div>
       </Card>
     </div>
   );
+
+  // Use React Portal to render modal at document body level
+  return createPortal(modalContent, document.body);
 };
 
 const PaymentModals = ({

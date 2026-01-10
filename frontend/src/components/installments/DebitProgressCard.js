@@ -186,7 +186,12 @@ const DebitProgressCard = ({
           {!isPaid ? (
             <>
               <Button
-                onClick={() => onRecordPayment(debit)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onRecordPayment(debit);
+                }}
+                type="button"
                 className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white text-sm"
               >
                 💰 Pay
