@@ -56,39 +56,39 @@ class Config:
         return [item.strip() for item in raw.split(',') if item.strip()]
 
     # ============ DATABASE ============
-    MONGO_URL: str = _get.__func__('MONGO_URL', 'mongodb://localhost:27017')
-    DB_NAME: str = _get.__func__('DB_NAME', 'navrang_db')
+    MONGO_URL: str = os.getenv('MONGO_URL', 'mongodb://localhost:27017')
+    DB_NAME: str = os.getenv('DB_NAME', 'navrang_db')
 
     # ============ REDIS CACHING ============
-    REDIS_URL: str = _get.__func__('REDIS_URL', 'redis://localhost:6379/0')
-    CACHE_TTL: int = int(_get.__func__('CACHE_TTL', '300'))
+    REDIS_URL: str = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+    CACHE_TTL: int = int(os.getenv('CACHE_TTL', '300'))
 
     # ============ JWT AUTHENTICATION ============
-    JWT_SECRET_KEY: str = _get.__func__('JWT_SECRET_KEY', '')
-    JWT_ALGORITHM: str = _get.__func__('JWT_ALGORITHM', 'HS256')
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(_get.__func__('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
+    JWT_SECRET_KEY: str = os.getenv('JWT_SECRET_KEY', '')
+    JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'HS256')
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
 
     # ============ CLOUDFLARE R2 STORAGE ============
-    R2_ACCOUNT_ID: str = _get.__func__('R2_ACCOUNT_ID', '')
-    R2_ACCESS_KEY_ID: str = _get.__func__('R2_ACCESS_KEY_ID', '')
-    R2_SECRET_ACCESS_KEY: str = _get.__func__('R2_SECRET_ACCESS_KEY', '')
-    R2_BUCKET_NAME: str = _get.__func__('R2_BUCKET_NAME', '')
-    R2_PUBLIC_URL: str = _get.__func__('R2_PUBLIC_URL', '')
+    R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
+    R2_ACCESS_KEY_ID: str = os.getenv('R2_ACCESS_KEY_ID', '')
+    R2_SECRET_ACCESS_KEY: str = os.getenv('R2_SECRET_ACCESS_KEY', '')
+    R2_BUCKET_NAME: str = os.getenv('R2_BUCKET_NAME', '')
+    R2_PUBLIC_URL: str = os.getenv('R2_PUBLIC_URL', '')
 
     # ============ ONESIGNAL PUSH NOTIFICATIONS ============
-    ONESIGNAL_APP_ID: Optional[str] = _get.__func__('ONESIGNAL_APP_ID')
-    ONESIGNAL_REST_API_KEY: Optional[str] = _get.__func__('ONESIGNAL_REST_API_KEY')
+    ONESIGNAL_APP_ID: Optional[str] = os.getenv('ONESIGNAL_APP_ID')
+    ONESIGNAL_REST_API_KEY: Optional[str] = os.getenv('ONESIGNAL_REST_API_KEY')
     ONESIGNAL_ENABLED: bool = False  # Will be determined during validation
 
     # ============ ERROR MONITORING ============
-    SENTRY_DSN: Optional[str] = _get.__func__('SENTRY_DSN')
-    ENVIRONMENT: str = _get.__func__('ENVIRONMENT', 'production')
-    SENTRY_RELEASE: Optional[str] = _get.__func__('SENTRY_RELEASE')
+    SENTRY_DSN: Optional[str] = os.getenv('SENTRY_DSN')
+    ENVIRONMENT: str = os.getenv('ENVIRONMENT', 'production')
+    SENTRY_RELEASE: Optional[str] = os.getenv('SENTRY_RELEASE')
 
     # ============ CORS & SECURITY ============
-    CORS_ORIGINS: list = _get_list.__func__('CORS_ORIGINS', ['http://localhost:3000'])
-    COOKIE_DOMAIN: Optional[str] = _get.__func__('COOKIE_DOMAIN')
-    SCHEDULER_MODE: str = _get.__func__('SCHEDULER_MODE', 'external')
+    CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',') if item.strip()]
+    COOKIE_DOMAIN: Optional[str] = os.getenv('COOKIE_DOMAIN')
+    SCHEDULER_MODE: str = os.getenv('SCHEDULER_MODE', 'external')
 
     @classmethod
     def validate(cls):

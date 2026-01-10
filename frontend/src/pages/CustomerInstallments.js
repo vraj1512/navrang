@@ -131,7 +131,12 @@ const CustomerInstallments = () => {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [editingPayment, setEditingPayment] = useState(null);
   const [selectedDebit, setSelectedDebit] = useState(null);
-  const [paymentPlan, setPaymentPlan] = useState(null);
+  const [debitPaymentForm, setDebitPaymentForm] = useState({
+    payment_amount: '',
+    payment_date: new Date().toISOString().split('T')[0],
+    payment_method: 'cash',
+    notes: ''
+  });
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
   const [voucherData, setVoucherData] = useState(null);
 
@@ -569,7 +574,7 @@ const CustomerInstallments = () => {
     // CRITICAL FIX #32: Prevent double-submission
     if (isSubmittingPayment) return;
 
-    if (!paymentForm.amount || !paymentForm.payment_date) {
+    if (!planPaymentContext?.form?.amount || !planPaymentContext?.form?.payment_date) {
       toast.error('Please fill all required fields');
       return;
     }
@@ -581,8 +586,8 @@ const CustomerInstallments = () => {
     try {
       // Record payment
       const response = await post('/installment-payments', {
-        ...paymentForm,
-        amount: parseFloat(paymentForm.amount)
+        ...planPaymentContext.form,
+        amount: parseFloat(planPaymentContext.form.amount)
       });
 
       paymentResponse = response;
@@ -591,7 +596,7 @@ const CustomerInstallments = () => {
       toast.success('Payment recorded successfully!');
 
       // Close modal
-      setShowRecordPayment(false);
+      setPlanPaymentContext(null);
 
       // CRITICAL FIX #56: Fetch fresh plan data and pass directly to voucher generator
       // Previous: Fetched data into state, but voucher used stale state (race condition!)
@@ -643,7 +648,7 @@ const CustomerInstallments = () => {
       payment_method: payment.payment_method || 'cash',
       notes: payment.notes || ''
     });
-    setShowEditPayment(true);
+    // Modal visibility driven by editingPayment state
   };
 
   const handleUpdatePayment = async (e) => {
@@ -662,7 +667,6 @@ const CustomerInstallments = () => {
       });
       
       toast.success('Payment updated successfully');
-      setShowEditPayment(false);
       setEditingPayment(null);
       
       // Refresh data
@@ -847,7 +851,6 @@ const CustomerInstallments = () => {
       }));
 
       toast.success('Debit payment recorded successfully');
-      setShowDebitPayment(false);
       setSelectedDebit(null);
       setDebitPaymentForm({
         payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
@@ -932,7 +935,6 @@ const CustomerInstallments = () => {
     }
 
     setFollowUpDate('');
-    setShowFollowUpModal(true);
   };
 
   const handleSaveFollowUp = async () => {
@@ -974,7 +976,6 @@ const CustomerInstallments = () => {
         toast.success(`✅ Follow-up reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
       }
 
-      setShowFollowUpModal(false);
       setFollowUpTarget(null);
       setFollowUpDate('');
     } catch (error) {
@@ -1165,7 +1166,7 @@ const CustomerInstallments = () => {
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
                   setSelectedPlan(plan);
-                  setPaymentPlan({
+                  setPlanPaymentContext({
                     plan,
                     form: {
                       plan_id: plan.id,
@@ -1229,14 +1230,12 @@ const CustomerInstallments = () => {
 
                   console.log('🟢 Pay button clicked for debit:', normalizedDebit.id);
 
-                  setSelectedDebit({
-                    ...normalizedDebit,
-                    payment_form: {
-                      payment_amount: ((normalizedDebit.debit_amount || 0) - (normalizedDebit.paid_amount || 0)).toString(),
-                      payment_date: new Date().toISOString().split('T')[0],
-                      payment_method: 'cash',
-                      notes: ''
-                    }
+                  setSelectedDebit(normalizedDebit);
+                  setDebitPaymentForm({
+                    payment_amount: ((normalizedDebit.debit_amount || 0) - (normalizedDebit.paid_amount || 0)).toString(),
+                    payment_date: new Date().toISOString().split('T')[0],
+                    payment_method: 'cash',
+                    notes: ''
                   });
                 }}
                 onSetFollowUp={(debit) => {
@@ -1292,19 +1291,18 @@ const CustomerInstallments = () => {
           isSubmittingPlan={isSubmittingPlan}
 
           // Payment modals
-          showRecordPayment={showRecordPayment}
-          showEditPayment={showEditPayment}
-          paymentForm={paymentForm}
+          showRecordPayment={!!planPaymentContext}
+          showEditPayment={!!editingPayment}
+          paymentForm={planPaymentContext?.form}
           editPaymentForm={editPaymentForm}
           editingPayment={editingPayment}
           selectedPlan={selectedPlan}
-          onPaymentFormChange={(field, value) => setPaymentForm(prev => ({ ...prev, [field]: value }))}
+          onPaymentFormChange={(field, value) => setPlanPaymentContext(prev => prev ? {...prev, form: {...prev.form, [field]: value}} : null)}
           onEditPaymentFormChange={(field, value) => setEditPaymentForm(prev => ({ ...prev, [field]: value }))}
           onRecordPayment={handleRecordPayment}
           onUpdatePayment={handleUpdatePayment}
           onClosePaymentModals={() => {
-            setShowRecordPayment(false);
-            setShowEditPayment(false);
+            setPlanPaymentContext(null);
             setEditingPayment(null);
           }}
 
@@ -1335,13 +1333,12 @@ const CustomerInstallments = () => {
           onShareVoucherWhatsApp={shareVoucherWhatsApp}
 
           // Follow-up modal
-          showFollowUpModal={showFollowUpModal}
+          showFollowUpModal={!!followUpTarget}
           followUpTarget={followUpTarget}
           followUpDate={followUpDate}
           onFollowUpDateChange={setFollowUpDate}
           onSaveFollowUp={handleSaveFollowUp}
           onCloseFollowUpModal={() => {
-            setShowFollowUpModal(false);
             setFollowUpTarget(null);
             setFollowUpDate('');
           }}
@@ -1350,7 +1347,7 @@ const CustomerInstallments = () => {
 
         {/* NEW: Standalone Debit Payment Modal */}
         <DebitPaymentModal
-          isOpen={showDebitPayment}
+          isOpen={!!selectedDebit}
           debit={selectedDebit}
           paymentForm={debitPaymentForm}
           onFormChange={(field, value) => {
@@ -1360,7 +1357,6 @@ const CustomerInstallments = () => {
           onSubmit={handleDebitPayment}
           onClose={() => {
             console.log('🔴 Closing debit payment modal');
-            setShowDebitPayment(false);
             setSelectedDebit(null);
             setDebitPaymentForm({
               payment_amount: '',
