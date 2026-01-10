@@ -84,11 +84,6 @@ const CustomerInstallments = () => {
   const [followUpTarget, setFollowUpTarget] = useState(null); // { type: 'debit'|'plan', data: {...} }
   const [followUpDate, setFollowUpDate] = useState('');
 
-  // 🐛 DEBUG: Track component re-renders and showRecordPayment changes
-  useEffect(() => {
-    console.log('🔄 [RENDER DEBUG] Component re-rendered. showRecordPayment:', showRecordPayment);
-  });
-
   // Notification state
   const [reminderSchedulerId, setReminderSchedulerId] = useState(null);
   const [showReminders, setShowReminders] = useState(false);
@@ -165,8 +160,6 @@ const CustomerInstallments = () => {
 
   // Start notification scheduler when component mounts
   useEffect(() => {
-    console.log('🔔 Initializing payment reminder system...');
-
     // CRITICAL FIX #44: Capture schedulerId in closure to prevent memory leak
     let schedulerId = null;
 
@@ -177,14 +170,11 @@ const CustomerInstallments = () => {
       // Start scheduler (checks every hour)
       schedulerId = startReminderScheduler(installmentPlans, customerDebits, customers);
       setReminderSchedulerId(schedulerId);
-
-      console.log('✅ Reminder system active (11am-8pm IST)');
     }
 
     // Cleanup on unmount - use local variable, not state (prevents closure bug)
     return () => {
       if (schedulerId) {
-        console.log('🧹 Cleaning up scheduler:', schedulerId);
         stopReminderScheduler(schedulerId);
       }
     };
@@ -259,7 +249,6 @@ const CustomerInstallments = () => {
   const fetchCustomerDebits = async (customerId) => {
     try {
       const response = await getCustomerDebits({ customer_id: customerId });
-      console.log('📋 Customer debits response:', response);
       console.log('📋 Response data:', response.data);
       console.log('📋 Response structure:', {
         hasItems: !!response.data?.items,
@@ -273,13 +262,10 @@ const CustomerInstallments = () => {
 
       // CRITICAL FIX: Check for paginated response FIRST (items array)
       if (response.data && Array.isArray(response.data.items)) {
-        console.log('✅ Found debits in paginated format (response.data.items)');
         debitsArray = response.data.items;
       } else if (Array.isArray(response.data)) {
-        console.log('✅ Found debits as direct array (response.data)');
         debitsArray = response.data;
       } else if (response.data && Array.isArray(response.data.data)) {
-        console.log('✅ Found debits in nested format (response.data.data)');
         debitsArray = response.data.data;
       } else if (response.data && typeof response.data === 'object' && response.data.debit_amount !== undefined) {
         // Single debit object (not pagination object)
@@ -1135,17 +1121,9 @@ const CustomerInstallments = () => {
                 onViewModeChange={setViewMode}
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
-                  console.log('🎯 [MODAL DEBUG] onRecordPayment triggered for plan:', plan.id);
-                  console.log('🎯 [MODAL DEBUG] Current showRecordPayment state:', showRecordPayment);
                   setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
                   setSelectedPlan(plan);
                   setShowRecordPayment(true);
-                  console.log('🎯 [MODAL DEBUG] setShowRecordPayment(true) called');
-                  
-                  // Debug: Check if state actually changed
-                  setTimeout(() => {
-                    console.log('🎯 [MODAL DEBUG] showRecordPayment state after 100ms:', showRecordPayment);
-                  }, 100);
                 }}
                 onSetFollowUp={handleSetFollowUp}
                 onEditPayment={handleEditPayment}
@@ -1242,8 +1220,6 @@ const CustomerInstallments = () => {
           onRecordPayment={handleRecordPayment}
           onUpdatePayment={handleUpdatePayment}
           onClosePaymentModals={() => {
-            console.log('🎯 [MODAL DEBUG] onClosePaymentModals called');
-            console.log('🎯 [MODAL DEBUG] Stack trace:', new Error().stack);
             setShowRecordPayment(false);
             setShowEditPayment(false);
             setEditingPayment(null);

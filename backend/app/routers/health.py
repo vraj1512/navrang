@@ -81,31 +81,6 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
         "services": {},
         "metrics": {}
     }
-
-
-@router.get("/health/version")
-async def version_check():
-    """
-    📌 Public endpoint to get application version
-
-    Returns git commit hash for frontend deployment verification
-    No authentication required - version info is not sensitive
-    """
-    import os
-
-    version = "unknown"
-    try:
-        version_file = os.path.join(os.path.dirname(__file__), "..", "..", "VERSION")
-        if os.path.exists(version_file):
-            with open(version_file, 'r') as f:
-                version = f.read().strip()
-    except Exception as e:
-        logging.warning(f"Failed to read VERSION file: {e}")
-
-    return {
-        "version": version,
-        "timestamp": get_ist_now_isoformat()
-    }
     
     # MongoDB detailed check
     try:
@@ -171,6 +146,31 @@ async def version_check():
         }
     
     return detailed_status
+
+
+@router.get("/health/version")
+async def version_check():
+    """
+    📌 Public endpoint to get application version
+
+    Returns git commit hash for frontend deployment verification
+    No authentication required - version info is not sensitive
+    """
+    import os
+
+    version = "unknown"
+    try:
+        version_file = os.path.join(os.path.dirname(__file__), "..", "..", "VERSION")
+        if os.path.exists(version_file):
+            with open(version_file, 'r') as f:
+                version = f.read().strip()
+    except Exception as e:
+        logging.warning(f"Failed to read VERSION file: {e}")
+
+    return {
+        "version": version,
+        "timestamp": get_ist_now_isoformat()
+    }
 
 
 @router.get("/ping")
