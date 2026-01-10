@@ -27,10 +27,8 @@ const Header = ({ title, subtitle }) => {
         .then(version => setVersions(prev => ({ ...prev, frontend: version.trim() })))
         .catch(() => setVersions(prev => ({ ...prev, frontend: 'unknown' })));
 
-      // Backend version from health endpoint
-      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/detailed`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      })
+      // Backend version from PUBLIC /health/version endpoint (no auth required)
+      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/version`)
         .then(res => res.json())
         .then(data => setVersions(prev => ({ ...prev, backend: data.version })))
         .catch(() => setVersions(prev => ({ ...prev, backend: 'unknown' })));

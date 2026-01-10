@@ -58,10 +58,8 @@ const Dashboard = () => {
         .then(version => setVersions(prev => ({ ...prev, frontend: version.trim() })))
         .catch(err => console.error('Failed to fetch frontend version:', err));
 
-      // Backend version
-      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/detailed`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      })
+      // Backend version from PUBLIC endpoint
+      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/version`)
         .then(res => res.json())
         .then(data => setVersions(prev => ({ ...prev, backend: data.version })))
         .catch(err => console.error('Failed to fetch backend version:', err));
