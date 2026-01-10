@@ -618,8 +618,15 @@ const PaymentModals = ({
 
       {/* Debit Payment Modal */}
       <ModalWrapper
-        isOpen={showDebitPayment && selectedDebit}
-        onClose={onCloseDebitModals}
+        isOpen={showDebitPayment && !!selectedDebit}
+        onClose={(e) => {
+          if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          console.log('🔴 Modal closing triggered');
+          onCloseDebitModals();
+        }}
         title="Record Debit Payment"
       >
         {selectedDebit && (
