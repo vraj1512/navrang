@@ -9,37 +9,15 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  // CRITICAL FIX #60: Enable cookies for httpOnly authentication
+  // 🔒 P1 FIX #5: Enable httpOnly cookies (authentication via cookies ONLY)
   withCredentials: true
 });
 
-// CRITICAL FIX #64: Set Authorization header as fallback alongside httpOnly cookie
-// This ensures authentication works in all environments (dev/prod, same-origin/cross-origin)
-export const setAuthToken = (token) => {
-  if (token) {
-    apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  } else {
-    delete apiClient.defaults.headers.common['Authorization'];
-  }
-};
-
-// Function to get auth headers for direct axios calls
-// CRITICAL FIX #64: Include Authorization header as fallback (cookie is primary, header is fallback)
-export const getAuthHeaders = () => {
-  const headers = {
-    'Content-Type': 'application/json'
-  };
-
-  const authHeader = apiClient.defaults.headers.common['Authorization'];
-  if (authHeader) {
-    headers['Authorization'] = authHeader;
-  }
-
-  return headers;
-};
+// 🔒 P1 FIX #5: Removed setAuthToken - authentication via httpOnly cookies ONLY
+// No more Authorization header fallback (prevents XSS attacks)
 
 // Function to make authenticated API calls
-// CRITICAL FIX #60: Authentication via httpOnly cookie (automatic with withCredentials)
+// Authentication: httpOnly cookie sent automatically (withCredentials: true)
 export const apiCall = async (method, url, data = null) => {
   const config = {
     method,
@@ -47,7 +25,7 @@ export const apiCall = async (method, url, data = null) => {
     headers: {
       'Content-Type': 'application/json'
     }
-    // Note: Authorization is automatic via httpOnly cookie (withCredentials: true)
+    // Note: Authentication is automatic via httpOnly cookie (withCredentials: true)
   };
 
   if (data) {
@@ -60,11 +38,7 @@ export const apiCall = async (method, url, data = null) => {
   } catch (error) {
     // Handle token expiration
     if (error.response?.status === 401) {
-      // Clear stored user data (token is in httpOnly cookie, cleared by backend)
-      localStorage.removeItem('nj_user');
-      sessionStorage.removeItem('nj_user');
-
-      // Redirect to login
+      // Redirect to login (cookie will be cleared by backend on next /auth/me call)
       window.location.href = '/login';
     }
     throw error;
@@ -89,8 +63,6 @@ export const postFormData = async (url, formData) => {
     return response;
   } catch (error) {
     if (error.response?.status === 401) {
-      localStorage.removeItem('nj_user');
-      sessionStorage.removeItem('nj_user');
       window.location.href = '/login';
     }
     throw error;

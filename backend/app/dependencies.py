@@ -6,17 +6,11 @@ FastAPI dependencies for authentication and authorization.
 
 from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError
 
 from .utils.security import decode_token
 from .database import get_database
 from .models.user import UserRole
-
-
-# CRITICAL FIX: auto_error=False allows cookie-based auth to work
-# Without this, HTTPBearer raises 403 when <img> tags load images (no Authorization header)
-security = HTTPBearer(auto_error=False)
 
 
 async def get_user_from_db(username: str) -> Optional[dict]:
@@ -36,22 +30,17 @@ async def get_user_from_db(username: str) -> Optional[dict]:
 
 async def get_current_user(
     request: Request,
-    access_token: Optional[str] = Cookie(default=None),
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
+    access_token: Optional[str] = Cookie(default=None)
 ) -> dict:
     """
-    Get the current authenticated user
-
-    Supports both httpOnly cookies (primary) and Authorization header (fallback)
-
-    Priority:
-    1. Read from httpOnly cookie (secure against XSS)
-    2. Fallback to Authorization header (for backward compatibility)
+    🔒 P1 FIX #5: Get the current authenticated user (httpOnly cookie ONLY)
+    
+    Security: ONLY accepts JWT from httpOnly cookie (prevents XSS attacks)
+    No Authorization header fallback (removed for security)
 
     Args:
         request: FastAPI request object
         access_token: JWT token from httpOnly cookie
-        credentials: JWT token from Authorization header
 
     Returns:
         User dictionary
@@ -59,23 +48,14 @@ async def get_current_user(
     Raises:
         HTTPException: If not authenticated or user not found
     """
-    token = None
-
-    # Priority 1: Try to get token from httpOnly cookie
-    if access_token:
-        token = access_token
-    # Priority 2: Fallback to Authorization header
-    elif credentials:
-        token = credentials.credentials
-
-    if not token:
+    if not access_token:
         raise HTTPException(
             status_code=401,
             detail="Not authenticated. Please log in."
         )
 
     try:
-        payload = decode_token(token)
+        payload = decode_token(access_token)
         username: str = payload.get("sub")
         if username is None:
             raise HTTPException(status_code=401, detail="Invalid token")
@@ -91,7 +71,7 @@ async def get_current_user(
                 detail="User account has been deactivated. Please contact admin."
             )
 
-        # CRITICAL FIX: Check if user account is active (for disabled/resigned staff)
+        # Check if user account is active (for disabled/resigned staff)
         if user.get("is_active") == False:
             raise HTTPException(
                 status_code=401,

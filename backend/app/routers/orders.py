@@ -132,164 +132,173 @@ async def create_order(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
-    Create a new order with multiple items.
-
-    Rate is locked at time of order creation.
-    Optional: Create customer record if customer_id not provided.
-    Optional: Record advance payment immediately.
+    🔒 P0 FIX: Create order with MongoDB Transaction for data integrity
+    
+    ALL-OR-NOTHING: Either complete order is saved (Order + Customer + Payment)
+    or NOTHING is saved if any step fails (server crash, validation error, etc.)
+    
+    This prevents "ghost data" where payment exists but order is missing.
     """
-    # Generate order number
-    order_number = await generate_order_number()
-
-    # Process items and lock rates
-    order_items = []
-    for item_data in order_data.items:
-        # 🎯 PRODUCTION FIX: Use provided rate, only fetch if missing
-        if item_data.locked_gold_rate and item_data.locked_gold_rate > 0:
-            locked_rate = item_data.locked_gold_rate
-        else:
-            # Try to get rate from database only if not provided
+    # 🔒 P0 FIX: Wrap ALL database operations in a transaction
+    async with database.client.start_session() as session:
+        async with session.start_transaction():
             try:
-                locked_rate = await get_rate_for_purity(item_data.purity)
-            except HTTPException:
-                # If no rate in database, use a sensible default
-                # This allows orders to be created even without gold_rates table
-                default_rates = {
-                    '24K': 7800, '22K': 7200, '20K': 6700,
-                    '18K': 6200, '14K': 4500
-                }
-                purity_normalized = item_data.purity.upper().replace(' ', '')
-                locked_rate = default_rates.get(purity_normalized, 7200)
-                logging.warning(f"Using default rate {locked_rate} for {item_data.purity} (gold_rates not configured)")
+                # Generate order number (atomic counter - already thread-safe)
+                order_number = await generate_order_number()
 
-        order_item = OrderItem(
-            item_type=item_data.item_type,
-            item_type_custom=item_data.item_type_custom,
-            description=item_data.description,
-            description_english=item_data.description_english,
-            purity=item_data.purity,
-            estimated_weight_grams=item_data.estimated_weight_grams,
-            size=item_data.size,
-            quantity=item_data.quantity,
-            has_stones=item_data.has_stones,
-            stone_type=item_data.stone_type,
-            stone_color=item_data.stone_color,
-            stone_weight_carats=item_data.stone_weight_carats,
-            stone_count=item_data.stone_count,
-            stone_details=item_data.stone_details,
-            locked_gold_rate=locked_rate,
-            making_charge_type=item_data.making_charge_type,
-            making_rate_per_gram=item_data.making_rate_per_gram,
-            making_charges_fixed=item_data.making_charges_fixed,
-            stone_charges=item_data.stone_charges,
-            hallmark_charges=item_data.hallmark_charges,
-            other_charges=item_data.other_charges,
-            other_charges_description=item_data.other_charges_description,
-            design_images=item_data.design_images,
-            design_notes=item_data.design_notes
-        )
-        order_items.append(order_item)
+                # Process items and lock rates
+                order_items = []
+                for item_data in order_data.items:
+                    # 🔒 P0 FIX: Use provided rate, fetch from DB only if missing
+                    if item_data.locked_gold_rate and item_data.locked_gold_rate > 0:
+                        locked_rate = item_data.locked_gold_rate
+                    else:
+                        # ✅ P0 FIX: NEVER use fallback rates - force manual intervention
+                        locked_rate = await get_rate_for_purity(item_data.purity)
+                        # If get_rate_for_purity raises HTTPException(400), order creation stops
+                        # Staff MUST enter gold rate at /gold-rates before creating orders
 
-    # Create customer record if requested
-    customer_id = order_data.customer_id
-    if order_data.create_customer_record and not customer_id:
-        from app.models.customer import Customer
-        import uuid
+                    order_item = OrderItem(
+                        item_type=item_data.item_type,
+                        item_type_custom=item_data.item_type_custom,
+                        description=item_data.description,
+                        description_english=item_data.description_english,
+                        purity=item_data.purity,
+                        estimated_weight_grams=item_data.estimated_weight_grams,
+                        size=item_data.size,
+                        quantity=item_data.quantity,
+                        has_stones=item_data.has_stones,
+                        stone_type=item_data.stone_type,
+                        stone_color=item_data.stone_color,
+                        stone_weight_carats=item_data.stone_weight_carats,
+                        stone_count=item_data.stone_count,
+                        stone_details=item_data.stone_details,
+                        locked_gold_rate=locked_rate,
+                        making_charge_type=item_data.making_charge_type,
+                        making_rate_per_gram=item_data.making_rate_per_gram,
+                        making_charges_fixed=item_data.making_charges_fixed,
+                        stone_charges=item_data.stone_charges,
+                        hallmark_charges=item_data.hallmark_charges,
+                        other_charges=item_data.other_charges,
+                        other_charges_description=item_data.other_charges_description,
+                        design_images=item_data.design_images,
+                        design_notes=item_data.design_notes
+                    )
+                    order_items.append(order_item)
 
-        # Check if customer with phone already exists
-        existing_customer = await database.db.customers.find_one({
-            "phone": order_data.customer_phone
-        })
+                # Create customer record if requested (INSIDE TRANSACTION)
+                customer_id = order_data.customer_id
+                if order_data.create_customer_record and not customer_id:
+                    from app.models.customer import Customer
+                    import uuid
 
-        if existing_customer:
-            customer_id = existing_customer["id"]
-        else:
-            new_customer = {
-                "id": str(uuid.uuid4()),
-                "name": order_data.customer_name,
-                "phone": order_data.customer_phone,
-                "whatsapp": order_data.customer_whatsapp or order_data.customer_phone,
-                "address": order_data.customer_address,
-                "source": "order",
-                "created_at": get_ist_now_isoformat(),
-                "created_by": current_user["id"]
-            }
-            await database.db.customers.insert_one(new_customer)
-            customer_id = new_customer["id"]
-            logging.info(f"Created customer record for {order_data.customer_name}")
+                    # Check if customer with phone already exists
+                    existing_customer = await database.db.customers.find_one(
+                        {"phone": order_data.customer_phone},
+                        session=session  # ✅ Use transaction session
+                    )
 
-    # Create order
-    order = Order(
-        order_number=order_number,
-        customer_id=customer_id,
-        customer_name=order_data.customer_name,
-        customer_phone=order_data.customer_phone,
-        customer_address=order_data.customer_address,
-        customer_whatsapp=order_data.customer_whatsapp or order_data.customer_phone,
-        occasion=order_data.occasion,
-        order_notes=order_data.order_notes,
-        special_instructions=order_data.special_instructions,
-        reference_images=order_data.reference_images,
-        items=order_items,
-        discount_percent=order_data.discount_percent,
-        discount_amount=order_data.discount_amount or 0,  # 🎯 FIX: Convert None to 0
-        discount_reason=order_data.discount_reason,
-        expected_delivery_date=order_data.expected_delivery_date,
-        source=order_data.source,
-        voice_recordings=order_data.voice_recordings,
-        scanned_order_image=order_data.scanned_order_image,
-        created_by=current_user["id"],
-        created_by_name=current_user.get("username"),
-        status_history=[{
-            "status": "booked",
-            "timestamp": get_ist_now_isoformat(),
-            "by": current_user.get("username"),
-            "notes": "Order created"
-        }]
-    )
+                    if existing_customer:
+                        customer_id = existing_customer["id"]
+                    else:
+                        new_customer = {
+                            "id": str(uuid.uuid4()),
+                            "name": order_data.customer_name,
+                            "phone": order_data.customer_phone,
+                            "whatsapp": order_data.customer_whatsapp or order_data.customer_phone,
+                            "address": order_data.customer_address,
+                            "source": "order",
+                            "created_at": get_ist_now_isoformat(),
+                            "created_by": current_user["id"]
+                        }
+                        await database.db.customers.insert_one(new_customer, session=session)
+                        customer_id = new_customer["id"]
+                        logging.info(f"Created customer record for {order_data.customer_name}")
 
-    # Save order
-    await database.db.orders.insert_one(order.dict())
+                # Create order (INSIDE TRANSACTION)
+                order = Order(
+                    order_number=order_number,
+                    customer_id=customer_id,
+                    customer_name=order_data.customer_name,
+                    customer_phone=order_data.customer_phone,
+                    customer_address=order_data.customer_address,
+                    customer_whatsapp=order_data.customer_whatsapp or order_data.customer_phone,
+                    occasion=order_data.occasion,
+                    order_notes=order_data.order_notes,
+                    special_instructions=order_data.special_instructions,
+                    reference_images=order_data.reference_images,
+                    items=order_items,
+                    discount_percent=order_data.discount_percent,
+                    discount_amount=order_data.discount_amount or 0,
+                    discount_reason=order_data.discount_reason,
+                    expected_delivery_date=order_data.expected_delivery_date,
+                    source=order_data.source,
+                    voice_recordings=order_data.voice_recordings,
+                    scanned_order_image=order_data.scanned_order_image,
+                    created_by=current_user["id"],
+                    created_by_name=current_user.get("username"),
+                    status_history=[{
+                        "status": "booked",
+                        "timestamp": get_ist_now_isoformat(),
+                        "by": current_user.get("username"),
+                        "notes": "Order created"
+                    }]
+                )
 
-    # Record advance payment if provided
-    if order_data.advance_amount and order_data.advance_amount > 0:
-        receipt_number = await generate_receipt_number()
+                # Save order (INSIDE TRANSACTION)
+                await database.db.orders.insert_one(order.dict(), session=session)
 
-        payment = OrderPayment(
-            order_id=order.id,
-            order_number=order.order_number,
-            customer_name=order.customer_name,
-            customer_phone=order.customer_phone,
-            amount=order_data.advance_amount,
-            payment_method=order_data.advance_payment_method,
-            receipt_number=receipt_number,
-            order_total=order.grand_total,
-            previous_paid=0,
-            total_paid_after=order_data.advance_amount,
-            balance_after=order.grand_total - order_data.advance_amount,
-            notes=order_data.advance_notes or "Advance payment",
-            received_by=current_user["id"],
-            received_by_name=current_user.get("username")
-        )
+                # Record advance payment if provided (INSIDE TRANSACTION)
+                if order_data.advance_amount and order_data.advance_amount > 0:
+                    receipt_number = await generate_receipt_number()
 
-        await database.db.order_payments.insert_one(payment.dict())
+                    payment = OrderPayment(
+                        order_id=order.id,
+                        order_number=order.order_number,
+                        customer_name=order.customer_name,
+                        customer_phone=order.customer_phone,
+                        amount=order_data.advance_amount,
+                        payment_method=order_data.advance_payment_method,
+                        receipt_number=receipt_number,
+                        order_total=order.grand_total,
+                        previous_paid=0,
+                        total_paid_after=order_data.advance_amount,
+                        balance_after=order.grand_total - order_data.advance_amount,
+                        notes=order_data.advance_notes or "Advance payment",
+                        received_by=current_user["id"],
+                        received_by_name=current_user.get("username")
+                    )
 
-        # Update order payment tracking
-        await database.db.orders.update_one(
-            {"id": order.id},
-            {"$set": {
-                "total_paid": order_data.advance_amount,
-                "balance_remaining": order.grand_total - order_data.advance_amount,
-                "payment_count": 1,
-                "payment_percentage": round((order_data.advance_amount / order.grand_total) * 100, 2)
-            }}
-        )
+                    await database.db.order_payments.insert_one(payment.dict(), session=session)
 
-        # Re-fetch order with updated payment info
-        order_dict = await database.db.orders.find_one({"id": order.id})
-        order = Order(**order_dict)
+                    # Update order payment tracking (INSIDE TRANSACTION)
+                    await database.db.orders.update_one(
+                        {"id": order.id},
+                        {"$set": {
+                            "total_paid": order_data.advance_amount,
+                            "balance_remaining": order.grand_total - order_data.advance_amount,
+                            "payment_count": 1,
+                            "payment_percentage": round((order_data.advance_amount / order.grand_total) * 100, 2)
+                        }},
+                        session=session  # ✅ Use transaction session
+                    )
 
-    # Audit log
+                    # Re-fetch order with updated payment info (INSIDE TRANSACTION)
+                    order_dict = await database.db.orders.find_one({"id": order.id}, session=session)
+                    order = Order(**order_dict)
+
+                # ✅ COMMIT TRANSACTION - All operations succeed together
+                await session.commit_transaction()
+                
+                logging.info(f"✅ Order {order_number} created successfully with transaction")
+
+            except Exception as e:
+                # ❌ ROLLBACK - If ANY step fails, delete EVERYTHING
+                await session.abort_transaction()
+                logging.error(f"❌ Order creation failed, transaction rolled back: {e}")
+                raise
+
+    # Audit log (AFTER transaction commits successfully)
     await create_audit_log(
         action="create",
         resource_type="order",
@@ -304,7 +313,7 @@ async def create_order(
         }
     )
 
-    # 📱 Send WhatsApp order confirmation
+    # 📱 Send WhatsApp order confirmation (AFTER transaction commits)
     try:
         from app.services.whatsapp_service import (
             send_whatsapp_message,
@@ -321,8 +330,6 @@ async def create_order(
 
         if whatsapp_result.get("success"):
             logging.info(f"✅ WhatsApp order confirmation sent to {order.customer_phone}")
-        else:
-            logging.warning(f"⚠️ WhatsApp failed: {whatsapp_result.get('error')}")
 
     except Exception as e:
         logging.error(f"❌ WhatsApp notification error: {e}")
