@@ -84,6 +84,11 @@ const CustomerInstallments = () => {
   const [followUpTarget, setFollowUpTarget] = useState(null); // { type: 'debit'|'plan', data: {...} }
   const [followUpDate, setFollowUpDate] = useState('');
 
+  // 🐛 DEBUG: Track component re-renders and showRecordPayment changes
+  useEffect(() => {
+    console.log('🔄 [RENDER DEBUG] Component re-rendered. showRecordPayment:', showRecordPayment);
+  });
+
   // Notification state
   const [reminderSchedulerId, setReminderSchedulerId] = useState(null);
   const [showReminders, setShowReminders] = useState(false);
