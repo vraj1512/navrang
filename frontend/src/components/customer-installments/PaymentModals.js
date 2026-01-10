@@ -13,13 +13,28 @@ import { toast } from 'sonner';
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
   if (!isOpen) return null;
 
+  const handleBackdropClick = (e) => {
+    // Only close if clicking the backdrop itself, not its children
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn"
+      onClick={handleBackdropClick}
+    >
       <Card className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}>
         <div className="sticky top-0 bg-gradient-to-r from-amber-500 to-orange-600 p-5 flex justify-between items-center z-10">
           <h3 className="text-xl font-bold text-white">{title}</h3>
           <button
-            onClick={onClose}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onClose();
+            }}
+            type="button"
             className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors"
           >
             <X className="h-5 w-5" />
