@@ -40,6 +40,8 @@ import InstallmentPlansView from '../components/customer-installments/Installmen
 import DebitManagement from '../components/customer-installments/DebitManagement';
 import PaymentModals from '../components/customer-installments/PaymentModals';
 import DebitPaymentModal from '../components/customer-installments/DebitPaymentModal';
+import InstallmentPaymentModal from '../components/customer-installments/InstallmentPaymentModal';
+import ReminderModal from '../components/customer-installments/ReminderModal';
 
 
 const CustomerInstallments = () => {
@@ -1165,20 +1167,31 @@ const CustomerInstallments = () => {
                 onViewModeChange={setViewMode}
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
-                  setSelectedPlan(plan);
-                  setPlanPaymentContext({
-                    plan,
-                    form: {
-                      plan_id: plan.id,
-                      amount: '',
-                      payment_date: new Date().toISOString().split('T')[0],
-                      payment_type: 'regular',
-                      payment_method: 'cash',
-                      notes: ''
-                    }
-                  });
+                  console.log('🟢 Pay Now clicked for plan:', plan);
+                  // Use setTimeout to ensure event fully completes before opening modal
+                  setTimeout(() => {
+                    console.log('🟢 Opening installment payment modal');
+                    setSelectedPlan(plan);
+                    setPlanPaymentContext({
+                      plan,
+                      form: {
+                        plan_id: plan.id,
+                        amount: plan.installment_amount?.toString() || '',
+                        payment_date: new Date().toISOString().split('T')[0],
+                        payment_type: 'regular',
+                        payment_method: 'cash',
+                        notes: ''
+                      }
+                    });
+                  }, 0);
                 }}
-                onSetFollowUp={handleSetFollowUp}
+                onSetFollowUp={(type, data) => {
+                  console.log('🔔 Set Reminder clicked');
+                  setTimeout(() => {
+                    console.log('🔔 Opening reminder modal');
+                    handleSetFollowUp(type, data);
+                  }, 0);
+                }}
                 onEditPayment={handleEditPayment}
                 onDeletePayment={handleDeletePayment}
                 onAddPlan={() => setShowAddPlan(true)}
@@ -1239,24 +1252,28 @@ const CustomerInstallments = () => {
                   });
                 }}
                 onSetFollowUp={(debit) => {
-                  if (!debit) {
-                    toast.error('Unable to open follow-up reminder. Please refresh and try again.');
-                    return;
-                  }
+                  console.log('🔔 Set Reminder clicked for debit');
+                  setTimeout(() => {
+                    if (!debit) {
+                      toast.error('Unable to open follow-up reminder. Please refresh and try again.');
+                      return;
+                    }
 
-                  const normalizedDebit = normalizeDebit(debit);
+                    const normalizedDebit = normalizeDebit(debit);
 
-                  if (!normalizedDebit) {
-                    toast.error('Pending bill data not available.');
-                    return;
-                  }
+                    if (!normalizedDebit) {
+                      toast.error('Pending bill data not available.');
+                      return;
+                    }
 
-                  // Ensure debits state is populated
-                  if (!customerDebits || customerDebits.length === 0) {
-                    fetchCustomerDebits(selectedCustomer?.id, { silent: true });
-                  }
+                    // Ensure debits state is populated
+                    if (!customerDebits || customerDebits.length === 0) {
+                      fetchCustomerDebits(selectedCustomer?.id, { silent: true });
+                    }
 
-                  handleSetFollowUp('debit', normalizedDebit);
+                    console.log('🔔 Opening reminder modal for debit');
+                    handleSetFollowUp('debit', normalizedDebit);
+                  }, 0);
                 }}
                 onDeleteDebit={handleDeleteDebit}
                 onAddDebit={() => setShowAddDebit(true)}
@@ -1290,8 +1307,8 @@ const CustomerInstallments = () => {
           onCloseAddPlan={() => setShowAddPlan(false)}
           isSubmittingPlan={isSubmittingPlan}
 
-          // Payment modals
-          showRecordPayment={!!planPaymentContext}
+          // Payment modals (Record Payment now handled by standalone modal)
+          showRecordPayment={false}
           showEditPayment={!!editingPayment}
           paymentForm={planPaymentContext?.form}
           editPaymentForm={editPaymentForm}
@@ -1332,8 +1349,8 @@ const CustomerInstallments = () => {
           onCloseVoucherModal={() => setShowVoucherModal(false)}
           onShareVoucherWhatsApp={shareVoucherWhatsApp}
 
-          // Follow-up modal
-          showFollowUpModal={!!followUpTarget}
+          // Follow-up modal (now handled by standalone modal)
+          showFollowUpModal={false}
           followUpTarget={followUpTarget}
           followUpDate={followUpDate}
           onFollowUpDateChange={setFollowUpDate}
@@ -1345,13 +1362,15 @@ const CustomerInstallments = () => {
           formatDate={formatDate}
         />
 
-        {/* NEW: Standalone Debit Payment Modal */}
+        {/* STANDALONE MODALS - Completely isolated with event protection */}
+
+        {/* Standalone Debit Payment Modal */}
         <DebitPaymentModal
           isOpen={!!selectedDebit}
           debit={selectedDebit}
           paymentForm={debitPaymentForm}
           onFormChange={(field, value) => {
-            console.log(`📝 Form field changed: ${field} = ${value}`);
+            console.log(`📝 Debit payment form field changed: ${field} = ${value}`);
             setDebitPaymentForm(prev => ({ ...prev, [field]: value }));
           }}
           onSubmit={handleDebitPayment}
@@ -1365,6 +1384,40 @@ const CustomerInstallments = () => {
               notes: ''
             });
           }}
+        />
+
+        {/* Standalone Installment Payment Modal */}
+        <InstallmentPaymentModal
+          isOpen={!!planPaymentContext}
+          plan={planPaymentContext?.plan}
+          paymentForm={planPaymentContext?.form}
+          onFormChange={(field, value) => {
+            console.log(`📝 Installment payment form field changed: ${field} = ${value}`);
+            setPlanPaymentContext(prev => prev ? {...prev, form: {...prev.form, [field]: value}} : null);
+          }}
+          onSubmit={handleRecordPayment}
+          onClose={() => {
+            console.log('🔴 Closing installment payment modal');
+            setPlanPaymentContext(null);
+          }}
+        />
+
+        {/* Standalone Reminder Modal */}
+        <ReminderModal
+          isOpen={!!followUpTarget}
+          target={followUpTarget}
+          followUpDate={followUpDate}
+          onDateChange={(date) => {
+            console.log(`📅 Follow-up date changed: ${date}`);
+            setFollowUpDate(date);
+          }}
+          onSave={handleSaveFollowUp}
+          onClose={() => {
+            console.log('🔴 Closing reminder modal');
+            setFollowUpTarget(null);
+            setFollowUpDate('');
+          }}
+          formatDate={formatDate}
         />
 
       </div>
