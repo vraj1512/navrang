@@ -39,6 +39,7 @@ import CustomerDetails from '../components/customer-installments/CustomerDetails
 import InstallmentPlansView from '../components/customer-installments/InstallmentPlansView';
 import DebitManagement from '../components/customer-installments/DebitManagement';
 import PaymentModals from '../components/customer-installments/PaymentModals';
+import DebitPaymentModal from '../components/customer-installments/DebitPaymentModal';
 
 
 const CustomerInstallments = () => {
@@ -1233,12 +1234,12 @@ const CustomerInstallments = () => {
             setEditingPayment(null);
           }}
 
-          // Debit modals
+          // Debit modals (only Add Debit - Payment modal handled separately now)
           showAddDebit={showAddDebit}
-          showDebitPayment={showDebitPayment}
+          showDebitPayment={false}
           debitForm={debitForm}
           debitPaymentForm={debitPaymentForm}
-          selectedDebit={selectedDebit}
+          selectedDebit={null}
           selectedCustomer={selectedCustomer}
           onDebitFormChange={(field, value) => setDebitForm(prev => ({ ...prev, [field]: value }))}
           onDebitPaymentFormChange={(field, value) => setDebitPaymentForm(prev => ({ ...prev, [field]: value }))}
@@ -1246,15 +1247,9 @@ const CustomerInstallments = () => {
           onDebitPayment={handleDebitPayment}
           onCloseDebitModals={() => {
             setShowAddDebit(false);
-            setShowDebitPayment(false);
-            setSelectedDebit(null);
             setDebitForm({
               customer_id: selectedCustomer?.id || '',
               total_amount: '', owed_amount: '', description: '', due_date: ''
-            });
-            setDebitPaymentForm({
-              payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
-              payment_method: 'cash', notes: ''
             });
           }}
 
@@ -1277,6 +1272,29 @@ const CustomerInstallments = () => {
             setFollowUpDate('');
           }}
           formatDate={formatDate}
+        />
+
+        {/* NEW: Standalone Debit Payment Modal */}
+        <DebitPaymentModal
+          isOpen={showDebitPayment}
+          debit={selectedDebit}
+          paymentForm={debitPaymentForm}
+          onFormChange={(field, value) => {
+            console.log(`📝 Form field changed: ${field} = ${value}`);
+            setDebitPaymentForm(prev => ({ ...prev, [field]: value }));
+          }}
+          onSubmit={handleDebitPayment}
+          onClose={() => {
+            console.log('🔴 Closing debit payment modal');
+            setShowDebitPayment(false);
+            setSelectedDebit(null);
+            setDebitPaymentForm({
+              payment_amount: '',
+              payment_date: new Date().toISOString().split('T')[0],
+              payment_method: 'cash',
+              notes: ''
+            });
+          }}
         />
 
       </div>
