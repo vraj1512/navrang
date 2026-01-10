@@ -33,6 +33,7 @@ const Dashboard = () => {
     if (saved !== null) return saved === 'true';
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
+  const [versions, setVersions] = useState({ frontend: null, backend: null });
 
   useEffect(() => {
     if (darkMode) {
@@ -47,6 +48,25 @@ const Dashboard = () => {
     setDarkMode(newMode);
     localStorage.setItem('darkMode', newMode.toString());
   };
+
+  // Fetch version info for admins
+  useEffect(() => {
+    if (hasRole(['admin'])) {
+      // Frontend version
+      fetch('/VERSION')
+        .then(res => res.text())
+        .then(version => setVersions(prev => ({ ...prev, frontend: version.trim() })))
+        .catch(err => console.error('Failed to fetch frontend version:', err));
+
+      // Backend version
+      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/detailed`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      })
+        .then(res => res.json())
+        .then(data => setVersions(prev => ({ ...prev, backend: data.version })))
+        .catch(err => console.error('Failed to fetch backend version:', err));
+    }
+  }, [hasRole]);
 
   const handleLogout = () => {
     logout();
@@ -194,9 +214,19 @@ const Dashboard = () => {
               <h1 className="text-xl md:text-3xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
                 Navrang Jewellers
               </h1>
-              <p className="text-xs md:text-sm text-slate-600 dark:text-gray-400 mt-0.5">
-                {getGreeting()}, <span className="font-semibold">{user?.full_name}</span>!
-              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <p className="text-xs md:text-sm text-slate-600 dark:text-gray-400">
+                  {getGreeting()}, <span className="font-semibold">{user?.full_name}</span>!
+                </p>
+                {/* Version Display - Admin Only */}
+                {hasRole(['admin']) && versions.frontend && versions.backend && (
+                  <div className="text-[10px] text-slate-500 dark:text-gray-500 font-mono px-2 py-0.5 bg-slate-100 dark:bg-gray-700 rounded flex gap-1.5">
+                    <span title={`Frontend: ${versions.frontend}`} className="text-emerald-600 dark:text-emerald-400">FE:{versions.frontend.substring(0,7)}</span>
+                    <span className="text-slate-400">•</span>
+                    <span title={`Backend: ${versions.backend}`} className="text-cyan-600 dark:text-cyan-400">BE:{versions.backend.substring(0,7)}</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 md:gap-3">
