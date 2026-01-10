@@ -9,7 +9,6 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { toast } from "sonner";
-import { Toaster } from "../components/ui/sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
 import {
   ArrowLeft,
@@ -673,7 +672,6 @@ const LedgerView = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
-      <Toaster position="top-right" />
 
       {/* 🎨 REDESIGNED: Modern Header with Gradient */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40 shadow-sm">

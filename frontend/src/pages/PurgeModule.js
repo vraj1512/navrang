@@ -5,7 +5,6 @@ import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
 import { toast } from "sonner";
-import { Toaster } from "../components/ui/sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Trash2, AlertTriangle, CheckCircle, Database, FileX } from "lucide-react";
 
@@ -110,7 +109,6 @@ const PurgeModule = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      <Toaster position="top-right" richColors />
       <ConfirmDialog {...confirmDialog} onClose={() => setConfirmDialog({ ...confirmDialog, open: false })} />
 
       {/* Modern Header */}
