@@ -87,7 +87,7 @@ const Header = ({ title, subtitle }) => {
             <div className="text-right hidden lg:block">
               <p className="text-sm font-medium text-foreground truncate max-w-24">{user?.full_name}</p>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">{user?.role}</p>
-              {isAdmin && isAdmin() && (
+              {isAdmin && isAdmin() && versions.frontend && versions.backend && (
                 <div className="text-[10px] text-muted-foreground/60 font-mono mt-0.5 flex gap-1">
                   <span title={`Frontend: ${versions.frontend}`}>FE:{versions.frontend.substring(0,7)}</span>
                   <span title={`Backend: ${versions.backend}`}>BE:{versions.backend.substring(0,7)}</span>
