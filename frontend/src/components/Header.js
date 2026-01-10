@@ -87,13 +87,15 @@ const Header = ({ title, subtitle }) => {
             <div className="text-right hidden lg:block">
               <p className="text-sm font-medium text-foreground truncate max-w-24">{user?.full_name}</p>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">{user?.role}</p>
-              {isAdmin && isAdmin() && versions.frontend && versions.backend && (
-                <div className="text-[10px] text-muted-foreground/60 font-mono mt-0.5 flex gap-1">
-                  <span title={`Frontend: ${versions.frontend}`}>FE:{versions.frontend.substring(0,7)}</span>
-                  <span title={`Backend: ${versions.backend}`}>BE:{versions.backend.substring(0,7)}</span>
-                </div>
-              )}
             </div>
+
+            {/* Version Display - Now visible on all screens for admins */}
+            {isAdmin && isAdmin() && versions.frontend && versions.backend && (
+              <div className="text-[10px] text-muted-foreground/60 font-mono flex gap-1 px-2 py-1 bg-muted/30 rounded">
+                <span title={`Frontend: ${versions.frontend}`}>FE:{versions.frontend.substring(0,7)}</span>
+                <span title={`Backend: ${versions.backend}`}>BE:{versions.backend.substring(0,7)}</span>
+              </div>
+            )}
 
             <div className="flex items-center space-x-0.5 sm:space-x-2">
               {/* Notification Bell - Integrated before dark mode toggle */}
