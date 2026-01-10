@@ -75,7 +75,27 @@ export const apiCall = async (method, url, data = null) => {
 export const get = (url) => apiCall('GET', url);
 export const post = (url, data) => apiCall('POST', url, data);
 export const put = (url, data) => apiCall('PUT', url, data);
+export const patch = (url, data) => apiCall('PATCH', url, data);
 export const del = (url) => apiCall('DELETE', url);
+
+// File upload with FormData (multipart/form-data)
+export const postFormData = async (url, formData) => {
+  try {
+    const response = await apiClient.post(url, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+    return response;
+  } catch (error) {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('nj_user');
+      sessionStorage.removeItem('nj_user');
+      window.location.href = '/login';
+    }
+    throw error;
+  }
+};
 
 // Pagination helper - builds query string for paginated requests
 export const buildPaginatedUrl = (baseUrl, { page = 1, pageSize = 50, ...otherParams } = {}) => {

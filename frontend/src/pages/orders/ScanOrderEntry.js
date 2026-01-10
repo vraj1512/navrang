@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Camera, Upload, RotateCw, CheckCircle2, Star, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { postFormData } from '../../utils/api';
 
 /**
  * 📷 SCAN ORDER ENTRY - OCR-Powered Order Book Scanning
@@ -56,17 +57,10 @@ const ScanOrderEntry = () => {
       const formData = new FormData();
       formData.append('image', selectedImage.file);
 
-      const response = await fetch('/api/ai/vision/scan-order-form', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: formData
-      });
+      const response = await postFormData('/ai/vision/scan-order-form', formData);
+      const data = response.data;
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      if (data.success) {
         setExtractedData(data);
         toast.success('Order data extracted successfully!');
       } else {

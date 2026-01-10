@@ -861,8 +861,6 @@ const LedgerView = () => {
             {/* 🎨 Supplier Returns Section */}
             {(() => {
               const returns = filteredEntries ? filteredEntries.filter(e => e.isSupplierReturn) : [];
-              console.log('🎨 RENDER DEBUG: Supplier returns count:', returns.length);
-              console.log('🎨 RENDER DEBUG: Returns:', returns);
               return returns.length > 0;
             })() && (
               <div className="mb-8">

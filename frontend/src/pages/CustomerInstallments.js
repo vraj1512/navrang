@@ -1130,9 +1130,17 @@ const CustomerInstallments = () => {
                 onViewModeChange={setViewMode}
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
+                  console.log('🎯 [MODAL DEBUG] onRecordPayment triggered for plan:', plan.id);
+                  console.log('🎯 [MODAL DEBUG] Current showRecordPayment state:', showRecordPayment);
                   setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
                   setSelectedPlan(plan);
                   setShowRecordPayment(true);
+                  console.log('🎯 [MODAL DEBUG] setShowRecordPayment(true) called');
+                  
+                  // Debug: Check if state actually changed
+                  setTimeout(() => {
+                    console.log('🎯 [MODAL DEBUG] showRecordPayment state after 100ms:', showRecordPayment);
+                  }, 100);
                 }}
                 onSetFollowUp={handleSetFollowUp}
                 onEditPayment={handleEditPayment}
@@ -1229,6 +1237,8 @@ const CustomerInstallments = () => {
           onRecordPayment={handleRecordPayment}
           onUpdatePayment={handleUpdatePayment}
           onClosePaymentModals={() => {
+            console.log('🎯 [MODAL DEBUG] onClosePaymentModals called');
+            console.log('🎯 [MODAL DEBUG] Stack trace:', new Error().stack);
             setShowRecordPayment(false);
             setShowEditPayment(false);
             setEditingPayment(null);

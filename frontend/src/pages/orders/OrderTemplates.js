@@ -15,6 +15,7 @@ import {
   Filter
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
+import { get, post, del } from '../../utils/api';
 
 /**
  * 📋 Order Templates Management - Phase 16
@@ -57,34 +58,17 @@ const OrderTemplates = () => {
         params.append('search', searchQuery);
       }
 
-      const response = await fetch(`/api/order-templates?${params.toString()}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      if (!response.ok) {
-        // HTTP error (401, 403, 500, etc.)
-        console.error('HTTP error:', response.status);
-        toast.error(`Failed to load templates (${response.status})`);
-        setTemplates([]);
-        return;
-      }
-
-      const data = await response.json();
-
+      const data = await get(`/order-templates?${params.toString()}`);
+      
       if (data.success) {
-        // Success - even if templates array is empty
         setTemplates(data.templates || []);
       } else {
-        // API returned success: false
-        console.error('API error:', data.detail);
         toast.error(data.detail || 'Failed to load templates');
         setTemplates([]);
       }
     } catch (error) {
       console.error('Fetch templates error:', error);
-      toast.error('Network error - Failed to load templates');
+      toast.error('Failed to load templates');
       setTemplates([]);
     } finally {
       setLoading(false);
@@ -97,16 +81,8 @@ const OrderTemplates = () => {
     }
 
     try {
-      const response = await fetch(`/api/order-templates/${templateId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      const data = await del(`/order-templates/${templateId}`);
+      if (data.success) {
         toast.success('Template deleted successfully');
         fetchTemplates();
       } else {
@@ -121,12 +97,7 @@ const OrderTemplates = () => {
   const handleUseTemplate = async (template) => {
     try {
       // Increment usage count
-      await fetch(`/api/order-templates/${template.id}/use`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
+      await post(`/order-templates/${template.id}/use`, {});
 
       // Navigate to create order page with template pre-filled
       navigate('/orders/create', {

@@ -14,6 +14,7 @@ import {
   Unlock
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
+import { get, post, patch } from '../../utils/api';
 
 /**
  * 📋 Order Template Form - Phase 16
@@ -68,15 +69,9 @@ const OrderTemplateForm = () => {
   const fetchTemplate = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/order-templates/${id}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
+      const data = await get(`/order-templates/${id}`);
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      if (data.success) {
         setFormData({
           template_name: data.template.template_name,
           template_name_english: data.template.template_name_english || '',
@@ -108,21 +103,14 @@ const OrderTemplateForm = () => {
 
     setLoading(true);
     try {
-      const url = isEdit ? `/api/order-templates/${id}` : '/api/order-templates';
-      const method = isEdit ? 'PATCH' : 'POST';
+      let data;
+      if (isEdit) {
+        data = await patch(`/order-templates/${id}`, formData);
+      } else {
+        data = await post('/order-templates', formData);
+      }
 
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify(formData)
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      if (data.success) {
         toast.success(isEdit ? 'Template updated successfully!' : 'Template created successfully!');
         navigate('/orders/templates');
       } else {

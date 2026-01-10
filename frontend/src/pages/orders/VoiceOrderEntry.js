@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { postFormData } from '../../utils/api';
 
 /**
  * 🎤 VOICE ORDER ENTRY - AI-Powered Speech-to-Order
@@ -93,17 +94,10 @@ const VoiceOrderEntry = () => {
       const formData = new FormData();
       formData.append('audio_file', audioBlob, 'voice_order.webm');
 
-      const response = await fetch('/api/ai/voice/extract-order', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: formData
-      });
+      const response = await postFormData('/ai/voice/extract-order', formData);
+      const data = response.data;
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      if (data.success) {
         setExtractedData(data);
         toast.success('Order details extracted successfully!');
       } else {
