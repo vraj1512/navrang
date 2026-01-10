@@ -134,54 +134,54 @@ const OrderList = () => {
       <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
         {/* 🏆 LUXURY GOLD HEADER */}
         <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
-          <div className="p-4">
-            <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 md:p-4">
+            <div className="flex items-center gap-2 md:gap-3 mb-3 md:mb-4">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm"
+                className="text-white hover:bg-white/20 backdrop-blur-sm p-2"
                 title="Back to Dashboard"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4 md:h-5 md:w-5" />
               </Button>
-              <div className="flex items-center gap-3 flex-1">
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <Package className="h-6 w-6 text-white animate-pulse" />
+              <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
+                <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg md:rounded-xl">
+                  <Package className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
                 </div>
-                <div>
-                  <h1 className="text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
-                    All Orders
-                    <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                    <span>All Orders</span>
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-yellow-200 animate-pulse" />
                   </h1>
-                  <p className="text-xs text-emerald-100">Total: {orders.length} jewellery orders</p>
+                  <p className="text-[10px] md:text-xs text-emerald-100">Total: {orders.length} jewellery orders</p>
                 </div>
               </div>
             </div>
 
             {/* Search */}
-            <div className="flex gap-2 mb-3">
+            <div className="flex gap-2 mb-2 md:mb-3">
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-700" />
+                <Search className="absolute left-2 md:left-3 top-1/2 transform -translate-y-1/2 h-3 w-3 md:h-4 md:w-4 text-emerald-700" />
                 <Input
                   type="text"
                   placeholder="Search by order #, customer..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                  className="pl-10 bg-white/90 backdrop-blur-sm border-gray-300 focus:border-white focus:ring-white"
+                  className="pl-8 md:pl-10 text-sm md:text-base h-9 md:h-10 bg-white/90 backdrop-blur-sm border-gray-300 focus:border-white focus:ring-white"
                 />
               </div>
               <Button
                 onClick={handleSearch}
-                className="bg-white/90 text-emerald-700 hover:bg-white font-bold"
+                className="bg-white/90 text-emerald-700 hover:bg-white font-bold text-sm md:text-base px-3 md:px-4 h-9 md:h-10"
               >
                 Go
               </Button>
             </div>
 
             {/* Status Filter */}
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <div className="flex gap-1.5 md:gap-2 overflow-x-auto pb-2 scrollbar-hide">
               {statusOptions.map(option => (
                 <Button
                   key={option.value}
