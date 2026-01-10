@@ -18,6 +18,8 @@ Endpoints:
 
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
+from pymongo import ReturnDocument
+from app import database
 from app.database import db
 from app.dependencies import get_current_user
 from app.models.user import UserRole
@@ -44,17 +46,23 @@ def require_role(allowed_roles: List[UserRole]):
 
 
 async def get_or_create_balance(purity: str) -> dict:
-    """Get existing balance or create new one for purity"""
-    balance = await db.inventory_balances.find_one({"purity": purity})
+    """Get existing balance or create new one for purity atomically"""
+    normalized = purity.upper().strip()
+    new_balance = GoldInventoryBalance(purity=normalized)
+    balance_dict = new_balance.model_dump() if hasattr(new_balance, 'model_dump') else new_balance.dict()
 
-    if not balance:
-        # Create new balance
-        new_balance = GoldInventoryBalance(purity=purity)
-        balance_dict = new_balance.model_dump() if hasattr(new_balance, 'model_dump') else new_balance.dict()
-        await db.inventory_balances.insert_one(balance_dict)
-        balance = balance_dict
+    for _ in range(3):
+        balance = await db.inventory_balances.find_one_and_update(
+            {"purity": normalized},
+            {"$setOnInsert": balance_dict},
+            upsert=True,
+            return_document=ReturnDocument.AFTER
+        )
 
-    return balance
+        if balance:
+            return balance
+
+    raise HTTPException(status_code=500, detail="Unable to load inventory balance")
 
 
 async def update_balance(purity: str, quantity_change: float) -> dict:
@@ -63,26 +71,49 @@ async def update_balance(purity: str, quantity_change: float) -> dict:
 
     Returns updated balance
     """
-    balance = await get_or_create_balance(purity)
+    normalized = purity.upper().strip()
+    await get_or_create_balance(normalized)
 
-    new_stock = balance["current_stock_grams"] + quantity_change
-    new_available = new_stock - balance.get("allocated_stock_grams", 0)
+    last_updated = get_ist_now_isoformat()
 
-    if new_stock < 0:
-        raise ValueError(f"Insufficient stock for {purity}. Current: {balance['current_stock_grams']}g, Requested: {abs(quantity_change)}g")
+    filter_query = {"purity": normalized}
+    if quantity_change < 0:
+        filter_query["available_stock_grams"] = {"$gte": abs(quantity_change) - 1e-9}
 
-    # Update atomically
-    result = await db.inventory_balances.find_one_and_update(
-        {"purity": purity},
-        {
-            "$set": {
-                "current_stock_grams": new_stock,
-                "available_stock_grams": new_available,
-                "last_updated": get_ist_now_isoformat()
-            }
+    update_operations = {
+        "$inc": {
+            "current_stock_grams": quantity_change,
+            "available_stock_grams": quantity_change
         },
-        return_document=True
+        "$set": {
+            "last_updated": last_updated
+        }
+    }
+
+    result = await db.inventory_balances.find_one_and_update(
+        filter_query,
+        update_operations,
+        return_document=ReturnDocument.AFTER
     )
+
+    if result is None:
+        raise ValueError(f"Insufficient available stock for {normalized}.")
+
+    if result["current_stock_grams"] < -1e-6 or result["available_stock_grams"] < -1e-6:
+        # Roll back immediately to prevent corruption
+        await db.inventory_balances.find_one_and_update(
+            {"purity": normalized},
+            {
+                "$inc": {
+                    "current_stock_grams": -quantity_change,
+                    "available_stock_grams": -quantity_change
+                },
+                "$set": {"last_updated": get_ist_now_isoformat()}
+            }
+        )
+        raise ValueError(
+            f"Insufficient stock for {normalized}. Operation cancelled."
+        )
 
     return result
 
@@ -203,7 +234,10 @@ async def create_transaction(
         )
 
         transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-        await db.inventory_transactions.insert_one(transaction_dict)
+        insert_result = await db.inventory_transactions.insert_one(transaction_dict)
+        if not insert_result.inserted_id:
+            logging.error("Failed to record inventory transaction for purity %s", request.purity)
+            raise HTTPException(status_code=500, detail="Failed to record inventory transaction")
 
         logging.info(f"Inventory transaction created: {transaction.id} - {request.purity} {request.quantity_grams}g by {current_user['full_name']}")
 
@@ -259,27 +293,42 @@ async def allocate_order(
 
         # Create allocation transactions
         allocations = []
+        created_transactions = []
+        successful_allocations = []
         for purity, total_weight in purity_allocations.items():
-            # Update allocated stock
-            balance = await get_or_create_balance(purity)
+            await get_or_create_balance(purity)
 
-            new_allocated = balance.get("allocated_stock_grams", 0) + total_weight
-            new_available = balance["current_stock_grams"] - new_allocated
-
-            if new_available < 0:
-                raise ValueError(f"Insufficient available stock for {purity}. Available: {balance['available_stock_grams']}g, Required: {total_weight}g")
-
-            # Update balance
-            await db.inventory_balances.update_one(
-                {"purity": purity},
+            updated_balance = await db.inventory_balances.find_one_and_update(
                 {
-                    "$set": {
-                        "allocated_stock_grams": new_allocated,
-                        "available_stock_grams": new_available,
-                        "last_updated": get_ist_now_isoformat()
-                    }
-                }
+                    "purity": purity,
+                    "available_stock_grams": {"$gte": total_weight - 1e-9}
+                },
+                {
+                    "$inc": {
+                        "allocated_stock_grams": total_weight,
+                        "available_stock_grams": -total_weight
+                    },
+                    "$set": {"last_updated": get_ist_now_isoformat()}
+                },
+                return_document=ReturnDocument.AFTER
             )
+
+            if not updated_balance:
+                # Rollback any previous allocations
+                for rollback_purity, rollback_weight in successful_allocations:
+                    await db.inventory_balances.find_one_and_update(
+                        {"purity": rollback_purity},
+                        {
+                            "$inc": {
+                                "allocated_stock_grams": -rollback_weight,
+                                "available_stock_grams": rollback_weight
+                            },
+                            "$set": {"last_updated": get_ist_now_isoformat()}
+                        }
+                    )
+                raise ValueError(
+                    f"Insufficient available stock for {purity}. Required: {total_weight}g"
+                )
 
             # Create transaction (negative for allocation)
             transaction = InventoryTransaction(
@@ -292,13 +341,17 @@ async def allocate_order(
                 order_number=order.get("order_number"),
                 created_by_id=current_user["id"],
                 created_by_name=current_user["full_name"],
-                balance_after_grams=balance["current_stock_grams"],
+                balance_after_grams=updated_balance["current_stock_grams"],
                 notes=f"Allocated {total_weight}g {purity} for order {order.get('order_number')}"
             )
 
             transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-            await db.inventory_transactions.insert_one(transaction_dict)
+            created_transactions.append(transaction_dict)
             allocations.append(transaction_dict)
+            successful_allocations.append((purity, total_weight))
+
+        if created_transactions:
+            await db.inventory_transactions.insert_many(created_transactions)
 
         logging.info(f"Inventory allocated for order {order.get('order_number')}")
 
@@ -346,21 +399,28 @@ async def release_order(
             purity = alloc["purity"]
             allocated_weight = abs(alloc["quantity_grams"])
 
-            # Update balance
-            balance = await get_or_create_balance(purity)
-            new_allocated = max(0, balance.get("allocated_stock_grams", 0) - allocated_weight)
-            new_available = balance["current_stock_grams"] - new_allocated
+            await get_or_create_balance(purity)
 
-            await db.inventory_balances.update_one(
-                {"purity": purity},
+            updated_balance = await db.inventory_balances.find_one_and_update(
                 {
-                    "$set": {
-                        "allocated_stock_grams": new_allocated,
-                        "available_stock_grams": new_available,
-                        "last_updated": get_ist_now_isoformat()
-                    }
-                }
+                    "purity": purity,
+                    "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
+                },
+                {
+                    "$inc": {
+                        "allocated_stock_grams": -allocated_weight,
+                        "available_stock_grams": allocated_weight
+                    },
+                    "$set": {"last_updated": get_ist_now_isoformat()}
+                },
+                return_document=ReturnDocument.AFTER
             )
+
+            if not updated_balance:
+                logging.error(
+                    f"Failed to release inventory for purity {purity}: insufficient allocated stock"
+                )
+                continue
 
             # Create return transaction
             transaction = InventoryTransaction(
@@ -373,12 +433,15 @@ async def release_order(
                 order_number=alloc.get("order_number"),
                 created_by_id=current_user["id"],
                 created_by_name=current_user["full_name"],
-                balance_after_grams=balance["current_stock_grams"],
+                balance_after_grams=updated_balance["current_stock_grams"],
                 notes=f"Released {allocated_weight}g {purity} from cancelled order"
             )
 
             transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-            await db.inventory_transactions.insert_one(transaction_dict)
+            insert_result = await db.inventory_transactions.insert_one(transaction_dict)
+            if not insert_result.inserted_id:
+                logging.error("Failed to record inventory allocation for order %s", order_id)
+                raise HTTPException(status_code=500, detail="Failed to record allocation transaction")
             releases.append(transaction_dict)
 
         logging.info(f"Inventory released for order {order_id}")

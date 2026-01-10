@@ -1,0 +1,159 @@
+"""Standalone scheduler worker entrypoint."""
+
+import asyncio
+import logging
+import os
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from app.config import Config
+from app.database import connect_to_mongodb, close_mongodb_connection
+from app.services.cache_service import connect_redis, close_redis, redis_client
+from app.scheduler.jobs import (
+    update_overdue_statuses,
+    create_payment_reminders,
+    send_pending_notifications,
+    process_order_reminders,
+    cleanup_old_cache,
+)
+from app.services.scheduled_reminders import (
+    send_delivery_reminders,
+    send_payment_reminders,
+    send_overdue_delivery_alerts,
+)
+
+LOCK_KEY = "scheduler:global_lock"
+LOCK_TTL_SECONDS = 60
+
+
+async def acquire_lock() -> bool:
+    if not redis_client:
+        logging.warning("Redis unavailable; cannot acquire scheduler lock")
+        return False
+
+    try:
+        result = await redis_client.set(
+            LOCK_KEY,
+            os.uname().nodename,
+            ex=LOCK_TTL_SECONDS,
+            nx=True
+        )
+        return bool(result)
+    except Exception as exc:
+        logging.error("Failed to acquire scheduler lock: %s", exc)
+        return False
+
+
+async def refresh_lock() -> None:
+    if not redis_client:
+        return
+    try:
+        await redis_client.expire(LOCK_KEY, LOCK_TTL_SECONDS)
+    except Exception as exc:
+        logging.error("Failed to refresh scheduler lock: %s", exc)
+
+
+async def release_lock() -> None:
+    if not redis_client:
+        return
+    try:
+        await redis_client.delete(LOCK_KEY)
+    except Exception as exc:
+        logging.error("Failed to release scheduler lock: %s", exc)
+
+
+async def setup_scheduler() -> AsyncIOScheduler:
+    scheduler = AsyncIOScheduler()
+
+    scheduler.add_job(
+        update_overdue_statuses,
+        CronTrigger(hour=2, minute=0),
+        id="update_overdue",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        create_payment_reminders,
+        CronTrigger(hour="*/6"),
+        id="create_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_pending_notifications,
+        CronTrigger(hour="*"),
+        id="send_notifications",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        process_order_reminders,
+        CronTrigger(hour=8, minute=0),
+        id="order_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        cleanup_old_cache,
+        CronTrigger(hour=3, minute=0),
+        id="cache_cleanup",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_delivery_reminders,
+        CronTrigger(hour=10, minute=0, timezone='Asia/Kolkata'),
+        id="whatsapp_delivery_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_payment_reminders,
+        CronTrigger(hour=17, minute=0, timezone='Asia/Kolkata'),
+        id="whatsapp_payment_reminders",
+        replace_existing=True
+    )
+
+    scheduler.add_job(
+        send_overdue_delivery_alerts,
+        CronTrigger(hour=11, minute=0, timezone='Asia/Kolkata'),
+        id="whatsapp_overdue_alerts",
+        replace_existing=True
+    )
+
+    return scheduler
+
+
+async def main():
+    logging.basicConfig(level=logging.INFO)
+    logging.info("Starting scheduler worker")
+
+    await connect_to_mongodb()
+    await connect_redis()
+
+    if not await acquire_lock():
+        logging.error("Scheduler lock not acquired; exiting")
+        await close_redis()
+        await close_mongodb_connection()
+        return
+
+    scheduler = await setup_scheduler()
+    scheduler.start()
+    logging.info("Scheduler started with %s jobs", len(scheduler.get_jobs()))
+
+    try:
+        while True:
+            await refresh_lock()
+            await asyncio.sleep(LOCK_TTL_SECONDS / 2)
+    except asyncio.CancelledError:
+        logging.info("Scheduler worker cancelled")
+    finally:
+        scheduler.shutdown(wait=False)
+        await release_lock()
+        await close_redis()
+        await close_mongodb_connection()
+        logging.info("Scheduler worker shutdown complete")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

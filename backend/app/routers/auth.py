@@ -29,8 +29,8 @@ async def get_user_from_db(username: str):
     return await database.db.users.find_one({"username": username})
 
 # Get config values
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
-ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
+ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
+ENVIRONMENT = Config.ENVIRONMENT
 
 
 @router.post("/auth/login", response_model=Token)
@@ -170,7 +170,11 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     # In production, set domain for subdomain sharing
     if is_production:
-        cookie_params["domain"] = ".zexus.co"  # Share between nj.zexus.co and api.nj.zexus.co
+        cookie_domain = Config.COOKIE_DOMAIN
+        if not cookie_domain:
+            logging.warning("⚠️ COOKIE_DOMAIN not configured; cookies limited to current host")
+        else:
+            cookie_params["domain"] = cookie_domain
 
     response.set_cookie(**cookie_params)
 
@@ -218,7 +222,11 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
     }
 
     if is_production:
-        cookie_params["domain"] = ".zexus.co"
+        cookie_domain = Config.COOKIE_DOMAIN
+        if not cookie_domain:
+            logging.warning("⚠️ COOKIE_DOMAIN not configured; logout cookie limited to current host")
+        else:
+            cookie_params["domain"] = cookie_domain
 
     response.delete_cookie(**cookie_params)
 

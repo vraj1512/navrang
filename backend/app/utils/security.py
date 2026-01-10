@@ -87,15 +87,12 @@ def decode_token(token: str) -> dict:
     Raises:
         HTTPException: If token is invalid
     """
-    try:
-        payload = jwt.decode(
-            token,
-            Config.JWT_SECRET_KEY,
-            algorithms=[Config.JWT_ALGORITHM]
-        )
-        return payload
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+    payload = jwt.decode(
+        token,
+        Config.JWT_SECRET_KEY,
+        algorithms=[Config.JWT_ALGORITHM]
+    )
+    return payload
 
 
 def validate_image_file(file, file_content: bytes = None) -> bool:

@@ -22,38 +22,73 @@ load_dotenv(ROOT_DIR / '.env')
 class Config:
     """Application configuration"""
 
+    _loaded_env: Optional[dict] = None
+
+    @classmethod
+    def _env(cls) -> dict:
+        if cls._loaded_env is None:
+            cls._loaded_env = dict(os.environ)
+        return cls._loaded_env
+
+    @classmethod
+    def reset_cache(cls) -> None:
+        cls._loaded_env = None
+
+    @classmethod
+    def _get(cls, key: str, default: Optional[str] = None) -> Optional[str]:
+        value = cls._env().get(key)
+        if value is None or value == "":
+            return default
+        return value
+
+    @classmethod
+    def _get_bool(cls, key: str, default: bool = False) -> bool:
+        raw = cls._get(key)
+        if raw is None:
+            return default
+        return raw.lower() in {"true", "1", "yes"}
+
+    @classmethod
+    def _get_list(cls, key: str, default: Optional[list] = None) -> list:
+        raw = cls._get(key)
+        if raw is None:
+            return default or []
+        return [item.strip() for item in raw.split(',') if item.strip()]
+
     # ============ DATABASE ============
-    MONGO_URL: str = os.environ['MONGO_URL']
-    DB_NAME: str = os.environ['DB_NAME']
+    MONGO_URL: str = _get.__func__('MONGO_URL', 'mongodb://localhost:27017')
+    DB_NAME: str = _get.__func__('DB_NAME', 'navrang_db')
 
     # ============ REDIS CACHING ============
-    REDIS_URL: str = os.environ.get('REDIS_URL', 'redis://localhost:6379')
-    CACHE_TTL: int = 300  # 5 minutes default
+    REDIS_URL: str = _get.__func__('REDIS_URL', 'redis://localhost:6379/0')
+    CACHE_TTL: int = int(_get.__func__('CACHE_TTL', '300'))
 
     # ============ JWT AUTHENTICATION ============
-    JWT_SECRET_KEY: str = os.environ.get('JWT_SECRET_KEY', '')
-    JWT_ALGORITHM: str = os.environ.get('JWT_ALGORITHM', 'HS256')
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', 30))
+    JWT_SECRET_KEY: str = _get.__func__('JWT_SECRET_KEY', '')
+    JWT_ALGORITHM: str = _get.__func__('JWT_ALGORITHM', 'HS256')
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(_get.__func__('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
 
     # ============ CLOUDFLARE R2 STORAGE ============
-    R2_ACCOUNT_ID: str = os.environ.get('R2_ACCOUNT_ID', 'YOUR_ACCOUNT_ID')
-    R2_ACCESS_KEY_ID: str = os.environ.get('R2_ACCESS_KEY_ID', 'YOUR_ACCESS_KEY_ID')
-    R2_SECRET_ACCESS_KEY: str = os.environ.get('R2_SECRET_ACCESS_KEY', 'YOUR_SECRET_ACCESS_KEY')
-    R2_BUCKET_NAME: str = os.environ.get('R2_BUCKET_NAME', 'navratna-jewellers')
-    R2_PUBLIC_URL: str = os.environ.get('R2_PUBLIC_URL', 'https://YOUR_BUCKET.YOUR_ACCOUNT.r2.dev')
+    R2_ACCOUNT_ID: str = _get.__func__('R2_ACCOUNT_ID', '')
+    R2_ACCESS_KEY_ID: str = _get.__func__('R2_ACCESS_KEY_ID', '')
+    R2_SECRET_ACCESS_KEY: str = _get.__func__('R2_SECRET_ACCESS_KEY', '')
+    R2_BUCKET_NAME: str = _get.__func__('R2_BUCKET_NAME', '')
+    R2_PUBLIC_URL: str = _get.__func__('R2_PUBLIC_URL', '')
 
     # ============ ONESIGNAL PUSH NOTIFICATIONS ============
-    ONESIGNAL_APP_ID: Optional[str] = os.environ.get('ONESIGNAL_APP_ID')
-    ONESIGNAL_REST_API_KEY: Optional[str] = os.environ.get('ONESIGNAL_REST_API_KEY')
-    ONESIGNAL_ENABLED: bool = False  # Will be set in validation
+    ONESIGNAL_APP_ID: Optional[str] = _get.__func__('ONESIGNAL_APP_ID')
+    ONESIGNAL_REST_API_KEY: Optional[str] = _get.__func__('ONESIGNAL_REST_API_KEY')
+    ONESIGNAL_ENABLED: bool = False  # Will be determined during validation
 
     # ============ ERROR MONITORING ============
-    SENTRY_DSN: Optional[str] = os.environ.get('SENTRY_DSN')
-    ENVIRONMENT: str = os.environ.get('ENVIRONMENT', 'production')
-    SENTRY_RELEASE: Optional[str] = os.environ.get('SENTRY_RELEASE')
+    SENTRY_DSN: Optional[str] = _get.__func__('SENTRY_DSN')
+    ENVIRONMENT: str = _get.__func__('ENVIRONMENT', 'production')
+    SENTRY_RELEASE: Optional[str] = _get.__func__('SENTRY_RELEASE')
 
     # ============ CORS & SECURITY ============
-    CORS_ORIGINS: list = os.environ.get('CORS_ORIGINS', 'http://localhost:3000').split(',')
+    CORS_ORIGINS: list = _get_list.__func__('CORS_ORIGINS', ['http://localhost:3000'])
+    COOKIE_DOMAIN: Optional[str] = _get.__func__('COOKIE_DOMAIN')
+    SCHEDULER_MODE: str = _get.__func__('SCHEDULER_MODE', 'external')
 
     @classmethod
     def validate(cls):
@@ -76,7 +111,7 @@ class Config:
         cls._validate_jwt_secret_entropy(cls.JWT_SECRET_KEY)
 
         # Validate R2 credentials
-        if cls.R2_ACCOUNT_ID == 'YOUR_ACCOUNT_ID' or cls.R2_ACCESS_KEY_ID == 'YOUR_ACCESS_KEY_ID':
+        if not cls.R2_ACCOUNT_ID or not cls.R2_ACCESS_KEY_ID or not cls.R2_SECRET_ACCESS_KEY:
             raise ValueError(
                 "❌ CRITICAL: R2 credentials not configured! Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, "
                 "and R2_SECRET_ACCESS_KEY in environment variables."
@@ -101,6 +136,27 @@ class Config:
             logging.info("✅ OneSignal push notifications enabled")
         else:
             logging.warning("⚠️ OneSignal not configured - push notifications disabled")
+
+        # Validate CORS configuration
+        if not cls.CORS_ORIGINS:
+            raise ValueError("❌ CRITICAL: CORS_ORIGINS must be configured (comma-separated list).")
+
+        if any(origin == '*' for origin in cls.CORS_ORIGINS):
+            logging.warning("⚠️ CORS origin wildcard detected")
+            if cls.ENVIRONMENT.lower() == 'production':
+                raise ValueError(
+                    "❌ CRITICAL: Wildcard CORS origin (*) is forbidden in production. Set explicit origins."
+                )
+
+        # Validate scheduler mode
+        if cls.SCHEDULER_MODE not in {"internal", "external"}:
+            raise ValueError(
+                "❌ CRITICAL: Invalid SCHEDULER_MODE. Use 'internal' or 'external'."
+            )
+
+        # Warn if cookie domain missing in production
+        if cls.ENVIRONMENT.lower() == 'production' and not cls.COOKIE_DOMAIN:
+            logging.warning("⚠️ COOKIE_DOMAIN not configured. HttpOnly cookies will be limited to current host.")
 
         # Initialize Sentry if configured
         if cls.SENTRY_DSN:

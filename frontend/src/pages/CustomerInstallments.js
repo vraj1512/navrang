@@ -73,14 +73,12 @@ const CustomerInstallments = () => {
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [showEditCustomer, setShowEditCustomer] = useState(false);
   const [showAddPlan, setShowAddPlan] = useState(false);
-  const [showRecordPayment, setShowRecordPayment] = useState(false);
-  const [showEditPayment, setShowEditPayment] = useState(false);
   const [showAddDebit, setShowAddDebit] = useState(false);
-  const [showDebitPayment, setShowDebitPayment] = useState(false);
   const [showAddPendingBill, setShowAddPendingBill] = useState(false);
   const [showPendingBillPayment, setShowPendingBillPayment] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
-  const [showFollowUpModal, setShowFollowUpModal] = useState(false);
+  const [planPaymentContext, setPlanPaymentContext] = useState(null);
+  const [debitPaymentContext, setDebitPaymentContext] = useState(null);
   const [followUpTarget, setFollowUpTarget] = useState(null); // { type: 'debit'|'plan', data: {...} }
   const [followUpDate, setFollowUpDate] = useState('');
 
@@ -108,10 +106,6 @@ const CustomerInstallments = () => {
     frequency: 'monthly', due_day: '', start_date: ''
   });
   
-  const [paymentForm, setPaymentForm] = useState({
-    plan_id: '', amount: '', payment_date: new Date().toISOString().split('T')[0],
-    payment_type: 'regular', payment_method: 'cash', notes: ''
-  });
 
   const [editPaymentForm, setEditPaymentForm] = useState({
     amount: '', payment_date: '', payment_type: 'regular', payment_method: 'cash', notes: ''
@@ -119,11 +113,6 @@ const CustomerInstallments = () => {
 
   const [debitForm, setDebitForm] = useState({
     customer_id: '', total_amount: '', owed_amount: '', description: '', due_date: ''
-  });
-
-  const [debitPaymentForm, setDebitPaymentForm] = useState({
-    payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
-    payment_method: 'cash', notes: ''
   });
 
   const [pendingBillForm, setPendingBillForm] = useState({
@@ -142,6 +131,7 @@ const CustomerInstallments = () => {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [editingPayment, setEditingPayment] = useState(null);
   const [selectedDebit, setSelectedDebit] = useState(null);
+  const [paymentPlan, setPaymentPlan] = useState(null);
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
   const [voucherData, setVoucherData] = useState(null);
 
@@ -246,7 +236,24 @@ const CustomerInstallments = () => {
     }
   };
 
-  const fetchCustomerDebits = async (customerId) => {
+  const normalizeDebit = (debit) => {
+    if (!debit) return null;
+    const normalizedId = debit.id || debit._id;
+    return {
+      ...debit,
+      id: normalizedId,
+      _id: normalizedId,
+    };
+  };
+
+  const fetchCustomerDebits = async (customerId, { silent = false } = {}) => {
+    if (!customerId) {
+      if (!silent) {
+        toast.error('No customer selected.');
+      }
+      return [];
+    }
+
     try {
       const response = await getCustomerDebits({ customer_id: customerId });
       console.log('📋 Response data:', response.data);
@@ -302,11 +309,17 @@ const CustomerInstallments = () => {
 
       console.log('✅ Valid debits after filtering:', validDebits.length, 'of', debitsArray.length);
       console.log('✅ All debits:', validDebits);
-      setCustomerDebits(validDebits);
+      const normalizedDebits = validDebits.map(normalizeDebit).filter(Boolean);
+      setCustomerDebits(normalizedDebits);
+      return normalizedDebits;
     } catch (error) {
       console.error('❌ Error fetching customer debits:', error);
       console.error('Error details:', error.response?.data);
       setCustomerDebits([]); // Always set to empty array on error
+      if (!silent) {
+        toast.error('Failed to load customer pending bills.');
+      }
+      return [];
     }
   };
 
@@ -887,7 +900,37 @@ const CustomerInstallments = () => {
 
   // Follow-up Date Operations
   const handleSetFollowUp = (type, data) => {
-    setFollowUpTarget({ type, data });
+    if (!data) {
+      toast.error('Unable to open reminder - no data found');
+      return;
+    }
+
+    console.log('🟢 Reminder button clicked for', type, data.id || data._id);
+
+    // ✅ Ensure debit data exists for follow-up modal
+    if (type === 'debit') {
+      const sourceDebit = (customerDebits || []).find(
+        (debit) => debit.id === data.id || debit.id === data._id || debit._id === data.id || debit._id === data._id
+      );
+
+      if (!sourceDebit) {
+        toast.error('Pending bill details not loaded yet. Please wait a moment.');
+        console.warn('⚠️ Reminder requested but debit not found in state:', data);
+        return;
+      }
+
+      // Normalize debit data (convert _id → id for consistency)
+      const normalizedDebit = {
+        ...sourceDebit,
+        id: sourceDebit.id || sourceDebit._id,
+        _id: sourceDebit.id || sourceDebit._id,
+      };
+
+      setFollowUpTarget({ type, data: normalizedDebit });
+    } else {
+      setFollowUpTarget({ type, data });
+    }
+
     setFollowUpDate('');
     setShowFollowUpModal(true);
   };
@@ -1121,9 +1164,18 @@ const CustomerInstallments = () => {
                 onViewModeChange={setViewMode}
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
-                  setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
                   setSelectedPlan(plan);
-                  setShowRecordPayment(true);
+                  setPaymentPlan({
+                    plan,
+                    form: {
+                      plan_id: plan.id,
+                      amount: '',
+                      payment_date: new Date().toISOString().split('T')[0],
+                      payment_type: 'regular',
+                      payment_method: 'cash',
+                      notes: ''
+                    }
+                  });
                 }}
                 onSetFollowUp={handleSetFollowUp}
                 onEditPayment={handleEditPayment}
@@ -1163,22 +1215,50 @@ const CustomerInstallments = () => {
               <DebitManagement
                 customerDebits={customerDebits}
                 onRecordPayment={(debit) => {
-                  console.log('🟢 Pay button clicked for debit:', debit.id);
-                  
-                  // CRITICAL FIX: Use functional state updates to avoid stale closures
-                  setSelectedDebit(() => debit);
-                  setDebitPaymentForm((prev) => ({
-                    ...prev,
-                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
-                  }));
-                  
-                  // Open modal in next tick to ensure state is set
-                  requestAnimationFrame(() => {
-                    setShowDebitPayment(true);
-                    console.log('🟢 Debit payment modal opened');
+                  if (!debit) {
+                    toast.error('Payment data not available. Please refresh and try again.');
+                    return;
+                  }
+
+                  const normalizedDebit = normalizeDebit(debit);
+
+                  if (!normalizedDebit) {
+                    toast.error('Unable to load payment details for this pending bill.');
+                    return;
+                  }
+
+                  console.log('🟢 Pay button clicked for debit:', normalizedDebit.id);
+
+                  setSelectedDebit({
+                    ...normalizedDebit,
+                    payment_form: {
+                      payment_amount: ((normalizedDebit.debit_amount || 0) - (normalizedDebit.paid_amount || 0)).toString(),
+                      payment_date: new Date().toISOString().split('T')[0],
+                      payment_method: 'cash',
+                      notes: ''
+                    }
                   });
                 }}
-                onSetFollowUp={handleSetFollowUp}
+                onSetFollowUp={(debit) => {
+                  if (!debit) {
+                    toast.error('Unable to open follow-up reminder. Please refresh and try again.');
+                    return;
+                  }
+
+                  const normalizedDebit = normalizeDebit(debit);
+
+                  if (!normalizedDebit) {
+                    toast.error('Pending bill data not available.');
+                    return;
+                  }
+
+                  // Ensure debits state is populated
+                  if (!customerDebits || customerDebits.length === 0) {
+                    fetchCustomerDebits(selectedCustomer?.id, { silent: true });
+                  }
+
+                  handleSetFollowUp('debit', normalizedDebit);
+                }}
                 onDeleteDebit={handleDeleteDebit}
                 onAddDebit={() => setShowAddDebit(true)}
               />

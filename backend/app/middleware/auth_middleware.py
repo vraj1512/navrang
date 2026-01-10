@@ -1,0 +1,55 @@
+"""Global authentication middleware enforcing cookie-based auth."""
+
+from typing import Iterable
+
+from fastapi import Request
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+from app.utils.security import decode_token
+
+PUBLIC_PATHS: Iterable[str] = {
+    "/",
+    "/health",
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/auth/refresh",
+}
+
+
+def _is_public_path(path: str) -> bool:
+    """Return True if the request path is allow-listed."""
+    if not path:
+        return False
+    normalized = path.rstrip("/") or "/"
+    return normalized in PUBLIC_PATHS
+
+
+class AuthenticationMiddleware(BaseHTTPMiddleware):
+    """Reject requests lacking valid session outside the allowlist."""
+
+    async def dispatch(self, request: Request, call_next):
+        if request.method == "OPTIONS":
+            return await call_next(request)
+
+        path = request.scope.get("path") or request.url.path
+
+        if not _is_public_path(path):
+            access_token = request.cookies.get("access_token")
+            if not access_token:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Not authenticated"}
+                )
+
+            try:
+                payload = decode_token(access_token)
+                request.state.token_payload = payload
+            except Exception:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Invalid or expired token"}
+                )
+
+        response = await call_next(request)
+        return response

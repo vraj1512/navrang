@@ -86,10 +86,19 @@ async def send_delivery_reminders():
 
                 if result.get("success"):
                     # Update order with reminder timestamp
-                    await database.db.orders.update_one(
-                        {"id": order["id"]},
+                    update_result = await database.db.orders.update_one(
+                        {
+                            "id": order["id"],
+                            "$or": [
+                                {"last_delivery_reminder_sent": {"$exists": False}},
+                                {"last_delivery_reminder_sent": {"$lt": now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()}}
+                            ]
+                        },
                         {"$set": {"last_delivery_reminder_sent": now.isoformat()}}
                     )
+                    if update_result.modified_count == 0:
+                        logging.info(f"🔁 Delivery reminder skipped due to concurrent update for {order['order_number']}")
+                        continue
                     reminder_count += 1
                     logging.info(f"✅ Delivery reminder sent for {order['order_number']}")
                 else:
@@ -160,10 +169,17 @@ async def send_payment_reminders():
 
                 if result.get("success"):
                     # Update order with reminder timestamp
-                    await database.db.orders.update_one(
-                        {"id": order["id"]},
-                        {"$set": {"last_payment_reminder_sent": now.isoformat()}}
+                    update_result = await database.db.orders.update_one(
+                        {
+                            "id": order["id"]
+                        },
+                        {
+                            "$set": {"last_payment_reminder_sent": now.isoformat()}
+                        }
                     )
+                    if update_result.modified_count == 0:
+                        logging.info(f"🔁 Payment reminder concurrency conflict for {order['order_number']}")
+                        continue
                     reminder_count += 1
                     logging.info(f"✅ Payment reminder sent for {order['order_number']}")
                 else:
@@ -235,10 +251,17 @@ async def send_overdue_delivery_alerts():
                 )
 
                 if result.get("success"):
-                    await database.db.orders.update_one(
-                        {"id": order["id"]},
-                        {"$set": {"last_overdue_alert_sent": now.isoformat()}}
+                    update_result = await database.db.orders.update_one(
+                        {
+                            "id": order["id"]
+                        },
+                        {
+                            "$set": {"last_overdue_alert_sent": now.isoformat()}
+                        }
                     )
+                    if update_result.modified_count == 0:
+                        logging.info(f"🔁 Overdue alert concurrency conflict for {order['order_number']}")
+                        continue
                     alert_count += 1
                     logging.info(f"✅ Overdue alert sent for {order['order_number']} ({days_overdue} days)")
 
