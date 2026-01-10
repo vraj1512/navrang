@@ -283,14 +283,23 @@ const OrderDetail = () => {
       const response = await apiClient.delete(`/orders/${id}?force=true`);
 
       // Show detailed deletion summary
-      const { images_deleted, payments_deleted } = response.data;
+      const { images_deleted, images_failed, payments_deleted } = response.data;
+
       const deletionSummary = [
         order.order_number,
         images_deleted > 0 ? `${images_deleted} image${images_deleted !== 1 ? 's' : ''}` : null,
         payments_deleted > 0 ? `${payments_deleted} payment${payments_deleted !== 1 ? 's' : ''}` : null
       ].filter(Boolean).join(' + ');
 
-      toast.success(`✅ DELETED: ${deletionSummary}`);
+      // Check for R2 cleanup failures
+      if (images_failed > 0) {
+        toast.error(`⚠️ DELETED: ${deletionSummary}\n💰 BUT ${images_failed} image${images_failed !== 1 ? 's' : ''} FAILED to delete from R2!\nCheck backend logs for cleanup URLs.`, {
+          duration: 10000
+        });
+      } else {
+        toast.success(`✅ DELETED: ${deletionSummary}`);
+      }
+
       setShowForceDeleteModal(false);
 
       // Navigate back to orders list

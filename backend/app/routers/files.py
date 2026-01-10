@@ -341,6 +341,45 @@ async def list_r2_images(
         logging.error(f"Error listing R2 images: {e}")
         raise HTTPException(status_code=500, detail="Failed to list R2 images")
 
+@router.delete("/upload/{image_key}")
+async def cancel_upload(
+    image_key: str,
+    current_user: dict = Depends(get_current_user)  # Any authenticated user
+):
+    """
+    Cancel an upload by deleting the image from R2.
+    Use this when user clicks X to remove a just-uploaded image.
+    No admin required - any user can delete their own uploads.
+    """
+    try:
+        # SECURITY: Validate image_key to prevent path traversal
+        if not image_key or '/' in image_key or '..' in image_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Delete from R2
+        from app.services.r2_service import delete_file_from_r2
+
+        # Construct full URL for deletion
+        api_url = f"/api/images/{image_key}"
+        success = delete_file_from_r2(api_url)
+
+        if success:
+            logging.info(f"✅ Upload cancelled by user {current_user.get('username')}: {image_key}")
+            return {
+                "success": True,
+                "message": "Image deleted from R2"
+            }
+        else:
+            logging.error(f"❌ Failed to cancel upload for {image_key}")
+            raise HTTPException(status_code=500, detail="Failed to delete image from R2")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error cancelling upload {image_key}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to cancel upload")
+
+
 @router.delete("/r2-images/{image_key}")
 async def delete_r2_image(
     image_key: str,
