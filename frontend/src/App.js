@@ -406,27 +406,29 @@ function App() {
 
           {/* Toast notifications */}
           <Toaster
-            position="top-center"
+            position="top-right"
             richColors
             closeButton
             expand={false}
             style={{
               top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
+              right: 'max(1rem, env(safe-area-inset-right))',
             }}
             toastOptions={{
               duration: 3000,
               style: {
                 marginTop: 'env(safe-area-inset-top)',
-                maxWidth: '90vw',
+                maxWidth: '400px',
+                width: '100%',
               },
               classNames: {
-                toast: 'bg-white dark:bg-gray-800 border-2 border-emerald-500 dark:border-emerald-600 shadow-2xl',
-                title: 'text-gray-900 dark:text-gray-100 font-semibold',
-                description: 'text-gray-700 dark:text-gray-300',
-                success: 'border-emerald-500 dark:border-emerald-600',
-                error: 'border-red-500 dark:border-red-600',
-                warning: 'border-amber-500 dark:border-amber-600',
-                info: 'border-blue-500 dark:border-blue-600',
+                toast: 'bg-white dark:bg-gray-800 border-l-4 border-emerald-500 dark:border-emerald-600 shadow-lg',
+                title: 'text-gray-900 dark:text-gray-100 font-semibold text-sm',
+                description: 'text-gray-700 dark:text-gray-300 text-xs',
+                success: 'border-l-emerald-500 dark:border-l-emerald-600',
+                error: 'border-l-red-500 dark:border-l-red-600',
+                warning: 'border-l-amber-500 dark:border-l-amber-600',
+                info: 'border-l-blue-500 dark:border-l-blue-600',
               }
             }}
           />
