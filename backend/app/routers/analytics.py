@@ -69,8 +69,13 @@ async def get_dashboard_metrics(
         entry_totals_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
         entry_totals_list = await entry_totals_cursor.to_list(length=1)
 
-        total_fine_from_entries = entry_totals_list[0]['total_fine'] if entry_totals_list else 0
-        total_cash_from_entries = entry_totals_list[0]['total_cash'] if entry_totals_list else 0
+        # CRITICAL FIX: Guard against empty aggregation results
+        if entry_totals_list and len(entry_totals_list) > 0:
+            total_fine_from_entries = entry_totals_list[0].get('total_fine', 0)
+            total_cash_from_entries = entry_totals_list[0].get('total_cash', 0)
+        else:
+            total_fine_from_entries = 0
+            total_cash_from_entries = 0
 
         # Subtract settlements
         settlements_cursor = database.db.settlements.find({})

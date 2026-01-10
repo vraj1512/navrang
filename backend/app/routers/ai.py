@@ -259,6 +259,10 @@ async def extract_text_from_image(
                 max_tokens=1000
             )
 
+            # CRITICAL FIX: Validate response structure before accessing
+            if not response or not hasattr(response, 'choices') or not response.choices:
+                raise ValueError("Empty or invalid response from OpenAI API")
+            
             text = response.choices[0].message.content
 
         else:  # Google

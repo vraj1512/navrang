@@ -9,6 +9,7 @@ import {
   ArrowLeft, Archive, Plus, TrendingUp, TrendingDown, RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { get, post } from '../utils/api';
 
 /**
  * 🏦 Gold Inventory Management - Phase 17
@@ -42,17 +43,8 @@ const GoldInventory = () => {
 
   const fetchBalances = async () => {
     try {
-      const response = await fetch('/api/inventory/balance', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setBalances(data.balances || []);
-      }
+      const data = await get('/inventory/balance');
+      setBalances(data.balances || []);
     } catch (error) {
       console.error('Fetch balances error:', error);
     }
@@ -61,19 +53,8 @@ const GoldInventory = () => {
   const fetchTransactions = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/inventory/transactions?page_size=50', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setTransactions(data.transactions || []);
-      } else {
-        toast.error('Failed to load transactions');
-      }
+      const data = await get('/inventory/transactions?page_size=50');
+      setTransactions(data.transactions || []);
     } catch (error) {
       console.error('Fetch transactions error:', error);
       toast.error('Failed to load transactions');
@@ -86,37 +67,23 @@ const GoldInventory = () => {
     e.preventDefault();
 
     try {
-      const response = await fetch('/api/inventory/transactions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          weight_grams: parseFloat(formData.weight_grams),
-          rate_per_gram: parseFloat(formData.rate_per_gram)
-        })
+      await post('/inventory/transactions', {
+        ...formData,
+        weight_grams: parseFloat(formData.weight_grams),
+        rate_per_gram: parseFloat(formData.rate_per_gram)
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Transaction recorded successfully');
-        setShowCreateForm(false);
-        setFormData({
-          purity: '22K',
-          transaction_type: 'purchase',
-          weight_grams: '',
-          rate_per_gram: '',
-          supplier_name: '',
-          notes: ''
-        });
-        fetchBalances();
-        fetchTransactions();
-      } else {
-        toast.error(data.detail || 'Failed to create transaction');
-      }
+      toast.success('Transaction recorded successfully');
+      setShowCreateForm(false);
+      setFormData({
+        purity: '22K',
+        transaction_type: 'purchase',
+        weight_grams: '',
+        rate_per_gram: '',
+        supplier_name: '',
+        notes: ''
+      });
+      fetchBalances();
+      fetchTransactions();
     } catch (error) {
       console.error('Create transaction error:', error);
       toast.error('Failed to create transaction');
@@ -125,21 +92,9 @@ const GoldInventory = () => {
 
   const handleSyncRates = async () => {
     try {
-      const response = await fetch('/api/inventory/sync-rates', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Rates synced successfully');
-        fetchBalances();
-      } else {
-        toast.error(data.detail || 'Failed to sync rates');
-      }
+      await post('/inventory/sync-rates', {});
+      toast.success('Rates synced successfully');
+      fetchBalances();
     } catch (error) {
       console.error('Sync rates error:', error);
       toast.error('Failed to sync rates');

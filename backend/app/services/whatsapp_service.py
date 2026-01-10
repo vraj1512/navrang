@@ -191,9 +191,13 @@ async def _send_via_whatsapp_business(phone: str, message: str, notification_typ
 
         logging.info(f"✅ WhatsApp sent via Business API to {phone}")
 
+        # CRITICAL FIX: Safely extract message ID with proper validation
+        messages = result.get("messages", [])
+        message_id = messages[0].get("id") if messages and len(messages) > 0 else None
+        
         return {
             "success": True,
-            "message_id": result.get("messages", [{}])[0].get("id"),
+            "message_id": message_id,
             "provider": "whatsapp_business",
             "sent_at": datetime.now().isoformat(),
             "to": phone,

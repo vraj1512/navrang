@@ -48,8 +48,18 @@ async def generate_order_number() -> str:
     )
 
     if last_order:
-        last_num = int(last_order["order_number"].split("-")[-1])
-        new_num = last_num + 1
+        try:
+            # CRITICAL FIX: Validate format before parsing
+            order_num_str = last_order["order_number"].split("-")[-1]
+            if not order_num_str.isdigit():
+                logging.error(f"Invalid order number format: {last_order['order_number']}")
+                new_num = 1
+            else:
+                last_num = int(order_num_str)
+                new_num = last_num + 1
+        except (ValueError, IndexError, KeyError) as e:
+            logging.error(f"Order number parsing failed: {e}. Starting from 1.")
+            new_num = 1
     else:
         new_num = 1
 
@@ -67,8 +77,18 @@ async def generate_receipt_number() -> str:
     )
 
     if last_receipt:
-        last_num = int(last_receipt["receipt_number"].split("-")[-1])
-        new_num = last_num + 1
+        try:
+            # CRITICAL FIX: Validate format before parsing
+            receipt_num_str = last_receipt["receipt_number"].split("-")[-1]
+            if not receipt_num_str.isdigit():
+                logging.error(f"Invalid receipt number format: {last_receipt['receipt_number']}")
+                new_num = 1
+            else:
+                last_num = int(receipt_num_str)
+                new_num = last_num + 1
+        except (ValueError, IndexError, KeyError) as e:
+            logging.error(f"Receipt number parsing failed: {e}. Starting from 1.")
+            new_num = 1
     else:
         new_num = 1
 
