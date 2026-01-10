@@ -1163,17 +1163,20 @@ const CustomerInstallments = () => {
               <DebitManagement
                 customerDebits={customerDebits}
                 onRecordPayment={(debit) => {
-                  console.log('🟢 Pay button clicked for debit:', debit);
-                  // Use setTimeout to ensure event fully completes before opening modal
-                  setTimeout(() => {
-                    console.log('🟢 Opening debit payment modal');
-                    setSelectedDebit(debit);
-                    setDebitPaymentForm(prev => ({
-                      ...prev,
-                      payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
-                    }));
+                  console.log('🟢 Pay button clicked for debit:', debit.id);
+                  
+                  // CRITICAL FIX: Use functional state updates to avoid stale closures
+                  setSelectedDebit(() => debit);
+                  setDebitPaymentForm((prev) => ({
+                    ...prev,
+                    payment_amount: ((debit.debit_amount || 0) - (debit.paid_amount || 0)).toString()
+                  }));
+                  
+                  // Open modal in next tick to ensure state is set
+                  requestAnimationFrame(() => {
                     setShowDebitPayment(true);
-                  }, 0);
+                    console.log('🟢 Debit payment modal opened');
+                  });
                 }}
                 onSetFollowUp={handleSetFollowUp}
                 onDeleteDebit={handleDeleteDebit}
@@ -1227,10 +1230,10 @@ const CustomerInstallments = () => {
 
           // Debit modals (only Add Debit - Payment modal handled separately now)
           showAddDebit={showAddDebit}
-          showDebitPayment={false}
+          showDebitPayment={false}  // PaymentModals component doesn't handle debit payments anymore
           debitForm={debitForm}
           debitPaymentForm={debitPaymentForm}
-          selectedDebit={null}
+          selectedDebit={null}  // PaymentModals doesn't need this
           selectedCustomer={selectedCustomer}
           onDebitFormChange={(field, value) => setDebitForm(prev => ({ ...prev, [field]: value }))}
           onDebitPaymentFormChange={(field, value) => setDebitPaymentForm(prev => ({ ...prev, [field]: value }))}

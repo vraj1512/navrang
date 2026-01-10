@@ -438,3 +438,166 @@ async def delete_r2_image(
     except Exception as e:
         logging.error(f"Error deleting R2 image: {e}")
         raise HTTPException(status_code=500, detail="Failed to delete image")
+
+
+# ============== SIGNED URL ENDPOINTS (FOR PRIVATE BUCKETS) ==============
+
+@router.get("/files/signed-url")
+async def get_signed_url(
+    file_url: str,
+    expires_in: int = 3600,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    🔒 SECURITY: Generate temporary signed URL for private R2 file
+    
+    This endpoint allows authenticated users to access private images/PDFs
+    without making the R2 bucket public.
+    
+    Security Features:
+    - User MUST be authenticated (httpOnly cookie)
+    - URL expires after specified time (default 1 hour)
+    - No credentials exposed in URL
+    - Works without JWT in Authorization header
+    
+    Args:
+        file_url: R2 file URL or object key
+        expires_in: URL validity in seconds (60-86400, default 3600)
+    
+    Returns:
+        Temporary signed URL
+    
+    Example:
+        GET /api/files/signed-url?file_url=uploads/orders/design.jpg
+        
+        Response:
+        {
+            "url": "https://...r2.cloudflarestorage.com/...?X-Amz-Signature=...",
+            "expires_in": 3600,
+            "object_key": "uploads/orders/design.jpg"
+        }
+    """
+    from app.services.r2_service import generate_presigned_url, extract_r2_key_from_url
+    
+    # Validate expires_in range
+    if expires_in < 60 or expires_in > 86400:
+        raise HTTPException(
+            status_code=400,
+            detail="expires_in must be between 60 (1 minute) and 86400 (24 hours)"
+        )
+    
+    try:
+        # Extract object key from URL
+        object_key = extract_r2_key_from_url(file_url)
+        
+        # Generate signed URL
+        signed_url = generate_presigned_url(object_key, expires_in)
+        
+        logging.info(f"✅ Generated signed URL for {object_key} (user: {current_user.get('username')})")
+        
+        return {
+            "url": signed_url,
+            "expires_in": expires_in,
+            "object_key": object_key
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error generating signed URL for {file_url}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate signed URL: {str(e)}"
+        )
+
+
+@router.post("/files/signed-urls/batch")
+async def get_signed_urls_batch(
+    file_urls: list[str],
+    expires_in: int = 3600,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    🔒 SECURITY: Generate signed URLs for multiple files (batch operation)
+    
+    Efficient for loading multiple images at once (order designs, vouchers, etc.)
+    
+    Args:
+        file_urls: List of R2 file URLs or object keys (max 50)
+        expires_in: URL validity in seconds
+    
+    Returns:
+        List of signed URLs
+    
+    Example:
+        POST /api/files/signed-urls/batch
+        Body: {
+            "file_urls": [
+                "uploads/orders/design1.jpg",
+                "uploads/orders/design2.jpg"
+            ],
+            "expires_in": 3600
+        }
+        
+        Response:
+        {
+            "urls": [
+                {
+                    "url": "https://...signature1",
+                    "object_key": "uploads/orders/design1.jpg"
+                },
+                {
+                    "url": "https://...signature2",
+                    "object_key": "uploads/orders/design2.jpg"
+                }
+            ],
+            "expires_in": 3600,
+            "count": 2
+        }
+    """
+    from app.services.r2_service import generate_presigned_url, extract_r2_key_from_url
+    
+    # Validate input
+    if not file_urls:
+        raise HTTPException(status_code=400, detail="No file URLs provided")
+    
+    if len(file_urls) > 50:
+        raise HTTPException(
+            status_code=400,
+            detail="Maximum 50 files per batch request"
+        )
+    
+    if expires_in < 60 or expires_in > 86400:
+        raise HTTPException(
+            status_code=400,
+            detail="expires_in must be between 60 and 86400 seconds"
+        )
+    
+    try:
+        signed_urls = []
+        
+        for file_url in file_urls:
+            object_key = extract_r2_key_from_url(file_url)
+            signed_url = generate_presigned_url(object_key, expires_in)
+            
+            signed_urls.append({
+                "url": signed_url,
+                "object_key": object_key
+            })
+        
+        logging.info(f"✅ Generated {len(signed_urls)} signed URLs (user: {current_user.get('username')})")
+        
+        return {
+            "urls": signed_urls,
+            "expires_in": expires_in,
+            "count": len(signed_urls)
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error generating batch signed URLs: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate signed URLs: {str(e)}"
+        )

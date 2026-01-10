@@ -181,6 +181,10 @@ class OrderItem(BaseModel):
     purity: str = Field(..., description="22K, 18K, 20K, 24K, 14K")
     estimated_weight_grams: float = Field(..., gt=0, le=5000)
     actual_weight_grams: Optional[float] = Field(None, gt=0, le=5000)
+    
+    # ✨ CUSTOM FEATURE: Billable weight for making charges (auto-calculated)
+    # Example: 5.25g → billable_making_weight = 5.5g
+    billable_making_weight: Optional[float] = Field(None, gt=0, le=5000)
 
     # Size/Variant (for rings, bangles, etc.)
     size: Optional[str] = Field(None, max_length=50)  # "16", "2.6", "L"
@@ -237,30 +241,43 @@ class OrderItem(BaseModel):
 
     @root_validator(skip_on_failure=True)
     def calculate_item_total(cls, values):
-        """Calculate totals for this item"""
+        """
+        🔒 P1 FIX: Calculate totals using Decimal precision + custom making weight
+        
+        FEATURES:
+        1. Uses Decimal for all money calculations (no float errors)
+        2. Auto-calculates billable_making_weight based on custom rounding rules
+        3. Gold value uses actual weight, making uses billable weight
+        """
+        from decimal import Decimal
+        from app.utils.money_utils import calculate_order_totals, to_decimal
+        
         weight = values.get('estimated_weight_grams', 0)
         rate = values.get('locked_gold_rate', 0)
         quantity = values.get('quantity', 1)
-
-        # Gold value
-        gold_value = weight * rate * quantity
-        values['gold_value'] = round(gold_value, 2)
-
-        # Making charges
-        if values.get('making_charge_type') == 'per_gram':
-            rate_per_gram = values.get('making_rate_per_gram', 0) or 0
-            making = rate_per_gram * weight * quantity
-        else:
-            making = values.get('making_charges_fixed', 0) or 0
-        values['making_charges'] = round(making, 2)
-
-        # Total
-        stone = values.get('stone_charges', 0) or 0
-        hallmark = values.get('hallmark_charges', 0) or 0
-        other = values.get('other_charges', 0) or 0
-
-        total = gold_value + making + stone + hallmark + other
-        values['item_total'] = round(total, 2)
+        
+        # Calculate totals using Decimal precision
+        totals = calculate_order_totals(
+            weight_grams=weight,
+            gold_rate_per_gram=rate,
+            making_rate_per_gram=values.get('making_rate_per_gram', 0) or 0,
+            making_charges_fixed=values.get('making_charges_fixed', 0) or 0,
+            stone_charges=values.get('stone_charges', 0) or 0,
+            hallmark_charges=values.get('hallmark_charges', 0) or 0,
+            other_charges=values.get('other_charges', 0) or 0
+        )
+        
+        # Store billable weight (for transparency)
+        values['billable_making_weight'] = float(totals['billable_making_weight'])
+        
+        # Apply quantity multiplier
+        qty = to_decimal(quantity)
+        values['gold_value'] = float(totals['gold_value'] * qty)
+        values['making_charges'] = float(totals['making_charges'] * qty)
+        values['stone_charges'] = float(totals['stone_charges'] * qty)
+        values['hallmark_charges'] = float(totals['hallmark_charges'] * qty)
+        values['other_charges'] = float(totals['other_charges'] * qty)
+        values['item_total'] = float(totals['total'] * qty)
 
         return values
 

@@ -23,16 +23,19 @@ const DebitPaymentModal = ({
 
   // Lock body scroll
   useEffect(() => {
+    console.log('📊 Modal state changed - isOpen:', isOpen, 'debit:', debit?.id || 'null');
+    
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       console.log('🟢 Modal opened, body scroll locked');
     } else {
       document.body.style.overflow = 'unset';
+      console.log('⚪ Modal closed, body scroll restored');
     }
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, [isOpen, debit]);
 
   // Prevent any clicks from closing modal unless explicitly on backdrop
   useEffect(() => {

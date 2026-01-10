@@ -37,9 +37,13 @@ ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
 @limiter.limit("5/minute")  # Max 5 login attempts per minute
 async def login(request: Request, response: Response, user_data: UserLogin):
     """
-    CRITICAL FIX #60: Authenticate user and set httpOnly cookie
-    - Sets access_token in httpOnly cookie (secure against XSS)
-    - Still returns token in body for backward compatibility
+    🔒 P1 FIX #5: Authenticate user and set httpOnly cookie (XSS protection)
+    
+    Security Features:
+    - httpOnly cookie prevents XSS attacks (JavaScript cannot access token)
+    - SameSite=lax prevents CSRF attacks
+    - Secure flag ensures HTTPS-only transmission in production
+    - Rate limiting prevents brute-force attacks
     """
     # Get client IP address
     client_ip = request.client.host if request.client else "unknown"
@@ -149,17 +153,17 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         created_at=user["created_at"]
     )
 
-    # CRITICAL FIX #64: Set httpOnly cookie for secure authentication
+    # 🔒 P1 FIX #5: Set httpOnly cookie for secure authentication
     # Determine environment
     is_production = ENVIRONMENT == 'production'
 
-    # Cookie settings for subdomain sharing (nj.zexus.co + api.nj.zexus.co)
+    # Cookie settings for XSS/CSRF protection
     cookie_params = {
         "key": "access_token",
         "value": access_token,
-        "httponly": True,  # Prevent XSS attacks
-        "secure": is_production,  # HTTPS only in production
-        "samesite": "lax",  # Allow cookie with cross-subdomain GET requests (for image loading)
+        "httponly": True,  # ✅ Prevent XSS attacks (JavaScript cannot read cookie)
+        "secure": is_production,  # ✅ HTTPS only in production
+        "samesite": "lax",  # ✅ Prevent CSRF attacks (allow cross-subdomain GET)
         "max_age": int(token_expires.total_seconds()),
         "path": "/",
     }
@@ -170,7 +174,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     response.set_cookie(**cookie_params)
 
-    # Return token in response body for backward compatibility
+    # Return token in response body (frontend ignores it, cookie is used)
     return Token(
         access_token=access_token,
         token_type="bearer",
@@ -191,7 +195,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 @router.post("/auth/logout")
 async def logout(response: Response, current_user: dict = Depends(get_current_user)):
     """
-    CRITICAL FIX #64: Logout user and clear httpOnly cookie
+    🔒 P1 FIX #5: Logout user and clear httpOnly cookie
     """
     # AUDIT LOG: User logout
     await create_audit_log(
@@ -208,7 +212,7 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
         "key": "access_token",
         "httponly": True,
         "secure": is_production,
-        "samesite": "strict",  # Match login cookie settings
+        "samesite": "lax",  # Match login cookie settings
         "path": "/",
         "max_age": 0  # Expire immediately
     }

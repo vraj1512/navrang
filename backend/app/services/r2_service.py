@@ -168,3 +168,81 @@ def delete_files_from_r2(file_urls: list[str]) -> dict:
         "failed": failed_count,
         "failed_urls": failed_urls
     }
+
+
+def generate_presigned_url(object_key: str, expires_in: int = 3600) -> str:
+    """
+    🔒 SECURITY: Generate a temporary signed URL for private R2 files
+    
+    This allows authenticated users to access private images/PDFs without making bucket public.
+    
+    Args:
+        object_key: R2 object key (e.g., "uploads/orders/design123.jpg")
+        expires_in: URL validity in seconds (default: 3600 = 1 hour)
+    
+    Returns:
+        str: Temporary signed URL that expires after specified time
+    
+    Example:
+        url = generate_presigned_url("uploads/orders/design.jpg", expires_in=3600)
+        # Returns: https://...r2.cloudflarestorage.com/...?X-Amz-Signature=...
+        # URL works for 1 hour, then expires
+    
+    Security Notes:
+        - URL includes cryptographic signature (cannot be forged)
+        - Expires after specified time (default 1 hour)
+        - No credentials exposed in URL
+        - User must be authenticated to call this function (enforced by API endpoint)
+    """
+    try:
+        client = get_r2_client()
+        
+        # Generate presigned URL
+        url = client.generate_presigned_url(
+            'get_object',
+            Params={
+                'Bucket': Config.R2_BUCKET_NAME,
+                'Key': object_key
+            },
+            ExpiresIn=expires_in
+        )
+        
+        logging.info(f"✅ Generated signed URL for {object_key} (expires in {expires_in}s)")
+        return url
+        
+    except Exception as e:
+        logging.error(f"❌ Failed to generate signed URL for {object_key}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate signed URL: {str(e)}"
+        )
+
+
+def extract_r2_key_from_url(file_url: str) -> str:
+    """
+    Extract R2 object key from full R2 URL
+    
+    Args:
+        file_url: Full R2 URL (e.g., "https://pub-xxx.r2.dev/uploads/design.jpg")
+    
+    Returns:
+        str: Object key (e.g., "uploads/design.jpg")
+    
+    Example:
+        key = extract_r2_key_from_url("https://pub-xxx.r2.dev/uploads/order123/design.jpg")
+        # Returns: "uploads/order123/design.jpg"
+    """
+    # Handle already extracted keys (no URL)
+    if not file_url.startswith('http'):
+        return file_url
+    
+    # Extract key from URL
+    # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
+    parts = file_url.split('.r2.dev/')
+    if len(parts) < 2:
+        parts = file_url.split('.r2.cloudflarestorage.com/')
+        if len(parts) < 2:
+            logging.warning(f"Could not parse R2 URL: {file_url}")
+            return file_url  # Return as-is if parsing fails
+    
+    return parts[1]

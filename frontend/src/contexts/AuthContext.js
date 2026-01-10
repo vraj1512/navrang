@@ -1,6 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import axios from 'axios';
-import { setAuthToken } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -18,47 +17,23 @@ export const AuthProvider = ({ children }) => {
 
   const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
 
-  // CRITICAL FIX #64: Restore authentication on mount (token + cookie dual approach)
+  // 🔒 P1 FIX #5: Restore authentication on mount (httpOnly cookie ONLY)
+  // Security: JWT never stored in localStorage (prevents XSS attacks)
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const savedUser = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
-        const savedToken = localStorage.getItem('nj_token') || sessionStorage.getItem('nj_token');
+        // Try to fetch user data using httpOnly cookie
+        // If cookie exists and is valid, backend will return user info
+        const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
+          withCredentials: true // Send httpOnly cookie
+        });
 
-        if (savedUser && savedToken) {
-          try {
-            // Restore Authorization header from saved token
-            setAuthToken(savedToken);
-
-            // Verify token is still valid by calling /auth/me
-            const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
-              withCredentials: true, // Send httpOnly cookie (if available)
-              headers: {
-                'Authorization': `Bearer ${savedToken}` // Fallback to header
-              }
-            });
-
-            // If successful, restore user
-            setUser(JSON.parse(savedUser));
-          } catch (error) {
-            // Token/cookie expired or invalid - clear everything and force re-login
-            console.log('Session expired or invalid - please log in again');
-            try {
-              localStorage.removeItem('nj_user');
-              sessionStorage.removeItem('nj_user');
-              localStorage.removeItem('nj_token');
-              sessionStorage.removeItem('nj_token');
-            } catch (storageError) {
-              // Private mode or storage quota exceeded
-              console.warn('Storage cleanup failed:', storageError);
-            }
-            setAuthToken(null);
-            setUser(null);
-          }
-        }
-      } catch (storageError) {
-        // CRITICAL FIX: Handle private mode or storage unavailable
-        console.warn('Storage access failed:', storageError);
+        // Cookie is valid, restore user
+        setUser(response.data);
+      } catch (error) {
+        // Cookie expired, invalid, or doesn't exist
+        // User needs to log in
+        setUser(null);
       }
 
       setIsLoading(false);
@@ -69,8 +44,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (username, password, rememberMe = false) => {
     try {
-      // CRITICAL FIX #64: Login sets both httpOnly cookie AND Authorization header
-      // Cookie for cross-origin security, header for same-origin fallback
+      // 🔒 P1 FIX #5: Login sets httpOnly cookie ONLY (no localStorage)
+      // Backend returns token in response body but we DON'T store it
       const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
         username,
         password,
@@ -79,22 +54,10 @@ export const AuthProvider = ({ children }) => {
         withCredentials: true // Ensure cookies are sent/received
       });
 
-      const { access_token, user: userData } = response.data;
+      const { user: userData } = response.data;
+      // Note: We ignore access_token from response (it's in httpOnly cookie)
 
       setUser(userData);
-
-      // CRITICAL FIX #64: Set Authorization header as fallback alongside httpOnly cookie
-      setAuthToken(access_token);
-
-      // CRITICAL FIX: Store user data and token with error handling for private mode
-      try {
-        const storage = rememberMe ? localStorage : sessionStorage;
-        storage.setItem('nj_user', JSON.stringify(userData));
-        storage.setItem('nj_token', access_token);
-      } catch (storageError) {
-        // Private mode or quota exceeded - app still works with cookies
-        console.warn('Storage unavailable (private mode?). Using session-only auth.', storageError);
-      }
 
       return { success: true, user: userData };
     } catch (error) {
@@ -108,7 +71,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      // CRITICAL FIX #64: Call backend to clear httpOnly cookie
+      // 🔒 P1 FIX #5: Call backend to clear httpOnly cookie
       await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
         withCredentials: true // Send cookie for authentication
       });
@@ -120,16 +83,7 @@ export const AuthProvider = ({ children }) => {
     // Clear local state
     setUser(null);
 
-    // Clear Authorization header
-    setAuthToken(null);
-
-    // Clear user data and token from storage
-    localStorage.removeItem('nj_user');
-    sessionStorage.removeItem('nj_user');
-    localStorage.removeItem('nj_token');
-    sessionStorage.removeItem('nj_token');
-
-    // Note: httpOnly cookie is also cleared by backend
+    // Note: httpOnly cookie is cleared by backend
   };
 
   const hasRole = (requiredRoles) => {
@@ -146,7 +100,6 @@ export const AuthProvider = ({ children }) => {
 
   const value = {
     user,
-    token: null, // CRITICAL FIX #60: Token no longer exposed (in httpOnly cookie)
     isLoading,
     login,
     logout,
@@ -154,7 +107,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isStaff,
     isKarigar,
-    isAuthenticated: !!user // Only check user since token is in httpOnly cookie
+    isAuthenticated: !!user // Only check user (token is in httpOnly cookie)
   };
 
   return (
