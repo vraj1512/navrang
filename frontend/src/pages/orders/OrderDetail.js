@@ -567,6 +567,12 @@ const OrderDetail = () => {
                             alt={`${item.item_type} design ${imgIdx + 1}`}
                             className="w-full aspect-square object-cover rounded-lg border-2 border-emerald-500 shadow-md cursor-pointer hover:scale-105 transition-transform"
                             onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`, '_blank')}
+                            onError={(e) => {
+                              e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj5JbWFnZSBOb3QgRm91bmQ8L3RleHQ+PC9zdmc+';
+                              e.target.style.cursor = 'not-allowed';
+                              e.target.onclick = null;
+                              console.error(`Failed to load image: ${imageUrl}`);
+                            }}
                           />
                           <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs px-1 py-0.5 text-center rounded-b-lg">
                             {imgIdx + 1}/{item.design_images.length}
