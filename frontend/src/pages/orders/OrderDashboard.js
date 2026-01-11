@@ -57,8 +57,8 @@ const OrderDashboard = () => {
         console.log('Using placeholder metrics');
         setMetrics({
           total_orders: 0,
-          in_production: 0,
-          ready_for_delivery: 0,
+          in_progress: 0,
+          ready: 0,
           total_value: 0,
           inventory_weight: 0,
           pending_collections: 0
@@ -260,7 +260,7 @@ const OrderDashboard = () => {
                 </div>
                 <div className="space-y-1">
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {loadingMetrics ? '...' : metrics?.in_production || 0}
+                    {loadingMetrics ? '...' : metrics?.in_progress || 0}
                   </p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">In Production</p>
                 </div>
@@ -274,7 +274,7 @@ const OrderDashboard = () => {
                 </div>
                 <div className="space-y-1">
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {loadingMetrics ? '...' : metrics?.ready_for_delivery || 0}
+                    {loadingMetrics ? '...' : metrics?.ready || 0}
                   </p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">Ready to Deliver</p>
                 </div>
