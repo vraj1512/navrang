@@ -11,9 +11,16 @@ from app.utils.security import decode_token
 PUBLIC_PATHS: Iterable[str] = {
     "/",
     "/health",
+    "/api/health/version",  # 🔒 FIX: Public version endpoint (no sensitive data)
+    "/api/ping",  # 🔒 FIX: Public connectivity check
     "/api/auth/login",
     "/api/auth/logout",
     "/api/auth/refresh",
+}
+
+# Public path prefixes (any path starting with these is public)
+PUBLIC_PATH_PREFIXES: Iterable[str] = {
+    "/api/customer-portal/",  # 🔒 FIX: Customer order tracking (no auth required)
 }
 
 
@@ -22,7 +29,17 @@ def _is_public_path(path: str) -> bool:
     if not path:
         return False
     normalized = path.rstrip("/") or "/"
-    return normalized in PUBLIC_PATHS
+    
+    # Check exact match
+    if normalized in PUBLIC_PATHS:
+        return True
+    
+    # Check prefix match
+    for prefix in PUBLIC_PATH_PREFIXES:
+        if path.startswith(prefix):
+            return True
+    
+    return False
 
 
 class AuthenticationMiddleware(BaseHTTPMiddleware):
