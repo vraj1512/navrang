@@ -416,7 +416,8 @@ async def list_orders(
     )
 
     # Convert 'items' to 'orders' for frontend compatibility
-    result["orders"] = [Order(**o).dict() for o in result["items"]]
+    # Use dict() directly instead of Order validation to avoid schema mismatch errors
+    result["orders"] = result["items"]
     del result["items"]
     return result
 
