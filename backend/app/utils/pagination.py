@@ -59,7 +59,8 @@ async def paginate_results(
     total = await collection.count_documents(query)
 
     # Get paginated results
-    cursor = collection.find(query).sort(sort_by, sort_order).skip(skip).limit(page_size)
+    # 🔒 CRITICAL FIX: Exclude MongoDB _id field to prevent ObjectId serialization errors
+    cursor = collection.find(query, {"_id": 0}).sort(sort_by, sort_order).skip(skip).limit(page_size)
     items = await cursor.to_list(length=page_size)
 
     # Calculate total pages
