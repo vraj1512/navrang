@@ -2115,7 +2115,16 @@ async def get_orders_by_karigar(
                 "delivery_date": "$expected_delivery_date"
             }}
         }},
-        {"$sort": {"items_count": -1}}
+        {"$sort": {"items_count": -1}},
+        # 🔒 FIX: Exclude MongoDB _id and rename to karigar_id
+        {"$project": {
+            "_id": 0,
+            "karigar_id": "$_id",
+            "karigar_name": 1,
+            "items_count": 1,
+            "total_weight": 1,
+            "items": 1
+        }}
     ])
 
     results = await database.db.orders.aggregate(pipeline).to_list(None)

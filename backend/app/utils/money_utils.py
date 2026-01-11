@@ -17,7 +17,7 @@ USAGE:
     # Result: Decimal('5.5') - Rounds .25 up to .5
 """
 
-from decimal import Decimal, ROUND_HALF_UP, ROUND_UP
+from decimal import Decimal, ROUND_HALF_UP, ROUND_UP, ROUND_DOWN
 from typing import Union
 
 
