@@ -29,7 +29,7 @@ router = APIRouter()
 async def create_supplier_return(
     request: Request,
     supplier_return: SupplierReturnCreate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
     Create a new supplier return for faulty/damaged items.

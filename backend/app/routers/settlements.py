@@ -37,7 +37,7 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 async def create_settlement(
     request: Request,
     settlement: SettlementCreate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     try:
         settlement_obj = Settlement(**settlement.dict())
@@ -100,7 +100,7 @@ async def create_settlement(
 async def get_settlements(
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get all settlements with pagination"""
     result = await paginate_results(
@@ -121,7 +121,7 @@ async def get_supplier_settlements(
     supplier_id: str,
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get settlements for a specific supplier with pagination"""
     result = await paginate_results(

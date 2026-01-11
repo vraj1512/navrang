@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import date, timedelta, datetime
 from typing import Optional, List
 import logging
+import re
 from pymongo import ReturnDocument
 
 from app import database
@@ -395,9 +396,9 @@ async def list_orders(
     if status:
         query["status"] = status
     if customer_phone:
-        query["customer_phone"] = {"$regex": customer_phone}
+        query["customer_phone"] = {"$regex": re.escape(customer_phone)}
     if customer_name:
-        query["customer_name"] = {"$regex": customer_name, "$options": "i"}
+        query["customer_name"] = {"$regex": re.escape(customer_name), "$options": "i"}
     if from_date:
         query["order_date"] = {"$gte": from_date}
     if to_date:
@@ -718,7 +719,7 @@ async def add_order_item(
         change_type=ChangeType.ITEM_ADDED,
         field_name="items",
         old_value=str(len(existing["items"])),
-        new_value=str(len(items)),
+        new_value=str(len(updated_order["items"])),
         reason=f"Added: {new_item.description}",
         created_by=current_user["id"],
         created_by_name=current_user.get("username")
@@ -777,7 +778,7 @@ async def update_order_item(
 
     totals_timestamp = get_ist_now_isoformat()
     totals_update = await database.db.orders.update_one(
-        {"id": order_id, "updated_at": timestamp_push},
+        {"id": order_id, "updated_at": timestamp_item_update},
         {
             "$set": {
                 "total_items_count": order.total_items_count,
@@ -952,7 +953,7 @@ async def record_payment(
     current_total_paid = float(order.get("total_paid", 0))
     current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
 
-    if payment_amount > current_balance + 1:
+    if payment_amount > current_balance:
         raise HTTPException(
             status_code=400,
             detail=f"Payment ₹{payment_amount} exceeds balance ₹{current_balance}"
@@ -1668,7 +1669,7 @@ async def list_all_payments(
         else:
             query["payment_date"] = {"$lte": to_date}
     if customer_phone:
-        query["customer_phone"] = {"$regex": customer_phone}
+        query["customer_phone"] = {"$regex": re.escape(customer_phone)}
 
     result = await paginate_results(
         collection=database.db.order_payments,

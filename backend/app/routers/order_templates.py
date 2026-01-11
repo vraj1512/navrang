@@ -30,6 +30,7 @@ from app.models.order_template import (
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
+import re
 
 router = APIRouter(tags=["Order Templates"])
 
@@ -108,18 +109,29 @@ async def list_templates(
             filter_query["category"] = category
 
         # Show public templates + user's own private templates
-        filter_query["$or"] = [
+        access_conditions = [
             {"is_public": True},
             {"created_by_id": current_user["id"]}
         ]
 
         # Search filter
         if search:
-            filter_query["$or"] = [
-                {"template_name": {"$regex": search, "$options": "i"}},
-                {"template_name_english": {"$regex": search, "$options": "i"}},
-                {"description": {"$regex": search, "$options": "i"}}
+            # 🔒 P0 FIX: Escape regex special characters to prevent NoSQL injection
+            escaped_search = re.escape(search)
+            search_conditions = [
+                {"template_name": {"$regex": escaped_search, "$options": "i"}},
+                {"template_name_english": {"$regex": escaped_search, "$options": "i"}},
+                {"description": {"$regex": escaped_search, "$options": "i"}}
             ]
+            
+            # Combine access control AND search (intersection)
+            filter_query["$and"] = [
+                {"$or": access_conditions},
+                {"$or": search_conditions}
+            ]
+        else:
+            # Only access control
+            filter_query["$or"] = access_conditions
 
         # Fetch templates
         templates = await db.order_templates.find(filter_query).sort("created_at", -1).to_list(None)

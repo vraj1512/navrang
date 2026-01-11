@@ -85,8 +85,8 @@ async def get_cached(key: str):
                 # Delete corrupted cache entry
                 try:
                     await redis_client.delete(key)
-                except:
-                    pass
+                except Exception as e:
+                    logging.warning(f"Cache delete failed: {e}")
                 return None
         return None
     except Exception as e:

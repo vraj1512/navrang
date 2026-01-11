@@ -73,9 +73,18 @@ const TrackOrder = () => {
 
   const fetchOrderDetails = async (token) => {
     try {
-      const response = await fetch(
-        `/api/customer-portal/order/${orderNumber}/${token}?customer_phone=${encodeURIComponent(customerPhone)}`
-      );
+      // P0 FIX: Use POST to avoid exposing token in URL
+      const response = await fetch('/api/customer-portal/order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          order_number: orderNumber,
+          token: token,
+          customer_phone: customerPhone
+        })
+      });
 
       const data = await response.json();
 

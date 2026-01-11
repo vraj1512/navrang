@@ -5,6 +5,7 @@ class NotificationManager {
     this.permission = 'default';
     this.backgroundSyncInterval = null;
     this.isInitialized = false;
+    this.currentUser = null;
   }
 
   // Initialize notification manager
@@ -12,6 +13,8 @@ class NotificationManager {
     if (this.isInitialized) return;
 
     try {
+      // Fetch current user to determine role
+      await this.fetchCurrentUser();
       if ('serviceWorker' in navigator) {
         this.registration = await navigator.serviceWorker.register('/service-worker.js');
         console.log('Service worker registered successfully');
@@ -78,15 +81,35 @@ class NotificationManager {
     }
   }
 
+  // Fetch current user from API (replacing localStorage)
+  async fetchCurrentUser() {
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/me`, {
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (response.ok) {
+        this.currentUser = await response.json();
+        // 🔒 SECURITY FIX: Remove PII from localStorage
+        localStorage.removeItem('nj_user');
+        sessionStorage.removeItem('nj_user');
+      }
+    } catch (error) {
+      console.warn('Failed to fetch user for notifications:', error);
+    }
+  }
+
   // Check for new notifications (simulate server-side push)
   async checkForNotifications() {
     try {
-      // CRITICAL FIX #60: Check if user is logged in (no token check needed - uses httpOnly cookie)
-      const userStr = localStorage.getItem('nj_user') || sessionStorage.getItem('nj_user');
+      // Refresh user session occasionally
+      if (!this.currentUser) {
+          await this.fetchCurrentUser();
+      }
+      
+      if (!this.currentUser) return;
 
-      if (!userStr) return;
-
-      const user = JSON.parse(userStr);
+      const user = this.currentUser;
 
       // Role-based notification checking
       if (!this.shouldReceiveNotifications(user.role)) return;

@@ -497,10 +497,22 @@ class Order(BaseModel):
             values['subtotal'] = round(subtotal, 2)
 
             # Discount
-            discount = values.get('discount_amount', 0) or 0
-            if values.get('discount_percent'):
-                discount = subtotal * values['discount_percent'] / 100
+            discount_amount = values.get('discount_amount', 0) or 0
+            discount_percent = values.get('discount_percent')
+
+            # 🔒 P0 FIX: Prevent double discount definition
+            if discount_percent and discount_amount > 0:
+                raise ValueError("Cannot provide both discount amount and percentage. Please choose one.")
+
+            if discount_percent:
+                discount = subtotal * discount_percent / 100
                 values['discount_amount'] = round(discount, 2)
+            else:
+                discount = discount_amount
+
+            # 🔒 P1 FIX: Validation - discount <= subtotal
+            if discount > subtotal:
+                 raise ValueError(f"Discount ({discount}) cannot exceed subtotal ({subtotal})")
 
             # Grand total
             grand_total = subtotal - discount
