@@ -143,10 +143,9 @@ async def get_jewellery_entries(
         except Exception as validation_error:
             # Log validation error but don't crash
             logging.warning(f"Validation error for entry {e.get('id', 'unknown')}: {str(validation_error)}")
-            # Return raw data without validation (exclude MongoDB _id)
-            if '_id' in e:
-                del e['_id']
-            valid_items.append(e)
+            # 🔒 FIX: Exclude MongoDB _id field (create copy to avoid mutating source)
+            entry_copy = {k: v for k, v in e.items() if k != '_id'}
+            valid_items.append(entry_copy)
 
     result["items"] = valid_items
     return result

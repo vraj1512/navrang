@@ -107,8 +107,9 @@ async def get_customer_debits(
         except Exception as e:
             # Log model validation error but continue
             logging.error(f"Failed to validate debit {debit.get('id')}: {e}")
-            # Include raw debit data as fallback
-            valid_debits.append(debit)
+            # 🔒 FIX: Exclude MongoDB _id field before returning raw data
+            debit_copy = {k: v for k, v in debit.items() if k != '_id'}
+            valid_debits.append(debit_copy)
 
     result["items"] = valid_debits
     return result
