@@ -184,7 +184,9 @@ async def serve_image(
         except ClientError as e:
             error_code = e.response.get('Error', {}).get('Code', '')
             if error_code == 'NoSuchKey':
-                raise HTTPException(status_code=404, detail="Image not found")
+                # Log missing image for data cleanup
+                logging.warning(f"🔍 Image not found in R2: {image_key} (requested by user {current_user.get('id', 'unknown')})")
+                raise HTTPException(status_code=404, detail=f"Image not found: {image_key}")
             logging.error(f"R2 fetch error for {image_key}: {str(e)}")
             raise HTTPException(status_code=500, detail="Failed to fetch image")
 
