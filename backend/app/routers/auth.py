@@ -209,25 +209,27 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
         details={"username": current_user["username"]}
     )
 
-    # Clear the httpOnly cookie
+    # Clear the httpOnly cookie - CRITICAL FIX: Must match login cookie exactly
     is_production = ENVIRONMENT == 'production'
 
+    # Build cookie deletion params - MUST match login cookie settings
     cookie_params = {
         "key": "access_token",
+        "path": "/",
         "httponly": True,
         "secure": is_production,
-        "samesite": "lax",  # Match login cookie settings
-        "path": "/",
-        "max_age": 0  # Expire immediately
+        "samesite": "lax"
     }
 
-    if is_production:
-        cookie_domain = Config.COOKIE_DOMAIN
-        if not cookie_domain:
-            logging.warning("⚠️ COOKIE_DOMAIN not configured; logout cookie limited to current host")
-        else:
-            cookie_params["domain"] = cookie_domain
+    # Add domain only if configured (to match login cookie)
+    if is_production and Config.COOKIE_DOMAIN:
+        cookie_params["domain"] = Config.COOKIE_DOMAIN
 
+    # Delete cookie
     response.delete_cookie(**cookie_params)
+    
+    # Also try to delete without domain (defense in depth)
+    # This ensures cookie is deleted even if domain mismatch
+    response.delete_cookie("access_token", path="/")
 
     return {"message": "Successfully logged out"}
