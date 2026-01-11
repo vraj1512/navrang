@@ -71,6 +71,8 @@
     "npm": ">=9.0.0"
   },
   "scripts": {
+    "prestart": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'dev' > public/VERSION",
+    "prebuild": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'unknown' > public/VERSION",
     "start": "craco start",
     "build": "craco build",
     "test": "craco test"
