@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+# 🔧 Generate VERSION file from git commit hash
+echo "📝 Generating VERSION file from git commit..."
+git rev-parse --short HEAD > VERSION || echo "unknown" > VERSION
+echo "✅ VERSION: $(cat VERSION)"
+
 echo "🔧 Installing Chrome for WhatsApp Web..."
 
 # Update package list
@@ -30,3 +35,4 @@ echo "✅ Chrome and ChromeDriver installed successfully"
 pip install -r requirements.txt
 
 echo "✅ Build complete!"
+
