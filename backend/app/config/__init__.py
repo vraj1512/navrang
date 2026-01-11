@@ -86,7 +86,7 @@ class Config:
     SENTRY_RELEASE: Optional[str] = os.getenv('SENTRY_RELEASE')
 
     # ============ CORS & SECURITY ============
-    CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',') if item.strip()]
+    CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000,https://nj.zexus.co,https://api.nj.zexus.co').split(',') if item.strip()]
     COOKIE_DOMAIN: Optional[str] = os.getenv('COOKIE_DOMAIN')
     SCHEDULER_MODE: str = os.getenv('SCHEDULER_MODE', 'external')
 

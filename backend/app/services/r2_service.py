@@ -79,31 +79,33 @@ def get_r2_client():
 
 def delete_file_from_r2(file_url: str, max_retries: int = 3) -> bool:
     """
-    Delete a file from R2 storage given its public URL, with retries.
+    Delete a file from R2 storage given its public URL or key, with retries.
 
     Args:
-        file_url: Full public URL of the file (e.g., https://pub-xxx.r2.dev/images/abc123.jpg)
+        file_url: Full public URL, API path, or object key
         max_retries: Number of retry attempts (default: 3)
 
     Returns:
         bool: True if deletion succeeded, False otherwise
-
-    Example:
-        delete_file_from_r2("https://pub-xxx.r2.dev/images/photo.jpg")
     """
-    if not file_url or not file_url.startswith('http'):
-        logging.warning(f"Invalid file URL for deletion: {file_url}")
+    if not file_url:
         return False
 
-    # Extract the object key from the URL
-    # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
-    # We need: path/to/file.jpg
-    parts = file_url.split('.r2.dev/')
-    if len(parts) < 2:
-        logging.warning(f"Could not parse R2 URL: {file_url}")
-        return False
-
-    object_key = parts[1]
+    # Extract object key
+    object_key = file_url
+    
+    if file_url.startswith('http'):
+        parts = file_url.split('.r2.dev/')
+        if len(parts) >= 2:
+            object_key = parts[1]
+        else:
+            # Try other formats (custom domain, etc.)
+            parts = file_url.split('/')
+            if len(parts) > 3:
+                object_key = '/'.join(parts[3:])
+    
+    elif file_url.startswith('/api/images/'):
+        object_key = file_url.replace('/api/images/', '')
 
     # Try deletion with retries
     for attempt in range(max_retries):

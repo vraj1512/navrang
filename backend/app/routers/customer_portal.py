@@ -143,6 +143,110 @@ async def track_order(
         raise HTTPException(status_code=500, detail="Failed to track order")
 
 
+class OrderDetailsRequest(BaseModel):
+    order_number: str
+    token: str
+    customer_phone: str
+
+@router.post("/customer-portal/order")
+@limiter.limit("20/minute")
+async def get_order_details_secure(
+    request: Request,
+    details_request: OrderDetailsRequest
+):
+    """
+    Get full order details securely (POST)
+    """
+    try:
+        # Find order
+        order = await db.orders.find_one({
+            "order_number": details_request.order_number.upper(),
+            "deleted_at": None
+        })
+
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+
+        # Verify token
+        if not verify_order_token(order["id"], details_request.customer_phone, details_request.token):
+            raise HTTPException(status_code=403, detail="Invalid access token")
+
+        # Get payment history
+        payments = await db.order_payments.find({
+            "order_id": order["id"]
+        }).sort("payment_date", -1).to_list(None)
+
+        # Get change history
+        changes = await db.order_changes.find({
+            "order_id": order["id"]
+        }).sort("change_date", -1).to_list(None)
+
+        # Prepare customer-safe order data (exclude sensitive fields)
+        customer_order = {
+            "order_number": order["order_number"],
+            "customer_name": order["customer_name"],
+            "status": order["status"],
+            "booked_date": order.get("booked_date"),
+            "expected_delivery_date": order.get("expected_delivery_date"),
+
+            # Items (exclude karigar details)
+            "items": [
+                {
+                    "description": item.get("description"),
+                    "description_english": item.get("description_english"),
+                    "purity": item.get("purity"),
+                    "estimated_weight_grams": item.get("estimated_weight_grams"),
+                    "item_status": item.get("item_status"),
+                    "design_images": item.get("design_images", []),
+                }
+                for item in order.get("items", [])
+            ],
+
+            # Amounts
+            "total_amount": order.get("grand_total", 0),
+            "advance_amount": order.get("advance_amount", 0),
+            "balance_remaining": order.get("balance_remaining", 0),
+            "payment_percentage": order.get("payment_percentage", 0),
+
+            # Delivery
+            "delivery_address": order.get("delivery_address"),
+            "special_instructions": order.get("special_instructions"),
+
+            # Payments
+            "payments": [
+                {
+                    "amount": p.get("amount", 0),
+                    "payment_method": p.get("payment_method"),
+                    "payment_date": p.get("payment_date"),
+                    "receipt_number": p.get("receipt_number"),
+                    "notes": p.get("notes")
+                }
+                for p in payments
+            ],
+
+            # Changes (simplified)
+            "changes": [
+                {
+                    "change_type": c.get("change_type"),
+                    "description": c.get("description"),
+                    "change_date": c.get("change_date")
+                }
+                for c in changes
+            ]
+        }
+
+        return {
+            "success": True,
+            "order": customer_order
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error fetching order details: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch order details")
+
+
 @router.get("/customer-portal/order/{order_number}/{token}")
 @limiter.limit("20/minute")
 async def get_order_details(

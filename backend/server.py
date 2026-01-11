@@ -130,20 +130,8 @@ logging.info("✅ All 140+ API endpoints loaded across 22 routers (including AI 
 
 # ============ CORS CONFIGURATION ============
 
-cors_origins = os.environ.get('CORS_ORIGINS', '').split(',')
-cors_origins = [origin.strip() for origin in cors_origins if origin.strip()]
-
-# Validate CORS configuration for production
-if not cors_origins or '*' in cors_origins:
-    if ENVIRONMENT == 'production':
-        raise ValueError(
-            "❌ CRITICAL: CORS_ORIGINS must be explicitly set for production! "
-            "Wildcard (*) is insecure. Set CORS_ORIGINS env var with comma-separated origins."
-        )
-    else:
-        # Development: Allow all origins
-        cors_origins = ["*"]
-        logging.warning("⚠️ CORS set to allow all origins (development mode)")
+# Use CORS settings from Config which already handles validation and defaults
+cors_origins = Config.CORS_ORIGINS
 
 if cors_origins:
     from starlette.middleware.cors import CORSMiddleware

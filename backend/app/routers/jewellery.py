@@ -37,7 +37,7 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 async def create_jewellery_entry(
     request: Request,
     entry: JewelleryEntryCreate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     try:
         # 🚨 CRITICAL FIX: Filter out None values to allow default_factory to work
