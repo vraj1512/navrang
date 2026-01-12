@@ -156,7 +156,7 @@ function App() {
             <Route
               path="/settlement"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['module3']}>
                   <SettlementForm />
                 </ProtectedRoute>
               }
