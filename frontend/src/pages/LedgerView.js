@@ -992,8 +992,8 @@ const LedgerView = () => {
               <div>
                 <Label className="text-base font-semibold mb-3 block">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
-                  <div key={idx} className="mb-6 p-6 bg-amber-50 rounded-xl border-2 border-amber-300">
-                    <h4 className="font-bold text-lg mb-4 text-amber-900">Item {idx + 1} - {item.supplier_name}</h4>
+                  <div key={idx} className="mb-6 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border-2 border-amber-300 dark:border-amber-800">
+                    <h4 className="font-bold text-lg mb-4 text-amber-900 dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
@@ -1001,7 +1001,7 @@ const LedgerView = () => {
                         <select
                           value={item.purity || 92}
                           onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value))}
-                          className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white"
+                          className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white"
                         >
                           <option value="999">999 - Pure Gold (24K)</option>
                           <option value="92">92% - ~22K Gold</option>
@@ -1017,7 +1017,7 @@ const LedgerView = () => {
                           step="0.001"
                           value={item.gross_weight || ''}
                           onChange={(e) => updateItemField(idx, 'gross_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
@@ -1028,7 +1028,7 @@ const LedgerView = () => {
                           step="0.001"
                           value={item.net_weight || ''}
                           onChange={(e) => updateItemField(idx, 'net_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
@@ -1039,7 +1039,7 @@ const LedgerView = () => {
                           step="0.01"
                           value={item.wastage_percent || ''}
                           onChange={(e) => updateItemField(idx, 'wastage_percent', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
@@ -1050,7 +1050,7 @@ const LedgerView = () => {
                           step="0.001"
                           value={item.ghat_weight || 0}
                           onChange={(e) => updateItemField(idx, 'ghat_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
@@ -1061,11 +1061,11 @@ const LedgerView = () => {
                           step="0.001"
                           value={item.fine_payable || ''}
                           onChange={(e) => updateItemField(idx, 'fine_payable', parseFloat(e.target.value) || 0)}
-                          className="mt-1 bg-blue-50"
+                          className="mt-1 bg-blue-50 dark:bg-blue-900/30 dark:text-white dark:border-blue-800"
                           readOnly
                           title="This is auto-calculated from purity, net weight, wastage%, and ghat weight"
                         />
-                        <p className="text-xs text-blue-600 mt-1">✨ Auto-calculated from weights & purity</p>
+                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">✨ Auto-calculated from weights & purity</p>
                       </div>
 
                       <div>
@@ -1075,7 +1075,7 @@ const LedgerView = () => {
                           step="0.01"
                           value={item.extra_charges || 0}
                           onChange={(e) => updateItemField(idx, 'extra_charges', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
@@ -1085,7 +1085,7 @@ const LedgerView = () => {
                           type="text"
                           value={item.item_description || ''}
                           onChange={(e) => updateItemField(idx, 'item_description', e.target.value)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                           placeholder="Optional description..."
                         />
                       </div>
@@ -1243,100 +1243,100 @@ const LedgerView = () => {
           {supplierDetails && supplierDetails.calculation_breakdown && (
             <div className="space-y-6 mt-4">
               {/* Fine Metal Calculation */}
-              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 rounded-xl p-5 border-2 border-amber-200">
-                <h3 className="text-lg font-bold text-amber-800 mb-4 flex items-center gap-2">
+              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-900/30 dark:to-yellow-900/30 rounded-xl p-5 border-2 border-amber-200 dark:border-amber-800">
+                <h3 className="text-lg font-bold text-amber-800 dark:text-amber-200 mb-4 flex items-center gap-2">
                   <Scale className="w-5 h-5" />
                   Fine Metal Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total from Entries:</span>
-                    <span className="font-bold text-amber-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
                       +{supplierDetails.calculation_breakdown.fine_calculation.total_from_entries.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Settled:</span>
-                    <span className="font-bold text-green-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Settled:</span>
+                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_settled.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Returned:</span>
-                    <span className="font-bold text-red-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Returned:</span>
+                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
                     </span>
                   </div>
-                  <hr className="border-amber-300 my-3" />
+                  <hr className="border-amber-300 dark:border-amber-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-amber-900">BALANCE:</span>
-                    <span className="text-amber-900 text-2xl">
+                    <span className="text-amber-900 dark:text-amber-100">BALANCE:</span>
+                    <span className="text-amber-900 dark:text-amber-100 text-2xl">
                       {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
                   {supplierDetails.calculation_breakdown.fine_calculation.formula}
                 </div>
               </div>
 
               {/* Cash Calculation */}
-              <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-5 border-2 border-green-200">
-                <h3 className="text-lg font-bold text-green-800 mb-4 flex items-center gap-2">
+              <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/30 dark:to-emerald-900/30 rounded-xl p-5 border-2 border-green-200 dark:border-green-800">
+                <h3 className="text-lg font-bold text-green-800 dark:text-green-200 mb-4 flex items-center gap-2">
                   <HandCoins className="w-5 h-5" />
                   Cash Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total from Entries:</span>
-                    <span className="font-bold text-green-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
+                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_from_entries.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Rate Cut Conversions:</span>
-                    <span className="font-bold text-amber-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Rate Cut Conversions:</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_rate_cut_added.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Cash Paid:</span>
-                    <span className="font-bold text-red-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Cash Paid:</span>
+                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
                       -₹{supplierDetails.calculation_breakdown.cash_calculation.total_cash_paid.toLocaleString()}
                     </span>
                   </div>
-                  <hr className="border-green-300 my-3" />
+                  <hr className="border-green-300 dark:border-green-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-green-900">BALANCE:</span>
-                    <span className="text-green-900 text-2xl">
+                    <span className="text-green-900 dark:text-green-100">BALANCE:</span>
+                    <span className="text-green-900 dark:text-green-100 text-2xl">
                       ₹{supplierDetails.calculation_breakdown.cash_calculation.balance.toLocaleString()}
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
                   {supplierDetails.calculation_breakdown.cash_calculation.formula}
                 </div>
               </div>
 
               {/* Transaction Summary */}
-              <div className="bg-gray-50 rounded-xl p-5">
-                <h4 className="font-bold text-gray-800 mb-3">Transaction Summary</h4>
+              <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-5">
+                <h4 className="font-bold text-gray-800 dark:text-gray-200 mb-3">Transaction Summary</h4>
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Entries</p>
-                    <p className="text-3xl font-bold text-purple-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Entries</p>
+                    <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">
                       {supplierDetails.calculation_breakdown.counts.entries}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Settlements</p>
-                    <p className="text-3xl font-bold text-green-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Settlements</p>
+                    <p className="text-3xl font-bold text-green-600 dark:text-green-400">
                       {supplierDetails.calculation_breakdown.counts.settlements}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Returns</p>
-                    <p className="text-3xl font-bold text-red-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Returns</p>
+                    <p className="text-3xl font-bold text-red-600 dark:text-red-400">
                       {supplierDetails.calculation_breakdown.counts.returns}
                     </p>
                   </div>

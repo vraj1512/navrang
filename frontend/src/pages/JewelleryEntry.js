@@ -634,7 +634,7 @@ const JewelleryEntry = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950">
 
       {/* Modern Header */}
       <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-green-700 text-white shadow-lg">
@@ -653,7 +653,7 @@ const JewelleryEntry = () => {
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
         {/* Mode Toggle Switch */}
-        <Card className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-700">
+        <Card className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-700/50">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {isBulkMode ? (
@@ -737,15 +737,15 @@ const JewelleryEntry = () => {
             <>
               {/* Step 1: Supplier Selection (Same for both modes) */}
               {currentStep === 1 && (
-                <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
                   <div className="flex items-center mb-6">
-                    <Package className="w-8 h-8 text-blue-600 mr-3" />
-                    <h2 className="text-2xl font-bold text-gray-800">Select Supplier</h2>
+                    <Package className="w-8 h-8 text-blue-600 dark:text-blue-400 mr-3" />
+                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Select Supplier</h2>
                   </div>
 
                   <div className="space-y-4">
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                         Supplier Name <span className="text-red-500">*</span>
                       </Label>
                       <select
@@ -761,11 +761,11 @@ const JewelleryEntry = () => {
                           validateField("supplier", selectedSupplier);
                         }}
                         className={`
-                          w-full px-4 py-3 rounded-lg border-2 transition-all duration-200
+                          w-full px-4 py-3 rounded-lg border-2 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white
                           ${hasFieldError("supplier") ? 'border-red-500 focus:border-red-500' : ''}
                           ${isFieldValid("supplier") ? 'border-blue-500 focus:border-blue-500' : ''}
-                          ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 focus:border-blue-500' : ''}
-                          focus:outline-none focus:ring-2 focus:ring-blue-200
+                          ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 dark:border-gray-600 focus:border-blue-500' : ''}
+                          focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-900
                         `}
                       >
                         <option value="">Choose a supplier...</option>
@@ -784,7 +784,7 @@ const JewelleryEntry = () => {
                       )}
 
                       {isFieldValid("supplier") && (
-                        <div className="flex items-center mt-2 text-blue-600 text-sm">
+                        <div className="flex items-center mt-2 text-blue-600 dark:text-blue-400 text-sm">
                           <CheckCircle className="w-4 h-4 mr-1" />
                           <span>Supplier selected</span>
                         </div>
@@ -792,16 +792,16 @@ const JewelleryEntry = () => {
                     </div>
 
                     {selectedSupplier && (
-                      <div className="mt-6 p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                      <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800">
                         <div className="flex items-start">
-                          <CheckCircle className="w-5 h-5 text-blue-600 mr-2 mt-0.5" />
+                          <CheckCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2 mt-0.5" />
                           <div>
-                            <p className="font-semibold text-blue-900">{selectedSupplier.name}</p>
+                            <p className="font-semibold text-blue-900 dark:text-blue-100">{selectedSupplier.name}</p>
                             {selectedSupplier.contact && (
-                              <p className="text-sm text-blue-700 mt-1">Contact: {selectedSupplier.contact}</p>
+                              <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">Contact: {selectedSupplier.contact}</p>
                             )}
                             {selectedSupplier.address && (
-                              <p className="text-sm text-blue-700 mt-1">{selectedSupplier.address}</p>
+                              <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">{selectedSupplier.address}</p>
                             )}
                           </div>
                         </div>

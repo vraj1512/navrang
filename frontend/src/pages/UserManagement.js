@@ -342,12 +342,12 @@ const UserManagement = () => {
 
         {/* Add User Form */}
         {showAddForm && (
-          <Card className="mb-6 p-6 border border-amber-200 shadow-sm">
+          <Card className="mb-6 p-6 border border-amber-200 dark:border-amber-800 shadow-sm bg-white dark:bg-gray-800">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Create New User</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="username">Username</Label>
+                  <Label htmlFor="username" className="text-gray-700 dark:text-gray-300">Username</Label>
                   <Input
                     type="text"
                     id="username"
@@ -356,11 +356,11 @@ const UserManagement = () => {
                     onChange={handleInputChange}
                     placeholder="Enter username"
                     required
-                    className="focus:ring-amber-500 focus:border-amber-500"
+                    className="focus:ring-amber-500 focus:border-amber-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="full_name">Full Name</Label>
+                  <Label htmlFor="full_name" className="text-gray-700 dark:text-gray-300">Full Name</Label>
                   <Input
                     type="text"
                     id="full_name"
@@ -369,11 +369,11 @@ const UserManagement = () => {
                     onChange={handleInputChange}
                     placeholder="Enter full name"
                     required
-                    className="focus:ring-amber-500 focus:border-amber-500"
+                    className="focus:ring-amber-500 focus:border-amber-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password" className="text-gray-700 dark:text-gray-300">Password</Label>
                   <Input
                     type="password"
                     id="password"
@@ -382,17 +382,17 @@ const UserManagement = () => {
                     onChange={handleInputChange}
                     placeholder="Enter password"
                     required
-                    className="focus:ring-amber-500 focus:border-amber-500"
+                    className="focus:ring-amber-500 focus:border-amber-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="role">Role</Label>
+                  <Label htmlFor="role" className="text-gray-700 dark:text-gray-300">Role</Label>
                   <select
                     id="role"
                     name="role"
                     value={formData.role}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-colors"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-colors bg-white dark:bg-gray-700 dark:text-white"
                   >
                     <option value="karigar">Karigar</option>
                     <option value="staff">Staff</option>
@@ -433,47 +433,47 @@ const UserManagement = () => {
         {isLoading ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading users...</p>
+            <p className="mt-4 text-gray-600 dark:text-gray-400">Loading users...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {users.map((userData) => (
-              <Card key={userData.id} className="p-4 border border-amber-200 shadow-sm hover:shadow-md transition-shadow">
+              <Card key={userData.id} className="p-4 border border-amber-200 dark:border-amber-800 shadow-sm hover:shadow-md transition-shadow bg-white dark:bg-gray-800">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100">{userData.full_name}</h3>
-                    <p className="text-sm text-gray-600">@{userData.username}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">@{userData.username}</p>
                   </div>
                   <div className="flex gap-2">
                     <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
                       {userData.role.toUpperCase()}
                     </div>
                     {userData.is_active === false && (
-                      <div className="px-2 py-1 rounded-full text-xs font-medium border bg-gray-100 text-gray-700 border-gray-300">
+                      <div className="px-2 py-1 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600">
                         DISABLED
                       </div>
                     )}
                   </div>
                 </div>
                 
-                <div className="text-xs text-gray-500 mb-4">
+                <div className="text-xs text-gray-500 dark:text-gray-400 mb-4">
                   Created: {new Date(userData.created_at).toLocaleDateString()}
                 </div>
 
                 <div className="space-y-2">
                   {/* Permission status */}
-                  <div className="text-xs text-gray-600">
+                  <div className="text-xs text-gray-600 dark:text-gray-400">
                     Modules: {userData.allowed_modules?.length || 0} assigned | 
                     Approval: {userData.requires_approval !== false ? 
-                      <span className="text-orange-600">Required</span> : 
-                      <span className="text-green-600">Trusted</span>
+                      <span className="text-orange-600 dark:text-orange-400">Required</span> : 
+                      <span className="text-green-600 dark:text-green-400">Trusted</span>
                     }
                   </div>
                   
                   <div className="flex gap-2 flex-wrap">
                     <Button
                       onClick={() => handleEditPermissions(userData)}
-                      className="flex-1 bg-blue-100 hover:bg-blue-200 text-blue-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                      className="flex-1 bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 py-1 px-3 rounded text-sm font-medium transition-colors"
                     >
                       Edit Permissions
                     </Button>
@@ -482,7 +482,7 @@ const UserManagement = () => {
                         setResettingPassword(userData);
                         setNewPassword('');
                       }}
-                      className="flex-1 bg-green-100 hover:bg-green-200 text-green-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                      className="flex-1 bg-green-100 hover:bg-green-200 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-700 dark:text-green-300 py-1 px-3 rounded text-sm font-medium transition-colors"
                     >
                       Reset Password
                     </Button>
@@ -492,22 +492,22 @@ const UserManagement = () => {
                           onClick={() => handleToggleActiveStatus(userData.id, userData.full_name, userData.is_active !== false)}
                           className={`flex-1 py-1 px-3 rounded text-sm font-medium transition-colors ${
                             userData.is_active === false
-                              ? 'bg-green-100 hover:bg-green-200 text-green-700'
-                              : 'bg-orange-100 hover:bg-orange-200 text-orange-700'
+                              ? 'bg-green-100 hover:bg-green-200 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-700 dark:text-green-300'
+                              : 'bg-orange-100 hover:bg-orange-200 dark:bg-orange-900/30 dark:hover:bg-orange-900/50 text-orange-700 dark:text-orange-300'
                           }`}
                         >
                           {userData.is_active === false ? 'Enable Login' : 'Disable Login'}
                         </Button>
                         <Button
                           onClick={() => handleDeleteUser(userData.id, userData.full_name)}
-                          className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 py-1 px-3 rounded text-sm font-medium transition-colors"
+                          className="flex-1 bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 py-1 px-3 rounded text-sm font-medium transition-colors"
                         >
                           Delete
                         </Button>
                       </>
                     )}
                     {userData.id === user?.id && (
-                      <div className="flex-1 bg-amber-50 text-amber-700 py-1 px-3 rounded text-xs font-medium text-center border border-amber-200">
+                      <div className="flex-1 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 py-1 px-3 rounded text-xs font-medium text-center border border-amber-200 dark:border-amber-800">
                         (You)
                       </div>
                     )}
@@ -526,9 +526,9 @@ const UserManagement = () => {
 
         {/* User Permissions Editor */}
         {editingPermissions && (
-          <Card className="mt-8 p-6 border border-blue-200 shadow-lg bg-blue-50">
+          <Card className="mt-8 p-6 border border-blue-200 dark:border-blue-800 shadow-lg bg-blue-50 dark:bg-blue-900/20">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Edit Permissions: {editingPermissions.full_name}
               </h3>
               <Button
@@ -541,7 +541,7 @@ const UserManagement = () => {
 
             <div className="space-y-6">
               {/* Approval Setting */}
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Approval Requirement</h4>
                 <div className="space-y-2">
                   <label className="flex items-center">
@@ -552,8 +552,8 @@ const UserManagement = () => {
                       onChange={() => setUserPermissions(prev => ({ ...prev, requires_approval: false }))}
                       className="mr-2"
                     />
-                    <span className="text-green-700 font-medium">Trusted User</span>
-                    <span className="text-sm text-gray-600 ml-2">(No approval needed)</span>
+                    <span className="text-green-700 dark:text-green-400 font-medium">Trusted User</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">(No approval needed)</span>
                   </label>
                   <label className="flex items-center">
                     <input
@@ -563,21 +563,21 @@ const UserManagement = () => {
                       onChange={() => setUserPermissions(prev => ({ ...prev, requires_approval: true }))}
                       className="mr-2"
                     />
-                    <span className="text-orange-700 font-medium">Requires Approval</span>
-                    <span className="text-sm text-gray-600 ml-2">(Admin must approve entries)</span>
+                    <span className="text-orange-700 dark:text-orange-400 font-medium">Requires Approval</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">(Admin must approve entries)</span>
                   </label>
                 </div>
               </div>
 
               {/* Module Assignment */}
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Module Access</h4>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Select which modules this user can access. Admin users always have full access.
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {availableModules.map((module) => (
-                    <label key={module.id} className="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                    <label key={module.id} className="flex items-start p-3 border dark:border-gray-600 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700">
                       <input
                         type="checkbox"
                         checked={userPermissions.allowed_modules?.includes(module.id) || false}
@@ -587,22 +587,22 @@ const UserManagement = () => {
                       />
                       <div>
                         <div className="font-medium text-gray-900 dark:text-gray-100">{module.name}</div>
-                        <div className="text-sm text-gray-600">{module.description}</div>
+                        <div className="text-sm text-gray-600 dark:text-gray-400">{module.description}</div>
                       </div>
                     </label>
                   ))}
                 </div>
                 {editingPermissions?.role === 'admin' && (
-                  <p className="text-sm text-amber-600 mt-2 font-medium">
+                  <p className="text-sm text-amber-600 dark:text-amber-400 mt-2 font-medium">
                     Admin users have access to all modules automatically.
                   </p>
                 )}
               </div>
 
               {/* Login Time Restrictions */}
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Login Time Restrictions (IST)</h4>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Set allowed login hours for this user. Leave empty for no restrictions (24/7 access).
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -615,9 +615,9 @@ const UserManagement = () => {
                       type="time"
                       value={userPermissions.allowed_login_start || ''}
                       onChange={(e) => setUserPermissions(prev => ({ ...prev, allowed_login_start: e.target.value }))}
-                      className="w-full"
+                      className="w-full dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     />
-                    <p className="text-xs text-gray-500 mt-1">e.g., 09:00 for 9:00 AM</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">e.g., 09:00 for 9:00 AM</p>
                   </div>
                   <div>
                     <Label htmlFor="loginEnd" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
@@ -628,9 +628,9 @@ const UserManagement = () => {
                       type="time"
                       value={userPermissions.allowed_login_end || ''}
                       onChange={(e) => setUserPermissions(prev => ({ ...prev, allowed_login_end: e.target.value }))}
-                      className="w-full"
+                      className="w-full dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     />
-                    <p className="text-xs text-gray-500 mt-1">e.g., 21:00 for 9:00 PM</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">e.g., 21:00 for 9:00 PM</p>
                   </div>
                 </div>
                 {userPermissions.allowed_login_start && userPermissions.allowed_login_end && (
@@ -661,7 +661,7 @@ const UserManagement = () => {
 
         {/* Password Reset Modal */}
         {resettingPassword && (
-          <Card className="mt-8 p-6 border border-green-200 shadow-lg bg-green-50">
+          <Card className="mt-8 p-6 border border-green-200 dark:border-green-800 shadow-lg bg-green-50 dark:bg-green-900/20">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Reset Password: {resettingPassword.full_name}
@@ -678,7 +678,7 @@ const UserManagement = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <Label htmlFor="newPassword" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
                   New Password
                 </Label>
@@ -688,10 +688,10 @@ const UserManagement = () => {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password (min 8 characters)"
-                  className="w-full"
+                  className="w-full dark:bg-gray-700 dark:text-white dark:border-gray-600"
                   autoComplete="new-password"
                 />
-                <p className="text-sm text-gray-600 mt-2">
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
                   Password must be at least 8 characters long.
                 </p>
               </div>
