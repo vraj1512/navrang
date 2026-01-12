@@ -74,7 +74,6 @@ const DashboardNotifications = () => {
             if (permission && user) {
               await window.OneSignal.User.addTag('role', user.role);
               await window.OneSignal.User.addTag('userId', user.id);
-              console.log('User tagged with role:', user.role);
             }
           }
 

@@ -130,6 +130,15 @@ async def upload_file(
                 detail="Failed to upload file to cloud storage. Please check R2 credentials."
             )
 
+        # Track file ownership in database
+        await database.db.file_uploads.insert_one({
+            "key": unique_filename,
+            "owner_id": current_user.get("id"),
+            "uploaded_at": datetime.now(timezone.utc),
+            "content_type": file.content_type,
+            "size_bytes": len(file_content)
+        })
+
         # SECURITY FIX: Return API URL instead of direct R2 URL
         # Old: Direct R2 URL (public access, no authentication)
         # New: API URL (requires authentication)
@@ -346,33 +355,44 @@ async def list_r2_images(
 @router.delete("/upload/{image_key}")
 async def cancel_upload(
     image_key: str,
-    current_user: dict = Depends(get_current_user)  # Any authenticated user
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Cancel an upload by deleting the image from R2.
     Use this when user clicks X to remove a just-uploaded image.
-    No admin required - any user can delete their own uploads.
+    Only admin or file owner can delete files.
     """
     try:
         # SECURITY: Validate image_key to prevent path traversal
         if not image_key or '/' in image_key or '..' in image_key:
             raise HTTPException(status_code=400, detail="Invalid image key")
 
+        # SECURITY P0 FIX: Check authorization - Admin OR file owner only
+        user_role = current_user.get("role")
+        user_id = current_user.get("id")
+
+        if user_role != UserRole.ADMIN.value:
+            file_record = await database.db.file_uploads.find_one({"key": image_key})
+            if not file_record:
+                raise HTTPException(status_code=404, detail="File not found")
+            if file_record.get("owner_id") != user_id:
+                raise HTTPException(status_code=403, detail="Forbidden: You can only delete your own files")
+
         # Delete from R2
         from app.services.r2_service import delete_file_from_r2
 
-        # Construct full URL for deletion
-        api_url = f"/api/images/{image_key}"
-        success = delete_file_from_r2(api_url)
+        success = delete_file_from_r2(image_key)
 
         if success:
-            logging.info(f"✅ Upload cancelled by user {current_user.get('username')}: {image_key}")
+            # Clean up tracking record
+            await database.db.file_uploads.delete_one({"key": image_key})
+            logging.info(f"Upload cancelled by user {current_user.get('username')}: {image_key}")
             return {
                 "success": True,
                 "message": "Image deleted from R2"
             }
         else:
-            logging.error(f"❌ Failed to cancel upload for {image_key}")
+            logging.error(f"Failed to cancel upload for {image_key}")
             raise HTTPException(status_code=500, detail="Failed to delete image from R2")
 
     except HTTPException:
@@ -422,6 +442,9 @@ async def delete_r2_image(
         # Delete from R2
         client = get_r2_client()
         client.delete_object(Bucket=R2_BUCKET_NAME, Key=image_key)
+
+        # Clean up file upload tracking record
+        await database.db.file_uploads.delete_one({"key": image_key})
 
         logging.info(f"Deleted R2 image: {image_key} (force={force}, linked_entries={len(linked_entries)})")
 

@@ -32,11 +32,70 @@ from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
+from app.models.inventory import InventoryTransaction, TransactionType
 
 router = APIRouter(tags=["Orders"])
 
 
 # ============== HELPER FUNCTIONS ==============
+
+async def release_inventory_for_order(order_id: str, current_user: dict) -> dict:
+    """
+    Release allocated inventory when an order is cancelled.
+    Returns allocated stock back to available pool.
+    """
+    allocations = await database.db.inventory_transactions.find({
+        "order_id": order_id,
+        "transaction_type": "order_allocation"
+    }).to_list(None)
+
+    if not allocations:
+        return {"released": 0, "message": "No allocations to release"}
+
+    releases = []
+    for alloc in allocations:
+        purity = alloc["purity"]
+        allocated_weight = abs(alloc["quantity_grams"])
+
+        updated_balance = await database.db.inventory_balances.find_one_and_update(
+            {
+                "purity": purity,
+                "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
+            },
+            {
+                "$inc": {
+                    "allocated_stock_grams": -allocated_weight,
+                    "available_stock_grams": allocated_weight
+                },
+                "$set": {"last_updated": get_ist_now_isoformat()}
+            },
+            return_document=ReturnDocument.AFTER
+        )
+
+        if not updated_balance:
+            logging.warning(f"Failed to release inventory for purity {purity}: insufficient allocated stock")
+            continue
+
+        transaction = InventoryTransaction(
+            transaction_type=TransactionType.ORDER_RETURN,
+            purity=purity,
+            quantity_grams=allocated_weight,
+            rate_per_gram=0,
+            transaction_value=0,
+            order_id=order_id,
+            order_number=alloc.get("order_number"),
+            created_by_id=current_user["id"],
+            created_by_name=current_user.get("full_name") or current_user.get("username"),
+            balance_after_grams=updated_balance["current_stock_grams"],
+            notes=f"Released {allocated_weight}g {purity} from cancelled order"
+        )
+
+        transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
+        await database.db.inventory_transactions.insert_one(transaction_dict)
+        releases.append({"purity": purity, "weight": allocated_weight})
+
+    logging.info(f"Inventory released for cancelled order {order_id}: {len(releases)} allocations")
+    return {"released": len(releases), "details": releases}
 
 async def generate_order_number() -> str:
     """
@@ -514,6 +573,9 @@ async def cancel_order(
 
         logging.info(f"📋 Collected {len(images_to_delete)} images for R2 cleanup after database deletion")
 
+        # STEP 1.5: Release allocated inventory back to available stock
+        await release_inventory_for_order(order_id, current_user)
+
         # STEP 2: Delete from DATABASE FIRST (most critical - prevents broken references)
         try:
             # Delete all related payment records
@@ -586,6 +648,9 @@ async def cancel_order(
     # SOFT DELETE: Mark as cancelled
     if not reason:
         raise HTTPException(status_code=400, detail="Cancellation reason is required for soft delete")
+
+    # Release allocated inventory back to available stock
+    await release_inventory_for_order(order_id, current_user)
 
     await database.db.orders.update_one(
         {"id": order_id},
@@ -953,7 +1018,7 @@ async def record_payment(
     current_total_paid = float(order.get("total_paid", 0))
     current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
 
-    if payment_amount > current_balance:
+    if payment_amount > current_balance + 0.50:
         raise HTTPException(
             status_code=400,
             detail=f"Payment ₹{payment_amount} exceeds balance ₹{current_balance}"
@@ -969,7 +1034,7 @@ async def record_payment(
             "deleted_at": None,
             "status": {"$ne": "cancelled"},
             "total_paid": current_total_paid,
-            "balance_remaining": {"$gte": payment_amount - 0.01}
+            "balance_remaining": {"$gte": payment_amount - 0.50}
         },
         [
             {
@@ -1207,6 +1272,8 @@ async def update_order_status(
         update_data["cancelled_at"] = get_ist_now_isoformat()
         update_data["cancelled_by"] = current_user["id"]
         update_data["cancellation_reason"] = notes
+        # Release allocated inventory back to available stock
+        await release_inventory_for_order(order_id, current_user)
 
     await database.db.orders.update_one(
         {"id": order_id},

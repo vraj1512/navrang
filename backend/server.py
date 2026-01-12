@@ -4,7 +4,8 @@ Navrang Jewellers API Server - Phase 2 (Modular Architecture)
 This is the main FastAPI application that integrates all modular routers.
 All 74 API endpoints are now organized into 15 router modules.
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -74,6 +75,20 @@ app = FastAPI(
 
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
+
+# ============ GLOBAL EXCEPTION HANDLER ============
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """
+    Global exception handler to catch unhandled exceptions and return a generic error message.
+    Logs the full stack trace for debugging purposes.
+    """
+    logging.error(f"Unhandled exception: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal Server Error"},
+    )
 
 # ============ RATE LIMITING SETUP ============
 

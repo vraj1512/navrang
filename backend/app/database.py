@@ -228,6 +228,10 @@ async def create_database_indexes():
         await safe_create_index(db.order_templates, "deleted_at", name="idx_order_templates_deleted_at")
         await safe_create_index(db.order_templates, [("category", 1), ("is_active", 1)], name="idx_order_templates_category_active")
 
+        # File uploads collection (for ownership tracking)
+        await safe_create_index(db.file_uploads, "key", unique=True, name="idx_file_uploads_key")
+        await safe_create_index(db.file_uploads, "owner_id", name="idx_file_uploads_owner_id")
+
         # 📦 Phase 17: Inventory collection indexes
         await safe_create_index(db.inventory_balances, "purity", unique=True, name="idx_inventory_balances_purity")
         await safe_create_index(db.inventory_balances, "last_updated", name="idx_inventory_balances_last_updated")
