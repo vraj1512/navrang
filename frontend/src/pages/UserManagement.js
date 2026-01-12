@@ -20,8 +20,6 @@ const UserManagement = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [editingPermissions, setEditingPermissions] = useState(null);
-  const [moduleSettings, setModuleSettings] = useState([]);
-  const [showModuleSettings, setShowModuleSettings] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(null);
   const [newPassword, setNewPassword] = useState('');
 
@@ -78,7 +76,6 @@ const UserManagement = () => {
 
   useEffect(() => {
     fetchUsers();
-    fetchModuleSettings();
   }, [currentPage]);
 
   const fetchUsers = async () => {
@@ -112,41 +109,6 @@ const UserManagement = () => {
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const fetchModuleSettings = async () => {
-    try {
-      const response = await get('/modules/settings');
-      setModuleSettings(response.data);
-    } catch (error) {
-      console.error('Error fetching module settings:', error);
-      if (error.response?.status === 401) {
-        toast.error('Session expired. Please login again.');
-        navigate('/');
-      } else {
-        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-        toast.error(`Failed to load module settings: ${errorMsg}`);
-      }
-    }
-  };
-
-  const toggleModule = async (moduleId) => {
-    try {
-      await post(`/modules/${moduleId}/toggle`);
-      toast.success('Module setting updated');
-      fetchModuleSettings();
-    } catch (error) {
-      console.error('Error toggling module:', error);
-      if (error.response?.status === 401) {
-        toast.error('Session expired. Please login again.');
-        navigate('/');
-      } else {
-        const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-        toast.error(`Failed to update module setting: ${errorMsg}`);
-      }
     }
   };
 
@@ -561,62 +523,6 @@ const UserManagement = () => {
             <p className="text-gray-600">No users found. Create your first user above.</p>
           </div>
         )}
-
-        {/* Module Management */}
-        <Card className="mt-8 p-6 border border-amber-200 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Module Management</h3>
-            <Button
-              onClick={() => setShowModuleSettings(!showModuleSettings)}
-              className="bg-amber-600 hover:bg-amber-700 text-white text-sm"
-            >
-              {showModuleSettings ? 'Hide' : 'Manage Modules'}
-            </Button>
-          </div>
-          
-          {showModuleSettings && (
-            <div className="space-y-3">
-              <p className="text-sm text-gray-600 mb-4">
-                Control which modules are accessible to Staff and Karigar users. Admin always has full access.
-              </p>
-              {moduleSettings.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {moduleSettings.map((module) => (
-                    <div
-                      key={module.module_id}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border"
-                    >
-                      <div>
-                        <h4 className="font-medium text-gray-900 dark:text-gray-100">{module.module_name}</h4>
-                        <p className="text-sm text-gray-600">
-                          Status: {module.is_enabled ? 
-                            <span className="text-green-600 font-medium">Enabled</span> : 
-                            <span className="text-red-600 font-medium">Disabled</span>
-                          }
-                        </p>
-                      </div>
-                      <Button
-                        onClick={() => toggleModule(module.module_id)}
-                        className={`text-sm px-4 py-2 ${
-                          module.is_enabled 
-                            ? 'bg-red-500 hover:bg-red-600 text-white' 
-                            : 'bg-green-500 hover:bg-green-600 text-white'
-                        }`}
-                      >
-                        {module.is_enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-amber-600 mx-auto"></div>
-                  <p className="mt-2 text-gray-500">Loading module settings...</p>
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
 
         {/* User Permissions Editor */}
         {editingPermissions && (

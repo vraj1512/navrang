@@ -131,7 +131,12 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         token_expires = timedelta(days=7)  # Extended for remember me
 
     access_token = create_access_token(
-        data={"sub": user["username"], "role": user["role"]},
+        data={
+            "sub": user["username"],
+            "role": user["role"],
+            "allowed_modules": user.get("allowed_modules", []),
+            "requires_approval": user.get("requires_approval", True)
+        },
         expires_delta=token_expires
     )
 
@@ -150,7 +155,13 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         username=user["username"],
         full_name=user["full_name"],
         role=user["role"],
-        created_at=user["created_at"]
+        allowed_modules=user.get("allowed_modules", []),
+        requires_approval=user.get("requires_approval", True),
+        is_active=user.get("is_active", True),
+        allowed_login_start=user.get("allowed_login_start"),
+        allowed_login_end=user.get("allowed_login_end"),
+        created_at=user["created_at"],
+        deleted_at=user.get("deleted_at")
     )
 
     # 🔒 P1 FIX #5: Set httpOnly cookie for secure authentication
@@ -193,7 +204,13 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         username=current_user["username"],
         full_name=current_user["full_name"],
         role=current_user["role"],
-        created_at=current_user["created_at"]
+        allowed_modules=current_user.get("allowed_modules", []),
+        requires_approval=current_user.get("requires_approval", True),
+        is_active=current_user.get("is_active", True),
+        allowed_login_start=current_user.get("allowed_login_start"),
+        allowed_login_end=current_user.get("allowed_login_end"),
+        created_at=current_user["created_at"],
+        deleted_at=current_user.get("deleted_at")
     )
 
 @router.post("/auth/logout")
