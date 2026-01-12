@@ -359,7 +359,6 @@ export const NotificationTypes = {
 export const sendNotification = async (userRole, type, title, message, options = {}) => {
   // Role-based filtering
   if (!notificationManager.shouldReceiveNotifications(userRole)) {
-    console.log(`Notification blocked for role: ${userRole}`);
     return;
   }
   

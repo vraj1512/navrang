@@ -91,21 +91,27 @@ def delete_file_from_r2(file_url: str, max_retries: int = 3) -> bool:
     if not file_url:
         return False
 
-    # Extract object key
+    # Extract object key with robust URL parsing
     object_key = file_url
-    
+
     if file_url.startswith('http'):
-        parts = file_url.split('.r2.dev/')
-        if len(parts) >= 2:
-            object_key = parts[1]
+        # Try .r2.dev/ format first (public R2 URLs)
+        if '.r2.dev/' in file_url:
+            object_key = file_url.split('.r2.dev/', 1)[1]
+        # Try .r2.cloudflarestorage.com/ format (R2 endpoint URLs)
+        elif '.r2.cloudflarestorage.com/' in file_url:
+            parts = file_url.split('.r2.cloudflarestorage.com/', 1)
+            if len(parts) == 2:
+                path_parts = parts[1].split('/', 1)
+                object_key = path_parts[1] if len(path_parts) > 1 else path_parts[0]
         else:
-            # Try other formats (custom domain, etc.)
-            parts = file_url.split('/')
-            if len(parts) > 3:
-                object_key = '/'.join(parts[3:])
-    
+            # Custom domain: https://domain.com/key
+            from urllib.parse import urlparse
+            parsed = urlparse(file_url)
+            object_key = parsed.path.lstrip('/')
+
     elif file_url.startswith('/api/images/'):
-        object_key = file_url.replace('/api/images/', '')
+        object_key = file_url.replace('/api/images/', '', 1)
 
     # Try deletion with retries
     for attempt in range(max_retries):
