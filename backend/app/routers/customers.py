@@ -15,7 +15,7 @@ from app.models.customer import Customer, CustomerCreate, SalesEntry, SalesEntry
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, require_customer_access
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -30,7 +30,7 @@ router = APIRouter()
 async def create_customer(
     request: Request,
     customer: CustomerCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_customer_access)
 ):
     """Create a new customer (Admin/Staff only)"""
     customer_obj = Customer(**customer.dict())

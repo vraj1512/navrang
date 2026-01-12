@@ -21,7 +21,7 @@ from typing import List, Optional
 from pymongo import ReturnDocument
 from app import database
 from app.database import db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_role, require_inventory_access
 from app.models.user import UserRole
 from app.models.inventory import (
     GoldInventoryBalance,
@@ -34,15 +34,6 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
 
 router = APIRouter(tags=["Inventory"])
-
-
-def require_role(allowed_roles: List[UserRole]):
-    """Dependency to check user role"""
-    async def role_checker(current_user: dict = Depends(get_current_user)):
-        if current_user["role"] not in allowed_roles:
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
-        return current_user
-    return role_checker
 
 
 async def get_or_create_balance(purity: str) -> dict:
@@ -198,7 +189,7 @@ async def list_transactions(
 @router.post("/inventory/transactions", status_code=201)
 async def create_transaction(
     request: CreateInventoryTransactionRequest,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_inventory_access)
 ):
     """
     Create inventory transaction

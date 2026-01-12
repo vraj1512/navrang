@@ -156,7 +156,30 @@ def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole
 require_admin = require_role([UserRole.ADMIN])
 require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
 
-# Module-based access dependencies
-require_ledger_access = require_module_access('module4', [UserRole.ADMIN])
-require_jewellery_entry_access = require_module_access('module2', [UserRole.ADMIN, UserRole.STAFF])
-require_settlement_access = require_module_access('module3', [UserRole.ADMIN, UserRole.STAFF])
+# ============================================================================
+# MODULE ACCESS SYSTEM - Readable Module IDs
+# ============================================================================
+# Module ID Mapping (for backwards compatibility with old 'module1', 'module2' format):
+#   suppliers      -> module1 (Supplier Management)
+#   jewellery      -> module2 (Jewellery Entry)
+#   settlements    -> module3 (Settlement Form)
+#   ledger         -> module4 (Ledger View)
+#   purge          -> module5 (Purge Module)
+#   customers      -> module6 (Customer Management)
+#   installments   -> module7 (Customer Installments)
+#   orders         -> NEW (Order Management)
+#   inventory      -> NEW (Gold Inventory)
+#   reports        -> NEW (Reports & Analytics)
+# ============================================================================
+
+# Module-based access dependencies with readable names
+require_supplier_access = require_module_access('suppliers', [UserRole.ADMIN])
+require_jewellery_access = require_module_access('jewellery', [UserRole.ADMIN])
+require_settlement_access = require_module_access('settlements', [UserRole.ADMIN])
+require_ledger_access = require_module_access('ledger', [UserRole.ADMIN])
+require_purge_access = require_module_access('purge', [UserRole.ADMIN])
+require_customer_access = require_module_access('customers', [UserRole.ADMIN])
+require_installment_access = require_module_access('installments', [UserRole.ADMIN])
+require_order_access = require_module_access('orders', [UserRole.ADMIN])
+require_inventory_access = require_module_access('inventory', [UserRole.ADMIN])
+require_report_access = require_module_access('reports', [UserRole.ADMIN])
