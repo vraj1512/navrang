@@ -264,110 +264,120 @@ async def allocate_order(
     Allocate gold to an order
 
     Reserves stock for the order (doesn't deduct, just marks as allocated)
+    Uses MongoDB transaction for ACID compliance - all allocations succeed or none do.
     """
-    try:
-        # Get order
-        order = await db.orders.find_one({"id": order_id, "deleted_at": None})
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found")
+    # Get order first (outside transaction for validation)
+    order = await db.orders.find_one({"id": order_id, "deleted_at": None})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
 
-        # Check if already allocated
-        existing = await db.inventory_transactions.find_one({
-            "order_id": order_id,
-            "transaction_type": "order_allocation"
-        })
+    # Check if already allocated
+    existing = await db.inventory_transactions.find_one({
+        "order_id": order_id,
+        "transaction_type": "order_allocation"
+    })
 
-        if existing:
-            return {
-                "success": True,
-                "message": "Order already allocated",
-                "allocation": existing
-            }
-
-        # Group items by purity and sum weights
-        purity_allocations = {}
-        for item in order.get("items", []):
-            purity = item.get("purity", "").upper()
-            weight = item.get("estimated_weight_grams", 0)
-            purity_allocations[purity] = purity_allocations.get(purity, 0) + weight
-
-        # Create allocation transactions
-        allocations = []
-        created_transactions = []
-        successful_allocations = []
-        for purity, total_weight in purity_allocations.items():
-            await get_or_create_balance(purity)
-
-            updated_balance = await db.inventory_balances.find_one_and_update(
-                {
-                    "purity": purity,
-                    "available_stock_grams": {"$gte": total_weight - 1e-9}
-                },
-                {
-                    "$inc": {
-                        "allocated_stock_grams": total_weight,
-                        "available_stock_grams": -total_weight
-                    },
-                    "$set": {"last_updated": get_ist_now_isoformat()}
-                },
-                return_document=ReturnDocument.AFTER
-            )
-
-            if not updated_balance:
-                # Rollback any previous allocations
-                for rollback_purity, rollback_weight in successful_allocations:
-                    await db.inventory_balances.find_one_and_update(
-                        {"purity": rollback_purity},
-                        {
-                            "$inc": {
-                                "allocated_stock_grams": -rollback_weight,
-                                "available_stock_grams": rollback_weight
-                            },
-                            "$set": {"last_updated": get_ist_now_isoformat()}
-                        }
-                    )
-                raise ValueError(
-                    f"Insufficient available stock for {purity}. Required: {total_weight}g"
-                )
-
-            # Create transaction (negative for allocation)
-            transaction = InventoryTransaction(
-                transaction_type=TransactionType.ORDER_ALLOCATION,
-                purity=purity,
-                quantity_grams=-total_weight,  # Negative (allocated out)
-                rate_per_gram=0,  # Not deducted yet, so no value change
-                transaction_value=0,
-                order_id=order_id,
-                order_number=order.get("order_number"),
-                created_by_id=current_user["id"],
-                created_by_name=current_user["full_name"],
-                balance_after_grams=updated_balance["current_stock_grams"],
-                notes=f"Allocated {total_weight}g {purity} for order {order.get('order_number')}"
-            )
-
-            transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-            created_transactions.append(transaction_dict)
-            allocations.append(transaction_dict)
-            successful_allocations.append((purity, total_weight))
-
-        if created_transactions:
-            await db.inventory_transactions.insert_many(created_transactions)
-
-        logging.info(f"Inventory allocated for order {order.get('order_number')}")
-
+    if existing:
         return {
             "success": True,
-            "message": "Inventory allocated successfully",
-            "allocations": allocations
+            "message": "Order already allocated",
+            "allocation": existing
         }
 
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except HTTPException:
-        raise
-    except Exception as e:
-        logging.error(f"Error allocating inventory: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to allocate inventory: {str(e)}")
+    # Group items by purity and sum weights
+    purity_allocations = {}
+    for item in order.get("items", []):
+        purity = item.get("purity", "").upper()
+        weight = item.get("estimated_weight_grams", 0)
+        purity_allocations[purity] = purity_allocations.get(purity, 0) + weight
+
+    if not purity_allocations:
+        return {
+            "success": True,
+            "message": "No items to allocate",
+            "allocations": []
+        }
+
+    # Ensure all balances exist before transaction
+    for purity in purity_allocations.keys():
+        await get_or_create_balance(purity)
+
+    # Use MongoDB transaction for atomic allocation
+    async with database.client.start_session() as session:
+        async with session.start_transaction():
+            try:
+                allocations = []
+                created_transactions = []
+
+                for purity, total_weight in purity_allocations.items():
+                    # Atomic update within transaction
+                    updated_balance = await db.inventory_balances.find_one_and_update(
+                        {
+                            "purity": purity,
+                            "available_stock_grams": {"$gte": total_weight - 1e-9}
+                        },
+                        {
+                            "$inc": {
+                                "allocated_stock_grams": total_weight,
+                                "available_stock_grams": -total_weight
+                            },
+                            "$set": {"last_updated": get_ist_now_isoformat()}
+                        },
+                        return_document=ReturnDocument.AFTER,
+                        session=session
+                    )
+
+                    if not updated_balance:
+                        # Transaction will be aborted, no manual rollback needed
+                        raise ValueError(
+                            f"Insufficient available stock for {purity}. Required: {total_weight}g"
+                        )
+
+                    # Create transaction record
+                    transaction = InventoryTransaction(
+                        transaction_type=TransactionType.ORDER_ALLOCATION,
+                        purity=purity,
+                        quantity_grams=-total_weight,
+                        rate_per_gram=0,
+                        transaction_value=0,
+                        order_id=order_id,
+                        order_number=order.get("order_number"),
+                        created_by_id=current_user["id"],
+                        created_by_name=current_user["full_name"],
+                        balance_after_grams=updated_balance["current_stock_grams"],
+                        notes=f"Allocated {total_weight}g {purity} for order {order.get('order_number')}"
+                    )
+
+                    transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
+                    created_transactions.append(transaction_dict)
+                    allocations.append(transaction_dict)
+
+                # Insert all transactions within the same transaction
+                if created_transactions:
+                    await db.inventory_transactions.insert_many(created_transactions, session=session)
+
+                # Commit transaction - all allocations succeed together
+                await session.commit_transaction()
+
+                logging.info(f"Inventory allocated for order {order.get('order_number')} (transaction committed)")
+
+                return {
+                    "success": True,
+                    "message": "Inventory allocated successfully",
+                    "allocations": allocations
+                }
+
+            except ValueError as e:
+                # Abort transaction - all changes rolled back automatically
+                await session.abort_transaction()
+                logging.warning(f"Inventory allocation failed for order {order_id}: {e}")
+                raise HTTPException(status_code=400, detail=str(e))
+
+            except Exception as e:
+                # Abort transaction on any error
+                await session.abort_transaction()
+                logging.error(f"Inventory allocation transaction failed: {e}")
+                raise HTTPException(status_code=500, detail=f"Failed to allocate inventory: {str(e)}")
 
 
 @router.post("/inventory/release-order")

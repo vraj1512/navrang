@@ -16,7 +16,7 @@ from app.models.settlement import Settlement, SettlementCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, require_settlement_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.config import Config
@@ -37,7 +37,7 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 async def create_settlement(
     request: Request,
     settlement: SettlementCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_settlement_access)
 ):
     try:
         settlement_obj = Settlement(**settlement.dict())
@@ -100,7 +100,7 @@ async def create_settlement(
 async def get_settlements(
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_settlement_access)
 ):
     """Get all settlements with pagination"""
     result = await paginate_results(
@@ -121,7 +121,7 @@ async def get_supplier_settlements(
     supplier_id: str,
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_settlement_access)
 ):
     """Get settlements for a specific supplier with pagination"""
     result = await paginate_results(

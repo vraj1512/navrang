@@ -98,6 +98,13 @@ export const AuthProvider = ({ children }) => {
   const isStaff = () => hasRole(['admin', 'staff']);
   const isKarigar = () => hasRole('karigar');
 
+  const hasModuleAccess = (moduleId) => {
+    if (!user) return false;
+    if (user.role === 'admin') return true;
+    const allowedModules = user.allowed_modules || [];
+    return allowedModules.includes(moduleId);
+  };
+
   const value = {
     user,
     isLoading,
@@ -107,6 +114,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isStaff,
     isKarigar,
+    hasModuleAccess,
     isAuthenticated: !!user // Only check user (token is in httpOnly cookie)
   };
 
