@@ -159,7 +159,13 @@ async def get_users(
             username=user["username"],
             full_name=user["full_name"],
             role=user["role"],
-            created_at=user["created_at"]
+            allowed_modules=user.get("allowed_modules", []),
+            requires_approval=user.get("requires_approval", True),
+            is_active=user.get("is_active", True),
+            allowed_login_start=user.get("allowed_login_start"),
+            allowed_login_end=user.get("allowed_login_end"),
+            created_at=user["created_at"],
+            deleted_at=user.get("deleted_at")
         ).dict() for user in result["items"]
     ]
 
