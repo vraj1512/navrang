@@ -35,6 +35,9 @@ from .customer_portal import router as customer_portal_router  # Phase 18
 # 🤖 AI SERVICES (Phase 13 & 14)
 from .ai import router as ai_router
 
+# 🔐 WEBAUTHN (Biometric Login)
+from .webauthn import router as webauthn_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -66,4 +69,6 @@ __all__ = [
     "customer_portal_router",  # Phase 18
     # AI SERVICES
     "ai_router",
+    # WEBAUTHN
+    "webauthn_router",
 ]
