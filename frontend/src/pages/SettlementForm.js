@@ -373,7 +373,7 @@ const SettlementForm = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950">
 
       {/* Modern Header */}
       <div className="bg-gradient-to-r from-amber-700 via-amber-600 to-orange-600 text-white shadow-lg">
@@ -428,15 +428,15 @@ const SettlementForm = () => {
         <form onSubmit={handleSubmit}>
           {/* Step 1: Supplier Selection */}
           {currentStep === 1 && (
-            <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <Users className="w-8 h-8 text-amber-600 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800">Select Supplier</h2>
+                <Users className="w-8 h-8 text-amber-600 dark:text-amber-500 mr-3" />
+                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Select Supplier</h2>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                     Supplier Name <span className="text-red-500">*</span>
                   </Label>
                   <select
@@ -445,7 +445,7 @@ const SettlementForm = () => {
                       const supplier = suppliers.find(s => s.id === e.target.value);
                       setSelectedSupplier(supplier);
                     }}
-                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 transition-all"
+                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:focus:ring-amber-900/30 transition-all"
                   >
                     <option value="">Choose a supplier...</option>
                     {suppliers.map(supplier => (
@@ -458,19 +458,19 @@ const SettlementForm = () => {
 
                 {/* Current Balance */}
                 {selectedSupplier && (
-                  <div className="mt-6 p-6 bg-amber-50 rounded-xl border-2 border-amber-200">
-                    <h3 className="text-xl font-bold text-amber-900 mb-4 flex items-center">
+                  <div className="mt-6 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border-2 border-amber-200 dark:border-amber-800">
+                    <h3 className="text-xl font-bold text-amber-900 dark:text-amber-100 mb-4 flex items-center">
                       <CheckCircle className="w-5 h-5 mr-2" />
                       Current Balance:
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white p-4 rounded-lg">
-                        <p className="text-amber-700 mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-amber-900">{balance.fine.toFixed(3)}g</p>
+                      <div className="bg-white dark:bg-gray-700 p-4 rounded-lg">
+                        <p className="text-amber-700 dark:text-amber-300 mb-2 text-sm">Fine Payable:</p>
+                        <p className="text-3xl font-bold text-amber-900 dark:text-amber-100">{balance.fine.toFixed(3)}g</p>
                       </div>
-                      <div className="bg-white p-4 rounded-lg">
-                        <p className="text-amber-700 mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-amber-900">₹{balance.cash.toFixed(2)}</p>
+                      <div className="bg-white dark:bg-gray-700 p-4 rounded-lg">
+                        <p className="text-amber-700 dark:text-amber-300 mb-2 text-sm">Cash Payable:</p>
+                        <p className="text-3xl font-bold text-amber-900 dark:text-amber-100">₹{balance.cash.toFixed(2)}</p>
                       </div>
                     </div>
                   </div>
@@ -492,16 +492,16 @@ const SettlementForm = () => {
 
           {/* Step 2: Settlement Details */}
           {currentStep === 2 && (
-            <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <DollarSign className="w-8 h-8 text-amber-600 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800">Settlement Details</h2>
+                <DollarSign className="w-8 h-8 text-amber-600 dark:text-amber-500 mr-3" />
+                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Settlement Details</h2>
               </div>
 
               <div className="space-y-6">
                 {/* Settlement Type */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-3 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 block">
                     Settlement Type <span className="text-red-500">*</span>
                   </Label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -510,36 +510,36 @@ const SettlementForm = () => {
                       onClick={() => setSettlementType("fine_metal")}
                       className={`p-4 rounded-lg border-2 transition-all text-left ${
                         settlementType === "fine_metal"
-                          ? 'border-amber-600 bg-amber-50 ring-2 ring-amber-200'
-                          : 'border-gray-300 hover:border-amber-400'
+                          ? 'border-amber-600 bg-amber-50 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          : 'border-gray-300 dark:border-gray-600 hover:border-amber-400 dark:hover:border-amber-500'
                       }`}
                     >
-                      <div className="font-semibold text-gray-900">Fine Metal</div>
-                      <div className="text-xs text-gray-600 mt-1">999 equivalent</div>
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">Fine Metal</div>
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">999 equivalent</div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setSettlementType("rate_cut")}
                       className={`p-4 rounded-lg border-2 transition-all text-left ${
                         settlementType === "rate_cut"
-                          ? 'border-amber-600 bg-amber-50 ring-2 ring-amber-200'
-                          : 'border-gray-300 hover:border-amber-400'
+                          ? 'border-amber-600 bg-amber-50 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          : 'border-gray-300 dark:border-gray-600 hover:border-amber-400 dark:hover:border-amber-500'
                       }`}
                     >
-                      <div className="font-semibold text-gray-900">Rate Cut</div>
-                      <div className="text-xs text-gray-600 mt-1">Convert to ₹</div>
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">Rate Cut</div>
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Convert to ₹</div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setSettlementType("money")}
                       className={`p-4 rounded-lg border-2 transition-all text-left ${
                         settlementType === "money"
-                          ? 'border-amber-600 bg-amber-50 ring-2 ring-amber-200'
-                          : 'border-gray-300 hover:border-amber-400'
+                          ? 'border-amber-600 bg-amber-50 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          : 'border-gray-300 dark:border-gray-600 hover:border-amber-400 dark:hover:border-amber-500'
                       }`}
                     >
-                      <div className="font-semibold text-gray-900">Money</div>
-                      <div className="text-xs text-gray-600 mt-1">Cash payment</div>
+                      <div className="font-semibold text-gray-900 dark:text-gray-100">Money</div>
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Cash payment</div>
                     </button>
                   </div>
                 </div>
@@ -547,7 +547,7 @@ const SettlementForm = () => {
                 {/* Amount */}
                 {settlementType && (
                   <div>
-                    <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                    <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                       Amount <span className="text-red-500">*</span>
                       {settlementType === "fine_metal" && " (in grams)"}
                       {settlementType === "rate_cut" && " (in grams to convert)"}
@@ -558,7 +558,7 @@ const SettlementForm = () => {
                       step="0.01"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      className="text-lg"
+                      className="text-lg dark:bg-gray-700 dark:text-white dark:border-gray-600"
                       placeholder="0.00"
                     />
                   </div>
@@ -567,7 +567,7 @@ const SettlementForm = () => {
                 {/* Rate Per Gram (for rate_cut) */}
                 {settlementType === "rate_cut" && (
                   <div>
-                    <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                    <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                       Rate Per Gram (₹) <span className="text-red-500">*</span>
                     </Label>
                     <Input
@@ -575,7 +575,7 @@ const SettlementForm = () => {
                       step="0.01"
                       value={ratePerGram}
                       onChange={(e) => setRatePerGram(e.target.value)}
-                      className="text-lg"
+                      className="text-lg dark:bg-gray-700 dark:text-white dark:border-gray-600"
                       placeholder="11150"
                     />
                   </div>
@@ -583,33 +583,33 @@ const SettlementForm = () => {
 
                 {/* New Balance Preview */}
                 {settlementType && amount && (
-                  <div className="p-6 bg-green-50 rounded-xl border-2 border-green-200">
-                    <h3 className="text-xl font-bold text-green-900 mb-4">After Settlement:</h3>
+                  <div className="p-6 bg-green-50 dark:bg-green-900/20 rounded-xl border-2 border-green-200 dark:border-green-800">
+                    <h3 className="text-xl font-bold text-green-900 dark:text-green-100 mb-4">After Settlement:</h3>
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white p-4 rounded-lg">
-                        <p className="text-green-700 mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-green-900">{newBalance.newFine.toFixed(3)}g</p>
+                      <div className="bg-white dark:bg-gray-700 p-4 rounded-lg">
+                        <p className="text-green-700 dark:text-green-300 mb-2 text-sm">Fine Payable:</p>
+                        <p className="text-3xl font-bold text-green-900 dark:text-green-100">{newBalance.newFine.toFixed(3)}g</p>
                       </div>
-                      <div className="bg-white p-4 rounded-lg">
-                        <p className="text-green-700 mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-green-900">₹{newBalance.newCash.toFixed(2)}</p>
+                      <div className="bg-white dark:bg-gray-700 p-4 rounded-lg">
+                        <p className="text-green-700 dark:text-green-300 mb-2 text-sm">Cash Payable:</p>
+                        <p className="text-3xl font-bold text-green-900 dark:text-green-100">₹{newBalance.newCash.toFixed(2)}</p>
                       </div>
                     </div>
 
                     {settlementType === "fine_metal" && (
-                      <p className="text-sm text-green-700 mt-4 flex items-center">
+                      <p className="text-sm text-green-700 dark:text-green-300 mt-4 flex items-center">
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Subtracting {amount}g fine metal from balance
                       </p>
                     )}
                     {settlementType === "rate_cut" && (
-                      <p className="text-sm text-green-700 mt-4 flex items-center">
+                      <p className="text-sm text-green-700 dark:text-green-300 mt-4 flex items-center">
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Converting {amount}g at ₹{ratePerGram}/g = ₹{(parseFloat(amount) * parseFloat(ratePerGram)).toFixed(2)} added to cash payable
                       </p>
                     )}
                     {settlementType === "money" && (
-                      <p className="text-sm text-green-700 mt-4 flex items-center">
+                      <p className="text-sm text-green-700 dark:text-green-300 mt-4 flex items-center">
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Subtracting ₹{amount} from cash payable
                       </p>
@@ -642,41 +642,41 @@ const SettlementForm = () => {
 
           {/* Step 3: Courier & Insurance */}
           {currentStep === 3 && (
-            <Card className="bg-white rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
-                  <Truck className="w-8 h-8 text-amber-600 mr-3" />
-                  <h2 className="text-2xl font-bold text-gray-800">Courier & Insurance</h2>
+                  <Truck className="w-8 h-8 text-amber-600 dark:text-amber-500 mr-3" />
+                  <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Courier & Insurance</h2>
                 </div>
-                <span className="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">Optional</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-full">Optional</span>
               </div>
-              <p className="text-sm text-gray-600 mb-6">
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                 Fill these details to generate a PDF voucher, or skip to just record the settlement.
               </p>
 
               <div className="space-y-6">
                 {/* Shipment Summary */}
-                <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
-                  <p className="text-sm font-semibold text-amber-900 mb-2">
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-2">
                     Shipment Details:
                   </p>
-                  <p className="text-lg font-bold text-amber-700">
+                  <p className="text-lg font-bold text-amber-700 dark:text-amber-300">
                     {amount}g Fine Gold (999 purity)
                   </p>
-                  <p className="text-sm text-amber-600">
+                  <p className="text-sm text-amber-600 dark:text-amber-400">
                     To: {selectedSupplier?.name}
                   </p>
                 </div>
 
                 {/* Courier Selection */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                     Select Courier
                   </Label>
                   <select
                     value={selectedCourier}
                     onChange={(e) => setSelectedCourier(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 transition-all"
+                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:focus:ring-amber-900/30 transition-all"
                   >
                     <option value="">Choose courier service...</option>
                     {courierOptions.map((courier) => (
@@ -689,7 +689,7 @@ const SettlementForm = () => {
 
                 {/* Insurance Value */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                     Insurance Value (₹)
                   </Label>
                   <Input
@@ -697,28 +697,28 @@ const SettlementForm = () => {
                     step="0.01"
                     value={insuranceValue}
                     onChange={(e) => setInsuranceValue(e.target.value)}
-                    className="text-lg"
+                    className="text-lg dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     placeholder="Enter insurance value in INR"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     Total declared value for insurance purposes
                   </p>
                 </div>
 
                 {/* Voucher Image Upload (Optional) */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                     Settlement Voucher/Receipt (Optional)
                   </Label>
-                  <p className="text-sm text-gray-600 mb-3">
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
                     Upload voucher or receipt if supplier provided one
                   </p>
 
                   <label className="cursor-pointer block">
-                    <div className="flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed border-gray-300 rounded-xl hover:border-amber-500 transition-all">
-                      <Upload className="w-12 h-12 text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-600 font-medium">Click to upload voucher</span>
-                      <span className="text-xs text-gray-500 mt-1">PNG, JPG up to 10MB</span>
+                    <div className="flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl hover:border-amber-500 dark:hover:border-amber-500 transition-all">
+                      <Upload className="w-12 h-12 text-gray-400 dark:text-gray-500 mb-2" />
+                      <span className="text-sm text-gray-600 dark:text-gray-300 font-medium">Click to upload voucher</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">PNG, JPG up to 10MB</span>
                     </div>
                     <input
                       type="file"
@@ -765,13 +765,13 @@ const SettlementForm = () => {
 
                 {/* Notes */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
                     Additional Notes (Optional)
                   </Label>
                   <Textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="min-h-[100px] resize-none"
+                    className="min-h-[100px] resize-none dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     placeholder="Any special instructions or notes..."
                   />
                 </div>
@@ -782,7 +782,7 @@ const SettlementForm = () => {
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
+                  className="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back

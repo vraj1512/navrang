@@ -210,19 +210,21 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
               placeholder="Item name"
               value={customItem.name}
               onChange={(e) => setCustomItem(prev => ({ ...prev, name: e.target.value }))}
-              className="md:col-span-2"
+              className="md:col-span-2 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
             <Input
               type="number"
               placeholder="Quantity"
               value={customItem.quantity}
               onChange={(e) => setCustomItem(prev => ({ ...prev, quantity: e.target.value }))}
+              className="dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
             <Input
               type="number"
               placeholder="Pcs/Item"
               value={customItem.pcsPerItem}
               onChange={(e) => setCustomItem(prev => ({ ...prev, pcsPerItem: e.target.value }))}
+              className="dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
           <Button
@@ -247,21 +249,21 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
                   <p className="font-semibold text-gray-900 dark:text-gray-100">{item.name}</p>
                   <div className="flex gap-3 mt-1">
                     <div>
-                      <Label className="text-xs">Quantity</Label>
+                      <Label className="text-xs dark:text-gray-400">Quantity</Label>
                       <Input
                         type="number"
                         value={item.quantity}
                         onChange={(e) => updateItemQuantity(item.name, 'quantity', e.target.value)}
-                        className="h-8 w-20"
+                        className="h-8 w-20 dark:bg-gray-700 dark:text-white dark:border-gray-500"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs">Pcs/Item</Label>
+                      <Label className="text-xs dark:text-gray-400">Pcs/Item</Label>
                       <Input
                         type="number"
                         value={item.pcsPerItem}
                         onChange={(e) => updateItemQuantity(item.name, 'pcsPerItem', e.target.value)}
-                        className="h-8 w-20"
+                        className="h-8 w-20 dark:bg-gray-700 dark:text-white dark:border-gray-500"
                       />
                     </div>
                     <div className="flex items-end">
@@ -274,7 +276,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
                 <Button
                   onClick={() => setSelectedItems(selectedItems.filter(i => i.name !== item.name))}
                   variant="outline"
-                  className="text-red-600 hover:bg-red-50"
+                  className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -316,41 +318,41 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
-            <Label>Gross Weight (gm) *</Label>
+            <Label className="dark:text-gray-300">Gross Weight (gm) *</Label>
             <Input
               type="number"
               step="0.001"
               value={bulkData.grossWeight}
               onChange={(e) => setBulkData(prev => ({ ...prev, grossWeight: e.target.value }))}
               placeholder="124.365"
-              className="mt-1"
+              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
           <div>
-            <Label>Less Weight (gm)</Label>
+            <Label className="dark:text-gray-300">Less Weight (gm)</Label>
             <Input
               type="number"
               step="0.001"
               value={bulkData.lessWeight}
               onChange={(e) => setBulkData(prev => ({ ...prev, lessWeight: e.target.value }))}
               placeholder="2.1"
-              className="mt-1"
+              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
           <div>
-            <Label>Net Weight (gm) *</Label>
+            <Label className="dark:text-gray-300">Net Weight (gm) *</Label>
             <Input
               type="number"
               value={bulkData.netWeight}
               readOnly
-              className="mt-1 bg-gray-100 dark:bg-gray-700"
+              className="mt-1 bg-gray-100 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <Label>Purity *</Label>
+            <Label className="dark:text-gray-300">Purity *</Label>
             <select
               value={bulkData.purity}
               onChange={(e) => setBulkData(prev => ({ ...prev, purity: e.target.value }))}
@@ -363,33 +365,33 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
             </select>
           </div>
           <div>
-            <Label>Wastage (%)</Label>
+            <Label className="dark:text-gray-300">Wastage (%)</Label>
             <Input
               type="number"
               step="0.01"
               value={bulkData.wastagePercent}
               onChange={(e) => setBulkData(prev => ({ ...prev, wastagePercent: e.target.value }))}
               placeholder="4"
-              className="mt-1"
+              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
           <div>
-            <Label>Fine Payable (gm)</Label>
+            <Label className="dark:text-gray-300">Fine Payable (gm)</Label>
             <Input
               type="number"
               value={bulkData.finePayable}
               readOnly
-              className="mt-1 bg-green-100 dark:bg-green-900/30 font-bold"
+              className="mt-1 bg-green-100 dark:bg-green-900/30 font-bold dark:text-white dark:border-green-800"
             />
           </div>
           <div>
-            <Label>Extra Charges (₹)</Label>
+            <Label className="dark:text-gray-300">Extra Charges (₹)</Label>
             <Input
               type="number"
               value={bulkData.extraCharges}
               onChange={(e) => setBulkData(prev => ({ ...prev, extraCharges: e.target.value }))}
               placeholder="240"
-              className="mt-1"
+              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
             />
           </div>
         </div>
