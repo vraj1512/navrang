@@ -232,6 +232,21 @@ async def create_database_indexes():
         await safe_create_index(db.file_uploads, "key", unique=True, name="idx_file_uploads_key")
         await safe_create_index(db.file_uploads, "owner_id", name="idx_file_uploads_owner_id")
 
+        # WebAuthn credentials collection
+        await safe_create_index(db.webauthn_credentials, "id", unique=True, name="idx_webauthn_credentials_id")
+        await safe_create_index(db.webauthn_credentials, "user_id", name="idx_webauthn_credentials_user_id")
+        await safe_create_index(db.webauthn_credentials, "credential_id", unique=True, name="idx_webauthn_credentials_credential_id")
+
+        # WebAuthn challenges collection with TTL (auto-expire after 120 seconds)
+        await safe_create_index(db.webauthn_challenges, "challenge", unique=True, name="idx_webauthn_challenges_challenge")
+        await safe_create_index(db.webauthn_challenges, "user_id", name="idx_webauthn_challenges_user_id")
+        # TTL index - documents expire 120 seconds after created_at
+        await db.webauthn_challenges.create_index(
+            "created_at",
+            expireAfterSeconds=120,
+            name="idx_webauthn_challenges_ttl"
+        )
+
         # 📦 Phase 17: Inventory collection indexes
         await safe_create_index(db.inventory_balances, "purity", unique=True, name="idx_inventory_balances_purity")
         await safe_create_index(db.inventory_balances, "last_updated", name="idx_inventory_balances_last_updated")
@@ -300,3 +315,73 @@ async def init_default_users():
 
         # Log that admin was created without exposing password
         logging.warning("Initial admin account created. Temporary password displayed on console (not logged).")
+
+
+async def save_challenge(challenge: str, user_id: str, challenge_type: str = "authentication") -> bool:
+    """
+    Save a WebAuthn challenge to the database with TTL
+
+    Args:
+        challenge: Base64-encoded challenge string
+        user_id: User ID this challenge is for
+        challenge_type: Type of challenge ('registration' or 'authentication')
+
+    Returns:
+        bool: True if saved successfully, False otherwise
+
+    Note:
+        Challenges automatically expire after 120 seconds due to TTL index
+    """
+    global db
+
+    try:
+        from datetime import datetime
+
+        challenge_doc = {
+            "challenge": challenge,
+            "user_id": user_id,
+            "challenge_type": challenge_type,
+            "created_at": datetime.utcnow()  # UTC for TTL index
+        }
+
+        await db.webauthn_challenges.insert_one(challenge_doc)
+        logging.debug(f"WebAuthn challenge saved for user {user_id}")
+        return True
+
+    except Exception as e:
+        logging.error(f"Failed to save WebAuthn challenge: {e}")
+        return False
+
+
+async def get_challenge(challenge: str) -> dict:
+    """
+    Retrieve and delete a WebAuthn challenge (consume-once pattern)
+
+    Args:
+        challenge: Base64-encoded challenge string to retrieve
+
+    Returns:
+        dict: Challenge document if found, None otherwise
+
+    Note:
+        This function implements consume-once semantics - the challenge
+        is deleted from the database after retrieval to prevent replay attacks
+    """
+    global db
+
+    try:
+        # Find and delete the challenge in one atomic operation
+        challenge_doc = await db.webauthn_challenges.find_one_and_delete(
+            {"challenge": challenge}
+        )
+
+        if challenge_doc:
+            logging.debug(f"WebAuthn challenge retrieved and consumed for user {challenge_doc.get('user_id')}")
+            return challenge_doc
+        else:
+            logging.warning(f"WebAuthn challenge not found or already consumed")
+            return None
+
+    except Exception as e:
+        logging.error(f"Failed to retrieve WebAuthn challenge: {e}")
+        return None
