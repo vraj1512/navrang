@@ -26,6 +26,8 @@ class User(BaseModel):
     is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
     allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
     allowed_login_end: Optional[str] = None    # Login time restriction end (HH:MM format in IST)
+    biometric_enabled: bool = False  # WebAuthn: Biometric authentication enabled
+    webauthn_credentials: List[str] = Field(default_factory=list)  # WebAuthn: List of registered credential IDs
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
