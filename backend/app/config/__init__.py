@@ -90,6 +90,11 @@ class Config:
     COOKIE_DOMAIN: Optional[str] = os.getenv('COOKIE_DOMAIN')
     SCHEDULER_MODE: str = os.getenv('SCHEDULER_MODE', 'external')
 
+    # ============ WEBAUTHN (BIOMETRIC LOGIN) ============
+    WEBAUTHN_RP_ID: str = os.getenv('WEBAUTHN_RP_ID', 'localhost')
+    WEBAUTHN_RP_NAME: str = os.getenv('WEBAUTHN_RP_NAME', 'Navrang Jewellers')
+    WEBAUTHN_ORIGIN: str = os.getenv('WEBAUTHN_ORIGIN', 'http://localhost:3000')
+
     @classmethod
     def validate(cls):
         """Validate configuration and initialize external services"""

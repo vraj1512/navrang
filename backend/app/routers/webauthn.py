@@ -1,0 +1,675 @@
+"""
+WebAuthn (Biometric Authentication) API Routes
+
+Implements FIDO2/WebAuthn registration and authentication flows.
+Supports biometric login (Face ID, Touch ID, Windows Hello, etc.)
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from datetime import timedelta
+from typing import Optional
+import logging
+import secrets
+import base64
+
+from webauthn import (
+    generate_registration_options,
+    verify_registration_response,
+    generate_authentication_options,
+    verify_authentication_response,
+    options_to_json
+)
+from webauthn.helpers.structs import (
+    PublicKeyCredentialDescriptor,
+    AuthenticatorSelectionCriteria,
+    UserVerificationRequirement,
+    ResidentKeyRequirement,
+    AuthenticatorAttachment
+)
+from webauthn.helpers.cose import COSEAlgorithmIdentifier
+
+from app import database
+from app.models.user import User, Token
+from app.models.webauthn import (
+    UserCredential,
+    UserCredentialCreate,
+    UserCredentialResponse,
+    RegistrationVerification,
+    AuthenticationVerification
+)
+from app.utils.security import create_access_token
+from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now_isoformat
+from app.dependencies import get_current_user
+from app.config import Config
+
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+
+router = APIRouter()
+
+# Get config values
+RP_ID = Config.WEBAUTHN_RP_ID
+RP_NAME = Config.WEBAUTHN_RP_NAME
+ORIGIN = Config.WEBAUTHN_ORIGIN
+ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
+ENVIRONMENT = Config.ENVIRONMENT
+
+
+# ============================================================================
+# REGISTRATION FLOW
+# ============================================================================
+
+@router.post("/auth/webauthn/register/options")
+@limiter.limit("10/minute")
+async def register_options(
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Generate WebAuthn registration options for biometric enrollment
+
+    Returns PublicKeyCredentialCreationOptions for navigator.credentials.create()
+    """
+    try:
+        user_id = current_user["id"]
+        username = current_user["username"]
+
+        # Generate registration options
+        options = generate_registration_options(
+            rp_id=RP_ID,
+            rp_name=RP_NAME,
+            user_id=user_id.encode('utf-8'),
+            user_name=username,
+            user_display_name=current_user.get("full_name", username),
+            # Supported algorithms (ES256, RS256)
+            supported_pub_key_algs=[
+                COSEAlgorithmIdentifier.ECDSA_SHA_256,
+                COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256
+            ],
+            # Authenticator selection criteria
+            authenticator_selection=AuthenticatorSelectionCriteria(
+                authenticator_attachment=AuthenticatorAttachment.PLATFORM,  # Prefer platform authenticators (Touch ID, Face ID, Windows Hello)
+                resident_key=ResidentKeyRequirement.PREFERRED,  # Prefer resident keys for better UX
+                user_verification=UserVerificationRequirement.PREFERRED  # Prefer biometric verification
+            ),
+            timeout=60000,  # 60 seconds
+            attestation="none"  # No attestation required for privacy
+        )
+
+        # Save challenge to database with TTL
+        challenge_b64 = base64.b64encode(options.challenge).decode('utf-8')
+        saved = await database.save_challenge(
+            challenge=challenge_b64,
+            user_id=user_id,
+            challenge_type="registration"
+        )
+
+        if not saved:
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to save registration challenge"
+            )
+
+        # AUDIT LOG
+        await create_audit_log(
+            action="webauthn_registration_started",
+            resource_type="authentication",
+            user=current_user,
+            details={"username": username}
+        )
+
+        # Return options as JSON
+        return options_to_json(options)
+
+    except Exception as e:
+        logging.error(f"WebAuthn registration options error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate registration options: {str(e)}"
+        )
+
+
+@router.post("/auth/webauthn/register/complete")
+@limiter.limit("10/minute")
+async def register_complete(
+    request: Request,
+    verification: RegistrationVerification,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Complete WebAuthn registration and save credential
+
+    Verifies the attestation response and saves the credential to the database
+    """
+    try:
+        user_id = current_user["id"]
+        username = current_user["username"]
+
+        # Retrieve and consume challenge
+        challenge_doc = await database.get_challenge(verification.challenge)
+
+        if not challenge_doc:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or expired challenge"
+            )
+
+        if challenge_doc.get("user_id") != user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Challenge does not belong to this user"
+            )
+
+        if challenge_doc.get("challenge_type") != "registration":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid challenge type"
+            )
+
+        # Decode challenge
+        challenge_bytes = base64.b64decode(verification.challenge)
+
+        # Verify registration response
+        verification_result = verify_registration_response(
+            credential=verification.credential,
+            expected_challenge=challenge_bytes,
+            expected_origin=ORIGIN,
+            expected_rp_id=RP_ID
+        )
+
+        # Create credential document
+        credential_id_b64 = base64.b64encode(verification_result.credential_id).decode('utf-8')
+        public_key_b64 = base64.b64encode(verification_result.credential_public_key).decode('utf-8')
+
+        credential = UserCredential(
+            user_id=user_id,
+            credential_id=credential_id_b64,
+            public_key=public_key_b64,
+            sign_count=verification_result.sign_count,
+            aaguid=str(verification_result.aaguid) if verification_result.aaguid else None,
+            device_name=verification.device_name or "Unknown Device"
+        )
+
+        # Check if credential already exists
+        existing = await database.db.webauthn_credentials.find_one({
+            "credential_id": credential_id_b64
+        })
+
+        if existing:
+            raise HTTPException(
+                status_code=400,
+                detail="This credential is already registered"
+            )
+
+        # Save credential to database
+        credential_dict = credential.model_dump()
+        await database.db.webauthn_credentials.insert_one(credential_dict)
+
+        # Update user document
+        await database.db.users.update_one(
+            {"id": user_id},
+            {
+                "$set": {"biometric_enabled": True},
+                "$addToSet": {"webauthn_credentials": credential_id_b64}
+            }
+        )
+
+        # AUDIT LOG
+        await create_audit_log(
+            action="webauthn_registration_completed",
+            resource_type="authentication",
+            user=current_user,
+            details={
+                "credential_id": credential_id_b64[:16] + "...",  # Log truncated for security
+                "device_name": credential.device_name
+            }
+        )
+
+        return {
+            "success": True,
+            "message": "Biometric authentication registered successfully",
+            "credential_id": credential_id_b64,
+            "device_name": credential.device_name
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"WebAuthn registration completion error: {e}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to complete registration: {str(e)}"
+        )
+
+
+# ============================================================================
+# AUTHENTICATION FLOW
+# ============================================================================
+
+@router.post("/auth/webauthn/login/options")
+@limiter.limit("10/minute")
+async def login_options(request: Request, body: dict):
+    """
+    Generate WebAuthn authentication options for biometric login
+
+    Returns PublicKeyCredentialRequestOptions for navigator.credentials.get()
+    """
+    try:
+        username = body.get("username")
+
+        if not username:
+            raise HTTPException(
+                status_code=400,
+                detail="Username is required"
+            )
+
+        # Find user by username
+        user = await database.db.users.find_one({"username": username})
+
+        if not user:
+            # Don't reveal if user exists (security best practice)
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid username or biometric authentication not enabled"
+            )
+
+        # Check if user is deleted
+        if user.get("deleted_at") is not None:
+            raise HTTPException(
+                status_code=401,
+                detail="User account has been deactivated"
+            )
+
+        # Check if user is active
+        if user.get("is_active") == False:
+            raise HTTPException(
+                status_code=401,
+                detail="Account has been disabled"
+            )
+
+        # Check if biometric is enabled
+        if not user.get("biometric_enabled"):
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid username or biometric authentication not enabled"
+            )
+
+        user_id = user["id"]
+
+        # Get user's registered credentials
+        credentials = await database.db.webauthn_credentials.find({
+            "user_id": user_id
+        }).to_list(length=None)
+
+        if not credentials:
+            raise HTTPException(
+                status_code=401,
+                detail="No biometric credentials registered"
+            )
+
+        # Build allow credentials list
+        allow_credentials = [
+            PublicKeyCredentialDescriptor(
+                id=base64.b64decode(cred["credential_id"])
+            )
+            for cred in credentials
+        ]
+
+        # Generate authentication options
+        options = generate_authentication_options(
+            rp_id=RP_ID,
+            timeout=60000,  # 60 seconds
+            allow_credentials=allow_credentials,
+            user_verification=UserVerificationRequirement.PREFERRED
+        )
+
+        # Save challenge to database
+        challenge_b64 = base64.b64encode(options.challenge).decode('utf-8')
+        saved = await database.save_challenge(
+            challenge=challenge_b64,
+            user_id=user_id,
+            challenge_type="authentication"
+        )
+
+        if not saved:
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to save authentication challenge"
+            )
+
+        # AUDIT LOG
+        client_ip = request.client.host if request.client else "unknown"
+        await create_audit_log(
+            action="webauthn_login_started",
+            resource_type="authentication",
+            user=user,
+            details={"username": username},
+            ip_address=client_ip
+        )
+
+        # Return options as JSON
+        return options_to_json(options)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"WebAuthn login options error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate login options: {str(e)}"
+        )
+
+
+@router.post("/auth/webauthn/login/complete", response_model=Token)
+@limiter.limit("10/minute")
+async def login_complete(
+    request: Request,
+    response: Response,
+    verification: AuthenticationVerification
+):
+    """
+    Complete WebAuthn authentication and issue JWT token
+
+    Verifies the assertion response and returns an access token
+    """
+    try:
+        # Retrieve and consume challenge
+        challenge_doc = await database.get_challenge(verification.challenge)
+
+        if not challenge_doc:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or expired challenge"
+            )
+
+        if challenge_doc.get("challenge_type") != "authentication":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid challenge type"
+            )
+
+        user_id = challenge_doc.get("user_id")
+
+        # Get credential ID from response
+        credential_response = verification.credential
+        raw_id_b64 = credential_response.get("id") or credential_response.get("rawId")
+
+        if not raw_id_b64:
+            raise HTTPException(
+                status_code=400,
+                detail="Missing credential ID in response"
+            )
+
+        # Find credential in database
+        credential = await database.db.webauthn_credentials.find_one({
+            "credential_id": raw_id_b64,
+            "user_id": user_id
+        })
+
+        if not credential:
+            raise HTTPException(
+                status_code=401,
+                detail="Credential not found"
+            )
+
+        # Decode stored public key
+        public_key_bytes = base64.b64decode(credential["public_key"])
+        challenge_bytes = base64.b64decode(verification.challenge)
+
+        # Verify authentication response
+        verification_result = verify_authentication_response(
+            credential=credential_response,
+            expected_challenge=challenge_bytes,
+            expected_origin=ORIGIN,
+            expected_rp_id=RP_ID,
+            credential_public_key=public_key_bytes,
+            credential_current_sign_count=credential["sign_count"]
+        )
+
+        # Check sign count (clone detection)
+        new_sign_count = verification_result.new_sign_count
+
+        if new_sign_count <= credential["sign_count"]:
+            # Possible cloned authenticator - SECURITY ALERT
+            logging.error(
+                f"WebAuthn sign count anomaly detected! "
+                f"User: {user_id}, Credential: {raw_id_b64[:16]}..., "
+                f"Old count: {credential['sign_count']}, New count: {new_sign_count}"
+            )
+
+            # AUDIT LOG - SECURITY ALERT
+            user = await database.db.users.find_one({"id": user_id})
+            await create_audit_log(
+                action="webauthn_clone_detected",
+                resource_type="security",
+                user=user,
+                details={
+                    "credential_id": raw_id_b64[:16] + "...",
+                    "old_sign_count": credential["sign_count"],
+                    "new_sign_count": new_sign_count,
+                    "severity": "high"
+                }
+            )
+
+            raise HTTPException(
+                status_code=401,
+                detail="Authentication failed: Security anomaly detected"
+            )
+
+        # Update sign count and last used timestamp
+        await database.db.webauthn_credentials.update_one(
+            {"credential_id": raw_id_b64},
+            {
+                "$set": {
+                    "sign_count": new_sign_count,
+                    "last_used_at": get_ist_now_isoformat()
+                }
+            }
+        )
+
+        # Get user from database
+        user = await database.db.users.find_one({"id": user_id})
+
+        if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="User not found"
+            )
+
+        # Check login time restrictions (same as password login)
+        if user.get("allowed_login_start") and user.get("allowed_login_end"):
+            from app.utils.datetime_utils import get_ist_now
+
+            current_ist = get_ist_now()
+            current_time_str = current_ist.strftime('%H:%M')
+
+            start_time = user.get("allowed_login_start")
+            end_time = user.get("allowed_login_end")
+
+            if not (start_time <= current_time_str <= end_time):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST"
+                )
+
+        # Create access token
+        token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+
+        access_token = create_access_token(
+            data={
+                "sub": user["username"],
+                "role": user["role"],
+                "allowed_modules": user.get("allowed_modules", []),
+                "requires_approval": user.get("requires_approval", True)
+            },
+            expires_delta=token_expires
+        )
+
+        # AUDIT LOG - Successful login
+        client_ip = request.client.host if request.client else "unknown"
+        await create_audit_log(
+            action="webauthn_login_success",
+            resource_type="authentication",
+            user=user,
+            details={
+                "credential_id": raw_id_b64[:16] + "...",
+                "device_name": credential.get("device_name", "Unknown Device")
+            },
+            ip_address=client_ip
+        )
+
+        # Return user data
+        user_response = User(
+            id=user["id"],
+            username=user["username"],
+            full_name=user["full_name"],
+            role=user["role"],
+            allowed_modules=user.get("allowed_modules", []),
+            requires_approval=user.get("requires_approval", True),
+            is_active=user.get("is_active", True),
+            allowed_login_start=user.get("allowed_login_start"),
+            allowed_login_end=user.get("allowed_login_end"),
+            biometric_enabled=user.get("biometric_enabled", False),
+            webauthn_credentials=user.get("webauthn_credentials", []),
+            created_at=user["created_at"],
+            deleted_at=user.get("deleted_at")
+        )
+
+        # Set httpOnly cookie (same as password login)
+        is_production = ENVIRONMENT == 'production'
+
+        cookie_params = {
+            "key": "access_token",
+            "value": access_token,
+            "httponly": True,
+            "secure": is_production,
+            "samesite": "lax",
+            "max_age": int(token_expires.total_seconds()),
+            "path": "/",
+        }
+
+        if is_production and Config.COOKIE_DOMAIN:
+            cookie_params["domain"] = Config.COOKIE_DOMAIN
+
+        response.set_cookie(**cookie_params)
+
+        # Return token
+        return Token(
+            access_token=access_token,
+            token_type="bearer",
+            user=user_response
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"WebAuthn login completion error: {e}")
+        raise HTTPException(
+            status_code=401,
+            detail=f"Authentication failed: {str(e)}"
+        )
+
+
+# ============================================================================
+# CREDENTIAL MANAGEMENT
+# ============================================================================
+
+@router.get("/auth/webauthn/credentials", response_model=list[UserCredentialResponse])
+async def list_credentials(current_user: dict = Depends(get_current_user)):
+    """
+    List all registered WebAuthn credentials for current user
+    """
+    try:
+        user_id = current_user["id"]
+
+        credentials = await database.db.webauthn_credentials.find({
+            "user_id": user_id
+        }).to_list(length=None)
+
+        return [
+            UserCredentialResponse(
+                id=cred["id"],
+                user_id=cred["user_id"],
+                credential_id=cred["credential_id"],
+                device_name=cred.get("device_name"),
+                transports=cred.get("transports", []),
+                created_at=cred["created_at"],
+                last_used_at=cred.get("last_used_at")
+            )
+            for cred in credentials
+        ]
+
+    except Exception as e:
+        logging.error(f"Failed to list credentials: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to retrieve credentials"
+        )
+
+
+@router.delete("/auth/webauthn/credentials/{credential_id}")
+async def delete_credential(
+    credential_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Delete a specific WebAuthn credential
+    """
+    try:
+        user_id = current_user["id"]
+
+        # Find and delete credential
+        result = await database.db.webauthn_credentials.delete_one({
+            "credential_id": credential_id,
+            "user_id": user_id
+        })
+
+        if result.deleted_count == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Credential not found"
+            )
+
+        # Remove from user's credential list
+        await database.db.users.update_one(
+            {"id": user_id},
+            {"$pull": {"webauthn_credentials": credential_id}}
+        )
+
+        # Check if user has any remaining credentials
+        remaining = await database.db.webauthn_credentials.count_documents({
+            "user_id": user_id
+        })
+
+        # Disable biometric if no credentials left
+        if remaining == 0:
+            await database.db.users.update_one(
+                {"id": user_id},
+                {"$set": {"biometric_enabled": False}}
+            )
+
+        # AUDIT LOG
+        await create_audit_log(
+            action="webauthn_credential_deleted",
+            resource_type="authentication",
+            user=current_user,
+            details={"credential_id": credential_id[:16] + "..."}
+        )
+
+        return {
+            "success": True,
+            "message": "Credential deleted successfully",
+            "biometric_enabled": remaining > 0
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Failed to delete credential: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to delete credential"
+        )
