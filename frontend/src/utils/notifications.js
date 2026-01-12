@@ -17,7 +17,7 @@ class NotificationManager {
       await this.fetchCurrentUser();
       if ('serviceWorker' in navigator) {
         this.registration = await navigator.serviceWorker.register('/service-worker.js');
-        console.log('Service worker registered successfully');
+        // Service worker registered successfully
       }
 
       // Sync permission from browser
@@ -107,7 +107,8 @@ class NotificationManager {
           await this.fetchCurrentUser();
       }
       
-      if (!this.currentUser) return;
+      // 🔒 SECURITY FIX: Guard against missing user data
+      if (!this.currentUser || !this.currentUser.role) return;
 
       const user = this.currentUser;
 
@@ -246,10 +247,8 @@ class NotificationManager {
       if (this.registration && this.registration.showNotification) {
         // Wait a bit to ensure service worker is fully ready
         await this.registration.showNotification(title, notificationOptions);
-        console.log('Notification shown via service worker');
       } else {
         // Fallback to browser notification API
-        console.log('Service worker not available, using browser Notification API');
         const notification = new Notification(title, notificationOptions);
 
         // Handle notification click

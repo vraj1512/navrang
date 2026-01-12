@@ -4,7 +4,7 @@ Navrang Jewellers API Server - Phase 2 (Modular Architecture)
 This is the main FastAPI application that integrates all modular routers.
 All 74 API endpoints are now organized into 15 router modules.
 """
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -22,6 +22,8 @@ from app.database import connect_to_mongodb, close_mongodb_connection, db
 from app.services.cache_service import connect_redis, close_redis
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.auth_middleware import AuthenticationMiddleware
+from app.dependencies import require_role
+from app.models.user import UserRole
 
 # Import all routers
 from app.routers import (
@@ -209,9 +211,9 @@ async def shutdown_event():
 
 # ============ SERVER INFO ============
 
-@app.get("/api/server-info")
+@app.get("/api/server-info", dependencies=[Depends(require_role([UserRole.ADMIN]))])
 async def server_info():
-    """Get server information"""
+    """Get server information (Admin only)"""
     return {
         "name": "Navrang Jewellers API",
         "version": "2.0.0",

@@ -55,20 +55,14 @@ const DashboardNotifications = () => {
 
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
-        console.log(`OneSignal check attempt ${attempt + 1}/${maxRetries}`);
-
         // Check if OneSignal is available on window object
         if (window.OneSignal) {
-          console.log('OneSignal found on window object');
-
           // Try to check if it's actually ready
           const isPushSupported = await window.OneSignal.Notifications.isPushSupported();
-          console.log('Push supported:', isPushSupported);
 
           if (isPushSupported) {
             const permission = await window.OneSignal.Notifications.permission;
             setNotificationPermission(permission ? 'granted' : 'default');
-            console.log('Permission status:', permission);
 
             // Tag user with role if permission granted
             if (permission && user) {
@@ -78,7 +72,6 @@ const DashboardNotifications = () => {
           }
 
           setOneSignalReady(true);
-          console.log('OneSignal ready!');
           return; // Success! Exit the retry loop
         }
 
@@ -130,7 +123,6 @@ const DashboardNotifications = () => {
   const fetchOverdueInstallments = async () => {
     // DISABLED: Backend endpoint /api/installment-plans/{customer_id} returns 405
     // This feature requires backend fix before it can work
-    console.log('⚠️ Overdue installments check disabled (backend endpoint broken)');
     return { data: [] };
 
     /* COMMENTED OUT UNTIL BACKEND IS FIXED
@@ -298,7 +290,6 @@ const DashboardNotifications = () => {
         if (user) {
           await window.OneSignal.User.addTag('role', user.role);
           await window.OneSignal.User.addTag('userId', user.id);
-          console.log('User tagged successfully');
         }
         toast.success('Notifications enabled! You will receive alerts even when the app is closed.');
       } else {
