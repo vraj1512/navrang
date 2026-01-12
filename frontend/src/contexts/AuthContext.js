@@ -30,6 +30,10 @@ export const AuthProvider = ({ children }) => {
 
         // Cookie is valid, restore user
         setUser(response.data);
+        
+        // 🔒 SECURITY FIX: Active cleanup of legacy storage
+        localStorage.removeItem('nj_user');
+        sessionStorage.removeItem('nj_user');
       } catch (error) {
         // Cookie expired, invalid, or doesn't exist
         // User needs to log in

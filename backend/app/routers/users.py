@@ -3,6 +3,8 @@ User Management API Routes
 User CRUD operations, permissions, password management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
+from bson import ObjectId
+from bson.errors import InvalidId
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
@@ -287,8 +289,19 @@ async def update_user_permissions(
         {"$set": update_data}
     )
 
-    if result.modified_count == 0:
-        raise HTTPException(status_code=404, detail="User not found")
+    if result.matched_count == 0:
+        try:
+            object_id = ObjectId(user_id)
+        except InvalidId:
+            raise HTTPException(status_code=400, detail="Invalid user ID")
+
+        result = await database.db.users.update_one(
+            {"_id": object_id},
+            {"$set": update_data}
+        )
+
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="User not found")
 
     return {"message": "User permissions updated successfully"}
 
