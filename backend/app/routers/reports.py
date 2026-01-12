@@ -11,7 +11,7 @@ import logging
 
 from app import database
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_role, require_report_access
 
 router = APIRouter()
 
@@ -20,7 +20,7 @@ router = APIRouter()
 async def get_monthly_summary(
     year: int = Query(..., description="Year (e.g., 2025)"),
     month: int = Query(..., ge=1, le=12, description="Month (1-12)"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_report_access)
 ):
     """
     🎯 PHASE 6: Monthly business summary report

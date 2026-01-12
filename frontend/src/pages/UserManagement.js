@@ -54,15 +54,18 @@ const UserManagement = () => {
     requires_approval: true
   });
 
-  // Available modules for assignment
+  // Available modules for assignment - Readable IDs
   const availableModules = [
-    { id: 'module1', name: 'Supplier Management', description: 'Manage suppliers & karigars' },
-    { id: 'module2', name: 'Jewellery Entry', description: 'Add jewellery entries' },
-    { id: 'module3', name: 'Settlement Form', description: 'Create settlements' },
-    { id: 'module4', name: 'Ledger View', description: 'View balances & entries' },
-    { id: 'module5', name: 'Purge Module', description: 'Archive settled accounts' },
-    { id: 'module6', name: 'Customer Sales', description: 'Customer CR/DR management' },
-    { id: 'module7', name: 'Customer Installments', description: 'Installment plans & reminders' }
+    { id: 'suppliers', name: 'Supplier Management', description: 'Manage suppliers & karigars' },
+    { id: 'jewellery', name: 'Jewellery Entry', description: 'Add jewellery entries' },
+    { id: 'settlements', name: 'Settlement Form', description: 'Create settlements' },
+    { id: 'ledger', name: 'Ledger View', description: 'View balances & entries' },
+    { id: 'purge', name: 'Purge Module', description: 'Archive settled accounts' },
+    { id: 'customers', name: 'Customer Management', description: 'Customer CR/DR management' },
+    { id: 'installments', name: 'Customer Installments', description: 'Installment plans & reminders' },
+    { id: 'orders', name: 'Order Management', description: 'Create & manage orders' },
+    { id: 'inventory', name: 'Gold Inventory', description: 'Track gold stock & transactions' },
+    { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' }
   ];
 
   // Redirect if not admin

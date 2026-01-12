@@ -15,7 +15,7 @@ from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, require_jewellery_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.config import Config
@@ -37,7 +37,7 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 async def create_jewellery_entry(
     request: Request,
     entry: JewelleryEntryCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_jewellery_access)
 ):
     try:
         # 🚨 CRITICAL FIX: Filter out None values to allow default_factory to work

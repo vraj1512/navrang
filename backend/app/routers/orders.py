@@ -27,7 +27,7 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_role, require_order_access
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
@@ -190,7 +190,7 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
 @router.post("/orders", response_model=Order)
 async def create_order(
     order_data: OrderCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_order_access)
 ):
     """
     🔒 P0 FIX: Create order with MongoDB Transaction for data integrity

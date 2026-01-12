@@ -132,7 +132,7 @@ function App() {
             <Route 
               path="/jewellery-entry" 
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredModules={['jewellery']}>
                   <JewelleryEntry />
                 </ProtectedRoute>
               } 
@@ -140,7 +140,7 @@ function App() {
             <Route
               path="/ledger"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredModules={['ledger']}>
                   <LedgerView />
                 </ProtectedRoute>
               }
@@ -156,7 +156,7 @@ function App() {
             <Route
               path="/settlement"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['module3']}>
+                <ProtectedRoute requiredModules={['settlements']}>
                   <SettlementForm />
                 </ProtectedRoute>
               }
@@ -192,7 +192,7 @@ function App() {
             <Route
               path="/customer-installments"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['installments']}>
                   <CustomerInstallments />
                 </ProtectedRoute>
               }
@@ -242,7 +242,7 @@ function App() {
             <Route
               path="/reports"
               element={
-                <ProtectedRoute requiredRoles={['admin']}>
+                <ProtectedRoute requiredModules={['reports']}>
                   <ReportsPage />
                 </ProtectedRoute>
               }
@@ -254,7 +254,7 @@ function App() {
             <Route
               path="/orders/hub"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderHub />
                 </ProtectedRoute>
               }
@@ -264,7 +264,7 @@ function App() {
             <Route
               path="/orders/dashboard"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderDashboard />
                 </ProtectedRoute>
               }
@@ -274,7 +274,7 @@ function App() {
             <Route
               path="/orders"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderList />
                 </ProtectedRoute>
               }
@@ -284,7 +284,7 @@ function App() {
             <Route
               path="/orders/:id"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderDetail />
                 </ProtectedRoute>
               }
@@ -294,7 +294,7 @@ function App() {
             <Route
               path="/orders/new"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderForm />
                 </ProtectedRoute>
               }
@@ -304,7 +304,7 @@ function App() {
             <Route
               path="/orders/:id/edit"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderForm />
                 </ProtectedRoute>
               }
@@ -314,7 +314,7 @@ function App() {
             <Route
               path="/orders/voice"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <VoiceOrderEntry />
                 </ProtectedRoute>
               }
@@ -324,7 +324,7 @@ function App() {
             <Route
               path="/orders/scan"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <ScanOrderEntry />
                 </ProtectedRoute>
               }
@@ -334,7 +334,7 @@ function App() {
             <Route
               path="/orders/templates"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderTemplates />
                 </ProtectedRoute>
               }
@@ -344,7 +344,7 @@ function App() {
             <Route
               path="/orders/templates/create"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderTemplateForm />
                 </ProtectedRoute>
               }
@@ -354,7 +354,7 @@ function App() {
             <Route
               path="/orders/templates/edit/:id"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['orders']}>
                   <OrderTemplateForm />
                 </ProtectedRoute>
               }
@@ -364,7 +364,7 @@ function App() {
             <Route
               path="/customer-debits"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['customers']}>
                   <CustomerDebits />
                 </ProtectedRoute>
               }
@@ -394,7 +394,7 @@ function App() {
             <Route
               path="/inventory"
               element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                <ProtectedRoute requiredModules={['inventory']}>
                   <GoldInventory />
                 </ProtectedRoute>
               }
