@@ -26,7 +26,8 @@ from webauthn.helpers.structs import (
     # Do NOT use string literals - library expects enum objects
     UserVerificationRequirement,
     ResidentKeyRequirement,
-    AuthenticatorAttachment
+    AuthenticatorAttachment,
+    AttestationConveyancePreference
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
@@ -98,7 +99,7 @@ async def register_options(
                 user_verification=UserVerificationRequirement.PREFERRED  # Prefer biometric verification
             ),
             timeout=60000,  # 60 seconds
-            attestation="none"  # No attestation required for privacy
+            attestation=AttestationConveyancePreference.NONE  # No attestation required for privacy
         )
 
         # Save challenge to database with TTL
