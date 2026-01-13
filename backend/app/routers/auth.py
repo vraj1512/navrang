@@ -160,6 +160,8 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         is_active=user.get("is_active", True),
         allowed_login_start=user.get("allowed_login_start"),
         allowed_login_end=user.get("allowed_login_end"),
+        biometric_enabled=user.get("biometric_enabled", False),
+        webauthn_credentials=user.get("webauthn_credentials", []),
         created_at=user["created_at"],
         deleted_at=user.get("deleted_at")
     )
@@ -209,6 +211,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         is_active=current_user.get("is_active", True),
         allowed_login_start=current_user.get("allowed_login_start"),
         allowed_login_end=current_user.get("allowed_login_end"),
+        biometric_enabled=current_user.get("biometric_enabled", False),
+        webauthn_credentials=current_user.get("webauthn_credentials", []),
         created_at=current_user["created_at"],
         deleted_at=current_user.get("deleted_at")
     )

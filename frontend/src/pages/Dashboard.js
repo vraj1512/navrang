@@ -5,9 +5,11 @@ import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
 import GlobalSearch from '../components/GlobalSearch';
+import BiometricSetupModal from '../components/BiometricSetupModal';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
+import { isPlatformAuthenticatorAvailable } from '../utils/webauthn';
 import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, HandCoins, Sparkles,
@@ -24,16 +26,18 @@ import {
  * - Quick action cards
  * - Live activity feed
  * - Organized module categories
+ * - Biometric setup onboarding
  */
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, logout, hasRole } = useAuth();
+  const { user, logout, hasRole, biometricEnabled } = useAuth();
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
   const [versions, setVersions] = useState({ frontend: null, backend: null });
+  const [showBiometricModal, setShowBiometricModal] = useState(false);
 
   useEffect(() => {
     if (darkMode) {
@@ -65,6 +69,49 @@ const Dashboard = () => {
         .catch(err => console.error('Failed to fetch backend version:', err));
     }
   }, [hasRole]);
+
+  // 🔐 Biometric Setup Onboarding
+  // Show modal if user doesn't have biometric enabled and hasn't been prompted
+  useEffect(() => {
+    const checkBiometricSetup = async () => {
+      // Debug logging
+      console.log('🔐 Checking biometric setup conditions:', {
+        user: user?.username,
+        biometricEnabled,
+        hasBeenPrompted: localStorage.getItem('biometric_setup_prompted')
+      });
+
+      // Check all conditions
+      const hasBeenPrompted = localStorage.getItem('biometric_setup_prompted') === 'true';
+      const platformSupported = await isPlatformAuthenticatorAvailable();
+
+      console.log('🔐 Platform authenticator available:', platformSupported);
+
+      // Show modal if:
+      // 1. User is logged in
+      // 2. Biometric is not enabled
+      // 3. Haven't been prompted before (this session or ever)
+      // 4. Platform supports biometric authentication
+      if (user && !biometricEnabled && !hasBeenPrompted && platformSupported) {
+        console.log('✅ Showing biometric setup modal');
+        // Small delay to let dashboard render first
+        setTimeout(() => {
+          setShowBiometricModal(true);
+        }, 1500); // 1.5 second delay for better UX
+      } else {
+        console.log('❌ Not showing biometric modal:', {
+          hasUser: !!user,
+          biometricEnabled,
+          hasBeenPrompted,
+          platformSupported
+        });
+      }
+    };
+
+    if (user) {
+      checkBiometricSetup();
+    }
+  }, [user, biometricEnabled]);
 
   const handleLogout = () => {
     logout();
@@ -357,6 +404,17 @@ const Dashboard = () => {
           })}
         </div>
       </div>
+
+      {/* 🔐 Biometric Setup Modal */}
+      <BiometricSetupModal
+        isOpen={showBiometricModal}
+        onClose={() => setShowBiometricModal(false)}
+        onSuccess={() => {
+          console.log('✅ Biometric setup successful');
+          toast.success('Biometric authentication enabled!');
+          setShowBiometricModal(false);
+        }}
+      />
     </div>
   );
 };
