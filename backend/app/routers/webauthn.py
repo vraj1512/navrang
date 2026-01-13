@@ -22,8 +22,8 @@ from webauthn import (
 from webauthn.helpers.structs import (
     PublicKeyCredentialDescriptor,
     AuthenticatorSelectionCriteria,
-    # Note: Enums below are kept for documentation only
-    # The webauthn library v2.x requires string literals, not enum objects
+    # Note: Enums below are REQUIRED by webauthn library v2.x
+    # Do NOT use string literals - library expects enum objects
     UserVerificationRequirement,
     ResidentKeyRequirement,
     AuthenticatorAttachment
@@ -91,11 +91,11 @@ async def register_options(
                 COSEAlgorithmIdentifier.ECDSA_SHA_256,
                 COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256
             ],
-            # Authenticator selection criteria - use string literals, not enums
+            # Authenticator selection criteria - use enum objects, not string literals
             authenticator_selection=AuthenticatorSelectionCriteria(
-                authenticator_attachment="platform",  # Prefer platform authenticators (Touch ID, Face ID, Windows Hello)
-                resident_key="preferred",  # Prefer resident keys for better UX
-                user_verification="preferred"  # Prefer biometric verification
+                authenticator_attachment=AuthenticatorAttachment.PLATFORM,  # Prefer platform authenticators (Touch ID, Face ID, Windows Hello)
+                resident_key=ResidentKeyRequirement.PREFERRED,  # Prefer resident keys for better UX
+                user_verification=UserVerificationRequirement.PREFERRED  # Prefer biometric verification
             ),
             timeout=60000,  # 60 seconds
             attestation="none"  # No attestation required for privacy
