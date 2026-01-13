@@ -66,6 +66,15 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
 
+      // NEW: Dispatch event if biometric needs setup
+      const hasBeenPrompted = localStorage.getItem('biometric_setup_prompted') === 'true';
+      if (!userData.biometric_enabled && !hasBeenPrompted) {
+        console.log('🔐 AuthContext: Dispatching biometric-prompt-needed event');
+        window.dispatchEvent(new CustomEvent('biometric-prompt-needed', {
+          detail: { show: true }
+        }));
+      }
+
       return { success: true, user: userData };
     } catch (error) {
       console.error('Login error:', error);

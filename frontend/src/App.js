@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
+import BiometricSetupModal from "./components/BiometricSetupModal";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
 import Module1Dashboard from "./pages/Module1Dashboard";
@@ -55,6 +56,18 @@ const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 
 function App() {
   const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
+  const [showBiometricModal, setShowBiometricModal] = useState(false);
+
+  // Listen for biometric prompt needed event
+  useEffect(() => {
+    const handleBiometricPrompt = (event) => {
+      console.log('🔐 App.js: Received biometric-prompt-needed event', event.detail);
+      setShowBiometricModal(event.detail.show);
+    };
+    
+    window.addEventListener('biometric-prompt-needed', handleBiometricPrompt);
+    return () => window.removeEventListener('biometric-prompt-needed', handleBiometricPrompt);
+  }, []);
 
   // Initialize OneSignal when app loads using native Web SDK
   useEffect(() => {
@@ -433,6 +446,20 @@ function App() {
             }}
           />
         </BrowserRouter>
+
+        {/* 🔐 Biometric Setup Modal - Mounted at app root */}
+        <BiometricSetupModal
+          isOpen={showBiometricModal}
+          onClose={() => {
+            console.log('🔐 App.js: Biometric modal closed');
+            setShowBiometricModal(false);
+          }}
+          onSuccess={() => {
+            console.log('🔐 App.js: Biometric setup successful');
+            setShowBiometricModal(false);
+            localStorage.setItem('biometric_setup_prompted', 'true');
+          }}
+        />
       </AuthProvider>
     </div>
     </ErrorBoundary>
