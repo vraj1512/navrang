@@ -16,8 +16,7 @@ from webauthn import (
     generate_registration_options,
     verify_registration_response,
     generate_authentication_options,
-    verify_authentication_response,
-    options_to_json
+    verify_authentication_response
 )
 from webauthn.helpers.structs import (
     PublicKeyCredentialDescriptor,
@@ -29,6 +28,7 @@ from webauthn.helpers.structs import (
     AuthenticatorAttachment
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 from app import database
 from app.models.user import User, Token
@@ -58,6 +58,83 @@ RP_NAME = Config.WEBAUTHN_RP_NAME
 ORIGIN = Config.WEBAUTHN_ORIGIN
 ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
 ENVIRONMENT = Config.ENVIRONMENT
+
+
+# ============================================================================
+# CUSTOM SERIALIZATION HELPERS
+# ============================================================================
+
+def serialize_registration_options(options):
+    """
+    Manually serialize registration options to ensure compatibility with
+    @simplewebauthn/browser v10.0.0
+
+    This custom serializer ensures proper base64url encoding and field structure
+    that matches what SimpleWebAuthn expects on the frontend.
+    """
+    return {
+        "rp": {
+            "name": options.rp.name,
+            "id": options.rp.id
+        },
+        "user": {
+            "id": bytes_to_base64url(options.user.id),
+            "name": options.user.name,
+            "displayName": options.user.display_name
+        },
+        "challenge": bytes_to_base64url(options.challenge),
+        "pubKeyCredParams": [
+            {
+                "type": "public-key",
+                "alg": param.alg
+            }
+            for param in options.pub_key_cred_params
+        ],
+        "timeout": options.timeout,
+        "excludeCredentials": [
+            {
+                "id": bytes_to_base64url(cred.id),
+                "type": cred.type,
+                "transports": cred.transports if cred.transports else []
+            }
+            for cred in options.exclude_credentials
+        ] if options.exclude_credentials else [],
+        "authenticatorSelection": {
+            "authenticatorAttachment": options.authenticator_selection.authenticator_attachment if options.authenticator_selection else None,
+            "residentKey": options.authenticator_selection.resident_key if options.authenticator_selection else "preferred",
+            "requireResidentKey": options.authenticator_selection.require_resident_key if options.authenticator_selection else False,
+            "userVerification": options.authenticator_selection.user_verification if options.authenticator_selection else "preferred"
+        } if options.authenticator_selection else {
+            "residentKey": "preferred",
+            "requireResidentKey": False,
+            "userVerification": "preferred"
+        },
+        "attestation": options.attestation if options.attestation else "none"
+    }
+
+
+def serialize_authentication_options(options):
+    """
+    Manually serialize authentication options to ensure compatibility with
+    @simplewebauthn/browser v10.0.0
+
+    This custom serializer ensures proper base64url encoding and field structure
+    that matches what SimpleWebAuthn expects on the frontend.
+    """
+    return {
+        "challenge": bytes_to_base64url(options.challenge),
+        "timeout": options.timeout,
+        "rpId": options.rp_id,
+        "allowCredentials": [
+            {
+                "id": bytes_to_base64url(cred.id),
+                "type": cred.type,
+                "transports": cred.transports if cred.transports else []
+            }
+            for cred in options.allow_credentials
+        ] if options.allow_credentials else [],
+        "userVerification": options.user_verification if options.user_verification else "preferred"
+    }
 
 
 # ============================================================================
@@ -123,8 +200,8 @@ async def register_options(
             details={"username": username}
         )
 
-        # Return options as JSON
-        return options_to_json(options)
+        # Return options as JSON (custom serializer for SimpleWebAuthn compatibility)
+        return serialize_registration_options(options)
 
     except Exception as e:
         logging.error(f"WebAuthn registration options error: {e}")
@@ -352,8 +429,8 @@ async def login_options(request: Request, body: dict):
             ip_address=client_ip
         )
 
-        # Return options as JSON
-        return options_to_json(options)
+        # Return options as JSON (custom serializer for SimpleWebAuthn compatibility)
+        return serialize_authentication_options(options)
 
     except HTTPException:
         raise
