@@ -77,6 +77,25 @@ def get_r2_client():
     return s3_client
 
 
+def generate_presigned_url(
+    object_key: str,
+    expiration: int = 300
+) -> str:
+    """
+    Generate presigned URL for R2 object via utility.
+    Wrapper for cleaner imports.
+    
+    Args:
+        object_key: R2 object key (e.g., "20251223_070215_abc.jpg")
+        expiration: URL validity in seconds (default 300 = 5 min)
+    
+    Returns:
+        Presigned URL with authentication query parameters
+    """
+    from ..utils.presigned_url_utils import get_presigned_url
+    return get_presigned_url(object_key, expiration)
+
+
 def delete_file_from_r2(file_url: str, max_retries: int = 3) -> bool:
     """
     Delete a file from R2 storage given its public URL or key, with retries.
