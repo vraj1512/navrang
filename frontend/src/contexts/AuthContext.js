@@ -61,6 +61,9 @@ export const AuthProvider = ({ children }) => {
       const { user: userData } = response.data;
       // Note: We ignore access_token from response (it's in httpOnly cookie)
 
+      console.log('🔐 AuthContext: Login successful, user data:', userData);
+      console.log('🔐 AuthContext: Biometric enabled?', userData.biometric_enabled);
+
       setUser(userData);
 
       return { success: true, user: userData };
