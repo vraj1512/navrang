@@ -73,6 +73,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Login with biometric authentication (WebAuthn)
+   * @param {object} userData - User data returned from biometric authentication
+   * @returns {Promise<{success: boolean, user?: object, error?: string}>}
+   */
+  const loginWithBiometric = async (userData) => {
+    try {
+      // User data already comes with biometric_enabled flag from backend
+      // Cookie is already set by the backend in the login/complete response
+      setUser(userData);
+
+      return { success: true, user: userData };
+    } catch (error) {
+      console.error('Biometric login context error:', error);
+      return {
+        success: false,
+        error: 'Failed to save biometric login state.'
+      };
+    }
+  };
+
   const logout = async () => {
     try {
       // 🔒 P1 FIX #5: Call backend to clear httpOnly cookie
@@ -113,13 +134,15 @@ export const AuthProvider = ({ children }) => {
     user,
     isLoading,
     login,
+    loginWithBiometric, // NEW: Biometric login function
     logout,
     hasRole,
     isAdmin,
     isStaff,
     isKarigar,
     hasModuleAccess,
-    isAuthenticated: !!user // Only check user (token is in httpOnly cookie)
+    isAuthenticated: !!user, // Only check user (token is in httpOnly cookie)
+    biometricEnabled: user?.biometric_enabled || false // NEW: Track biometric status
   };
 
   return (
