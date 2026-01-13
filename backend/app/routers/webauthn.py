@@ -325,7 +325,7 @@ async def login_options(request: Request, body: dict):
             rp_id=RP_ID,
             timeout=60000,  # 60 seconds
             allow_credentials=allow_credentials,
-            user_verification="preferred"  # Use string literal, not enum
+            user_verification=UserVerificationRequirement.PREFERRED  # Use enum, not string
         )
 
         # Save challenge to database
