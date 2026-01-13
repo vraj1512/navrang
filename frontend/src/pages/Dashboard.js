@@ -5,15 +5,17 @@ import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
 import GlobalSearch from '../components/GlobalSearch';
+import BiometricSettings from '../components/BiometricSettings';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { get } from '../utils/api';
 import {
   Package, Users, TrendingUp, LogOut,
   PlusCircle, ListChecks, Mic, Camera, HandCoins, Sparkles,
   BarChart3, Search, Moon, Sun, Settings as SettingsIcon,
   Trash2, Bell, LayoutDashboard, CheckSquare, Archive, Clock,
-  CreditCard, PackageX
+  CreditCard, PackageX, Fingerprint
 } from 'lucide-react';
 
 /**
@@ -238,6 +240,21 @@ const Dashboard = () => {
               >
                 {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
               </Button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-full p-2"
+                    title="Settings"
+                  >
+                    <Fingerprint className="h-5 w-5" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-0" align="end">
+                  <BiometricSettings />
+                </PopoverContent>
+              </Popover>
               <Button
                 variant="outline"
                 size="sm"
