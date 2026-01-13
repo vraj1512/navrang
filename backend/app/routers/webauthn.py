@@ -72,7 +72,7 @@ def serialize_registration_options(options):
     This custom serializer ensures proper base64url encoding and field structure
     that matches what SimpleWebAuthn expects on the frontend.
     """
-    return {
+    result = {
         "rp": {
             "name": options.rp.name,
             "id": options.rp.id
@@ -94,23 +94,41 @@ def serialize_registration_options(options):
         "excludeCredentials": [
             {
                 "id": bytes_to_base64url(cred.id),
-                "type": cred.type,
+                "type": "public-key",  # CRITICAL: Explicitly set type instead of reading from cred.type
                 "transports": cred.transports if cred.transports else []
             }
             for cred in options.exclude_credentials
         ] if options.exclude_credentials else [],
-        "authenticatorSelection": {
-            "authenticatorAttachment": options.authenticator_selection.authenticator_attachment if options.authenticator_selection else None,
-            "residentKey": options.authenticator_selection.resident_key if options.authenticator_selection else "preferred",
-            "requireResidentKey": options.authenticator_selection.require_resident_key if options.authenticator_selection else False,
-            "userVerification": options.authenticator_selection.user_verification if options.authenticator_selection else "preferred"
-        } if options.authenticator_selection else {
+        "attestation": options.attestation if options.attestation else "none"
+    }
+
+    # Build authenticatorSelection only with non-null values to avoid JSON null issues
+    if options.authenticator_selection:
+        auth_sel = {}
+
+        # Only include authenticatorAttachment if it has a valid value
+        if options.authenticator_selection.authenticator_attachment:
+            auth_sel["authenticatorAttachment"] = options.authenticator_selection.authenticator_attachment
+
+        # Always include residentKey with a default
+        auth_sel["residentKey"] = options.authenticator_selection.resident_key if options.authenticator_selection.resident_key else "preferred"
+
+        # Always include requireResidentKey as boolean
+        auth_sel["requireResidentKey"] = bool(options.authenticator_selection.require_resident_key) if hasattr(options.authenticator_selection, 'require_resident_key') else False
+
+        # Always include userVerification with a default
+        auth_sel["userVerification"] = options.authenticator_selection.user_verification if options.authenticator_selection.user_verification else "preferred"
+
+        result["authenticatorSelection"] = auth_sel
+    else:
+        # Provide sensible defaults if no authenticator selection provided
+        result["authenticatorSelection"] = {
             "residentKey": "preferred",
             "requireResidentKey": False,
             "userVerification": "preferred"
-        },
-        "attestation": options.attestation if options.attestation else "none"
-    }
+        }
+
+    return result
 
 
 def serialize_authentication_options(options):
@@ -128,7 +146,7 @@ def serialize_authentication_options(options):
         "allowCredentials": [
             {
                 "id": bytes_to_base64url(cred.id),
-                "type": cred.type,
+                "type": "public-key",  # CRITICAL: Explicitly set type instead of reading from cred.type
                 "transports": cred.transports if cred.transports else []
             }
             for cred in options.allow_credentials
@@ -179,9 +197,10 @@ async def register_options(
         )
 
         # Save challenge to database with TTL
-        challenge_b64 = base64.b64encode(options.challenge).decode('utf-8')
+        # CRITICAL: Use base64url encoding to match what we send to frontend
+        challenge_b64url = bytes_to_base64url(options.challenge)
         saved = await database.save_challenge(
-            challenge=challenge_b64,
+            challenge=challenge_b64url,
             user_id=user_id,
             challenge_type="registration"
         )
@@ -248,8 +267,8 @@ async def register_complete(
                 detail="Invalid challenge type"
             )
 
-        # Decode challenge
-        challenge_bytes = base64.b64decode(verification.challenge)
+        # Decode challenge (base64url format from frontend)
+        challenge_bytes = base64url_to_bytes(verification.challenge)
 
         # Verify registration response
         verification_result = verify_registration_response(
@@ -406,9 +425,10 @@ async def login_options(request: Request, body: dict):
         )
 
         # Save challenge to database
-        challenge_b64 = base64.b64encode(options.challenge).decode('utf-8')
+        # CRITICAL: Use base64url encoding to match what we send to frontend
+        challenge_b64url = bytes_to_base64url(options.challenge)
         saved = await database.save_challenge(
-            challenge=challenge_b64,
+            challenge=challenge_b64url,
             user_id=user_id,
             challenge_type="authentication"
         )
@@ -494,9 +514,9 @@ async def login_complete(
                 detail="Credential not found"
             )
 
-        # Decode stored public key
+        # Decode stored public key (standard base64) and challenge (base64url from frontend)
         public_key_bytes = base64.b64decode(credential["public_key"])
-        challenge_bytes = base64.b64decode(verification.challenge)
+        challenge_bytes = base64url_to_bytes(verification.challenge)
 
         # Verify authentication response
         verification_result = verify_authentication_response(
