@@ -306,15 +306,21 @@ async def register_complete(
         # Save credential to database
         credential_dict = credential.model_dump()
         await database.db.webauthn_credentials.insert_one(credential_dict)
+        logging.info(f"WebAuthn registration: Saved credential {credential_id_b64[:16]}... to webauthn_credentials collection")
 
         # Update user document
-        await database.db.users.update_one(
+        update_result = await database.db.users.update_one(
             {"id": user_id},
             {
                 "$set": {"biometric_enabled": True},
                 "$addToSet": {"webauthn_credentials": credential_id_b64}
             }
         )
+        logging.info(f"WebAuthn registration: Updated user {username} (matched={update_result.matched_count}, modified={update_result.modified_count})")
+
+        # Verify the update worked
+        updated_user = await database.db.users.find_one({"id": user_id})
+        logging.info(f"WebAuthn registration: User {username} now has biometric_enabled={updated_user.get('biometric_enabled')}, credentials={updated_user.get('webauthn_credentials', [])}")
 
         # AUDIT LOG
         await create_audit_log(
@@ -370,6 +376,7 @@ async def login_options(request: Request, body: dict):
 
         if not user:
             # Don't reveal if user exists (security best practice)
+            logging.warning(f"WebAuthn login failed: User '{username}' not found")
             raise HTTPException(
                 status_code=401,
                 detail="Invalid username or biometric authentication not enabled"
@@ -377,6 +384,7 @@ async def login_options(request: Request, body: dict):
 
         # Check if user is deleted
         if user.get("deleted_at") is not None:
+            logging.warning(f"WebAuthn login failed: User '{username}' is deleted")
             raise HTTPException(
                 status_code=401,
                 detail="User account has been deactivated"
@@ -384,13 +392,18 @@ async def login_options(request: Request, body: dict):
 
         # Check if user is active
         if user.get("is_active") == False:
+            logging.warning(f"WebAuthn login failed: User '{username}' is inactive")
             raise HTTPException(
                 status_code=401,
                 detail="Account has been disabled"
             )
 
         # Check if biometric is enabled
-        if not user.get("biometric_enabled"):
+        biometric_enabled = user.get("biometric_enabled")
+        logging.info(f"WebAuthn login attempt for '{username}': biometric_enabled={biometric_enabled}, webauthn_credentials={user.get('webauthn_credentials', [])}")
+
+        if not biometric_enabled:
+            logging.warning(f"WebAuthn login failed: User '{username}' does not have biometric_enabled=True")
             raise HTTPException(
                 status_code=401,
                 detail="Invalid username or biometric authentication not enabled"
@@ -403,7 +416,10 @@ async def login_options(request: Request, body: dict):
             "user_id": user_id
         }).to_list(length=None)
 
+        logging.info(f"WebAuthn login: Found {len(credentials)} credentials for user '{username}' (user_id={user_id})")
+
         if not credentials:
+            logging.warning(f"WebAuthn login failed: No credentials found for user '{username}' (user_id={user_id})")
             raise HTTPException(
                 status_code=401,
                 detail="No biometric credentials registered"
