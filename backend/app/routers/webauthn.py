@@ -279,12 +279,14 @@ async def register_complete(
         )
 
         # Create credential document
-        credential_id_b64 = base64.b64encode(verification_result.credential_id).decode('utf-8')
+        # CRITICAL: Use base64url encoding for credential_id to ensure URL safety and consistency
+        credential_id_b64url = bytes_to_base64url(verification_result.credential_id)
+        # Public key can use standard base64 (not used in URLs or comparisons)
         public_key_b64 = base64.b64encode(verification_result.credential_public_key).decode('utf-8')
 
         credential = UserCredential(
             user_id=user_id,
-            credential_id=credential_id_b64,
+            credential_id=credential_id_b64url,
             public_key=public_key_b64,
             sign_count=verification_result.sign_count,
             aaguid=str(verification_result.aaguid) if verification_result.aaguid else None,
@@ -293,7 +295,7 @@ async def register_complete(
 
         # Check if credential already exists
         existing = await database.db.webauthn_credentials.find_one({
-            "credential_id": credential_id_b64
+            "credential_id": credential_id_b64url
         })
 
         if existing:
@@ -305,14 +307,14 @@ async def register_complete(
         # Save credential to database
         credential_dict = credential.model_dump()
         await database.db.webauthn_credentials.insert_one(credential_dict)
-        logging.info(f"WebAuthn registration: Saved credential {credential_id_b64[:16]}... to webauthn_credentials collection")
+        logging.info(f"WebAuthn registration: Saved credential {credential_id_b64url[:16]}... to webauthn_credentials collection")
 
         # Update user document
         update_result = await database.db.users.update_one(
             {"id": user_id},
             {
                 "$set": {"biometric_enabled": True},
-                "$addToSet": {"webauthn_credentials": credential_id_b64}
+                "$addToSet": {"webauthn_credentials": credential_id_b64url}
             }
         )
         logging.info(f"WebAuthn registration: Updated user {username} (matched={update_result.matched_count}, modified={update_result.modified_count})")
@@ -327,7 +329,7 @@ async def register_complete(
             resource_type="authentication",
             user=current_user,
             details={
-                "credential_id": credential_id_b64[:16] + "...",  # Log truncated for security
+                "credential_id": credential_id_b64url[:16] + "...",  # Log truncated for security
                 "device_name": credential.device_name
             }
         )
@@ -335,7 +337,7 @@ async def register_complete(
         return {
             "success": True,
             "message": "Biometric authentication registered successfully",
-            "credential_id": credential_id_b64,
+            "credential_id": credential_id_b64url,
             "device_name": credential.device_name
         }
 
@@ -425,9 +427,10 @@ async def login_options(request: Request, body: dict):
             )
 
         # Build allow credentials list
+        # CRITICAL: credential_id is now stored as base64url, so use base64url_to_bytes
         allow_credentials = [
             PublicKeyCredentialDescriptor(
-                id=base64.b64decode(cred["credential_id"])
+                id=base64url_to_bytes(cred["credential_id"])
             )
             for cred in credentials
         ]
