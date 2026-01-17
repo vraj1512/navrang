@@ -291,6 +291,8 @@ async def get_supplier_ledger(
                     "amount_display": f"{settlement['amount']}g",
                     "notes": settlement.get('notes', ''),
                     "voucher_image": settlement.get('voucher_image'),
+                    "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
+                    "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
@@ -321,6 +323,8 @@ async def get_supplier_ledger(
                     "amount_display": amount_str,
                     "notes": settlement.get('notes', ''),
                     "voucher_image": settlement.get('voucher_image'),
+                    "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
+                    "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
@@ -337,6 +341,8 @@ async def get_supplier_ledger(
                     "amount_display": f"₹{cash_paid}",
                     "notes": settlement.get('notes', ''),
                     "voucher_image": settlement.get('voucher_image'),
+                    "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
+                    "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
