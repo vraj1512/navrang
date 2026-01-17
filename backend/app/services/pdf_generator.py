@@ -183,7 +183,16 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     customer_name = supplier_data.get('name') or 'N/A'
     phone = supplier_data.get('contact') or 'N/A'
     customer_gst = supplier_data.get('gst_number') or 'N/A'
-    customer_address = (supplier_data.get('address') or 'N/A')
+
+    # Build complete address with city and pincode
+    address_parts = []
+    if supplier_data.get('address'):
+        address_parts.append(supplier_data.get('address'))
+    if supplier_data.get('city'):
+        address_parts.append(supplier_data.get('city'))
+    if supplier_data.get('pin_code'):
+        address_parts.append(supplier_data.get('pin_code'))
+    customer_address = ', '.join(address_parts) if address_parts else 'N/A'
     
     # Financials
     # FIX: Fetch 'insurance_value' first (sent from frontend), fallback to 'fine_paid'
