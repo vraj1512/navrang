@@ -21,26 +21,37 @@ export const AuthProvider = ({ children }) => {
   // Security: JWT never stored in localStorage (prevents XSS attacks)
   useEffect(() => {
     const checkAuth = async () => {
+      console.log('🔐 AuthContext: Starting authentication check on mount');
+      console.log('🔐 AuthContext: API_BASE_URL =', API_BASE_URL);
+
       try {
         // Try to fetch user data using httpOnly cookie
         // If cookie exists and is valid, backend will return user info
+        console.log('🔐 AuthContext: Calling /api/auth/me with httpOnly cookie...');
         const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
           withCredentials: true // Send httpOnly cookie
         });
 
+        console.log('🔐 AuthContext: /api/auth/me SUCCESS, response:', response.data);
+        console.log('🔐 AuthContext: User biometric_enabled?', response.data.biometric_enabled);
+
         // Cookie is valid, restore user
         setUser(response.data);
-        
+        console.log('🔐 AuthContext: User state updated, isAuthenticated will be TRUE');
+
         // 🔒 SECURITY FIX: Active cleanup of legacy storage
         localStorage.removeItem('nj_user');
         sessionStorage.removeItem('nj_user');
       } catch (error) {
         // Cookie expired, invalid, or doesn't exist
         // User needs to log in
+        console.error('🔐 AuthContext: /api/auth/me FAILED:', error.response?.status, error.response?.data);
+        console.log('🔐 AuthContext: Setting user to NULL, isAuthenticated will be FALSE');
         setUser(null);
       }
 
       setIsLoading(false);
+      console.log('🔐 AuthContext: isLoading set to FALSE, authentication check complete');
     };
 
     checkAuth();
