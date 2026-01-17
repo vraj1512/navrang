@@ -227,8 +227,14 @@ async def approve_entry(
             await invalidate_cache("ledger:*")
 
         elif approval["type"] == "settlement":
+            settlement_id = approval["data"].get("id", "NO_ID")
+            logging.info(f"🔄 Regular approve: Inserting settlement from approval {approval_id}, settlement_id={settlement_id}")
+            logging.info(f"Settlement data fields: {list(approval['data'].keys())}")
+            logging.info(f"Settlement supplier_id={approval['data'].get('supplier_id')}, supplier_name={approval['data'].get('supplier_name')}")
+
             # Validate settlement has supplier fields
             if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
+                logging.error(f"❌ Settlement {settlement_id} missing supplier_id or supplier_name!")
                 # Rollback: Mark as pending again
                 await database.db.pending_approvals.update_one(
                     {"id": approval_id},
@@ -238,12 +244,35 @@ async def approve_entry(
                     status_code=400,
                     detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
                 )
+
             # Add to settlements collection (settlements don't have status field, so no need to update)
             settlement_data = approval["data"].copy()
             # CRITICAL: Preserve who submitted this settlement for audit trail
             settlement_data["created_by"] = approval.get("submitted_by")
             settlement_data["created_by_name"] = approval.get("submitted_by_name")
-            await database.db.settlements.insert_one(settlement_data)
+
+            try:
+                await database.db.settlements.insert_one(settlement_data)
+                logging.info(f"✅ Successfully inserted settlement {settlement_id} into settlements collection")
+
+                # Verify it was inserted
+                verify = await database.db.settlements.find_one({"id": settlement_id})
+                if verify:
+                    logging.info(f"✅ Verified: Settlement {settlement_id} exists in database")
+                else:
+                    logging.error(f"❌ CRITICAL: Settlement {settlement_id} NOT found after insert!")
+            except Exception as insert_error:
+                logging.error(f"❌ CRITICAL: Failed to insert settlement {settlement_id}: {str(insert_error)}")
+                logging.error(f"Settlement data: {settlement_data}")
+                # Rollback: Mark as pending again
+                await database.db.pending_approvals.update_one(
+                    {"id": approval_id},
+                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+                )
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Failed to insert settlement: {str(insert_error)}"
+                )
 
             # Invalidate ledger cache
             await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
