@@ -568,7 +568,10 @@ async def edit_and_approve_entry(
         await invalidate_cache("ledger:*")
 
     elif approval["type"] == "settlement":
-        logging.info(f"Inserting settlement from approval {approval_id}")
+        settlement_id = entry_data.get("id", "NO_ID")
+        logging.info(f"Inserting settlement from approval {approval_id}, settlement_id={settlement_id}")
+        logging.info(f"Settlement data fields: {list(entry_data.keys())}")
+        logging.info(f"Settlement supplier_id={entry_data.get('supplier_id')}, supplier_name={entry_data.get('supplier_name')}")
 
         # Set created_by from submitted_by (approval metadata), not from data
         entry_data["created_by"] = approval["submitted_by"]
@@ -576,9 +579,16 @@ async def edit_and_approve_entry(
 
         try:
             await database.db.settlements.insert_one(entry_data)
-            logging.info(f"Successfully inserted settlement")
+            logging.info(f"✅ Successfully inserted settlement {settlement_id} into settlements collection")
+
+            # Verify it was inserted
+            verify = await database.db.settlements.find_one({"id": settlement_id})
+            if verify:
+                logging.info(f"✅ Verified: Settlement {settlement_id} exists in database")
+            else:
+                logging.error(f"❌ CRITICAL: Settlement {settlement_id} NOT found after insert!")
         except Exception as insert_error:
-            logging.error(f"CRITICAL: Failed to insert settlement: {str(insert_error)}")
+            logging.error(f"CRITICAL: Failed to insert settlement {settlement_id}: {str(insert_error)}")
             # Rollback approval status
             await database.db.pending_approvals.update_one(
                 {"id": approval_id},
