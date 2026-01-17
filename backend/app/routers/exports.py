@@ -31,10 +31,21 @@ async def export_settlement_pdf(
     🎯 PHASE 4: Generate PDF voucher for settlement
     Returns a professional PDF document for printing/emailing
     """
+    logging.info(f"📄 PDF download requested for settlement_id={settlement_id} by user={current_user.get('username')}")
+
     # Get settlement data
     settlement = await database.db.settlements.find_one({"id": settlement_id})
+
     if not settlement:
+        logging.error(f"❌ Settlement {settlement_id} NOT FOUND in settlements collection")
+        # Debug: Check if it exists in pending_approvals instead
+        pending = await database.db.pending_approvals.find_one({"data.id": settlement_id, "type": "settlement"})
+        if pending:
+            logging.error(f"❌ Settlement {settlement_id} found in pending_approvals with status={pending.get('status')}")
+            raise HTTPException(status_code=400, detail="Settlement is still pending approval. Please approve it first.")
         raise HTTPException(status_code=404, detail="Settlement not found")
+
+    logging.info(f"✅ Settlement {settlement_id} found: supplier={settlement.get('supplier_name')}, type={settlement.get('settlement_type')}")
     
     # Get supplier data
     supplier = await database.db.suppliers.find_one({"id": settlement["supplier_id"]})
