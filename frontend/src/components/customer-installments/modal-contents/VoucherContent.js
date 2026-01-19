@@ -1,13 +1,23 @@
 /**
  * Voucher Modal Content
  * Used with ModalContext for displaying payment vouchers
+ * FIX: Added null checks and better error handling
  */
 
 import React from 'react';
-import { Download, Share2 } from 'lucide-react';
+import { Download, Share2, X } from 'lucide-react';
 import { Button } from '../../ui/button';
 
 const VoucherContent = ({ voucherUrl, onDownload, onShare, onClose }) => {
+  if (!voucherUrl) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-red-500">Voucher generation failed. Please try again.</p>
+        <Button onClick={onClose} className="mt-4">Close</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Success Message */}
@@ -24,15 +34,17 @@ const VoucherContent = ({ voucherUrl, onDownload, onShare, onClose }) => {
       </div>
 
       {/* Voucher Image */}
-      {voucherUrl && (
-        <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border-2 border-gray-200 dark:border-gray-700">
-          <img
-            src={voucherUrl}
-            alt="Payment Voucher"
-            className="w-full rounded-lg shadow-lg"
-          />
-        </div>
-      )}
+      <div className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-gray-900 dark:to-gray-800 rounded-lg p-4 border-2 border-amber-200 dark:border-amber-700">
+        <img
+          src={voucherUrl}
+          alt="Payment Voucher"
+          className="w-full rounded-lg shadow-lg"
+          onError={(e) => {
+            console.error('Voucher image failed to load');
+            e.target.style.display = 'none';
+          }}
+        />
+      </div>
 
       {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-3 pt-4">
