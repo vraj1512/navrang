@@ -23,6 +23,12 @@ async def connect_redis():
     """
     global redis_client
 
+    # Skip Redis if not configured
+    if not Config.REDIS_URL:
+        logging.warning("⚠️ REDIS_URL not configured. Caching disabled.")
+        redis_client = None
+        return None
+
     try:
         logging.info("🔄 Connecting to Redis...")
 
@@ -41,7 +47,8 @@ async def connect_redis():
     except Exception as e:
         logging.warning(f"⚠️ Could not connect to Redis: {e}. Caching disabled.")
         redis_client = None
-        raise
+        # Don't raise - caching is optional
+        return None
 
 
 async def close_redis():
