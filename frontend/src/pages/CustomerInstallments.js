@@ -282,7 +282,7 @@ const CustomerInstallments = () => {
             // Refresh data
             await Promise.all([
               fetchCustomerDebits(selectedCustomer.id),
-              fetchCustomerBalance(selectedCustomer.id)
+              fetchCustomerData(selectedCustomer.id)
             ]);
 
           } catch (error) {
