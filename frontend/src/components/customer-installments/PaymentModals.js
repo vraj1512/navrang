@@ -13,33 +13,55 @@ import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
   const backdropRef = React.useRef(null);
+
+  // IMPORTANT: This needs to be set synchronously when isOpen flips to true.
+  // On iOS Safari / PWA / some Chrome touch-event paths, the same tap that opens
+  // a modal can also dispatch a delayed "click" that lands on the newly-mounted
+  // backdrop, instantly closing the modal.
   const justOpenedRef = React.useRef(false);
+  const openedAtRef = React.useRef(0);
+  const prevIsOpenRef = React.useRef(false);
+
+  // Detect open transition synchronously (during render) to protect against the
+  // delayed click landing on the backdrop.
+  if (isOpen && !prevIsOpenRef.current) {
+    openedAtRef.current = Date.now();
+    justOpenedRef.current = true;
+    console.log('🟢 ModalWrapper opening (sync protection enabled), title:', title);
+  }
+  if (!isOpen && prevIsOpenRef.current) {
+    justOpenedRef.current = false;
+    openedAtRef.current = 0;
+  }
+  prevIsOpenRef.current = isOpen;
 
   // Lock body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       console.log('🟢 ModalWrapper opened, body scroll locked, title:', title);
-      // Mark modal as just opened
-      justOpenedRef.current = true;
-      // Clear the flag after 500ms (increased for slower clicks)
+
+      // Keep protection for a short window to absorb the delayed click.
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
         console.log('✅ ModalWrapper ready for backdrop clicks, title:', title);
-      }, 500);
+      }, 800);
+
       return () => clearTimeout(timer);
-    } else {
-      document.body.style.overflow = 'unset';
-      justOpenedRef.current = false;
     }
+
+    document.body.style.overflow = 'unset';
+    return undefined;
   }, [isOpen, title]);
 
   if (!isOpen) return null;
 
   const handleBackdropClick = (e) => {
-    // Ignore clicks if modal just opened (prevents same click from closing it)
-    if (justOpenedRef.current) {
-      console.log('🚫 Ignoring click - modal just opened');
+    const elapsed = openedAtRef.current ? Date.now() - openedAtRef.current : 9999;
+
+    // Ignore clicks if modal just opened (prevents same click/tap from closing it)
+    if (justOpenedRef.current || elapsed < 800) {
+      console.log('🚫 Ignoring click - modal just opened (elapsed ms):', elapsed);
       return;
     }
 
