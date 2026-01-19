@@ -28,13 +28,14 @@ const DebitPaymentModal = ({
 
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 Modal opened, body scroll locked');
+      console.log('🟢 DebitPaymentModal opened, body scroll locked');
       // Mark modal as just opened
       justOpenedRef.current = true;
-      // Clear the flag after 300ms
+      // Clear the flag after 500ms (increased for slower clicks)
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
-      }, 300);
+        console.log('✅ DebitPaymentModal ready for backdrop clicks');
+      }, 500);
       return () => clearTimeout(timer);
     } else {
       document.body.style.overflow = 'unset';

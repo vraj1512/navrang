@@ -19,20 +19,20 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 ModalWrapper opened, body scroll locked');
+      console.log('🟢 ModalWrapper opened, body scroll locked, title:', title);
       // Mark modal as just opened
       justOpenedRef.current = true;
-      // Clear the flag after 300ms
+      // Clear the flag after 500ms (increased for slower clicks)
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
-        console.log('✅ ModalWrapper ready for backdrop clicks');
-      }, 300);
+        console.log('✅ ModalWrapper ready for backdrop clicks, title:', title);
+      }, 500);
       return () => clearTimeout(timer);
     } else {
       document.body.style.overflow = 'unset';
       justOpenedRef.current = false;
     }
-  }, [isOpen]);
+  }, [isOpen, title]);
 
   if (!isOpen) return null;
 
