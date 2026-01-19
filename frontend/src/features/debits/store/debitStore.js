@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { get, post, put, del } from '../../../utils/api';
 import { createCustomerDebit, getCustomerDebits, recordDebitPayment, updateCustomerDebit, deleteCustomerDebit } from '../../../utils/api';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 
 const useDebitStore = create(
   devtools(

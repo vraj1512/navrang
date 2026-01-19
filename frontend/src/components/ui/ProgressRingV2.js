@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import './ProgressRing.css';
+import './ProgressRingV2.css';
 
 const ProgressRing = ({
   progress, // 0-100

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Download, Share2, Printer } from 'lucide-react';
-import Button from '../../../components/ui/Button';
+import Button from '../../../components/ui/ButtonCustom';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 import './VoucherActions.css';
 
 const VoucherActions = ({ voucher, voucherRef }) => {

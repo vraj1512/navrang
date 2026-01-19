@@ -1,9 +1,9 @@
 import React from 'react';
 import { Calendar, DollarSign, TrendingUp, AlertCircle } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/Card';
-import ProgressRing from '../../../components/ui/ProgressRing';
-import Badge from '../../../components/ui/Badge';
-import Button from '../../../components/ui/Button';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/CardV2';
+import ProgressRing from '../../../components/ui/ProgressRingV2';
+import Badge from '../../../components/ui/BadgeV2';
+import Button from '../../../components/ui/ButtonCustom';
 import './InstallmentCard.css';
 
 const InstallmentCard = ({ plan, onPay, onViewDetails, onSetReminder }) => {

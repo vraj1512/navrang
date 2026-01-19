@@ -1,6 +1,6 @@
 import React from 'react';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import './Tabs.css';
+import './TabsV2.css';
 
 const Tabs = TabsPrimitive.Root;
 

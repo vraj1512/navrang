@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import './Card.css';
+import './CardV2.css';
 
 const Card = React.forwardRef(
   (

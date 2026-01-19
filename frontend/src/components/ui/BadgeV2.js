@@ -1,5 +1,5 @@
 import React from 'react';
-import './Badge.css';
+import './BadgeV2.css';
 
 const Badge = ({
   children,

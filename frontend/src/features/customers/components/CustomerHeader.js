@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Edit, Trash2, Phone, MapPin } from 'lucide-react';
-import Button from '../../../components/ui/Button';
+import Button from '../../../components/ui/ButtonCustom';
 import AddCustomerDialog from './AddCustomerDialog';
 import useCustomerStore from '../store/customerStore';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 import './CustomerHeader.css';
 
 const CustomerHeader = ({ customer }) => {

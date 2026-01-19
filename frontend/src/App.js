@@ -18,8 +18,8 @@ import SettlementForm from "./pages/SettlementForm";
 import SupplierReturnForm from "./pages/SupplierReturnForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
-import CustomerInstallments from "./pages/CustomerInstallments";
-import CustomerInstallmentsV2 from "./pages/CustomerInstallments"; // NEW: Redesigned version
+import CustomerInstallments from "./pages/CustomerInstallments"; // OLD version
+import CustomerInstallmentsV2 from "./pages/CustomerInstallments/CustomerInstallmentsPage"; // NEW: Redesigned version
 import JewelleryCard from "./pages/JewelleryCard";
 import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";

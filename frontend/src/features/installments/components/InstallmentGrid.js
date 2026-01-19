@@ -1,7 +1,7 @@
 import React from 'react';
 import InstallmentCard from './InstallmentCard';
 import { Plus } from 'lucide-react';
-import Button from '../../../components/ui/Button';
+import Button from '../../../components/ui/ButtonCustom';
 import './InstallmentGrid.css';
 
 const InstallmentGrid = ({

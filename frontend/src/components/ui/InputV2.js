@@ -1,5 +1,5 @@
 import React from 'react';
-import './Input.css';
+import './InputV2.css';
 
 const Input = React.forwardRef(
   (
