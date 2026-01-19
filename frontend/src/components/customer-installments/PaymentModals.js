@@ -2,7 +2,7 @@
  * Payment Modals Component
  * All modal forms for customer installments with modern UI
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, User, CreditCard, DollarSign, FileText, Bell, Download, Share2, Copy } from 'lucide-react';
 import { Card } from '../ui/card';
