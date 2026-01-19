@@ -90,6 +90,7 @@ class InstallmentPayment(BaseModel):
     amount: float
     payment_date: str
     payment_type: str = "regular"  # "regular", "advance", "late", "partial"
+    payment_method: Optional[str] = "cash"  # CRITICAL FIX: Add payment_method field to match Create model
     notes: Optional[str] = None
     created_by: str
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())

@@ -41,17 +41,25 @@ const DebitPaymentModal = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleClick = (e) => {
-      // Only close if clicking backdrop directly
-      if (backdropRef.current && e.target === backdropRef.current) {
-        console.log('🔴 Backdrop clicked - closing modal');
-        onClose();
-      }
-    };
+    // CRITICAL FIX: Add delay before attaching listener to avoid catching the opening click event
+    let handleClick;
+    const timer = setTimeout(() => {
+      handleClick = (e) => {
+        // Only close if clicking backdrop directly
+        if (backdropRef.current && e.target === backdropRef.current) {
+          console.log('🔴 Backdrop clicked - closing modal');
+          onClose();
+        }
+      };
 
-    document.addEventListener('click', handleClick, true);
+      document.addEventListener('click', handleClick, true);
+    }, 100); // 100ms delay to ensure opening click has fully completed
+
     return () => {
-      document.removeEventListener('click', handleClick, true);
+      clearTimeout(timer);
+      if (handleClick) {
+        document.removeEventListener('click', handleClick, true);
+      }
     };
   }, [isOpen, onClose]);
 

@@ -69,20 +69,25 @@ async def get_customer_debits(
         query["status"] = status
 
     # 🚨 P0 CRITICAL FIX: Bulk update overdue debits BEFORE pagination
-    # Previous code had N+1 query problem - updated debits one-by-one in loop (1000 writes for 1000 debits!)
-    # Now: Single bulk update for ALL overdue debits across entire collection
+    # PERFORMANCE FIX: Only update overdue debits for the FILTERED query, not entire collection
+    # Previous code updated ALL debits in database on every request (causing timeouts!)
+    # Now: Only update debits matching the current query filter (much faster for single customer queries)
     today = date.today().isoformat()
 
     try:
+        # Build overdue update query - combine with existing filters
+        overdue_query = {
+            **query,  # Include customer_id and status filters from main query
+            "status": {"$in": ["pending", "partial"]},
+            "due_date": {"$ne": None, "$lt": today}
+        }
+
         overdue_result = await database.db.customer_debits.update_many(
-            {
-                "status": {"$in": ["pending", "partial"]},
-                "due_date": {"$ne": None, "$lt": today}
-            },
+            overdue_query,
             {"$set": {"status": "overdue"}}
         )
         if overdue_result.modified_count > 0:
-            logging.info(f"✅ Bulk updated {overdue_result.modified_count} overdue customer debits")
+            logging.info(f"✅ Bulk updated {overdue_result.modified_count} overdue customer debits (filtered by query)")
     except Exception as e:
         logging.error(f"Failed to bulk update overdue debits: {e}")
         # Continue - don't fail the request if overdue update fails

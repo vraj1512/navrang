@@ -189,6 +189,7 @@ const DebitProgressCard = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();  // CRITICAL FIX: Stop ALL propagation including capture phase
                   onRecordPayment(debit);
                 }}
                 type="button"
@@ -197,7 +198,13 @@ const DebitProgressCard = ({
                 💰 Pay
               </Button>
               <Button
-                onClick={() => onSetReminder(debit)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();  // CRITICAL FIX: Stop ALL propagation
+                  onSetReminder(debit);
+                }}
+                type="button"
                 className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-sm"
               >
                 <Calendar className="w-4 h-4 mr-1" />

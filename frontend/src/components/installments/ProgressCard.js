@@ -225,6 +225,7 @@ const ProgressCard = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();  // CRITICAL FIX: Stop ALL propagation
                   onRecordPayment(plan);
                 }}
                 type="button"
@@ -233,7 +234,13 @@ const ProgressCard = ({
                 💰 Pay Now
               </Button>
               <Button
-                onClick={() => onSetReminder(plan)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();  // CRITICAL FIX: Stop ALL propagation
+                  onSetReminder(plan);
+                }}
+                type="button"
                 className="col-span-2 bg-white hover:bg-gray-50 text-gray-700 border-2 border-gray-300 text-sm"
               >
                 <Calendar className="w-4 h-4 mr-2" />

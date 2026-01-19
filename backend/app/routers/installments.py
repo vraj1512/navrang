@@ -297,6 +297,7 @@ async def record_installment_payment(
         amount=payment.amount,
         payment_date=payment.payment_date,
         payment_type=payment.payment_type,
+        payment_method=payment.payment_method,  # CRITICAL FIX: Include payment_method from request
         notes=payment.notes,
         created_by=current_user["username"]
     )
@@ -414,7 +415,17 @@ async def get_installment_payments(
     """Get all payments for installment plan"""
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments)
     payments = await database.db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=1000)
-    return [InstallmentPayment(**payment) for payment in payments]
+
+    # CRITICAL FIX: Gracefully handle payments that don't match model (skip invalid, don't fail entire request)
+    valid_payments = []
+    for payment in payments:
+        try:
+            valid_payments.append(InstallmentPayment(**payment))
+        except Exception as e:
+            logging.warning(f"⚠️ Skipping invalid payment {payment.get('id')}: {e}")
+            # Continue with other payments instead of failing entire request
+
+    return valid_payments
 
 @router.put("/installment-payments/{payment_id}", response_model=InstallmentPayment)
 async def update_installment_payment(
