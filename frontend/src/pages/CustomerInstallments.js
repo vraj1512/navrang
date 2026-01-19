@@ -155,26 +155,22 @@ const CustomerInstallments = () => {
   const openInstallmentPaymentModal = (plan) => {
     console.log('🟢 Opening installment payment modal (NEW SYSTEM) for plan:', plan.id);
 
-    // Initialize form state
-    let paymentFormState = {
-      plan_id: plan.id,
-      amount: plan.installment_amount?.toString() || '',
-      payment_date: new Date().toISOString().split('T')[0],
-      payment_type: 'regular',
-      payment_method: 'cash',
-      notes: ''
-    };
-
     const modalId = openModal(
       <InstallmentPaymentContent
         plan={plan}
-        paymentForm={paymentFormState}
+        paymentForm={{
+          plan_id: plan.id,
+          amount: plan.installment_amount?.toString() || '',
+          payment_date: new Date().toISOString().split('T')[0],
+          payment_type: 'regular',
+          payment_method: 'cash',
+          notes: ''
+        }}
         onFormChange={(field, value) => {
           console.log(`📝 Form field changed: ${field} = ${value}`);
-          paymentFormState = { ...paymentFormState, [field]: value };
         }}
-        onSubmit={async () => {
-          console.log('💰 Submitting installment payment:', paymentFormState);
+        onSubmit={async (formData) => {
+          console.log('💰 Submitting installment payment with form data:', formData);
 
           // Prevent double submission
           if (isSubmittingPayment) {
@@ -185,7 +181,18 @@ const CustomerInstallments = () => {
           setIsSubmittingPayment(true);
 
           try {
-            const response = await post('/installment-payments', paymentFormState);
+            // Use the formData passed from the component
+            const paymentPayload = {
+              plan_id: plan.id,
+              amount: parseFloat(formData.amount),
+              payment_date: formData.payment_date,
+              payment_type: formData.payment_type || 'regular',
+              payment_method: formData.payment_method || 'cash',
+              notes: formData.notes || ''
+            };
+
+            console.log('📤 Sending payment payload:', paymentPayload);
+            const response = await post('/installment-payments', paymentPayload);
             toast.success('✅ Payment recorded successfully!');
 
             // Close modal
@@ -204,10 +211,8 @@ const CustomerInstallments = () => {
               const planResponse = await get(`/installment-plans/${plan.id}`);
               const freshPlanData = planResponse.data;
 
-              const voucherUrl = await generateVoucherImage(response.data, freshPlanData);
-
-              // Open voucher modal
-              openVoucherModal(voucherUrl, response.data, freshPlanData);
+              // Use the proper generatePaymentVoucher function that formats data correctly
+              await generatePaymentVoucher(response.data, freshPlanData);
             } catch (voucherError) {
               console.error('❌ Voucher generation error:', voucherError);
               toast.error('Payment recorded but voucher generation failed. Check payment history.');
