@@ -3,6 +3,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { ModalProvider } from "./contexts/ModalContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
@@ -98,8 +99,9 @@ function App() {
   return (
     <ErrorBoundary>
       <div className="App">
-        <AuthProvider>
-          <BrowserRouter>
+        <ModalProvider>
+          <AuthProvider>
+            <BrowserRouter>
             <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
@@ -461,6 +463,7 @@ function App() {
           }}
         />
       </AuthProvider>
+      </ModalProvider>
     </div>
     </ErrorBoundary>
   );

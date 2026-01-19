@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useModal } from '../contexts/ModalContext';
 import { toast } from 'sonner';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
@@ -39,14 +40,18 @@ import CustomerDetails from '../components/customer-installments/CustomerDetails
 import InstallmentPlansView from '../components/customer-installments/InstallmentPlansView';
 import DebitManagement from '../components/customer-installments/DebitManagement';
 import PaymentModals from '../components/customer-installments/PaymentModals';
-import DebitPaymentModal from '../components/customer-installments/DebitPaymentModal';
-import InstallmentPaymentModal from '../components/customer-installments/InstallmentPaymentModal';
-import ReminderModal from '../components/customer-installments/ReminderModal';
+
+// NEW: Modal Content Components (used with ModalContext)
+import DebitPaymentContent from '../components/customer-installments/modal-contents/DebitPaymentContent';
+import InstallmentPaymentContent from '../components/customer-installments/modal-contents/InstallmentPaymentContent';
+import ReminderContent from '../components/customer-installments/modal-contents/ReminderContent';
+import VoucherContent from '../components/customer-installments/modal-contents/VoucherContent';
 
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isStaff } = useAuth();
+  const { openModal, closeModal } = useModal();
   
   // Main state
   const [customers, setCustomers] = useState([]);
@@ -141,6 +146,274 @@ const CustomerInstallments = () => {
   });
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
   const [voucherData, setVoucherData] = useState(null);
+
+  // 🔥 NEW MODAL SYSTEM - Using ModalContext (No more propagation issues!)
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+
+  /**
+   * Open Installment Payment Modal (NEW - Uses ModalContext)
+   */
+  const openInstallmentPaymentModal = (plan) => {
+    console.log('🟢 Opening installment payment modal (NEW SYSTEM) for plan:', plan.id);
+
+    // Initialize form state
+    let paymentFormState = {
+      plan_id: plan.id,
+      amount: plan.installment_amount?.toString() || '',
+      payment_date: new Date().toISOString().split('T')[0],
+      payment_type: 'regular',
+      payment_method: 'cash',
+      notes: ''
+    };
+
+    const modalId = openModal(
+      <InstallmentPaymentContent
+        plan={plan}
+        paymentForm={paymentFormState}
+        onFormChange={(field, value) => {
+          console.log(`📝 Form field changed: ${field} = ${value}`);
+          paymentFormState = { ...paymentFormState, [field]: value };
+        }}
+        onSubmit={async () => {
+          console.log('💰 Submitting installment payment:', paymentFormState);
+
+          // Prevent double submission
+          if (isSubmittingPayment) {
+            console.log('⚠️ Already submitting payment, ignoring');
+            return;
+          }
+
+          setIsSubmittingPayment(true);
+
+          try {
+            const response = await post('/installment-payments', paymentFormState);
+            toast.success('✅ Payment recorded successfully!');
+
+            // Close modal
+            closeModal(modalId);
+
+            // Refresh data
+            await Promise.all([
+              fetchInstallmentPlans(selectedCustomer.id),
+              fetchCustomerBalance(selectedCustomer.id),
+              fetchPlanDetails(plan.id)
+            ]);
+
+            // Generate voucher after successful payment
+            try {
+              console.log('🎫 Generating voucher for payment:', response.data);
+              const planResponse = await get(`/installment-plans/${plan.id}`);
+              const freshPlanData = planResponse.data;
+
+              const voucherUrl = await generateVoucherImage(response.data, freshPlanData);
+
+              // Open voucher modal
+              openVoucherModal(voucherUrl, response.data, freshPlanData);
+            } catch (voucherError) {
+              console.error('❌ Voucher generation error:', voucherError);
+              toast.error('Payment recorded but voucher generation failed. Check payment history.');
+            }
+
+          } catch (error) {
+            console.error('❌ Payment error:', error);
+            toast.error(error.response?.data?.detail || 'Failed to record payment');
+          } finally {
+            setIsSubmittingPayment(false);
+          }
+        }}
+        onCancel={() => {
+          console.log('❌ Installment payment cancelled');
+          closeModal(modalId);
+        }}
+      />,
+      {
+        title: '💰 Record Installment Payment',
+        size: 'md',
+        closeOnBackdrop: false, // Prevent accidental closes
+        showCloseButton: true
+      }
+    );
+  };
+
+  /**
+   * Open Debit Payment Modal (NEW - Uses ModalContext)
+   */
+  const openDebitPaymentModal = (debit) => {
+    console.log('🟢 Opening debit payment modal (NEW SYSTEM) for debit:', debit.id);
+
+    // Initialize form state
+    let debitPaymentFormState = {
+      payment_amount: '',
+      payment_date: new Date().toISOString().split('T')[0],
+      payment_method: 'cash',
+      notes: ''
+    };
+
+    const modalId = openModal(
+      <DebitPaymentContent
+        debit={debit}
+        paymentForm={debitPaymentFormState}
+        onFormChange={(field, value) => {
+          console.log(`📝 Debit form field changed: ${field} = ${value}`);
+          debitPaymentFormState = { ...debitPaymentFormState, [field]: value };
+        }}
+        onSubmit={async () => {
+          console.log('💰 Submitting debit payment:', debitPaymentFormState);
+
+          if (!debitPaymentFormState.payment_amount) {
+            toast.error('Payment amount is required');
+            return;
+          }
+
+          try {
+            await recordDebitPayment(debit.id, debitPaymentFormState);
+            toast.success('✅ Payment recorded successfully!');
+
+            // Close modal
+            closeModal(modalId);
+
+            // Refresh data
+            await Promise.all([
+              fetchCustomerDebits(selectedCustomer.id),
+              fetchCustomerBalance(selectedCustomer.id)
+            ]);
+
+          } catch (error) {
+            console.error('❌ Debit payment error:', error);
+            toast.error(error.response?.data?.detail || 'Failed to record payment');
+          }
+        }}
+        onCancel={() => {
+          console.log('❌ Debit payment cancelled');
+          closeModal(modalId);
+        }}
+      />,
+      {
+        title: '💰 Record Debit Payment',
+        size: 'md',
+        closeOnBackdrop: false,
+        showCloseButton: true
+      }
+    );
+  };
+
+  /**
+   * Open Reminder Modal (NEW - Uses ModalContext)
+   */
+  const openReminderModal = (type, item) => {
+    console.log('🟢 Opening reminder modal (NEW SYSTEM) for:', type, item.id);
+
+    if (!item) {
+      toast.error('Unable to open reminder - no data found');
+      return;
+    }
+
+    // Normalize debit data if needed
+    let normalizedItem = item;
+    if (type === 'debit' && item.customer_debit_id) {
+      normalizedItem = {
+        ...item,
+        id: item.customer_debit_id,
+        _id: item.id || item._id,
+      };
+    }
+
+    let reminderDateState = '';
+
+    const modalId = openModal(
+      <ReminderContent
+        item={normalizedItem}
+        itemType={type}
+        reminderDate={reminderDateState}
+        onDateChange={(newDate) => {
+          console.log(`📅 Reminder date changed: ${newDate}`);
+          reminderDateState = newDate;
+        }}
+        onSubmit={async () => {
+          console.log('🔔 Setting reminder for:', type, reminderDateState);
+
+          if (!reminderDateState) {
+            toast.error('Please select a follow-up date');
+            return;
+          }
+
+          try {
+            const endpoint = type === 'debit'
+              ? `/customer-debits/${normalizedItem.id}`
+              : `/installment-plans/${normalizedItem.id}`;
+
+            await put(endpoint, { follow_up_date: reminderDateState });
+            toast.success(`✅ Reminder set for ${new Date(reminderDateState).toLocaleDateString('en-IN')}`);
+
+            // Close modal
+            closeModal(modalId);
+
+            // Refresh data
+            if (type === 'debit') {
+              await fetchCustomerDebits(selectedCustomer.id);
+            } else {
+              await fetchInstallmentPlans(selectedCustomer.id);
+            }
+
+          } catch (error) {
+            console.error('❌ Reminder error:', error);
+            toast.error('Failed to set reminder');
+          }
+        }}
+        onCancel={() => {
+          console.log('❌ Reminder cancelled');
+          closeModal(modalId);
+        }}
+      />,
+      {
+        title: '🔔 Set Follow-up Reminder',
+        size: 'md',
+        closeOnBackdrop: true,
+        showCloseButton: true
+      }
+    );
+  };
+
+  /**
+   * Open Voucher Modal (NEW - Uses ModalContext)
+   */
+  const openVoucherModal = (voucherUrl, paymentData, planData) => {
+    console.log('🟢 Opening voucher modal (NEW SYSTEM)');
+
+    const modalId = openModal(
+      <VoucherContent
+        voucherUrl={voucherUrl}
+        onDownload={() => {
+          console.log('📥 Downloading voucher');
+          const link = document.createElement('a');
+          link.href = voucherUrl;
+          link.download = `payment-voucher-${Date.now()}.png`;
+          link.click();
+          toast.success('Voucher downloaded!');
+        }}
+        onShare={async () => {
+          console.log('📤 Sharing voucher via WhatsApp');
+          try {
+            await shareToWhatsAppWithImage(voucherUrl, paymentData, planData);
+            toast.success('Opening WhatsApp...');
+          } catch (error) {
+            console.error('❌ Share error:', error);
+            toast.error('Failed to share voucher');
+          }
+        }}
+        onClose={() => {
+          console.log('❌ Voucher modal closed');
+          closeModal(modalId);
+        }}
+      />,
+      {
+        title: 'Payment Voucher Generated! 🎉',
+        size: 'lg',
+        closeOnBackdrop: true,
+        showCloseButton: true
+      }
+    );
+  };
 
   // Access control
   useEffect(() => {
@@ -641,14 +914,15 @@ const CustomerInstallments = () => {
     if (paymentResponse) {
       setTimeout(async () => {
         try {
+          console.log('🎫 Starting voucher generation after delay...');
           const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
           const freshPlanData = planResponse.data;
           await generatePaymentVoucher(paymentResponse.data, freshPlanData);
         } catch (voucherError) {
-          console.error('Voucher generation error:', voucherError);
+          console.error('❌ Voucher generation error:', voucherError);
           toast.error('Payment successful, but voucher generation failed. Please try again from payment history.');
         }
-      }, 300); // Delay to ensure event propagation completes
+      }, 600); // CRITICAL: Must be > modal protection time (500ms)
     }
   };
 
@@ -1179,29 +1453,14 @@ const CustomerInstallments = () => {
                 onPlanSelect={handlePlanSelect}
                 onRecordPayment={(plan) => {
                   console.log('🟢 Pay Now clicked for plan:', plan);
-                  // Use setTimeout to ensure event fully completes before opening modal
-                  setTimeout(() => {
-                    console.log('🟢 Opening installment payment modal');
-                    setSelectedPlan(plan);
-                    setPlanPaymentContext({
-                      plan,
-                      form: {
-                        plan_id: plan.id,
-                        amount: plan.installment_amount?.toString() || '',
-                        payment_date: new Date().toISOString().split('T')[0],
-                        payment_type: 'regular',
-                        payment_method: 'cash',
-                        notes: ''
-                      }
-                    });
-                  }, 0);
+                  // 🔥 NEW SYSTEM: No setTimeout needed!
+                  setSelectedPlan(plan);
+                  openInstallmentPaymentModal(plan);
                 }}
                 onSetFollowUp={(type, data) => {
                   console.log('🔔 Set Reminder clicked');
-                  setTimeout(() => {
-                    console.log('🔔 Opening reminder modal');
-                    handleSetFollowUp(type, data);
-                  }, 0);
+                  // 🔥 NEW SYSTEM: No setTimeout needed!
+                  openReminderModal(type, data);
                 }}
                 onEditPayment={handleEditPayment}
                 onDeletePayment={handleDeletePayment}
@@ -1254,37 +1513,32 @@ const CustomerInstallments = () => {
 
                   console.log('🟢 Pay button clicked for debit:', normalizedDebit.id);
 
+                  // 🔥 NEW SYSTEM: Open modal directly
                   setSelectedDebit(normalizedDebit);
-                  setDebitPaymentForm({
-                    payment_amount: ((normalizedDebit.debit_amount || 0) - (normalizedDebit.paid_amount || 0)).toString(),
-                    payment_date: new Date().toISOString().split('T')[0],
-                    payment_method: 'cash',
-                    notes: ''
-                  });
+                  openDebitPaymentModal(normalizedDebit);
                 }}
                 onSetFollowUp={(debit) => {
                   console.log('🔔 Set Reminder clicked for debit');
-                  setTimeout(() => {
-                    if (!debit) {
-                      toast.error('Unable to open follow-up reminder. Please refresh and try again.');
-                      return;
-                    }
+                  if (!debit) {
+                    toast.error('Unable to open follow-up reminder. Please refresh and try again.');
+                    return;
+                  }
 
-                    const normalizedDebit = normalizeDebit(debit);
+                  const normalizedDebit = normalizeDebit(debit);
 
-                    if (!normalizedDebit) {
-                      toast.error('Pending bill data not available.');
-                      return;
-                    }
+                  if (!normalizedDebit) {
+                    toast.error('Pending bill data not available.');
+                    return;
+                  }
 
-                    // Ensure debits state is populated
-                    if (!customerDebits || customerDebits.length === 0) {
-                      fetchCustomerDebits(selectedCustomer?.id, { silent: true });
-                    }
+                  // Ensure debits state is populated
+                  if (!customerDebits || customerDebits.length === 0) {
+                    fetchCustomerDebits(selectedCustomer?.id, { silent: true });
+                  }
 
-                    console.log('🔔 Opening reminder modal for debit');
-                    handleSetFollowUp('debit', normalizedDebit);
-                  }, 0);
+                  console.log('🔔 Opening reminder modal for debit');
+                  // 🔥 NEW SYSTEM: No setTimeout needed!
+                  openReminderModal('debit', normalizedDebit);
                 }}
                 onDeleteDebit={handleDeleteDebit}
                 onAddDebit={() => setShowAddDebit(true)}
