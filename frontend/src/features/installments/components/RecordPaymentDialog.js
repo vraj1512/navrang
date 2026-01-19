@@ -1,0 +1,230 @@
+import React, { useState } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+} from '../../../components/ui/Dialog';
+import Input from '../../../components/ui/Input';
+import Select from '../../../components/ui/Select';
+import Button from '../../../components/ui/Button';
+import useInstallmentStore from '../store/installmentStore';
+import useVoucherStore from '../../vouchers/store/voucherStore';
+import './RecordPaymentDialog.css';
+
+const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
+  const { recordPayment, isLoading } = useInstallmentStore();
+  const { generateVoucher } = useVoucherStore();
+
+  const [formData, setFormData] = useState({
+    amount: plan?.remaining_amount || 0,
+    payment_date: new Date().toISOString().split('T')[0],
+    payment_method: 'cash',
+    payment_type: 'regular',
+    notes: '',
+  });
+
+  const [errors, setErrors] = useState({});
+
+  const paymentMethods = [
+    { value: 'cash', label: 'Cash' },
+    { value: 'card', label: 'Card' },
+    { value: 'upi', label: 'UPI' },
+    { value: 'bank_transfer', label: 'Bank Transfer' },
+    { value: 'cheque', label: 'Cheque' },
+  ];
+
+  const paymentTypes = [
+    { value: 'regular', label: 'Regular Payment' },
+    { value: 'advance', label: 'Advance Payment' },
+    { value: 'late', label: 'Late Payment' },
+    { value: 'partial', label: 'Partial Payment' },
+  ];
+
+  const handleChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear error for this field
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const validate = () => {
+    const newErrors = {};
+
+    if (!formData.amount || formData.amount <= 0) {
+      newErrors.amount = 'Amount must be greater than 0';
+    }
+
+    if (formData.amount > plan.remaining_amount) {
+      newErrors.amount = `Amount cannot exceed remaining balance of ₹${plan.remaining_amount}`;
+    }
+
+    if (!formData.payment_date) {
+      newErrors.payment_date = 'Payment date is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!validate()) return;
+
+    try {
+      const paymentData = {
+        plan_id: plan.id,
+        amount: parseFloat(formData.amount),
+        payment_date: formData.payment_date,
+        payment_method: formData.payment_method,
+        payment_type: formData.payment_type,
+        notes: formData.notes || null,
+      };
+
+      // Record payment and get fresh plan data
+      const result = await recordPayment(paymentData);
+
+      // Generate voucher with fresh data
+      await generateVoucher(result.payment, result.freshPlan);
+
+      // Reset form
+      setFormData({
+        amount: 0,
+        payment_date: new Date().toISOString().split('T')[0],
+        payment_method: 'cash',
+        payment_type: 'regular',
+        notes: '',
+      });
+
+      // Close dialog
+      onOpenChange(false);
+
+      // Call success callback with voucher flag
+      if (onSuccess) {
+        onSuccess(true); // true means voucher should be shown
+      }
+    } catch (error) {
+      console.error('Payment recording failed:', error);
+    }
+  };
+
+  const handleClose = () => {
+    setFormData({
+      amount: plan?.remaining_amount || 0,
+      payment_date: new Date().toISOString().split('T')[0],
+      payment_method: 'cash',
+      payment_type: 'regular',
+      notes: '',
+    });
+    setErrors({});
+    onOpenChange(false);
+  };
+
+  if (!plan) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent
+        title="Record Payment"
+        description={`Customer: ${plan.customer_name}`}
+        size="md"
+      >
+        <form onSubmit={handleSubmit} className="payment-form">
+          {/* Plan Summary */}
+          <div className="payment-summary">
+            <div className="summary-item">
+              <span className="summary-label">Total Amount:</span>
+              <span className="summary-value">₹{plan.total_amount.toLocaleString('en-IN')}</span>
+            </div>
+            <div className="summary-item">
+              <span className="summary-label">Paid Amount:</span>
+              <span className="summary-value summary-paid">₹{(plan.paid_amount || 0).toLocaleString('en-IN')}</span>
+            </div>
+            <div className="summary-item">
+              <span className="summary-label">Remaining:</span>
+              <span className="summary-value summary-remaining">₹{plan.remaining_amount.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+
+          {/* Amount Input */}
+          <Input
+            label="Payment Amount"
+            type="number"
+            step="0.01"
+            value={formData.amount}
+            onChange={(e) => handleChange('amount', e.target.value)}
+            error={errors.amount}
+            required
+            fullWidth
+          />
+
+          {/* Payment Date */}
+          <Input
+            label="Payment Date"
+            type="date"
+            value={formData.payment_date}
+            onChange={(e) => handleChange('payment_date', e.target.value)}
+            error={errors.payment_date}
+            required
+            fullWidth
+          />
+
+          {/* Payment Method */}
+          <Select
+            label="Payment Method"
+            options={paymentMethods}
+            value={formData.payment_method}
+            onChange={(e) => handleChange('payment_method', e.target.value)}
+            required
+            fullWidth
+          />
+
+          {/* Payment Type */}
+          <Select
+            label="Payment Type"
+            options={paymentTypes}
+            value={formData.payment_type}
+            onChange={(e) => handleChange('payment_type', e.target.value)}
+            required
+            fullWidth
+          />
+
+          {/* Notes */}
+          <div className="input-wrapper" style={{ width: '100%' }}>
+            <label className="input-label">Notes (Optional)</label>
+            <textarea
+              value={formData.notes}
+              onChange={(e) => handleChange('notes', e.target.value)}
+              placeholder="Add any notes about this payment..."
+              className="payment-notes-textarea"
+              rows={3}
+            />
+          </div>
+
+          {/* Footer Actions */}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleClose}
+              disabled={isLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={isLoading}
+              disabled={isLoading}
+            >
+              Record Payment
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default RecordPaymentDialog;

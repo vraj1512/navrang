@@ -1,0 +1,67 @@
+/* Progress Ring Container */
+.progress-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-ring-svg {
+  transform: rotate(-90deg);
+}
+
+.progress-ring-background,
+.progress-ring-progress {
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Center Content */
+.progress-ring-content {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+}
+
+.progress-ring-percentage {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.progress-ring-label {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+
+/* Size variants */
+.progress-ring-sm {
+  width: 80px;
+  height: 80px;
+}
+
+.progress-ring-sm .progress-ring-percentage {
+  font-size: 1.125rem;
+}
+
+.progress-ring-sm .progress-ring-label {
+  font-size: 0.625rem;
+}
+
+.progress-ring-lg {
+  width: 160px;
+  height: 160px;
+}
+
+.progress-ring-lg .progress-ring-percentage {
+  font-size: 2rem;
+}
+
+.progress-ring-lg .progress-ring-label {
+  font-size: 0.875rem;
+}

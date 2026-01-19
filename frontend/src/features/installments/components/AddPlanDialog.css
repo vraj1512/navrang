@@ -1,0 +1,60 @@
+/* Plan Form */
+.plan-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Plan Summary */
+.plan-summary {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e5f5 100%);
+  border: 2px solid #ede7f6;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.plan-summary-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #6200EE;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.plan-summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 0.9375rem;
+  color: #374151;
+}
+
+.plan-summary-item:not(:last-child) {
+  border-bottom: 1px solid #ede7f6;
+}
+
+.plan-summary-item span:last-child {
+  font-weight: 600;
+  color: #111827;
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .plan-summary {
+    padding: 12px;
+  }
+
+  .plan-summary-title {
+    font-size: 0.875rem;
+  }
+
+  .plan-summary-item {
+    font-size: 0.875rem;
+  }
+}

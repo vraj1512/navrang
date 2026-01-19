@@ -1,0 +1,26 @@
+/* Voucher Actions */
+.voucher-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.voucher-actions button {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .voucher-actions {
+    flex-direction: column;
+  }
+
+  .voucher-actions button {
+    width: 100%;
+  }
+}

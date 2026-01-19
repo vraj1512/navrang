@@ -1,0 +1,127 @@
+/* Base Card */
+.card {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Elevation levels (Material Design) */
+.card-elevation-0 {
+  box-shadow: none;
+}
+
+.card-elevation-1 {
+  box-shadow:
+    0 1px 3px rgba(0,0,0,0.12),
+    0 1px 2px rgba(0,0,0,0.24);
+}
+
+.card-elevation-2 {
+  box-shadow:
+    0 3px 6px rgba(0,0,0,0.16),
+    0 3px 6px rgba(0,0,0,0.23);
+}
+
+.card-elevation-3 {
+  box-shadow:
+    0 10px 20px rgba(0,0,0,0.19),
+    0 6px 6px rgba(0,0,0,0.23);
+}
+
+.card-elevation-4 {
+  box-shadow:
+    0 14px 28px rgba(0,0,0,0.25),
+    0 10px 10px rgba(0,0,0,0.22);
+}
+
+.card-elevation-5 {
+  box-shadow:
+    0 19px 38px rgba(0,0,0,0.30),
+    0 15px 12px rgba(0,0,0,0.22);
+}
+
+/* Hover effect */
+.card-hover:hover {
+  box-shadow:
+    0 10px 20px rgba(0,0,0,0.19),
+    0 6px 6px rgba(0,0,0,0.23);
+  transform: translateY(-2px);
+}
+
+/* Interactive card (clickable) */
+.card-interactive {
+  cursor: pointer;
+  user-select: none;
+}
+
+.card-interactive:active {
+  transform: translateY(1px);
+}
+
+/* Card Header */
+.card-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.card-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.card-description {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+/* Card Content */
+.card-content {
+  padding: 24px;
+}
+
+/* Card Footer */
+.card-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Compact variants */
+.card-header-compact {
+  padding: 16px 20px;
+}
+
+.card-content-compact {
+  padding: 20px;
+}
+
+.card-footer-compact {
+  padding: 12px 20px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .card-header {
+    padding: 16px;
+  }
+
+  .card-content {
+    padding: 16px;
+  }
+
+  .card-footer {
+    padding: 12px 16px;
+  }
+
+  .card-title {
+    font-size: 1.125rem;
+  }
+}

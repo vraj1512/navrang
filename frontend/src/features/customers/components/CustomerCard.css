@@ -1,0 +1,101 @@
+/* Customer Card */
+.customer-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: white;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.customer-card:hover {
+  border-color: #d1d5db;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.customer-card-selected {
+  border-color: #6200EE;
+  background: #faf5ff;
+}
+
+.customer-card-selected:hover {
+  border-color: #6200EE;
+}
+
+/* Avatar */
+.customer-card-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+/* Info */
+.customer-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-card-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-card-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-card-detail:last-child {
+  margin-bottom: 0;
+}
+
+.customer-card-detail svg {
+  flex-shrink: 0;
+}
+
+/* Selected Indicator */
+.customer-card-indicator {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
+  border-radius: 0 4px 4px 0;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .customer-card {
+    padding: 14px;
+  }
+
+  .customer-card-avatar {
+    width: 52px;
+    height: 52px;
+  }
+}

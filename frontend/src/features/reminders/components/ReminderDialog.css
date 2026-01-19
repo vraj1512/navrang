@@ -1,0 +1,75 @@
+/* Reminder Form */
+.reminder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Reminder Summary */
+.reminder-summary {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reminder-summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summary-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.summary-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+/* Notes Textarea */
+.reminder-notes-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 1rem;
+  color: #111827;
+  background: white;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  outline: none;
+  transition: all 0.2s;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.reminder-notes-textarea:hover {
+  border-color: #9ca3af;
+}
+
+.reminder-notes-textarea:focus {
+  border-color: #6200EE;
+  box-shadow: 0 0 0 3px rgba(98, 0, 238, 0.1);
+}
+
+.reminder-notes-textarea::placeholder {
+  color: #9ca3af;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .reminder-summary {
+    padding: 12px;
+  }
+
+  .reminder-notes-textarea {
+    padding: 12px 16px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+}

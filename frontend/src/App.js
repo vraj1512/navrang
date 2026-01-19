@@ -19,6 +19,7 @@ import SupplierReturnForm from "./pages/SupplierReturnForm";
 import PurgeModule from "./pages/PurgeModule";
 import UserManagement from "./pages/UserManagement";
 import CustomerInstallments from "./pages/CustomerInstallments";
+import CustomerInstallmentsV2 from "./pages/CustomerInstallments"; // NEW: Redesigned version
 import JewelleryCard from "./pages/JewelleryCard";
 import NotificationCenter from "./pages/NotificationCenter";
 import DataManagement from "./pages/DataManagement";
@@ -209,6 +210,16 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['installments']}>
                   <CustomerInstallments />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* NEW: Customer Installments V2 (Redesigned) - Admin & Staff */}
+            <Route
+              path="/customer-installments-v2"
+              element={
+                <ProtectedRoute requiredModules={['installments']}>
+                  <CustomerInstallmentsV2 />
                 </ProtectedRoute>
               }
             />

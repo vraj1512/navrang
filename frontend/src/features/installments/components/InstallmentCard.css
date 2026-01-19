@@ -1,0 +1,117 @@
+/* Installment Card */
+.installment-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.installment-card-header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.installment-card-title {
+  font-size: 1.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 70%;
+}
+
+/* Progress */
+.installment-card-progress {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+/* Amounts */
+.installment-card-amounts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.amount-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.amount-item:last-child {
+  border-bottom: none;
+}
+
+.amount-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.amount-value {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.amount-paid {
+  color: #4CAF50;
+}
+
+.amount-remaining {
+  color: #FF9800;
+}
+
+/* Schedule Info */
+.installment-card-info {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.info-label {
+  font-weight: 500;
+  color: #374151;
+}
+
+/* Actions */
+.installment-card-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.installment-card-actions button {
+  flex: 1;
+  min-width: 80px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .installment-card-actions {
+    flex-direction: column;
+  }
+
+  .installment-card-actions button {
+    width: 100%;
+  }
+}
