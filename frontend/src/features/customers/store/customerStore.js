@@ -42,11 +42,14 @@ const useCustomerStore = create(
 
           const response = await get(`/customers?${params}`);
 
+          // Backend returns "customers" key for paginated response
+          const customers = response.data.customers || response.data.items || response.data || [];
+
           set({
-            customers: response.data.items || [],
+            customers: customers,
             totalPages: response.data.total_pages || 1,
             totalItems: response.data.total || 0,
-            currentPage: response.data.page || 1,
+            currentPage: response.data.page || currentPage,
             isLoading: false,
           });
 
