@@ -1,5 +1,5 @@
 import React from 'react';
-import QRCode from 'qrcode.react';
+import { QRCodeSVG as QRCode } from 'qrcode.react';
 import { Check } from 'lucide-react';
 import { generateQRData } from '../utils/qrGenerator';
 import './VoucherPreview.css';

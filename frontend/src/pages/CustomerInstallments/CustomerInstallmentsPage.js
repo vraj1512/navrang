@@ -8,7 +8,7 @@ import AddPlanDialog from '../../features/installments/components/AddPlanDialog'
 import RecordPaymentDialog from '../../features/installments/components/RecordPaymentDialog';
 import ReminderDialog from '../../features/reminders/components/ReminderDialog';
 import VoucherDialog from '../../features/vouchers/components/VoucherDialog';
-import Button from '../../components/ui/Button';
+import Button from '../../components/ui/ButtonCustom';
 import useCustomerStore from '../../features/customers/store/customerStore';
 import useInstallmentStore from '../../features/installments/store/installmentStore';
 import './CustomerInstallmentsPage.css';

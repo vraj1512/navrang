@@ -1,5 +1,5 @@
 import React from 'react';
-import './Select.css';
+import './SelectV2.css';
 
 const Select = React.forwardRef(
   (

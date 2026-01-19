@@ -3,10 +3,10 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-} from '../../../components/ui/Dialog';
-import Input from '../../../components/ui/Input';
-import Select from '../../../components/ui/Select';
-import Button from '../../../components/ui/Button';
+} from '../../../components/ui/DialogV2';
+import Input from '../../../components/ui/InputV2';
+import Select from '../../../components/ui/SelectV2';
+import Button from '../../../components/ui/ButtonCustom';
 import useInstallmentStore from '../store/installmentStore';
 import useVoucherStore from '../../vouchers/store/voucherStore';
 import './RecordPaymentDialog.css';

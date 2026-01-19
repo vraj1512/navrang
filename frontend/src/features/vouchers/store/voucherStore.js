@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 
 const useVoucherStore = create(
   devtools(

@@ -3,9 +3,9 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-} from '../../../components/ui/Dialog';
-import Input from '../../../components/ui/Input';
-import Button from '../../../components/ui/Button';
+} from '../../../components/ui/DialogV2';
+import Input from '../../../components/ui/InputV2';
+import Button from '../../../components/ui/ButtonCustom';
 import useCustomerStore from '../store/customerStore';
 import './AddCustomerDialog.css';
 

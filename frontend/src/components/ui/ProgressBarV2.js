@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import './ProgressBar.css';
+import './ProgressBarV2.css';
 
 const ProgressBar = ({
   progress, // 0-100

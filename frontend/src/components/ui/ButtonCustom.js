@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import './Button.css';
+import './ButtonCustom.css';
 
 const Button = React.forwardRef(
   (

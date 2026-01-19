@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Search, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import useCustomerStore from '../store/customerStore';
 import CustomerCard from './CustomerCard';
-import Button from '../../../components/ui/Button';
-import Input from '../../../components/ui/Input';
+import Button from '../../../components/ui/ButtonCustom';
+import Input from '../../../components/ui/InputV2';
 import './CustomerSidebar.css';
 
 const CustomerSidebar = ({ onAddCustomer }) => {

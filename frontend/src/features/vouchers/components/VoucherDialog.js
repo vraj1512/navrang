@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import {
   Dialog,
   DialogContent,
-} from '../../../components/ui/Dialog';
+} from '../../../components/ui/DialogV2';
 import VoucherPreview from './VoucherPreview';
 import VoucherActions from './VoucherActions';
 import useVoucherStore from '../store/voucherStore';
