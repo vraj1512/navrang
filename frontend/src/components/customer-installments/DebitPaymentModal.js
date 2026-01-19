@@ -20,48 +20,43 @@ const DebitPaymentModal = ({
 }) => {
   const modalRef = useRef(null);
   const backdropRef = useRef(null);
+  const justOpenedRef = useRef(false);
 
   // Lock body scroll
   useEffect(() => {
     console.log('📊 Modal state changed - isOpen:', isOpen, 'debit:', debit?.id || 'null');
-    
+
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       console.log('🟢 Modal opened, body scroll locked');
+      // Mark modal as just opened
+      justOpenedRef.current = true;
+      // Clear the flag after 300ms
+      const timer = setTimeout(() => {
+        justOpenedRef.current = false;
+      }, 300);
+      return () => clearTimeout(timer);
     } else {
       document.body.style.overflow = 'unset';
       console.log('⚪ Modal closed, body scroll restored');
+      justOpenedRef.current = false;
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
   }, [isOpen, debit]);
 
-  // Prevent any clicks from closing modal unless explicitly on backdrop
-  useEffect(() => {
-    if (!isOpen) return;
+  // Handle backdrop clicks
+  const handleBackdropClick = (e) => {
+    // Ignore clicks if modal just opened
+    if (justOpenedRef.current) {
+      console.log('🚫 Ignoring click - modal just opened');
+      return;
+    }
 
-    // CRITICAL FIX: Add delay before attaching listener to avoid catching the opening click event
-    let handleClick;
-    const timer = setTimeout(() => {
-      handleClick = (e) => {
-        // Only close if clicking backdrop directly
-        if (backdropRef.current && e.target === backdropRef.current) {
-          console.log('🔴 Backdrop clicked - closing modal');
-          onClose();
-        }
-      };
-
-      document.addEventListener('click', handleClick, true);
-    }, 100); // 100ms delay to ensure opening click has fully completed
-
-    return () => {
-      clearTimeout(timer);
-      if (handleClick) {
-        document.removeEventListener('click', handleClick, true);
-      }
-    };
-  }, [isOpen, onClose]);
+    // Only close if clicking backdrop directly
+    if (e.target === backdropRef.current) {
+      console.log('🔴 Backdrop clicked - closing modal');
+      onClose();
+    }
+  };
 
   if (!isOpen || !debit) {
     console.log('🔴 Modal not rendering - isOpen:', isOpen, 'debit:', !!debit);
@@ -91,8 +86,13 @@ const DebitPaymentModal = ({
       ref={backdropRef}
       className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
       style={{ zIndex: 99999 }}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
+      onClick={handleBackdropClick}
+      onMouseDown={(e) => {
+        // Prevent default only if clicking the modal content, not backdrop
+        if (e.target !== backdropRef.current) {
+          e.stopPropagation();
+        }
+      }}
     >
       <Card
         ref={modalRef}

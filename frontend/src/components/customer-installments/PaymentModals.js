@@ -12,30 +12,26 @@ import { Label } from '../ui/label';
 import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
+  const backdropRef = React.useRef(null);
   const justOpenedRef = React.useRef(false);
-
-  // Track modal open state and prevent immediate closure
-  useEffect(() => {
-    if (isOpen) {
-      justOpenedRef.current = true;
-      // Reset flag after event propagation completes
-      // Increased from 200ms to 500ms to handle async voucher generation
-      setTimeout(() => {
-        justOpenedRef.current = false;
-      }, 500);
-    }
-  }, [isOpen]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
+      console.log('🟢 ModalWrapper opened, body scroll locked');
+      // Mark modal as just opened
+      justOpenedRef.current = true;
+      // Clear the flag after 300ms
+      const timer = setTimeout(() => {
+        justOpenedRef.current = false;
+        console.log('✅ ModalWrapper ready for backdrop clicks');
+      }, 300);
+      return () => clearTimeout(timer);
     } else {
       document.body.style.overflow = 'unset';
+      justOpenedRef.current = false;
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -43,21 +39,29 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
   const handleBackdropClick = (e) => {
     // Ignore clicks if modal just opened (prevents same click from closing it)
     if (justOpenedRef.current) {
+      console.log('🚫 Ignoring click - modal just opened');
       return;
     }
-    
+
     // Only close if clicking the backdrop itself, not its children
-    if (e.target === e.currentTarget) {
+    if (e.target === backdropRef.current) {
+      console.log('🔴 Backdrop clicked - closing modal');
       onClose();
     }
   };
 
   const modalContent = (
     <div
+      ref={backdropRef}
       className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
       style={{ zIndex: 9999 }}
       onClick={handleBackdropClick}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        // Prevent default only if clicking the modal content, not backdrop
+        if (e.target !== backdropRef.current) {
+          e.stopPropagation();
+        }
+      }}
     >
       <Card
         className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}
