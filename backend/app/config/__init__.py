@@ -60,7 +60,7 @@ class Config:
     DB_NAME: str = os.getenv('DB_NAME', 'navrang_db')
 
     # ============ REDIS CACHING ============
-    REDIS_URL: str = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+    REDIS_URL: Optional[str] = os.getenv('REDIS_URL') or None  # Optional - caching disabled if not set
     CACHE_TTL: int = int(os.getenv('CACHE_TTL', '300'))
 
     # ============ JWT AUTHENTICATION ============
