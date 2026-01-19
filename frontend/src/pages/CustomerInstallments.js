@@ -245,32 +245,36 @@ const CustomerInstallments = () => {
   const openDebitPaymentModal = (debit) => {
     console.log('🟢 Opening debit payment modal (NEW SYSTEM) for debit:', debit.id);
 
-    // Initialize form state
-    let debitPaymentFormState = {
-      payment_amount: '',
-      payment_date: new Date().toISOString().split('T')[0],
-      payment_method: 'cash',
-      notes: ''
-    };
-
     const modalId = openModal(
       <DebitPaymentContent
         debit={debit}
-        paymentForm={debitPaymentFormState}
+        paymentForm={{
+          payment_amount: '',
+          payment_date: new Date().toISOString().split('T')[0],
+          payment_method: 'cash',
+          notes: ''
+        }}
         onFormChange={(field, value) => {
           console.log(`📝 Debit form field changed: ${field} = ${value}`);
-          debitPaymentFormState = { ...debitPaymentFormState, [field]: value };
         }}
-        onSubmit={async () => {
-          console.log('💰 Submitting debit payment:', debitPaymentFormState);
+        onSubmit={async (formData) => {
+          console.log('💰 Submitting debit payment with form data:', formData);
 
-          if (!debitPaymentFormState.payment_amount) {
+          if (!formData.payment_amount) {
             toast.error('Payment amount is required');
             return;
           }
 
           try {
-            await recordDebitPayment(debit.id, debitPaymentFormState);
+            const paymentPayload = {
+              payment_amount: parseFloat(formData.payment_amount),
+              payment_date: formData.payment_date,
+              payment_method: formData.payment_method || 'cash',
+              notes: formData.notes || ''
+            };
+
+            console.log('📤 Sending debit payment payload:', paymentPayload);
+            await recordDebitPayment(debit.id, paymentPayload);
             toast.success('✅ Payment recorded successfully!');
 
             // Close modal
