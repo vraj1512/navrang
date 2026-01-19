@@ -1,0 +1,287 @@
+/* Voucher Preview */
+.voucher-preview {
+  background: white;
+  border-radius: 12px;
+  padding: 40px;
+  max-width: 600px;
+  width: 100%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Header */
+.voucher-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.voucher-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.voucher-logo {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.logo-circle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.voucher-company {
+  display: flex;
+  flex-direction: column;
+}
+
+.company-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.company-tagline {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 4px 0 0;
+}
+
+.voucher-receipt-number {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.receipt-label {
+  font-size: 0.75rem;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.receipt-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+/* Success Icon */
+.voucher-success-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.success-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4CAF50 0%, #388E3C 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  margin-bottom: 12px;
+}
+
+.success-text {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #4CAF50;
+  margin: 0;
+}
+
+/* Amount Section */
+.voucher-amount-section {
+  text-align: center;
+  padding: 24px;
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e5f5 100%);
+  border-radius: 12px;
+  margin-bottom: 32px;
+}
+
+.voucher-amount-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.voucher-amount-value {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #6200EE;
+  line-height: 1;
+}
+
+/* Details */
+.voucher-details {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 32px;
+  padding: 24px;
+  background: #f9fafb;
+  border-radius: 12px;
+}
+
+.voucher-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.detail-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.detail-value {
+  font-size: 0.9375rem;
+  color: #111827;
+  font-weight: 600;
+}
+
+/* Balance Summary */
+.voucher-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 32px;
+  padding: 20px;
+  background: white;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.balance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.balance-row-highlight {
+  padding-top: 12px;
+  border-top: 2px solid #e5e7eb;
+}
+
+.balance-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.balance-value {
+  font-size: 1rem;
+  color: #111827;
+  font-weight: 600;
+}
+
+.balance-paid {
+  color: #4CAF50;
+}
+
+.balance-remaining {
+  color: #FF9800;
+  font-size: 1.125rem;
+}
+
+/* QR Code */
+.voucher-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: white;
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.qr-label {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Footer */
+.voucher-footer {
+  text-align: center;
+  padding-top: 24px;
+  border-top: 2px solid #e5e7eb;
+}
+
+.footer-text {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0 0 8px;
+}
+
+.footer-note {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .voucher-preview {
+    padding: 24px;
+  }
+
+  .voucher-header {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .voucher-receipt-number {
+    text-align: left;
+  }
+
+  .company-name {
+    font-size: 1.25rem;
+  }
+
+  .voucher-amount-value {
+    font-size: 2rem;
+  }
+
+  .voucher-details,
+  .voucher-balance,
+  .voucher-qr {
+    padding: 16px;
+  }
+}
+
+/* Print styles */
+@media print {
+  .voucher-preview {
+    box-shadow: none;
+    padding: 20px;
+  }
+}

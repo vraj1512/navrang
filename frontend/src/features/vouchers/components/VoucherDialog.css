@@ -1,0 +1,21 @@
+/* Voucher Dialog Container */
+.voucher-dialog-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.voucher-preview-wrapper {
+  background: #f9fafb;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Mobile adjustments */
+@media (max-width: 640px) {
+  .voucher-preview-wrapper {
+    padding: 16px;
+  }
+}
