@@ -359,7 +359,7 @@ const CustomerInstallments = () => {
             if (type === 'debit') {
               await fetchCustomerDebits(selectedCustomer.id);
             } else {
-              await fetchInstallmentPlans(selectedCustomer.id);
+              await fetchCustomerData(selectedCustomer.id);
             }
 
           } catch (error) {
