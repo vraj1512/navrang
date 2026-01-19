@@ -1571,33 +1571,32 @@ const CustomerInstallments = () => {
           onCloseAddPlan={() => setShowAddPlan(false)}
           isSubmittingPlan={isSubmittingPlan}
 
-          // Payment modals (Record Payment now handled by standalone modal)
+          // Payment modals (Record Payment now handled by NEW MODAL SYSTEM)
           showRecordPayment={false}
           showEditPayment={!!editingPayment}
-          paymentForm={planPaymentContext?.form}
+          paymentForm={{}} // Not used anymore - NEW MODAL SYSTEM handles this
           editPaymentForm={editPaymentForm}
           editingPayment={editingPayment}
           selectedPlan={selectedPlan}
-          onPaymentFormChange={(field, value) => setPlanPaymentContext(prev => prev ? {...prev, form: {...prev.form, [field]: value}} : null)}
+          onPaymentFormChange={() => {}} // Not used - NEW MODAL SYSTEM
           onEditPaymentFormChange={(field, value) => setEditPaymentForm(prev => ({ ...prev, [field]: value }))}
-          onRecordPayment={handleRecordPayment}
+          onRecordPayment={() => {}} // Not used - NEW MODAL SYSTEM
           onUpdatePayment={handleUpdatePayment}
           onClosePaymentModals={() => {
-            setPlanPaymentContext(null);
             setEditingPayment(null);
           }}
 
-          // Debit modals (only Add Debit - Payment modal handled separately now)
+          // Debit modals (only Add Debit - Payment handled by NEW MODAL SYSTEM)
           showAddDebit={showAddDebit}
-          showDebitPayment={false}  // PaymentModals component doesn't handle debit payments anymore
+          showDebitPayment={false}  // NEW MODAL SYSTEM handles debit payments
           debitForm={debitForm}
-          debitPaymentForm={debitPaymentForm}
-          selectedDebit={null}  // PaymentModals doesn't need this
+          debitPaymentForm={{}} // Not used - NEW MODAL SYSTEM
+          selectedDebit={null}  // Not used - NEW MODAL SYSTEM
           selectedCustomer={selectedCustomer}
           onDebitFormChange={(field, value) => setDebitForm(prev => ({ ...prev, [field]: value }))}
-          onDebitPaymentFormChange={(field, value) => setDebitPaymentForm(prev => ({ ...prev, [field]: value }))}
+          onDebitPaymentFormChange={() => {}} // Not used - NEW MODAL SYSTEM
           onAddDebit={handleAddDebit}
-          onDebitPayment={handleDebitPayment}
+          onDebitPayment={() => {}} // Not used - NEW MODAL SYSTEM
           onCloseDebitModals={() => {
             setShowAddDebit(false);
             setDebitForm({
@@ -1613,76 +1612,18 @@ const CustomerInstallments = () => {
           onCloseVoucherModal={() => setShowVoucherModal(false)}
           onShareVoucherWhatsApp={shareVoucherWhatsApp}
 
-          // Follow-up modal (now handled by standalone modal)
+          // Follow-up modal (now handled by NEW MODAL SYSTEM)
           showFollowUpModal={false}
-          followUpTarget={followUpTarget}
-          followUpDate={followUpDate}
-          onFollowUpDateChange={setFollowUpDate}
-          onSaveFollowUp={handleSaveFollowUp}
-          onCloseFollowUpModal={() => {
-            setFollowUpTarget(null);
-            setFollowUpDate('');
-          }}
+          followUpTarget={null} // Not used - NEW MODAL SYSTEM
+          followUpDate=""
+          onFollowUpDateChange={() => {}} // Not used - NEW MODAL SYSTEM
+          onSaveFollowUp={() => {}} // Not used - NEW MODAL SYSTEM
+          onCloseFollowUpModal={() => {}}
           formatDate={formatDate}
         />
 
-        {/* STANDALONE MODALS - Completely isolated with event protection */}
-
-        {/* Standalone Debit Payment Modal */}
-        <DebitPaymentModal
-          isOpen={!!selectedDebit}
-          debit={selectedDebit}
-          paymentForm={debitPaymentForm}
-          onFormChange={(field, value) => {
-            console.log(`📝 Debit payment form field changed: ${field} = ${value}`);
-            setDebitPaymentForm(prev => ({ ...prev, [field]: value }));
-          }}
-          onSubmit={handleDebitPayment}
-          onClose={() => {
-            console.log('🔴 Closing debit payment modal');
-            setSelectedDebit(null);
-            setDebitPaymentForm({
-              payment_amount: '',
-              payment_date: new Date().toISOString().split('T')[0],
-              payment_method: 'cash',
-              notes: ''
-            });
-          }}
-        />
-
-        {/* Standalone Installment Payment Modal */}
-        <InstallmentPaymentModal
-          isOpen={!!planPaymentContext}
-          plan={planPaymentContext?.plan}
-          paymentForm={planPaymentContext?.form}
-          onFormChange={(field, value) => {
-            console.log(`📝 Installment payment form field changed: ${field} = ${value}`);
-            setPlanPaymentContext(prev => prev ? {...prev, form: {...prev.form, [field]: value}} : null);
-          }}
-          onSubmit={handleRecordPayment}
-          onClose={() => {
-            console.log('🔴 Closing installment payment modal');
-            setPlanPaymentContext(null);
-          }}
-        />
-
-        {/* Standalone Reminder Modal */}
-        <ReminderModal
-          isOpen={!!followUpTarget}
-          target={followUpTarget}
-          followUpDate={followUpDate}
-          onDateChange={(date) => {
-            console.log(`📅 Follow-up date changed: ${date}`);
-            setFollowUpDate(date);
-          }}
-          onSave={handleSaveFollowUp}
-          onClose={() => {
-            console.log('🔴 Closing reminder modal');
-            setFollowUpTarget(null);
-            setFollowUpDate('');
-          }}
-          formatDate={formatDate}
-        />
+        {/* 🔥 NEW MODAL SYSTEM: All modals now managed by ModalContext - No components here! */}
+        {/* Modals open via openInstallmentPaymentModal(), openDebitPaymentModal(), openReminderModal(), openVoucherModal() */}
 
       </div>
 
