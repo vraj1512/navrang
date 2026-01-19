@@ -148,7 +148,6 @@ const CustomerInstallments = () => {
   const [voucherData, setVoucherData] = useState(null);
 
   // 🔥 NEW MODAL SYSTEM - Using ModalContext (No more propagation issues!)
-  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
   /**
    * Open Installment Payment Modal (NEW - Uses ModalContext)
