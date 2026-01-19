@@ -332,14 +332,22 @@ const CustomerInstallments = () => {
 
   const fetchPlanDetails = async (planId) => {
     try {
+      console.log('🔍 Fetching plan details for planId:', planId);
       const [scheduleResponse, paymentsResponse] = await Promise.all([
         get(`/installment-plans/${planId}/schedule`),
         get(`/installment-plans/${planId}/payments`)
       ]);
+      console.log('📊 Payments API response:', paymentsResponse);
+      console.log('📊 Payments data:', paymentsResponse.data);
+      console.log('📊 Payments count:', paymentsResponse.data?.length || 0);
+
       setInstallmentSchedule(scheduleResponse.data);
       setInstallmentPayments(paymentsResponse.data);
+
+      console.log('✅ Set installmentPayments state to:', paymentsResponse.data);
     } catch (error) {
-      console.error('Error fetching plan details:', error);
+      console.error('❌ Error fetching plan details:', error);
+      console.error('❌ Error response:', error.response);
       const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
       const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
       toast.error(`Failed to load plan details: ${errorMsg}`);
@@ -360,7 +368,7 @@ const CustomerInstallments = () => {
 
   const handlePlanSelect = async (plan) => {
     setSelectedPlan(plan);
-    setPaymentForm(prev => ({ ...prev, plan_id: plan.id }));
+    // Payment form is now managed in modal context, not here
     await fetchPlanDetails(plan.id);
   };
 

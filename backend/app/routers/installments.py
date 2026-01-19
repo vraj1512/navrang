@@ -413,17 +413,28 @@ async def get_installment_payments(
     _: dict = Depends(get_current_user)
 ):
     """Get all payments for installment plan"""
+    logging.info(f"🔍 Fetching payments for plan_id: {plan_id}")
+
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments)
     payments = await database.db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=1000)
+
+    logging.info(f"📊 Found {len(payments)} raw payments in database for plan {plan_id}")
+
+    if len(payments) > 0:
+        logging.info(f"📝 First payment sample: {payments[0]}")
 
     # CRITICAL FIX: Gracefully handle payments that don't match model (skip invalid, don't fail entire request)
     valid_payments = []
     for payment in payments:
         try:
-            valid_payments.append(InstallmentPayment(**payment))
+            valid_payment = InstallmentPayment(**payment)
+            valid_payments.append(valid_payment)
         except Exception as e:
-            logging.warning(f"⚠️ Skipping invalid payment {payment.get('id')}: {e}")
+            logging.error(f"❌ Failed to validate payment {payment.get('id')}: {e}")
+            logging.error(f"   Payment data: {payment}")
             # Continue with other payments instead of failing entire request
+
+    logging.info(f"✅ Returning {len(valid_payments)} valid payments (skipped {len(payments) - len(valid_payments)})")
 
     return valid_payments
 
