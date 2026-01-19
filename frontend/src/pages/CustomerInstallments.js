@@ -629,15 +629,18 @@ const CustomerInstallments = () => {
 
     // CRITICAL FIX: Generate voucher AFTER payment is recorded (separate error handling)
     // This ensures payment success message is shown even if voucher generation fails
+    // Use setTimeout to prevent click event propagation from closing the voucher modal
     if (paymentResponse) {
-      try {
-        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
-        const freshPlanData = planResponse.data;
-        await generatePaymentVoucher(paymentResponse.data, freshPlanData);
-      } catch (voucherError) {
-        console.error('Voucher generation error:', voucherError);
-        toast.error('Payment successful, but voucher generation failed. Please try again from payment history.');
-      }
+      setTimeout(async () => {
+        try {
+          const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
+          const freshPlanData = planResponse.data;
+          await generatePaymentVoucher(paymentResponse.data, freshPlanData);
+        } catch (voucherError) {
+          console.error('Voucher generation error:', voucherError);
+          toast.error('Payment successful, but voucher generation failed. Please try again from payment history.');
+        }
+      }, 300); // Delay to ensure event propagation completes
     }
   };
 

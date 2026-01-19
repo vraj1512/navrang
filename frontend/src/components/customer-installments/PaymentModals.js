@@ -19,9 +19,10 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     if (isOpen) {
       justOpenedRef.current = true;
       // Reset flag after event propagation completes
+      // Increased from 200ms to 500ms to handle async voucher generation
       setTimeout(() => {
         justOpenedRef.current = false;
-      }, 200);
+      }, 500);
     }
   }, [isOpen]);
 
