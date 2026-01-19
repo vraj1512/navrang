@@ -22,18 +22,22 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
   const openedAtRef = React.useRef(0);
   const prevIsOpenRef = React.useRef(false);
 
-  // Detect open transition synchronously (during render) to protect against the
-  // delayed click landing on the backdrop.
-  if (isOpen && !prevIsOpenRef.current) {
-    openedAtRef.current = Date.now();
-    justOpenedRef.current = true;
-    console.log('🟢 ModalWrapper opening (sync protection enabled), title:', title);
-  }
-  if (!isOpen && prevIsOpenRef.current) {
-    justOpenedRef.current = false;
-    openedAtRef.current = 0;
-  }
-  prevIsOpenRef.current = isOpen;
+  // Detect open transition in layout effect (runs before paint)
+  // so the opening tap/click can't immediately close the modal.
+  useLayoutEffect(() => {
+    if (isOpen && !prevIsOpenRef.current) {
+      openedAtRef.current = Date.now();
+      justOpenedRef.current = true;
+      console.log('🟢 ModalWrapper opening (pre-paint protection enabled), title:', title);
+    }
+
+    if (!isOpen && prevIsOpenRef.current) {
+      justOpenedRef.current = false;
+      openedAtRef.current = 0;
+    }
+
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, title]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
