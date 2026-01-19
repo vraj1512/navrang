@@ -200,8 +200,7 @@ const CustomerInstallments = () => {
 
             // Refresh data
             await Promise.all([
-              fetchInstallmentPlans(selectedCustomer.id),
-              fetchCustomerBalance(selectedCustomer.id),
+              fetchCustomerData(selectedCustomer.id),
               fetchPlanDetails(plan.id)
             ]);
 
