@@ -1,7 +1,10 @@
 import axios from 'axios';
 
 // Create axios instance with base configuration
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
+// Priority: process.env > import.meta.env > production fallback
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL ||
+                     import.meta.env.REACT_APP_BACKEND_URL ||
+                     'https://api.nj.zexus.co'; // Production backend fallback
 
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,

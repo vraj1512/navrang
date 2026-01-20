@@ -657,6 +657,43 @@ if not updated_plan:
 - Use `find_one_and_update` with conditional query instead of check-then-update
 - Add optimistic locking with `updated_at` timestamp for edit operations
 
+### Issue #6: Render Frontend Cannot Fetch Data - "No response received from server"
+
+**Symptom:** V2 page (`/customer-installments-v2`) shows error "Error loading customers: No response received from server" on Render production deployment.
+
+**Root Cause:** Missing environment variable fallback in `frontend/src/utils/api.js`.
+
+When `REACT_APP_BACKEND_URL` is not set in Render's environment variables:
+```javascript
+// BEFORE (BUG):
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
+// Both evaluate to undefined → API_BASE_URL = undefined
+// Axios tries: GET undefined/api/customers → Network error
+```
+
+**Solution Applied (2026-01-20):**
+- Added production backend URL as fallback in `api.js:4-7`
+```javascript
+// AFTER (FIXED):
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL ||
+                     import.meta.env.REACT_APP_BACKEND_URL ||
+                     'https://api.nj.zexus.co'; // Production fallback
+```
+
+**Priority Order:**
+1. `process.env.REACT_APP_BACKEND_URL` (local development `.env` file)
+2. `import.meta.env.REACT_APP_BACKEND_URL` (Vite/build-time env)
+3. `https://api.nj.zexus.co` (production fallback for Render)
+
+**Files Changed:**
+- `frontend/src/utils/api.js:4-7`
+
+**Prevention:**
+- Always provide production fallback for critical environment variables
+- Test deployment without `.env` file to catch missing env vars
+- Consider using `window.location.origin` for same-domain deployments
+- Document required environment variables in README/CLAUDE.md
+
 ---
 
 ## Development Guidelines
@@ -1158,8 +1195,12 @@ mongosh "mongodb://localhost:27017/navrang"
 
 ---
 
-## Recent Fixes (2026-01-19)
+## Recent Fixes
 
+### 2026-01-20
+5. ✅ **Render Frontend Fix:** Added production backend URL fallback in api.js (Issue #6)
+
+### 2026-01-19
 1. ✅ **Timeout Fix:** Optimized bulk overdue update to filter by query (debits.py)
 2. ✅ **Modal Fix:** Added 100ms delay + stopImmediatePropagation (6 files)
 3. ✅ **Payment History Fix:** Added payment_method field + graceful error handling
