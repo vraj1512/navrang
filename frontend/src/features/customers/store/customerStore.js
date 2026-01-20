@@ -42,22 +42,66 @@ const useCustomerStore = create(
 
           const response = await get(`/customers?${params}`);
 
-          // Backend returns "customers" key for paginated response
-          const customers = response.data.customers || response.data.items || response.data || [];
+          // Null safety: Check response exists and has data
+          if (!response || !response.data) {
+            throw new Error('No response received from server');
+          }
+
+          // Extract customers with fallback chain (matches V1 logic)
+          let customers = [];
+          let totalPages = 1;
+          let totalItems = 0;
+          let responsePage = currentPage;
+
+          // Priority 1: Check for "customers" key (current backend format)
+          if (response.data.customers && Array.isArray(response.data.customers)) {
+            customers = response.data.customers;
+            totalPages = response.data.total_pages || 1;
+            totalItems = response.data.total || customers.length;
+            responsePage = response.data.page || currentPage;
+          }
+          // Priority 2: Check for "items" key (legacy format)
+          else if (response.data.items && Array.isArray(response.data.items)) {
+            customers = response.data.items;
+            totalPages = response.data.total_pages || 1;
+            totalItems = response.data.total || customers.length;
+            responsePage = response.data.page || currentPage;
+          }
+          // Priority 3: Check if response.data is array directly (old non-paginated format)
+          else if (Array.isArray(response.data)) {
+            customers = response.data;
+            totalItems = customers.length;
+            totalPages = 1;
+            responsePage = 1;
+          }
+          // Priority 4: Empty response (no customers found)
+          else {
+            customers = [];
+            totalPages = 1;
+            totalItems = 0;
+            responsePage = currentPage;
+          }
 
           set({
             customers: customers,
-            totalPages: response.data.total_pages || 1,
-            totalItems: response.data.total || 0,
-            currentPage: response.data.page || currentPage,
+            totalPages: totalPages,
+            totalItems: totalItems,
+            currentPage: responsePage,
             isLoading: false,
+            error: null,
           });
 
           return response.data;
         } catch (error) {
           const errorMsg = error.response?.data?.detail || error.message || 'Failed to fetch customers';
-          set({ error: errorMsg, isLoading: false });
-          toast.error(`Error: ${errorMsg}`);
+          set({
+            error: errorMsg,
+            isLoading: false,
+            customers: [],
+            totalPages: 1,
+            totalItems: 0,
+          });
+          toast.error(`Error loading customers: ${errorMsg}`);
           throw error;
         }
       },
