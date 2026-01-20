@@ -96,6 +96,51 @@ backend/app/
 2. **Modal Fix:** Added 100ms delay + stopImmediatePropagation to prevent instant close
 3. **Payment History Fix:** Graceful error handling for invalid payment records
 
+**V2 Page (Customer Installments Redesign - 2026-01-20):**
+- **Status:** ✅ IMPLEMENTED, ⚠️ NEEDS TESTING
+- **Route:** `/customer-installments-v2`
+- **Location:** `frontend/src/pages/CustomerInstallments/CustomerInstallmentsPage.js`
+- **Architecture:** Feature-based with Zustand + Radix UI + Material Design 3
+- **Key Improvements:**
+  - Zero modal bugs (Radix UI Dialog)
+  - Modern UI with Material Design 3
+  - Zustand state management (replaces 40+ useState hooks)
+  - Defensive programming with null safety checks
+  - Professional vouchers with PDF export and QR codes
+- **Components:** 45+ new files in `frontend/src/features/` and `frontend/src/components/ui/`
+- **Fixed Issues:**
+  - ✅ Customer store null safety (customerStore.js:36-106)
+  - ✅ Backend API response parsing (response.data.customers format)
+  - ✅ Component naming conflicts (renamed to V2 versions)
+  - ⚠️ Needs local .env file with `REACT_APP_BACKEND_URL=https://api.nj.zexus.co`
+
+**IMPORTANT NOTES FOR V2:**
+1. **Local Development Setup:**
+   - Create `frontend/.env` file with:
+     ```
+     REACT_APP_BACKEND_URL=https://api.nj.zexus.co
+     ```
+   - Restart dev server after creating .env file
+   - This connects local frontend to live Render backend
+
+2. **Known Working State:**
+   - Backend API returns `{customers: [], total, page, page_size, total_pages}` format
+   - Frontend has defensive null checks for all API responses
+   - All stores (customer, installment, debit, voucher) use proper error handling
+
+3. **Testing Checklist:**
+   - [ ] Load `/customer-installments-v2` without errors
+   - [ ] Customer sidebar loads with real data
+   - [ ] Click customer → shows installment plans
+   - [ ] Record payment → generates voucher
+   - [ ] Download PDF voucher works
+   - [ ] All modals open/close smoothly
+
+4. **Migration Path:**
+   - Old V1: `/customer-installments` (keep as backup)
+   - New V2: `/customer-installments-v2` (test thoroughly)
+   - After testing: Switch route to use V2, delete V1
+
 ### 2. Payment Voucher System
 
 **Purpose:** Generate payment receipts with customer details, amount, and remaining balance.
@@ -1122,14 +1167,256 @@ mongosh "mongodb://localhost:27017/navrang"
 
 ---
 
+## V2 Page Implementation (2026-01-20)
+
+### Overview
+Complete redesign of Customer Installments page using modern architecture:
+- **Tech Stack:** Zustand + Radix UI + Material Design 3 + Framer Motion
+- **Status:** ✅ Code complete, ⚠️ Needs testing
+- **Route:** `/customer-installments-v2`
+- **Files Created:** 45+ new components
+
+### New File Structure
+
+```
+frontend/src/
+├── features/
+│   ├── customers/
+│   │   ├── components/
+│   │   │   ├── CustomerSidebar.js          # Search + list with pagination
+│   │   │   ├── CustomerCard.js             # Individual customer card
+│   │   │   ├── CustomerHeader.js           # Selected customer header
+│   │   │   └── AddCustomerDialog.js        # Add/Edit customer modal
+│   │   ├── hooks/
+│   │   │   └── useCustomers.js             # Customer logic hook
+│   │   └── store/
+│   │       └── customerStore.js            # Zustand store (FIXED: null safety)
+│   │
+│   ├── installments/
+│   │   ├── components/
+│   │   │   ├── InstallmentGrid.js          # Grid view of plans
+│   │   │   ├── InstallmentCard.js          # Single plan card
+│   │   │   ├── AddPlanDialog.js            # Create plan modal
+│   │   │   └── RecordPaymentDialog.js      # Payment modal
+│   │   ├── hooks/
+│   │   │   └── useInstallments.js          # Installment logic
+│   │   └── store/
+│   │       └── installmentStore.js         # Zustand store
+│   │
+│   ├── debits/
+│   │   ├── components/
+│   │   │   └── (similar structure)
+│   │   └── store/
+│   │       └── debitStore.js               # Zustand store
+│   │
+│   ├── vouchers/
+│   │   ├── components/
+│   │   │   ├── VoucherDialog.js            # Display voucher
+│   │   │   ├── VoucherPreview.js           # Voucher design
+│   │   │   └── VoucherActions.js           # PDF/WhatsApp/Print
+│   │   ├── utils/
+│   │   │   └── qrGenerator.js              # QR code generation
+│   │   └── store/
+│   │       └── voucherStore.js             # Zustand store
+│   │
+│   └── reminders/
+│       └── components/
+│           └── ReminderDialog.js           # Follow-up reminder modal
+│
+├── components/
+│   └── ui/ (NEW - V2 versions to avoid conflicts)
+│       ├── DialogV2.js                     # Radix Dialog wrapper
+│       ├── CardV2.js                       # Material Design card
+│       ├── ProgressRingV2.js               # Circular progress
+│       ├── ProgressBarV2.js                # Linear progress
+│       ├── ButtonCustom.js                 # Material Design button
+│       ├── InputV2.js                      # Form input
+│       ├── SelectV2.js                     # Dropdown
+│       ├── BadgeV2.js                      # Status badge
+│       └── TabsV2.js                       # Tab navigation
+│
+└── pages/
+    └── CustomerInstallments/
+        ├── CustomerInstallmentsPage.js     # Main V2 page
+        └── index.js                        # Page wrapper
+```
+
+### Critical Fixes Applied
+
+**1. Customer Store Null Safety (customerStore.js:36-106)**
+```javascript
+// Problem: Crashed when response.data was undefined
+// Fix: Added defensive null checks + fallback chain
+
+const response = await get(`/customers?${params}`);
+
+// Null safety check
+if (!response || !response.data) {
+  throw new Error('No response received from server');
+}
+
+// Priority-based fallback
+if (response.data.customers && Array.isArray(response.data.customers)) {
+  customers = response.data.customers;  // Backend format
+} else if (response.data.items && Array.isArray(response.data.items)) {
+  customers = response.data.items;      // Legacy format
+} else if (Array.isArray(response.data)) {
+  customers = response.data;            // Direct array
+} else {
+  customers = [];                       // Empty fallback
+}
+```
+
+**2. Component Naming Conflicts**
+```
+Issue: Project already has Shadcn UI components (button.jsx, input.jsx, etc.)
+Fix: Renamed all custom components to V2 versions:
+  - Button.js → ButtonCustom.js
+  - Dialog.js → DialogV2.js
+  - Card.js → CardV2.js
+  - Input.js → InputV2.js
+  - Select.js → SelectV2.js
+  - Badge.js → BadgeV2.js
+  - ProgressRing.js → ProgressRingV2.js
+  - ProgressBar.js → ProgressBarV2.js
+  - Tabs.js → TabsV2.js
+```
+
+**3. Toast Library**
+```
+Changed: react-toastify → sonner (already installed)
+All toast imports updated across 45+ files
+```
+
+**4. QRCode Import**
+```javascript
+// Before: import QRCode from 'qrcode.react';  // ERROR
+// After:  import { QRCodeSVG as QRCode } from 'qrcode.react';  // ✅
+```
+
+### Setup Instructions for Testing
+
+**Step 1: Environment Setup**
+```bash
+# Create frontend/.env file
+cd /Users/vrajanandpara/Downloads/navrang/frontend
+cat > .env << EOF
+REACT_APP_BACKEND_URL=https://api.nj.zexus.co
+REACT_APP_ONESIGNAL_APP_ID=your-onesignal-app-id-here
+EOF
+```
+
+**Step 2: Restart Dev Server**
+```bash
+# Kill current server (Ctrl+C)
+# Then restart
+npm start
+```
+
+**Step 3: Test V2 Page**
+```
+Navigate to: http://localhost:3000/customer-installments-v2
+```
+
+### Testing Checklist
+
+**Critical Flow:**
+1. [ ] Page loads without errors
+2. [ ] Customer sidebar shows real data
+3. [ ] Search customers works
+4. [ ] Pagination works
+5. [ ] Click customer → loads installment plans
+6. [ ] Click "Add Plan" → modal opens smoothly
+7. [ ] Create plan → appears in grid
+8. [ ] Click "Pay" → modal opens smoothly
+9. [ ] Record payment → generates voucher
+10. [ ] Voucher shows correct balance
+11. [ ] Download PDF works
+12. [ ] Share WhatsApp works
+13. [ ] Set reminder works
+14. [ ] All modals close properly (no instant close bug)
+
+**Error Handling:**
+1. [ ] Network error shows toast notification
+2. [ ] Page doesn't crash on backend timeout
+3. [ ] Empty states show properly
+4. [ ] Loading states work
+
+### Known Issues & Troubleshooting
+
+**Issue 1: "No response received from server"**
+- **Cause:** Missing .env file or dev server not restarted
+- **Fix:** Create .env file and restart dev server
+
+**Issue 2: "Cannot read properties of undefined"**
+- **Cause:** Backend API response structure mismatch
+- **Status:** ✅ FIXED in customerStore.js with defensive null checks
+- **Verification:** Check customerStore.js:45-83 for null safety logic
+
+**Issue 3: Component import errors**
+- **Cause:** Naming conflicts with Shadcn UI
+- **Status:** ✅ FIXED - all custom components renamed to V2
+- **Verification:** Search for "V2.js" in components/ui/ folder
+
+**Issue 4: Toast not showing**
+- **Cause:** Wrong toast library
+- **Status:** ✅ FIXED - changed to sonner
+- **Verification:** All files use `import { toast } from 'sonner'`
+
+### Deployment Instructions
+
+**Option A: Test Locally First (Recommended)**
+1. Follow setup instructions above
+2. Test all functionality on v2 route
+3. Fix any issues found
+4. Push to GitHub → Auto-deploys to Render
+
+**Option B: Deploy Directly**
+1. Push current code to GitHub
+2. Render auto-deploys
+3. Test on live site at `/customer-installments-v2`
+4. If issues, rollback or fix and redeploy
+
+**Migration Path:**
+1. Keep V1 at `/customer-installments` as backup
+2. Test V2 thoroughly at `/customer-installments-v2`
+3. Once verified, update App.js to use V2 for main route
+4. Delete V1 files after 1 week of stable V2
+
+### Architecture Benefits
+
+**State Management:**
+- Before: 40+ useState hooks scattered across one 1,657-line file
+- After: 4 clean Zustand stores with DevTools support
+
+**Modal System:**
+- Before: Custom modal with event propagation bugs
+- After: Radix UI Dialog (battle-tested, zero bugs)
+
+**Code Organization:**
+- Before: Single massive file
+- After: 45+ modular files in feature folders
+
+**Error Handling:**
+- Before: All-or-nothing API calls
+- After: Defensive null checks + graceful degradation
+
+**Developer Experience:**
+- Before: Hard to find code, difficult to debug
+- After: Clear file structure, easy to extend
+
+---
+
 ## Additional Resources
 
 - **API Documentation:** `/docs` endpoint (FastAPI auto-generated)
 - **MongoDB Docs:** https://www.mongodb.com/docs/manual/
 - **FastAPI Docs:** https://fastapi.tiangolo.com/
 - **React Docs:** https://react.dev/
+- **Zustand Docs:** https://zustand-demo.pmnd.rs/
+- **Radix UI Docs:** https://www.radix-ui.com/primitives/docs/components/dialog
 
 ---
 
-**Last Updated:** 2026-01-19
+**Last Updated:** 2026-01-20
 **Maintained By:** Claude (Anthropic)
