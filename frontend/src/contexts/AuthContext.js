@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
+  const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://api.nj.zexus.co';
 
   // 🔒 P1 FIX #5: Restore authentication on mount (httpOnly cookie ONLY)
   // Security: JWT never stored in localStorage (prevents XSS attacks)
