@@ -45,7 +45,7 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
       <DialogContent
         title={`Installment Plan Details`}
         description={`Customer: ${plan.customer_name}`}
-        size="xl"
+        size="lg"
       >
         <div className="plan-details-content">
           {/* Summary Cards */}
