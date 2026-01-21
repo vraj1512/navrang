@@ -9,6 +9,7 @@ import Select from '../../../components/ui/SelectV2';
 import Button from '../../../components/ui/ButtonCustom';
 import useInstallmentStore from '../store/installmentStore';
 import useVoucherStore from '../../vouchers/store/voucherStore';
+import { toast } from 'sonner';
 import './RecordPaymentDialog.css';
 
 const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
@@ -82,11 +83,16 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
         notes: formData.notes || null,
       };
 
+      console.log('📝 Recording payment:', paymentData);
+
       // Record payment and get fresh plan data
       const result = await recordPayment(paymentData);
+      console.log('✅ Payment recorded:', result);
 
       // Generate voucher with fresh data
-      await generateVoucher(result.payment, result.freshPlan);
+      console.log('🎫 Generating voucher...');
+      const voucher = await generateVoucher(result.payment, result.freshPlan);
+      console.log('✅ Voucher generated:', voucher);
 
       // Reset form
       setFormData({
@@ -102,10 +108,12 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
 
       // Call success callback with voucher flag
       if (onSuccess) {
+        console.log('🎉 Calling onSuccess to show voucher');
         onSuccess(true); // true means voucher should be shown
       }
     } catch (error) {
-      console.error('Payment recording failed:', error);
+      console.error('❌ Payment recording failed:', error);
+      toast.error(`Failed to record payment: ${error.message}`);
     }
   };
 
