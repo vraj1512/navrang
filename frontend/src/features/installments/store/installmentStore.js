@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { get, post, put, del } from '../../../utils/api';
+import { get as apiGet, post as apiPost, put as apiPut, del as apiDel } from '../../../utils/api';
 import { toast } from 'sonner';
 
 const useInstallmentStore = create(
@@ -31,7 +31,7 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await get(`/customers/${customerId}/installment-plans`);
+          const response = await apiGet(`/customers/${customerId}/installment-plans`);
 
           set({
             plans: response.data || [],
@@ -51,7 +51,7 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await post('/installment-plans', planData);
+          const response = await apiPost('/installment-plans', planData);
 
           toast.success('Installment plan created successfully!');
 
@@ -74,7 +74,7 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await put(`/installment-plans/${planId}`, planData);
+          const response = await apiPut(`/installment-plans/${planId}`, planData);
 
           toast.success('Installment plan updated successfully!');
 
@@ -103,7 +103,7 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          await del(`/installment-plans/${planId}`);
+          await apiDel(`/installment-plans/${planId}`);
 
           toast.success('Installment plan deleted successfully!');
 
@@ -133,9 +133,9 @@ const useInstallmentStore = create(
         try {
           // Fetch plan, schedule, and payments in parallel
           const [planResponse, scheduleResponse, paymentsResponse] = await Promise.all([
-            get(`/installment-plans/${planId}`),
-            get(`/installment-plans/${planId}/schedule`),
-            get(`/installment-plans/${planId}/payments`),
+            apiGet(`/installment-plans/${planId}`),
+            apiGet(`/installment-plans/${planId}/schedule`),
+            apiGet(`/installment-plans/${planId}/payments`),
           ]);
 
           set({
@@ -162,12 +162,12 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await post('/installment-payments', paymentData);
+          const response = await apiPost('/installment-payments', paymentData);
 
           toast.success('Payment recorded successfully!');
 
           // Fetch fresh plan data to ensure correct balance
-          const freshPlanResponse = await get(`/installment-plans/${paymentData.plan_id}`);
+          const freshPlanResponse = await apiGet(`/installment-plans/${paymentData.plan_id}`);
 
           // Update plan in list
           set((state) => ({
@@ -183,7 +183,7 @@ const useInstallmentStore = create(
 
           // Refresh payments list if plan is selected
           if (get().selectedPlan?.id === paymentData.plan_id) {
-            const paymentsResponse = await get(`/installment-plans/${paymentData.plan_id}/payments`);
+            const paymentsResponse = await apiGet(`/installment-plans/${paymentData.plan_id}/payments`);
             set({ payments: paymentsResponse.data || [] });
           }
 
@@ -200,7 +200,7 @@ const useInstallmentStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await put(`/installment-plans/${planId}`, {
+          const response = await apiPut(`/installment-plans/${planId}`, {
             follow_up_date: followUpDate,
           });
 
