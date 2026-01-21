@@ -1,17 +1,17 @@
-/* Installment Grid Redesign */
+/* Installment Grid - Redesigned */
 .installment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 24px;
-  padding-bottom: 40px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+  padding-bottom: 2rem;
   width: 100%;
 }
 
 /* Loading State */
 .installment-grid-loading {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
   width: 100%;
 }
 
@@ -19,13 +19,24 @@
   height: 380px;
   background: #ffffff;
   border-radius: 16px;
-  border: 1px solid #f3f4f6;
+  border: 1px solid #e2e8f0;
   position: relative;
   overflow: hidden;
 }
 
+.installment-card-skeleton::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1px solid #e2e8f0;
+}
+
 .installment-card-skeleton::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   right: 0;
@@ -34,12 +45,11 @@
   transform: translateX(-100%);
   background-image: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0) 0,
-    rgba(255, 255, 255, 0.2) 20%,
-    rgba(255, 255, 255, 0.5) 60%,
-    rgba(255, 255, 255, 0)
+    transparent 0%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 100%
   );
-  animation: shimmer 2s infinite;
+  animation: shimmer 1.5s ease-in-out infinite;
 }
 
 @keyframes shimmer {
@@ -54,20 +64,19 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60px 24px;
+  padding: 4rem 2rem;
   text-align: center;
   background: #ffffff;
   border-radius: 16px;
-  border: 2px dashed #e5e7eb;
-  margin-top: 20px;
-  height: 100%;
+  border: 2px dashed #e2e8f0;
+  margin-top: 1rem;
   min-height: 400px;
 }
 
-.empty-state-icon {
-  font-size: 3.5rem;
-  margin-bottom: 20px;
-  background: #f3f4f6;
+.installment-grid-empty .empty-state-icon {
+  font-size: 3rem;
+  margin-bottom: 1.25rem;
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
   width: 80px;
   height: 80px;
   display: flex;
@@ -76,25 +85,33 @@
   border-radius: 50%;
 }
 
-.empty-state-title {
+.installment-grid-empty .empty-state-title {
   font-size: 1.25rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0 0 8px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 0.5rem;
 }
 
-.empty-state-description {
+.installment-grid-empty .empty-state-description {
   font-size: 0.9375rem;
-  color: #6b7280;
-  margin: 0 0 24px;
+  color: #64748b;
+  margin: 0 0 1.5rem;
   max-width: 320px;
   line-height: 1.5;
 }
 
 /* Responsive */
+@media (max-width: 1024px) {
+  .installment-grid,
+  .installment-grid-loading {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+}
+
 @media (max-width: 768px) {
-  .installment-grid {
+  .installment-grid,
+  .installment-grid-loading {
     grid-template-columns: 1fr;
-    gap: 16px;
   }
 }

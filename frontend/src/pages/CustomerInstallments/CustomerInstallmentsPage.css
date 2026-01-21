@@ -1,22 +1,25 @@
-/* Customer Installments Page Redesign */
+/* Customer Installments Page - Complete Redesign */
 .customer-installments-page {
   display: flex;
-  height: 100vh;
-  background-color: #f3f4f6; /* Light gray background */
-  overflow: hidden; /* Prevent body scroll */
-  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+  max-height: 100vh;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-/* Sidebar Wrapper - Fixed width */
+/* Sidebar Wrapper */
 .customer-installments-page .customer-sidebar {
-  width: 350px;
+  width: 320px;
+  min-width: 320px;
+  max-width: 320px;
   flex-shrink: 0;
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid #e2e8f0;
   background: #ffffff;
   display: flex;
   flex-direction: column;
   z-index: 10;
-  box-shadow: 2px 0 8px rgba(0,0,0,0.02);
+  box-shadow: 4px 0 16px rgba(0, 0, 0, 0.03);
 }
 
 /* Main Content Area */
@@ -27,92 +30,129 @@
   overflow-y: auto;
   overflow-x: hidden;
   position: relative;
-  background-color: #f9fafb;
+  background: transparent;
+}
+
+/* Custom Scrollbar */
+.main-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.main-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.main-content::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.main-content::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 /* Content Container */
 .content-container {
-  padding: 32px;
-  max-width: 1600px;
+  padding: 2rem;
+  max-width: 1400px;
   margin: 0 auto;
   width: 100%;
-  height: 100%;
 }
 
-/* Main Content Header */
-.main-content-header {
+/* Content Actions Bar */
+.content-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.5rem;
   background: white;
-  padding: 20px 24px;
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
 }
 
-.main-content-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #111827;
+.content-actions h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1e293b;
   margin: 0;
-  letter-spacing: -0.02em;
 }
 
-.main-content-subtitle {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin-top: 4px;
-}
-
-/* Empty State - Centered */
+/* Empty State */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100%;
+  min-height: calc(100vh - 4rem);
   text-align: center;
-  color: #9ca3af;
-  padding: 20px;
+  padding: 2rem;
 }
 
 .empty-state-icon {
   font-size: 4rem;
-  margin-bottom: 16px;
-  color: #e5e7eb;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  width: 120px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.8; }
 }
 
 .empty-state-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 0.5rem;
 }
 
 .empty-state-description {
-  max-width: 300px;
-  line-height: 1.5;
-  color: #6b7280;
+  max-width: 360px;
+  line-height: 1.6;
+  color: #64748b;
+  font-size: 1rem;
 }
 
 /* Grid Layout for Installments */
 .installment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 24px;
-  padding-bottom: 40px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+  padding-bottom: 2rem;
 }
 
 /* Responsive adjustments */
-@media (max-width: 1024px) {
+@media (max-width: 1280px) {
   .customer-installments-page .customer-sidebar {
-    width: 300px;
+    width: 280px;
+    min-width: 280px;
+    max-width: 280px;
   }
   
   .content-container {
-    padding: 20px;
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 1024px) {
+  .customer-installments-page .customer-sidebar {
+    width: 260px;
+    min-width: 260px;
+    max-width: 260px;
+  }
+  
+  .installment-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 }
 
@@ -123,13 +163,24 @@
 
   .customer-installments-page .customer-sidebar {
     width: 100%;
+    min-width: 100%;
+    max-width: 100%;
     height: auto;
     max-height: 40vh;
     border-right: none;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e2e8f0;
   }
 
   .main-content {
-    height: 60vh;
+    flex: 1;
+    min-height: 60vh;
+  }
+  
+  .content-container {
+    padding: 1rem;
+  }
+  
+  .installment-grid {
+    grid-template-columns: 1fr;
   }
 }
