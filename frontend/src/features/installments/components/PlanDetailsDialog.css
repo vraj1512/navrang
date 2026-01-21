@@ -2,21 +2,21 @@
 .plan-details-content {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 /* Summary Cards Grid */
 .details-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
 }
 
 .summary-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
+  gap: 10px;
+  padding: 12px;
   background: #f9fafb;
   border-radius: 8px;
   border: 1px solid #e5e7eb;
@@ -26,9 +26,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
   flex-shrink: 0;
 }
 
@@ -85,7 +85,7 @@
 
 /* Progress Bar */
 .progress-section {
-  padding: 16px;
+  padding: 12px;
   background: #f9fafb;
   border-radius: 8px;
   border: 1px solid #e5e7eb;
@@ -127,7 +127,7 @@
 .details-tab-content {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 /* Details Section */
@@ -181,9 +181,9 @@
 .payment-history-table th,
 .schedule-table th {
   background: #f9fafb;
-  padding: 12px 16px;
+  padding: 8px 12px;
   text-align: left;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: #6b7280;
   text-transform: uppercase;
@@ -193,8 +193,8 @@
 
 .payment-history-table td,
 .schedule-table td {
-  padding: 12px 16px;
-  font-size: 0.875rem;
+  padding: 8px 12px;
+  font-size: 0.8rem;
   color: #374151;
   border-bottom: 1px solid #f3f4f6;
 }
