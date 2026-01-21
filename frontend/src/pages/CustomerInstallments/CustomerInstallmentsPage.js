@@ -95,18 +95,23 @@ const CustomerInstallmentsPage = () => {
             </p>
           </div>
         ) : (
-          <>
+          <div className="content-container">
             {/* Customer Header with Edit/Delete */}
             <CustomerHeader customer={selectedCustomer} />
 
-            {/* Add Plan Button */}
-            <div className="content-actions">
+            {/* Actions Bar */}
+            <div className="content-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: '600', color: '#374151', margin: 0 }}>
+                  Installment Plans
+                </h3>
+              </div>
               <Button
                 variant="primary"
                 onClick={handleAddPlan}
               >
                 <Plus className="w-4 h-4" />
-                Add Installment Plan
+                Add New Plan
               </Button>
             </div>
 
@@ -119,7 +124,7 @@ const CustomerInstallmentsPage = () => {
               onSetReminder={handleSetReminder}
               onAddPlan={handleAddPlan}
             />
-          </>
+          </div>
         )}
       </div>
 
