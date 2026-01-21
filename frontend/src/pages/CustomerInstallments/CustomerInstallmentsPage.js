@@ -6,6 +6,7 @@ import AddCustomerDialog from '../../features/customers/components/AddCustomerDi
 import InstallmentGrid from '../../features/installments/components/InstallmentGrid';
 import AddPlanDialog from '../../features/installments/components/AddPlanDialog';
 import RecordPaymentDialog from '../../features/installments/components/RecordPaymentDialog';
+import PlanDetailsDialog from '../../features/installments/components/PlanDetailsDialog';
 import ReminderDialog from '../../features/reminders/components/ReminderDialog';
 import VoucherDialog from '../../features/vouchers/components/VoucherDialog';
 import Button from '../../components/ui/ButtonCustom';
@@ -21,6 +22,7 @@ const CustomerInstallmentsPage = () => {
   const [showAddCustomerDialog, setShowAddCustomerDialog] = useState(false);
   const [showAddPlanDialog, setShowAddPlanDialog] = useState(false);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [showPlanDetailsDialog, setShowPlanDetailsDialog] = useState(false);
   const [showReminderDialog, setShowReminderDialog] = useState(false);
   const [showVoucherDialog, setShowVoucherDialog] = useState(false);
 
@@ -55,8 +57,8 @@ const CustomerInstallmentsPage = () => {
   };
 
   const handleViewDetails = (plan) => {
-    // TODO: Implement plan details view
-    console.log('View details:', plan);
+    setSelectedPlan(plan);
+    setShowPlanDetailsDialog(true);
   };
 
   const handleSetReminder = (plan) => {
@@ -138,6 +140,14 @@ const CustomerInstallmentsPage = () => {
         onOpenChange={setShowPaymentDialog}
         plan={selectedPlan}
         onSuccess={handlePaymentSuccess}
+      />
+
+      <PlanDetailsDialog
+        open={showPlanDetailsDialog}
+        onOpenChange={setShowPlanDetailsDialog}
+        plan={selectedPlan}
+        onPay={handlePay}
+        onSetReminder={handleSetReminder}
       />
 
       <ReminderDialog

@@ -124,7 +124,7 @@ const AddPlanDialog = ({ open, onOpenChange, customer }) => {
         description={`Customer: ${customer.name}`}
         size="md"
       >
-        <form onSubmit={handleSubmit} className="plan-form">
+        <form id="add-plan-form" onSubmit={handleSubmit} className="plan-form">
           {/* Total Amount */}
           <Input
             label="Total Amount"
@@ -207,27 +207,28 @@ const AddPlanDialog = ({ open, onOpenChange, customer }) => {
               </div>
             </div>
           )}
-
-          {/* Footer Actions */}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={isLoading}
-              disabled={isLoading}
-            >
-              Create Plan
-            </Button>
-          </DialogFooter>
         </form>
+
+        {/* Footer Actions - MOVED OUTSIDE FORM */}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleClose}
+            disabled={isLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            form="add-plan-form"
+            type="submit"
+            variant="primary"
+            loading={isLoading}
+            disabled={isLoading}
+          >
+            Create Plan
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

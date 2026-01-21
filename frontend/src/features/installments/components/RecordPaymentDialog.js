@@ -130,7 +130,7 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
         description={`Customer: ${plan.customer_name}`}
         size="md"
       >
-        <form onSubmit={handleSubmit} className="payment-form">
+        <form onSubmit={handleSubmit} className="payment-form" id="payment-form">
           {/* Plan Summary */}
           <div className="payment-summary">
             <div className="summary-item">
@@ -201,27 +201,28 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
               rows={3}
             />
           </div>
-
-          {/* Footer Actions */}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={isLoading}
-              disabled={isLoading}
-            >
-              Record Payment
-            </Button>
-          </DialogFooter>
         </form>
+
+        {/* Footer Actions - OUTSIDE form */}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleClose}
+            disabled={isLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="payment-form"
+            variant="primary"
+            loading={isLoading}
+            disabled={isLoading}
+          >
+            Record Payment
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
