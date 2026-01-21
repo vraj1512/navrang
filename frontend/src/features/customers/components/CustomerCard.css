@@ -1,59 +1,63 @@
-/* Customer Card */
+/* Customer Card Redesign */
 .customer-card {
   display: flex;
   align-items: center;
-  gap: 12px;
   padding: 12px;
-  background: white;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 10px;
+  background-color: #ffffff;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
   cursor: pointer;
-  transition: all 0.2s;
-  margin-bottom: 8px;
   position: relative;
+  overflow: hidden;
 }
 
 .customer-card:hover {
-  border-color: #d1d5db;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background-color: #f9fafb;
 }
 
 .customer-card-selected {
-  border-color: #6200EE;
-  background: #faf5ff;
+  background-color: #eef2ff; /* Indigo-50 */
+  border-color: #c7d2fe;
 }
 
 .customer-card-selected:hover {
-  border-color: #6200EE;
+  background-color: #e0e7ff;
 }
 
-/* Avatar */
+/* Avatar Section */
 .customer-card-avatar {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-right: 12px;
+  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
 }
 
-/* Info */
+/* Info Section */
 .customer-card-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .customer-card-name {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #111827;
-  margin: 0 0 6px;
+  color: #1f2937;
+  margin: 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .customer-card-detail {
@@ -62,40 +66,19 @@
   gap: 6px;
   font-size: 0.75rem;
   color: #6b7280;
-  margin-bottom: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.customer-card-detail:last-child {
-  margin-bottom: 0;
 }
 
 .customer-card-detail svg {
-  flex-shrink: 0;
+  opacity: 0.7;
 }
 
-/* Selected Indicator */
+/* Selection Indicator */
 .customer-card-indicator {
   position: absolute;
   left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 60%;
-  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  background-color: #4f46e5;
   border-radius: 0 4px 4px 0;
-}
-
-/* Mobile adjustments */
-@media (max-width: 640px) {
-  .customer-card {
-    padding: 14px;
-  }
-
-  .customer-card-avatar {
-    width: 52px;
-    height: 52px;
-  }
 }
