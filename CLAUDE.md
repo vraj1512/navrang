@@ -661,38 +661,47 @@ if not updated_plan:
 
 **Symptom:** V2 page (`/customer-installments-v2`) shows error "Error loading customers: No response received from server" on Render production deployment.
 
-**Root Cause:** Missing environment variable fallback in `frontend/src/utils/api.js`.
+**Root Cause #1 (Initial bug):** Missing environment variable fallback in `frontend/src/utils/api.js`.
 
-When `REACT_APP_BACKEND_URL` is not set in Render's environment variables:
+When `REACT_APP_BACKEND_URL` is not set:
 ```javascript
 // BEFORE (BUG):
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL;
 // Both evaluate to undefined → API_BASE_URL = undefined
-// Axios tries: GET undefined/api/customers → Network error
 ```
 
-**Solution Applied (2026-01-20):**
-- Added production backend URL as fallback in `api.js:4-7`
+**Root Cause #2 (Critical bug):** `import.meta` doesn't exist in Create React App.
+
+The line `import.meta.env.REACT_APP_BACKEND_URL` throws a runtime error because CRA doesn't support `import.meta` (that's Vite-only). This broke the entire API initialization.
+
+**Solution Applied (2026-01-21):**
+- Removed `import.meta.env` fallback (not supported in CRA)
+- Added production backend URL as fallback
+- Added debug console.log
+
 ```javascript
 // AFTER (FIXED):
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL ||
-                     import.meta.env.REACT_APP_BACKEND_URL ||
-                     'https://api.nj.zexus.co'; // Production fallback
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://api.nj.zexus.co';
+console.log('🔧 API Base URL:', API_BASE_URL); // Debug log
 ```
 
-**Priority Order:**
-1. `process.env.REACT_APP_BACKEND_URL` (local development `.env` file)
-2. `import.meta.env.REACT_APP_BACKEND_URL` (Vite/build-time env)
-3. `https://api.nj.zexus.co` (production fallback for Render)
+**Why this happened:**
+- `import.meta` is a Vite feature, not available in Create React App
+- CRA uses Webpack and only supports `process.env.REACT_APP_*`
+- At BUILD time, CRA replaces `process.env.REACT_APP_BACKEND_URL` with its value or `undefined`
+- At RUNTIME, if value was undefined, fallback kicks in: `undefined || 'https://api.nj.zexus.co'`
 
 **Files Changed:**
-- `frontend/src/utils/api.js:4-7`
+- `frontend/src/utils/api.js:4-11`
+
+**Verification:**
+- Check browser console for: `🔧 API Base URL: https://api.nj.zexus.co`
+- API calls should now work without setting `REACT_APP_BACKEND_URL` env var
 
 **Prevention:**
-- Always provide production fallback for critical environment variables
-- Test deployment without `.env` file to catch missing env vars
-- Consider using `window.location.origin` for same-domain deployments
-- Document required environment variables in README/CLAUDE.md
+- Don't mix Vite (`import.meta`) and CRA (`process.env`) syntax
+- Test production builds without environment variables
+- Add debug logs for critical configuration values
 
 ---
 
@@ -1197,8 +1206,11 @@ mongosh "mongodb://localhost:27017/navrang"
 
 ## Recent Fixes
 
+### 2026-01-21
+6. ✅ **CRITICAL: import.meta bug in CRA:** Removed import.meta.env (Vite-only feature) that was breaking API initialization in Create React App (Issue #6 - Root Cause #2)
+
 ### 2026-01-20
-5. ✅ **Render Frontend Fix:** Added production backend URL fallback in api.js (Issue #6)
+5. ✅ **Render Frontend Fix:** Added production backend URL fallback in api.js (Issue #6 - Root Cause #1)
 
 ### 2026-01-19
 1. ✅ **Timeout Fix:** Optimized bulk overdue update to filter by query (debits.py)
