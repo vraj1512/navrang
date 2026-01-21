@@ -703,6 +703,56 @@ console.log('🔧 API Base URL:', API_BASE_URL); // Debug log
 - Test production builds without environment variables
 - Add debug logs for critical configuration values
 
+### Issue #7: Zustand Store Naming Conflict - "No response received from server"
+
+**Symptom:** V2 page shows "Error loading customers: No response received from server" even after fixing API_BASE_URL. Browser shows API URL is correct, user is authenticated, but API calls fail.
+
+**Root Cause:** Naming conflict between API utility functions and Zustand store parameter.
+
+All V2 Zustand stores had this pattern:
+```javascript
+import { get, post, put, del } from '../../../utils/api';  // Line 3
+
+const useCustomerStore = create(
+  devtools(
+    (set, get) => ({  // Line 8 - Zustand's get parameter
+      fetchCustomers: async () => {
+        const response = await get('/customers?...');  // ❌ Calls Zustand's get, NOT API get!
+      }
+    })
+  )
+);
+```
+
+When the code called `get('/customers?...')`, JavaScript resolved it to the **Zustand `get` parameter** (which reads store state), NOT the **API `get` function** (which makes HTTP requests). This caused the API call to fail silently.
+
+**Solution Applied (2026-01-21):**
+- Renamed API imports to avoid conflict:
+```javascript
+import { get as apiGet, post as apiPost, put as apiPut, del as apiDel } from '../../../utils/api';
+
+// Now API calls work correctly:
+const response = await apiGet('/customers?...');  // ✅ Calls HTTP GET
+const currentPage = get().currentPage;             // ✅ Reads store state
+```
+
+**Files Fixed:**
+- `frontend/src/features/customers/store/customerStore.js`
+- `frontend/src/features/installments/store/installmentStore.js`
+- `frontend/src/features/debits/store/debitStore.js`
+
+**Debugging Steps Used:**
+1. Added console.log to see raw response object
+2. Discovered response was undefined (not null/empty)
+3. Traced issue to `get` function being called incorrectly
+4. Identified naming conflict with Zustand parameter
+
+**Prevention:**
+- Always use unique names for imported functions when working with Zustand
+- Recommended pattern: `import { get as apiGet, ... }` for API utilities
+- Add TypeScript for compile-time detection of such issues
+- Code review to catch parameter shadowing
+
 ---
 
 ## Development Guidelines
@@ -1207,6 +1257,7 @@ mongosh "mongodb://localhost:27017/navrang"
 ## Recent Fixes
 
 ### 2026-01-21
+7. ✅ **CRITICAL: Zustand naming conflict:** Fixed `get` function naming collision between API utils and Zustand store parameter - all V2 stores updated (Issue #7)
 6. ✅ **CRITICAL: import.meta bug in CRA:** Removed import.meta.env (Vite-only feature) that was breaking API initialization in Create React App (Issue #6 - Root Cause #2)
 
 ### 2026-01-20
