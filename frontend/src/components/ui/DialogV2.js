@@ -17,6 +17,22 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
 ));
 DialogOverlay.displayName = 'DialogOverlay';
 
+// Helper to separate footer from other children
+const separateFooter = (children) => {
+  let footer = null;
+  const otherChildren = [];
+
+  React.Children.forEach(children, (child) => {
+    if (React.isValidElement(child) && child.type?.displayName === 'DialogFooter') {
+      footer = child;
+    } else {
+      otherChildren.push(child);
+    }
+  });
+
+  return { footer, otherChildren };
+};
+
 const DialogContent = React.forwardRef(
   ({ className, children, title, description, size = 'md', showClose = true, ...props }, ref) => {
     const sizeClasses = {
@@ -26,6 +42,9 @@ const DialogContent = React.forwardRef(
       xl: 'dialog-content-xl',
       full: 'dialog-content-full'
     };
+
+    // Separate footer from other children
+    const { footer, otherChildren } = separateFooter(children);
 
     return (
       <DialogPortal>
@@ -50,7 +69,7 @@ const DialogContent = React.forwardRef(
               exit={{ opacity: 0, scale: 0.98 }}
               transition={{ duration: 0.15 }}
             >
-              {/* Header - Fixed */}
+              {/* Header - Fixed at top */}
               {(title || showClose) && (
                 <div className="dialog-header">
                   <div className="dialog-header-content">
@@ -74,8 +93,13 @@ const DialogContent = React.forwardRef(
                 </div>
               )}
 
-              {/* Body - Scrollable */}
-              <div className="dialog-body">{children}</div>
+              {/* Body - Scrollable, contains everything except footer */}
+              <div className="dialog-body">
+                {otherChildren}
+              </div>
+
+              {/* Footer - Fixed at bottom, OUTSIDE the scrollable body */}
+              {footer}
             </motion.div>
           </DialogPrimitive.Content>
         </AnimatePresence>
@@ -90,8 +114,10 @@ const DialogHeader = ({ className, ...props }) => (
 );
 DialogHeader.displayName = 'DialogHeader';
 
-const DialogFooter = ({ className, ...props }) => (
-  <div className={`dialog-footer ${className || ''}`} {...props} />
+const DialogFooter = ({ className, children, ...props }) => (
+  <div className={`dialog-footer ${className || ''}`} {...props}>
+    {children}
+  </div>
 );
 DialogFooter.displayName = 'DialogFooter';
 
