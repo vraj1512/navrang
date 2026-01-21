@@ -1,55 +1,67 @@
-/* Dialog Overlay - Full screen backdrop */
+/* ========================================
+   DIALOG V2 - PROPERLY CONTAINED MODAL
+   ======================================== */
+
+/* Overlay - Full screen backdrop */
 .dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 9998;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
 
-/* Dialog Content - Centered modal */
+/* Dialog Content - MUST stay within viewport */
 .dialog-content {
   position: fixed;
   z-index: 9999;
   background: #ffffff;
   border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  display: flex;
-  flex-direction: column;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   
-  /* CRITICAL: Center the dialog and constrain to viewport */
+  /* CRITICAL: Center and constrain to viewport */
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   
-  /* CRITICAL: Maximum height constraint */
-  max-height: calc(100vh - 40px);
-  max-height: calc(100dvh - 40px); /* Dynamic viewport height for mobile */
+  /* CRITICAL: Maximum height - leave padding from viewport edges */
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  
+  /* Flexbox layout for header/body/footer */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-/* Size variants - Width only, height is auto-calculated */
+/* Size variants */
 .dialog-content-sm {
-  width: min(400px, calc(100vw - 32px));
+  width: 380px;
+  max-width: calc(100vw - 32px);
 }
 
 .dialog-content-md {
-  width: min(500px, calc(100vw - 32px));
+  width: 480px;
+  max-width: calc(100vw - 32px);
 }
 
 .dialog-content-lg {
-  width: min(680px, calc(100vw - 32px));
+  width: 640px;
+  max-width: calc(100vw - 32px);
 }
 
 .dialog-content-xl {
-  width: min(860px, calc(100vw - 32px));
+  width: 800px;
+  max-width: calc(100vw - 32px);
 }
 
 .dialog-content-full {
-  width: min(1100px, calc(100vw - 32px));
+  width: 1000px;
+  max-width: calc(100vw - 32px);
 }
 
-/* Dialog Header - Fixed at top */
+/* Dialog Header - Fixed height, never scrolls */
 .dialog-header {
   display: flex;
   justify-content: space-between;
@@ -59,6 +71,12 @@
   flex-shrink: 0;
   background: #ffffff;
   border-radius: 12px 12px 0 0;
+  gap: 12px;
+}
+
+.dialog-header-content {
+  flex: 1;
+  min-width: 0;
 }
 
 .dialog-title {
@@ -67,31 +85,28 @@
   color: #111827;
   margin: 0;
   line-height: 1.4;
-  padding-right: 24px;
 }
 
 .dialog-description {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: #6b7280;
-  margin-top: 4px;
+  margin-top: 2px;
   line-height: 1.4;
 }
 
 .dialog-close {
-  position: absolute;
-  right: 12px;
-  top: 12px;
   background: transparent;
   border: none;
   color: #6b7280;
   cursor: pointer;
-  padding: 8px;
+  padding: 6px;
   border-radius: 6px;
   transition: all 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin: -4px -8px 0 0;
 }
 
 .dialog-close:hover {
@@ -104,53 +119,53 @@
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
 }
 
-/* Dialog Body - Scrollable content area */
+/* Dialog Body - SCROLLABLE content area */
 .dialog-body {
-  padding: 20px;
+  padding: 16px 20px;
   overflow-y: auto;
   overflow-x: hidden;
-  flex: 1;
-  min-height: 0; /* CRITICAL: Allow flex item to shrink */
+  flex: 1 1 auto;
+  min-height: 0; /* CRITICAL for flex shrinking */
   
   /* Smooth scrolling */
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Custom scrollbar for dialog body */
+/* Custom scrollbar */
 .dialog-body::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 
 .dialog-body::-webkit-scrollbar-track {
   background: #f1f5f9;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .dialog-body::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .dialog-body::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
 
-/* Dialog Footer - Fixed at bottom */
+/* Dialog Footer - Fixed height, never scrolls */
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 16px 20px;
+  padding: 12px 20px;
   border-top: 1px solid #e5e7eb;
   flex-shrink: 0;
   background: #f9fafb;
   border-radius: 0 0 12px 12px;
 }
 
-/* Section Header (for multi-section dialogs) */
+/* Section Header */
 .dialog-section-header {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 /* Screen reader only */
@@ -166,12 +181,15 @@
   border-width: 0;
 }
 
-/* Mobile adjustments - Full screen on small devices */
+/* ========================================
+   MOBILE RESPONSIVE
+   ======================================== */
 @media (max-width: 640px) {
   .dialog-content {
     width: 100% !important;
     max-width: 100% !important;
-    height: 100%;
+    height: 100vh;
+    height: 100dvh;
     max-height: 100vh;
     max-height: 100dvh;
     border-radius: 0;
@@ -190,7 +208,7 @@
   }
 
   .dialog-body {
-    padding: 16px;
+    padding: 14px 16px;
   }
 
   .dialog-footer {
@@ -201,28 +219,21 @@
   
   .dialog-footer button {
     flex: 1;
-    min-width: 120px;
+    min-width: 100px;
   }
 }
 
 /* Tablet adjustments */
-@media (min-width: 641px) and (max-width: 1024px) {
+@media (min-width: 641px) and (max-width: 900px) {
   .dialog-content {
-    max-height: calc(100vh - 60px);
+    max-height: calc(100vh - 40px);
   }
   
   .dialog-content-lg {
-    width: min(620px, calc(100vw - 40px));
+    width: 580px;
   }
   
   .dialog-content-xl {
-    width: min(760px, calc(100vw - 40px));
-  }
-}
-
-/* Larger screens */
-@media (min-width: 1025px) {
-  .dialog-content {
-    max-height: calc(100vh - 80px);
+    width: 700px;
   }
 }
