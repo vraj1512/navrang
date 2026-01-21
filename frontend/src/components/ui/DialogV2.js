@@ -35,7 +35,7 @@ const DialogContent = React.forwardRef(
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.15 }}
             />
           </DialogOverlay>
           <DialogPrimitive.Content
@@ -45,15 +45,15 @@ const DialogContent = React.forwardRef(
             {...props}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.15 }}
             >
-              {/* Header */}
+              {/* Header - Fixed */}
               {(title || showClose) && (
                 <div className="dialog-header">
-                  <div>
+                  <div className="dialog-header-content">
                     {title && (
                       <DialogPrimitive.Title className="dialog-title">
                         {title}
@@ -74,7 +74,7 @@ const DialogContent = React.forwardRef(
                 </div>
               )}
 
-              {/* Body */}
+              {/* Body - Scrollable */}
               <div className="dialog-body">{children}</div>
             </motion.div>
           </DialogPrimitive.Content>
