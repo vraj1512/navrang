@@ -1,24 +1,24 @@
-/* Plan Details Dialog - Redesigned */
+/* Plan Details Dialog - Compact Design */
 .plan-details-content {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
-/* Summary Cards Grid */
+/* Summary Cards Grid - Compact 2x2 */
 .details-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
+  gap: 10px;
 }
 
 .summary-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
+  gap: 10px;
+  padding: 10px 12px;
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid #e2e8f0;
 }
 
@@ -26,9 +26,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
@@ -58,7 +58,7 @@
 }
 
 .summary-card-label {
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -67,15 +67,15 @@
 }
 
 .summary-card-value {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .summary-card-meta {
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   color: #64748b;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .summary-card-meta.overdue {
@@ -83,24 +83,24 @@
   font-weight: 600;
 }
 
-/* Progress Bar */
+/* Progress Bar - Compact */
 .progress-section {
-  padding: 1rem;
+  padding: 10px 14px;
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid #e2e8f0;
 }
 
 .progress-bar-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 6px;
 }
 
 .progress-bar-track {
-  height: 10px;
+  height: 8px;
   background: #e2e8f0;
-  border-radius: 6px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -108,12 +108,12 @@
   height: 100%;
   background: linear-gradient(90deg, #7c3aed 0%, #a855f7 100%);
   transition: width 0.3s ease;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .progress-bar-label {
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #7c3aed;
 }
@@ -127,52 +127,56 @@
 .details-tab-content {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
-/* Details Section */
+/* Details Section - Compact */
 .details-section {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 8px;
 }
 
 .details-section-title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 1rem;
+  gap: 6px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: #0f172a;
   margin: 0;
-  padding-bottom: 0.75rem;
+  padding-bottom: 8px;
   border-bottom: 2px solid #e2e8f0;
 }
 
 .details-section-title svg {
   color: #6366f1;
+  width: 18px;
+  height: 18px;
 }
 
 .details-loading {
-  padding: 2rem;
+  padding: 1.5rem;
   text-align: center;
   color: #64748b;
   font-size: 0.875rem;
 }
 
 .details-empty {
-  padding: 2rem;
+  padding: 1.5rem;
   text-align: center;
   color: #94a3b8;
   font-size: 0.875rem;
 }
 
-/* Tables */
+/* Tables - Compact */
 .payment-history-table,
 .schedule-table {
   overflow-x: auto;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid #e2e8f0;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
 .payment-history-table table,
@@ -185,21 +189,24 @@
 .payment-history-table th,
 .schedule-table th {
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  padding: 0.625rem 0.875rem;
+  padding: 8px 10px;
   text-align: left;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 1px solid #e2e8f0;
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .payment-history-table td,
 .schedule-table td {
-  padding: 0.625rem 0.875rem;
-  font-size: 0.8125rem;
+  padding: 8px 10px;
+  font-size: 0.75rem;
   color: #334155;
   border-bottom: 1px solid #f1f5f9;
 }
@@ -218,23 +225,24 @@
   font-weight: 600;
   color: #0f172a;
   font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-size: 0.75rem;
 }
 
 .notes-cell {
-  max-width: 180px;
+  max-width: 140px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #64748b;
 }
 
-/* Badges */
+/* Badges - Compact */
 .payment-method-badge,
 .payment-type-badge {
   display: inline-block;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.6875rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.625rem;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -251,9 +259,9 @@
 
 .status-badge {
   display: inline-block;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 0.6875rem;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.625rem;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -289,26 +297,32 @@
 /* Mobile Responsive */
 @media (max-width: 768px) {
   .details-summary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  
+  .summary-card {
+    padding: 8px 10px;
+  }
+  
+  .summary-card-icon {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .summary-card-value {
+    font-size: 0.875rem;
   }
 
   .payment-history-table,
   .schedule-table {
-    font-size: 0.75rem;
+    max-height: 150px;
   }
 
   .payment-history-table td,
   .schedule-table td,
   .payment-history-table th,
   .schedule-table th {
-    padding: 0.5rem 0.625rem;
-  }
-  
-  .summary-card {
-    padding: 0.75rem;
-  }
-  
-  .summary-card-value {
-    font-size: 1rem;
+    padding: 6px 8px;
   }
 }
