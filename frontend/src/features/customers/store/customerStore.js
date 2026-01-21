@@ -41,9 +41,22 @@ const useCustomerStore = create(
           });
 
           console.log('🔍 CustomerStore: Fetching customers with URL:', `/customers?${params}`);
-          const response = await apiGet(`/customers?${params}`);
-          console.log('🔍 CustomerStore: Raw response:', response);
-          console.log('🔍 CustomerStore: Response.data:', response?.data);
+
+          let response;
+          try {
+            response = await apiGet(`/customers?${params}`);
+            console.log('🔍 CustomerStore: Raw response:', response);
+            console.log('🔍 CustomerStore: Response.data:', response?.data);
+          } catch (apiError) {
+            console.error('❌ CustomerStore: apiGet threw error:', apiError);
+            console.error('❌ CustomerStore: Error details:', {
+              message: apiError.message,
+              response: apiError.response,
+              status: apiError.response?.status,
+              data: apiError.response?.data
+            });
+            throw apiError;
+          }
 
           // Null safety: Check response exists and has data
           if (!response || !response.data) {
