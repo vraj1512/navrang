@@ -1,5 +1,6 @@
 /* ========================================
    DIALOG V2 - PROPERLY CONTAINED MODAL
+   Footer is NOW outside scrollable area
    ======================================== */
 
 /* Overlay - Full screen backdrop */
@@ -12,7 +13,7 @@
   -webkit-backdrop-filter: blur(4px);
 }
 
-/* Dialog Content - MUST stay within viewport */
+/* Dialog Content Container */
 .dialog-content {
   position: fixed;
   z-index: 9999;
@@ -20,16 +21,16 @@
   border-radius: 12px;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   
-  /* CRITICAL: Center and constrain to viewport */
+  /* Center in viewport */
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   
-  /* CRITICAL: Maximum height - leave padding from viewport edges */
+  /* CRITICAL: Constrain to viewport */
   max-height: calc(100vh - 48px);
   max-height: calc(100dvh - 48px);
   
-  /* Flexbox layout for header/body/footer */
+  /* Flex layout for header/body/footer */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -61,14 +62,14 @@
   max-width: calc(100vw - 32px);
 }
 
-/* Dialog Header - Fixed height, never scrolls */
+/* Dialog Header - FIXED, never scrolls */
 .dialog-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   padding: 16px 20px;
   border-bottom: 1px solid #e5e7eb;
-  flex-shrink: 0;
+  flex: 0 0 auto; /* Don't grow, don't shrink */
   background: #ffffff;
   border-radius: 12px 12px 0 0;
   gap: 12px;
@@ -105,7 +106,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   margin: -4px -8px 0 0;
 }
 
@@ -119,20 +120,19 @@
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
 }
 
-/* Dialog Body - SCROLLABLE content area */
+/* Dialog Body - SCROLLABLE content */
 .dialog-body {
   padding: 16px 20px;
   overflow-y: auto;
   overflow-x: hidden;
-  flex: 1 1 auto;
-  min-height: 0; /* CRITICAL for flex shrinking */
+  flex: 1 1 auto; /* Grow and shrink as needed */
+  min-height: 0; /* CRITICAL: Allow flex item to shrink below content size */
   
   /* Smooth scrolling */
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Custom scrollbar */
+/* Scrollbar styling */
 .dialog-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -151,14 +151,14 @@
   background: #94a3b8;
 }
 
-/* Dialog Footer - Fixed height, never scrolls */
+/* Dialog Footer - FIXED at bottom, never scrolls */
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 20px;
   border-top: 1px solid #e5e7eb;
-  flex-shrink: 0;
+  flex: 0 0 auto; /* Don't grow, don't shrink */
   background: #f9fafb;
   border-radius: 0 0 12px 12px;
 }
@@ -182,7 +182,7 @@
 }
 
 /* ========================================
-   MOBILE RESPONSIVE
+   MOBILE - Full screen modal
    ======================================== */
 @media (max-width: 640px) {
   .dialog-content {
@@ -223,7 +223,7 @@
   }
 }
 
-/* Tablet adjustments */
+/* Tablet */
 @media (min-width: 641px) and (max-width: 900px) {
   .dialog-content {
     max-height: calc(100vh - 40px);
