@@ -1,17 +1,17 @@
-/* Select Wrapper */
+/* Select Wrapper - Compact */
 .select-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .select-full-width {
   width: 100%;
 }
 
-/* Select Label */
+/* Select Label - Compact */
 .select-label {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #374151;
   display: flex;
@@ -20,71 +20,77 @@
 }
 
 .select-required {
-  color: #B00020;
+  color: #dc2626;
 }
 
-/* Select Field */
+/* Select Field - Compact */
 .select {
-  padding: 10px 14px;
-  font-size: 1rem;
-  color: #111827;
-  background: white;
-  border: 2px solid #d1d5db;
+  padding: 8px 12px;
+  font-size: 0.9375rem;
+  color: #0f172a;
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
   border-radius: 8px;
   outline: none;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
   font-family: inherit;
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath fill='%236b7280' d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath fill='%2364748b' d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 40px;
+  background-position: right 10px center;
+  padding-right: 36px;
+  height: 40px;
 }
 
 .select:hover:not(:disabled) {
-  border-color: #9ca3af;
+  border-color: #cbd5e1;
 }
 
 .select:focus {
-  border-color: #6200EE;
-  box-shadow: 0 0 0 3px rgba(98, 0, 238, 0.1);
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
 .select:disabled {
-  background-color: #f3f4f6;
-  color: #9ca3af;
+  background-color: #f8fafc;
+  color: #94a3b8;
   cursor: not-allowed;
 }
 
 /* Error State */
 .select-error {
-  border-color: #B00020;
+  border-color: #dc2626;
 }
 
 .select-error:focus {
-  border-color: #B00020;
-  box-shadow: 0 0 0 3px rgba(176, 0, 32, 0.1);
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
 }
 
 .select-error-text {
   font-size: 0.75rem;
-  color: #B00020;
-  margin-top: -2px;
+  color: #dc2626;
+  margin-top: 2px;
 }
 
 /* Helper Text */
 .select-helper-text {
   font-size: 0.75rem;
-  color: #6b7280;
-  margin-top: -2px;
+  color: #64748b;
+  margin-top: 2px;
 }
 
 /* Mobile adjustments */
 @media (max-width: 640px) {
   .select {
-    padding: 12px 16px;
-    padding-right: 44px;
+    padding: 10px 12px;
+    padding-right: 40px;
     font-size: 16px; /* Prevents zoom on iOS */
+    height: 44px;
+  }
+  
+  .select-label {
+    font-size: 0.75rem;
   }
 }
