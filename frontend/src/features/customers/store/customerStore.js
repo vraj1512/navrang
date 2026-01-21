@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { get, post, put, del } from '../../../utils/api';
+import { get as apiGet, post as apiPost, put as apiPut, del as apiDel } from '../../../utils/api';
 import { toast } from 'sonner';
 
 const useCustomerStore = create(
@@ -40,10 +40,14 @@ const useCustomerStore = create(
             ...(searchQuery && { search: searchQuery }),
           });
 
-          const response = await get(`/customers?${params}`);
+          console.log('🔍 CustomerStore: Fetching customers with URL:', `/customers?${params}`);
+          const response = await apiGet(`/customers?${params}`);
+          console.log('🔍 CustomerStore: Raw response:', response);
+          console.log('🔍 CustomerStore: Response.data:', response?.data);
 
           // Null safety: Check response exists and has data
           if (!response || !response.data) {
+            console.error('❌ CustomerStore: Response or response.data is null/undefined', { response });
             throw new Error('No response received from server');
           }
 
@@ -110,7 +114,7 @@ const useCustomerStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await post('/customers', customerData);
+          const response = await apiPost('/customers', customerData);
 
           toast.success('Customer added successfully!');
 
@@ -131,7 +135,7 @@ const useCustomerStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          const response = await put(`/customers/${customerId}`, customerData);
+          const response = await apiPut(`/customers/${customerId}`, customerData);
 
           toast.success('Customer updated successfully!');
 
@@ -160,7 +164,7 @@ const useCustomerStore = create(
         set({ isLoading: true, error: null });
 
         try {
-          await del(`/customers/${customerId}`);
+          await apiDel(`/customers/${customerId}`);
 
           toast.success('Customer deleted successfully!');
 

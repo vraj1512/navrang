@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { get, post, put, del } from '../../../utils/api';
+import { get as apiGet, post as apiPost, put as apiPut, del as apiDel } from '../../../utils/api';
 import { createCustomerDebit, getCustomerDebits, recordDebitPayment, updateCustomerDebit, deleteCustomerDebit } from '../../../utils/api';
 import { toast } from 'sonner';
 
@@ -132,7 +132,7 @@ const useDebitStore = create(
           toast.success('Payment recorded successfully!');
 
           // Fetch fresh debit data to ensure correct balance
-          const freshDebitResponse = await get(`/customer-debits/${debitId}`);
+          const freshDebitResponse = await apiGet(`/customer-debits/${debitId}`);
 
           // Update debit in list
           set((state) => ({
