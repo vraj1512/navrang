@@ -1,181 +1,135 @@
-/* Customer Installments Page */
+/* Customer Installments Page Redesign */
 .customer-installments-page {
   display: flex;
   height: 100vh;
-  background: #f9fafb;
+  background-color: #f3f4f6; /* Light gray background */
+  overflow: hidden; /* Prevent body scroll */
+  font-family: 'Inter', sans-serif;
 }
 
-/* Main Content */
+/* Sidebar Wrapper - Fixed width */
+.customer-installments-page .customer-sidebar {
+  width: 350px;
+  flex-shrink: 0;
+  border-right: 1px solid #e5e7eb;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  box-shadow: 2px 0 8px rgba(0,0,0,0.02);
+}
+
+/* Main Content Area */
 .main-content {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  background-color: #f9fafb;
+}
+
+/* Content Container */
+.content-container {
   padding: 32px;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
 }
 
 /* Main Content Header */
 .main-content-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 32px;
+  align-items: center;
+  margin-bottom: 24px;
+  background: white;
+  padding: 20px 24px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border: 1px solid #e5e7eb;
 }
 
 .main-content-title {
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #111827;
-  margin: 0 0 4px;
+  margin: 0;
+  letter-spacing: -0.02em;
 }
 
 .main-content-subtitle {
-  font-size: 1rem;
+  font-size: 0.875rem;
   color: #6b7280;
-  margin: 0;
+  margin-top: 4px;
 }
 
-/* Content Actions */
-.content-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 24px;
-}
-
-/* Empty State */
+/* Empty State - Centered */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 80px 24px;
+  height: 100%;
   text-align: center;
+  color: #9ca3af;
+  padding: 20px;
 }
 
 .empty-state-icon {
   font-size: 4rem;
   margin-bottom: 16px;
-  opacity: 0.5;
+  color: #e5e7eb;
 }
 
 .empty-state-title {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
-  margin: 0 0 8px;
+  color: #374151;
+  margin-bottom: 8px;
 }
 
 .empty-state-description {
-  font-size: 1rem;
+  max-width: 300px;
+  line-height: 1.5;
   color: #6b7280;
-  margin: 0 0 24px;
-  max-width: 400px;
 }
 
-/* Installment Plans Section */
-.installment-plans-section {
-  margin-top: 32px;
-}
-
-/* Plans Grid */
-.installment-plans-grid {
+/* Grid Layout for Installments */
+.installment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 24px;
+  padding-bottom: 40px;
 }
 
-/* Loading Skeleton */
-.plans-loading {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 24px;
-}
-
-.plan-card-skeleton {
-  height: 450px;
-  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 12px;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-/* Scrollbar styling */
-.main-content::-webkit-scrollbar {
-  width: 8px;
-}
-
-.main-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.main-content::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 4px;
-}
-
-.main-content::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-/* Tablet adjustments */
+/* Responsive adjustments */
 @media (max-width: 1024px) {
-  .installment-plans-grid,
-  .plans-loading {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 20px;
+  .customer-installments-page .customer-sidebar {
+    width: 300px;
+  }
+  
+  .content-container {
+    padding: 20px;
   }
 }
 
-/* Mobile adjustments */
 @media (max-width: 768px) {
   .customer-installments-page {
     flex-direction: column;
   }
 
-  .main-content {
-    padding: 20px;
-  }
-
-  .main-content-header {
-    flex-direction: column;
-    gap: 16px;
-    align-items: stretch;
-  }
-
-  .main-content-header button {
+  .customer-installments-page .customer-sidebar {
     width: 100%;
+    height: auto;
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid #e5e7eb;
   }
 
-  .main-content-title {
-    font-size: 1.75rem;
-  }
-
-  .installment-plans-grid,
-  .plans-loading {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .empty-state {
-    padding: 60px 16px;
-  }
-
-  .empty-state-icon {
-    font-size: 3rem;
-  }
-
-  .empty-state-title {
-    font-size: 1.25rem;
-  }
-
-  .empty-state-description {
-    font-size: 0.9375rem;
+  .main-content {
+    height: 60vh;
   }
 }
