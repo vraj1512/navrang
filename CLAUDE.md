@@ -1257,6 +1257,9 @@ mongosh "mongodb://localhost:27017/navrang"
 ## Recent Fixes
 
 ### 2026-01-21
+10. ✅ **V2 Voucher Debugging:** Added comprehensive logging to trace voucher generation flow
+9. ✅ **V2 Plan Details Dialog:** Created full-featured modal with payment history, schedule, and stats
+8. ✅ **V2 Modal Scrolling:** Fixed dialog footers being cut off by moving them outside form tags
 7. ✅ **CRITICAL: Zustand naming conflict:** Fixed `get` function naming collision between API utils and Zustand store parameter - all V2 stores updated (Issue #7)
 6. ✅ **CRITICAL: import.meta bug in CRA:** Removed import.meta.env (Vite-only feature) that was breaking API initialization in Create React App (Issue #6 - Root Cause #2)
 
@@ -1345,7 +1348,47 @@ frontend/src/
         └── index.js                        # Page wrapper
 ```
 
-### Critical Fixes Applied
+### Critical UX Fixes Applied (2026-01-21)
+
+**1. Modal Scrolling Fixed**
+- **Problem:** Dialog footers (Cancel/Submit buttons) were scrolling off-screen in AddPlanDialog and RecordPaymentDialog
+- **Root Cause:** DialogFooter was inside the `<form>` tag, making it part of scrollable content
+- **Solution:**
+  - Moved DialogFooter outside `<form>` tag but inside DialogContent
+  - Added `form="form-id"` attribute to submit buttons to link them to the form
+  - Footer now stays fixed at bottom while form content scrolls
+- **Files Fixed:**
+  - `frontend/src/features/installments/components/RecordPaymentDialog.js`
+  - `frontend/src/features/installments/components/AddPlanDialog.js`
+
+**2. Plan Details Dialog Created**
+- **Problem:** No way to view payment history, schedule, or detailed stats for installment plans
+- **Solution:** Created comprehensive PlanDetailsDialog component with:
+  - **Summary Cards:** Total amount, paid amount, remaining balance, schedule status
+  - **Progress Bar:** Visual progress indicator with percentage
+  - **Payment History Table:** All recorded payments with date, amount, method, type, notes
+  - **Schedule Table:** All due dates with status (pending, paid, overdue)
+  - **Actions:** Set Reminder, Record Payment buttons
+  - Responsive design for mobile
+- **Files Created:**
+  - `frontend/src/features/installments/components/PlanDetailsDialog.js`
+  - `frontend/src/features/installments/components/PlanDetailsDialog.css`
+- **Integration:**
+  - Updated `CustomerInstallmentsPage.js` to add PlanDetailsDialog
+  - `handleViewDetails` now opens the details modal
+  - Fetches fresh data (payments + schedules) on open using `fetchPlanDetails`
+
+**3. Voucher Generation Debugging**
+- **Added:** Comprehensive console.log debugging to track voucher generation flow
+- **Logs:**
+  - Payment data before recording
+  - Result after payment recorded
+  - Voucher generation start/complete
+  - onSuccess callback trigger
+- **Error Handling:** Added toast.error for better user feedback
+- **File Updated:** `frontend/src/features/installments/components/RecordPaymentDialog.js`
+
+### Original Critical Fixes Applied (2026-01-20)
 
 **1. Customer Store Null Safety (customerStore.js:36-106)**
 ```javascript
