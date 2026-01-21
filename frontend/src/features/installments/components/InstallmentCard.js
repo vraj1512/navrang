@@ -1,6 +1,6 @@
 import React from 'react';
-import { Calendar, DollarSign, TrendingUp, AlertCircle } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/CardV2';
+import { Calendar, DollarSign, TrendingUp, AlertCircle, Clock } from 'lucide-react';
+import { Card } from '../../../components/ui/CardV2';
 import ProgressRing from '../../../components/ui/ProgressRingV2';
 import Badge from '../../../components/ui/BadgeV2';
 import Button from '../../../components/ui/ButtonCustom';
@@ -17,12 +17,7 @@ const InstallmentCard = ({ plan, onPay, onViewDetails, onSetReminder }) => {
     if (plan.status === 'completed' || plan.remaining_amount <= 0) {
       return { type: 'success', label: 'Completed', color: 'success' };
     }
-
-    // Check if overdue (simple check - can be enhanced)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    // This is simplified - you'd check against actual schedule dates
+    // Simple status logic
     return { type: 'default', label: 'Active', color: 'primary' };
   };
 
@@ -48,111 +43,103 @@ const InstallmentCard = ({ plan, onPay, onViewDetails, onSetReminder }) => {
   };
 
   return (
-    <Card elevation={1} hover className="installment-card">
-      <CardHeader>
-        <div className="installment-card-header-content">
-          <CardTitle className="installment-card-title">
+    <div className="installment-card">
+      {/* Header */}
+      <div className="installment-card-header">
+        <div className="installment-card-title-group">
+          <div className="installment-card-customer">
             {plan.customer_name || 'Unknown Customer'}
-          </CardTitle>
-          <Badge variant={status.color} size="sm">
-            {status.label}
-          </Badge>
+          </div>
+          <div className="installment-card-id">ID: {plan.id?.slice(-6) || '...'}</div>
         </div>
-      </CardHeader>
+        <Badge variant={status.color} size="sm">
+          {status.label}
+        </Badge>
+      </div>
 
-      <CardContent>
-        {/* Progress Ring */}
-        <div className="installment-card-progress">
+      {/* Body */}
+      <div className="installment-card-body">
+        {/* Progress */}
+        <div className="installment-card-progress-wrapper">
           <ProgressRing
             progress={progress}
-            size={120}
-            strokeWidth={10}
+            size={100}
+            strokeWidth={8}
             status={status.type}
             showPercentage={true}
           />
         </div>
 
-        {/* Amounts */}
-        <div className="installment-card-amounts">
-          <div className="amount-item">
-            <div className="amount-label">
-              <DollarSign className="w-4 h-4" />
-              <span>Total</span>
+        {/* Stats Grid */}
+        <div className="installment-card-stats">
+          <div className="stat-item">
+            <div className="stat-label">
+              <TrendingUp className="w-3 h-3" />
+              Paid
             </div>
-            <div className="amount-value">{formatCurrency(plan.total_amount)}</div>
+            <div className="stat-value paid">{formatCurrency(plan.paid_amount || 0)}</div>
           </div>
-
-          <div className="amount-item">
-            <div className="amount-label">
-              <TrendingUp className="w-4 h-4" />
-              <span>Paid</span>
+          <div className="stat-item">
+            <div className="stat-label">
+              <AlertCircle className="w-3 h-3" />
+              Remaining
             </div>
-            <div className="amount-value amount-paid">{formatCurrency(plan.paid_amount || 0)}</div>
-          </div>
-
-          <div className="amount-item">
-            <div className="amount-label">
-              <AlertCircle className="w-4 h-4" />
-              <span>Remaining</span>
-            </div>
-            <div className="amount-value amount-remaining">{formatCurrency(plan.remaining_amount)}</div>
+            <div className="stat-value remaining">{formatCurrency(plan.remaining_amount)}</div>
           </div>
         </div>
 
         {/* Schedule Info */}
         <div className="installment-card-info">
-          <div className="info-item">
-            <Calendar className="w-4 h-4" />
-            <span>₹{formatCurrency(plan.installment_amount)} / {plan.frequency}</span>
+          <div className="info-badge">
+            <Calendar className="w-3 h-3" />
+            <span>₹{plan.installment_amount?.toLocaleString('en-IN')}/{plan.frequency === 'monthly' ? 'mo' : 'wk'}</span>
           </div>
-          {plan.start_date && (
-            <div className="info-item">
-              <span className="info-label">Started:</span>
-              <span>{formatDate(plan.start_date)}</span>
-            </div>
-          )}
+          <div className="info-badge">
+            <Clock className="w-3 h-3" />
+            <span>Started {formatDate(plan.start_date)}</span>
+          </div>
         </div>
-      </CardContent>
+      </div>
 
-      <CardFooter>
-        <div className="installment-card-actions">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onViewDetails(plan);
-            }}
-          >
-            Details
-          </Button>
-          {plan.status !== 'completed' && plan.remaining_amount > 0 && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSetReminder(plan);
-                }}
-              >
-                Remind
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPay(plan);
-                }}
-              >
-                Pay
-              </Button>
-            </>
-          )}
-        </div>
-      </CardFooter>
-    </Card>
+      {/* Footer Actions */}
+      <div className="installment-card-footer">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onViewDetails(plan);
+          }}
+        >
+          Details
+        </Button>
+        
+        {plan.status !== 'completed' && plan.remaining_amount > 0 && (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSetReminder(plan);
+              }}
+            >
+              Remind
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPay(plan);
+              }}
+            >
+              Pay Now
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
   );
 };
 
