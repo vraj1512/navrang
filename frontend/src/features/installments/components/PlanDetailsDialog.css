@@ -1,24 +1,27 @@
-/* Plan Details Dialog - Compact Design */
+/* ========================================
+   PLAN DETAILS DIALOG - COMPACT & CONTAINED
+   ======================================== */
+
 .plan-details-content {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
 }
 
-/* Summary Cards Grid - Compact 2x2 */
+/* Summary Cards - 2x2 Grid */
 .details-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 8px;
 }
 
 .summary-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 10px;
+  background: #f8fafc;
+  border-radius: 8px;
   border: 1px solid #e2e8f0;
 }
 
@@ -26,29 +29,34 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   flex-shrink: 0;
 }
 
+.summary-card-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
 .summary-icon-total {
-  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  background: #ede9fe;
   color: #7c3aed;
 }
 
 .summary-icon-paid {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  background: #d1fae5;
   color: #059669;
 }
 
 .summary-icon-remaining {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  background: #fef3c7;
   color: #d97706;
 }
 
 .summary-icon-schedule {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  background: #dbeafe;
   color: #2563eb;
 }
 
@@ -62,20 +70,19 @@
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 2px;
+  letter-spacing: 0.03em;
 }
 
 .summary-card-value {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
+  line-height: 1.2;
 }
 
 .summary-card-meta {
   font-size: 0.6875rem;
   color: #64748b;
-  margin-top: 1px;
 }
 
 .summary-card-meta.overdue {
@@ -83,18 +90,18 @@
   font-weight: 600;
 }
 
-/* Progress Bar - Compact */
+/* Progress Bar */
 .progress-section {
-  padding: 10px 14px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-radius: 8px;
   border: 1px solid #e2e8f0;
 }
 
 .progress-bar-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .progress-bar-track {
@@ -127,56 +134,62 @@
 .details-tab-content {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
 }
 
-/* Details Section - Compact */
+/* Details Section */
 .details-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .details-section-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #0f172a;
   margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .details-section-title svg {
   color: #6366f1;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
-.details-loading {
-  padding: 1.5rem;
+.details-loading,
+.details-empty {
+  padding: 16px;
   text-align: center;
   color: #64748b;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
-.details-empty {
-  padding: 1.5rem;
-  text-align: center;
-  color: #94a3b8;
-  font-size: 0.875rem;
-}
-
-/* Tables - Compact */
+/* Tables - MUST have max-height and scroll */
 .payment-history-table,
 .schedule-table {
-  overflow-x: auto;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
-  max-height: 180px;
+  max-height: 140px;
   overflow-y: auto;
+  overflow-x: auto;
+}
+
+.payment-history-table::-webkit-scrollbar,
+.schedule-table::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.payment-history-table::-webkit-scrollbar-thumb,
+.schedule-table::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 2px;
 }
 
 .payment-history-table table,
@@ -184,18 +197,19 @@
   width: 100%;
   border-collapse: collapse;
   background: white;
+  font-size: 0.75rem;
 }
 
 .payment-history-table th,
 .schedule-table th {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  padding: 8px 10px;
+  background: #f8fafc;
+  padding: 6px 8px;
   text-align: left;
   font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   border-bottom: 1px solid #e2e8f0;
   white-space: nowrap;
   position: sticky;
@@ -205,10 +219,11 @@
 
 .payment-history-table td,
 .schedule-table td {
-  padding: 8px 10px;
+  padding: 6px 8px;
   font-size: 0.75rem;
   color: #334155;
   border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
 }
 
 .payment-history-table tr:last-child td,
@@ -216,31 +231,24 @@
   border-bottom: none;
 }
 
-.payment-history-table tr:hover,
-.schedule-table tr:hover {
-  background: #f8fafc;
-}
-
 .amount-cell {
   font-weight: 600;
   color: #0f172a;
-  font-family: 'JetBrains Mono', 'SF Mono', monospace;
-  font-size: 0.75rem;
+  font-family: 'SF Mono', 'Consolas', monospace;
 }
 
 .notes-cell {
-  max-width: 140px;
-  white-space: nowrap;
+  max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #64748b;
 }
 
-/* Badges - Compact */
+/* Badges */
 .payment-method-badge,
 .payment-type-badge {
   display: inline-block;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 4px;
   font-size: 0.625rem;
   font-weight: 600;
@@ -248,41 +256,41 @@
 }
 
 .payment-method-badge {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  background: #dbeafe;
   color: #1e40af;
 }
 
 .payment-type-badge {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  background: #fef3c7;
   color: #92400e;
 }
 
 .status-badge {
   display: inline-block;
-  padding: 3px 10px;
-  border-radius: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
   font-size: 0.625rem;
   font-weight: 600;
   text-transform: capitalize;
 }
 
 .status-pending {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  background: #fef3c7;
   color: #92400e;
 }
 
 .status-paid {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  background: #d1fae5;
   color: #065f46;
 }
 
 .status-partial {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  background: #dbeafe;
   color: #1e40af;
 }
 
 .status-overdue {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  background: #fee2e2;
   color: #991b1b;
 }
 
@@ -294,35 +302,28 @@
   background: #f0fdf4;
 }
 
-/* Mobile Responsive */
-@media (max-width: 768px) {
+/* Mobile */
+@media (max-width: 640px) {
   .details-summary-grid {
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 6px;
   }
   
   .summary-card {
-    padding: 8px 10px;
+    padding: 8px;
   }
   
   .summary-card-icon {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
   }
   
   .summary-card-value {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
   }
 
   .payment-history-table,
   .schedule-table {
-    max-height: 150px;
-  }
-
-  .payment-history-table td,
-  .schedule-table td,
-  .payment-history-table th,
-  .schedule-table th {
-    padding: 6px 8px;
+    max-height: 120px;
   }
 }
