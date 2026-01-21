@@ -1,11 +1,11 @@
-/* Customer Card Redesign */
+/* Customer Card - Redesigned */
 .customer-card {
   display: flex;
   align-items: center;
-  padding: 12px;
-  border-radius: 10px;
+  padding: 0.875rem 1rem;
+  border-radius: 12px;
   background-color: #ffffff;
-  border: 1px solid transparent;
+  border: 2px solid transparent;
   transition: all 0.2s ease;
   cursor: pointer;
   position: relative;
@@ -13,23 +13,25 @@
 }
 
 .customer-card:hover {
-  background-color: #f9fafb;
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  transform: translateX(2px);
 }
 
 .customer-card-selected {
-  background-color: #eef2ff; /* Indigo-50 */
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
   border-color: #c7d2fe;
 }
 
 .customer-card-selected:hover {
-  background-color: #e0e7ff;
+  background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
 }
 
 /* Avatar Section */
 .customer-card-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
   color: white;
   display: flex;
@@ -37,8 +39,9 @@
   justify-content: center;
   font-size: 0.875rem;
   font-weight: 600;
-  margin-right: 12px;
-  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
+  margin-right: 0.875rem;
+  flex-shrink: 0;
+  box-shadow: 0 4px 8px rgba(99, 102, 241, 0.2);
 }
 
 /* Info Section */
@@ -47,13 +50,13 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .customer-card-name {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #1f2937;
+  color: #0f172a;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -65,20 +68,27 @@
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #64748b;
 }
 
 .customer-card-detail svg {
   opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.customer-card-detail span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Selection Indicator */
 .customer-card-indicator {
   position: absolute;
   left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  background-color: #4f46e5;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
   border-radius: 0 4px 4px 0;
 }
