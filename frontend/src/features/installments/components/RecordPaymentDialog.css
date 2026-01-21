@@ -1,19 +1,22 @@
-/* Payment Form - Compact layout */
+/* ========================================
+   RECORD PAYMENT DIALOG - COMPACT FORM
+   ======================================== */
+
 .payment-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
-/* Payment Summary - Compact */
+/* Payment Summary */
 .payment-summary {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 12px 16px;
+  border-radius: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .summary-item {
@@ -29,10 +32,10 @@
 }
 
 .summary-value {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #0f172a;
-  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  font-family: 'SF Mono', 'Consolas', monospace;
 }
 
 .summary-paid {
@@ -43,21 +46,21 @@
   color: #d97706;
 }
 
-/* Notes Textarea - Compact */
+/* Notes Textarea */
 .payment-notes-textarea {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   font-size: 0.875rem;
   color: #0f172a;
   background: #ffffff;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
   outline: none;
   transition: all 0.2s ease;
   font-family: inherit;
   resize: vertical;
-  min-height: 60px;
-  max-height: 100px;
+  min-height: 50px;
+  max-height: 80px;
 }
 
 .payment-notes-textarea:hover {
@@ -66,30 +69,29 @@
 
 .payment-notes-textarea:focus {
   border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
 }
 
 .payment-notes-textarea::placeholder {
   color: #94a3b8;
 }
 
-/* Input wrapper label */
 .input-wrapper .input-label {
   display: block;
   font-size: 0.8125rem;
   font-weight: 500;
   color: #374151;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
-/* Mobile adjustments */
+/* Mobile */
 @media (max-width: 640px) {
   .payment-form {
-    gap: 14px;
+    gap: 12px;
   }
   
   .payment-summary {
-    padding: 10px 14px;
+    padding: 10px;
   }
 
   .summary-label {
@@ -97,10 +99,6 @@
   }
 
   .summary-value {
-    font-size: 0.875rem;
-  }
-  
-  .payment-notes-textarea {
-    min-height: 50px;
+    font-size: 0.8125rem;
   }
 }
