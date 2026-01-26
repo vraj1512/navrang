@@ -60,7 +60,7 @@ async def create_jewellery_entry(
         cursor = database.db.suppliers.find({
             "id": {"$in": unique_supplier_ids},
             "deleted_at": None  # Only accept active suppliers
-        })
+        }, {"id": 1, "name": 1})  # OPTIMIZATION: Projection to fetch only necessary fields
         fetched_suppliers = await cursor.to_list(length=None)
 
         # Create map for O(1) lookup
@@ -191,7 +191,7 @@ async def update_jewellery_entry(
         cursor = database.db.suppliers.find({
             "id": {"$in": unique_supplier_ids},
             "deleted_at": None  # Only accept active suppliers
-        })
+        }, {"id": 1, "name": 1})  # OPTIMIZATION: Projection to fetch only necessary fields
         fetched_suppliers = await cursor.to_list(length=None)
 
         # Create map for O(1) lookup
