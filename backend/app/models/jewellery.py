@@ -19,10 +19,18 @@ class JewelleryItem(BaseModel):
     fine_payable: float = Field(..., le=100000)
     extra_charges: float = Field(default=0, le=100_000_000)
     jewellery_image: Optional[str] = None
+    jewellery_images: Optional[List[str]] = None  # 🚨 SENTINEL: Multi-image support
     item_description: Optional[str] = Field(None, max_length=2000)  # Increased for bulk entries
 
     class Config:
         extra = "ignore"
+
+    @model_validator(mode='after')
+    def normalize_jewellery_images(self):
+        """Convert single jewellery_image to jewellery_images list for backward compatibility"""
+        if self.jewellery_images is None and self.jewellery_image:
+            self.jewellery_images = [self.jewellery_image]
+        return self
 
     @field_validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
                      'ghat_weight', 'fine_payable', 'extra_charges', mode='before')
