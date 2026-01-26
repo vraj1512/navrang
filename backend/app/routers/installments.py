@@ -616,3 +616,36 @@ async def delete_installment_payment(
     )
 
     return {"message": "Payment deleted successfully"}
+
+@router.delete("/installment-schedules/{schedule_id}")
+async def delete_installment_schedule(
+    schedule_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Delete installment schedule item"""
+    schedule = await database.db.installment_schedules.find_one({"id": schedule_id})
+    if not schedule:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+
+    # Check if paid
+    if schedule.get("paid_amount", 0) > 0 or schedule.get("status") == "paid":
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete a paid or partially paid schedule. Please delete related payments first."
+        )
+
+    await database.db.installment_schedules.delete_one({"id": schedule_id})
+
+    await create_audit_log(
+        action="delete",
+        resource_type="installment_schedule",
+        resource_id=schedule_id,
+        user=current_user,
+        details={
+            "plan_id": schedule.get("plan_id"),
+            "due_date": schedule.get("due_date"),
+            "due_amount": schedule.get("due_amount")
+        }
+    )
+
+    return {"message": "Schedule deleted successfully"}

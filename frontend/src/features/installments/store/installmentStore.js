@@ -196,6 +196,74 @@ const useInstallmentStore = create(
         }
       },
 
+      updatePayment: async (paymentId, paymentData) => {
+        set({ isLoading: true, error: null });
+
+        try {
+          const response = await apiPut(`/installment-payments/${paymentId}`, paymentData);
+
+          toast.success('Payment updated successfully!');
+
+          // Refresh details if plan selected
+          if (get().selectedPlan) {
+            await get().fetchPlanDetails(get().selectedPlan.id);
+          }
+
+          set({ isLoading: false });
+          return response.data;
+        } catch (error) {
+          const errorMsg = error.response?.data?.detail || error.message || 'Failed to update payment';
+          set({ error: errorMsg, isLoading: false });
+          toast.error(`Error: ${errorMsg}`);
+          throw error;
+        }
+      },
+
+      deletePayment: async (paymentId) => {
+        set({ isLoading: true, error: null });
+
+        try {
+          await apiDel(`/installment-payments/${paymentId}`);
+
+          toast.success('Payment deleted successfully!');
+
+          // Refresh details if plan selected
+          if (get().selectedPlan) {
+            await get().fetchPlanDetails(get().selectedPlan.id);
+          }
+
+          set({ isLoading: false });
+        } catch (error) {
+          const errorMsg = error.response?.data?.detail || error.message || 'Failed to delete payment';
+          set({ error: errorMsg, isLoading: false });
+          // toast handled in component or here? Component handles it too but let's keep it consistent
+          toast.error(`Error: ${errorMsg}`);
+          throw error;
+        }
+      },
+
+      deleteSchedule: async (scheduleId) => {
+        set({ isLoading: true, error: null });
+
+        try {
+          await apiDel(`/installment-schedules/${scheduleId}`);
+
+          toast.success('Schedule deleted successfully!');
+
+          // Refresh details if plan selected
+          if (get().selectedPlan) {
+            await get().fetchPlanDetails(get().selectedPlan.id);
+          }
+
+          set({ isLoading: false });
+        } catch (error) {
+          const errorMsg = error.response?.data?.detail || error.message || 'Failed to delete schedule';
+          set({ error: errorMsg, isLoading: false });
+          toast.error(`Error: ${errorMsg}`);
+          throw error;
+        }
+      },
+
       updateReminder: async (planId, followUpDate) => {
         set({ isLoading: true, error: null });
 
