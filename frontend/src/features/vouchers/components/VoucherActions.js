@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Share2, Printer } from 'lucide-react';
+import { Download, Share2, Printer, ImageIcon } from 'lucide-react';
 import Button from '../../../components/ui/ButtonCustom';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -9,18 +9,28 @@ import './VoucherActions.css';
 const VoucherActions = ({ voucher, voucherRef }) => {
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const handleDownloadPDF = async () => {
-    if (!voucherRef.current) return;
-
-    setIsGenerating(true);
+  const generateImage = async () => {
+    if (!voucherRef.current) return null;
     try {
       const canvas = await html2canvas(voucherRef.current, {
         scale: 2,
         useCORS: true,
         logging: false,
+        backgroundColor: '#ffffff'
       });
+      return canvas.toDataURL('image/png');
+    } catch (error) {
+      console.error('Image generation failed:', error);
+      throw error;
+    }
+  };
 
-      const imgData = canvas.toDataURL('image/png');
+  const handleDownloadPDF = async () => {
+    if (!voucherRef.current) return;
+
+    setIsGenerating(true);
+    try {
+      const imgData = await generateImage();
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -28,7 +38,9 @@ const VoucherActions = ({ voucher, voucherRef }) => {
       });
 
       const imgWidth = 190;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      // Calculate height based on aspect ratio
+      const imgProps = pdf.getImageProperties(imgData);
+      const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
 
       pdf.addImage(imgData, 'PNG', 10, 10, imgWidth, imgHeight);
       pdf.save(`Receipt-${voucher.receiptNumber}.pdf`);
@@ -37,6 +49,24 @@ const VoucherActions = ({ voucher, voucherRef }) => {
     } catch (error) {
       console.error('PDF generation failed:', error);
       toast.error('Failed to generate PDF');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    if (!voucherRef.current) return;
+
+    setIsGenerating(true);
+    try {
+      const imgData = await generateImage();
+      const link = document.createElement('a');
+      link.href = imgData;
+      link.download = `Receipt-${voucher.receiptNumber}.png`;
+      link.click();
+      toast.success('Image downloaded successfully!');
+    } catch (error) {
+      toast.error('Failed to generate image');
     } finally {
       setIsGenerating(false);
     }
@@ -61,6 +91,8 @@ Remaining Balance: ₹${voucher.remainingBalance.toLocaleString('en-IN')}
 Thank you for your payment!
 `.trim();
 
+    // In a real mobile environment, we might try to share the image via Web Share API
+    // For now, we'll just open WhatsApp with the text
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank');
   };
@@ -77,7 +109,16 @@ Thank you for your payment!
         Download PDF
       </Button>
 
-      <Button variant="outline" onClick={handleShareWhatsApp}>
+      <Button
+        variant="outline"
+        onClick={handleDownloadImage}
+        disabled={isGenerating}
+      >
+        <ImageIcon className="w-4 h-4" />
+        Download Image
+      </Button>
+
+      <Button variant="whatsapp" onClick={handleShareWhatsApp}>
         <Share2 className="w-4 h-4" />
         Share WhatsApp
       </Button>
