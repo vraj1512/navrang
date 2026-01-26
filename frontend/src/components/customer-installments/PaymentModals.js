@@ -13,65 +13,43 @@ import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
   const backdropRef = React.useRef(null);
+  const [isInteractable, setIsInteractable] = React.useState(false);
 
-  // IMPORTANT: This needs to be set synchronously when isOpen flips to true.
-  // On iOS Safari / PWA / some Chrome touch-event paths, the same tap that opens
-  // a modal can also dispatch a delayed "click" that lands on the newly-mounted
-  // backdrop, instantly closing the modal.
-  const justOpenedRef = React.useRef(false);
-  const openedAtRef = React.useRef(0);
-  const prevIsOpenRef = React.useRef(false);
-
-  // Detect open transition in layout effect (runs before paint)
-  // so the opening tap/click can't immediately close the modal.
-  useLayoutEffect(() => {
-    if (isOpen && !prevIsOpenRef.current) {
-      openedAtRef.current = Date.now();
-      justOpenedRef.current = true;
-      console.log('🟢 ModalWrapper opening (pre-paint protection enabled), title:', title);
-    }
-
-    if (!isOpen && prevIsOpenRef.current) {
-      justOpenedRef.current = false;
-      openedAtRef.current = 0;
-    }
-
-    prevIsOpenRef.current = isOpen;
-  }, [isOpen, title]);
-
-  // Lock body scroll when modal is open
+  // Lock body scroll and handle interaction delay
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 ModalWrapper opened, body scroll locked, title:', title);
+      setIsInteractable(false); // Reset interaction state
 
-      // Keep protection for a short window to absorb the delayed click.
+      // 🛡️ CRITICAL FIX: Use a significant delay before allowing backdrop clicks
+      // This allows any pending bubbling events from the trigger button to clear
       const timer = setTimeout(() => {
-        justOpenedRef.current = false;
-        console.log('✅ ModalWrapper ready for backdrop clicks, title:', title);
-      }, 800);
+        setIsInteractable(true);
+        console.log('✅ Modal interactions enabled');
+      }, 600); // 600ms safety window
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        document.body.style.overflow = 'unset';
+      };
     }
-
-    document.body.style.overflow = 'unset';
     return undefined;
-  }, [isOpen, title]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleBackdropClick = (e) => {
-    const elapsed = openedAtRef.current ? Date.now() - openedAtRef.current : 9999;
-
-    // Ignore clicks if modal just opened (prevents same click/tap from closing it)
-    if (justOpenedRef.current || elapsed < 800) {
-      console.log('🚫 Ignoring click - modal just opened (elapsed ms):', elapsed);
+    // 🛡️ CRITICAL: Ignore all clicks during the safety window
+    if (!isInteractable) {
+      console.log('🚫 Ignoring click - modal is stabilizing');
+      e.stopPropagation();
       return;
     }
 
     // Only close if clicking the backdrop itself, not its children
     if (e.target === backdropRef.current) {
       console.log('🔴 Backdrop clicked - closing modal');
+      e.stopPropagation();
       onClose();
     }
   };
@@ -79,7 +57,7 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
   const modalContent = (
     <div
       ref={backdropRef}
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+      className={`fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn ${!isInteractable ? 'pointer-events-none' : ''}`}
       style={{ zIndex: 9999 }}
       onClick={handleBackdropClick}
       onMouseDown={(e) => {

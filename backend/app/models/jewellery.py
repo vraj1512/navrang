@@ -19,10 +19,18 @@ class JewelleryItem(BaseModel):
     fine_payable: float = Field(..., le=100000)
     extra_charges: float = Field(default=0, le=100_000_000)
     jewellery_image: Optional[str] = None
+    jewellery_images: Optional[List[str]] = None  # 🚨 SENTINEL: Multi-image support
     item_description: Optional[str] = Field(None, max_length=2000)  # Increased for bulk entries
 
     class Config:
         extra = "ignore"
+
+    @model_validator(mode='after')
+    def normalize_jewellery_images(self):
+        """Convert single jewellery_image to jewellery_images list for backward compatibility"""
+        if self.jewellery_images is None and self.jewellery_image:
+            self.jewellery_images = [self.jewellery_image]
+        return self
 
     @field_validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
                      'ghat_weight', 'fine_payable', 'extra_charges', mode='before')
@@ -68,6 +76,47 @@ class JewelleryItem(BaseModel):
         tolerance = 0.5
         if net_weight > gross_weight + tolerance:
             raise ValueError(f'Net weight ({net_weight}g) cannot exceed gross weight ({gross_weight}g)')
+        return self
+
+    @model_validator(mode='after')
+    def validate_fine_payable(self):
+        """
+        🚨 SENTINEL FIX: Validate fine_payable matches formula
+        Prevents frontend manipulation of gold accounting
+        Formula: ((Net Wt * (Purity + Wastage) / 100) + Ghat Wt)
+        """
+        net_weight = self.net_weight
+        purity = self.purity
+        wastage = self.wastage_percent
+        ghat_weight = self.ghat_weight
+        fine_payable = self.fine_payable
+
+        # Skip validation if essential values are missing (handled by field validators)
+        if net_weight is None or purity is None:
+            return self
+
+        expected_fine = 0.0
+
+        # Special case for 999 purity (Net + Ghat)
+        if purity >= 99.9:
+            expected_fine = net_weight + ghat_weight
+        else:
+            expected_fine = (net_weight * (purity + wastage) / 100) + ghat_weight
+
+        # Allow small tolerance for floating point differences (0.005g)
+        # Frontend uses .toFixed(3) which rounds, so we need to be slightly flexible
+        tolerance = 0.005
+
+        if abs(fine_payable - expected_fine) > tolerance:
+            # Check if it matches rounded version (since frontend rounds to 3 decimals)
+            rounded_expected = round(expected_fine, 3)
+            if abs(fine_payable - rounded_expected) > 0.001:
+                raise ValueError(
+                    f"Fine payable calculation mismatch. "
+                    f"Based on Net {net_weight}g, Purity {purity}%, Wastage {wastage}%, Ghat {ghat_weight}g: "
+                    f"Expected ~{rounded_expected}g, got {fine_payable}g"
+                )
+
         return self
 
 

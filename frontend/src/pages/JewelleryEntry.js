@@ -64,7 +64,9 @@ const JewelleryEntry = () => {
     extra_charges: "",
     item_description: "",
     jewellery_image: null,
-    jewellery_preview: ""
+    jewellery_images: [], // Multi-image support
+    jewellery_previews: [], // Multi-image preview
+    jewellery_preview: "" // Legacy
   }]);
 
   useEffect(() => {
@@ -343,10 +345,26 @@ const JewelleryEntry = () => {
         toast.success(`✅ Voucher page ${voucherImages.length + 1} uploaded!`, { id: loadingToastId });
       } else {
         const updatedItems = [...items];
-        updatedItems[index].jewellery_image = response.data.url;
-        updatedItems[index].jewellery_preview = fullImageUrl;  // Use full URL for preview
+        // Multi-image support for jewellery items
+        const currentImages = updatedItems[index].jewellery_images || [];
+        const currentPreviews = updatedItems[index].jewellery_previews || [];
+
+        if (currentImages.length >= 10) {
+          toast.error("Maximum 10 images allowed per item", { id: loadingToastId });
+          return;
+        }
+
+        updatedItems[index].jewellery_images = [...currentImages, response.data.url];
+        updatedItems[index].jewellery_previews = [...currentPreviews, fullImageUrl];
+
+        // Legacy support (keep first image as main)
+        if (!updatedItems[index].jewellery_image) {
+          updatedItems[index].jewellery_image = response.data.url;
+          updatedItems[index].jewellery_preview = fullImageUrl;
+        }
+
         setItems(updatedItems);
-        toast.success("✅ Item image uploaded successfully!", { id: loadingToastId });
+        toast.success(`✅ Item image ${updatedItems[index].jewellery_images.length} uploaded!`, { id: loadingToastId });
       }
     } catch (error) {
       console.error("Error uploading image:", error);
@@ -414,9 +432,23 @@ const JewelleryEntry = () => {
       toast.success(`✅ Voucher page ${voucherImages.length + 1} added from storage!`);
     } else if (browserImageType === 'jewellery' && selectedItemIndex !== null) {
       const updatedItems = [...items];
-      // Store filename in jewellery_image, API URL in jewellery_preview
-      updatedItems[selectedItemIndex].jewellery_image = imageKey;
-      updatedItems[selectedItemIndex].jewellery_preview = apiUrl;
+      const currentImages = updatedItems[selectedItemIndex].jewellery_images || [];
+      const currentPreviews = updatedItems[selectedItemIndex].jewellery_previews || [];
+
+      if (currentImages.length >= 10) {
+        toast.error('Maximum 10 images allowed per item!');
+        return;
+      }
+
+      updatedItems[selectedItemIndex].jewellery_images = [...currentImages, imageKey];
+      updatedItems[selectedItemIndex].jewellery_previews = [...currentPreviews, apiUrl];
+
+      // Legacy support
+      if (!updatedItems[selectedItemIndex].jewellery_image) {
+        updatedItems[selectedItemIndex].jewellery_image = imageKey;
+        updatedItems[selectedItemIndex].jewellery_preview = apiUrl;
+      }
+
       setItems(updatedItems);
       toast.success("✅ Item image added from storage!");
     }
@@ -441,6 +473,8 @@ const JewelleryEntry = () => {
       extra_charges: "",
       item_description: "",
       jewellery_image: null,
+      jewellery_images: [],
+      jewellery_previews: [],
       jewellery_preview: ""
     }]);
   };
@@ -581,7 +615,8 @@ const JewelleryEntry = () => {
           fine_payable: parseFloat(item.fine_payable),
           extra_charges: parseFloat(item.extra_charges) || 0,
           item_description: item.item_description || "",
-          jewellery_image: item.jewellery_image
+          jewellery_image: item.jewellery_image,
+          jewellery_images: item.jewellery_images // Multi-image support
         })),
         voucher_images: voucherImages, // Multi-voucher support
         notes: notes,
@@ -608,6 +643,8 @@ const JewelleryEntry = () => {
         extra_charges: "",
         item_description: "",
         jewellery_image: null,
+        jewellery_images: [],
+        jewellery_previews: [],
         jewellery_preview: ""
       }]);
       setVoucherImages([]);
@@ -1409,7 +1446,10 @@ const JewelleryEntry = () => {
                     {/* Jewellery Image */}
                     <div className="md:col-span-2">
                       <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                        Item Image (Optional)
+                        Item Images (Optional)
+                        <span className="text-xs text-gray-500 ml-2">
+                          ({item.jewellery_images?.length || 0}/10)
+                        </span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         <div className="grid grid-cols-2 gap-3">
@@ -1421,7 +1461,15 @@ const JewelleryEntry = () => {
                             <input
                               type="file"
                               accept="image/*"
-                              onChange={(e) => handleImageUpload(index, e.target.files[0], "jewellery")}
+                              multiple
+                              onChange={(e) => {
+                                if (e.target.files && e.target.files.length > 0) {
+                                  // Handle multiple files
+                                  Array.from(e.target.files).forEach(file => {
+                                    handleImageUpload(index, file, "jewellery");
+                                  });
+                                }
+                              }}
                               className="hidden"
                             />
                           </label>
@@ -1436,16 +1484,50 @@ const JewelleryEntry = () => {
                           </button>
                         </div>
 
-                        {item.jewellery_preview && (
-                          <div className="relative inline-block">
-                            <img
-                              src={item.jewellery_preview}
-                              alt="Item"
-                              className="w-32 h-32 object-cover rounded-lg border-2 border-emerald-500 shadow-md"
-                            />
-                            <div className="absolute -top-2 -right-2 bg-emerald-600 rounded-full p-1">
-                              <Check className="w-4 h-4 text-white" />
-                            </div>
+                        {/* Image Grid */}
+                        {item.jewellery_previews && item.jewellery_previews.length > 0 && (
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-2">
+                            {item.jewellery_previews.map((preview, imgIndex) => (
+                              <div key={imgIndex} className="relative group">
+                                <img
+                                  src={preview}
+                                  alt={`Item ${index + 1} Image ${imgIndex + 1}`}
+                                  className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500 shadow-sm"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updatedItems = [...items];
+                                    const newImages = [...updatedItems[index].jewellery_images];
+                                    const newPreviews = [...updatedItems[index].jewellery_previews];
+
+                                    // Remove image and preview
+                                    newImages.splice(imgIndex, 1);
+                                    newPreviews.splice(imgIndex, 1);
+
+                                    updatedItems[index].jewellery_images = newImages;
+                                    updatedItems[index].jewellery_previews = newPreviews;
+
+                                    // Update legacy fields
+                                    if (newImages.length > 0) {
+                                      updatedItems[index].jewellery_image = newImages[0];
+                                      updatedItems[index].jewellery_preview = newPreviews[0];
+                                    } else {
+                                      updatedItems[index].jewellery_image = null;
+                                      updatedItems[index].jewellery_preview = "";
+                                    }
+
+                                    setItems(updatedItems);
+                                  }}
+                                  className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                                <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[10px] px-1 rounded-b-lg text-center">
+                                  {imgIndex + 1}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </div>
