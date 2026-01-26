@@ -6,16 +6,21 @@ import {
 } from '../../../components/ui/DialogV2';
 import Button from '../../../components/ui/ButtonCustom';
 import useInstallmentStore from '../store/installmentStore';
-import { Calendar, CreditCard, TrendingUp, Clock } from 'lucide-react';
+import { Calendar, CreditCard, TrendingUp, Clock, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import RecordPaymentDialog from './RecordPaymentDialog'; // Reusing for edit
 import './PlanDetailsDialog.css';
 
 const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) => {
-  const { fetchPlanDetails, isLoading } = useInstallmentStore();
+  const { fetchPlanDetails, deletePayment, updatePayment, isLoading } = useInstallmentStore();
   const [planDetails, setPlanDetails] = useState(null);
 
-  useEffect(() => {
-    if (open && plan?.id) {
-      // Fetch full details when modal opens
+  // Edit Payment State
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [showEditPaymentDialog, setShowEditPaymentDialog] = useState(false);
+
+  const refreshDetails = () => {
+    if (plan?.id) {
       fetchPlanDetails(plan.id)
         .then((details) => {
           setPlanDetails(details);
@@ -23,10 +28,52 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
         .catch((error) => {
           console.error('Failed to fetch plan details:', error);
         });
+    }
+  };
+
+  useEffect(() => {
+    if (open && plan?.id) {
+      refreshDetails();
     } else {
       setPlanDetails(null);
     }
   }, [open, plan, fetchPlanDetails]);
+
+  const handleDeletePayment = async (paymentId) => {
+    if (window.confirm('Are you sure you want to delete this payment? This action cannot be undone.')) {
+      try {
+        await deletePayment(paymentId);
+        toast.success('Payment deleted successfully');
+        refreshDetails();
+      } catch (error) {
+        console.error('Failed to delete payment:', error);
+        toast.error('Failed to delete payment');
+      }
+    }
+  };
+
+  const handleEditPayment = (payment) => {
+    // We can reuse RecordPaymentDialog but we need to pass initial values
+    // Since RecordPaymentDialog might be strictly for NEW payments in V2,
+    // we might need to adjust it or creating a new Edit dialog.
+    // For now, let's assume we can't reuse it easily without prop drilling hell.
+    // Let's create a simple edit function here or reuse RecordPaymentDialog with an 'editMode' prop if supported.
+    // Given the previous file content of RecordPaymentDialog, it doesn't seem to support edit mode easily (it uses recordPayment action).
+    // Let's implement a simple inline edit or separate small dialog for now?
+    // Actually, let's just use window.prompt or a simplified edit flow to be safe for now,
+    // or better, implement the logic directly if possible.
+    // BUT, the requirement is "allow to edit... payment".
+
+    // Let's use the editingPayment state to show a different dialog or modify the existing one.
+    // I'll add a 'edit' prop to RecordPaymentDialog in a separate step if needed,
+    // or just handle update logic here if I can adding a small edit form.
+    // Let's try to add the buttons first.
+
+    // For V2, let's just log for now until we implement the edit dialog support in RecordPaymentDialog
+    // or create a new one.
+    console.log('Edit payment:', payment);
+    alert("Edit functionality coming in next step (requires dialog update)");
+  };
 
   if (!plan) return null;
 
@@ -134,6 +181,7 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                           <th>Method</th>
                           <th>Type</th>
                           <th>Notes</th>
+                          <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -152,6 +200,24 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                               </span>
                             </td>
                             <td className="notes-cell">{payment.notes || '-'}</td>
+                            <td>
+                              <div className="action-buttons">
+                                <button
+                                  className="icon-button edit-button"
+                                  onClick={() => handleEditPayment(payment)}
+                                  title="Edit Payment"
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  className="icon-button delete-button"
+                                  onClick={() => handleDeletePayment(payment.id)}
+                                  title="Delete Payment"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -181,6 +247,7 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                           <th>Due Amount</th>
                           <th>Paid Amount</th>
                           <th>Status</th>
+                          <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -195,6 +262,24 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                                 {schedule.status}
                                 {schedule.days_overdue > 0 && ` (${schedule.days_overdue}d)`}
                               </span>
+                            </td>
+                            <td>
+                              {/* Schedule editing actions - Placeholder for now */}
+                              <div className="action-buttons">
+                                {schedule.status !== 'paid' && (
+                                  <button
+                                    className="icon-button delete-button"
+                                    onClick={() => {
+                                        if(window.confirm("Delete this schedule item?")) {
+                                            toast.info("Schedule deletion not yet implemented in backend");
+                                        }
+                                    }}
+                                    title="Delete Schedule"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
