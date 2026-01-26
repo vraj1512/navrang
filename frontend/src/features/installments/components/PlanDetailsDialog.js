@@ -8,11 +8,12 @@ import Button from '../../../components/ui/ButtonCustom';
 import useInstallmentStore from '../store/installmentStore';
 import { Calendar, CreditCard, TrendingUp, Clock, Edit2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import RecordPaymentDialog from './RecordPaymentDialog'; // Reusing for edit
+import RecordPaymentDialog from './RecordPaymentDialog';
+import EditPaymentDialog from './EditPaymentDialog';
 import './PlanDetailsDialog.css';
 
 const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) => {
-  const { fetchPlanDetails, deletePayment, updatePayment, isLoading } = useInstallmentStore();
+  const { fetchPlanDetails, deletePayment, deleteSchedule, isLoading } = useInstallmentStore();
   const [planDetails, setPlanDetails] = useState(null);
 
   // Edit Payment State
@@ -53,26 +54,25 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
   };
 
   const handleEditPayment = (payment) => {
-    // We can reuse RecordPaymentDialog but we need to pass initial values
-    // Since RecordPaymentDialog might be strictly for NEW payments in V2,
-    // we might need to adjust it or creating a new Edit dialog.
-    // For now, let's assume we can't reuse it easily without prop drilling hell.
-    // Let's create a simple edit function here or reuse RecordPaymentDialog with an 'editMode' prop if supported.
-    // Given the previous file content of RecordPaymentDialog, it doesn't seem to support edit mode easily (it uses recordPayment action).
-    // Let's implement a simple inline edit or separate small dialog for now?
-    // Actually, let's just use window.prompt or a simplified edit flow to be safe for now,
-    // or better, implement the logic directly if possible.
-    // BUT, the requirement is "allow to edit... payment".
+    setEditingPayment(payment);
+    setShowEditPaymentDialog(true);
+  };
 
-    // Let's use the editingPayment state to show a different dialog or modify the existing one.
-    // I'll add a 'edit' prop to RecordPaymentDialog in a separate step if needed,
-    // or just handle update logic here if I can adding a small edit form.
-    // Let's try to add the buttons first.
+  const handleEditPaymentSuccess = (showVoucher) => {
+    // Typically edits don't generate new vouchers, but if they did we'd handle it here
+    refreshDetails();
+  };
 
-    // For V2, let's just log for now until we implement the edit dialog support in RecordPaymentDialog
-    // or create a new one.
-    console.log('Edit payment:', payment);
-    alert("Edit functionality coming in next step (requires dialog update)");
+  const handleDeleteSchedule = async (scheduleId) => {
+    if (window.confirm('Are you sure you want to delete this schedule item? This action cannot be undone.')) {
+      try {
+        await deleteSchedule(scheduleId);
+        refreshDetails();
+      } catch (error) {
+        console.error('Failed to delete schedule:', error);
+        // Toast handled in store
+      }
+    }
   };
 
   if (!plan) return null;
@@ -264,16 +264,11 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                               </span>
                             </td>
                             <td>
-                              {/* Schedule editing actions - Placeholder for now */}
                               <div className="action-buttons">
                                 {schedule.status !== 'paid' && (
                                   <button
                                     className="icon-button delete-button"
-                                    onClick={() => {
-                                        if(window.confirm("Delete this schedule item?")) {
-                                            toast.info("Schedule deletion not yet implemented in backend");
-                                        }
-                                    }}
+                                    onClick={() => handleDeleteSchedule(schedule.id)}
                                     title="Delete Schedule"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -323,6 +318,17 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Edit Payment Dialog */}
+      {showEditPaymentDialog && (
+        <EditPaymentDialog
+          open={showEditPaymentDialog}
+          onOpenChange={setShowEditPaymentDialog}
+          plan={plan}
+          payment={editingPayment}
+          onSuccess={handleEditPaymentSuccess}
+        />
+      )}
     </Dialog>
   );
 };
