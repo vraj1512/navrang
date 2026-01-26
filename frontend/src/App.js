@@ -9,6 +9,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
 import Login from "./auth/Login";
 import Dashboard from "./pages/Dashboard";
+import DashboardV2 from "./pages/DashboardV2";
 import Module1Dashboard from "./pages/Module1Dashboard";
 import SupplierMaster from "./pages/SupplierMaster";
 import JewelleryEntry from "./pages/JewelleryEntry";
@@ -126,6 +127,16 @@ function App() {
                   <Dashboard />
                 </ProtectedRoute>
               } 
+            />
+
+            {/* Dashboard V2 - Modern 3D Design */}
+            <Route
+              path="/dashboard-v2"
+              element={
+                <ProtectedRoute>
+                  <DashboardV2 />
+                </ProtectedRoute>
+              }
             />
             
             {/* Module 1 Routes - All authenticated users */}

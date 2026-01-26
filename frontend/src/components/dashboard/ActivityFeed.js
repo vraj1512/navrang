@@ -13,7 +13,7 @@ import {
  *
  * Shows recent activities across the system with REAL backend data
  */
-const ActivityFeed = () => {
+const ActivityFeed = ({ compact = false, headless = false, limit = 10 }) => {
   const navigate = useNavigate();
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +23,7 @@ const ActivityFeed = () => {
   const fetchActivities = async () => {
     try {
       setLoading(true);
-      const response = await get('/analytics/recent-activity?limit=10');
+      const response = await get(`/analytics/recent-activity?limit=${limit}`);
 
       // Transform backend data to UI format
       const transformedActivities = response.data.activity.map(item => {
@@ -140,6 +140,15 @@ const ActivityFeed = () => {
   };
 
   if (loading && activities.length === 0) {
+    if (headless) {
+      return (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-16 bg-slate-100 dark:bg-gray-700 rounded-xl animate-pulse" />
+          ))}
+        </div>
+      );
+    }
     return (
       <Card className="p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
         <div className="flex items-center justify-between mb-4">
@@ -157,27 +166,29 @@ const ActivityFeed = () => {
     );
   }
 
-  return (
-    <Card className="p-4 md:p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-          🔥 Live Activity
-        </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-            Auto-refresh • 30s
-          </span>
-          <button
-            onClick={fetchActivities}
-            disabled={loading}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
-            title="Refresh now"
-          >
-            <RefreshCw className={`h-4 w-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+  const Content = () => (
+    <>
+      {/* Header (Only if not headless) */}
+      {!headless && (
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            🔥 Live Activity
+          </h2>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+              Auto-refresh • 30s
+            </span>
+            <button
+              onClick={fetchActivities}
+              disabled={loading}
+              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+              title="Refresh now"
+            >
+              <RefreshCw className={`h-4 w-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Activity List */}
       {activities.length > 0 ? (
@@ -244,11 +255,23 @@ const ActivityFeed = () => {
       )}
 
       {/* Last Refresh Time */}
-      <div className="mt-2 text-center">
-        <p className="text-[10px] md:text-xs text-slate-400 dark:text-gray-500">
-          Last updated: {lastRefresh.toLocaleTimeString()}
-        </p>
-      </div>
+      {!compact && (
+        <div className="mt-2 text-center">
+          <p className="text-[10px] md:text-xs text-slate-400 dark:text-gray-500">
+            Last updated: {lastRefresh.toLocaleTimeString()}
+          </p>
+        </div>
+      )}
+    </>
+  );
+
+  if (headless) {
+    return <Content />;
+  }
+
+  return (
+    <Card className="p-4 md:p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
+      <Content />
     </Card>
   );
 };
