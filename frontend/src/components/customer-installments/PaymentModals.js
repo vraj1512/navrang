@@ -14,12 +14,22 @@ import { toast } from 'sonner';
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
   const backdropRef = React.useRef(null);
   const [isInteractable, setIsInteractable] = React.useState(false);
+  const prevIsOpenRef = React.useRef(false);
 
-  // Lock body scroll and handle interaction delay
+  // RESET interaction state immediately when opening (before paint)
+  // This handles the case where React preserves state between unmounts/remounts
+  useLayoutEffect(() => {
+    if (isOpen && !prevIsOpenRef.current) {
+      setIsInteractable(false);
+      console.log('🔒 Modal opening - Interactions locked synchronously');
+    }
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  // Handle timer to re-enable interactions
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      setIsInteractable(false); // Reset interaction state
 
       // 🛡️ CRITICAL FIX: Use a significant delay before allowing backdrop clicks
       // This allows any pending bubbling events from the trigger button to clear
