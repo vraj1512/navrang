@@ -6,16 +6,22 @@ import {
 } from '../../../components/ui/DialogV2';
 import Button from '../../../components/ui/ButtonCustom';
 import useInstallmentStore from '../store/installmentStore';
-import { Calendar, CreditCard, TrendingUp, Clock } from 'lucide-react';
+import { Calendar, CreditCard, TrendingUp, Clock, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import RecordPaymentDialog from './RecordPaymentDialog';
+import EditPaymentDialog from './EditPaymentDialog';
 import './PlanDetailsDialog.css';
 
 const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) => {
-  const { fetchPlanDetails, isLoading } = useInstallmentStore();
+  const { fetchPlanDetails, deletePayment, deleteSchedule, isLoading } = useInstallmentStore();
   const [planDetails, setPlanDetails] = useState(null);
 
-  useEffect(() => {
-    if (open && plan?.id) {
-      // Fetch full details when modal opens
+  // Edit Payment State
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [showEditPaymentDialog, setShowEditPaymentDialog] = useState(false);
+
+  const refreshDetails = () => {
+    if (plan?.id) {
       fetchPlanDetails(plan.id)
         .then((details) => {
           setPlanDetails(details);
@@ -23,10 +29,51 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
         .catch((error) => {
           console.error('Failed to fetch plan details:', error);
         });
+    }
+  };
+
+  useEffect(() => {
+    if (open && plan?.id) {
+      refreshDetails();
     } else {
       setPlanDetails(null);
     }
   }, [open, plan, fetchPlanDetails]);
+
+  const handleDeletePayment = async (paymentId) => {
+    if (window.confirm('Are you sure you want to delete this payment? This action cannot be undone.')) {
+      try {
+        await deletePayment(paymentId);
+        toast.success('Payment deleted successfully');
+        refreshDetails();
+      } catch (error) {
+        console.error('Failed to delete payment:', error);
+        toast.error('Failed to delete payment');
+      }
+    }
+  };
+
+  const handleEditPayment = (payment) => {
+    setEditingPayment(payment);
+    setShowEditPaymentDialog(true);
+  };
+
+  const handleEditPaymentSuccess = (showVoucher) => {
+    // Typically edits don't generate new vouchers, but if they did we'd handle it here
+    refreshDetails();
+  };
+
+  const handleDeleteSchedule = async (scheduleId) => {
+    if (window.confirm('Are you sure you want to delete this schedule item? This action cannot be undone.')) {
+      try {
+        await deleteSchedule(scheduleId);
+        refreshDetails();
+      } catch (error) {
+        console.error('Failed to delete schedule:', error);
+        // Toast handled in store
+      }
+    }
+  };
 
   if (!plan) return null;
 
@@ -134,6 +181,7 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                           <th>Method</th>
                           <th>Type</th>
                           <th>Notes</th>
+                          <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -152,6 +200,24 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                               </span>
                             </td>
                             <td className="notes-cell">{payment.notes || '-'}</td>
+                            <td>
+                              <div className="action-buttons">
+                                <button
+                                  className="icon-button edit-button"
+                                  onClick={() => handleEditPayment(payment)}
+                                  title="Edit Payment"
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  className="icon-button delete-button"
+                                  onClick={() => handleDeletePayment(payment.id)}
+                                  title="Delete Payment"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -181,6 +247,7 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                           <th>Due Amount</th>
                           <th>Paid Amount</th>
                           <th>Status</th>
+                          <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -195,6 +262,19 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                                 {schedule.status}
                                 {schedule.days_overdue > 0 && ` (${schedule.days_overdue}d)`}
                               </span>
+                            </td>
+                            <td>
+                              <div className="action-buttons">
+                                {schedule.status !== 'paid' && (
+                                  <button
+                                    className="icon-button delete-button"
+                                    onClick={() => handleDeleteSchedule(schedule.id)}
+                                    title="Delete Schedule"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -238,6 +318,17 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Edit Payment Dialog */}
+      {showEditPaymentDialog && (
+        <EditPaymentDialog
+          open={showEditPaymentDialog}
+          onOpenChange={setShowEditPaymentDialog}
+          plan={plan}
+          payment={editingPayment}
+          onSuccess={handleEditPaymentSuccess}
+        />
+      )}
     </Dialog>
   );
 };
