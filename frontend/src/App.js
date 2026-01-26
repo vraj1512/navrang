@@ -1,54 +1,57 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense, lazy } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { AuthProvider } from "./contexts/AuthContext";
 import { ModalProvider } from "./contexts/ModalContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
-import Login from "./auth/Login";
-import Dashboard from "./pages/Dashboard";
-import Module1Dashboard from "./pages/Module1Dashboard";
-import SupplierMaster from "./pages/SupplierMaster";
-import JewelleryEntry from "./pages/JewelleryEntry";
-import LedgerView from "./pages/LedgerView";
-import MasterLedgerAnalytics from "./pages/MasterLedgerAnalytics";
-import SettlementForm from "./pages/SettlementForm";
-import SupplierReturnForm from "./pages/SupplierReturnForm";
-import PurgeModule from "./pages/PurgeModule";
-import UserManagement from "./pages/UserManagement";
-import CustomerInstallments from "./pages/CustomerInstallments"; // OLD version
-import CustomerInstallmentsV2 from "./pages/CustomerInstallments/CustomerInstallmentsPage"; // NEW: Redesigned version
-import JewelleryCard from "./pages/JewelleryCard";
-import NotificationCenter from "./pages/NotificationCenter";
-import DataManagement from "./pages/DataManagement";
-import R2ImageManager from "./pages/R2ImageManager";
-import ReportsPage from "./pages/ReportsPage";
+import PageLoader from "./components/PageLoader";
+
+// Lazy Load Pages
+const Login = lazy(() => import("./auth/Login"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Module1Dashboard = lazy(() => import("./pages/Module1Dashboard"));
+const SupplierMaster = lazy(() => import("./pages/SupplierMaster"));
+const JewelleryEntry = lazy(() => import("./pages/JewelleryEntry"));
+const LedgerView = lazy(() => import("./pages/LedgerView"));
+const MasterLedgerAnalytics = lazy(() => import("./pages/MasterLedgerAnalytics"));
+const SettlementForm = lazy(() => import("./pages/SettlementForm"));
+const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
+const PurgeModule = lazy(() => import("./pages/PurgeModule"));
+const UserManagement = lazy(() => import("./pages/UserManagement"));
+const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments")); // OLD version
+const CustomerInstallmentsV2 = lazy(() => import("./pages/CustomerInstallments/CustomerInstallmentsPage")); // NEW: Redesigned version
+const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
+const NotificationCenter = lazy(() => import("./pages/NotificationCenter"));
+const DataManagement = lazy(() => import("./pages/DataManagement"));
+const R2ImageManager = lazy(() => import("./pages/R2ImageManager"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
-import OrderHub from "./pages/orders/OrderHub";  // NEW: Hub showing all 15 phases
-import OrderDashboard from "./pages/orders/OrderDashboard";
-import OrderList from "./pages/orders/OrderList";
-import OrderDetail from "./pages/orders/OrderDetail";
-import OrderForm from "./pages/orders/OrderForm";
-import VoiceOrderEntry from "./pages/orders/VoiceOrderEntry";
-import ScanOrderEntry from "./pages/orders/ScanOrderEntry";
-import OrderTemplates from "./pages/orders/OrderTemplates";  // Phase 16
-import OrderTemplateForm from "./pages/orders/OrderTemplateForm";  // Phase 16
+const OrderHub = lazy(() => import("./pages/orders/OrderHub"));  // NEW: Hub showing all 15 phases
+const OrderDashboard = lazy(() => import("./pages/orders/OrderDashboard"));
+const OrderList = lazy(() => import("./pages/orders/OrderList"));
+const OrderDetail = lazy(() => import("./pages/orders/OrderDetail"));
+const OrderForm = lazy(() => import("./pages/orders/OrderForm"));
+const VoiceOrderEntry = lazy(() => import("./pages/orders/VoiceOrderEntry"));
+const ScanOrderEntry = lazy(() => import("./pages/orders/ScanOrderEntry"));
+const OrderTemplates = lazy(() => import("./pages/orders/OrderTemplates"));  // Phase 16
+const OrderTemplateForm = lazy(() => import("./pages/orders/OrderTemplateForm"));  // Phase 16
 
 // 🔍 Customer Portal - Phase 18
-import TrackOrder from "./pages/TrackOrder";
+const TrackOrder = lazy(() => import("./pages/TrackOrder"));
 
 // 💳 Customer Finance
-import CustomerDebits from "./pages/CustomerDebits";
-import PaymentReminders from "./pages/PaymentReminders";
+const CustomerDebits = lazy(() => import("./pages/CustomerDebits"));
+const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
 // ✅ Approvals & Workflow
-import ApprovalsPage from "./pages/ApprovalsPage";
+const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
 
 // 🏦 Inventory
-import GoldInventory from "./pages/GoldInventory";
+const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -103,6 +106,7 @@ function App() {
         <ModalProvider>
           <AuthProvider>
             <BrowserRouter>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
@@ -429,6 +433,7 @@ function App() {
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </Suspense>
 
           {/* Toast notifications */}
           <Toaster
