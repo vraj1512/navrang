@@ -9,6 +9,7 @@ import BiometricSettings from '../components/BiometricSettings';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { get } from '../utils/api';
 import {
   Package, Users, TrendingUp, LogOut,
@@ -232,38 +233,65 @@ const Dashboard = () => {
 
             <div className="flex items-center gap-2 md:gap-3">
               <NotificationSystem />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleDarkMode}
-                className="rounded-full p-2"
-              >
-                {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              </Button>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="rounded-full p-2"
-                    title="Settings"
-                  >
-                    <Fingerprint className="h-5 w-5" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 p-0" align="end">
-                  <BiometricSettings />
-                </PopoverContent>
-              </Popover>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                className="border-2 text-xs md:text-sm px-2 md:px-4"
-              >
-                <LogOut className="h-4 w-4 md:mr-2" />
-                <span className="hidden md:inline">Logout</span>
-              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={toggleDarkMode}
+                      className="rounded-full p-2"
+                      aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                    >
+                      {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{darkMode ? "Switch to light mode" : "Switch to dark mode"}</p>
+                  </TooltipContent>
+                </Tooltip>
+
+                <Popover>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-full p-2"
+                          aria-label="Biometric settings"
+                        >
+                          <Fingerprint className="h-5 w-5" />
+                        </Button>
+                      </PopoverTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Biometric settings</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <PopoverContent className="w-80 p-0" align="end">
+                    <BiometricSettings />
+                  </PopoverContent>
+                </Popover>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleLogout}
+                      className="border-2 text-xs md:text-sm px-2 md:px-4"
+                      aria-label="Logout"
+                    >
+                      <LogOut className="h-4 w-4 md:mr-2" />
+                      <span className="hidden md:inline">Logout</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Logout</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           </div>
         </div>
