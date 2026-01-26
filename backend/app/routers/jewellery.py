@@ -53,20 +53,25 @@ async def create_jewellery_entry(
             )
 
         # Validate all supplier_ids exist and names match
-        unique_suppliers = {}
+        # OPTIMIZATION: Use $in query to fetch all suppliers at once (N+1 fix)
+        unique_supplier_ids = list(set(item.supplier_id for item in entry_obj.items))
+
+        # Fetch active suppliers
+        cursor = database.db.suppliers.find({
+            "id": {"$in": unique_supplier_ids},
+            "deleted_at": None  # Only accept active suppliers
+        })
+        fetched_suppliers = await cursor.to_list(length=None)
+
+        # Create map for O(1) lookup
+        unique_suppliers = {s['id']: s for s in fetched_suppliers}
+
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
-                # CRITICAL FIX #19: Check that supplier exists AND is not deleted
-                supplier = await database.db.suppliers.find_one({
-                    "id": item.supplier_id,
-                    "deleted_at": None  # Only accept active suppliers
-                })
-                if not supplier:
-                    raise HTTPException(
-                        status_code=404,
-                        detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
-                    )
-                unique_suppliers[item.supplier_id] = supplier
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
+                )
 
             # Validate supplier_name matches (prevent data inconsistency)
             if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
@@ -179,20 +184,25 @@ async def update_jewellery_entry(
         entry_obj = JewelleryEntry(**entry_dict)
 
         # Validate all supplier_ids exist and names match
-        # CRITICAL FIX #19: Check that suppliers exist AND are not deleted
-        unique_suppliers = {}
+        # OPTIMIZATION: Use $in query to fetch all suppliers at once (N+1 fix)
+        unique_supplier_ids = list(set(item.supplier_id for item in entry_obj.items))
+
+        # Fetch active suppliers
+        cursor = database.db.suppliers.find({
+            "id": {"$in": unique_supplier_ids},
+            "deleted_at": None  # Only accept active suppliers
+        })
+        fetched_suppliers = await cursor.to_list(length=None)
+
+        # Create map for O(1) lookup
+        unique_suppliers = {s['id']: s for s in fetched_suppliers}
+
         for item in entry_obj.items:
             if item.supplier_id not in unique_suppliers:
-                supplier = await database.db.suppliers.find_one({
-                    "id": item.supplier_id,
-                    "deleted_at": None  # Only accept active suppliers
-                })
-                if not supplier:
-                    raise HTTPException(
-                        status_code=404,
-                        detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
-                    )
-                unique_suppliers[item.supplier_id] = supplier
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Supplier with ID '{item.supplier_id}' not found or has been deleted. Please select an active supplier."
+                )
 
             # Validate supplier_name matches
             if item.supplier_name != unique_suppliers[item.supplier_id]['name']:
