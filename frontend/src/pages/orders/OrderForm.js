@@ -119,16 +119,16 @@ const OrderForm = () => {
         try {
           const rates = JSON.parse(savedRates);
           const rateData = {
-            rate_22k: rates.gold_22k || 7200,
-            rate_20k: rates.gold_20k || 6700,
-            rate_24k: rates.gold_24k || 7800,
-            rate_18k: rates.gold_18k || 6200,
+            rate_22k: rates.gold_22k || null,
+            rate_20k: rates.gold_20k || null,
+            rate_24k: rates.gold_24k || null,
+            rate_18k: rates.gold_18k || null,
             date: new Date().toISOString().split('T')[0]
           };
           setTodayRate(rateData);
           setCurrentItem(prev => ({
             ...prev,
-            locked_gold_rate: rateData.rate_22k
+            locked_gold_rate: rateData.rate_22k || ''
           }));
           return;
         } catch (e) {
@@ -145,24 +145,14 @@ const OrderForm = () => {
           locked_gold_rate: response.data.rate_22k || ''
         }));
       } catch (apiError) {
-        // API not available yet - use default rates
-        const defaultRates = {
-          rate_22k: 7200,
-          rate_20k: 6700,
-          rate_24k: 7800,
-          rate_18k: 6200,
-          date: new Date().toISOString().split('T')[0]
-        };
-        setTodayRate(defaultRates);
-        setCurrentItem(prev => ({
-          ...prev,
-          locked_gold_rate: defaultRates.rate_22k
-        }));
-        console.log('Using default rates (API not available)');
+        console.error('API Error fetching gold rate:', apiError);
+        toast.error('Unable to fetch live gold rates. Please enter rates manually.');
+        setTodayRate(null);
       }
     } catch (error) {
       console.error('Error fetching gold rate:', error);
-      // Don't show error toast - just use defaults silently
+      toast.error('Unable to fetch live gold rates. Please enter rates manually.');
+      setTodayRate(null);
     }
   };
 
@@ -350,6 +340,11 @@ const OrderForm = () => {
   const handleAddItem = () => {
     if (!currentItem.item_type || !currentItem.estimated_weight_grams) {
       toast.error('Please fill in item type and weight');
+      return;
+    }
+
+    if (!currentItem.locked_gold_rate || parseFloat(currentItem.locked_gold_rate) <= 0) {
+      toast.error('Please enter a valid gold rate');
       return;
     }
 
@@ -1014,12 +1009,17 @@ const OrderForm = () => {
                       value={currentItem.purity}
                       onChange={(e) => {
                         const purity = e.target.value;
+                        const getRate = (p) => {
+                          if (!todayRate) return '';
+                          if (p === '22K') return todayRate.rate_22k || '';
+                          if (p === '24K') return todayRate.rate_24k || '';
+                          if (p === '18K') return todayRate.rate_18k || '';
+                          return '';
+                        };
                         setCurrentItem({
                           ...currentItem,
                           purity,
-                          locked_gold_rate: purity === '22K' ? todayRate?.rate_22k :
-                                           purity === '24K' ? todayRate?.rate_24k :
-                                           purity === '18K' ? todayRate?.rate_18k : ''
+                          locked_gold_rate: getRate(purity)
                         });
                       }}
                       className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white focus:border-emerald-500 focus:ring-emerald-500"
@@ -1046,7 +1046,7 @@ const OrderForm = () => {
                     <Label className="text-emerald-900 dark:text-emerald-100">Gold Rate (₹/g)</Label>
                     <Input
                       type="number"
-                      placeholder="7200"
+                      placeholder="Enter Rate"
                       value={currentItem.locked_gold_rate}
                       onChange={(e) => setCurrentItem({...currentItem, locked_gold_rate: e.target.value})}
                       className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
