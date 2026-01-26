@@ -15,6 +15,7 @@ from app import database
 from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
+from app.utils.audit import create_audit_log
 from app.dependencies import require_role, require_ledger_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
@@ -127,6 +128,19 @@ async def submit_for_approval(
     )
 
     await database.db.pending_approvals.insert_one(approval.dict())
+
+    # AUDIT LOG
+    await create_audit_log(
+        action="submit_approval",
+        resource_type="approval",
+        resource_id=approval.id,
+        user=current_user,
+        details={
+            "type": approval.type,
+            "submitted_by": approval.submitted_by
+        }
+    )
+
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
 @router.get("/approvals")
@@ -277,6 +291,19 @@ async def approve_entry(
             # Invalidate ledger cache
             await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
             await invalidate_cache("ledger:*")
+
+        # AUDIT LOG
+        await create_audit_log(
+            action="approve_entry",
+            resource_type="approval",
+            resource_id=approval_id,
+            user=current_user,
+            details={
+                "type": approval["type"],
+                "submitted_by": approval.get("submitted_by"),
+                "status": "approved"
+            }
+        )
 
         return {"message": "Entry approved and processed"}
     except HTTPException:
@@ -436,6 +463,19 @@ async def bulk_approve_entries(
 
     # Invalidate general ledger cache once at the end
     await invalidate_cache("ledger:*")
+
+    # AUDIT LOG
+    await create_audit_log(
+        action="bulk_approve_entries",
+        resource_type="approval",
+        user=current_user,
+        details={
+            "total_requested": len(approval_ids),
+            "successful_count": len(results["successful"]),
+            "failed_count": len(results["failed"]),
+            "failed_ids": [f["id"] for f in results["failed"]]
+        }
+    )
 
     return {
         "message": f"Bulk approval completed: {len(results['successful'])} successful, {len(results['failed'])} failed",
@@ -643,6 +683,20 @@ async def edit_and_approve_entry(
         }
     )
 
+    # AUDIT LOG
+    await create_audit_log(
+        action="edit_and_approve_entry",
+        resource_type="approval",
+        resource_id=approval_id,
+        user=current_user,
+        details={
+            "type": approval["type"],
+            "submitted_by": approval.get("submitted_by"),
+            "edited_fields": list(updated_data.keys()),
+            "status": "approved"
+        }
+    )
+
     return {
         "message": "Entry edited and approved successfully",
         "edited_fields": list(updated_data.keys())
@@ -692,6 +746,19 @@ async def reject_entry(
     logging.info(
         f"Rejected approval {approval_id} by {current_user['username']}. "
         f"Deleted {cleanup_result['deleted']} images, failed {cleanup_result['failed']}"
+    )
+
+    # AUDIT LOG
+    await create_audit_log(
+        action="reject_entry",
+        resource_type="approval",
+        resource_id=approval_id,
+        user=current_user,
+        details={
+            "type": update_result.get("type", "unknown"),
+            "reason": rejection_data.get("reason"),
+            "images_deleted": cleanup_result["deleted"]
+        }
     )
 
     return {
