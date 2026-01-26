@@ -97,10 +97,10 @@ async def update_customer(
     update_data = customer.dict()
     update_data['updated_at'] = get_ist_now_isoformat()
 
-    # CRITICAL FIX #31: Optimistic locking
+    # Optimistic locking
     old_updated_at = result.get('updated_at', result.get('created_at'))
 
-    # CRITICAL FIX #60: Handle customers without updated_at field (created before this feature)
+    # Handle customers without updated_at field (created before this feature)
     # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
     update_result = await database.db.customers.find_one_and_update(
         {
@@ -306,7 +306,7 @@ async def update_sales_entry(
         raise HTTPException(status_code=404, detail="Customer not found")
 
     # Update entry
-    # CRITICAL FIX #59: Preserve audit trail - don't overwrite created_by/created_at
+    # Preserve audit trail - don't overwrite created_by/created_at
     update_data = entry.dict()
     # Remove fields that should NOT be updated (preserve original creator and timestamp)
     update_data.pop("id", None)  # Never update ID
@@ -317,7 +317,7 @@ async def update_sales_entry(
     update_data["updated_by"] = current_user["username"]
     update_data["updated_at"] = get_ist_now_isoformat()
 
-    # HIGH PRIORITY FIX: Optimistic locking - prevent concurrent update conflicts
+    # Optimistic locking - prevent concurrent update conflicts
     # Only update if updated_at hasn't changed since we fetched it
     old_updated_at = existing_entry.get("updated_at", existing_entry.get("created_at"))
 
