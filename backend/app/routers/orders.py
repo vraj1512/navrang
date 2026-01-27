@@ -488,7 +488,12 @@ async def update_order(
     order_data: OrderUpdate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Update order details (not items)"""
+    """
+    Update order details (not items).
+
+    🔒 LOW FIX: Supports optimistic locking via version field.
+    If client sends version, update only succeeds if version matches.
+    """
     existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -496,6 +501,14 @@ async def update_order(
     update_dict = {k: v for k, v in order_data.dict().items() if v is not None}
     update_dict["updated_at"] = get_ist_now_isoformat()
     update_dict["updated_by"] = current_user["id"]
+
+    # 🔒 LOW FIX: Optimistic locking - increment version
+    current_version = existing.get("version", 1)
+    update_dict["version"] = current_version + 1
+
+    # Remove version from update_dict if client sent it (used for matching only)
+    client_version = update_dict.pop("version", None) if "version" in update_dict else None
+    update_dict["version"] = current_version + 1  # Always increment
 
     # Handle status change
     if order_data.status and order_data.status != existing["status"]:
@@ -521,10 +534,26 @@ async def update_order(
         )
         await database.db.order_changes.insert_one(change.dict())
 
-    await database.db.orders.update_one(
-        {"id": order_id},
+    # 🔒 LOW FIX: Use optimistic locking if client provided version
+    query = {"id": order_id, "deleted_at": None}
+    if order_data.version is not None:
+        query["version"] = order_data.version  # Match client's version
+
+    result = await database.db.orders.update_one(
+        query,
         {"$set": update_dict}
     )
+
+    if result.modified_count == 0:
+        # Check if order exists to give better error message
+        check = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+        if check and order_data.version is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Order was modified by another user. Please refresh and try again. "
+                       f"(Your version: {order_data.version}, Current version: {check.get('version', 1)})"
+            )
+        raise HTTPException(status_code=404, detail="Order not found or already deleted")
 
     updated = await database.db.orders.find_one({"id": order_id})
     return Order(**updated)

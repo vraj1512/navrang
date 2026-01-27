@@ -3,6 +3,7 @@
 import logging
 import uuid
 from datetime import datetime, timedelta, date
+from functools import wraps
 
 import pytz
 
@@ -12,6 +13,120 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from app.config import Config
 
 
+# ============== DISTRIBUTED JOB LOCKING ==============
+# 🔒 MEDIUM FIX: Prevent duplicate notifications in clustered deployments
+# Each job acquires a Redis lock before executing. If lock exists, job skips.
+
+JOB_LOCK_TTL_SECONDS = 300  # 5 minutes - jobs should complete within this time
+
+
+async def acquire_job_lock(job_name: str, ttl: int = JOB_LOCK_TTL_SECONDS) -> bool:
+    """
+    Acquire a distributed lock for a specific job.
+    Returns True if lock acquired, False if job is already running elsewhere.
+
+    Uses Redis SET NX (only if not exists) for atomic lock acquisition.
+    """
+    if not redis_client:
+        # No Redis = single instance mode, always proceed
+        logging.debug(f"Redis not available, proceeding with job {job_name} (single instance mode)")
+        return True
+
+    lock_key = f"job_lock:{job_name}"
+    try:
+        # SET NX with TTL - atomic operation
+        result = await redis_client.set(
+            lock_key,
+            f"locked_at:{get_ist_now_isoformat()}",
+            ex=ttl,
+            nx=True  # Only set if not exists
+        )
+        if result:
+            logging.info(f"🔒 Acquired lock for job: {job_name}")
+            return True
+        else:
+            logging.info(f"⏭️ Job {job_name} already running on another instance, skipping")
+            return False
+    except Exception as e:
+        logging.warning(f"Failed to acquire lock for {job_name}: {e}, proceeding anyway")
+        return True  # Fail-open: proceed if Redis error
+
+
+async def release_job_lock(job_name: str) -> None:
+    """Release the distributed lock for a job."""
+    if not redis_client:
+        return
+
+    lock_key = f"job_lock:{job_name}"
+    try:
+        await redis_client.delete(lock_key)
+        logging.debug(f"🔓 Released lock for job: {job_name}")
+    except Exception as e:
+        logging.warning(f"Failed to release lock for {job_name}: {e}")
+
+
+def with_job_lock(job_name: str, ttl: int = JOB_LOCK_TTL_SECONDS):
+    """
+    Decorator to wrap scheduler jobs with distributed locking.
+
+    Usage:
+        @with_job_lock("my_job_name")
+        async def my_job():
+            ...
+    """
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            if not await acquire_job_lock(job_name, ttl):
+                return  # Skip if another instance is running this job
+            try:
+                return await func(*args, **kwargs)
+            finally:
+                await release_job_lock(job_name)
+        return wrapper
+    return decorator
+
+
+# ============== ATOMIC REMINDER CREATION ==============
+# 🔒 MEDIUM FIX: Use MongoDB findOneAndUpdate for atomic duplicate check + insert
+
+async def create_reminder_atomic(
+    collection_name: str,
+    duplicate_check_query: dict,
+    reminder_data: dict
+) -> bool:
+    """
+    Atomically create a reminder only if it doesn't exist.
+    Uses MongoDB's findOneAndUpdate with upsert for atomic check-and-insert.
+
+    Returns True if reminder was created, False if duplicate existed.
+    """
+    collection = db[collection_name]
+
+    try:
+        # Use findOneAndUpdate with upsert=True and setOnInsert
+        # This is atomic - either finds existing or creates new in one operation
+        result = await collection.find_one_and_update(
+            duplicate_check_query,
+            {
+                "$setOnInsert": reminder_data  # Only set these fields if inserting
+            },
+            upsert=True,
+            return_document=False  # Return None if inserted (no pre-existing doc)
+        )
+
+        if result is None:
+            # No existing document found, so we inserted
+            return True
+        else:
+            # Existing document found, no insert happened
+            return False
+    except Exception as e:
+        logging.error(f"Error in atomic reminder creation: {e}")
+        return False
+
+
+@with_job_lock("update_overdue_statuses", ttl=120)
 async def update_overdue_statuses():
     """Check and update overdue installments and debits daily."""
     logging.info("Running scheduled job: update_overdue_statuses")
@@ -40,6 +155,7 @@ async def update_overdue_statuses():
         logging.error("Error updating overdue statuses: %s", exc, exc_info=True)
 
 
+@with_job_lock("create_payment_reminders", ttl=300)
 async def create_payment_reminders():
     """Create payment reminders for upcoming dues."""
     logging.info("Running scheduled job: create_payment_reminders")
@@ -53,19 +169,21 @@ async def create_payment_reminders():
             "next_payment_date": {"$lte": target_date}
         }).to_list(None)
 
+        created_count = 0
+        skipped_count = 0
+
         for plan in plans:
-            existing = await db.payment_reminders.find_one({
+            # 🔒 MEDIUM FIX: Use atomic creation to prevent duplicates
+            reminder_id = str(uuid.uuid4())
+            duplicate_check = {
                 "customer_id": plan["customer_id"],
                 "plan_id": plan["id"],
                 "due_date": plan["next_payment_date"],
                 "status": "pending"
-            })
+            }
 
-            if existing:
-                continue
-
-            reminder = {
-                "id": str(uuid.uuid4()),
+            reminder_data = {
+                "id": reminder_id,
                 "customer_id": plan["customer_id"],
                 "customer_name": plan["customer_name"],
                 "plan_id": plan["id"],
@@ -76,20 +194,38 @@ async def create_payment_reminders():
                 "retry_count": 0,
                 "created_at": get_ist_now_isoformat()
             }
-            await db.payment_reminders.insert_one(reminder)
-            logging.info("Created reminder for customer %s", plan.get("customer_name"))
+
+            was_created = await create_reminder_atomic(
+                "payment_reminders",
+                duplicate_check,
+                reminder_data
+            )
+
+            if was_created:
+                created_count += 1
+                logging.info("Created reminder for customer %s", plan.get("customer_name"))
+            else:
+                skipped_count += 1
+
+        logging.info(
+            "Payment reminders: created=%d, skipped (duplicate)=%d",
+            created_count, skipped_count
+        )
 
     except Exception as exc:
         logging.error("Error creating payment reminders: %s", exc, exc_info=True)
 
 
+@with_job_lock("process_order_reminders", ttl=300)
 async def process_order_reminders():
     """Process order reminders for upcoming deliveries and production tracking."""
     logging.info("Running scheduled job: process_order_reminders")
 
     try:
         today = date.today()
+        stats = {"production": 0, "delivery": 0, "low_advance": 0, "skipped": 0}
 
+        # ========== PRODUCTION START REMINDERS ==========
         production_start_date = today + timedelta(days=30)
         orders_needing_production = await db.orders.find({
             "deleted_at": None,
@@ -98,17 +234,15 @@ async def process_order_reminders():
         }).to_list(None)
 
         for order in orders_needing_production:
-            existing = await db.order_reminders.find_one({
+            reminder_id = str(uuid.uuid4())
+            duplicate_check = {
                 "order_id": order["id"],
                 "reminder_type": "start_production",
                 "status": {"$in": ["pending", "sent"]}
-            })
+            }
 
-            if existing:
-                continue
-
-            reminder = {
-                "id": str(uuid.uuid4()),
+            reminder_data = {
+                "id": reminder_id,
                 "order_id": order["id"],
                 "order_number": order["order_number"],
                 "customer_name": order["customer_name"],
@@ -124,9 +258,14 @@ async def process_order_reminders():
                 "channel": "push",
                 "created_at": get_ist_now_isoformat()
             }
-            await db.order_reminders.insert_one(reminder)
-            logging.info("Created production start reminder for %s", order["order_number"])
 
+            if await create_reminder_atomic("order_reminders", duplicate_check, reminder_data):
+                stats["production"] += 1
+                logging.info("Created production start reminder for %s", order["order_number"])
+            else:
+                stats["skipped"] += 1
+
+        # ========== DELIVERY TOMORROW REMINDERS ==========
         tomorrow = (today + timedelta(days=1)).isoformat()
         orders_due_tomorrow = await db.orders.find({
             "deleted_at": None,
@@ -135,17 +274,15 @@ async def process_order_reminders():
         }).to_list(None)
 
         for order in orders_due_tomorrow:
-            existing = await db.order_reminders.find_one({
+            reminder_id = str(uuid.uuid4())
+            duplicate_check = {
                 "order_id": order["id"],
                 "reminder_type": "delivery_tomorrow",
                 "reminder_date": today.isoformat()
-            })
+            }
 
-            if existing:
-                continue
-
-            reminder = {
-                "id": str(uuid.uuid4()),
+            reminder_data = {
+                "id": reminder_id,
                 "order_id": order["id"],
                 "order_number": order["order_number"],
                 "customer_name": order["customer_name"],
@@ -161,9 +298,14 @@ async def process_order_reminders():
                 "channel": "push",
                 "created_at": get_ist_now_isoformat()
             }
-            await db.order_reminders.insert_one(reminder)
-            logging.info("Created delivery tomorrow reminder for %s", order["order_number"])
 
+            if await create_reminder_atomic("order_reminders", duplicate_check, reminder_data):
+                stats["delivery"] += 1
+                logging.info("Created delivery tomorrow reminder for %s", order["order_number"])
+            else:
+                stats["skipped"] += 1
+
+        # ========== LOW ADVANCE WARNINGS ==========
         week_ago = (today - timedelta(days=7)).isoformat()
         low_advance_orders = await db.orders.find({
             "deleted_at": None,
@@ -172,17 +314,16 @@ async def process_order_reminders():
         }).to_list(None)
 
         for order in low_advance_orders:
-            existing = await db.order_reminders.find_one({
+            reminder_id = str(uuid.uuid4())
+            # Check for any reminder created in the last 7 days
+            duplicate_check = {
                 "order_id": order["id"],
                 "reminder_type": "low_advance_warning",
                 "created_at": {"$gte": week_ago}
-            })
+            }
 
-            if existing:
-                continue
-
-            reminder = {
-                "id": str(uuid.uuid4()),
+            reminder_data = {
+                "id": reminder_id,
                 "order_id": order["id"],
                 "order_number": order["order_number"],
                 "customer_name": order["customer_name"],
@@ -198,15 +339,23 @@ async def process_order_reminders():
                 "channel": "push",
                 "created_at": get_ist_now_isoformat()
             }
-            await db.order_reminders.insert_one(reminder)
-            logging.info("Created low advance reminder for %s", order["order_number"])
 
-        logging.info("Order reminder processing complete")
+            if await create_reminder_atomic("order_reminders", duplicate_check, reminder_data):
+                stats["low_advance"] += 1
+                logging.info("Created low advance reminder for %s", order["order_number"])
+            else:
+                stats["skipped"] += 1
+
+        logging.info(
+            "Order reminders complete: production=%d, delivery=%d, low_advance=%d, skipped=%d",
+            stats["production"], stats["delivery"], stats["low_advance"], stats["skipped"]
+        )
 
     except Exception as exc:
         logging.error("Error in process_order_reminders: %s", exc, exc_info=True)
 
 
+@with_job_lock("send_pending_notifications", ttl=180)
 async def send_pending_notifications():
     """Send pending payment reminder notifications via OneSignal."""
     from app.services.notification_service import send_onesignal_notification
@@ -294,6 +443,7 @@ async def send_pending_notifications():
         logging.error("Error in send_pending_notifications: %s", exc, exc_info=True)
 
 
+@with_job_lock("cleanup_old_cache", ttl=60)
 async def cleanup_old_cache():
     """Maintenance job: log cache stats and optionally cleanup."""
     logging.info("Running scheduled job: cleanup_old_cache")
