@@ -29,7 +29,8 @@ const AddPlanDialog = ({ open, onOpenChange, customer }) => {
     { value: 'yearly', label: 'Yearly' },
   ];
 
-  const dueDayOptions = Array.from({ length: 28 }, (_, i) => ({
+  // 🔧 FIX: Extended from 28 to 31 days to support all months
+  const dueDayOptions = Array.from({ length: 31 }, (_, i) => ({
     value: String(i + 1),
     label: String(i + 1),
   }));
@@ -70,13 +71,27 @@ const AddPlanDialog = ({ open, onOpenChange, customer }) => {
     if (!validate()) return;
 
     try {
+      // 🛡️ BUG FIX: Safe number parsing with fallback and NaN checks
+      const totalAmount = parseFloat(formData.total_amount) || 0;
+      const installmentAmount = parseFloat(formData.installment_amount) || 0;
+      const dueDay = parseInt(formData.due_day, 10) || 1;
+
+      if (isNaN(totalAmount) || totalAmount <= 0) {
+        setErrors((prev) => ({ ...prev, total_amount: 'Invalid total amount' }));
+        return;
+      }
+      if (isNaN(installmentAmount) || installmentAmount <= 0) {
+        setErrors((prev) => ({ ...prev, installment_amount: 'Invalid installment amount' }));
+        return;
+      }
+
       const planData = {
         customer_id: customer.id,
         customer_name: customer.name,
-        total_amount: parseFloat(formData.total_amount),
-        installment_amount: parseFloat(formData.installment_amount),
+        total_amount: totalAmount,
+        installment_amount: installmentAmount,
         frequency: formData.frequency,
-        due_day: parseInt(formData.due_day),
+        due_day: dueDay,
         start_date: formData.start_date,
       };
 
@@ -169,7 +184,7 @@ const AddPlanDialog = ({ open, onOpenChange, customer }) => {
             options={dueDayOptions}
             value={formData.due_day}
             onChange={(e) => handleChange('due_day', e.target.value)}
-            helperText="Day of the month for payment (1-28 to avoid month-end issues)"
+            helperText="Day of the month for payment (29-31 will adjust for shorter months)"
             required
             fullWidth
           />

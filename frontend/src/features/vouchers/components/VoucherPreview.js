@@ -14,11 +14,20 @@ const VoucherPreview = ({ voucher }) => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+    // 🛡️ BUG FIX: Safe date parsing with fallback
+    try {
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return '-';
+      return date.toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch (e) {
+      console.warn('Invalid date in VoucherPreview:', dateString);
+      return '-';
+    }
   };
 
   const qrData = generateQRData(voucher);
@@ -68,7 +77,7 @@ const VoucherPreview = ({ voucher }) => {
         </div>
         <div className="voucher-detail-row">
           <span className="detail-label">Payment Method</span>
-          <span className="detail-value">{voucher.paymentMethod.toUpperCase()}</span>
+          <span className="detail-value">{(voucher.paymentMethod || 'cash').toUpperCase()}</span>
         </div>
       </div>
 

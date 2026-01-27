@@ -158,7 +158,8 @@ const Dashboard = () => {
       icon: CreditCard,
       color: 'text-emerald-600 dark:text-emerald-400',
       modules: [
-        { title: 'Installments', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'] },
+        { title: 'Installments V2', icon: TrendingUp, path: '/customer-installments-v2', roles: ['admin', 'staff'], badge: 'NEW' },
+        { title: 'Installments (Old)', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'] },
         { title: 'Customer Debits', icon: CreditCard, path: '/customer-debits', roles: ['admin', 'staff'], badge: 'NEW' },
         { title: 'Reminders', icon: Clock, path: '/payment-reminders', roles: ['admin', 'staff'], badge: 'NEW' }
       ]

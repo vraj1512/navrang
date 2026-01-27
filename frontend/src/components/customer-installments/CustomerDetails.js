@@ -116,14 +116,28 @@ const CustomerDetails = ({
             {/* Action Buttons */}
             <div className="flex flex-col gap-2">
               <Button
-                onClick={onAddInstallment}
+                onClick={(e) => {
+                  // 🛡️ CRITICAL FIX V1: Prevent event propagation that could cause instant modal close
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+                  onAddInstallment();
+                }}
+                type="button"
                 className="bg-white hover:bg-blue-50 text-blue-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />
                 New Installment
               </Button>
               <Button
-                onClick={onAddDebit}
+                onClick={(e) => {
+                  // 🛡️ CRITICAL FIX V1: Prevent event propagation that could cause instant modal close
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+                  onAddDebit();
+                }}
+                type="button"
                 className="bg-white/90 hover:bg-white text-purple-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />

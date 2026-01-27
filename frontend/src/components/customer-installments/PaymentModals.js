@@ -13,15 +13,23 @@ import { toast } from 'sonner';
 
 const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }) => {
   const backdropRef = React.useRef(null);
+  // 🔧 V1 FIX: Start with false and use ref to track the actual open time
   const [isInteractable, setIsInteractable] = React.useState(false);
+  const openTimeRef = React.useRef(null);
   const prevIsOpenRef = React.useRef(false);
 
   // RESET interaction state immediately when opening (before paint)
   // This handles the case where React preserves state between unmounts/remounts
   useLayoutEffect(() => {
     if (isOpen && !prevIsOpenRef.current) {
+      // 🔧 V1 FIX: Record when modal actually opened
+      openTimeRef.current = Date.now();
       setIsInteractable(false);
-      console.log('🔒 Modal opening - Interactions locked synchronously');
+      console.log('🔒 Modal opening - Interactions locked synchronously at', openTimeRef.current);
+    }
+    if (!isOpen) {
+      // Reset when closing
+      openTimeRef.current = null;
     }
     prevIsOpenRef.current = isOpen;
   }, [isOpen]);
@@ -35,7 +43,7 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
       // This allows any pending bubbling events from the trigger button to clear
       const timer = setTimeout(() => {
         setIsInteractable(true);
-        console.log('✅ Modal interactions enabled');
+        console.log('✅ Modal interactions enabled after 600ms');
       }, 600); // 600ms safety window
 
       return () => {
@@ -49,10 +57,20 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
   if (!isOpen) return null;
 
   const handleBackdropClick = (e) => {
+    // 🛡️ V1 FIX: Double-check with timestamp as a failsafe
+    const timeSinceOpen = openTimeRef.current ? Date.now() - openTimeRef.current : 0;
+    if (timeSinceOpen < 600) {
+      console.log('🚫 Ignoring click - modal opened only', timeSinceOpen, 'ms ago');
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
+
     // 🛡️ CRITICAL: Ignore all clicks during the safety window
     if (!isInteractable) {
-      console.log('🚫 Ignoring click - modal is stabilizing');
+      console.log('🚫 Ignoring click - modal is stabilizing (state check)');
       e.stopPropagation();
+      e.preventDefault();
       return;
     }
 
@@ -64,18 +82,29 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     }
   };
 
+  // 🔧 V1 FIX: Handle mousedown with same protection
+  const handleMouseDown = (e) => {
+    // Double-check with timestamp as a failsafe
+    const timeSinceOpen = openTimeRef.current ? Date.now() - openTimeRef.current : 0;
+    if (timeSinceOpen < 600 || !isInteractable) {
+      console.log('🚫 Ignoring mousedown - modal not ready');
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
+    // Prevent default only if clicking the modal content, not backdrop
+    if (e.target !== backdropRef.current) {
+      e.stopPropagation();
+    }
+  };
+
   const modalContent = (
     <div
       ref={backdropRef}
       className={`fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn ${!isInteractable ? 'pointer-events-none' : ''}`}
       style={{ zIndex: 9999 }}
       onClick={handleBackdropClick}
-      onMouseDown={(e) => {
-        // Prevent default only if clicking the modal content, not backdrop
-        if (e.target !== backdropRef.current) {
-          e.stopPropagation();
-        }
-      }}
+      onMouseDown={handleMouseDown}
     >
       <Card
         className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}

@@ -51,7 +51,14 @@ const CustomerList = ({
             </div>
           </div>
           <Button
-            onClick={onAddCustomer}
+            onClick={(e) => {
+              // 🛡️ CRITICAL FIX V1: Prevent event propagation that could cause instant modal close
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+              onAddCustomer();
+            }}
+            type="button"
             className="bg-white hover:bg-amber-50 text-amber-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-300 w-full lg:w-auto group"
           >
             <UserPlus className="h-5 w-5 mr-2 group-hover:scale-110 transition-transform" />
@@ -289,7 +296,13 @@ const CustomerList = ({
               </p>
               {!searchTerm && (
                 <Button
-                  onClick={onAddCustomer}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+                    onAddCustomer();
+                  }}
+                  type="button"
                   className="mt-6 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-lg"
                 >
                   <UserPlus className="h-5 w-5 mr-2" />

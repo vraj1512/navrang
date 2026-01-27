@@ -28,6 +28,8 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
         })
         .catch((error) => {
           console.error('Failed to fetch plan details:', error);
+          // 🔒 FIX: Show user-facing error message
+          toast.error('Failed to load plan details. Showing cached data.');
         });
     }
   };
@@ -75,14 +77,19 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
     }
   };
 
-  if (!plan) return null;
+  // 🔒 FIX: Don't render if plan is missing critical data
+  if (!plan || !plan.id) {
+    console.warn('PlanDetailsDialog: Plan is missing or invalid');
+    return null;
+  }
 
   const { schedules = [], payments = [] } = planDetails || {};
 
-  // Calculate stats
-  const totalPaid = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
-  const remaining = plan.total_amount - totalPaid;
-  const progressPercent = plan.total_amount > 0 ? (totalPaid / plan.total_amount) * 100 : 0;
+  // 🔒 FIX: Type coercion for numeric fields
+  const totalAmount = parseFloat(plan.total_amount) || 0;
+  const totalPaid = payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+  const remaining = Math.max(0, totalAmount - totalPaid);
+  const progressPercent = totalAmount > 0 ? (totalPaid / totalAmount) * 100 : 0;
 
   const overdueSchedules = schedules.filter(s => s.status === 'overdue').length;
   const upcomingSchedules = schedules.filter(s => s.status === 'pending').length;
@@ -185,41 +192,56 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                         </tr>
                       </thead>
                       <tbody>
-                        {payments.map((payment) => (
-                          <tr key={payment.id}>
-                            <td>{new Date(payment.payment_date).toLocaleDateString('en-IN')}</td>
-                            <td className="amount-cell">₹{payment.amount.toLocaleString('en-IN')}</td>
-                            <td>
-                              <span className="payment-method-badge">
-                                {payment.payment_method || 'cash'}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="payment-type-badge">
-                                {payment.payment_type || 'regular'}
-                              </span>
-                            </td>
-                            <td className="notes-cell">{payment.notes || '-'}</td>
-                            <td>
-                              <div className="action-buttons">
-                                <button
-                                  className="icon-button edit-button"
-                                  onClick={() => handleEditPayment(payment)}
-                                  title="Edit Payment"
-                                >
-                                  <Edit2 className="w-4 h-4" />
-                                </button>
-                                <button
-                                  className="icon-button delete-button"
-                                  onClick={() => handleDeletePayment(payment.id)}
-                                  title="Delete Payment"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                        {payments.map((payment) => {
+                          // 🔒 FIX: Safe date parsing with fallback
+                          let formattedDate = '-';
+                          try {
+                            if (payment.payment_date) {
+                              formattedDate = new Date(payment.payment_date).toLocaleDateString('en-IN');
+                            }
+                          } catch (e) {
+                            console.warn('Invalid payment date:', payment.payment_date);
+                          }
+
+                          // 🔒 FIX: Safe amount formatting
+                          const amount = parseFloat(payment.amount) || 0;
+
+                          return (
+                            <tr key={payment.id}>
+                              <td>{formattedDate}</td>
+                              <td className="amount-cell">₹{amount.toLocaleString('en-IN')}</td>
+                              <td>
+                                <span className="payment-method-badge">
+                                  {payment.payment_method || 'cash'}
+                                </span>
+                              </td>
+                              <td>
+                                <span className="payment-type-badge">
+                                  {payment.payment_type || 'regular'}
+                                </span>
+                              </td>
+                              <td className="notes-cell">{payment.notes || '-'}</td>
+                              <td>
+                                <div className="action-buttons">
+                                  <button
+                                    className="icon-button edit-button"
+                                    onClick={() => handleEditPayment(payment)}
+                                    title="Edit Payment"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    className="icon-button delete-button"
+                                    onClick={() => handleDeletePayment(payment.id)}
+                                    title="Delete Payment"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -251,16 +273,30 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                         </tr>
                       </thead>
                       <tbody>
-                        {schedules.map((schedule, index) => (
-                          <tr key={schedule.id} className={`schedule-row-${schedule.status}`}>
+                        {schedules.map((schedule, index) => {
+                          // 🛡️ BUG FIX: Safe date formatting with fallback
+                          let formattedDueDate = '-';
+                          try {
+                            if (schedule.due_date) {
+                              const parsed = new Date(schedule.due_date);
+                              if (!isNaN(parsed.getTime())) {
+                                formattedDueDate = parsed.toLocaleDateString('en-IN');
+                              }
+                            }
+                          } catch (e) {
+                            console.warn('Invalid schedule due_date:', schedule.due_date);
+                          }
+
+                          return (
+                          <tr key={schedule.id || index} className={`schedule-row-${schedule.status || 'pending'}`}>
                             <td>{index + 1}</td>
-                            <td>{new Date(schedule.due_date).toLocaleDateString('en-IN')}</td>
-                            <td className="amount-cell">₹{schedule.due_amount.toLocaleString('en-IN')}</td>
+                            <td>{formattedDueDate}</td>
+                            <td className="amount-cell">₹{(schedule.due_amount || 0).toLocaleString('en-IN')}</td>
                             <td className="amount-cell">₹{(schedule.paid_amount || 0).toLocaleString('en-IN')}</td>
                             <td>
-                              <span className={`status-badge status-${schedule.status}`}>
-                                {schedule.status}
-                                {schedule.days_overdue > 0 && ` (${schedule.days_overdue}d)`}
+                              <span className={`status-badge status-${schedule.status || 'pending'}`}>
+                                {schedule.status || 'pending'}
+                                {(schedule.days_overdue || 0) > 0 && ` (${schedule.days_overdue}d)`}
                               </span>
                             </td>
                             <td>
@@ -277,7 +313,8 @@ const PlanDetailsDialog = ({ open, onOpenChange, plan, onPay, onSetReminder }) =
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

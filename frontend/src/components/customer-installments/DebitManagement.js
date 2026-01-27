@@ -55,7 +55,14 @@ const DebitManagement = ({
             paid ₹1,90,000 today, owes ₹10,000 - track the remaining balance here
           </p>
           <Button
-            onClick={onAddDebit}
+            onClick={(e) => {
+              // 🛡️ CRITICAL FIX V1: Prevent event propagation that could cause instant modal close
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+              onAddDebit();
+            }}
+            type="button"
             className="bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-300"
           >
             <Plus className="h-5 w-5 mr-2" />
