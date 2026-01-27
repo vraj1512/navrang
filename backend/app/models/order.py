@@ -467,6 +467,10 @@ class Order(BaseModel):
     deleted_by: Optional[str] = None
     cancellation_reason: Optional[str] = None
 
+    # 🔒 LOW FIX: Optimistic locking version field
+    # Incremented on every update to detect concurrent modifications
+    version: int = Field(default=1, ge=1)
+
     class Config:
         extra = "ignore"
 
@@ -618,6 +622,10 @@ class OrderUpdate(BaseModel):
     quality_check_notes: Optional[str] = None
 
     reminder_settings: Optional[dict] = None
+
+    # 🔒 LOW FIX: Version for optimistic locking
+    # Client must send current version; update fails if version mismatch
+    version: Optional[int] = None
 
 
 # ============== ORDER PAYMENT (JAMA CHITTI) ==============
