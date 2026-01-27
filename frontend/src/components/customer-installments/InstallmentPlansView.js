@@ -89,7 +89,14 @@ const InstallmentPlansView = ({
             Create an installment plan to start tracking customer payments and due dates
           </p>
           <Button
-            onClick={onAddPlan}
+            onClick={(e) => {
+              // 🛡️ CRITICAL FIX V1: Prevent event propagation that could cause instant modal close
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.nativeEvent) e.nativeEvent.stopImmediatePropagation();
+              onAddPlan();
+            }}
+            type="button"
             className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-300"
           >
             <TrendingUp className="h-5 w-5 mr-2" />

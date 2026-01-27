@@ -16,8 +16,11 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
   const { recordPayment, isLoading } = useInstallmentStore();
   const { generateVoucher } = useVoucherStore();
 
+  // 🔒 FIX: Safely get remaining amount with null checks
+  const safeRemainingAmount = plan?.remaining_amount ?? plan?.total_amount ?? 0;
+
   const [formData, setFormData] = useState({
-    amount: plan?.remaining_amount || 0,
+    amount: safeRemainingAmount,
     payment_date: new Date().toISOString().split('T')[0],
     payment_method: 'cash',
     payment_type: 'regular',
@@ -74,9 +77,16 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
     if (!validate()) return;
 
     try {
+      // 🛡️ BUG FIX: Safe number parsing with NaN check
+      const parsedAmount = parseFloat(formData.amount);
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        setErrors((prev) => ({ ...prev, amount: 'Invalid payment amount' }));
+        return;
+      }
+
       const paymentData = {
         plan_id: plan.id,
-        amount: parseFloat(formData.amount),
+        amount: parsedAmount,
         payment_date: formData.payment_date,
         payment_method: formData.payment_method,
         payment_type: formData.payment_type,
@@ -89,9 +99,23 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
       const result = await recordPayment(paymentData);
       console.log('✅ Payment recorded:', result);
 
-      // Generate voucher with fresh data
+      // 🔒 FIX: Guard clause for missing fresh plan data
+      if (!result || !result.payment) {
+        throw new Error('Payment recording failed - no result returned');
+      }
+
+      if (!result.freshPlan) {
+        console.warn('⚠️ Fresh plan data not returned, using existing plan');
+      }
+
+      // Generate voucher with fresh data (or fall back to existing plan)
       console.log('🎫 Generating voucher...');
-      const voucher = await generateVoucher(result.payment, result.freshPlan);
+      const planForVoucher = result.freshPlan || {
+        ...plan,
+        remaining_amount: Math.max(0, (plan?.remaining_amount || 0) - paymentData.amount),
+        paid_amount: (plan?.paid_amount || 0) + paymentData.amount
+      };
+      const voucher = await generateVoucher(result.payment, planForVoucher);
       console.log('✅ Voucher generated:', voucher);
 
       // Reset form
@@ -118,8 +142,10 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
   };
 
   const handleClose = () => {
+    // 🔒 FIX: Use safe remaining amount on reset
+    const resetAmount = plan?.remaining_amount ?? plan?.total_amount ?? 0;
     setFormData({
-      amount: plan?.remaining_amount || 0,
+      amount: resetAmount,
       payment_date: new Date().toISOString().split('T')[0],
       payment_method: 'cash',
       payment_type: 'regular',
@@ -129,7 +155,11 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
     onOpenChange(false);
   };
 
-  if (!plan) return null;
+  // 🔒 FIX: Don't render if plan is missing critical data
+  if (!plan || !plan.id) {
+    console.warn('RecordPaymentDialog: Plan is missing or invalid');
+    return null;
+  }
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -143,7 +173,7 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
           <div className="payment-summary">
             <div className="summary-item">
               <span className="summary-label">Total Amount:</span>
-              <span className="summary-value">₹{plan.total_amount.toLocaleString('en-IN')}</span>
+              <span className="summary-value">₹{(plan.total_amount || 0).toLocaleString('en-IN')}</span>
             </div>
             <div className="summary-item">
               <span className="summary-label">Paid Amount:</span>
@@ -151,7 +181,7 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
             </div>
             <div className="summary-item">
               <span className="summary-label">Remaining:</span>
-              <span className="summary-value summary-remaining">₹{plan.remaining_amount.toLocaleString('en-IN')}</span>
+              <span className="summary-value summary-remaining">₹{(plan.remaining_amount ?? plan.total_amount ?? 0).toLocaleString('en-IN')}</span>
             </div>
           </div>
 

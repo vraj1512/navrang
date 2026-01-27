@@ -22,16 +22,30 @@ const EditPaymentDialog = ({ open, onOpenChange, plan, payment, onSuccess }) => 
     notes: payment?.notes || '',
   });
 
-  // Update form data when payment prop changes
+  // 🔒 FIX: Update form data when payment prop changes with safe date parsing
   React.useEffect(() => {
     if (payment) {
+      try {
+        // Safe date parsing
+        let paymentDate = new Date().toISOString().split('T')[0];
+        if (payment.payment_date) {
+          const parsed = new Date(payment.payment_date);
+          if (!isNaN(parsed.getTime())) {
+            paymentDate = parsed.toISOString().split('T')[0];
+          }
+        }
+
         setFormData({
-            amount: payment.amount,
-            payment_date: payment.payment_date ? new Date(payment.payment_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-            payment_method: payment.payment_method || 'cash',
-            payment_type: payment.payment_type || 'regular',
-            notes: payment.notes || '',
+          amount: parseFloat(payment.amount) || 0,
+          payment_date: paymentDate,
+          payment_method: payment.payment_method || 'cash',
+          payment_type: payment.payment_type || 'regular',
+          notes: payment.notes || '',
         });
+      } catch (error) {
+        console.error('Failed to parse payment data:', error);
+        toast.error('Failed to load payment details');
+      }
     }
   }, [payment]);
 
@@ -87,8 +101,15 @@ const EditPaymentDialog = ({ open, onOpenChange, plan, payment, onSuccess }) => 
     if (!validate()) return;
 
     try {
+      // 🛡️ BUG FIX: Safe number parsing with NaN check
+      const parsedAmount = parseFloat(formData.amount);
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        setErrors((prev) => ({ ...prev, amount: 'Invalid payment amount' }));
+        return;
+      }
+
       const paymentUpdateData = {
-        amount: parseFloat(formData.amount),
+        amount: parsedAmount,
         payment_date: formData.payment_date,
         payment_method: formData.payment_method,
         payment_type: formData.payment_type,
@@ -131,7 +152,7 @@ const EditPaymentDialog = ({ open, onOpenChange, plan, payment, onSuccess }) => 
           <div className="payment-summary">
             <div className="summary-item">
               <span className="summary-label">Plan Total:</span>
-              <span className="summary-value">₹{plan.total_amount.toLocaleString('en-IN')}</span>
+              <span className="summary-value">₹{(plan.total_amount || 0).toLocaleString('en-IN')}</span>
             </div>
             <div className="summary-item">
               <span className="summary-label">Original Payment:</span>
