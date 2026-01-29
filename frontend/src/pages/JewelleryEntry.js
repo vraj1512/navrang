@@ -604,20 +604,30 @@ const JewelleryEntry = () => {
     setIsSubmitting(true);
     try {
       const entryData = {
-        items: items.map(item => ({
-          supplier_id: selectedSupplier.id,
-          supplier_name: selectedSupplier.name,
-          purity: parseFloat(item.purity),
-          gross_weight: parseFloat(item.gross_weight),
-          net_weight: parseFloat(item.net_weight),
-          wastage_percent: parseFloat(item.wastage_percent) || 0,
-          ghat_weight: parseFloat(item.ghat_weight) || 0,
-          fine_payable: parseFloat(item.fine_payable),
-          extra_charges: parseFloat(item.extra_charges) || 0,
-          item_description: item.item_description || "",
-          jewellery_image: item.jewellery_image,
-          jewellery_images: item.jewellery_images // Multi-image support
-        })),
+        items: items.map(item => {
+          // 🚨 FIX: Recalculate fine_payable before submission to prevent stale values
+          const recalculatedFinePayable = calculateFinePayable(
+            item.net_weight,
+            item.purity,
+            item.wastage_percent,
+            item.ghat_weight
+          );
+          
+          return {
+            supplier_id: selectedSupplier.id,
+            supplier_name: selectedSupplier.name,
+            purity: parseFloat(item.purity),
+            gross_weight: parseFloat(item.gross_weight),
+            net_weight: parseFloat(item.net_weight),
+            wastage_percent: parseFloat(item.wastage_percent) || 0,
+            ghat_weight: parseFloat(item.ghat_weight) || 0,
+            fine_payable: parseFloat(recalculatedFinePayable), // Use recalculated value
+            extra_charges: parseFloat(item.extra_charges) || 0,
+            item_description: item.item_description || "",
+            jewellery_image: item.jewellery_image,
+            jewellery_images: item.jewellery_images // Multi-image support
+          };
+        }),
         voucher_images: voucherImages, // Multi-voucher support
         notes: notes,
         status: "pending"
