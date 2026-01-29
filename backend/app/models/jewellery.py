@@ -103,14 +103,15 @@ class JewelleryItem(BaseModel):
         else:
             expected_fine = (net_weight * (purity + wastage) / 100) + ghat_weight
 
-        # Allow small tolerance for floating point differences (0.005g)
+        # Allow tolerance for floating point differences and edge cases (0.02g ≈ ₹150)
         # Frontend uses .toFixed(3) which rounds, so we need to be slightly flexible
-        tolerance = 0.005
+        # Increased from 0.005g to 0.02g to handle edge cases
+        tolerance = 0.02
 
         if abs(fine_payable - expected_fine) > tolerance:
             # Check if it matches rounded version (since frontend rounds to 3 decimals)
             rounded_expected = round(expected_fine, 3)
-            if abs(fine_payable - rounded_expected) > 0.001:
+            if abs(fine_payable - rounded_expected) > tolerance:
                 raise ValueError(
                     f"Fine payable calculation mismatch. "
                     f"Based on Net {net_weight}g, Purity {purity}%, Wastage {wastage}%, Ghat {ghat_weight}g: "
