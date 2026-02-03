@@ -2,17 +2,104 @@
 Notifications API Routes
 Unified notifications for approvals and payment reminders
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import datetime, timezone
+from typing import Optional
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
-# Import dependencies from app/
 from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
 
 router = APIRouter()
+
+
+@router.delete("/notifications/reset")
+async def reset_notifications(
+    clear_approvals: bool = Query(False, description="Also clear processed approvals (approved/rejected)"),
+    clear_reminders: bool = Query(True, description="Clear all payment reminders"),
+    clear_order_reminders: bool = Query(True, description="Clear all order reminders"),
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Reset/clear old notifications from the system.
+    
+    This will:
+    - Clear all payment_reminders (scheduler will regenerate fresh ones)
+    - Clear all order_reminders (scheduler will regenerate fresh ones)
+    - Optionally clear processed approvals (approved/rejected only, NOT pending)
+    
+    Use this when notifications are stale or you want a fresh start.
+    """
+    try:
+        results = {
+            "payment_reminders_deleted": 0,
+            "order_reminders_deleted": 0,
+            "approvals_deleted": 0
+        }
+        
+        if clear_reminders:
+            result = await database.db.payment_reminders.delete_many({})
+            results["payment_reminders_deleted"] = result.deleted_count
+            logging.info(f"Cleared {result.deleted_count} payment reminders")
+        
+        if clear_order_reminders:
+            result = await database.db.order_reminders.delete_many({})
+            results["order_reminders_deleted"] = result.deleted_count
+            logging.info(f"Cleared {result.deleted_count} order reminders")
+        
+        if clear_approvals:
+            result = await database.db.pending_approvals.delete_many({
+                "status": {"$in": ["approved", "rejected"]}
+            })
+            results["approvals_deleted"] = result.deleted_count
+            logging.info(f"Cleared {result.deleted_count} processed approvals")
+        
+        return {
+            "success": True,
+            "message": "Notifications reset successfully. Scheduler will regenerate fresh reminders.",
+            "deleted": results
+        }
+        
+    except Exception as e:
+        logging.error(f"Error resetting notifications: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to reset notifications: {str(e)}")
+
+
+@router.post("/notifications/trigger-refresh")
+async def trigger_notification_refresh(
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Manually trigger the scheduler jobs to regenerate notifications immediately.
+    
+    This runs:
+    - create_payment_reminders: Creates reminders for upcoming dues
+    - process_order_reminders: Creates order-related alerts
+    """
+    from app.scheduler.jobs import create_payment_reminders, process_order_reminders
+    
+    try:
+        results = {}
+        
+        logging.info("Manually triggering create_payment_reminders...")
+        await create_payment_reminders()
+        results["payment_reminders"] = "triggered"
+        
+        logging.info("Manually triggering process_order_reminders...")
+        await process_order_reminders()
+        results["order_reminders"] = "triggered"
+        
+        return {
+            "success": True,
+            "message": "Notification jobs triggered successfully",
+            "jobs": results
+        }
+        
+    except Exception as e:
+        logging.error(f"Error triggering notification refresh: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to trigger refresh: {str(e)}")
 
 
 @router.get("/notifications")

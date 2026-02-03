@@ -70,7 +70,7 @@ const ActivityFeed = () => {
             color = 'text-orange-600 dark:text-orange-400';
             bgColor = 'bg-orange-50 dark:bg-orange-900/20';
             title = `✅ ${item.description}`;
-            path = '/approvals';
+            path = '/notifications';
             break;
           default:
             break;
