@@ -26,26 +26,63 @@ router = APIRouter()
 
 
 @router.post("/customers", response_model=Customer)
-@limiter.limit("30/minute")  # P0-5: Rate limit customer creation
+@limiter.limit("30/minute")
 async def create_customer(
     request: Request,
     customer: CustomerCreate,
     _: dict = Depends(require_customer_access)
 ):
-    """Create a new customer (Admin/Staff only)"""
+    """Create a new customer (Admin/Staff only) with duplicate phone check"""
+    from pymongo.errors import DuplicateKeyError
+    
     customer_obj = Customer(**customer.dict())
-    await database.db.customers.insert_one(customer_obj.dict())
-    return customer_obj
+    
+    try:
+        result = await database.db.customers.find_one_and_update(
+            {
+                "contact": customer_obj.contact,
+                "deleted_at": None
+            },
+            {
+                "$setOnInsert": customer_obj.dict()
+            },
+            upsert=True,
+            return_document=False
+        )
+        
+        if result is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Customer with phone number {customer_obj.contact} already exists"
+            )
+        
+        return customer_obj
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Customer with phone number {customer_obj.contact} already exists"
+        )
 
 @router.get("/customers")
 async def get_customers(
+    request: Request,
     page: int = 1,
     page_size: int = 50,
     search: str = None,
     include_deleted: bool = False,
-    _: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Get all customers with pagination and optional search"""
+    
+    # SECURITY FIX #15: Audit log for sensitive customer data access
+    await create_audit_log(
+        action="view",
+        resource_type="customer_list",
+        user=current_user,
+        details={"page": page, "search": search[:50] if search else None},
+        ip_address=request.client.host if request.client else None
+    )
+    
     # Soft delete: Filter out deleted customers
     query = {} if include_deleted else {"deleted_at": None}
 
@@ -74,12 +111,27 @@ async def get_customers(
     return result
 
 @router.get("/customers/{customer_id}", response_model=Customer)
-async def get_customer(customer_id: str, _: dict = Depends(get_current_user)):
+async def get_customer(
+    request: Request,
+    customer_id: str,
+    current_user: dict = Depends(get_current_user)
+):
     """Get customer by ID"""
     # Soft delete: Only return non-deleted customers
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+    
+    # SECURITY FIX #15: Audit log for sensitive customer data access
+    await create_audit_log(
+        action="view",
+        resource_type="customer",
+        resource_id=customer_id,
+        user=current_user,
+        details={"customer_name": customer.get("name")},
+        ip_address=request.client.host if request.client else None
+    )
+    
     return Customer(**customer)
 
 @router.put("/customers/{customer_id}", response_model=Customer)
@@ -93,6 +145,19 @@ async def update_customer(
     result = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not result:
         raise HTTPException(status_code=404, detail="Customer not found")
+
+    # SECURITY FIX #4: Check phone uniqueness before update
+    if customer.contact and customer.contact != result.get("contact"):
+        existing_phone = await database.db.customers.find_one({
+            "contact": customer.contact,
+            "id": {"$ne": customer_id},
+            "deleted_at": None
+        })
+        if existing_phone:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Phone number {customer.contact} is already registered to another customer"
+            )
 
     update_data = customer.dict()
     update_data['updated_at'] = get_ist_now_isoformat()
@@ -127,6 +192,7 @@ async def update_customer(
 async def delete_customer(
     customer_id: str,
     force: bool = False,
+    admin_password: Optional[str] = None,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete customer (Admin only)
@@ -134,10 +200,25 @@ async def delete_customer(
     Args:
         customer_id: Customer ID to delete
         force: If True, permanently delete even with outstanding balances (DANGEROUS!)
+        admin_password: Required when force=True for safety confirmation
         current_user: Current authenticated admin user
     """
     try:
-        # Get customer info before deletion for audit log (including deleted for error handling)
+        if force and not admin_password:
+            raise HTTPException(
+                status_code=400,
+                detail="Force delete requires admin_password confirmation for safety"
+            )
+        
+        if force and admin_password:
+            from app.utils.security import verify_password
+            admin_user = await database.db.users.find_one({"id": current_user["id"]})
+            if not admin_user or not verify_password(admin_password, admin_user.get("password_hash", "")):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Invalid admin password. Force delete cancelled."
+                )
+        
         customer_to_delete = await database.db.customers.find_one({"id": customer_id})
         if not customer_to_delete:
             raise HTTPException(status_code=404, detail="Customer not found")

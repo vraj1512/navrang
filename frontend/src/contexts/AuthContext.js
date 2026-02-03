@@ -131,6 +131,19 @@ export const AuthProvider = ({ children }) => {
     // Clear local state
     setUser(null);
 
+    // SECURITY FIX #11: Clear all sensitive localStorage items on logout
+    // Prevents data leakage on shared computers
+    const sensitiveKeys = [
+      'jewellery_entry_draft',
+      'navrang_rates',
+      'lastApprovalCount',
+      'lastPaymentReminderCheck',
+      'biometric_setup_prompted',
+      'dismissedNotifications'
+    ];
+    sensitiveKeys.forEach(key => localStorage.removeItem(key));
+    sessionStorage.clear();
+
     // Note: httpOnly cookie is cleared by backend
   };
 

@@ -13,12 +13,24 @@ EXAMPLE TEMPLATES:
 """
 
 import uuid
+import re
 from datetime import datetime
 from enum import Enum
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.models.order import ItemType
+
+
+def sanitize_html(value: str) -> str:
+    """Strip HTML/script tags to prevent XSS in templates"""
+    if not value:
+        return value
+    value = re.sub(r'<script[^>]*>.*?</script>', '', value, flags=re.IGNORECASE | re.DOTALL)
+    value = re.sub(r'<[^>]+>', '', value)
+    value = re.sub(r'javascript:', '', value, flags=re.IGNORECASE)
+    value = re.sub(r'on\w+\s*=', '', value, flags=re.IGNORECASE)
+    return value.strip()
 
 
 class TemplateCategory(str, Enum):
@@ -39,19 +51,16 @@ class OrderTemplateItem(BaseModel):
     """
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
 
-    # Item details
     item_type: ItemType = ItemType.CUSTOM
     item_type_custom: Optional[str] = None
     description: str = Field(..., min_length=1, max_length=500)
     description_english: Optional[str] = Field(None, max_length=500)
 
-    # Specifications (defaults)
     purity: str = Field(..., description="22K, 18K, 20K, 24K, 14K")
     estimated_weight_grams: float = Field(..., gt=0, le=5000)
     size: Optional[str] = Field(None, max_length=50)
     quantity: int = Field(default=1, ge=1, le=100)
 
-    # Stone details (defaults)
     has_stones: bool = False
     stone_type: Optional[str] = None
     stone_color: Optional[str] = None
@@ -59,8 +68,7 @@ class OrderTemplateItem(BaseModel):
     stone_count: Optional[int] = None
     stone_details: Optional[str] = None
 
-    # Charges (defaults - gold rate will use current rate)
-    making_charge_type: str = "per_gram"  # "per_gram" or "fixed"
+    making_charge_type: str = "per_gram"
     making_rate_per_gram: Optional[float] = Field(None, ge=0, le=10000)
     making_charges_fixed: Optional[float] = Field(None, ge=0, le=1_000_000)
     stone_charges: float = Field(default=0, ge=0, le=10_000_000)
@@ -68,8 +76,12 @@ class OrderTemplateItem(BaseModel):
     other_charges: float = Field(default=0, ge=0, le=10_000_000)
     other_charges_description: Optional[str] = None
 
-    # Design
     design_notes: Optional[str] = Field(None, max_length=1000)
+
+    @field_validator('description', 'description_english', 'stone_details', 'design_notes', 'other_charges_description', mode='before')
+    @classmethod
+    def sanitize_text_fields(cls, v):
+        return sanitize_html(v) if v else v
 
     class Config:
         extra = "ignore"
@@ -86,28 +98,28 @@ class OrderTemplate(BaseModel):
     """
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
 
-    # Template details
     template_name: str = Field(..., min_length=1, max_length=200)
     template_name_english: Optional[str] = Field(None, max_length=200)
     category: TemplateCategory = TemplateCategory.CUSTOM
     description: Optional[str] = Field(None, max_length=1000)
 
-    # Items in this template
-    items: List[OrderTemplateItem] = Field(default_factory=list, min_items=1)
+    items: List[OrderTemplateItem] = Field(default_factory=list, min_length=1)
 
-    # Metadata
     is_active: bool = True
-    is_public: bool = True  # If False, only visible to creator
-    usage_count: int = Field(default=0, ge=0)  # Track popularity
+    is_public: bool = True
+    usage_count: int = Field(default=0, ge=0)
 
-    # Who created/modified
     created_by_id: str
     created_by_name: str
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     updated_at: Optional[str] = None
 
-    # Soft delete
     deleted_at: Optional[str] = None
+
+    @field_validator('template_name', 'template_name_english', 'description', mode='before')
+    @classmethod
+    def sanitize_template_fields(cls, v):
+        return sanitize_html(v) if v else v
 
     class Config:
         extra = "ignore"

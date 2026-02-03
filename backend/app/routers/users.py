@@ -79,7 +79,7 @@ async def get_user_from_db(username: str):
 
 
 @router.post("/users", response_model=User)
-@limiter.limit("10/hour")  # P0-5: Rate limit user creation to prevent abuse
+@limiter.limit("3/hour")  # Strict rate limit: 3 user creations per hour to prevent abuse
 async def create_user(
     request: Request,
     user_data: UserCreate,
@@ -434,11 +434,14 @@ async def toggle_user_active_status(
     new_status = not current_status
 
     # Update user
-    # HIGH PRIORITY FIX: Removed redundant database call
-    # MongoDB's $set will create the field if it doesn't exist, no need for second call
+    # SECURITY FIX #13: Set credentials_invalidated_at when disabling to invalidate existing tokens
+    update_data = {"is_active": new_status}
+    if not new_status:  # User being disabled
+        update_data["credentials_invalidated_at"] = get_ist_now_isoformat()
+    
     await database.db.users.update_one(
         {"id": user_id},
-        {"$set": {"is_active": new_status}}
+        {"$set": update_data}
     )
 
     # AUDIT LOG: User status changed

@@ -53,6 +53,14 @@ const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
 // 🏦 Inventory
 const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 
+// 🔧 Admin Tools - NEW MODULES
+const CustomersPage = lazy(() => import("./pages/CustomersPage"));
+const GoldRatesPage = lazy(() => import("./pages/GoldRatesPage"));
+const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
+const ModuleSettingsPage = lazy(() => import("./pages/ModuleSettingsPage"));
+const AIConfigPage = lazy(() => import("./pages/AIConfigPage"));
+const APIHealthPage = lazy(() => import("./pages/APIHealthPage"));
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -426,6 +434,68 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['inventory']}>
                   <GoldInventory />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 🔧 ADMIN TOOLS - NEW MODULES */}
+
+            {/* Customer Management */}
+            <Route
+              path="/customers"
+              element={
+                <ProtectedRoute requiredModules={['customers']}>
+                  <CustomersPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Gold Rate Management */}
+            <Route
+              path="/gold-rates"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <GoldRatesPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Export Center */}
+            <Route
+              path="/export-center"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <ExportCenterPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Module Settings */}
+            <Route
+              path="/module-settings"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <ModuleSettingsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* AI Configuration */}
+            <Route
+              path="/ai-config"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <AIConfigPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* API Health Status */}
+            <Route
+              path="/api-health"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <APIHealthPage />
                 </ProtectedRoute>
               }
             />

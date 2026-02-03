@@ -4,6 +4,10 @@ Pagination Utilities
 Helper functions for paginating database query results.
 """
 
+DEFAULT_SAFE_SORT_FIELDS = [
+    "id", "created_at", "updated_at", "name", "order_number", 
+    "customer_name", "status", "date", "rate_date", "amount"
+]
 
 async def paginate_results(
     collection,
@@ -12,12 +16,12 @@ async def paginate_results(
     page_size: int = 50,
     sort_by: str = "created_at",
     sort_order: int = -1,  # -1 for descending, 1 for ascending
-    allowed_sort_fields: list = None  # 🚨 P1 FIX: Whitelist for sort_by validation
+    allowed_sort_fields: list = None  # Whitelist for sort_by validation
 ) -> dict:
     """
     Paginate MongoDB query results
 
-    🚨 P1 FIX: Added input validation to prevent NoSQL injection
+    SECURITY: Sort field validation to prevent injection attacks
 
     Args:
         collection: MongoDB collection object
@@ -26,7 +30,7 @@ async def paginate_results(
         page_size: Number of items per page (max 100)
         sort_by: Field to sort by
         sort_order: Sort order (-1 descending, 1 ascending)
-        allowed_sort_fields: List of allowed field names for sorting (optional)
+        allowed_sort_fields: List of allowed field names for sorting (uses DEFAULT_SAFE_SORT_FIELDS if None)
 
     Returns:
         dict with total, items, page, page_size, total_pages
@@ -42,10 +46,12 @@ async def paginate_results(
             allowed_sort_fields=['name', 'created_at', 'id']
         )
     """
-    # 🚨 P1 FIX: Validate sort_by field name if whitelist provided
     import logging
-    if allowed_sort_fields and sort_by not in allowed_sort_fields:
-        logging.warning(f"Invalid sort_by field '{sort_by}', using default 'created_at'")
+    
+    effective_whitelist = allowed_sort_fields if allowed_sort_fields else DEFAULT_SAFE_SORT_FIELDS
+    
+    if sort_by not in effective_whitelist:
+        logging.warning(f"Invalid/blocked sort_by field '{sort_by}', using default 'created_at'")
         sort_by = "created_at"
 
     # Validate and limit page_size

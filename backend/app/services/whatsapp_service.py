@@ -71,52 +71,6 @@ class WhatsAppConfig:
         return bool(cls.WHATSAPP_BUSINESS_PHONE_ID and cls.WHATSAPP_BUSINESS_TOKEN)
 
 
-async def send_whatsapp_message(
-    phone: str,
-    message: str,
-    notification_type: NotificationType = NotificationType.ORDER_CONFIRMATION
-) -> Dict:
-    """
-    Send WhatsApp message using configured provider.
-
-    Args:
-        phone: Customer phone number (with country code)
-        message: Message text
-        notification_type: Type of notification
-
-    Returns:
-        {
-            "success": True/False,
-            "message_sid": "SM...",
-            "provider": "twilio",
-            "sent_at": "2025-01-15T10:30:00"
-        }
-    """
-    if not WhatsAppConfig.ENABLE_NOTIFICATIONS:
-        logging.info(f"WhatsApp notifications disabled. Would have sent: {message[:50]}...")
-        return {
-            "success": False,
-            "error": "Notifications disabled",
-            "provider": "none"
-        }
-
-    # Clean phone number
-    phone_cleaned = clean_phone_number(phone)
-
-    # Select provider
-    provider = WhatsAppConfig.PROVIDER
-
-    if provider == WhatsAppProvider.TWILIO and WhatsAppConfig.is_twilio_configured():
-        return await _send_via_twilio(phone_cleaned, message, notification_type)
-    elif provider == WhatsAppProvider.WHATSAPP_BUSINESS and WhatsAppConfig.is_whatsapp_business_configured():
-        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
-    elif provider == WhatsAppProvider.META_API and WhatsAppConfig.is_whatsapp_business_configured():
-        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
-    else:
-        # Test mode - just log
-        return _send_test_mode(phone_cleaned, message, notification_type)
-
-
 async def _send_via_twilio(phone: str, message: str, notification_type: NotificationType) -> Dict:
     """Send WhatsApp message via Twilio API"""
     try:
@@ -240,6 +194,107 @@ def _send_test_mode(phone: str, message: str, notification_type: NotificationTyp
 def clean_phone_number(phone: str) -> str:
     """Clean phone number (remove spaces, dashes, etc.)"""
     return ''.join(filter(str.isdigit, phone))
+
+
+def validate_phone_number(phone: str) -> tuple[bool, str]:
+    """
+    Validate phone number for E.164 format and security.
+    
+    SECURITY FIX #15: Stricter validation to prevent number corruption
+    
+    Returns:
+        (is_valid, error_message or cleaned_number)
+    """
+    if not phone:
+        return False, "Phone number is required"
+    
+    cleaned = clean_phone_number(phone)
+    
+    if len(cleaned) < 10:
+        return False, "Phone number too short (minimum 10 digits)"
+    
+    if len(cleaned) > 15:
+        return False, "Phone number too long (maximum 15 digits for E.164)"
+    
+    premium_prefixes = ['190', '191', '192', '193', '194', '195', '1900', '1800', '800', '900']
+    for prefix in premium_prefixes:
+        if cleaned.startswith(prefix) or cleaned.startswith('91' + prefix):
+            return False, f"Premium rate numbers not allowed: {prefix}"
+    
+    if len(cleaned) == 10:
+        if not cleaned.startswith(('6', '7', '8', '9')):
+            return False, "Invalid Indian mobile number (must start with 6-9)"
+        cleaned = '91' + cleaned
+    elif len(cleaned) == 11 and cleaned.startswith('0'):
+        mobile_part = cleaned[1:]
+        if not mobile_part.startswith(('6', '7', '8', '9')):
+            return False, "Invalid Indian mobile number"
+        cleaned = '91' + mobile_part
+    elif len(cleaned) == 12 and cleaned.startswith('91'):
+        if not cleaned[2:3] in '6789':
+            return False, "Invalid Indian mobile number"
+    elif len(cleaned) == 13 and cleaned.startswith('091'):
+        mobile_part = cleaned[3:]
+        if not mobile_part.startswith(('6', '7', '8', '9')):
+            return False, "Invalid Indian mobile number"
+        cleaned = '91' + mobile_part
+    else:
+        if not (len(cleaned) >= 10 and len(cleaned) <= 15):
+            return False, "Invalid phone number format"
+    
+    return True, cleaned
+
+
+async def send_whatsapp_message(
+    phone: str,
+    message: str,
+    notification_type: NotificationType = NotificationType.ORDER_CONFIRMATION
+) -> Dict:
+    """
+    Send WhatsApp message using configured provider.
+
+    Args:
+        phone: Customer phone number (with country code)
+        message: Message text
+        notification_type: Type of notification
+
+    Returns:
+        {
+            "success": True/False,
+            "message_sid": "SM...",
+            "provider": "twilio",
+            "sent_at": "2025-01-15T10:30:00"
+        }
+    """
+    if not WhatsAppConfig.ENABLE_NOTIFICATIONS:
+        logging.info(f"WhatsApp notifications disabled. Would have sent: {message[:50]}...")
+        return {
+            "success": False,
+            "error": "Notifications disabled",
+            "provider": "none"
+        }
+
+    is_valid, result = validate_phone_number(phone)
+    if not is_valid:
+        logging.warning(f"Invalid phone number rejected: {phone} - {result}")
+        return {
+            "success": False,
+            "error": f"Invalid phone number: {result}",
+            "provider": "validation"
+        }
+    
+    phone_cleaned = result
+
+    provider = WhatsAppConfig.PROVIDER
+
+    if provider == WhatsAppProvider.TWILIO and WhatsAppConfig.is_twilio_configured():
+        return await _send_via_twilio(phone_cleaned, message, notification_type)
+    elif provider == WhatsAppProvider.WHATSAPP_BUSINESS and WhatsAppConfig.is_whatsapp_business_configured():
+        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
+    elif provider == WhatsAppProvider.META_API and WhatsAppConfig.is_whatsapp_business_configured():
+        return await _send_via_whatsapp_business(phone_cleaned, message, notification_type)
+    else:
+        return _send_test_mode(phone_cleaned, message, notification_type)
 
 
 # ========== MESSAGE TEMPLATES ==========
@@ -442,6 +497,97 @@ We will keep you updated on further progress.
 {WhatsAppConfig.BUSINESS_NAME}"""
 
     return message
+
+
+# ============================================================================
+# SECURITY FIX #5: WEBHOOK SIGNATURE VERIFICATION
+# ============================================================================
+
+def verify_webhook_signature(
+    payload: bytes,
+    signature: str,
+    secret: str,
+    provider: str = "meta"
+) -> bool:
+    """
+    Verify webhook signature to prevent spoofed messages.
+    
+    SECURITY FIX #5: Always verify incoming webhook requests to prevent
+    attackers from injecting fake "Payment Received" or order update messages.
+    
+    Args:
+        payload: Raw request body bytes
+        signature: X-Hub-Signature-256 header value (or equivalent)
+        secret: Webhook secret/app secret from provider
+        provider: "meta" for WhatsApp Business API, "twilio" for Twilio
+        
+    Returns:
+        True if signature is valid, False otherwise
+        
+    Example:
+        @router.post("/webhooks/whatsapp")
+        async def whatsapp_webhook(request: Request):
+            body = await request.body()
+            signature = request.headers.get("X-Hub-Signature-256", "")
+            
+            if not verify_webhook_signature(body, signature, WEBHOOK_SECRET):
+                raise HTTPException(status_code=401, detail="Invalid signature")
+            
+            # Process webhook safely...
+    """
+    import hmac
+    import hashlib
+    
+    if not signature or not secret:
+        logging.warning("Webhook verification failed: Missing signature or secret")
+        return False
+    
+    try:
+        if provider == "meta":
+            # Meta/WhatsApp Business API uses sha256
+            # Signature format: "sha256=abc123..."
+            if signature.startswith("sha256="):
+                signature = signature[7:]
+            
+            expected_signature = hmac.new(
+                secret.encode('utf-8'),
+                payload,
+                hashlib.sha256
+            ).hexdigest()
+            
+            return hmac.compare_digest(signature, expected_signature)
+        
+        elif provider == "twilio":
+            # Twilio uses a different format
+            # See: https://www.twilio.com/docs/usage/webhooks/webhooks-security
+            from urllib.parse import urlencode
+            
+            expected_signature = hmac.new(
+                secret.encode('utf-8'),
+                payload,
+                hashlib.sha1
+            ).digest()
+            
+            import base64
+            expected_b64 = base64.b64encode(expected_signature).decode()
+            
+            return hmac.compare_digest(signature, expected_b64)
+        
+        else:
+            logging.error(f"Unknown webhook provider: {provider}")
+            return False
+            
+    except Exception as e:
+        logging.error(f"Webhook signature verification error: {e}")
+        return False
+
+
+def get_webhook_secret() -> str:
+    """Get webhook verification secret from environment."""
+    secret = os.getenv("WHATSAPP_WEBHOOK_SECRET", "")
+    if not secret:
+        logging.warning("WHATSAPP_WEBHOOK_SECRET not configured - webhooks will fail verification")
+    return secret
 
 
 # Export singleton config

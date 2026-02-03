@@ -57,13 +57,21 @@ export const PAYMENT_METHODS = [
 ];
 
 /**
- * GST rates for jewellery
+ * GST rates for jewellery (default/fallback values)
+ * IMPORTANT: These are fallback values only. Always fetch from backend via /api/config/tax-rates
+ * Government may change GST rates, so frontend should NOT rely solely on these hardcoded values.
  */
-export const GST_RATES = {
+export const DEFAULT_GST_RATES = {
   CGST: 0.015, // 1.5%
   SGST: 0.015, // 1.5%
   TOTAL: 0.03  // 3%
 };
+
+/**
+ * For backward compatibility - alias to DEFAULT_GST_RATES
+ * @deprecated Use fetchTaxConfig() to get current rates from backend
+ */
+export const GST_RATES = DEFAULT_GST_RATES;
 
 /**
  * Format currency in Indian format (e.g., ₹1,23,456.78)
@@ -126,9 +134,13 @@ export function calculateItemTotal(item) {
  *
  * @param {Array} items - Array of order items
  * @param {Object} orderData - Order configuration (discount, GST settings)
+ * @param {Object} gstRates - Optional custom GST rates from backend config (defaults to DEFAULT_GST_RATES)
  * @returns {Object} Calculated totals
  */
-export function calculateOrderTotals(items, orderData = {}) {
+export function calculateOrderTotals(items, orderData = {}, gstRates = null) {
+  // Use provided GST rates or fall back to defaults
+  const rates = gstRates || DEFAULT_GST_RATES;
+  
   // Calculate subtotal from all items
   const subtotal = items.reduce((sum, item) => sum + (item.item_total || calculateItemTotal(item)), 0);
 
@@ -145,12 +157,13 @@ export function calculateOrderTotals(items, orderData = {}) {
   let hallmarkCharges = 0;
 
   if (orderData.gst_applicable) {
-    cgst = afterDiscount * GST_RATES.CGST;
-    sgst = afterDiscount * GST_RATES.SGST;
+    cgst = afterDiscount * rates.CGST;
+    sgst = afterDiscount * rates.SGST;
   } else {
     hallmarkCharges = parseFloat(orderData.hallmark_charges) || 0;
   }
 
+  const totalGst = cgst + sgst;
   const grandTotal = afterDiscount + cgst + sgst + hallmarkCharges;
 
   // Calculate total weight
@@ -166,10 +179,16 @@ export function calculateOrderTotals(items, orderData = {}) {
     afterDiscount: Math.round(afterDiscount * 100) / 100,
     cgst: Math.round(cgst * 100) / 100,
     sgst: Math.round(sgst * 100) / 100,
+    totalGst: Math.round(totalGst * 100) / 100,
     hallmarkCharges: Math.round(hallmarkCharges * 100) / 100,
     grandTotal: Math.round(grandTotal * 100) / 100,
     totalWeight: Math.round(totalWeight * 1000) / 1000, // 3 decimal places for weight
-    itemCount: items.length
+    itemCount: items.length,
+    gstRatesUsed: {
+      cgst: rates.CGST,
+      sgst: rates.SGST,
+      total: rates.TOTAL
+    }
   };
 }
 

@@ -31,6 +31,12 @@ class User(BaseModel):
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
+    @validator('allowed_modules')
+    def validate_allowed_modules_size(cls, v):
+        if len(v) > 50:
+            raise ValueError('allowed_modules cannot exceed 50 items')
+        return v
+
     class Config:
         extra = "ignore"
 
@@ -51,6 +57,12 @@ class UserCreate(BaseModel):
     def validate_password(cls, v):
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters long')
+        return v
+
+    @validator('allowed_modules')
+    def validate_allowed_modules_size(cls, v):
+        if len(v) > 50:
+            raise ValueError('allowed_modules cannot exceed 50 items')
         return v
 
     @validator('allowed_login_start', 'allowed_login_end')
@@ -81,6 +93,12 @@ class UserPermissionsUpdate(BaseModel):
     requires_approval: bool
     allowed_login_start: Optional[str] = None
     allowed_login_end: Optional[str] = None
+
+    @validator('allowed_modules')
+    def validate_allowed_modules_size(cls, v):
+        if len(v) > 50:
+            raise ValueError('allowed_modules cannot exceed 50 items')
+        return v
 
     @validator('allowed_login_start', 'allowed_login_end')
     def validate_time_format(cls, v):

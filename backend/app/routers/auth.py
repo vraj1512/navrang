@@ -2,9 +2,9 @@
 Authentication API Routes
 Login, logout, and user authentication endpoints
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie
 from datetime import datetime, timezone, timedelta
-from typing import List, Union
+from typing import List, Union, Optional
 import logging
 import os
 
@@ -111,8 +111,10 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST. Current time: {current_time_str} IST."
             )
 
-    if not user or not verify_password(user_data.password, user["password_hash"]):
-        # AUDIT LOG: Failed login attempt
+    if not user or not verify_password(user_data.password, user["password_hash"] if user else "$2b$12$fakehash.to.prevent.timing.attacks"):
+        if not user:
+            verify_password("dummy", "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.3f.kH0K2")
+        
         await create_audit_log(
             action="login_failed",
             resource_type="authentication",
@@ -125,17 +127,28 @@ async def login(request: Request, response: Response, user_data: UserLogin):
             detail="Incorrect username or password"
         )
 
+    # Check if user has MFA enabled
+    mfa_required = user.get("mfa_enabled", False)
+    mfa_verified = False  # Will be True after MFA verification (future implementation)
+    
+    # SECURITY FIX #2: If MFA is required but not verified, user gets limited token
+    # For now, since MFA is not implemented, mfa_verified defaults to True for non-MFA users
+    if not mfa_required:
+        mfa_verified = True
+
     # Create access token
     token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     if user_data.remember_me:
-        token_expires = timedelta(days=7)  # Extended for remember me
+        token_expires = timedelta(days=30)  # Extended for remember me (30 days)
 
     access_token = create_access_token(
         data={
             "sub": user["username"],
             "role": user["role"],
             "allowed_modules": user.get("allowed_modules", []),
-            "requires_approval": user.get("requires_approval", True)
+            "requires_approval": user.get("requires_approval", True),
+            "mfa_verified": mfa_verified,  # SECURITY FIX #2: MFA claim for future support
+            "mfa_required": mfa_required
         },
         expires_delta=token_expires
     )
@@ -218,11 +231,19 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 @router.post("/auth/logout")
-async def logout(response: Response, current_user: dict = Depends(get_current_user)):
+async def logout(
+    response: Response,
+    access_token: Optional[str] = Cookie(default=None),
+    current_user: dict = Depends(get_current_user)
+):
     """
-    🔒 P1 FIX #5: Logout user and clear httpOnly cookie
+    Logout user: blacklist token and clear httpOnly cookie
     """
-    # AUDIT LOG: User logout
+    from app.utils.security import add_token_to_blacklist
+    
+    if access_token:
+        add_token_to_blacklist(access_token)
+    
     await create_audit_log(
         action="logout",
         resource_type="authentication",

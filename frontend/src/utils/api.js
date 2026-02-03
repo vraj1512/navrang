@@ -1,12 +1,73 @@
 import axios from 'axios';
 
-// Create axios instance with base configuration
-// Note: In CRA, REACT_APP_* env vars are replaced at BUILD time
-// If not set during build, falls back to production backend
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://api.nj.zexus.co';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
-// Debug log for troubleshooting
-console.log('🔧 API Base URL:', API_BASE_URL);
+if (!API_BASE_URL) {
+  console.error('FATAL: REACT_APP_BACKEND_URL environment variable is not set!');
+  throw new Error('REACT_APP_BACKEND_URL is required. Please set it in your environment.');
+}
+
+console.log('API Base URL:', API_BASE_URL);
+
+const sanitizeErrorMessage = (error) => {
+  const status = error.response?.status;
+  const detail = error.response?.data?.detail;
+  
+  // Server errors (500+) - always hide details
+  if (status >= 500) {
+    console.error('Server error (sanitized for security):', error);
+    return 'A server error occurred. Please try again or contact support.';
+  }
+  
+  // If detail is an array (Pydantic validation errors), return generic message
+  if (Array.isArray(detail)) {
+    console.error('Validation errors (sanitized for security):', detail);
+    return 'Invalid input. Please check the form fields and try again.';
+  }
+  
+  // If detail is an object, return generic message
+  if (detail && typeof detail === 'object') {
+    console.error('Object error (sanitized for security):', detail);
+    return 'Invalid request. Please try again.';
+  }
+  
+  if (typeof detail === 'string') {
+    // Block patterns that expose internal structure
+    const sensitivePatterns = [
+      /File "/i,
+      /Traceback/i,
+      /line \d+/i,
+      /\.py"/i,
+      /pydantic/i,
+      /mongodb/i,
+      /pymongo/i,
+      /asyncio/i,
+      /starlette/i,
+      /fastapi/i,
+      /motor/i,
+      /validation error.*field/i,
+      /field.*required/i,
+      /field.*missing/i,
+      /KeyError/i,
+      /TypeError/i,
+      /ValueError/i,
+      /AttributeError/i,
+      /connection.*refused/i,
+      /ECONNREFUSED/i,
+    ];
+    
+    for (const pattern of sensitivePatterns) {
+      if (pattern.test(detail)) {
+        console.error('Sensitive pattern detected in error (sanitized):', detail);
+        return 'An unexpected error occurred. Please try again.';
+      }
+    }
+    
+    return detail;
+  }
+  
+  return error.message || 'An error occurred';
+};
 
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,
@@ -41,11 +102,10 @@ export const apiCall = async (method, url, data = null) => {
     const response = await apiClient(config);
     return response;
   } catch (error) {
-    // Handle token expiration
     if (error.response?.status === 401) {
-      // Redirect to login (cookie will be cleared by backend on next /auth/me call)
       window.location.href = '/login';
     }
+    error.sanitizedMessage = sanitizeErrorMessage(error);
     throw error;
   }
 };
@@ -70,6 +130,7 @@ export const postFormData = async (url, formData) => {
     if (error.response?.status === 401) {
       window.location.href = '/login';
     }
+    error.sanitizedMessage = sanitizeErrorMessage(error);
     throw error;
   }
 };
@@ -110,4 +171,5 @@ export const getDebitPayments = (debitId) => get(`/customer-debits/${debitId}/pa
 export const updateInstallmentPayment = (paymentId, data) => put(`/installment-payments/${paymentId}`, data);
 export const deleteInstallmentPayment = (paymentId) => del(`/installment-payments/${paymentId}`);
 
+export { sanitizeErrorMessage };
 export default apiClient;

@@ -6,7 +6,7 @@ Rate locking for orders (22K, 18K, etc.)
 Historical rate lookup.
 Future: Radhika API integration.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta
 from typing import Optional, List
 import logging
@@ -19,6 +19,11 @@ from app.models.gold_rate import (
 from app.models.user import UserRole
 from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.services.cache_service import invalidate_cache
+
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter(tags=["Gold Rates"])
 
@@ -26,7 +31,9 @@ router = APIRouter(tags=["Gold Rates"])
 # ============== TODAY'S RATE ==============
 
 @router.get("/gold-rates/today", response_model=TodayRateResponse)
+@limiter.limit("60/minute")
 async def get_today_rate(
+    request: Request,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """
@@ -37,13 +44,13 @@ async def get_today_rate(
     """
     today = date.today().isoformat()
 
-    # First try to get today's rate
-    rate = await database.db.gold_rates.find_one({"rate_date": today})
+    # First try to get today's rate (exclude soft-deleted)
+    rate = await database.db.gold_rates.find_one({"rate_date": today, "deleted_at": None})
 
     if not rate:
-        # Get most recent rate
+        # Get most recent rate (exclude soft-deleted)
         rate = await database.db.gold_rates.find_one(
-            {},
+            {"deleted_at": None},
             sort=[("rate_date", -1)]
         )
 
@@ -57,7 +64,7 @@ async def get_today_rate(
 
     # Calculate trend if we have yesterday's rate
     yesterday = (date.today() - timedelta(days=1)).isoformat()
-    yesterday_rate = await database.db.gold_rates.find_one({"rate_date": yesterday})
+    yesterday_rate = await database.db.gold_rates.find_one({"rate_date": yesterday, "deleted_at": None})
 
     trend = None
     change = None
@@ -97,12 +104,12 @@ async def get_rate_for_date(
 
     Used for rate lock reference and historical orders.
     """
-    rate = await database.db.gold_rates.find_one({"rate_date": rate_date})
+    rate = await database.db.gold_rates.find_one({"rate_date": rate_date, "deleted_at": None})
 
     if not rate:
-        # Try to find closest rate before this date
+        # Try to find closest rate before this date (exclude soft-deleted)
         rate = await database.db.gold_rates.find_one(
-            {"rate_date": {"$lte": rate_date}},
+            {"rate_date": {"$lte": rate_date}, "deleted_at": None},
             sort=[("rate_date", -1)]
         )
 
@@ -188,6 +195,9 @@ async def create_gold_rate(
 
     await database.db.gold_rates.insert_one(gold_rate.dict())
 
+    await invalidate_cache("gold_rate:*")
+    await invalidate_cache("dashboard:*")
+
     logging.info(f"Gold rate entered for {rate_date}: 22K=₹{rate_data.rate_22k}/g by {current_user.get('username')}")
 
     return gold_rate
@@ -216,6 +226,9 @@ async def update_gold_rate(
         {"$set": update_dict}
     )
 
+    await invalidate_cache("gold_rate:*")
+    await invalidate_cache("dashboard:*")
+
     updated = await database.db.gold_rates.find_one({"id": rate_id})
     return GoldRate(**updated)
 
@@ -223,7 +236,9 @@ async def update_gold_rate(
 # ============== RATE HISTORY ==============
 
 @router.get("/gold-rates/history")
+@limiter.limit("30/minute")
 async def get_rate_history(
+    request: Request,
     days: int = Query(30, ge=1, le=365),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -239,7 +254,8 @@ async def get_rate_history(
         "rate_date": {
             "$gte": start_date.isoformat(),
             "$lte": end_date.isoformat()
-        }
+        },
+        "deleted_at": None
     }).sort("rate_date", 1).to_list(None)
 
     if not rates:
@@ -282,11 +298,11 @@ async def list_gold_rates(
     """
     List all gold rate entries with pagination.
 
-    Most recent first.
+    Most recent first (excludes soft-deleted).
     """
     skip = (page - 1) * page_size
 
-    rates = await database.db.gold_rates.find().sort(
+    rates = await database.db.gold_rates.find({"deleted_at": None}).sort(
         "rate_date", -1
     ).skip(skip).limit(page_size).to_list(page_size)
 
@@ -319,20 +335,20 @@ async def get_rate_for_purity(
     }
     normalized = purity_map.get(purity, purity)
 
-    # Get rate for date
+    # Get rate for date (exclude soft-deleted)
     if rate_date:
-        rate = await database.db.gold_rates.find_one({"rate_date": rate_date})
+        rate = await database.db.gold_rates.find_one({"rate_date": rate_date, "deleted_at": None})
         if not rate:
             rate = await database.db.gold_rates.find_one(
-                {"rate_date": {"$lte": rate_date}},
+                {"rate_date": {"$lte": rate_date}, "deleted_at": None},
                 sort=[("rate_date", -1)]
             )
     else:
-        # Today or latest
+        # Today or latest (exclude soft-deleted)
         today = date.today().isoformat()
-        rate = await database.db.gold_rates.find_one({"rate_date": today})
+        rate = await database.db.gold_rates.find_one({"rate_date": today, "deleted_at": None})
         if not rate:
-            rate = await database.db.gold_rates.find_one({}, sort=[("rate_date", -1)])
+            rate = await database.db.gold_rates.find_one({"deleted_at": None}, sort=[("rate_date", -1)])
 
     if not rate:
         raise HTTPException(status_code=404, detail="No gold rate found")
@@ -368,6 +384,38 @@ async def get_rate_for_purity(
     }
 
 
+# ============== TAX CONFIG ==============
+
+@router.get("/config/tax-rates")
+async def get_tax_rates(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
+):
+    """
+    Get current tax configuration for jewellery.
+    
+    Returns GST rates (CGST, SGST) and other tax-related settings.
+    Frontend should fetch this instead of hardcoding rates.
+    
+    Note: GST rate for jewellery in India is currently 3% (1.5% CGST + 1.5% SGST)
+    This endpoint allows centralized rate management if government changes rates.
+    """
+    return {
+        "gst": {
+            "cgst_rate": 0.015,
+            "sgst_rate": 0.015,
+            "total_rate": 0.03,
+            "cgst_percent": 1.5,
+            "sgst_percent": 1.5,
+            "total_percent": 3.0
+        },
+        "hallmark": {
+            "default_charge_per_piece": 45
+        },
+        "effective_date": "2024-01-01",
+        "notes": "GST rates for gold jewellery as per Indian tax law"
+    }
+
+
 # ============== DELETE RATE ==============
 
 @router.delete("/gold-rates/{rate_id}")
@@ -376,16 +424,23 @@ async def delete_gold_rate(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
-    Delete a gold rate entry.
+    Soft-delete a gold rate entry (preserves historical data).
 
-    Admin only. Use with caution - affects historical data.
+    Admin only. Rate is marked as deleted but remains in database
+    for historical order calculations and audit trail.
     """
-    existing = await database.db.gold_rates.find_one({"id": rate_id})
+    existing = await database.db.gold_rates.find_one({"id": rate_id, "deleted_at": None})
     if not existing:
-        raise HTTPException(status_code=404, detail="Rate not found")
+        raise HTTPException(status_code=404, detail="Rate not found or already deleted")
 
-    await database.db.gold_rates.delete_one({"id": rate_id})
+    await database.db.gold_rates.update_one(
+        {"id": rate_id},
+        {"$set": {
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": current_user.get("username")
+        }}
+    )
 
-    logging.warning(f"Gold rate {rate_id} deleted by {current_user.get('username')}")
+    logging.warning(f"Gold rate {rate_id} soft-deleted by {current_user.get('username')}")
 
-    return {"message": "Rate deleted", "rate_date": existing["rate_date"]}
+    return {"message": "Rate deleted (soft delete - historical data preserved)", "rate_date": existing["rate_date"]}

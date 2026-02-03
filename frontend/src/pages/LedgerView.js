@@ -461,6 +461,16 @@ const LedgerView = () => {
     }
   };
 
+  // CSV formula injection sanitization - prefix dangerous characters with single quote
+  const sanitizeCsvField = (value) => {
+    if (value === null || value === undefined) return '';
+    const str = String(value);
+    if (/^[=+\-@\t\r]/.test(str)) {
+      return "'" + str;
+    }
+    return str;
+  };
+
   // 🎯 FIXED: Export Functions - Export current supplier's detailed entries
   const handleExportCSV = async () => {
     if (!selectedSupplierId || !supplierDetails) {
@@ -489,12 +499,12 @@ const LedgerView = () => {
           const date = new Date(entry.entry_date).toLocaleDateString();
           const item = entry.items?.[0] || {};
           csvRows.push([
-            date,
-            'Jewellery Entry',
-            `${item.item_type || 'Item'} - ${item.purity || 'N/A'}%`,
-            item.fine_payable || '0',
-            item.extra_charges || '0',
-            entry.status || 'approved'
+            sanitizeCsvField(date),
+            sanitizeCsvField('Jewellery Entry'),
+            sanitizeCsvField(`${item.item_type || 'Item'} - ${item.purity || 'N/A'}%`),
+            sanitizeCsvField(item.fine_payable || '0'),
+            sanitizeCsvField(item.extra_charges || '0'),
+            sanitizeCsvField(entry.status || 'approved')
           ].join(','));
         });
 
@@ -504,12 +514,12 @@ const LedgerView = () => {
         .forEach(settlement => {
           const date = new Date(settlement.settlement_date).toLocaleDateString();
           csvRows.push([
-            date,
-            'Settlement',
-            settlement.settlement_type || 'Payment',
-            settlement.amount || '0',
-            settlement.cash_paid || '0',
-            'completed'
+            sanitizeCsvField(date),
+            sanitizeCsvField('Settlement'),
+            sanitizeCsvField(settlement.settlement_type || 'Payment'),
+            sanitizeCsvField(settlement.amount || '0'),
+            sanitizeCsvField(settlement.cash_paid || '0'),
+            sanitizeCsvField('completed')
           ].join(','));
         });
 

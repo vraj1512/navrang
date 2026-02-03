@@ -99,10 +99,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 # 🚨 P1 FIX: Use Redis for rate limiting (supports multiple server instances)
 # Global rate limit: 1000 requests per minute per IP (prevents DoS)
 # Individual endpoints can have stricter limits
+
+# SECURITY FIX #13: Verify Redis is available and log rate limiter storage type
+redis_url = Config.REDIS_URL
+if redis_url:
+    logging.info(f"Rate limiter: Using Redis storage ({redis_url[:20]}...)")
+else:
+    logging.warning("SECURITY WARNING: Rate limiter falling back to in-memory storage!")
+    logging.warning("In-memory rate limits reset on server restart - vulnerable to brute force after deploys")
+
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/minute"],  # Global limit for all endpoints
-    storage_uri=Config.REDIS_URL,  # Redis storage for production cluster support
+    storage_uri=redis_url,  # Redis storage for production cluster support
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

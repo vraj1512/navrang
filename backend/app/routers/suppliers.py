@@ -193,7 +193,36 @@ async def delete_supplier(
         ]).to_list(length=1)
         pending_approvals_count = approvals_result[0]["count"] if approvals_result else 0
 
-        # Prevent deletion if there are active records OR pending approvals
+        ledger_pipeline = [
+            {"$match": {"items.supplier_id": supplier_id, "deleted_at": None}},
+            {"$unwind": "$items"},
+            {"$match": {"items.supplier_id": supplier_id}},
+            {"$group": {
+                "_id": None,
+                "total_fine": {"$sum": "$items.fine_weight"}
+            }}
+        ]
+        ledger_result = await database.db.jewellery_entries.aggregate(ledger_pipeline).to_list(length=1)
+        outstanding_fine = ledger_result[0]["total_fine"] if ledger_result else 0
+
+        settlement_pipeline = [
+            {"$match": {"supplier_id": supplier_id}},
+            {"$group": {
+                "_id": None,
+                "settled_fine": {"$sum": "$amount"}
+            }}
+        ]
+        settlement_result = await database.db.settlements.aggregate(settlement_pipeline).to_list(length=1)
+        settled_fine = settlement_result[0]["settled_fine"] if settlement_result else 0
+
+        remaining_balance = round(outstanding_fine - settled_fine, 3)
+
+        if abs(remaining_balance) > 0.001:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete supplier '{supplier['name']}' - has outstanding ledger balance of {remaining_balance}g fine metal. Please settle all accounts first."
+            )
+
         if entries_count > 0 or settlements_count > 0 or pending_approvals_count > 0:
             raise HTTPException(
                 status_code=400,

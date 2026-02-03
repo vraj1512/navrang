@@ -66,6 +66,17 @@ const UserManagement = () => {
     { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' }
   ];
 
+  const validatePasswordStrength = (password) => {
+    const errors = [];
+    if (password.length < 8) errors.push('At least 8 characters');
+    if (!/\d/.test(password)) errors.push('At least one number');
+    if (!/[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\;'/`~]/.test(password)) errors.push('At least one symbol');
+    return { isValid: errors.length === 0, errors };
+  };
+
+  const passwordValidation = validatePasswordStrength(formData.password);
+  const isPasswordStrong = formData.password === '' || passwordValidation.isValid;
+
   // Redirect if not admin
   useEffect(() => {
     if (!isAdmin()) {
@@ -194,6 +205,7 @@ const UserManagement = () => {
       setShowAddForm(false);
     } catch (error) {
       console.error('Error creating user:', error);
+      setFormData(prev => ({ ...prev, password: '' }));
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
@@ -263,6 +275,7 @@ const UserManagement = () => {
       setNewPassword('');
     } catch (error) {
       console.error('Error resetting password:', error);
+      setNewPassword('');
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         navigate('/');
@@ -382,8 +395,20 @@ const UserManagement = () => {
                     onChange={handleInputChange}
                     placeholder="Enter password"
                     required
-                    className="focus:ring-amber-500 focus:border-amber-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                    className={`focus:ring-amber-500 focus:border-amber-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                      formData.password && !passwordValidation.isValid ? 'border-red-400 dark:border-red-500' : ''
+                    }`}
                   />
+                  {formData.password && !passwordValidation.isValid && (
+                    <div className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      Missing: {passwordValidation.errors.join(', ')}
+                    </div>
+                  )}
+                  {formData.password && passwordValidation.isValid && (
+                    <div className="mt-1 text-xs text-green-600 dark:text-green-400">
+                      Password meets requirements
+                    </div>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="role" className="text-gray-700 dark:text-gray-300">Role</Label>
@@ -403,7 +428,12 @@ const UserManagement = () => {
               <div className="flex gap-3">
                 <Button
                   type="submit"
-                  className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                  disabled={!passwordValidation.isValid}
+                  className={`px-6 py-2 rounded-lg font-medium transition-colors ${
+                    passwordValidation.isValid 
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white' 
+                      : 'bg-gray-400 cursor-not-allowed text-gray-200'
+                  }`}
                 >
                   Create User
                 </Button>
