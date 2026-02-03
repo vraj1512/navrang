@@ -104,12 +104,35 @@ const OrderForm = () => {
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [aiLanguage, setAiLanguage] = useState('gujarati');
 
+  // Tax configuration from backend (GST rates)
+  const [taxConfig, setTaxConfig] = useState({
+    cgst: 0.015,  // Default 1.5%
+    sgst: 0.015,  // Default 1.5%
+    total: 0.03   // Default 3%
+  });
+
   useEffect(() => {
     fetchTodayRate();
+    fetchTaxConfig();
     if (isEditMode) {
       fetchOrderForEdit();
     }
   }, [id]);
+
+  const fetchTaxConfig = async () => {
+    try {
+      const response = await get('/config/tax-rates');
+      if (response.data?.gst) {
+        setTaxConfig({
+          cgst: response.data.gst.cgst_rate || 0.015,
+          sgst: response.data.gst.sgst_rate || 0.015,
+          total: response.data.gst.total_rate || 0.03
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching tax config, using defaults:', error);
+    }
+  };
 
   const fetchTodayRate = async () => {
     try {
@@ -395,9 +418,9 @@ const OrderForm = () => {
       : orderData.discount_amount || 0;
     const afterDiscount = subtotal - discountAmount;
 
-    // 🏆 GST or Hallmark Charges
-    const cgst = orderData.gst_applicable ? afterDiscount * 0.015 : 0;
-    const sgst = orderData.gst_applicable ? afterDiscount * 0.015 : 0;
+    // GST or Hallmark Charges - using dynamic rates from backend config
+    const cgst = orderData.gst_applicable ? afterDiscount * taxConfig.cgst : 0;
+    const sgst = orderData.gst_applicable ? afterDiscount * taxConfig.sgst : 0;
     const totalGst = cgst + sgst;
     const hallmarkCharges = !orderData.gst_applicable ? (parseFloat(orderData.hallmark_charges) || 0) : 0;
 
@@ -414,7 +437,8 @@ const OrderForm = () => {
       hallmarkCharges,
       grandTotal,
       totalWeight,
-      itemsCount: items.length
+      itemsCount: items.length,
+      gstPercent: taxConfig.total * 100
     };
   };
 
@@ -607,7 +631,7 @@ const OrderForm = () => {
         special_instructions: orderData.special_instructions || null,
         occasion: null,
         order_notes: orderData.gst_applicable
-          ? `GST Applicable (3% total) - CGST: ₹${totals.cgst.toFixed(2)}, SGST: ₹${totals.sgst.toFixed(2)} | Total GST: ₹${totals.totalGst.toFixed(2)}`
+          ? `GST Applicable (${totals.gstPercent}% total) - CGST: ₹${totals.cgst.toFixed(2)}, SGST: ₹${totals.sgst.toFixed(2)} | Total GST: ₹${totals.totalGst.toFixed(2)}`
           : (totals.hallmarkCharges > 0 ? `Hallmark Charges: ₹${totals.hallmarkCharges.toFixed(2)}` : null),
 
         // Advance payment (Optional but recommended)
@@ -1246,7 +1270,7 @@ const OrderForm = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-emerald-900 dark:text-emerald-100 font-bold">GST Applicable?</Label>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">If YES: 1.5% CGST + 1.5% SGST (3% total)</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">If YES: {taxConfig.cgst * 100}% CGST + {taxConfig.sgst * 100}% SGST ({taxConfig.total * 100}% total)</p>
                   </div>
                   <button
                     onClick={() => setOrderData({...orderData, gst_applicable: !orderData.gst_applicable})}
@@ -1266,14 +1290,14 @@ const OrderForm = () => {
               {/* Show GST Breakdown if applicable */}
               {orderData.gst_applicable ? (
                 <div className="p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg">
-                  <p className="text-sm font-semibold text-green-900 dark:text-green-100 mb-2">✅ GST Breakdown:</p>
+                  <p className="text-sm font-semibold text-green-900 dark:text-green-100 mb-2">GST Breakdown:</p>
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between text-green-800 dark:text-green-200">
-                      <span>CGST (1.5%):</span>
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
                       <span className="font-bold">{formatCurrency(totals.cgst)}</span>
                     </div>
                     <div className="flex justify-between text-green-800 dark:text-green-200">
-                      <span>SGST (1.5%):</span>
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
                       <span className="font-bold">{formatCurrency(totals.sgst)}</span>
                     </div>
                     <div className="flex justify-between font-bold text-green-900 dark:text-green-100 pt-2 border-t border-green-300 dark:border-green-700">
@@ -1323,11 +1347,11 @@ const OrderForm = () => {
                 {orderData.gst_applicable ? (
                   <>
                     <div className="flex justify-between text-green-100">
-                      <span>CGST (1.5%):</span>
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
                     </div>
                     <div className="flex justify-between text-green-100">
-                      <span>SGST (1.5%):</span>
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
                     </div>
                   </>
@@ -1470,11 +1494,11 @@ const OrderForm = () => {
                 {orderData.gst_applicable ? (
                   <>
                     <div className="flex justify-between text-green-700">
-                      <span>CGST (1.5%):</span>
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
                     </div>
                     <div className="flex justify-between text-green-700">
-                      <span>SGST (1.5%):</span>
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
                     </div>
                   </>

@@ -213,7 +213,7 @@ async def update_template(
             raise HTTPException(status_code=404, detail="Template not found")
 
         # Check ownership (only creator or admin can update)
-        if template.get("created_by_id") != current_user["id"] and current_user["role"] != "admin":
+        if template.get("created_by_id") != current_user["id"] and current_user["role"] != UserRole.ADMIN.value:
             raise HTTPException(status_code=403, detail="Only template creator or admin can update")
 
         # Build update data
@@ -280,7 +280,7 @@ async def delete_template(
             raise HTTPException(status_code=404, detail="Template not found")
 
         # Check ownership
-        if template.get("created_by_id") != current_user["id"] and current_user["role"] != "admin":
+        if template.get("created_by_id") != current_user["id"] and current_user["role"] != UserRole.ADMIN.value:
             raise HTTPException(status_code=403, detail="Only template creator or admin can delete")
 
         # Soft delete

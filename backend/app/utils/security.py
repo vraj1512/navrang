@@ -10,12 +10,63 @@ from passlib.context import CryptContext
 from jose import JWTError, jwt
 from fastapi import HTTPException
 import re
+import logging
 
 from ..config import Config
 
 
-# Password hashing - using bcrypt (secure for passwords)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+_token_blacklist: set = set()
+_blacklist_cleanup_time: datetime = datetime.now(timezone.utc)
+
+
+def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None) -> None:
+    """
+    Add a token to the in-memory blacklist for revocation.
+    
+    For production with multiple servers, use Redis instead.
+    Tokens are automatically cleaned up when they would have expired anyway.
+    """
+    global _token_blacklist, _blacklist_cleanup_time
+    
+    _token_blacklist.add(token)
+    
+    now = datetime.now(timezone.utc)
+    if (now - _blacklist_cleanup_time).total_seconds() > 3600:
+        _cleanup_expired_tokens()
+        _blacklist_cleanup_time = now
+
+
+def is_token_blacklisted(token: str) -> bool:
+    """Check if a token has been revoked/blacklisted"""
+    return token in _token_blacklist
+
+
+def _cleanup_expired_tokens() -> None:
+    """Remove expired tokens from blacklist to prevent memory growth"""
+    global _token_blacklist
+    valid_tokens = set()
+    now = datetime.now(timezone.utc)
+    
+    for token in _token_blacklist:
+        try:
+            payload = jwt.decode(
+                token,
+                Config.JWT_SECRET_KEY,
+                algorithms=[Config.JWT_ALGORITHM],
+                options={"verify_exp": False}
+            )
+            exp = payload.get("exp")
+            if exp and datetime.fromtimestamp(exp, tz=timezone.utc) > now:
+                valid_tokens.add(token)
+        except:
+            pass
+    
+    removed = len(_token_blacklist) - len(valid_tokens)
+    if removed > 0:
+        logging.info(f"Cleaned up {removed} expired tokens from blacklist")
+    _token_blacklist = valid_tokens
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -61,7 +112,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=Config.ACCESS_TOKEN_EXPIRE_MINUTES)
 
     to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
 
@@ -225,3 +276,190 @@ def validate_field_name(field_name: str, allowed_fields: list) -> bool:
             detail=f"Invalid field name '{field_name}'. Allowed fields: {', '.join(allowed_fields)}"
         )
     return True
+
+
+# ============================================================================
+# SECURITY FIX #6: CORS ORIGIN VALIDATION
+# ============================================================================
+
+def validate_cors_origin(origin: str, allowed_origins: list) -> bool:
+    """
+    Validate CORS origin against allowed list.
+    
+    SECURITY FIX #6: Use this for additional origin validation and logging.
+    
+    Args:
+        origin: Origin header from request
+        allowed_origins: List of allowed origins
+        
+    Returns:
+        True if origin is allowed, False otherwise
+    """
+    if not origin:
+        return False
+    
+    # Normalize origin (remove trailing slash)
+    origin = origin.rstrip('/')
+    
+    for allowed in allowed_origins:
+        allowed = allowed.rstrip('/')
+        
+        # Exact match
+        if origin == allowed:
+            return True
+        
+        # Wildcard subdomain match (e.g., "*.example.com")
+        if allowed.startswith('*.'):
+            domain = allowed[2:]
+            if origin.endswith(domain) or origin.endswith('.' + domain):
+                return True
+    
+    logging.warning(f"CORS origin rejected: {origin}")
+    return False
+
+
+def log_cors_request(request_origin: str, allowed: bool, path: str) -> None:
+    """
+    Log CORS request for security monitoring.
+    
+    Args:
+        request_origin: Origin header from request
+        allowed: Whether the request was allowed
+        path: Request path
+    """
+    if not allowed:
+        logging.warning(f"CORS BLOCKED: origin={request_origin}, path={path}")
+    else:
+        logging.debug(f"CORS allowed: origin={request_origin}, path={path}")
+
+
+# ============================================================================
+# SECURITY FIX #8: URL VALIDATION FOR REDIRECTS
+# ============================================================================
+
+def validate_redirect_url(url: str, allowed_domains: list = None) -> bool:
+    """
+    Validate redirect URL to prevent open redirect attacks.
+    
+    SECURITY FIX #8: Always validate redirect URLs before redirecting users.
+    Open redirects can be used for phishing attacks.
+    
+    Args:
+        url: URL to validate
+        allowed_domains: List of allowed domains (default: same origin only)
+        
+    Returns:
+        True if URL is safe for redirect, False otherwise
+        
+    Example:
+        if not validate_redirect_url(request.query_params.get("next")):
+            raise HTTPException(400, "Invalid redirect URL")
+    """
+    if not url:
+        return False
+    
+    # Allow relative URLs (same origin)
+    if url.startswith('/') and not url.startswith('//'):
+        return True
+    
+    # Parse URL
+    from urllib.parse import urlparse
+    
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return False
+    
+    # Reject URLs without scheme or with dangerous schemes
+    if parsed.scheme not in ('http', 'https', ''):
+        logging.warning(f"Redirect blocked: dangerous scheme in {url}")
+        return False
+    
+    # Reject protocol-relative URLs (//evil.com)
+    if url.startswith('//'):
+        logging.warning(f"Redirect blocked: protocol-relative URL {url}")
+        return False
+    
+    # If no allowed domains specified, only allow relative URLs
+    if not allowed_domains:
+        if parsed.netloc:
+            logging.warning(f"Redirect blocked: external URL {url}")
+            return False
+        return True
+    
+    # Check against allowed domains
+    if parsed.netloc:
+        for domain in allowed_domains:
+            if parsed.netloc == domain or parsed.netloc.endswith('.' + domain):
+                return True
+        
+        logging.warning(f"Redirect blocked: domain not allowed {url}")
+        return False
+    
+    return True
+
+
+def get_safe_redirect_url(url: str, default: str = "/", allowed_domains: list = None) -> str:
+    """
+    Get safe redirect URL, falling back to default if invalid.
+    
+    Args:
+        url: Requested redirect URL
+        default: Default URL if validation fails
+        allowed_domains: List of allowed domains
+        
+    Returns:
+        Safe URL for redirect
+    """
+    if validate_redirect_url(url, allowed_domains):
+        return url
+    return default
+
+
+# ============================================================================
+# SECURITY FIX #14: COOKIE SECURITY HELPERS
+# ============================================================================
+
+def get_secure_cookie_params(is_production: bool, cookie_domain: str = None) -> dict:
+    """
+    Get secure cookie parameters based on environment.
+    
+    SECURITY FIX #14: Ensures cookies are always set with proper security flags.
+    
+    Args:
+        is_production: Whether running in production environment
+        cookie_domain: Optional domain for cross-subdomain cookies
+        
+    Returns:
+        Dictionary of cookie parameters
+    """
+    params = {
+        "httponly": True,      # Prevent XSS attacks
+        "samesite": "lax",     # Prevent CSRF attacks
+        "path": "/",
+    }
+    
+    # CRITICAL: Always use secure in production
+    if is_production:
+        params["secure"] = True
+        if cookie_domain:
+            params["domain"] = cookie_domain
+    else:
+        # Development: Allow insecure cookies for localhost
+        params["secure"] = False
+        logging.debug("Cookie secure=False (development mode)")
+    
+    return params
+
+
+def validate_cookie_security(is_production: bool, secure_flag: bool) -> None:
+    """
+    Validate that cookie security settings are appropriate.
+    
+    Raises ValueError if insecure configuration detected in production.
+    """
+    if is_production and not secure_flag:
+        raise ValueError(
+            "CRITICAL: Cookie secure flag must be True in production. "
+            "Insecure cookies can be intercepted over HTTP connections."
+        )

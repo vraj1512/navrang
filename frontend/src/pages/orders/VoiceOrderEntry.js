@@ -28,11 +28,58 @@ const VoiceOrderEntry = () => {
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
 
+  const STORAGE_KEY = 'navrang_voice_order_draft';
+
   useEffect(() => {
+    restoreDraftFromStorage();
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (extractedData) {
+      saveDraftToStorage();
+    }
+  }, [extractedData]);
+
+  const saveDraftToStorage = () => {
+    if (extractedData) {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          extractedData,
+          savedAt: new Date().toISOString()
+        }));
+      } catch (e) {
+        console.error('Error saving voice order draft:', e);
+      }
+    }
+  };
+
+  const restoreDraftFromStorage = () => {
+    try {
+      const saved = sessionStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        const savedTime = new Date(draft.savedAt);
+        const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+        
+        if (savedTime > hourAgo && draft.extractedData) {
+          setExtractedData(draft.extractedData);
+          toast.info('Restored your previous voice order draft');
+        } else {
+          sessionStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    } catch (e) {
+      console.error('Error restoring voice order draft:', e);
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
+  const clearDraft = () => {
+    sessionStorage.removeItem(STORAGE_KEY);
+  };
 
   const startRecording = async () => {
     try {
@@ -117,7 +164,8 @@ const VoiceOrderEntry = () => {
       return;
     }
 
-    // Navigate to order form with pre-filled data
+    clearDraft();
+
     navigate('/orders/new', {
       state: {
         voiceOrderData: extractedData.extracted_data,
@@ -130,6 +178,7 @@ const VoiceOrderEntry = () => {
     setAudioBlob(null);
     setExtractedData(null);
     setRecordingTime(0);
+    clearDraft();
   };
 
   const formatTime = (seconds) => {

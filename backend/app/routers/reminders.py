@@ -2,23 +2,28 @@
 Payment Reminders API Routes
 Customer payment reminder scheduling and tracking
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
-# Import dependencies from app/
 from app import database
 from app.models.notification import PaymentReminder, PaymentReminderCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role
 
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
 router = APIRouter()
 
 
 @router.post("/payment-reminders", response_model=PaymentReminder)
+@limiter.limit("10/minute")
 async def create_payment_reminder(
+    request: Request,
     reminder: PaymentReminderCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):

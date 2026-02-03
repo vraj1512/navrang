@@ -62,7 +62,7 @@ async def create_settlement(
             )
 
         # Check if user requires approval (individual setting, not role-based)
-        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+        if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval = PendingApproval(
                 type="settlement",
                 data=settlement_obj.dict(),

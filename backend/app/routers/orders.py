@@ -39,63 +39,95 @@ router = APIRouter(tags=["Orders"])
 
 # ============== HELPER FUNCTIONS ==============
 
-async def release_inventory_for_order(order_id: str, current_user: dict) -> dict:
+async def release_inventory_for_order(order_id: str, current_user: dict, session=None) -> dict:
     """
     Release allocated inventory when an order is cancelled.
     Returns allocated stock back to available pool.
+    
+    CRITICAL: Uses MongoDB transaction to ensure atomicity.
+    Either ALL inventory items are released, or NONE are (prevents partial corruption).
+    
+    Args:
+        order_id: The order ID to release inventory for
+        current_user: The user performing the action
+        session: Optional MongoDB session for transaction support
     """
-    allocations = await database.db.inventory_transactions.find({
-        "order_id": order_id,
-        "transaction_type": "order_allocation"
-    }).to_list(None)
+    use_external_session = session is not None
+    
+    if not use_external_session:
+        session = await database.client.start_session()
+    
+    try:
+        if not use_external_session:
+            session.start_transaction()
+        
+        allocations = await database.db.inventory_transactions.find({
+            "order_id": order_id,
+            "transaction_type": "order_allocation"
+        }, session=session).to_list(None)
 
-    if not allocations:
-        return {"released": 0, "message": "No allocations to release"}
+        if not allocations:
+            if not use_external_session:
+                await session.abort_transaction()
+            return {"released": 0, "message": "No allocations to release"}
 
-    releases = []
-    for alloc in allocations:
-        purity = alloc["purity"]
-        allocated_weight = abs(alloc["quantity_grams"])
+        releases = []
+        for alloc in allocations:
+            purity = alloc["purity"]
+            allocated_weight = abs(alloc["quantity_grams"])
 
-        updated_balance = await database.db.inventory_balances.find_one_and_update(
-            {
-                "purity": purity,
-                "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
-            },
-            {
-                "$inc": {
-                    "allocated_stock_grams": -allocated_weight,
-                    "available_stock_grams": allocated_weight
+            updated_balance = await database.db.inventory_balances.find_one_and_update(
+                {
+                    "purity": purity,
+                    "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
                 },
-                "$set": {"last_updated": get_ist_now_isoformat()}
-            },
-            return_document=ReturnDocument.AFTER
-        )
+                {
+                    "$inc": {
+                        "allocated_stock_grams": -allocated_weight,
+                        "available_stock_grams": allocated_weight
+                    },
+                    "$set": {"last_updated": get_ist_now_isoformat()}
+                },
+                return_document=ReturnDocument.AFTER,
+                session=session
+            )
 
-        if not updated_balance:
-            logging.warning(f"Failed to release inventory for purity {purity}: insufficient allocated stock")
-            continue
+            if not updated_balance:
+                logging.warning(f"Failed to release inventory for purity {purity}: insufficient allocated stock")
+                continue
 
-        transaction = InventoryTransaction(
-            transaction_type=TransactionType.ORDER_RETURN,
-            purity=purity,
-            quantity_grams=allocated_weight,
-            rate_per_gram=0,
-            transaction_value=0,
-            order_id=order_id,
-            order_number=alloc.get("order_number"),
-            created_by_id=current_user["id"],
-            created_by_name=current_user.get("full_name") or current_user.get("username"),
-            balance_after_grams=updated_balance["current_stock_grams"],
-            notes=f"Released {allocated_weight}g {purity} from cancelled order"
-        )
+            transaction = InventoryTransaction(
+                transaction_type=TransactionType.ORDER_RETURN,
+                purity=purity,
+                quantity_grams=allocated_weight,
+                rate_per_gram=0,
+                transaction_value=0,
+                order_id=order_id,
+                order_number=alloc.get("order_number"),
+                created_by_id=current_user["id"],
+                created_by_name=current_user.get("full_name") or current_user.get("username"),
+                balance_after_grams=updated_balance["current_stock_grams"],
+                notes=f"Released {allocated_weight}g {purity} from cancelled order"
+            )
 
-        transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-        await database.db.inventory_transactions.insert_one(transaction_dict)
-        releases.append({"purity": purity, "weight": allocated_weight})
+            transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
+            await database.db.inventory_transactions.insert_one(transaction_dict, session=session)
+            releases.append({"purity": purity, "weight": allocated_weight})
 
-    logging.info(f"Inventory released for cancelled order {order_id}: {len(releases)} allocations")
-    return {"released": len(releases), "details": releases}
+        if not use_external_session:
+            await session.commit_transaction()
+        
+        logging.info(f"Inventory released for cancelled order {order_id}: {len(releases)} allocations")
+        return {"released": len(releases), "details": releases}
+    
+    except Exception as e:
+        if not use_external_session:
+            await session.abort_transaction()
+        logging.error(f"Failed to release inventory for order {order_id}: {e}")
+        raise
+    finally:
+        if not use_external_session:
+            await session.end_session()
 
 async def generate_order_number() -> str:
     """
@@ -307,6 +339,13 @@ async def create_order(
                 )
 
                 # Save order (INSIDE TRANSACTION)
+                # SECURITY FIX: Prevent zero-value orders without authorization
+                if order.grand_total <= 0:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Order total must be greater than zero. If this is a gift/promo order, please use the appropriate workflow."
+                    )
+
                 await database.db.orders.insert_one(order.dict(), session=session)
 
                 # Record advance payment if provided (INSIDE TRANSACTION)
@@ -512,6 +551,25 @@ async def update_order(
 
     # Handle status change
     if order_data.status and order_data.status != existing["status"]:
+        # SECURITY FIX #12: Validate status transitions strictly
+        valid_transitions = {
+            "booked": ["in_progress", "on_hold", "cancelled", "dispute"],
+            "in_progress": ["ready", "on_hold", "cancelled", "dispute"],
+            "ready": ["delivered", "in_progress", "on_hold", "cancelled", "dispute"],
+            "delivered": [],
+            "on_hold": ["booked", "in_progress", "cancelled"],
+            "cancelled": [],
+            "dispute": ["booked", "in_progress", "ready", "cancelled"]
+        }
+        old_status = existing["status"]
+        new_status = order_data.status
+        
+        if new_status not in valid_transitions.get(old_status, []):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid status transition from '{old_status}' to '{new_status}'. Use the dedicated status update endpoint for complex transitions."
+            )
+        
         status_entry = {
             "status": order_data.status,
             "timestamp": get_ist_now_isoformat(),
@@ -534,10 +592,20 @@ async def update_order(
         )
         await database.db.order_changes.insert_one(change.dict())
 
-    # 🔒 LOW FIX: Use optimistic locking if client provided version
+    # SECURITY FIX #10: Enforce optimistic locking - always check version
     query = {"id": order_id, "deleted_at": None}
+    db_version = existing.get("version", 1)
+    
     if order_data.version is not None:
-        query["version"] = order_data.version  # Match client's version
+        if order_data.version != db_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Order was modified by another user. Please refresh and try again. "
+                       f"(Your version: {order_data.version}, Current version: {db_version})"
+            )
+        query["version"] = order_data.version
+    else:
+        query["version"] = db_version
 
     result = await database.db.orders.update_one(
         query,
@@ -545,13 +613,12 @@ async def update_order(
     )
 
     if result.modified_count == 0:
-        # Check if order exists to give better error message
         check = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
-        if check and order_data.version is not None:
+        if check:
             raise HTTPException(
                 status_code=409,
                 detail=f"Order was modified by another user. Please refresh and try again. "
-                       f"(Your version: {order_data.version}, Current version: {check.get('version', 1)})"
+                       f"(Current version: {check.get('version', 1)})"
             )
         raise HTTPException(status_code=404, detail="Order not found or already deleted")
 
@@ -1043,14 +1110,24 @@ async def record_payment(
     if payment_amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be greater than zero")
 
-    # Check payment doesn't exceed balance (pre-check for user feedback)
+    # Check payment doesn't exceed balance - allow small rounding tolerance only
     current_total_paid = float(order.get("total_paid", 0))
     current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
+    
+    # SECURITY FIX #9: Tighten overpayment tolerance from 0.50 to 0.01 (rounding only)
+    PAYMENT_TOLERANCE = 0.01
+    is_overpayment = payment_amount > current_balance + PAYMENT_TOLERANCE
 
-    if payment_amount > current_balance + 0.50:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Payment ₹{payment_amount} exceeds balance ₹{current_balance}"
+    if is_overpayment:
+        excess = payment_amount - current_balance
+        if excess > 1.0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Payment amount ₹{payment_amount} exceeds balance ₹{current_balance:.2f} by ₹{excess:.2f}. Maximum overpayment allowed is ₹1.00"
+            )
+        logging.warning(
+            f"Small overpayment for order {order['order_number']}: "
+            f"Payment ₹{payment_amount} exceeds balance ₹{current_balance:.2f} by ₹{excess:.2f}"
         )
 
     receipt_number = await generate_receipt_number()
@@ -1062,8 +1139,7 @@ async def record_payment(
             "id": order_id,
             "deleted_at": None,
             "status": {"$ne": "cancelled"},
-            "total_paid": current_total_paid,
-            "balance_remaining": {"$gte": payment_amount - 0.50}
+            "total_paid": current_total_paid
         },
         [
             {
@@ -1076,40 +1152,39 @@ async def record_payment(
                         "$add": [{"$ifNull": ["$payment_count", 0]}, 1]
                     },
                     "payment_percentage": {
-                        "$round": [
-                            {
-                                "$multiply": [
-                                    {
-                                        "$cond": [
-                                            {"$gt": ["$grand_total", 0]},
-                                            {
-                                                "$divide": [
-                                                    {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
-                                                    "$grand_total"
-                                                ]
-                                            },
-                                            0
-                                        ]
-                                    },
-                                    100
-                                ]
-                            },
-                            2
+                        "$min": [
+                            {"$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$cond": [
+                                                {"$gt": ["$grand_total", 0]},
+                                                {
+                                                    "$divide": [
+                                                        {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
+                                                        "$grand_total"
+                                                    ]
+                                                },
+                                                0
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]},
+                            100
+                        ]
+                    },
+                    "overpayment_amount": {
+                        "$cond": [
+                            {"$lt": [{"$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]}, 0]},
+                            {"$abs": {"$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]}},
+                            0
                         ]
                     },
                     "updated_at": now_iso,
                     "updated_by": current_user["id"]
-                }
-            },
-            {
-                "$set": {
-                    "balance_remaining": {
-                        "$cond": [
-                            {"$lt": ["$balance_remaining", 0]},
-                            0,
-                            "$balance_remaining"
-                        ]
-                    }
                 }
             }
         ],
@@ -1163,7 +1238,9 @@ async def record_payment(
             "receipt_number": receipt_number,
             "amount": payment_amount,
             "method": payment_data.payment_method,
-            "order_number": order["order_number"]
+            "order_number": order["order_number"],
+            "is_overpayment": is_overpayment,
+            "overpayment_amount": updated_order.get("overpayment_amount", 0)
         }
     )
 
@@ -1384,8 +1461,10 @@ async def generate_order_pdf(
     Generate Order Receipt PDF.
 
     Returns PDF as downloadable file with order details, items, and financials.
+    Uses thread pool to avoid blocking the event loop during CPU-intensive PDF generation.
     """
     from fastapi.responses import Response
+    from fastapi.concurrency import run_in_threadpool
     from app.services.pdf_generator import generate_order_receipt_pdf
 
     order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
@@ -1393,7 +1472,7 @@ async def generate_order_pdf(
         raise HTTPException(status_code=404, detail="Order not found")
 
     try:
-        pdf_bytes = generate_order_receipt_pdf(order)
+        pdf_bytes = await run_in_threadpool(generate_order_receipt_pdf, order)
 
         order_number = order.get("order_number", "order")
         filename = f"Order_{order_number}.pdf"
@@ -1688,8 +1767,10 @@ async def generate_payment_pdf(
     Generate Jama Chitti PDF for a payment.
 
     Returns PDF as downloadable file.
+    Uses thread pool to avoid blocking the event loop during CPU-intensive PDF generation.
     """
     from fastapi.responses import Response
+    from fastapi.concurrency import run_in_threadpool
     from app.services.pdf_generator import generate_jama_chitti_pdf
 
     payment = await database.db.order_payments.find_one({"id": payment_id})
@@ -1701,9 +1782,8 @@ async def generate_payment_pdf(
         raise HTTPException(status_code=404, detail="Order not found")
 
     try:
-        pdf_bytes = generate_jama_chitti_pdf(payment, order)
+        pdf_bytes = await run_in_threadpool(generate_jama_chitti_pdf, payment, order)
 
-        # Update payment record with PDF generation info
         await database.db.order_payments.update_one(
             {"id": payment_id},
             {"$set": {

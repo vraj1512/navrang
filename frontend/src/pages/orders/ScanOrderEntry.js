@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -23,6 +23,56 @@ const ScanOrderEntry = () => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [extractedData, setExtractedData] = useState(null);
   const [processing, setProcessing] = useState(false);
+
+  const STORAGE_KEY = 'navrang_scan_order_draft';
+
+  useEffect(() => {
+    restoreDraftFromStorage();
+  }, []);
+
+  useEffect(() => {
+    if (extractedData) {
+      saveDraftToStorage();
+    }
+  }, [extractedData]);
+
+  const saveDraftToStorage = () => {
+    if (extractedData) {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          extractedData,
+          savedAt: new Date().toISOString()
+        }));
+      } catch (e) {
+        console.error('Error saving scan order draft:', e);
+      }
+    }
+  };
+
+  const restoreDraftFromStorage = () => {
+    try {
+      const saved = sessionStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        const savedTime = new Date(draft.savedAt);
+        const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+        
+        if (savedTime > hourAgo && draft.extractedData) {
+          setExtractedData(draft.extractedData);
+          toast.info('Restored your previous scanned order draft');
+        } else {
+          sessionStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    } catch (e) {
+      console.error('Error restoring scan order draft:', e);
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
+  const clearDraft = () => {
+    sessionStorage.removeItem(STORAGE_KEY);
+  };
 
   const handleFileSelect = (event) => {
     const file = event.target.files?.[0];
@@ -80,7 +130,8 @@ const ScanOrderEntry = () => {
       return;
     }
 
-    // Navigate to order form with pre-filled data
+    clearDraft();
+
     navigate('/orders/new', {
       state: {
         ocrOrderData: extractedData.order_data,
@@ -94,6 +145,7 @@ const ScanOrderEntry = () => {
     setExtractedData(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
+    clearDraft();
   };
 
   return (

@@ -105,6 +105,9 @@ async def create_database_indexes():
         await safe_create_index(db.customers, "id", unique=True, name="idx_customers_id")
         await safe_create_index(db.customers, "name", name="idx_customers_name")
         await safe_create_index(db.customers, "created_at", name="idx_customers_created_at")
+        # CRITICAL FIX: Add phone number index for fast customer lookup by phone
+        # This is used on every order creation when searching for existing customers
+        await safe_create_index(db.customers, "contact", name="idx_customers_contact")
 
         # Suppliers collection
         await safe_create_index(db.suppliers, "id", unique=True, name="idx_suppliers_id")
@@ -257,7 +260,26 @@ async def create_database_indexes():
         await safe_create_index(db.inventory_transactions, "created_at", name="idx_inventory_transactions_created_at")
         await safe_create_index(db.inventory_transactions, [("purity", 1), ("created_at", -1)], name="idx_inventory_transactions_purity_date")
 
-        logging.info("✅ Database indexes created successfully")
+        # 🚨 CRITICAL: Supplier returns collection indexes (prevents full table scans)
+        await safe_create_index(db.supplier_returns, "id", unique=True, name="idx_supplier_returns_id")
+        await safe_create_index(db.supplier_returns, "supplier_id", name="idx_supplier_returns_supplier_id")
+        await safe_create_index(db.supplier_returns, "return_date", name="idx_supplier_returns_return_date")
+        await safe_create_index(db.supplier_returns, "deleted_at", name="idx_supplier_returns_deleted_at")
+        await safe_create_index(db.supplier_returns, [("supplier_id", 1), ("deleted_at", 1)], name="idx_supplier_returns_supplier_deleted")
+
+        # 🚨 CRITICAL: Orders customer_id index (for "My Orders" queries)
+        await safe_create_index(db.orders, "customer_id", name="idx_orders_customer_id")
+
+        # 🚨 CRITICAL: Customer phone uniqueness (prevents duplicate identity)
+        await safe_create_index(
+            db.customers,
+            [("contact", 1), ("deleted_at", 1)],
+            unique=True,
+            name="idx_customers_contact_unique",
+            partialFilterExpression={"deleted_at": None}
+        )
+
+        logging.info("Database indexes created successfully")
 
     except Exception as e:
         logging.error(f"❌ Failed to create indexes: {e}")

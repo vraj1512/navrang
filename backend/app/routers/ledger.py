@@ -2,7 +2,7 @@
 Ledger API Routes
 Supplier ledger with fine metal and cash tracking
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
 from typing import List
 import logging
@@ -13,19 +13,30 @@ from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
 from app.dependencies import get_current_user
 from app.services.cache_service import get_cached, set_cached
+from app.utils.audit import create_audit_log
 
 router = APIRouter()
 
 
 @router.get("/ledger", response_model=List[LedgerSummary])
 async def get_ledger(
-    _: dict = Depends(get_current_user)
+    request: Request,
+    current_user: dict = Depends(get_current_user)
 ):
     """
     OPTIMIZED: Uses MongoDB aggregation pipeline for efficient calculation
     Instead of O(suppliers × entries × items), this runs in O(entries + settlements) time
     CACHED: Results cached for 2 minutes (120s) for faster loading (CRITICAL FIX #34)
     """
+
+    # SECURITY FIX #15: Audit log for sensitive financial data access
+    await create_audit_log(
+        action="view",
+        resource_type="ledger",
+        user=current_user,
+        details={"scope": "all_suppliers"},
+        ip_address=request.client.host if request.client else None
+    )
 
     # CRITICAL FIX #34: Add caching to main ledger endpoint (same as supplier-specific)
     cache_key = "ledger:all"
@@ -156,7 +167,10 @@ async def get_ledger(
                 elif settlement['settlement_type'] == 'rate_cut':
                     # Rate cut: Converts fine metal debt to cash debt
                     total_fine -= settlement['amount']  # Subtract from fine metal owed
-                    rate = settlement.get('rate_per_gram', 11150)
+                    rate = settlement.get('rate_per_gram')
+                    if not rate:
+                        logging.error(f"Missing rate_per_gram for rate_cut settlement {settlement.get('id')} - skipping cash conversion")
+                        continue
                     cash_equivalent = settlement['amount'] * rate
                     # CRITICAL FIX: Rate cut CONVERTS fine to cash, so cash owed INCREASES
                     total_cash += cash_equivalent  # Add cash equivalent (converting fine → cash)
@@ -298,8 +312,13 @@ async def get_supplier_ledger(
                 })
             elif settlement['settlement_type'] == 'rate_cut':
                 total_fine -= settlement['amount']
-                rate = settlement.get('rate_per_gram', 11150)
-                cash_equivalent = settlement['amount'] * rate
+                rate = settlement.get('rate_per_gram')
+                if not rate:
+                    logging.error(f"Missing rate_per_gram for rate_cut settlement {settlement['id']} - skipping cash conversion")
+                    rate = 0
+                    cash_equivalent = 0
+                else:
+                    cash_equivalent = settlement['amount'] * rate
                 total_cash += cash_equivalent
 
                 cash_paid = settlement.get('cash_paid') or 0

@@ -63,7 +63,15 @@ async def update_balance(purity: str, quantity_change: float) -> dict:
     Returns updated balance
     """
     normalized = purity.upper().strip()
-    await get_or_create_balance(normalized)
+    current_balance = await get_or_create_balance(normalized)
+
+    # SECURITY FIX #5: Pre-validate before attempting update
+    if quantity_change < 0:
+        available = current_balance.get("available_stock_grams", 0)
+        if available + quantity_change < -1e-9:
+            raise ValueError(
+                f"Insufficient stock for {normalized}. Available: {available:.3f}g, Requested: {abs(quantity_change):.3f}g"
+            )
 
     last_updated = get_ist_now_isoformat()
 
@@ -256,26 +264,16 @@ async def allocate_order(
 
     Reserves stock for the order (doesn't deduct, just marks as allocated)
     Uses MongoDB transaction for ACID compliance - all allocations succeed or none do.
+    
+    CRITICAL FIX: All checks including existing allocation check are now inside the transaction
+    to prevent race conditions where two concurrent requests could both pass the check.
     """
-    # Get order first (outside transaction for validation)
+    # Get order first (outside transaction for validation - read-only, safe)
     order = await db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    # Check if already allocated
-    existing = await db.inventory_transactions.find_one({
-        "order_id": order_id,
-        "transaction_type": "order_allocation"
-    })
-
-    if existing:
-        return {
-            "success": True,
-            "message": "Order already allocated",
-            "allocation": existing
-        }
-
-    # Group items by purity and sum weights
+    # Group items by purity and sum weights (pre-calculation, no DB write)
     purity_allocations = {}
     for item in order.get("items", []):
         purity = item.get("purity", "").upper()
@@ -297,6 +295,25 @@ async def allocate_order(
     async with database.client.start_session() as session:
         async with session.start_transaction():
             try:
+                # CRITICAL FIX: Check for existing allocation INSIDE the transaction
+                # This prevents race condition where two concurrent requests could both
+                # pass an outside-transaction check and create duplicate allocations
+                existing = await db.inventory_transactions.find_one(
+                    {
+                        "order_id": order_id,
+                        "transaction_type": "order_allocation"
+                    },
+                    session=session
+                )
+
+                if existing:
+                    await session.abort_transaction()
+                    return {
+                        "success": True,
+                        "message": "Order already allocated",
+                        "allocation": existing
+                    }
+
                 allocations = []
                 created_transactions = []
 

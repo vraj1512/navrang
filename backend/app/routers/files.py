@@ -39,29 +39,53 @@ async def upload_file(
     current_user: dict = Depends(get_current_user)  # Require authentication
 ):
     try:
-        # CRITICAL FIX #50: Check Content-Length header BEFORE reading file
-        # Previous: Loaded entire file into memory then checked size (memory exhaustion!)
-        # Now: Reject oversized files before consuming server memory
-
+        # CRITICAL FIX: Stream file in chunks to prevent memory exhaustion (DoS protection)
+        # A malicious client can send fake Content-Length header then stream GB of data
+        # Solution: Read in chunks with a hard limit, abort if exceeded
+        
+        MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB in bytes
+        CHUNK_SIZE = 64 * 1024  # 64KB chunks
+        
+        # Optional early rejection based on Content-Length (untrusted, but fast fail)
         content_length = request.headers.get("content-length")
         if content_length:
-            file_size_mb = int(content_length) / (1024 * 1024)
-            if file_size_mb > 10:
+            try:
+                declared_size = int(content_length)
+                if declared_size > MAX_FILE_SIZE:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"File size ({declared_size / (1024 * 1024):.2f}MB) exceeds 10MB limit. Please upload a smaller file."
+                    )
+            except ValueError:
+                pass  # Invalid Content-Length, continue with streaming check
+        
+        # CRITICAL: Stream file in chunks with hard size limit (defense-in-depth)
+        # This prevents memory exhaustion even if Content-Length header is spoofed
+        chunks = []
+        total_size = 0
+        
+        while True:
+            chunk = await file.read(CHUNK_SIZE)
+            if not chunk:
+                break
+            total_size += len(chunk)
+            
+            # Hard limit check - abort immediately if exceeded
+            if total_size > MAX_FILE_SIZE:
+                # Clear any buffered chunks to free memory
+                chunks.clear()
                 raise HTTPException(
                     status_code=400,
-                    detail=f"File size ({file_size_mb:.2f}MB) exceeds 10MB limit. Please upload a smaller file."
+                    detail=f"File size exceeds 10MB limit. Upload aborted at {total_size / (1024 * 1024):.2f}MB."
                 )
-
-        # Now safe to read file content (already validated size)
-        file_content = await file.read()
-
-        # Double-check actual file size (defense-in-depth)
+            
+            chunks.append(chunk)
+        
+        # Combine chunks only after full validation
+        file_content = b''.join(chunks)
+        chunks.clear()  # Free memory immediately
+        
         actual_size_mb = len(file_content) / (1024 * 1024)
-        if actual_size_mb > 10:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File size ({actual_size_mb:.2f}MB) exceeds 10MB limit."
-            )
 
         # Validate file type with magic byte checking
         if not validate_image_file(file, file_content):
@@ -101,6 +125,17 @@ async def upload_file(
                     status_code=400,
                     detail=f"Image has too many pixels ({width * height}). Maximum is {MAX_PIXELS}."
                 )
+
+            # SECURITY FIX #9: Strip EXIF metadata to prevent GPS/PII leakage
+            # Customer photos may contain location data that could reveal home addresses
+            clean_image = Image.new(image.mode, image.size)
+            clean_image.putdata(list(image.getdata()))
+            
+            output_buffer = io.BytesIO()
+            img_format = 'JPEG' if file.content_type in ['image/jpeg', 'image/jpg'] else 'PNG' if file.content_type == 'image/png' else 'WEBP'
+            clean_image.save(output_buffer, format=img_format, quality=95)
+            file_content = output_buffer.getvalue()
+            logging.info(f"EXIF metadata stripped from uploaded image")
 
         except HTTPException:
             raise

@@ -1,16 +1,80 @@
 """
 Data Export Service
 
-🎯 PHASE 5: CSV/Excel export functionality
+PHASE 5: CSV/Excel export functionality
 Export ledger, customer data, settlements for accounting/offline use
+Supports streaming for large datasets to prevent OOM.
 """
 import io
 import csv
 import logging
 from datetime import datetime
-from typing import List, Dict
+from typing import List, Dict, AsyncIterator
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill
+
+
+MAX_MEMORY_RECORDS = 50000
+
+
+def sanitize_csv_value(value: str) -> str:
+    """
+    Sanitize value to prevent CSV/Excel formula injection.
+    
+    Excel interprets cells starting with =, +, -, @, tab, or CR as formulas.
+    Prefix with single quote (') to force text interpretation.
+    """
+    if not isinstance(value, str):
+        return value
+    value = str(value)
+    if value and value[0] in ('=', '+', '-', '@', '\t', '\r', '\n'):
+        return "'" + value
+    return value
+
+
+async def stream_csv_export(
+    cursor,
+    headers: List[str],
+    row_formatter,
+    batch_size: int = 1000
+) -> AsyncIterator[bytes]:
+    """
+    Stream CSV export from MongoDB cursor to prevent OOM.
+    
+    Args:
+        cursor: MongoDB async cursor
+        headers: CSV header row
+        row_formatter: Function to format each document into a CSV row
+        batch_size: Number of records to process at a time
+    
+    Yields:
+        CSV content in chunks
+    """
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    writer.writerow(headers)
+    yield output.getvalue().encode('utf-8')
+    output.truncate(0)
+    output.seek(0)
+    
+    count = 0
+    async for doc in cursor:
+        row = row_formatter(doc)
+        writer.writerow(row)
+        count += 1
+        
+        if count % batch_size == 0:
+            yield output.getvalue().encode('utf-8')
+            output.truncate(0)
+            output.seek(0)
+            logging.info(f"Streamed {count} records...")
+    
+    remaining = output.getvalue()
+    if remaining:
+        yield remaining.encode('utf-8')
+    
+    logging.info(f"Stream export complete: {count} total records")
 
 
 def export_ledger_csv(ledger_data: List[Dict]) -> bytes:
@@ -36,7 +100,7 @@ def export_ledger_csv(ledger_data: List[Dict]) -> bytes:
     # Data rows
     for item in ledger_data:
         writer.writerow([
-            item.get('supplier_name', ''),
+            sanitize_csv_value(item.get('supplier_name', '')),
             f"{item.get('total_fine_pending', 0):.3f}",
             f"{item.get('total_cash_pending', 0):.2f}"
         ])
@@ -91,7 +155,7 @@ def export_ledger_excel(ledger_data: List[Dict]) -> bytes:
 
     # Data rows
     for row_num, item in enumerate(ledger_data, 5):
-        ws.cell(row=row_num, column=1, value=item.get('supplier_name', ''))
+        ws.cell(row=row_num, column=1, value=sanitize_csv_value(item.get('supplier_name', '')))
         ws.cell(row=row_num, column=2, value=float(item.get('total_fine_pending', 0)))
         ws.cell(row=row_num, column=3, value=float(item.get('total_cash_pending', 0)))
 
@@ -123,12 +187,12 @@ def export_customers_csv(customers_data: List[Dict]) -> bytes:
     
     for customer in customers_data:
         writer.writerow([
-            customer.get('name', ''),
-            customer.get('contact', ''),
-            customer.get('address', ''),
-            customer.get('city', ''),
-            customer.get('state', ''),
-            customer.get('gst_number', ''),
+            sanitize_csv_value(customer.get('name', '')),
+            sanitize_csv_value(customer.get('contact', '')),
+            sanitize_csv_value(customer.get('address', '')),
+            sanitize_csv_value(customer.get('city', '')),
+            sanitize_csv_value(customer.get('state', '')),
+            sanitize_csv_value(customer.get('gst_number', '')),
             customer.get('created_at', '')[:10]
         ])
     
@@ -147,11 +211,11 @@ def export_settlements_csv(settlements_data: List[Dict]) -> bytes:
     for settlement in settlements_data:
         writer.writerow([
             settlement.get('settlement_date', '')[:10],
-            settlement.get('supplier_name', ''),
+            sanitize_csv_value(settlement.get('supplier_name', '')),
             f"{settlement.get('fine_paid', 0):.3f}",
             f"{settlement.get('cash_paid', 0):.2f}",
-            settlement.get('payment_method', ''),
-            settlement.get('notes', '')
+            sanitize_csv_value(settlement.get('payment_method', '')),
+            sanitize_csv_value(settlement.get('notes', ''))
         ])
     
     return output.getvalue().encode('utf-8')

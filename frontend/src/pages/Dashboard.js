@@ -121,7 +121,7 @@ const Dashboard = () => {
     }
   ];
 
-  // 📱 ALL MODULES - Categorized
+  // 📱 ALL MODULES - Categorized (COMPREHENSIVE LIST)
   const moduleCategories = [
     {
       id: 'orders',
@@ -146,10 +146,11 @@ const Dashboard = () => {
       modules: [
         { title: 'Suppliers', icon: Users, path: '/suppliers', roles: ['admin', 'staff'] },
         { title: 'Supplier Master', icon: Users, path: '/supplier-master', roles: ['admin', 'staff'] },
+        { title: 'Customers', icon: Users, path: '/customers', roles: ['admin', 'staff'], badge: 'NEW' },
         { title: 'Settlement', icon: HandCoins, path: '/settlement', roles: ['admin', 'staff'] },
-        { title: 'Supplier Returns', icon: PackageX, path: '/supplier-returns', roles: ['admin', 'staff'], badge: 'NEW' },
+        { title: 'Supplier Returns', icon: PackageX, path: '/supplier-returns', roles: ['admin', 'staff'] },
         { title: 'Jewellery Card', icon: Sparkles, path: '/jewellery-card', roles: ['admin', 'staff'] },
-        { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'], badge: 'NEW' }
+        { title: 'Gold Inventory', icon: Archive, path: '/inventory', roles: ['admin', 'staff'] }
       ]
     },
     {
@@ -158,10 +159,10 @@ const Dashboard = () => {
       icon: CreditCard,
       color: 'text-emerald-600 dark:text-emerald-400',
       modules: [
-        { title: 'Installments V2', icon: TrendingUp, path: '/customer-installments-v2', roles: ['admin', 'staff'], badge: 'NEW' },
+        { title: 'Installments V2', icon: TrendingUp, path: '/customer-installments-v2', roles: ['admin', 'staff'] },
         { title: 'Installments (Old)', icon: TrendingUp, path: '/customer-installments', roles: ['admin', 'staff'] },
-        { title: 'Customer Debits', icon: CreditCard, path: '/customer-debits', roles: ['admin', 'staff'], badge: 'NEW' },
-        { title: 'Reminders', icon: Clock, path: '/payment-reminders', roles: ['admin', 'staff'], badge: 'NEW' }
+        { title: 'Customer Debits', icon: CreditCard, path: '/customer-debits', roles: ['admin', 'staff'] },
+        { title: 'Reminders', icon: Clock, path: '/payment-reminders', roles: ['admin', 'staff'] }
       ]
     },
     {
@@ -170,7 +171,7 @@ const Dashboard = () => {
       icon: CheckSquare,
       color: 'text-orange-600 dark:text-orange-400',
       modules: [
-        { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'], badge: 'NEW' }
+        { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'] }
       ]
     },
     {
@@ -180,8 +181,21 @@ const Dashboard = () => {
       color: 'text-cyan-600 dark:text-cyan-400',
       modules: [
         { title: 'Ledger', icon: BarChart3, path: '/ledger', roles: ['admin', 'staff', 'karigar'] },
-        { title: 'Master Ledger Analytics', icon: BarChart3, path: '/master-ledger-analytics', roles: ['admin', 'staff'], badge: 'NEW' },
+        { title: 'Master Ledger Analytics', icon: BarChart3, path: '/master-ledger-analytics', roles: ['admin', 'staff'] },
         { title: 'Reports', icon: BarChart3, path: '/reports', roles: ['admin'] }
+      ]
+    },
+    {
+      id: 'admin-tools',
+      title: 'Admin Tools',
+      icon: SettingsIcon,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      modules: [
+        { title: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', roles: ['admin'], badge: 'NEW' },
+        { title: 'Export Center', icon: Archive, path: '/export-center', roles: ['admin'], badge: 'NEW' },
+        { title: 'Module Settings', icon: SettingsIcon, path: '/module-settings', roles: ['admin'], badge: 'NEW' },
+        { title: 'AI Config', icon: Sparkles, path: '/ai-config', roles: ['admin'], badge: 'AI' },
+        { title: 'API Health', icon: BarChart3, path: '/api-health', roles: ['admin'] }
       ]
     },
     {

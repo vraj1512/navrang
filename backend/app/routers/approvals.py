@@ -178,6 +178,13 @@ async def approve_entry(
         if not approval:
             raise HTTPException(status_code=404, detail="Approval not found")
 
+        # SECURITY FIX: Four-eyes principle - prevent self-approval
+        if approval.get("submitted_by") == current_user.get("username"):
+            raise HTTPException(
+                status_code=403,
+                detail="Cannot approve your own request. Another admin must approve this entry."
+            )
+
         # 🚨 P0 FIX: Validate data BEFORE marking as approved (prevent race condition)
         # Previous code marked as approved first, then validated, then rolled back on error
         # This created a window where invalid data was marked as approved
@@ -637,12 +644,35 @@ async def edit_and_approve_entry(
         await invalidate_cache("ledger:*")
 
     elif approval["type"] == "settlement":
+        from app.models.approval import SettlementData
         settlement_id = entry_data.get("id", "NO_ID")
         logging.info(f"Inserting settlement from approval {approval_id}, settlement_id={settlement_id}")
         logging.info(f"Settlement data fields: {list(entry_data.keys())}")
         logging.info(f"Settlement supplier_id={entry_data.get('supplier_id')}, supplier_name={entry_data.get('supplier_name')}")
 
-        # Set created_by from submitted_by (approval metadata), not from data
+        try:
+            SettlementData(
+                supplier_id=entry_data.get("supplier_id", ""),
+                supplier_name=entry_data.get("supplier_name", ""),
+                settlement_type=entry_data.get("settlement_type", ""),
+                amount=float(entry_data.get("amount", 0)),
+                settlement_date=entry_data.get("settlement_date", ""),
+                notes=entry_data.get("notes"),
+                rate_per_gram=float(entry_data.get("rate_per_gram")) if entry_data.get("rate_per_gram") else None,
+                cash_paid=float(entry_data.get("cash_paid")) if entry_data.get("cash_paid") else None,
+                voucher_image=entry_data.get("voucher_image")
+            )
+        except Exception as validation_error:
+            logging.error(f"Settlement validation failed: {validation_error}")
+            await database.db.pending_approvals.update_one(
+                {"id": approval_id},
+                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
+            )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid settlement data: {str(validation_error)}"
+            )
+
         entry_data["created_by"] = approval["submitted_by"]
         entry_data["created_by_name"] = approval.get("submitted_by_name")
 
@@ -714,6 +744,18 @@ async def reject_entry(
     IMPORTANT: This will delete all associated images (vouchers, jewellery photos)
     from R2 storage to prevent orphaned files.
     """
+    # SECURITY: First fetch the approval to check submitter
+    approval = await database.db.pending_approvals.find_one({"id": approval_id})
+    if not approval:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    # SECURITY FIX: Four-eyes principle - prevent self-rejection
+    if approval.get("submitted_by") == current_user.get("username"):
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot reject your own request. Another admin must reject this entry."
+        )
+
     # CRITICAL FIX #25: Check if approval is still pending before rejecting
     # Use atomic update with status check to prevent invalid state transitions
     update_result = await database.db.pending_approvals.find_one_and_update(

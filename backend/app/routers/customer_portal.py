@@ -50,8 +50,10 @@ def generate_order_token(order_id: str, phone: str) -> str:
     Token = hash(order_id + phone + secret)
     Valid for current session only
     """
-    import os
-    secret = os.environ.get('JWT_SECRET_KEY', 'fallback-secret')
+    from app.config import Config
+    secret = Config.JWT_SECRET_KEY
+    if not secret:
+        raise ValueError("JWT_SECRET_KEY not configured - cannot generate secure tokens")
     token_string = f"{order_id}:{phone}:{secret}"
     return hashlib.sha256(token_string.encode()).hexdigest()[:32]
 
@@ -149,7 +151,7 @@ class OrderDetailsRequest(BaseModel):
     customer_phone: str
 
 @router.post("/customer-portal/order")
-@limiter.limit("20/minute")
+@limiter.limit("5/minute")  # SECURITY FIX #11: Tighten rate limit for token verification
 async def get_order_details_secure(
     request: Request,
     details_request: OrderDetailsRequest
@@ -169,6 +171,7 @@ async def get_order_details_secure(
 
         # Verify token
         if not verify_order_token(order["id"], details_request.customer_phone, details_request.token):
+            logging.warning(f"Invalid token attempt for order {details_request.order_number} from phone {details_request.customer_phone}")
             raise HTTPException(status_code=403, detail="Invalid access token")
 
         # Get payment history

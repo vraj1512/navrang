@@ -81,7 +81,7 @@ async def create_jewellery_entry(
                 )
 
         # Check if user requires approval (individual setting, not role-based)
-        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+        if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval = PendingApproval(
                 type="jewellery_entry",
                 data=entry_obj.dict(),
@@ -282,13 +282,14 @@ async def delete_jewellery_entry(
     try:
         client = get_r2_client()
 
-        # Delete voucher image if exists
+        # Delete voucher images if exists (support both single and multi-voucher formats)
+        voucher_images = entry.get('voucher_images', [])
         if entry.get('voucher_image'):
+            voucher_images.append(entry['voucher_image'])
+        
+        for url in voucher_images:
             try:
-                url = entry['voucher_image']
-                # 🚨 P0 FIX: Extract R2 key from any URL format (handles /api/images/, old R2 URLs, etc.)
                 key = extract_r2_key_from_url(url)
-                # Validate: key must not be empty and must not contain path separators
                 if key and '/' not in key and '..' not in key:
                     client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
                     images_deleted += 1

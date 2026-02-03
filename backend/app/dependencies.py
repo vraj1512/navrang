@@ -8,23 +8,40 @@ from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
 from jose import JWTError
 
-from .utils.security import decode_token
+from .utils.security import decode_token, is_token_blacklisted
 from .database import get_database
 from .models.user import UserRole
 
 
-async def get_user_from_db(username: str) -> Optional[dict]:
+async def get_user_from_db(username: str, include_deleted: bool = False) -> Optional[dict]:
     """
     Get user from database by username
+    
+    SECURITY FIX #1: Defense-in-depth - filter deleted/inactive at DB level
 
     Args:
         username: Username to look up
+        include_deleted: If True, include deleted users (for admin operations only)
 
     Returns:
         User dictionary if found, None otherwise
     """
     db = get_database()
-    user = await db.users.find_one({"username": username})
+    
+    # Defense-in-depth: By default, exclude deleted and inactive users at DB query level
+    if include_deleted:
+        query = {"username": username}
+    else:
+        query = {
+            "username": username,
+            "deleted_at": None,
+            "$or": [
+                {"is_active": True},
+                {"is_active": {"$exists": False}}  # Legacy users without is_active field
+            ]
+        }
+    
+    user = await db.users.find_one(query)
     return user
 
 
@@ -33,7 +50,7 @@ async def get_current_user(
     access_token: Optional[str] = Cookie(default=None)
 ) -> dict:
     """
-    🔒 P1 FIX #5: Get the current authenticated user (httpOnly cookie ONLY)
+    Get the current authenticated user (httpOnly cookie ONLY)
     
     Security: ONLY accepts JWT from httpOnly cookie (prevents XSS attacks)
     No Authorization header fallback (removed for security)
@@ -54,13 +71,20 @@ async def get_current_user(
             detail="Not authenticated. Please log in."
         )
 
+    if is_token_blacklisted(access_token):
+        raise HTTPException(
+            status_code=401,
+            detail="Session has been revoked. Please log in again."
+        )
+
     try:
         payload = decode_token(access_token)
         username: str = payload.get("sub")
+        token_iat = payload.get("iat")  # Token issued at time
         if username is None:
             raise HTTPException(status_code=401, detail="Invalid token")
 
-        user = await get_user_from_db(username)
+        user = await get_user_from_db(username, include_deleted=True)
         if user is None:
             raise HTTPException(status_code=401, detail="User not found")
 
@@ -77,6 +101,20 @@ async def get_current_user(
                 status_code=401,
                 detail="Your account has been disabled. Please contact admin."
             )
+
+        # SECURITY FIX #13: Check if token was issued before user was disabled/modified
+        if token_iat and user.get("credentials_invalidated_at"):
+            from datetime import datetime
+            invalidated_at = user["credentials_invalidated_at"]
+            if isinstance(invalidated_at, str):
+                invalidated_at = datetime.fromisoformat(invalidated_at.replace("Z", "+00:00"))
+            if isinstance(invalidated_at, datetime):
+                invalidated_timestamp = invalidated_at.timestamp()
+                if token_iat < invalidated_timestamp:
+                    raise HTTPException(
+                        status_code=401,
+                        detail="Your session has expired due to security changes. Please log in again."
+                    )
 
         return user
 
@@ -183,3 +221,89 @@ require_installment_access = require_module_access('installments', [UserRole.ADM
 require_order_access = require_module_access('orders', [UserRole.ADMIN])
 require_inventory_access = require_module_access('inventory', [UserRole.ADMIN])
 require_report_access = require_module_access('reports', [UserRole.ADMIN])
+
+
+# ============================================================================
+# SECURITY FIX #2: MFA VERIFICATION DEPENDENCY
+# ============================================================================
+
+def require_mfa_verified():
+    """
+    Dependency to ensure MFA is verified for sensitive operations.
+    
+    Use this for high-security endpoints like:
+    - Financial operations
+    - User management
+    - Data exports
+    
+    Example:
+        @router.post("/sensitive", dependencies=[Depends(require_mfa_verified())])
+        async def sensitive_endpoint():
+            return {"message": "MFA verified"}
+    """
+    async def mfa_dependency(
+        request: Request,
+        current_user: dict = Depends(get_current_user)
+    ):
+        # Get token payload from request state (set by auth middleware)
+        token_payload = getattr(request.state, 'token_payload', {})
+        
+        mfa_required = token_payload.get("mfa_required", False)
+        mfa_verified = token_payload.get("mfa_verified", True)  # Default True for backward compat
+        
+        if mfa_required and not mfa_verified:
+            raise HTTPException(
+                status_code=403,
+                detail="MFA verification required. Please complete two-factor authentication."
+            )
+        
+        return current_user
+    
+    return mfa_dependency
+
+
+# ============================================================================
+# SECURITY FIX #3: FIELD WHITELIST FOR USER UPDATES
+# ============================================================================
+
+# Fields that regular users can update about themselves
+USER_SELF_UPDATE_WHITELIST = frozenset([
+    "full_name",
+    "biometric_enabled",
+])
+
+# Fields that only admins can update
+ADMIN_ONLY_FIELDS = frozenset([
+    "role",
+    "is_active",
+    "allowed_modules",
+    "requires_approval",
+    "allowed_login_start",
+    "allowed_login_end",
+    "is_superuser",
+    "permissions",
+    "deleted_at",
+])
+
+
+def filter_update_fields(data: dict, is_admin: bool = False) -> dict:
+    """
+    Filter update data to only allowed fields (prevents mass assignment attacks).
+    
+    SECURITY FIX #3: Prevents users from escalating privileges by including
+    fields like 'role' or 'is_superuser' in update requests.
+    
+    Args:
+        data: Dictionary of fields to update
+        is_admin: Whether the requester is an admin
+        
+    Returns:
+        Filtered dictionary with only allowed fields
+    """
+    if is_admin:
+        # Admins can update any field except protected ones
+        protected_fields = frozenset(["id", "_id", "password_hash", "created_at"])
+        return {k: v for k, v in data.items() if k not in protected_fields}
+    else:
+        # Regular users can only update whitelisted fields
+        return {k: v for k, v in data.items() if k in USER_SELF_UPDATE_WHITELIST}

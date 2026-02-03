@@ -1,9 +1,9 @@
 """
 Advanced Reporting API Routes
 
-🎯 PHASE 6: Business intelligence and analytics reports
+PHASE 6: Business intelligence and analytics reports
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import datetime, timezone, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now, IST
 from typing import Optional
@@ -13,11 +13,17 @@ from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role, require_report_access
 
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
 router = APIRouter()
 
 
 @router.get("/reports/monthly-summary")
+@limiter.limit("5/minute")
 async def get_monthly_summary(
+    request: Request,
     year: int = Query(..., description="Year (e.g., 2025)"),
     month: int = Query(..., ge=1, le=12, description="Month (1-12)"),
     current_user: dict = Depends(require_report_access)
@@ -114,7 +120,9 @@ async def get_monthly_summary(
 
 
 @router.get("/reports/supplier-activity")
+@limiter.limit("5/minute")
 async def get_supplier_activity_report(
+    request: Request,
     supplier_id: str,
     days: int = Query(30, ge=1, le=365, description="Number of days to look back"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
@@ -202,7 +210,9 @@ async def get_supplier_activity_report(
 
 
 @router.get("/reports/overdue-summary")
+@limiter.limit("5/minute")
 async def get_overdue_summary(
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -262,7 +272,9 @@ async def get_overdue_summary(
 
 
 @router.get("/reports/payment-collection")
+@limiter.limit("5/minute")
 async def get_payment_collection_report(
+    request: Request,
     start_date: str,
     end_date: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))

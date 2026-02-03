@@ -99,7 +99,7 @@ async def create_supplier_return(
             )
 
         # Check if user requires approval
-        if current_user.get("requires_approval", True) and current_user["role"] != "admin":
+        if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval = PendingApproval(
                 type="supplier_return",
                 data=return_obj.dict(),
@@ -455,27 +455,24 @@ async def generate_return_pdf(
     """
     Generate PDF voucher for a supplier return.
     Similar to settlement PDF but for item returns.
+    Uses thread pool to avoid blocking the event loop.
     """
     try:
         from app.services.pdf_generator import generate_supplier_return_pdf
+        from fastapi.concurrency import run_in_threadpool
 
-        # Fetch return data
         supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
-        # Fetch supplier data
         supplier = await database.db.suppliers.find_one({"id": supplier_return['supplier_id']})
         if not supplier:
             raise HTTPException(status_code=404, detail="Supplier not found")
 
-        # Fetch original entry (optional, for reference)
         entry = await database.db.jewellery_entries.find_one({"id": supplier_return['entry_id']})
 
-        # Generate PDF
-        pdf_bytes = generate_supplier_return_pdf(supplier_return, supplier, entry)
+        pdf_bytes = await run_in_threadpool(generate_supplier_return_pdf, supplier_return, supplier, entry)
 
-        # Return PDF
         from fastapi.responses import Response
         return Response(
             content=pdf_bytes,
