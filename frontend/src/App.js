@@ -47,8 +47,7 @@ const TrackOrder = lazy(() => import("./pages/TrackOrder"));
 const CustomerDebits = lazy(() => import("./pages/CustomerDebits"));
 const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
-// ✅ Approvals & Workflow
-const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
+
 
 // 🏦 Inventory
 const GoldInventory = lazy(() => import("./pages/GoldInventory"));
@@ -414,16 +413,6 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <PaymentReminders />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Approvals */}
-            <Route
-              path="/approvals"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <ApprovalsPage />
                 </ProtectedRoute>
               }
             />

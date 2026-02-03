@@ -171,7 +171,7 @@ const Dashboard = () => {
       icon: CheckSquare,
       color: 'text-orange-600 dark:text-orange-400',
       modules: [
-        { title: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['admin'] }
+        { title: 'Approvals', icon: CheckSquare, path: '/notifications', roles: ['admin'] }
       ]
     },
     {
