@@ -125,22 +125,22 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
 
-            {/* Main Dashboard - Homepage for authenticated users (NEW: HomeDashboard) */}
+            {/* Main Dashboard - Homepage for authenticated users */}
             <Route
               path="/"
               element={
                 <ProtectedRoute>
-                  <HomeDashboard />
+                  <Dashboard />
                 </ProtectedRoute>
               }
             />
 
-            {/* Dashboard alternate route (also uses HomeDashboard for backwards compatibility) */}
+            {/* Dashboard alternate route */}
             <Route
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <HomeDashboard />
+                  <Dashboard />
                 </ProtectedRoute>
               }
             />

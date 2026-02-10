@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { get } from '../../utils/api';
-import ParticleBackground from '../../components/hubs/ParticleBackground';
-import GlassCard from '../../components/hubs/GlassCard';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { Card } from '../../components/ui/card';
+import { BarChart3, TrendingUp, TrendingDown, FileText, IndianRupee, Users } from 'lucide-react';
 
 /**
- * 📊 Analytics Hub Dashboard
- *
- * Business intelligence, reports, insights, and AI predictions
- * Cyan/Blue gradient theme
+ * Analytics Hub Dashboard
+ * Clean design matching Ledger/JewelleryEntry color scheme
  */
 const AnalyticsHubDashboard = () => {
   const navigate = useNavigate();
@@ -23,9 +19,7 @@ const AnalyticsHubDashboard = () => {
     avgOrderValue: 0,
     profitMargin: 0
   });
-  const [salesData, setSalesData] = useState([]);
-  const [categoryData, setCategoryData] = useState([]);
-  const [aiPredictions, setAiPredictions] = useState([]);
+  const [topItems, setTopItems] = useState([]);
 
   useEffect(() => {
     fetchAnalyticsData();
@@ -34,7 +28,6 @@ const AnalyticsHubDashboard = () => {
   const fetchAnalyticsData = async () => {
     setLoading(true);
     try {
-      // Fetch analytics metrics
       const metricsRes = await get('/analytics/dashboard-metrics').catch(() => ({ data: {} }));
       if (metricsRes.data) {
         setMetrics({
@@ -46,24 +39,6 @@ const AnalyticsHubDashboard = () => {
           profitMargin: metricsRes.data.profit_margin || 0
         });
       }
-
-      // Fetch sales trend
-      const salesRes = await get('/analytics/sales-trend?period=month').catch(() => ({ data: [] }));
-      if (Array.isArray(salesRes.data)) {
-        setSalesData(salesRes.data);
-      }
-
-      // Fetch category performance
-      const categoryRes = await get('/analytics/category-performance').catch(() => ({ data: [] }));
-      if (Array.isArray(categoryRes.data)) {
-        setCategoryData(categoryRes.data);
-      }
-
-      // Fetch AI predictions
-      const predictionsRes = await get('/analytics/ai-predictions').catch(() => ({ data: [] }));
-      if (Array.isArray(predictionsRes.data)) {
-        setAiPredictions(predictionsRes.data);
-      }
     } catch (error) {
       console.error('Analytics hub data error:', error);
     } finally {
@@ -71,249 +46,110 @@ const AnalyticsHubDashboard = () => {
     }
   };
 
+  const formatCurrency = (value) => {
+    if (!value) return '₹0';
+    return '₹' + Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  };
+
   const quickActions = [
-    { id: 'reports', label: 'Reports', icon: '📈', route: '/reports' },
-    { id: 'master-ledger', label: 'Master Ledger', icon: '📒', route: '/master-ledger' },
-    { id: 'export', label: 'Export Data', icon: '📥', route: '/analytics/export' },
-    { id: 'insights', label: 'AI Insights', icon: '🤖', route: '/analytics/insights' }
+    { label: 'Reports', icon: FileText, route: '/reports', color: 'bg-blue-600' },
+    { label: 'Master Ledger', icon: BarChart3, route: '/master-ledger-analytics', color: 'bg-purple-600' },
+    { label: 'Ledger', icon: IndianRupee, route: '/ledger', color: 'bg-emerald-600' },
+    { label: 'Customers', icon: Users, route: '/customers', color: 'bg-amber-600' }
   ];
 
-  const formatCurrency = (amount) => `₹${amount.toLocaleString('en-IN')}`;
-
-  const COLORS = ['#00D4FF', '#3B82F6', '#8B5CF6', '#10B981', '#F59E0B'];
-
-  // Generate mock data if no real data
-  const mockSalesData = salesData.length === 0 ? [
-    { day: 'Mon', sales: 45000 },
-    { day: 'Tue', sales: 52000 },
-    { day: 'Wed', sales: 48000 },
-    { day: 'Thu', sales: 61000 },
-    { day: 'Fri', sales: 55000 },
-    { day: 'Sat', sales: 72000 },
-    { day: 'Sun', sales: 38000 }
-  ] : salesData;
-
-  const mockCategoryData = categoryData.length === 0 ? [
-    { name: 'Necklaces', value: 35 },
-    { name: 'Rings', value: 25 },
-    { name: 'Earrings', value: 20 },
-    { name: 'Bracelets', value: 12 },
-    { name: 'Others', value: 8 }
-  ] : categoryData;
-
-  const mockPredictions = aiPredictions.length === 0 ? [
-    { type: 'Sales Forecast', prediction: '₹18L next month', confidence: 87 },
-    { type: 'Inventory Alert', prediction: 'Gold shortage in 5 days', confidence: 92 },
-    { type: 'Customer Behavior', prediction: '15% increase in custom orders', confidence: 78 }
-  ] : aiPredictions;
-
   return (
-    <div className="hub-dashboard" style={{
-      background: 'linear-gradient(135deg, #050a14 0%, #0a1628 50%, #164e63 100%)'
-    }}>
-      <ParticleBackground />
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+      {/* Header */}
+      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
+        <div className="px-4 py-3 flex items-center justify-between">
+          <button
+            onClick={() => navigate('/')}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+          >
+            ←
+          </button>
 
-      <div className="relative z-10">
-        {/* Header */}
-        <div className="sticky top-0 z-20 backdrop-blur-xl bg-black/20 border-b border-white/10">
-          <div className="px-4 py-3 flex items-center justify-between">
-            <button
-              onClick={() => navigate('/')}
-              className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl flex items-center justify-center active:scale-90 transition-transform"
-            >
-              <span className="text-xl">←</span>
-            </button>
+          <div className="flex-1 text-center">
+            <h1 className="text-lg font-bold text-gray-900 dark:text-white">Analytics Hub</h1>
+            <p className="text-xs text-gray-600 dark:text-gray-400">
+              {metrics.growthRate >= 0 ? '+' : ''}{metrics.growthRate}% growth
+            </p>
+          </div>
 
-            <div className="flex-1 text-center">
-              <h1 className="text-white text-lg font-bold">📊 Analytics Hub</h1>
-              <p className="text-white/60 text-xs">
-                {metrics.growthRate >= 0 ? '+' : ''}{metrics.growthRate}% growth
-              </p>
+          <button
+            onClick={fetchAnalyticsData}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+          >
+            🔄
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Grid */}
+      <div className="px-4 py-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Monthly Revenue</p>
+            <p className="text-xl font-bold text-blue-600 mt-1">{loading ? '...' : formatCurrency(metrics.monthlyRevenue)}</p>
+          </Card>
+
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Growth</p>
+            <p className={`text-xl font-bold mt-1 flex items-center gap-1 ${metrics.growthRate >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {loading ? '...' : (
+                <>
+                  {metrics.growthRate >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
+                  {metrics.growthRate >= 0 ? '+' : ''}{metrics.growthRate}%
+                </>
+              )}
+            </p>
+          </Card>
+
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Avg Order</p>
+            <p className="text-xl font-bold text-cyan-600 mt-1">{loading ? '...' : formatCurrency(metrics.avgOrderValue)}</p>
+          </Card>
+
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Profit Margin</p>
+            <p className="text-xl font-bold text-indigo-600 mt-1">{loading ? '...' : `${metrics.profitMargin}%`}</p>
+          </Card>
+        </div>
+      </div>
+
+      {/* Top Category */}
+      <div className="px-4 py-4">
+        <Card className="bg-gradient-to-br from-blue-500 to-cyan-600 dark:from-blue-700 dark:to-cyan-800 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-blue-100 dark:text-blue-200 text-xs uppercase">Top Category</p>
+              <p className="text-white text-2xl font-bold mt-1">{loading ? '...' : metrics.topCategory}</p>
             </div>
-
-            <button
-              onClick={fetchAnalyticsData}
-              className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl flex items-center justify-center active:scale-90 transition-transform"
-            >
-              <span className="text-xl">🔄</span>
-            </button>
-          </div>
-        </div>
-
-        {/* KPI Grid */}
-        <div className="px-4 py-4">
-          <div className="grid grid-cols-2 gap-3">
-            <GlassCard variant="analytics" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Monthly Revenue</p>
-              <p className="text-xl font-bold mt-1" style={{
-                background: 'linear-gradient(135deg, #00D4FF, #0099FF)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text'
-              }}>{loading ? '...' : formatCurrency(metrics.monthlyRevenue)}</p>
-            </GlassCard>
-
-            <GlassCard variant="analytics" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Growth</p>
-              <p className={`text-xl font-bold mt-1 ${metrics.growthRate >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {loading ? '...' : `${metrics.growthRate >= 0 ? '+' : ''}${metrics.growthRate}%`}
-              </p>
-            </GlassCard>
-
-            <GlassCard variant="analytics" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Avg Order</p>
-              <p className="text-xl font-bold mt-1 text-cyan-400">{loading ? '...' : formatCurrency(metrics.avgOrderValue)}</p>
-            </GlassCard>
-
-            <GlassCard variant="analytics" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Profit Margin</p>
-              <p className="text-xl font-bold mt-1 text-blue-400">{loading ? '...' : `${metrics.profitMargin}%`}</p>
-            </GlassCard>
-          </div>
-        </div>
-
-        {/* Sales Trend Chart */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-3 flex items-center gap-2">
-            <span>📈</span>
-            <span>Sales Trend</span>
-          </h2>
-
-          <GlassCard variant="analytics" className="p-4">
-            <ResponsiveContainer width="100%" height={180}>
-              <AreaChart data={mockSalesData}>
-                <defs>
-                  <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00D4FF" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#00D4FF" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="day" stroke="rgba(255,255,255,0.5)" fontSize={12} />
-                <YAxis stroke="rgba(255,255,255,0.5)" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(10, 22, 40, 0.9)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    borderRadius: '8px',
-                    color: '#fff'
-                  }}
-                  formatter={(value) => formatCurrency(value)}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="sales"
-                  stroke="#00D4FF"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#salesGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </GlassCard>
-        </div>
-
-        {/* AI Predictions */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-3 flex items-center gap-2">
-            <span>🤖</span>
-            <span>AI Predictions</span>
-          </h2>
-
-          <div className="space-y-3">
-            {mockPredictions.map((pred, index) => (
-              <GlassCard key={index} variant="analytics" className="p-4 ai-glow">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="text-white font-semibold">{pred.type}</p>
-                    <p className="text-white/60 text-sm mt-1">{pred.prediction}</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs px-2 py-1 rounded-full bg-cyan-500/20 text-cyan-400 font-bold">
-                      {pred.confidence}%
-                    </span>
-                    <span className="text-white/40 text-xs">confidence</span>
-                  </div>
-                </div>
-              </GlassCard>
-            ))}
-          </div>
-        </div>
-
-        {/* Category Performance */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-3 flex items-center gap-2">
-            <span>🏆</span>
-            <span>Top Categories</span>
-          </h2>
-
-          <GlassCard variant="analytics" className="p-4">
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie
-                  data={mockCategoryData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={70}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {mockCategoryData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(10, 22, 40, 0.9)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    borderRadius: '8px',
-                    color: '#fff'
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="mt-4 space-y-2">
-              {mockCategoryData.map((cat, index) => (
-                <div key={index} className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                    />
-                    <span className="text-white/60">{cat.name}</span>
-                  </div>
-                  <span className="text-white font-medium">{cat.value}%</span>
-                </div>
-              ))}
+            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
+              <TrendingUp className="w-8 h-8 text-white" />
             </div>
-          </GlassCard>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-4 flex items-center gap-2">
-            <span>⚡</span>
-            <span>Quick Actions</span>
-          </h2>
-
-          <div className="grid grid-cols-2 gap-3">
-            {quickActions.map((action) => (
-              <button
-                key={action.id}
-                onClick={() => navigate(action.route)}
-                className="glass-card p-4 flex flex-col items-center gap-2 active:scale-[0.98]"
-              >
-                <span className="text-3xl">{action.icon}</span>
-                <span className="text-white text-sm font-medium">{action.label}</span>
-              </button>
-            ))}
           </div>
-        </div>
+        </Card>
+      </div>
 
-        {/* Footer */}
-        <div className="px-4 py-8 text-center">
-          <p className="text-white/30 text-xs">Analytics Hub • Navrang Jewellers</p>
+      {/* Quick Actions */}
+      <div className="px-4 py-4 pb-24">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Quick Actions</h2>
+
+        <div className="grid grid-cols-2 gap-3">
+          {quickActions.map((action) => (
+            <button
+              key={action.label}
+              onClick={() => navigate(action.route)}
+              className="flex flex-col items-center justify-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all"
+            >
+              <div className={`w-12 h-12 rounded-xl ${action.color} flex items-center justify-center mb-2`}>
+                <action.icon className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{action.label}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

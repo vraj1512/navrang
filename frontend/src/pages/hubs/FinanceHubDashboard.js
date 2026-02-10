@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { get } from '../../utils/api';
-import ParticleBackground from '../../components/hubs/ParticleBackground';
-import GlassCard from '../../components/hubs/GlassCard';
+import { Card } from '../../components/ui/card';
+import { IndianRupee, TrendingUp, AlertCircle, Bell, Users, Calendar } from 'lucide-react';
 
 /**
- * 💰 Finance Hub Dashboard
- *
- * All financial operations - installments, debits, reminders
- * Green/Gold gradient theme
+ * Finance Hub Dashboard
+ * Clean design matching Ledger/JewelleryEntry color scheme
  */
 const FinanceHubDashboard = () => {
   const navigate = useNavigate();
@@ -23,7 +20,7 @@ const FinanceHubDashboard = () => {
     cashFlow: 0
   });
   const [overdueAlerts, setOverdueAlerts] = useState([]);
-  const [todayRemindersList, setTodayRemindersList] = useState([]);
+  const [todaySchedule, setTodaySchedule] = useState([]);
 
   useEffect(() => {
     fetchFinanceData();
@@ -32,7 +29,6 @@ const FinanceHubDashboard = () => {
   const fetchFinanceData = async () => {
     setLoading(true);
     try {
-      // Fetch finance metrics
       const metricsRes = await get('/analytics/finance-metrics').catch(() => ({ data: {} }));
       if (metricsRes.data) {
         setMetrics({
@@ -45,16 +41,14 @@ const FinanceHubDashboard = () => {
         });
       }
 
-      // Fetch overdue alerts
-      const overdueRes = await get('/customer-installments/overdue?page_size=5').catch(() => ({ data: { items: [] } }));
+      const overdueRes = await get('/customer-installments?status=overdue&page_size=5').catch(() => ({ data: { items: [] } }));
       if (overdueRes.data?.items) {
         setOverdueAlerts(overdueRes.data.items);
       }
 
-      // Fetch today's reminders
-      const remindersRes = await get('/payment-reminders/due-today').catch(() => ({ data: [] }));
-      if (Array.isArray(remindersRes.data)) {
-        setTodayRemindersList(remindersRes.data);
+      const scheduleRes = await get('/customer-installments?due_date=today&page_size=5').catch(() => ({ data: { items: [] } }));
+      if (scheduleRes.data?.items) {
+        setTodaySchedule(scheduleRes.data.items);
       }
     } catch (error) {
       console.error('Finance hub data error:', error);
@@ -63,244 +57,186 @@ const FinanceHubDashboard = () => {
     }
   };
 
+  const formatCurrency = (value) => {
+    if (!value) return '₹0';
+    return '₹' + Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  };
+
   const quickActions = [
-    { id: 'new-plan', label: 'New Plan', icon: '📋', route: '/customer-installments/new' },
-    { id: 'new-debit', label: 'New Debit', icon: '💳', route: '/customer-debits/new' },
-    { id: 'reminders', label: 'Reminders', icon: '🔔', route: '/payment-reminders' },
-    { id: 'all-plans', label: 'All Plans', icon: '📊', route: '/customer-installments' }
+    { label: 'Installments', icon: TrendingUp, route: '/customer-installments', color: 'bg-emerald-600' },
+    { label: 'New Debit', icon: IndianRupee, route: '/customer-debits', color: 'bg-blue-600' },
+    { label: 'Reminders', icon: Bell, route: '/payment-reminders', color: 'bg-amber-600' },
+    { label: 'Customers', icon: Users, route: '/customers', color: 'bg-purple-600' }
   ];
 
-  const formatCurrency = (amount) => `₹${amount.toLocaleString('en-IN')}`;
-
   return (
-    <div className="hub-dashboard" style={{
-      background: 'linear-gradient(135deg, #050a14 0%, #0a1628 50%, #064e3b 100%)'
-    }}>
-      <ParticleBackground />
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+      {/* Header */}
+      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
+        <div className="px-4 py-3 flex items-center justify-between">
+          <button
+            onClick={() => navigate('/')}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+          >
+            ←
+          </button>
 
-      <div className="relative z-10">
-        {/* Header */}
-        <div className="sticky top-0 z-20 backdrop-blur-xl bg-black/20 border-b border-white/10">
-          <div className="px-4 py-3 flex items-center justify-between">
-            <button
-              onClick={() => navigate('/')}
-              className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl flex items-center justify-center active:scale-90 transition-transform"
-            >
-              <span className="text-xl">←</span>
-            </button>
-
-            <div className="flex-1 text-center">
-              <h1 className="text-white text-lg font-bold">💰 Finance Hub</h1>
-              <p className="text-white/60 text-xs">
-                {formatCurrency(metrics.pendingReceivables)} receivables
-              </p>
-            </div>
-
-            <button
-              onClick={fetchFinanceData}
-              className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl flex items-center justify-center active:scale-90 transition-transform"
-            >
-              <span className="text-xl">🔄</span>
-            </button>
-          </div>
-        </div>
-
-        {/* KPI Grid */}
-        <div className="px-4 py-4">
-          <div className="grid grid-cols-2 gap-3">
-            <GlassCard variant="finance" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Today's Collections</p>
-              <p className="text-2xl font-bold mt-1" style={{
-                background: 'linear-gradient(135deg, #10B981, #059669)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text'
-              }}>{loading ? '...' : formatCurrency(metrics.todayCollections)}</p>
-            </GlassCard>
-
-            <GlassCard variant="finance" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Pending Receivables</p>
-              <p className="text-2xl font-bold mt-1 text-amber-400">{loading ? '...' : formatCurrency(metrics.pendingReceivables)}</p>
-            </GlassCard>
-
-            <GlassCard variant="finance" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Overdue</p>
-              <p className="text-2xl font-bold mt-1 text-red-400">{loading ? '...' : metrics.overdueInstallments}</p>
-            </GlassCard>
-
-            <GlassCard variant="finance" className="p-4">
-              <p className="text-white/60 text-xs uppercase">Active Plans</p>
-              <p className="text-2xl font-bold mt-1 text-green-400">{loading ? '...' : metrics.activePlans}</p>
-            </GlassCard>
-          </div>
-        </div>
-
-        {/* Collection Progress */}
-        <div className="px-4 py-4">
-          <GlassCard variant="finance" className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-white/60 text-xs uppercase">Daily Collection Goal</p>
-                <p className="text-white text-lg font-bold mt-1">
-                  {loading ? '...' : formatCurrency(metrics.todayCollections)}
-                  <span className="text-white/40 text-sm"> / ₹50,000</span>
-                </p>
-              </div>
-              <div className="w-16 h-16 relative">
-                <svg className="w-16 h-16 transform -rotate-90">
-                  <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,0.1)" strokeWidth="4" fill="none" />
-                  <circle
-                    cx="32" cy="32" r="28"
-                    stroke="url(#gradient)"
-                    strokeWidth="4"
-                    fill="none"
-                    strokeDasharray={`${2 * Math.PI * 28}`}
-                    strokeDashoffset={`${2 * Math.PI * 28 * (1 - (loading ? 0 : Math.min(metrics.todayCollections / 50000, 1)))}`}
-                    strokeLinecap="round"
-                  />
-                  <defs>
-                    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#10B981" />
-                      <stop offset="100%" stopColor="#059669" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-white text-xs font-bold">
-                    {loading ? '...' : `${Math.round((metrics.todayCollections / 50000) * 100)}%`}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
-
-        {/* Overdue Alerts */}
-        <div className="px-4 py-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-white text-lg font-bold flex items-center gap-2">
-              <span>⚠️</span>
-              <span>Overdue Alerts</span>
-            </h2>
-            <button
-              onClick={() => navigate('/customer-installments?filter=overdue')}
-              className="text-green-400 text-sm font-medium"
-            >
-              View All →
-            </button>
+          <div className="flex-1 text-center">
+            <h1 className="text-lg font-bold text-gray-900 dark:text-white">Finance Hub</h1>
+            <p className="text-xs text-gray-600 dark:text-gray-400">
+              {formatCurrency(metrics.pendingReceivables)} pending receivables
+            </p>
           </div>
 
-          {loading ? (
-            <GlassCard className="p-6 text-center text-white/60">
-              Loading...
-            </GlassCard>
-          ) : overdueAlerts.length === 0 ? (
-            <GlassCard className="p-6 text-center text-white/60">
-              <p className="text-3xl mb-2">✅</p>
-              <p>No overdue payments</p>
-            </GlassCard>
-          ) : (
-            <div className="space-y-3">
-              {overdueAlerts.map((alert) => (
-                <GlassCard
-                  key={alert.id}
-                  variant="finance"
-                  className="p-4 border-red-500/30 active:scale-[0.98]"
-                  onClick={() => navigate(`/customers/${alert.customer_id}`)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <p className="text-white font-semibold">{alert.customer_name}</p>
-                      <p className="text-white/60 text-sm">
-                        Due: {new Date(alert.due_date).toLocaleDateString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-red-400 font-bold">₹{(alert.amount || 0).toLocaleString('en-IN')}</p>
-                      <p className="text-white/40 text-xs">{alert.days_overdue} days overdue</p>
-                    </div>
-                  </div>
-                </GlassCard>
-              ))}
-            </div>
-          )}
+          <button
+            onClick={fetchFinanceData}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+          >
+            🔄
+          </button>
         </div>
+      </div>
 
-        {/* Payment Reminders */}
-        <div className="px-4 py-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-white text-lg font-bold flex items-center gap-2">
-              <span>🔔</span>
-              <span>Reminders Due</span>
-            </h2>
-            <button
-              onClick={() => navigate('/payment-reminders')}
-              className="text-green-400 text-sm font-medium"
-            >
-              View All →
-            </button>
-          </div>
+      {/* KPI Grid */}
+      <div className="px-4 py-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Today's Collections</p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1">{loading ? '...' : formatCurrency(metrics.todayCollections)}</p>
+          </Card>
 
-          {loading ? (
-            <GlassCard className="p-6 text-center text-white/60">
-              Loading...
-            </GlassCard>
-          ) : todayRemindersList.length === 0 ? (
-            <GlassCard className="p-6 text-center text-white/60">
-              <p className="text-3xl mb-2">🔔</p>
-              <p>No reminders due today</p>
-            </GlassCard>
-          ) : (
-            <div className="space-y-3">
-              {todayRemindersList.slice(0, 5).map((reminder) => (
-                <GlassCard
-                  key={reminder.id}
-                  variant="finance"
-                  className="p-4 active:scale-[0.98]"
-                  onClick={() => navigate(`/payment-reminders`)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <p className="text-white font-semibold">{reminder.customer_name}</p>
-                      <p className="text-white/60 text-sm">{reminder.reminder_type}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-amber-400 font-bold">₹{(reminder.amount || 0).toLocaleString('en-IN')}</p>
-                      <p className="text-white/40 text-xs">
-                        Due: {new Date(reminder.due_date).toLocaleDateString('en-IN')}
-                      </p>
-                    </div>
-                  </div>
-                </GlassCard>
-              ))}
-            </div>
-          )}
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Pending Receivables</p>
+            <p className="text-2xl font-bold text-amber-600 mt-1">{loading ? '...' : formatCurrency(metrics.pendingReceivables)}</p>
+          </Card>
+
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Overdue</p>
+            <p className="text-2xl font-bold text-red-600 mt-1">{loading ? '...' : metrics.overdueInstallments}</p>
+          </Card>
+
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+            <p className="text-xs text-gray-600 dark:text-gray-400 uppercase">Active Plans</p>
+            <p className="text-2xl font-bold text-blue-600 mt-1">{loading ? '...' : metrics.activePlans}</p>
+          </Card>
         </div>
+      </div>
 
-        {/* Quick Actions */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-4 flex items-center gap-2">
-            <span>⚡</span>
-            <span>Quick Actions</span>
+      {/* Overdue Alerts */}
+      <div className="px-4 py-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-red-600" />
+            Overdue Alerts
           </h2>
+          <button
+            onClick={() => navigate('/customer-installments?status=overdue')}
+            className="text-sm text-red-600 dark:text-red-400 font-medium"
+          >
+            View All →
+          </button>
+        </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            {quickActions.map((action) => (
-              <button
-                key={action.id}
-                onClick={() => navigate(action.route)}
-                className="glass-card p-4 flex flex-col items-center gap-2 active:scale-[0.98]"
+        {loading ? (
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-6 text-center text-gray-600 dark:text-gray-400">
+            Loading...
+          </Card>
+        ) : overdueAlerts.length === 0 ? (
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-6 text-center text-gray-600 dark:text-gray-400">
+            <p className="text-3xl mb-2">✅</p>
+            <p>No overdue payments</p>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {overdueAlerts.map((item) => (
+              <Card
+                key={item.id}
+                className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 active:scale-[0.98] transition-transform cursor-pointer border-l-4 border-red-500"
+                onClick={() => navigate(`/customer-installments`)}
               >
-                <span className="text-3xl">{action.icon}</span>
-                <span className="text-white text-sm font-medium">{action.label}</span>
-              </button>
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900 dark:text-white">{item.customer_name}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {item.due_date && new Date(item.due_date).toLocaleDateString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-red-600">{formatCurrency(item.amount_due)}</p>
+                    <p className="text-xs text-red-500">Overdue</p>
+                  </div>
+                </div>
+              </Card>
             ))}
           </div>
+        )}
+      </div>
+
+      {/* Today's Schedule */}
+      <div className="px-4 py-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <Calendar className="w-5 h-5" />
+            Today's Schedule
+          </h2>
+          <button
+            onClick={() => navigate('/customer-installments?due_date=today')}
+            className="text-sm text-blue-600 dark:text-blue-400 font-medium"
+          >
+            View All →
+          </button>
         </div>
 
-        {/* Footer */}
-        <div className="px-4 py-8 text-center">
-          <p className="text-white/30 text-xs">Finance Hub • Navrang Jewellers</p>
+        {loading ? (
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-6 text-center text-gray-600 dark:text-gray-400">
+            Loading...
+          </Card>
+        ) : todaySchedule.length === 0 ? (
+          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-6 text-center text-gray-600 dark:text-gray-400">
+            <p className="text-3xl mb-2">📅</p>
+            <p>No payments due today</p>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {todaySchedule.map((item) => (
+              <Card
+                key={item.id}
+                className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 active:scale-[0.98] transition-transform cursor-pointer"
+                onClick={() => navigate(`/customer-installments`)}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900 dark:text-white">{item.customer_name}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Installment #{item.installment_number}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-emerald-600">{formatCurrency(item.amount_due)}</p>
+                    <p className="text-xs text-gray-500">Due Today</p>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Quick Actions */}
+      <div className="px-4 py-4 pb-24">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Quick Actions</h2>
+
+        <div className="grid grid-cols-2 gap-3">
+          {quickActions.map((action) => (
+            <button
+              key={action.label}
+              onClick={() => navigate(action.route)}
+              className="flex flex-col items-center justify-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all"
+            >
+              <div className={`w-12 h-12 rounded-xl ${action.color} flex items-center justify-center mb-2`}>
+                <action.icon className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{action.label}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>
