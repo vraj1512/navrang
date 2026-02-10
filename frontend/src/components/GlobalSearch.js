@@ -18,7 +18,7 @@ import { Search, X, ArrowRight } from 'lucide-react';
  * - Keyboard navigation
  * - Click outside to close
  */
-const GlobalSearch = ({ modules, hasRole }) => {
+const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
@@ -28,17 +28,27 @@ const GlobalSearch = ({ modules, hasRole }) => {
   const resultsRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Filter modules based on search query
-  const filteredModules = searchQuery.trim()
+  // Filter modules based on search query with null/undefined safety
+  const filteredModules = searchQuery.trim() && Array.isArray(modules)
     ? modules
-        .flatMap(category =>
-          category.modules
-            .filter(m => hasRole(m.roles))
-            .filter(m =>
-              m.title.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-            .map(m => ({ ...m, category: category.title }))
-        )
+        .flatMap(category => {
+          // Handle both categorized modules structure and flat modules array
+          if (category.modules && Array.isArray(category.modules)) {
+            // Categorized structure: { title, modules: [...] }
+            return category.modules
+              .filter(m => hasRole && hasRole(m.roles))
+              .filter(m =>
+                m.title && m.title.toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map(m => ({ ...m, category: category.title }));
+          } else if (category.title && category.path) {
+            // Flat structure: { title, path, icon, ... }
+            return (hasRole && hasRole(category.roles)) || !category.roles
+              ? [{ ...category, category: 'Modules' }]
+              : [];
+          }
+          return [];
+        })
         .slice(0, 8) // Limit to 8 results
     : [];
 

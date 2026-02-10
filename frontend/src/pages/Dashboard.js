@@ -82,6 +82,49 @@ const Dashboard = () => {
     { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee, color: 'text-amber-600' }
   ] : [];
 
+  // Search modules - organized by category for GlobalSearch
+  const searchModules = [
+    {
+      title: 'Quick Actions',
+      modules: [
+        { title: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
+        { title: 'Settlement', path: '/settlement', icon: HandCoins },
+        { title: 'New Order', path: '/orders/new', icon: PlusCircle },
+        { title: 'Customers', path: '/customers', icon: Users }
+      ]
+    },
+    {
+      title: 'Hubs',
+      modules: hubDashboards.map(h => ({ title: h.label, path: h.path, icon: h.icon }))
+    },
+    {
+      title: 'Modules',
+      modules: [
+        { title: 'All Orders', path: '/orders', icon: Package },
+        { title: 'Suppliers', path: '/suppliers', icon: Users },
+        { title: 'Customers', path: '/customers', icon: Users },
+        { title: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
+        { title: 'Settlement', path: '/settlement', icon: HandCoins },
+        { title: 'Customer Installments', path: '/customer-installments', icon: TrendingUp },
+        { title: 'Payment Reminders', path: '/payment-reminders', icon: Bell },
+        { title: 'Ledger', path: '/ledger', icon: BarChart3 },
+        { title: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3 },
+        { title: 'Reports', path: '/reports', icon: BarChart3 }
+      ]
+    },
+    ...(isAdmin() ? [{
+      title: 'Admin',
+      modules: [
+        { title: 'Notifications (Approvals)', path: '/notifications', icon: Bell },
+        { title: 'Users', path: '/users', icon: Users },
+        { title: 'Gold Rates', path: '/gold-rates', icon: IndianRupee }
+      ]
+    }] : [])
+  ];
+
+  // Role checker for search
+  const hasSearchRole = (roles) => !roles || roles.length === 0 || isAdmin();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       {/* Header */}
@@ -96,7 +139,7 @@ const Dashboard = () => {
               </div>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
-              <GlobalSearch />
+              <GlobalSearch modules={searchModules} hasRole={hasSearchRole} />
               <NotificationSystem />
               <button
                 onClick={toggleDarkMode}
