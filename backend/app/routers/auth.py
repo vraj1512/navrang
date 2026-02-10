@@ -10,7 +10,7 @@ import os
 
 # Import dependencies from app/
 from app import database
-from app.models.user import User, UserLogin, Token
+from app.models.user import User, UserLogin, Token, LoginResponse
 from app.utils.security import verify_password, create_access_token
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user
@@ -33,7 +33,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
 ENVIRONMENT = Config.ENVIRONMENT
 
 
-@router.post("/auth/login", response_model=Token)
+@router.post("/auth/login", response_model=LoginResponse)
 @limiter.limit("5/minute")  # Max 5 login attempts per minute
 async def login(request: Request, response: Response, user_data: UserLogin):
     """
@@ -204,12 +204,14 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     response.set_cookie(**cookie_params)
 
-    # Return token in response body (frontend ignores it, cookie is used)
-    return Token(
-        access_token=access_token,
-        token_type="bearer",
-        user=user_response
-    )
+    # P1 FIX: Don't return token in response body - httpOnly cookie is sufficient
+    # Returning token in body could expose it via XSS, browser extensions, or logs
+    # Frontend should use the cookie which is automatically sent with requests
+    return {
+        "message": "Login successful",
+        "token_type": "bearer",
+        "user": user_response
+    }
 
 @router.get("/auth/me", response_model=User)
 async def get_me(current_user: dict = Depends(get_current_user)):

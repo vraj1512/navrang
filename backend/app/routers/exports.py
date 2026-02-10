@@ -36,29 +36,37 @@ async def export_settlement_pdf(
     PHASE 4: Generate PDF voucher for settlement
     Returns a professional PDF document for printing/emailing
     Uses thread pool to avoid blocking the event loop.
+
+    NEW: Staff can download vouchers for pending settlements with "PENDING APPROVAL" watermark
     """
     logging.info(f"PDF download requested for settlement_id={settlement_id} by user={current_user.get('username')}")
 
     # Get settlement data
     settlement = await database.db.settlements.find_one({"id": settlement_id})
+    is_pending = False
 
     if not settlement:
-        logging.error(f"❌ Settlement {settlement_id} NOT FOUND in settlements collection")
-        # Debug: Check if it exists in pending_approvals instead
+        logging.info(f"Settlement {settlement_id} not found in settlements collection, checking pending_approvals...")
+        # Check if it exists in pending_approvals
         pending = await database.db.pending_approvals.find_one({"data.id": settlement_id, "type": "settlement"})
         if pending:
-            logging.error(f"❌ Settlement {settlement_id} found in pending_approvals with status={pending.get('status')}")
-            raise HTTPException(status_code=400, detail="Settlement is still pending approval. Please approve it first.")
-        raise HTTPException(status_code=404, detail="Settlement not found")
+            logging.info(f"Settlement {settlement_id} found in pending_approvals, generating PDF with watermark")
+            # Extract settlement data from pending approval
+            settlement = pending.get('data', {})
+            settlement['id'] = settlement_id  # Ensure ID is set
+            is_pending = True
+        else:
+            raise HTTPException(status_code=404, detail="Settlement not found")
 
-    logging.info(f"Settlement {settlement_id} found: supplier={settlement.get('supplier_name')}, type={settlement.get('settlement_type')}")
-    
+    logging.info(f"Settlement {settlement_id} found: supplier={settlement.get('supplier_name')}, type={settlement.get('settlement_type')}, pending={is_pending}")
+
     supplier = await database.db.suppliers.find_one({"id": settlement["supplier_id"]})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
-    
+
     try:
-        pdf_bytes = await run_in_threadpool(generate_settlement_pdf, settlement, supplier)
+        # Pass is_pending flag to add watermark
+        pdf_bytes = await run_in_threadpool(generate_settlement_pdf, settlement, supplier, is_pending)
         
         filename = f"settlement_{settlement_id}_{datetime.now().strftime('%Y%m%d')}.pdf"
         

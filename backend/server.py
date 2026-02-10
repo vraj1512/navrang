@@ -166,15 +166,54 @@ cors_origins = Config.CORS_ORIGINS
 
 if cors_origins:
     from starlette.middleware.cors import CORSMiddleware
+
+    # P1 FIX: Use explicit list of allowed methods and headers instead of wildcard
+    # Wildcard allows any method/header which could be abused
+    ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    ALLOWED_HEADERS = [
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "Accept",
+        "Origin",
+        "Access-Control-Request-Method",
+        "Access-Control-Request-Headers",
+        "X-Request-ID"
+    ]
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["*"]
+        allow_methods=ALLOWED_METHODS,
+        allow_headers=ALLOWED_HEADERS,
+        expose_headers=["X-Request-ID", "Content-Disposition"]
     )
     logging.info(f"✅ CORS enabled for origins: {cors_origins}")
+    logging.info(f"✅ CORS methods: {ALLOWED_METHODS}")
+    logging.info(f"✅ CORS headers: {ALLOWED_HEADERS}")
+
+# P1 FIX: Add security headers middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Add security headers to all responses"""
+    response = await call_next(request)
+
+    # HSTS (HTTP Strict Transport Security) - Enforce HTTPS in production
+    if ENVIRONMENT == 'production':
+        # max-age=31536000 = 1 year, includeSubDomains applies to all subdomains
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+
+    # Other security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"  # Prevent MIME type sniffing
+    response.headers["X-Frame-Options"] = "DENY"  # Prevent clickjacking
+    response.headers["X-XSS-Protection"] = "1; mode=block"  # XSS protection (legacy browsers)
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Control referrer info
+
+    # Content Security Policy (basic version - can be enhanced)
+    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+
+    return response
 
 # ============ BACKGROUND JOBS ============
 

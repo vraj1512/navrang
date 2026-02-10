@@ -92,9 +92,14 @@ LIGHT_THEME_COLOR = colors.HexColor('#FFF5F5')
 BORDER_COLOR = colors.HexColor('#8B0000')
 
 
-def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes:
+def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pending: bool = False) -> bytes:
     """
     Generate a professional Approval/Delivery Challan PDF in Samor Gold style (Single Page)
+
+    Args:
+        settlement_data: Settlement data dictionary
+        supplier_data: Supplier data dictionary
+        is_pending: If True, add "PENDING APPROVAL" watermark (for staff downloads before admin approval)
     """
     buffer = io.BytesIO()
     
@@ -225,6 +230,63 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
         ('BOTTOMPADDING', (0,0), (-1,-1), 15), 
     ]))
     story.append(header_table)
+
+    # ==================== PENDING APPROVAL WATERMARK (if applicable) ====================
+    if is_pending:
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.colors import Color
+
+        # Create a watermark function
+        def add_pending_watermark(canvas_obj, doc):
+            """Add PENDING APPROVAL watermark diagonal across the page"""
+            canvas_obj.saveState()
+            canvas_obj.setFont("Helvetica-Bold", 60)
+            canvas_obj.setFillColor(Color(1, 0, 0, alpha=0.15))  # Red with 15% opacity
+
+            # Rotate canvas for diagonal text
+            canvas_obj.translate(300, 400)
+            canvas_obj.rotate(45)
+
+            # Draw watermark text
+            canvas_obj.drawCentredString(0, 0, "PENDING APPROVAL")
+            canvas_obj.restoreState()
+
+        # Override build to use our custom page template
+        def build_with_watermark(doc, story):
+            """Build document with watermark"""
+            from reportlab.platypus import Frame
+            page_width, page_height = A4
+
+            # Create frame for content (leaving margins)
+            frame = Frame(
+                doc.leftMargin,
+                doc.bottomMargin,
+                page_width - doc.leftMargin - doc.rightMargin,
+                page_height - doc.topMargin - doc.bottomMargin,
+                leftPadding=0, rightPadding=0,
+                topPadding=0, bottomPadding=0
+            )
+
+            # Create template with watermark
+            template = PageTemplate(id='watermark', frames=[frame], onPage=add_pending_watermark)
+            doc.addPageTemplates(template)
+
+            # Build
+            story_build = []
+            for elem in story:
+                story_build.append(elem)
+
+            doc.build(story_build)
+
+        # Use custom build with watermark
+        build_with_watermark(doc, story)
+
+        # Get PDF bytes
+        pdf_bytes = buffer.getvalue()
+        buffer.close()
+
+        logging.info(f"✅ Professional PDF with PENDING APPROVAL watermark generated for {voucher_id} ({len(pdf_bytes)} bytes)")
+        return pdf_bytes
 
     # ==================== CHALLAN STRIP ====================
     # Red strip with white text
@@ -425,16 +487,54 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict) -> bytes
     ]))
     
     # Add sticker to the left side (or standard flow)
-    # Using a container table to ensure it doesn't stretch if we wanted to center it, 
+    # Using a container table to ensure it doesn't stretch if we wanted to center it,
     # but strictly appending it keeps it left-aligned like a stamp.
     story.append(sticker_table)
 
-    # Build PDF
-    doc.build(story)
+    # Build PDF with optional watermark
+    if is_pending:
+        # Add PENDING APPROVAL watermark
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.colors import Color
+
+        # Create watermark function for onPage
+        def add_pending_watermark(canvas_obj, doc):
+            """Add PENDING APPROVAL watermark diagonal across the page"""
+            canvas_obj.saveState()
+            canvas_obj.setFont("Helvetica-Bold", 70)
+            canvas_obj.setFillColor(Color(1, 0, 0, alpha=0.12))  # Red with 12% opacity
+
+            # Get page dimensions
+            page_width, page_height = A4
+
+            # Position for diagonal watermark (center of page)
+            canvas_obj.translate(page_width / 2, page_height / 2)
+            canvas_obj.rotate(45)
+
+            # Draw watermark text centered
+            text_width = canvas_obj.stringWidth("PENDING APPROVAL", "Helvetica-Bold", 70)
+            canvas_obj.drawCentredString(0, 0, "PENDING APPROVAL")
+
+            # Also draw a smaller one at top for visibility
+            canvas_obj.restoreState()
+            canvas_obj.saveState()
+            canvas_obj.setFont("Helvetica-Bold", 16)
+            canvas_obj.setFillColor(Color(1, 0, 0, alpha=0.8))
+            canvas_obj.drawString(20, page_height - 50, "*** PENDING APPROVAL ***")
+
+            canvas_obj.restoreState()
+
+        # Build with watermark
+        doc.build(story, onFirstPage=add_pending_watermark, onLaterPages=add_pending_watermark)
+    else:
+        # Normal build without watermark
+        doc.build(story)
+
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
-    logging.info(f"✅ Professional Samor-Style PDF generated for {voucher_id} ({len(pdf_bytes)} bytes)")
+    status_text = "with PENDING APPROVAL watermark" if is_pending else "approved"
+    logging.info(f"✅ Professional Samor-Style PDF generated ({status_text}) for {voucher_id} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
 
 
