@@ -109,7 +109,7 @@ const CustomersPage = () => {
         </Card>
 
         {loading ? (
-          <div className="text-center py-12">Loading...</div>
+          <div className="text-center py-12 dark:text-gray-400">Loading...</div>
         ) : (
           <>
             <div className="grid gap-4">
@@ -140,7 +140,7 @@ const CustomersPage = () => {
             </div>
 
             {customers.length === 0 && (
-              <div className="text-center py-12 text-slate-500">No customers found</div>
+              <div className="text-center py-12 text-slate-500 dark:text-gray-400">No customers found</div>
             )}
 
             <div className="flex justify-center items-center gap-4 mt-6">
@@ -159,10 +159,10 @@ const CustomersPage = () => {
       {showAddModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md p-6">
-            <h2 className="text-xl font-bold mb-4">{editCustomer ? 'Edit Customer' : 'Add Customer'}</h2>
+            <h2 className="text-xl font-bold mb-4 dark:text-white">{editCustomer ? 'Edit Customer' : 'Add Customer'}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Name *</label>
+                <label className="block text-sm font-medium mb-1 dark:text-gray-300">Name *</label>
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -170,7 +170,7 @@ const CustomersPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Phone *</label>
+                <label className="block text-sm font-medium mb-1 dark:text-gray-300">Phone *</label>
                 <Input
                   value={formData.contact}
                   onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
@@ -178,7 +178,7 @@ const CustomersPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Address</label>
+                <label className="block text-sm font-medium mb-1 dark:text-gray-300">Address</label>
                 <Input
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}

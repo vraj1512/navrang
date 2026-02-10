@@ -763,7 +763,7 @@ const OrderForm = () => {
   const totals = calculateOrderTotals();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-950 pb-20">
+    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:to-gray-950 pb-20">
       {/* 🏆 LUXURY GOLD HEADER */}
       <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
         <div className="p-3 md:p-4">
@@ -1376,58 +1376,58 @@ const OrderForm = () => {
         {/* STEP 4: Delivery & Payment */}
         {currentStep === 4 && (
           <div className="space-y-3 md:space-y-4">
-            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
-                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-orange-600" />
+            <Card className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-orange-600 dark:text-orange-400" />
                 Delivery Details
               </h3>
               <div className="space-y-4">
                 <div>
-                  <Label className="text-emerald-900">Expected Delivery Date *</Label>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Expected Delivery Date *</Label>
                   <Input
                     type="date"
                     value={orderData.expected_delivery_date}
                     onChange={(e) => setOrderData({...orderData, expected_delivery_date: e.target.value})}
-                    className="mt-1 border-gray-300 focus:border-emerald-500 focus:ring-emerald-500"
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                     min={new Date().toISOString().split('T')[0]}
                   />
                 </div>
                 <div>
-                  <Label className="text-emerald-900">Special Instructions (Optional)</Label>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Special Instructions (Optional)</Label>
                   <Textarea
                     placeholder="Any special notes or instructions..."
                     value={orderData.special_instructions}
                     onChange={(e) => setOrderData({...orderData, special_instructions: e.target.value})}
-                    className="mt-1 border-gray-300 focus:border-emerald-500 focus:ring-emerald-500"
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                     rows={3}
                   />
                 </div>
               </div>
             </Card>
 
-            <Card className="p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900">
-                <IndianRupee className="h-5 w-5 text-green-600" />
+            <Card className="p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <IndianRupee className="h-5 w-5 text-green-600 dark:text-green-400" />
                 Advance Payment (Optional)
               </h3>
               <div className="space-y-4">
                 <div>
-                  <Label className="text-emerald-900">Amount (₹)</Label>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Amount (₹)</Label>
                   <Input
                     type="number"
                     min="0"
                     placeholder="0"
                     value={advancePayment.amount}
                     onChange={(e) => setAdvancePayment({...advancePayment, amount: e.target.value})}
-                    className="mt-1 border-gray-300 focus:border-emerald-500 focus:ring-emerald-500"
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                   />
                 </div>
                 <div>
-                  <Label className="text-emerald-900">Payment Method</Label>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Payment Method</Label>
                   <select
                     value={advancePayment.payment_method}
                     onChange={(e) => setAdvancePayment({...advancePayment, payment_method: e.target.value})}
-                    className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:border-emerald-500 focus:ring-emerald-500"
+                    className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white focus:border-emerald-500 focus:ring-emerald-500"
                   >
                     {paymentMethods.map(method => (
                       <option key={method.value} value={method.value}>{method.label}</option>
@@ -1435,12 +1435,12 @@ const OrderForm = () => {
                   </select>
                 </div>
                 <div>
-                  <Label className="text-emerald-900">Notes (Optional)</Label>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Notes (Optional)</Label>
                   <Textarea
                     placeholder="Payment notes..."
                     value={advancePayment.notes}
                     onChange={(e) => setAdvancePayment({...advancePayment, notes: e.target.value})}
-                    className="mt-1 border-gray-300 focus:border-emerald-500 focus:ring-emerald-500"
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                     rows={2}
                   />
                 </div>
@@ -1452,76 +1452,76 @@ const OrderForm = () => {
         {/* STEP 5: Review & Confirm */}
         {currentStep === 5 && (
           <div className="space-y-3 md:space-y-4">
-            <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-gray-200 shadow-xl">
-              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900">
-                <Check className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
+            <Card className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <Check className="h-4 w-4 md:h-5 md:w-5 text-green-600 dark:text-green-400" />
                 Review Order
               </h3>
 
               {/* Customer */}
-              <div className="mb-4 pb-4 border-b border-gray-200">
-                <p className="text-sm text-emerald-700 mb-1">Customer</p>
-                <p className="font-bold text-emerald-900">{selectedCustomer?.name || newCustomer.name}</p>
-                <p className="text-sm text-emerald-700">{selectedCustomer?.contact || newCustomer.phone}</p>
+              <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-1">Customer</p>
+                <p className="font-bold text-emerald-900 dark:text-emerald-100">{selectedCustomer?.name || newCustomer.name}</p>
+                <p className="text-sm text-emerald-700 dark:text-emerald-300">{selectedCustomer?.contact || newCustomer.phone}</p>
               </div>
 
               {/* Items */}
-              <div className="mb-4 pb-4 border-b border-gray-200">
-                <p className="text-sm text-emerald-700 mb-2">Items ({items.length})</p>
+              <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">Items ({items.length})</p>
                 {items.map(item => (
-                  <div key={item.id} className="mb-2 text-sm text-emerald-900">
-                    <span className="font-semibold">{item.item_type}</span> - {item.estimated_weight_grams}g × ₹{item.locked_gold_rate}/g = {formatCurrency(item.item_total)}
+                  <div key={item.id} className="mb-2 text-sm text-emerald-900 dark:text-emerald-100">
+                    <span className="font-semibold">{item.item_type}</span> - {item.estimated_weight_grams}g × {item.locked_gold_rate}/g = {formatCurrency(item.item_total)}
                   </div>
                 ))}
               </div>
 
               {/* Financial Summary */}
               <div className="space-y-2">
-                <div className="flex justify-between text-emerald-800">
+                <div className="flex justify-between text-emerald-800 dark:text-emerald-200">
                   <span>Subtotal:</span>
                   <span className="font-semibold">{formatCurrency(totals.subtotal)}</span>
                 </div>
                 {totals.discountAmount > 0 && (
-                  <div className="flex justify-between text-green-700">
+                  <div className="flex justify-between text-green-700 dark:text-green-400">
                     <span>Discount:</span>
                     <span className="font-semibold">- {formatCurrency(totals.discountAmount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-emerald-800">
+                <div className="flex justify-between text-emerald-800 dark:text-emerald-200">
                   <span>After Discount:</span>
                   <span className="font-semibold">{formatCurrency(totals.afterDiscount)}</span>
                 </div>
                 {orderData.gst_applicable ? (
                   <>
-                    <div className="flex justify-between text-green-700">
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
                       <span>CGST ({taxConfig.cgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
                     </div>
-                    <div className="flex justify-between text-green-700">
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
                       <span>SGST ({taxConfig.sgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
                     </div>
                   </>
                 ) : totals.hallmarkCharges > 0 && (
-                  <div className="flex justify-between text-emerald-700">
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
                     <span>Hallmark Charges:</span>
                     <span className="font-semibold">+ {formatCurrency(totals.hallmarkCharges)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-xl font-bold pt-2 border-t-2 border-gray-300 text-emerald-900">
+                <div className="flex justify-between text-xl font-bold pt-2 border-t-2 border-gray-300 dark:border-gray-600 text-emerald-900 dark:text-emerald-100">
                   <span className="flex items-center gap-2">
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                     GRAND TOTAL:
                   </span>
                   <span>{formatCurrency(totals.grandTotal)}</span>
                 </div>
                 {advancePayment.amount && parseFloat(advancePayment.amount) > 0 && (
                   <>
-                    <div className="flex justify-between text-green-700">
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
                       <span>Advance Payment:</span>
                       <span className="font-semibold">{formatCurrency(parseFloat(advancePayment.amount))}</span>
                     </div>
-                    <div className="flex justify-between text-orange-700 font-bold">
+                    <div className="flex justify-between text-orange-700 dark:text-orange-400 font-bold">
                       <span>Balance:</span>
                       <span>{formatCurrency(totals.grandTotal - parseFloat(advancePayment.amount))}</span>
                     </div>
@@ -1530,9 +1530,9 @@ const OrderForm = () => {
               </div>
 
               {/* Delivery Date */}
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <p className="text-sm text-emerald-700">Expected Delivery</p>
-                <p className="font-semibold text-emerald-900">{new Date(orderData.expected_delivery_date).toLocaleDateString('en-IN', {
+              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300">Expected Delivery</p>
+                <p className="font-semibold text-emerald-900 dark:text-emerald-100">{new Date(orderData.expected_delivery_date).toLocaleDateString('en-IN', {
                   day: '2-digit',
                   month: 'long',
                   year: 'numeric'
@@ -1548,7 +1548,7 @@ const OrderForm = () => {
             <Button
               variant="outline"
               onClick={prevStep}
-              className="flex-1 border-gray-300 text-emerald-700 hover:bg-emerald-50 text-sm md:text-base h-11 md:h-12"
+              className="flex-1 border-gray-300 dark:border-gray-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-sm md:text-base h-11 md:h-12"
             >
               <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
               Previous

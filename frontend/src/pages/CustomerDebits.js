@@ -122,7 +122,7 @@ const CustomerDebits = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-6">
       {/* Header */}
       <div className="max-w-6xl mx-auto mb-6">
         <div className="flex items-center gap-4 mb-4">
@@ -130,15 +130,15 @@ const CustomerDebits = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate('/')}
-            className="hover:bg-white/60"
+            className="hover:bg-white/60 dark:hover:bg-gray-700/60"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
               💳 Customer Debits
             </h1>
-            <p className="text-slate-600 mt-1">
+            <p className="text-slate-600 dark:text-gray-400 mt-1">
               Manage customer debt and payments
             </p>
           </div>
@@ -155,8 +155,8 @@ const CustomerDebits = () => {
       {/* Create Form */}
       {showCreateForm && (
         <div className="max-w-6xl mx-auto mb-6">
-          <Card className="p-6 bg-white/80 backdrop-blur-sm">
-            <h2 className="text-xl font-bold mb-4">Create New Debit Entry</h2>
+          <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm">
+            <h2 className="text-xl font-bold mb-4 dark:text-white">Create New Debit Entry</h2>
             <form onSubmit={handleCreateDebit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
@@ -216,7 +216,7 @@ const CustomerDebits = () => {
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
                     placeholder="Additional notes..."
                   />
                 </div>
@@ -237,11 +237,11 @@ const CustomerDebits = () => {
 
       {/* Filters */}
       <div className="max-w-6xl mx-auto mb-6">
-        <Card className="p-4 bg-white/80 backdrop-blur-sm">
+        <Card className="p-4 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                 <Input
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -280,13 +280,13 @@ const CustomerDebits = () => {
       {/* Debits List */}
       <div className="max-w-6xl mx-auto">
         {loading ? (
-          <Card className="p-12 bg-white/80 backdrop-blur-sm text-center">
-            <p className="text-gray-500">Loading debits...</p>
+          <Card className="p-12 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm text-center">
+            <p className="text-gray-500 dark:text-gray-400">Loading debits...</p>
           </Card>
         ) : filteredDebits.length === 0 ? (
-          <Card className="p-12 bg-white/80 backdrop-blur-sm text-center">
-            <CreditCard className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-            <p className="text-gray-500 text-lg">No debits found</p>
+          <Card className="p-12 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm text-center">
+            <CreditCard className="h-16 w-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
+            <p className="text-gray-500 dark:text-gray-400 text-lg">No debits found</p>
             <Button
               onClick={() => setShowCreateForm(true)}
               className="mt-4"
@@ -297,11 +297,11 @@ const CustomerDebits = () => {
         ) : (
           <div className="space-y-4">
             {filteredDebits.map((debit) => (
-              <Card key={debit.id} className="p-4 md:p-6 bg-white/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
+              <Card key={debit.id} className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm hover:shadow-lg transition-shadow">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-bold text-slate-800">
+                      <h3 className="text-lg font-bold text-slate-800 dark:text-white">
                         {debit.customer_name}
                       </h3>
                       {debit.status === 'paid' ? (
@@ -320,13 +320,13 @@ const CustomerDebits = () => {
                         </Badge>
                       )}
                     </div>
-                    <div className="text-sm text-gray-600 space-y-1">
+                    <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
                       <p><strong>Reason:</strong> {debit.reason}</p>
                       <p>
                         <strong>Amount:</strong> ₹{parseFloat(debit.debit_amount).toLocaleString('en-IN')}
                       </p>
                       {debit.remaining_amount > 0 && (
-                        <p className="text-red-600 font-semibold">
+                        <p className="text-red-600 dark:text-red-400 font-semibold">
                           <strong>Outstanding:</strong> ₹{parseFloat(debit.remaining_amount).toLocaleString('en-IN')}
                         </p>
                       )}
@@ -337,7 +337,7 @@ const CustomerDebits = () => {
                         </p>
                       )}
                       {debit.notes && (
-                        <p className="text-gray-500"><em>{debit.notes}</em></p>
+                        <p className="text-gray-500 dark:text-gray-500"><em>{debit.notes}</em></p>
                       )}
                     </div>
                   </div>
@@ -352,7 +352,7 @@ const CustomerDebits = () => {
                         Record Payment
                       </Button>
                     )}
-                    <p className="text-xs text-gray-500 text-center">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
                       Created {new Date(debit.created_at).toLocaleDateString('en-IN')}
                     </p>
                   </div>

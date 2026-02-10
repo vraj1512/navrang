@@ -107,13 +107,13 @@ const DebitPaymentContent = ({ debit, paymentForm: initialPaymentForm, onFormCha
               max={remainingAmount}
               value={formData.payment_amount}
               onChange={(e) => handleFieldChange('payment_amount', e.target.value)}
-              className="pl-10 h-12 border-2"
+              className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               placeholder={`Max: ₹${remainingAmount.toLocaleString('en-IN')}`}
               required
               autoFocus
             />
           </div>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             Maximum payable: ₹{remainingAmount.toLocaleString('en-IN')}
           </p>
         </div>
@@ -130,7 +130,7 @@ const DebitPaymentContent = ({ debit, paymentForm: initialPaymentForm, onFormCha
               type="date"
               value={formData.payment_date}
               onChange={(e) => handleFieldChange('payment_date', e.target.value)}
-              className="pl-10 h-12 border-2"
+              className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               required
             />
           </div>
@@ -189,7 +189,7 @@ const DebitPaymentContent = ({ debit, paymentForm: initialPaymentForm, onFormCha
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="bg-gray-300 hover:bg-gray-400 text-gray-800 h-12 px-6"
+            className="bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500 text-gray-800 dark:text-gray-100 h-12 px-6"
           >
             Cancel
           </Button>
