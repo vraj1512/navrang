@@ -21,7 +21,9 @@
       "Bash(node:*)",
       "Bash(cat:*)",
       "WebSearch",
-      "Bash(npm run build:*)"
+      "Bash(npm run build:*)",
+      "mcp__web-search-prime__webSearchPrime",
+      "mcp__web-reader__webReader"
     ]
   }
 }

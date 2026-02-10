@@ -38,9 +38,6 @@ html, body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 
-  /* Space for fixed bottom navigation on desktop */
-  padding-bottom: max(env(safe-area-inset-bottom), 80px);
-
   /* Ensure content doesn't get hidden */
   position: relative;
 }
