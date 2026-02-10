@@ -437,22 +437,42 @@ const LedgerView = () => {
     if (!editingSettlement) return;
 
     try {
+      // Get the supplier name from supplierDetails
+      const supplierName = supplierDetails?.supplier?.name || editingSettlement.supplier_name || '';
+
       // Prepare complete settlement object for PUT request
+      const settlementType = editingSettlement.settlement_type || editingSettlement.type;
+
+      // Build update data based on settlement type
       const updateData = {
-        supplier_id: editingSettlement.supplier_id,
-        supplier_name: editingSettlement.supplier_name,
-        settlement_type: editingSettlement.settlement_type || editingSettlement.type,
+        supplier_id: editingSettlement.supplier_id || selectedSupplierId,
+        supplier_name: supplierName,
+        settlement_type: settlementType,
         amount: parseFloat(editingSettlement.amount) || 0,
-        rate_per_gram: editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null,
-        cash_paid: editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null,
-        notes: editingSettlement.notes || null
+        notes: editingSettlement.notes || null,
+        settlement_date: editingSettlement.settlement_date || editingSettlement.date
       };
 
+      // Add type-specific fields
+      if (settlementType === 'rate_cut') {
+        updateData.rate_per_gram = editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null;
+        updateData.cash_paid = editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null;
+      } else if (settlementType === 'money') {
+        updateData.cash_paid = editingSettlement.cash_paid || editingSettlement.amount || 0;
+        updateData.rate_per_gram = null;
+      } else {
+        // fine_metal
+        updateData.rate_per_gram = null;
+        updateData.cash_paid = null;
+      }
+
+      console.log('Updating settlement:', updateData);
+
       await apiClient.put(`/settlements/${editingSettlement.id}`, updateData);
-      toast.success("Settlement updated successfully");
+      toast.success("Settlement updated successfully! Ledger balance has been recalculated.");
       setEditingSettlement(null);
       if (selectedSupplierId) {
-        fetchSupplierDetails(selectedSupplierId);
+        await fetchSupplierDetails(selectedSupplierId);
       }
     } catch (error) {
       console.error("Error updating settlement:", error);
@@ -856,7 +876,7 @@ const LedgerView = () => {
                         entryNumber={filteredEntries.filter(e => e.settlement_date).length - index}
                         type="settlement"
                         highlighted={highlightedSettlementId === entry.id}
-                        onEdit={handleEditEntry}
+                        onEdit={handleEditSettlement}
                         onDelete={handleDeleteSettlement}
                         onDownloadPDF={downloadSettlementPDF}
                         onViewImage={viewImage}
@@ -1138,84 +1158,134 @@ const LedgerView = () => {
       <Dialog open={editingSettlement !== null} onOpenChange={(open) => !open && setEditingSettlement(null)}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">Edit Settlement</DialogTitle>
+            <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+              <HandCoins className="w-6 h-6 text-emerald-600" />
+              Edit Settlement
+            </DialogTitle>
           </DialogHeader>
           {editingSettlement && (
             <div className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
+              {/* Display current settlement info */}
+              <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800">
+                <p className="text-sm text-amber-800 dark:text-amber-200 font-semibold mb-1">
+                  💡 Editing settlement will update the ledger balance immediately.
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  Original: {editingSettlement.type || editingSettlement.settlement_type} - {editingSettlement.amount_display || `${editingSettlement.amount}g`}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-2">
                   <Label className="text-base font-semibold">Settlement Type</Label>
                   <select
                     value={editingSettlement.settlement_type || editingSettlement.type || ''}
-                    onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_type: e.target.value, type: e.target.value })}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                    onChange={(e) => {
+                      const newType = e.target.value;
+                      setEditingSettlement({ ...editingSettlement, settlement_type: newType, type: newType });
+                    }}
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-gray-700 dark:text-white"
                   >
-                    <option value="">Select Type</option>
-                    <option value="Fine Payment (999 eqv)">Fine Payment (999 eqv)</option>
-                    <option value="Cash Payment">Cash Payment</option>
-                    <option value="Fine Return">Fine Return</option>
-                    <option value="Cash Return">Cash Return</option>
+                    <option value="fine_metal">Fine Metal (999 equivalent)</option>
+                    <option value="rate_cut">Rate Cut (Convert to Cash)</option>
+                    <option value="money">Money (Cash Payment)</option>
                   </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {editingSettlement.settlement_type === 'fine_metal' && 'Subtracts fine gold from balance'}
+                    {editingSettlement.settlement_type === 'rate_cut' && 'Converts fine gold to cash at given rate'}
+                    {editingSettlement.settlement_type === 'money' && 'Direct cash payment'}
+                  </p>
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold">Settlement Date</Label>
+                  <Label className="text-base font-semibold">Date</Label>
                   <Input
                     type="date"
                     value={editingSettlement.settlement_date ? editingSettlement.settlement_date.split('T')[0] : editingSettlement.date ? editingSettlement.date.split('T')[0] : ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_date: e.target.value, date: e.target.value })}
-                    className="mt-2"
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-base font-semibold">Amount (grams)</Label>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    value={editingSettlement.amount || ''}
-                    onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
-                    className="mt-2"
-                    placeholder="e.g., 100.5"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Fine weight in grams (999 purity equivalent)</p>
-                </div>
+              {/* Amount field - always in grams for fine_metal and rate_cut */}
+              <div>
+                <Label className="text-base font-semibold">
+                  Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut') && '(in grams)'}
+                  {editingSettlement.settlement_type === 'money' && '(in grams - will be converted at rate)'}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editingSettlement.amount || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
+                  className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                  placeholder="e.g., 24.21"
+                />
+                <p className="text-xs text-amber-600 font-semibold mt-1">
+                  ⚠️ Example: Enter 24.21 for 24.21 grams (not 24)
+                </p>
+              </div>
 
+              {/* Rate per gram - for rate_cut */}
+              {editingSettlement.settlement_type === 'rate_cut' && (
                 <div>
-                  <Label className="text-base font-semibold">Rate per Gram (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
+                  <Label className="text-base font-semibold">Rate per Gram (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editingSettlement.rate_per_gram || ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, rate_per_gram: parseFloat(e.target.value) || null })}
-                    className="mt-2"
-                    placeholder="e.g., 6500"
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="e.g., 11150"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Cash rate per gram (for conversions)</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {editingSettlement.amount && editingSettlement.rate_per_gram && (
+                      <span className="text-blue-600 font-semibold">
+                        Conversion: {editingSettlement.amount}g × ₹{editingSettlement.rate_per_gram} = ₹{(editingSettlement.amount * editingSettlement.rate_per_gram).toFixed(2)}
+                      </span>
+                    )}
+                  </p>
                 </div>
-              </div>
+              )}
+
+              {/* Cash paid - for money and rate_cut */}
+              {editingSettlement.settlement_type === 'money' && (
+                <div>
+                  <Label className="text-base font-semibold">Cash Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.cash_paid || editingSettlement.amount || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="e.g., 50000"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Direct cash payment amount</p>
+                </div>
+              )}
+
+              {editingSettlement.settlement_type === 'rate_cut' && editingSettlement.cash_paid && (
+                <div>
+                  <Label className="text-base font-semibold">Additional Cash Paid (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.cash_paid || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="Cash paid along with conversion"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Optional additional cash paid</p>
+                </div>
+              )}
 
               <div>
-                <Label className="text-base font-semibold">Cash Paid (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={editingSettlement.cash_paid || ''}
-                  onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
-                  className="mt-2"
-                  placeholder="e.g., 50000"
-                />
-                <p className="text-xs text-gray-500 mt-1">Cash amount paid (if cash payment type)</p>
-              </div>
-
-              <div>
-                <Label className="text-base font-semibold">Notes <span className="text-gray-500 font-normal">(Optional)</span></Label>
+                <Label className="text-base font-semibold">Notes (Optional)</Label>
                 <textarea
                   value={editingSettlement.notes || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1224,13 +1294,14 @@ const LedgerView = () => {
               <div className="flex gap-3 pt-4">
                 <Button
                   onClick={handleSaveSettlement}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                  className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold"
                 >
+                  <HandCoins className="w-4 h-4 mr-2" />
                   Save Changes
                 </Button>
                 <Button
                   onClick={() => setEditingSettlement(null)}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 font-semibold"
                 >
                   Cancel
                 </Button>

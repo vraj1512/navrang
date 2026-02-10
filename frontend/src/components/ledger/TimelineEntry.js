@@ -587,7 +587,7 @@ const TimelineEntry = ({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            {!isPending && !isSettlement && !isSupplierReturn && (
+            {!isPending && !isSupplierReturn && (
               <Button
                 size="sm"
                 onClick={(e) => {
