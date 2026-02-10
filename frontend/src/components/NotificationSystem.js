@@ -173,11 +173,11 @@ const NotificationSystem = () => {
         <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmYfCjCS1e/IeS4GJH/M7tiNOwkXZ7jr5J9NEQ1Mn9vvs2ceET2QuO/GeBYOIpHU8+6JOQgTYrfs6aJQEQs=" type="audio/wav" />
       </audio>
 
-      {/* Redesigned Modern Notification Bell */}
+      {/* Redesigned Modern Notification Bell - Mobile Compact */}
       <div className="relative">
         <button
           onClick={() => setShowDropdown(!showDropdown)}
-          className={`relative p-2.5 rounded-xl transition-all duration-300 ${
+          className={`relative p-1.5 sm:p-2.5 rounded-xl transition-all duration-300 ${
             notificationCount > 0
               ? 'bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 shadow-lg hover:shadow-xl'
               : 'bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 hover:from-gray-200 hover:to-gray-300 dark:hover:from-gray-600 dark:hover:to-gray-700'
@@ -186,9 +186,9 @@ const NotificationSystem = () => {
           title={notificationCount > 0 ? `${notificationCount} pending approval${notificationCount !== 1 ? 's' : ''}` : 'No pending approvals'}
         >
           <svg
-            className={`w-6 h-6 transition-all duration-300 ${
+            className={`w-5 h-5 sm:w-6 sm:h-6 transition-all duration-300 ${
               notificationCount > 0
-                ? 'text-white animate-bounce'
+                ? 'text-white'
                 : 'text-gray-600 dark:text-gray-300'
             }`}
             fill="none"
@@ -203,22 +203,19 @@ const NotificationSystem = () => {
             />
           </svg>
 
-          {/* Redesigned Notification Badge with Pulse Effect */}
+          {/* Compact Notification Badge for Mobile */}
           {notificationCount > 0 && (
             <div className="absolute -top-1 -right-1">
-              <span className="relative flex h-7 w-7">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-7 w-7 bg-gradient-to-br from-red-500 to-red-600 text-white text-xs font-bold items-center justify-center shadow-lg">
-                  {notificationCount > 99 ? '99+' : notificationCount}
-                </span>
+              <span className="flex h-5 w-5 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white text-[10px] sm:text-xs font-bold shadow-lg">
+                {notificationCount > 9 ? '9+' : notificationCount}
               </span>
             </div>
           )}
         </button>
 
-        {/* Redesigned Modern Dropdown with Glassmorphism */}
+        {/* Redesigned Modern Dropdown with Glassmorphism - Mobile Optimized */}
         {showDropdown && (
-          <div className="fixed right-2 left-2 sm:right-4 sm:left-auto sm:w-96 sm:max-w-[400px] max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200" style={{ top: '60px' }}>
+          <div className="fixed left-2 right-2 top-16 sm:left-auto sm:right-4 sm:w-96 sm:max-w-[400px] max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             {/* Header with Gradient */}
             <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 p-4">
               <div className="flex items-center justify-between">
