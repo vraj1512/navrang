@@ -5,17 +5,16 @@ import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
 import GlobalSearch from '../components/GlobalSearch';
-import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
-  PlusCircle, Sparkles, Search, Moon, Sun, CreditCard,
-  Archive, TrendingUp, ChevronRight, IndianRupee
+  PlusCircle, Sparkles, Moon, Sun, CreditCard,
+  TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity
 } from 'lucide-react';
 
 /**
- * Navrang Jewellers - Production Dashboard
- * Clean, simple, navigation-focused - Ready for staff use
+ * Navrang Jewellers - Responsive Dashboard
+ * Optimized for both mobile (99%) and desktop/web
  */
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -46,70 +45,70 @@ const Dashboard = () => {
     navigate('/login');
   };
 
-  const formatCurrency = (value) => {
-    if (!value) return '₹0';
-    return '₹' + Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 });
-  };
-
   // Quick Actions - For staff adding stock
   const quickActions = [
-    { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600' },
-    { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600' },
-    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600' },
-    { title: 'Customers', icon: Users, path: '/customers', color: 'bg-amber-600' }
+    { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
+    { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
+    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
+    { title: 'Customers', icon: Users, path: '/customers', color: 'bg-amber-600', desc: 'Customer list' }
   ];
 
   // Hub Dashboards - Specialized views
   const hubDashboards = [
-    { label: 'Order Hub', path: '/orders/hub-dashboard', icon: Package, description: 'Orders, deliveries, tracking' },
-    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins, description: 'Suppliers, inventory, settlements' },
-    { label: 'Finance Hub', path: '/finance/hub-dashboard', icon: TrendingUp, description: 'Installments, debits, reminders' },
-    { label: 'Analytics Hub', path: '/analytics/hub-dashboard', icon: BarChart3, description: 'Reports, insights, predictions' },
-    { label: 'Admin Hub', path: '/admin/hub-dashboard', icon: Bell, description: 'Settings, users, approvals' }
+    { label: 'Order Hub', path: '/orders/hub-dashboard', icon: Package, description: 'Orders, deliveries, tracking', color: 'from-blue-500 to-blue-600' },
+    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins, description: 'Suppliers, inventory, settlements', color: 'from-purple-500 to-purple-600' },
+    { label: 'Finance Hub', path: '/finance/hub-dashboard', icon: TrendingUp, description: 'Installments, debits, reminders', color: 'from-emerald-500 to-emerald-600' },
+    { label: 'Analytics Hub', path: '/analytics/hub-dashboard', icon: BarChart3, description: 'Reports, insights, predictions', color: 'from-cyan-500 to-cyan-600' },
+    { label: 'Admin Hub', path: '/admin/hub-dashboard', icon: Bell, description: 'Settings, users, approvals', color: 'from-indigo-500 to-indigo-600' }
   ];
 
-  // All modules navigation - Simple list
+  // All modules navigation
   const allModules = [
-    { label: 'All Orders', path: '/orders', icon: Package },
-    { label: 'Suppliers', path: '/suppliers', icon: Users },
-    { label: 'Customers', path: '/customers', icon: Users },
-    { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
-    { label: 'Settlement', path: '/settlement', icon: HandCoins },
-    { label: 'Customer Installments', path: '/customer-installments', icon: TrendingUp },
-    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell },
-    { label: 'Ledger', path: '/ledger', icon: BarChart3 },
-    { label: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3 },
-    { label: 'Reports', path: '/reports', icon: BarChart3 }
+    { label: 'All Orders', path: '/orders', icon: Package, color: 'text-blue-600' },
+    { label: 'Suppliers', path: '/suppliers', icon: Users, color: 'text-purple-600' },
+    { label: 'Customers', path: '/customers', icon: Users, color: 'text-amber-600' },
+    { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles, color: 'text-pink-600' },
+    { label: 'Settlement', path: '/settlement', icon: HandCoins, color: 'text-emerald-600' },
+    { label: 'Customer Installments', path: '/customer-installments', icon: TrendingUp, color: 'text-green-600' },
+    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'text-orange-600' },
+    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'text-cyan-600' },
+    { label: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3, color: 'text-indigo-600' },
+    { label: 'Reports', path: '/reports', icon: BarChart3, color: 'text-violet-600' }
   ];
 
   const adminModules = isAdmin() ? [
-    { label: 'Notifications (Approvals)', path: '/notifications', icon: Bell },
-    { label: 'Users', path: '/users', icon: Users },
-    { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee }
+    { label: 'Notifications (Approvals)', path: '/notifications', icon: Bell, color: 'text-red-600' },
+    { label: 'Users', path: '/users', icon: Users, color: 'text-indigo-600' },
+    { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee, color: 'text-amber-600' }
   ] : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       {/* Header */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img src="/logo96.png" alt="Navrang" className="w-8 h-8" />
-              <h1 className="text-lg font-bold text-gray-900 dark:text-white">Navrang Jewellers</h1>
+              <img src="/logo96.png" alt="Navrang" className="w-8 h-8 sm:w-10 sm:h-10" />
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">Navrang Jewellers</h1>
+                <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">ERP Dashboard</p>
+              </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 sm:gap-2">
               <GlobalSearch />
               <NotificationSystem />
               <button
                 onClick={toggleDarkMode}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                title="Toggle theme"
               >
                 {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </button>
               <button
                 onClick={handleLogout}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700"
+                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                title="Logout"
               >
                 <LogOut className="w-5 h-5" />
               </button>
@@ -118,112 +117,136 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 py-6 pb-24">
-        {/* Welcome */}
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+      {/* Main Content - Responsive Grid Layout */}
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
+        {/* Welcome Section */}
+        <div className="mb-6 sm:mb-8">
+          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
             Welcome, {user?.full_name || user?.username}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           </p>
         </div>
 
-        {/* Quick Actions - Staff priorities */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Quick Actions</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {quickActions.map((action) => (
-              <button
-                key={action.path}
-                onClick={() => navigate(action.path)}
-                className="flex flex-col items-center justify-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all"
-              >
-                <div className={`w-12 h-12 rounded-xl ${action.color} flex items-center justify-center mb-2`}>
-                  <action.icon className="w-6 h-6 text-white" />
-                </div>
-                <span className="text-sm font-medium text-gray-900 dark:text-white">{action.title}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* Responsive Grid Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* Hub Dashboards - Specialized views */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Hub Dashboards</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {hubDashboards.map((hub) => (
-              <button
-                key={hub.path}
-                onClick={() => navigate(hub.path)}
-                className="bg-gradient-to-br from-white to-slate-50 dark:from-gray-800 dark:to-gray-800/80 rounded-xl p-4 shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all text-left"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center flex-shrink-0">
-                    <hub.icon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 dark:text-white text-sm">{hub.label}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{hub.description}</p>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
+          {/* Left Column - Quick Actions & Hub Dashboards (2/3 width on desktop) */}
+          <div className="lg:col-span-2 space-y-6">
 
-        {/* All Modules - Simple card list */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">All Modules</h3>
-          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm divide-y divide-slate-200 dark:divide-gray-700">
-            {allModules.map((module) => (
-              <button
-                key={module.path}
-                onClick={() => navigate(module.path)}
-                className="w-full px-4 py-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-gray-700/50 active:bg-slate-100 dark:active:bg-gray-700 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center">
-                    <module.icon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white text-left">{module.label}</span>
-                </div>
-                <ChevronRight className="w-5 h-5 text-gray-400" />
-              </button>
-            ))}
-          </Card>
-        </div>
-
-        {/* Admin Section */}
-        {adminModules.length > 0 && (
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Admin</h3>
-            <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm divide-y divide-slate-200 dark:divide-gray-700">
-              {adminModules.map((module) => (
-                <button
-                  key={module.path}
-                  onClick={() => navigate(module.path)}
-                  className="w-full px-4 py-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-gray-700/50 active:bg-slate-100 dark:active:bg-gray-700 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center">
-                      <module.icon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+            {/* Quick Actions - Staff priorities */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <LayoutGrid className="w-5 h-5" />
+                Quick Actions
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {quickActions.map((action) => (
+                  <button
+                    key={action.path}
+                    onClick={() => navigate(action.path)}
+                    className="group flex flex-col items-center justify-center p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.98] transition-all"
+                  >
+                    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${action.color} flex items-center justify-center mb-2 group-hover:scale-110 transition-transform`}>
+                      <action.icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                     </div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white text-left">{module.label}</span>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-gray-400" />
-                </button>
-              ))}
+                    <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white text-center">{action.title}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 text-center hidden sm:block">{action.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hub Dashboards - Specialized views */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <LayoutGrid className="w-5 h-5" />
+                Hub Dashboards
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                {hubDashboards.map((hub) => (
+                  <button
+                    key={hub.path}
+                    onClick={() => navigate(hub.path)}
+                    className="group relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all text-left"
+                  >
+                    <div className={`absolute inset-0 bg-gradient-to-br ${hub.color} opacity-0 group-hover:opacity-10 transition-opacity`} />
+                    <div className="relative p-4 sm:p-5">
+                      <div className="flex items-start gap-3 sm:gap-4">
+                        <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br ${hub.color} flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
+                          <hub.icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-gray-900 dark:text-white text-base sm:text-lg">{hub.label}</p>
+                          <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2">{hub.description}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* All Modules - Grid on desktop, list on mobile */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <LayoutGrid className="w-5 h-5" />
+                All Modules
+              </h3>
+              {/* Mobile: List view | Desktop: Grid view */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {allModules.map((module) => (
+                  <button
+                    key={module.path}
+                    onClick={() => navigate(module.path)}
+                    className="group flex flex-col items-center justify-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.98] transition-all"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                      <module.icon className={`w-5 h-5 ${module.color}`} />
+                    </div>
+                    <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white text-center">{module.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Admin Section - Grid on desktop */}
+            {adminModules.length > 0 && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                  <Bell className="w-5 h-5" />
+                  Admin
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {adminModules.map((module) => (
+                    <button
+                      key={module.path}
+                      onClick={() => navigate(module.path)}
+                      className="group flex items-center gap-3 p-4 bg-gradient-to-br from-red-50 to-pink-50 dark:from-red-900/20 dark:to-pink-900/20 rounded-xl shadow-md border border-red-200 dark:border-red-800 hover:shadow-lg active:scale-[0.98] transition-all"
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <module.icon className={`w-5 h-5 ${module.color}`} />
+                      </div>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white text-left">{module.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column - Recent Activity (1/3 width on desktop) */}
+          <div className="lg:col-span-1">
+            <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sticky top-24">
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <Activity className="w-5 h-5" />
+                Recent Activity
+              </h3>
+              <ActivityFeed limit={10} />
             </Card>
           </div>
-        )}
-
-        {/* Recent Activity */}
-        <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
-          <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Recent Activity</h3>
-          <ActivityFeed limit={5} />
-        </Card>
+        </div>
       </main>
     </div>
   );
