@@ -1960,7 +1960,7 @@ const CustomerInstallmentsPage = () => {
       {/* Voucher Modal */}
       {showVoucherModal && generatedVoucher && (
         <div className="modal-overlay voucher-modal-overlay" onMouseDown={(e) => handleBackdropClick('voucher', setShowVoucherModal, e)}>
-          <div className="modal-content modal-lg" onMouseDown={(e) => e.stopPropagation()}}>
+          <div className="modal-content modal-lg" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header voucher-header">
               <h3>Payment Receipt Generated!</h3>
               <button onClick={handleCloseVoucherModal} className="close-btn">
