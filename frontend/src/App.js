@@ -22,7 +22,7 @@ const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
 const PurgeModule = lazy(() => import("./pages/PurgeModule"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments")); // OLD version
-const CustomerInstallmentsV2 = lazy(() => import("./pages/CustomerInstallments/CustomerInstallmentsPage")); // NEW: Redesigned version
+const CustomerInstallmentsV2 = lazy(() => import("./pages/CustomerInstallmentsV2/CustomerInstallmentsPage")); // NEW: Redesigned version
 const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
 const NotificationCenter = lazy(() => import("./pages/NotificationCenter"));
 const DataManagement = lazy(() => import("./pages/DataManagement"));
