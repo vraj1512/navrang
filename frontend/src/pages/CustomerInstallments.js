@@ -806,6 +806,7 @@ const CustomerInstallments = () => {
 
   // Installment Operations
   const [isSubmittingPlan, setIsSubmittingPlan] = useState(false);
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
   const handleAddPlan = async (e) => {
     e.preventDefault();
@@ -855,8 +856,6 @@ const CustomerInstallments = () => {
       setIsSubmittingPlan(false);
     }
   };
-
-  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
   const handleRecordPayment = async (e) => {
     e.preventDefault();
