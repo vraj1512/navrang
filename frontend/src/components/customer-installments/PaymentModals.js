@@ -215,7 +215,7 @@ const PaymentModals = ({
                 id="customerName"
                 value={customerForm.name}
                 onChange={(e) => onCustomerFormChange('name', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -232,7 +232,7 @@ const PaymentModals = ({
               placeholder="+91 XXXXXXXXXX"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div>
@@ -243,7 +243,7 @@ const PaymentModals = ({
               id="customerAddress"
               value={customerForm.address}
               onChange={(e) => onCustomerFormChange('address', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
@@ -253,7 +253,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onCloseCustomerModals}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -278,7 +278,7 @@ const PaymentModals = ({
                 id="editCustomerName"
                 value={customerForm.name}
                 onChange={(e) => onCustomerFormChange('name', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -295,7 +295,7 @@ const PaymentModals = ({
               placeholder="+91 XXXXXXXXXX"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div>
@@ -306,7 +306,7 @@ const PaymentModals = ({
               id="editCustomerAddress"
               value={customerForm.address}
               onChange={(e) => onCustomerFormChange('address', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
@@ -316,7 +316,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onCloseCustomerModals}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -342,7 +342,7 @@ const PaymentModals = ({
                 type="number"
                 value={planForm.total_amount}
                 onChange={(e) => onPlanFormChange('total_amount', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -358,7 +358,7 @@ const PaymentModals = ({
                 type="number"
                 value={planForm.installment_amount}
                 onChange={(e) => onPlanFormChange('installment_amount', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -389,7 +389,7 @@ const PaymentModals = ({
               max="31"
               value={planForm.due_day}
               onChange={(e) => onPlanFormChange('due_day', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div>
@@ -401,7 +401,7 @@ const PaymentModals = ({
               type="date"
               value={planForm.start_date}
               onChange={(e) => onPlanFormChange('start_date', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
@@ -411,7 +411,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onCloseAddPlan}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -438,7 +438,7 @@ const PaymentModals = ({
                 step="0.01"
                 value={paymentForm?.amount || ''}
                 onChange={(e) => onPaymentFormChange('amount', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -452,7 +452,7 @@ const PaymentModals = ({
               type="date"
               value={paymentForm?.payment_date || ''}
               onChange={(e) => onPaymentFormChange('payment_date', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               required
             />
           </div>
@@ -481,7 +481,7 @@ const PaymentModals = ({
               id="paymentNotes"
               value={paymentForm?.notes || ''}
               onChange={(e) => onPaymentFormChange('notes', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
@@ -491,7 +491,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onClosePaymentModals}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -518,7 +518,7 @@ const PaymentModals = ({
                 step="0.01"
                 value={editPaymentForm?.amount || ''}
                 onChange={(e) => onEditPaymentFormChange('amount', e.target.value)}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
@@ -532,7 +532,7 @@ const PaymentModals = ({
               type="date"
               value={editPaymentForm?.payment_date || ''}
               onChange={(e) => onEditPaymentFormChange('payment_date', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               required
             />
           </div>
@@ -561,7 +561,7 @@ const PaymentModals = ({
               id="editPaymentNotes"
               value={editPaymentForm?.notes || ''}
               onChange={(e) => onEditPaymentFormChange('notes', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
@@ -571,7 +571,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onClosePaymentModals}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -602,11 +602,11 @@ const PaymentModals = ({
                 value={debitForm?.total_amount || ''}
                 onChange={(e) => onDebitFormChange('total_amount', e.target.value)}
                 placeholder="200000"
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">Example: ₹2,00,000</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Example: ₹2,00,000</p>
           </div>
 
           <div>
@@ -622,11 +622,11 @@ const PaymentModals = ({
                 value={debitForm?.owed_amount || ''}
                 onChange={(e) => onDebitFormChange('owed_amount', e.target.value)}
                 placeholder="10000"
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">Example: ₹10,000</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Example: ₹10,000</p>
           </div>
 
           {/* Auto-calculated display */}
@@ -647,10 +647,10 @@ const PaymentModals = ({
               type="date"
               value={debitForm?.due_date || ''}
               onChange={(e) => onDebitFormChange('due_date', e.target.value)}
-              className="mt-2 h-12 border-2"
+              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               required
             />
-            <p className="text-xs text-gray-500 mt-1">Set reminder to call customer</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Set reminder to call customer</p>
           </div>
 
           <div>
@@ -674,7 +674,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onCloseDebitModals}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -717,7 +717,7 @@ const PaymentModals = ({
                     max={(selectedDebit?.debit_amount || 0) - (selectedDebit?.paid_amount || 0)}
                     value={debitPaymentForm?.payment_amount || ''}
                     onChange={(e) => onDebitPaymentFormChange('payment_amount', e.target.value)}
-                    className="pl-10 h-12 border-2"
+                    className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                     required
                   />
                 </div>
@@ -731,7 +731,7 @@ const PaymentModals = ({
                   type="date"
                   value={debitPaymentForm?.payment_date || ''}
                   onChange={(e) => onDebitPaymentFormChange('payment_date', e.target.value)}
-                  className="mt-2 h-12 border-2"
+                  className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                   required
                 />
               </div>
@@ -760,7 +760,7 @@ const PaymentModals = ({
                   id="debitPaymentNotes"
                   value={debitPaymentForm?.notes || ''}
                   onChange={(e) => onDebitPaymentFormChange('notes', e.target.value)}
-                  className="mt-2 h-12 border-2"
+                  className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-3 pt-4">
@@ -770,7 +770,7 @@ const PaymentModals = ({
                 <Button
                   type="button"
                   onClick={onCloseDebitModals}
-                  className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+                  className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
                 >
                   Cancel
                 </Button>
@@ -916,11 +916,11 @@ const PaymentModals = ({
                 value={followUpDate}
                 onChange={(e) => onFollowUpDateChange(e.target.value)}
                 min={new Date().toISOString().split('T')[0]}
-                className="pl-10 h-12 border-2"
+                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Example: Customer said "I'll pay on 5th" - select that date
             </p>
           </div>
@@ -941,7 +941,7 @@ const PaymentModals = ({
             <Button
               type="button"
               onClick={onCloseFollowUpModal}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white h-12 font-semibold"
+              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>

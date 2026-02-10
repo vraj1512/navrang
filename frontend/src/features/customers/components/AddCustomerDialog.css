@@ -20,8 +20,18 @@
   resize: vertical;
 }
 
+.dark .customer-address-textarea {
+  color: #f1f5f9;
+  background: #1e293b;
+  border-color: #475569;
+}
+
 .customer-address-textarea:hover {
   border-color: #9ca3af;
+}
+
+.dark .customer-address-textarea:hover {
+  border-color: #64748b;
 }
 
 .customer-address-textarea:focus {
@@ -29,8 +39,17 @@
   box-shadow: 0 0 0 3px rgba(98, 0, 238, 0.1);
 }
 
+.dark .customer-address-textarea:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+}
+
 .customer-address-textarea::placeholder {
   color: #9ca3af;
+}
+
+.dark .customer-address-textarea::placeholder {
+  color: #64748b;
 }
 
 /* Mobile adjustments */

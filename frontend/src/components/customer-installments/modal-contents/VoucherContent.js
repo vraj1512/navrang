@@ -66,7 +66,7 @@ const VoucherContent = ({ voucherUrl, onDownload, onShare, onClose }) => {
 
       <Button
         onClick={onClose}
-        className="w-full bg-gray-200 hover:bg-gray-300 text-gray-800"
+        className="w-full bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 text-gray-800 dark:text-gray-100"
       >
         Close
       </Button>

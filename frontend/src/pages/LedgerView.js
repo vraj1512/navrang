@@ -785,7 +785,7 @@ const LedgerView = () => {
         {loading && (
           <div className="text-center py-12">
             <div className="text-6xl mb-4">⏳</div>
-            <p className="text-2xl text-stone-600">Loading...</p>
+            <p className="text-2xl text-stone-600 dark:text-stone-300">Loading...</p>
           </div>
         )}
 
@@ -830,10 +830,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Jewellery Entries
                   </h3>
-                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length} {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length === 1 ? 'entry' : 'entries'}
                   </span>
                 </div>
@@ -861,10 +861,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Settlements
                   </h3>
-                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => e.settlement_date).length} {filteredEntries.filter(e => e.settlement_date).length === 1 ? 'settlement' : 'settlements'}
                   </span>
                 </div>
@@ -895,7 +895,7 @@ const LedgerView = () => {
             })() && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Supplier Returns
                   </h3>
                   <div className="flex items-center gap-3">
@@ -906,7 +906,7 @@ const LedgerView = () => {
                       <Calculator className="w-4 h-4 mr-2" />
                       Verify Calculation
                     </Button>
-                    <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                    <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                       {filteredEntries.filter(e => e.isSupplierReturn).length} {filteredEntries.filter(e => e.isSupplierReturn).length === 1 ? 'return' : 'returns'}
                     </span>
                   </div>
@@ -933,12 +933,12 @@ const LedgerView = () => {
             {(!filteredEntries || filteredEntries.length === 0) && (
               <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
                 <div className="text-6xl mb-4">🔍</div>
-                <p className="text-2xl text-stone-600 font-semibold">
+                <p className="text-2xl text-stone-600 dark:text-stone-300 font-semibold">
                   {searchTerm || selectedFilter !== 'all'
                     ? 'No transactions match your filters'
                     : 'No transactions found'}
                 </p>
-                <p className="text-stone-500 mt-2">
+                <p className="text-stone-500 dark:text-stone-400 mt-2">
                   {searchTerm || selectedFilter !== 'all'
                     ? 'Try adjusting your search or filter criteria'
                     : 'This supplier has no entries or settlements yet'}
@@ -952,8 +952,8 @@ const LedgerView = () => {
         {!loading && !selectedSupplierId && (
           <div className="text-center py-20">
             <div className="text-7xl mb-6">📊</div>
-            <p className="text-3xl text-stone-600 font-semibold mb-2">Select a Supplier</p>
-            <p className="text-stone-500 text-xl">Choose a supplier from the dropdown above to view their ledger</p>
+            <p className="text-3xl text-stone-600 dark:text-stone-300 font-semibold mb-2">Select a Supplier</p>
+            <p className="text-stone-500 dark:text-stone-400 text-xl">Choose a supplier from the dropdown above to view their ledger</p>
           </div>
         )}
       </div>
@@ -1024,13 +1024,13 @@ const LedgerView = () => {
       <Dialog open={editingEntry !== null} onOpenChange={(open) => !open && setEditingEntry(null)}>
         <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">Edit Jewellery Entry</DialogTitle>
+            <DialogTitle className="text-2xl font-bold dark:text-white">Edit Jewellery Entry</DialogTitle>
           </DialogHeader>
           {editingEntry && (
             <div className="space-y-6 mt-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-base font-semibold">Entry Date</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Entry Date</Label>
                   <Input
                     type="date"
                     value={editingEntry.entry_date || ''}
@@ -1040,11 +1040,11 @@ const LedgerView = () => {
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold">Status</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Status</Label>
                   <select
                     value={editingEntry.status || 'pending'}
                     onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white"
                   >
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
@@ -1055,14 +1055,14 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold mb-3 block">Items</Label>
+                <Label className="text-base font-semibold mb-3 block dark:text-gray-200">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
                   <div key={idx} className="mb-6 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border-2 border-amber-300 dark:border-amber-800">
                     <h4 className="font-bold text-lg mb-4 text-amber-900 dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
-                        <Label className="text-sm">Purity</Label>
+                        <Label className="text-sm dark:text-gray-300">Purity</Label>
                         <select
                           value={item.purity || 92}
                           onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value))}
@@ -1076,7 +1076,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Gross Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Gross Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
@@ -1087,7 +1087,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Net Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Net Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
@@ -1098,7 +1098,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Wastage %</Label>
+                        <Label className="text-sm dark:text-gray-300">Wastage %</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -1109,7 +1109,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Ghat Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Ghat Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
@@ -1120,7 +1120,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Fine Payable (999 eqv) - Auto-calculated</Label>
+                        <Label className="text-sm dark:text-gray-300">Fine Payable (999 eqv) - Auto-calculated</Label>
                         <Input
                           type="number"
                           step="0.001"
@@ -1134,7 +1134,7 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Extra Charges (₹)</Label>
+                        <Label className="text-sm dark:text-gray-300">Extra Charges (₹)</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -1145,7 +1145,7 @@ const LedgerView = () => {
                       </div>
 
                       <div className="col-span-2">
-                        <Label className="text-sm">Item Description</Label>
+                        <Label className="text-sm dark:text-gray-300">Item Description</Label>
                         <Input
                           type="text"
                           value={item.item_description || ''}
@@ -1160,11 +1160,11 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold">Notes</Label>
+                <Label className="text-base font-semibold dark:text-gray-200">Notes</Label>
                 <textarea
                   value={editingEntry.notes || ''}
                   onChange={(e) => setEditingEntry({ ...editingEntry, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1179,7 +1179,7 @@ const LedgerView = () => {
                 </Button>
                 <Button
                   onClick={() => setEditingEntry(null)}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                 >
                   Cancel
                 </Button>
@@ -1193,7 +1193,7 @@ const LedgerView = () => {
       <Dialog open={editingSettlement !== null} onOpenChange={(open) => !open && setEditingSettlement(null)}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+            <DialogTitle className="text-2xl font-bold flex items-center gap-2 dark:text-white">
               <HandCoins className="w-6 h-6 text-emerald-600" />
               Edit Settlement
             </DialogTitle>
@@ -1212,7 +1212,7 @@ const LedgerView = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <Label className="text-base font-semibold">Settlement Type</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Settlement Type</Label>
                   <select
                     value={editingSettlement.settlement_type || editingSettlement.type || ''}
                     onChange={(e) => {
@@ -1225,7 +1225,7 @@ const LedgerView = () => {
                     <option value="rate_cut">Rate Cut (Convert to Cash)</option>
                     <option value="money">Money (Cash Payment)</option>
                   </select>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     {editingSettlement.settlement_type === 'fine_metal' && 'Subtracts fine gold from balance'}
                     {editingSettlement.settlement_type === 'rate_cut' && 'Converts fine gold to cash at given rate'}
                     {editingSettlement.settlement_type === 'money' && 'Direct cash payment'}
@@ -1233,7 +1233,7 @@ const LedgerView = () => {
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold">Date</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Date</Label>
                   <Input
                     type="date"
                     value={editingSettlement.settlement_date ? editingSettlement.settlement_date.split('T')[0] : editingSettlement.date ? editingSettlement.date.split('T')[0] : ''}
@@ -1245,7 +1245,7 @@ const LedgerView = () => {
 
               {/* Amount field - always in grams for fine_metal and rate_cut */}
               <div>
-                <Label className="text-base font-semibold">
+                <Label className="text-base font-semibold dark:text-gray-200">
                   Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut') && '(in grams)'}
                   {editingSettlement.settlement_type === 'money' && '(in grams - will be converted at rate)'}
                 </Label>
@@ -1257,7 +1257,7 @@ const LedgerView = () => {
                   className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                   placeholder="e.g., 24.21"
                 />
-                <p className="text-xs text-amber-600 font-semibold mt-1">
+                <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
                   ⚠️ Example: Enter 24.21 for 24.21 grams (not 24)
                 </p>
               </div>
@@ -1265,7 +1265,7 @@ const LedgerView = () => {
               {/* Rate per gram - for rate_cut */}
               {editingSettlement.settlement_type === 'rate_cut' && (
                 <div>
-                  <Label className="text-base font-semibold">Rate per Gram (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Rate per Gram (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1274,9 +1274,9 @@ const LedgerView = () => {
                     className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     placeholder="e.g., 11150"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     {editingSettlement.amount && editingSettlement.rate_per_gram && (
-                      <span className="text-blue-600 font-semibold">
+                      <span className="text-blue-600 dark:text-blue-400 font-semibold">
                         Conversion: {editingSettlement.amount}g × ₹{editingSettlement.rate_per_gram} = ₹{(editingSettlement.amount * editingSettlement.rate_per_gram).toFixed(2)}
                       </span>
                     )}
@@ -1287,7 +1287,7 @@ const LedgerView = () => {
               {/* Cash paid - for money and rate_cut */}
               {editingSettlement.settlement_type === 'money' && (
                 <div>
-                  <Label className="text-base font-semibold">Cash Amount (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Cash Amount (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1296,13 +1296,13 @@ const LedgerView = () => {
                     className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     placeholder="e.g., 50000"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Direct cash payment amount</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Direct cash payment amount</p>
                 </div>
               )}
 
               {editingSettlement.settlement_type === 'rate_cut' && editingSettlement.cash_paid && (
                 <div>
-                  <Label className="text-base font-semibold">Additional Cash Paid (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Additional Cash Paid (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1311,16 +1311,16 @@ const LedgerView = () => {
                     className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                     placeholder="Cash paid along with conversion"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Optional additional cash paid</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional additional cash paid</p>
                 </div>
               )}
 
               <div>
-                <Label className="text-base font-semibold">Notes (Optional)</Label>
+                <Label className="text-base font-semibold dark:text-gray-200">Notes (Optional)</Label>
                 <textarea
                   value={editingSettlement.notes || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1350,7 +1350,7 @@ const LedgerView = () => {
       <Dialog open={showCalculation} onOpenChange={setShowCalculation}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="text-2xl flex items-center gap-2">
+            <DialogTitle className="text-2xl flex items-center gap-2 dark:text-white">
               <Calculator className="w-6 h-6 text-blue-600" />
               Calculation Verification
             </DialogTitle>

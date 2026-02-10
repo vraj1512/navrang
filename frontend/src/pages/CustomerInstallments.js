@@ -612,7 +612,7 @@ const CustomerInstallments = () => {
       <div className="container mx-auto px-4 py-6 space-y-6">
 
         {/* Customer Selection Section */}
-        <Card className="p-6 bg-white/80 backdrop-blur-sm shadow-lg">
+        <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">Customers</h2>
             <Button
@@ -627,13 +627,13 @@ const CustomerInstallments = () => {
           {/* Search */}
           <form onSubmit={handleSearch} className="flex gap-2 mb-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
               <Input
                 type="text"
                 placeholder="Search customers by name or contact..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-10"
+                className="pl-10 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
             </div>
             <Button type="submit" className="bg-amber-600 hover:bg-amber-700">
@@ -649,9 +649,9 @@ const CustomerInstallments = () => {
           {/* Customer List */}
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {loading ? (
-              <div className="text-center py-8">Loading...</div>
+              <div className="text-center py-8 text-gray-600 dark:text-gray-400">Loading...</div>
             ) : customers.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">No customers found</div>
+              <div className="text-center py-8 text-gray-500 dark:text-gray-400">No customers found</div>
             ) : (
               customers.map((customer) => (
                 <div
@@ -715,7 +715,7 @@ const CustomerInstallments = () => {
 
         {/* Selected Customer Details */}
         {selectedCustomer && (
-          <Card className="p-6 bg-white/80 backdrop-blur-sm shadow-lg">
+          <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{selectedCustomer.name}</h2>
@@ -764,7 +764,7 @@ const CustomerInstallments = () => {
                 </div>
 
                 {installmentPlans.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
+                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                     No installment plans found. Add one to get started.
                   </div>
                 ) : (
@@ -888,7 +888,7 @@ const CustomerInstallments = () => {
                 </div>
 
                 {customerDebits.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
+                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                     No pending bills found.
                   </div>
                 ) : (
@@ -971,28 +971,31 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleAddCustomer} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="name">Name *</Label>
+                <Label htmlFor="name" className="text-gray-900 dark:text-gray-100">Name *</Label>
                 <Input
                   id="name"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="contact">Contact</Label>
+                <Label htmlFor="contact" className="text-gray-900 dark:text-gray-100">Contact</Label>
                 <Input
                   id="contact"
                   value={customerForm.contact}
                   onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="address">Address</Label>
+                <Label htmlFor="address" className="text-gray-900 dark:text-gray-100">Address</Label>
                 <Input
                   id="address"
                   value={customerForm.address}
                   onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1028,28 +1031,31 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleUpdateCustomer} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="edit-name">Name *</Label>
+                <Label htmlFor="edit-name" className="text-gray-900 dark:text-gray-100">Name *</Label>
                 <Input
                   id="edit-name"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="edit-contact">Contact</Label>
+                <Label htmlFor="edit-contact" className="text-gray-900 dark:text-gray-100">Contact</Label>
                 <Input
                   id="edit-contact"
                   value={customerForm.contact}
                   onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="edit-address">Address</Label>
+                <Label htmlFor="edit-address" className="text-gray-900 dark:text-gray-100">Address</Label>
                 <Input
                   id="edit-address"
                   value={customerForm.address}
                   onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1085,27 +1091,29 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleAddPlan} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="total_amount">Total Amount *</Label>
+                <Label htmlFor="total_amount" className="text-gray-900 dark:text-gray-100">Total Amount *</Label>
                 <Input
                   id="total_amount"
                   type="number"
                   value={planForm.total_amount}
                   onChange={(e) => setPlanForm({ ...planForm, total_amount: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="installment_amount">Installment Amount *</Label>
+                <Label htmlFor="installment_amount" className="text-gray-900 dark:text-gray-100">Installment Amount *</Label>
                 <Input
                   id="installment_amount"
                   type="number"
                   value={planForm.installment_amount}
                   onChange={(e) => setPlanForm({ ...planForm, installment_amount: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="due_day">Due Day (1-31) *</Label>
+                <Label htmlFor="due_day" className="text-gray-900 dark:text-gray-100">Due Day (1-31) *</Label>
                 <Input
                   id="due_day"
                   type="number"
@@ -1114,16 +1122,18 @@ const CustomerInstallments = () => {
                   value={planForm.due_day}
                   onChange={(e) => setPlanForm({ ...planForm, due_day: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="start_date">Start Date *</Label>
+                <Label htmlFor="start_date" className="text-gray-900 dark:text-gray-100">Start Date *</Label>
                 <Input
                   id="start_date"
                   type="date"
                   value={planForm.start_date}
                   onChange={(e) => setPlanForm({ ...planForm, start_date: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1159,32 +1169,34 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="payment-amount">Amount *</Label>
+                <Label htmlFor="payment-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
                 <Input
                   id="payment-amount"
                   type="number"
                   value={paymentForm.amount}
                   onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="payment-date">Payment Date *</Label>
+                <Label htmlFor="payment-date" className="text-gray-900 dark:text-gray-100">Payment Date *</Label>
                 <Input
                   id="payment-date"
                   type="date"
                   value={paymentForm.payment_date}
                   onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="payment-method">Payment Method</Label>
+                <Label htmlFor="payment-method" className="text-gray-900 dark:text-gray-100">Payment Method</Label>
                 <select
                   id="payment-method"
                   value={paymentForm.payment_method}
                   onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg"
+                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 >
                   <option value="cash">Cash</option>
                   <option value="upi">UPI</option>
@@ -1193,11 +1205,12 @@ const CustomerInstallments = () => {
                 </select>
               </div>
               <div>
-                <Label htmlFor="payment-notes">Notes</Label>
+                <Label htmlFor="payment-notes" className="text-gray-900 dark:text-gray-100">Notes</Label>
                 <Input
                   id="payment-notes"
                   value={paymentForm.notes}
                   onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1233,31 +1246,34 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleAddDebit} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="debit-amount">Amount *</Label>
+                <Label htmlFor="debit-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
                 <Input
                   id="debit-amount"
                   type="number"
                   value={debitForm.total_amount}
                   onChange={(e) => setDebitForm({ ...debitForm, total_amount: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="debit-description">Description</Label>
+                <Label htmlFor="debit-description" className="text-gray-900 dark:text-gray-100">Description</Label>
                 <Input
                   id="debit-description"
                   value={debitForm.description}
                   onChange={(e) => setDebitForm({ ...debitForm, description: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="debit-due-date">Due Date *</Label>
+                <Label htmlFor="debit-due-date" className="text-gray-900 dark:text-gray-100">Due Date *</Label>
                 <Input
                   id="debit-due-date"
                   type="date"
                   value={debitForm.due_date}
                   onChange={(e) => setDebitForm({ ...debitForm, due_date: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1293,32 +1309,34 @@ const CustomerInstallments = () => {
             </div>
             <form onSubmit={handleRecordDebitPayment} className="p-6 space-y-4">
               <div>
-                <Label htmlFor="debit-payment-amount">Amount *</Label>
+                <Label htmlFor="debit-payment-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
                 <Input
                   id="debit-payment-amount"
                   type="number"
                   value={debitPaymentForm.payment_amount}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_amount: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="debit-payment-date">Payment Date *</Label>
+                <Label htmlFor="debit-payment-date" className="text-gray-900 dark:text-gray-100">Payment Date *</Label>
                 <Input
                   id="debit-payment-date"
                   type="date"
                   value={debitPaymentForm.payment_date}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_date: e.target.value })}
                   required
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div>
-                <Label htmlFor="debit-payment-method">Payment Method</Label>
+                <Label htmlFor="debit-payment-method" className="text-gray-900 dark:text-gray-100">Payment Method</Label>
                 <select
                   id="debit-payment-method"
                   value={debitPaymentForm.payment_method}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg"
+                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 >
                   <option value="cash">Cash</option>
                   <option value="upi">UPI</option>
@@ -1327,11 +1345,12 @@ const CustomerInstallments = () => {
                 </select>
               </div>
               <div>
-                <Label htmlFor="debit-payment-notes">Notes</Label>
+                <Label htmlFor="debit-payment-notes" className="text-gray-900 dark:text-gray-100">Notes</Label>
                 <Input
                   id="debit-payment-notes"
                   value={debitPaymentForm.notes}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, notes: e.target.value })}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">
@@ -1370,13 +1389,14 @@ const CustomerInstallments = () => {
                 Set a follow-up reminder for {followUpTarget?.type === 'debit' ? 'this pending bill' : 'this installment plan'}
               </p>
               <div>
-                <Label htmlFor="reminder-date">Follow-up Date *</Label>
+                <Label htmlFor="reminder-date" className="text-gray-900 dark:text-gray-100">Follow-up Date *</Label>
                 <Input
                   id="reminder-date"
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
                   min={new Date().toISOString().split('T')[0]}
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 />
               </div>
               <div className="flex gap-2">

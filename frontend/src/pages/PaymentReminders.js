@@ -108,7 +108,7 @@ const PaymentReminders = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-purple-950/30 dark:to-slate-900 p-6">
       {/* Header */}
       <div className="max-w-6xl mx-auto mb-6">
         <div className="flex items-center gap-4 mb-4">
@@ -116,15 +116,15 @@ const PaymentReminders = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate('/')}
-            className="hover:bg-white/60"
+            className="hover:bg-white/60 dark:hover:bg-gray-700/60"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-3">
               ⏰ Payment Reminders
             </h1>
-            <p className="text-slate-600 mt-1">
+            <p className="text-slate-600 dark:text-slate-400 mt-1">
               Schedule and manage customer payment reminders
             </p>
           </div>
@@ -141,32 +141,34 @@ const PaymentReminders = () => {
       {/* Create Form */}
       {showCreateForm && (
         <div className="max-w-6xl mx-auto mb-6">
-          <Card className="p-6 bg-white/80 backdrop-blur-sm">
-            <h2 className="text-xl font-bold mb-4">Create Payment Reminder</h2>
+          <Card className="p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
+            <h2 className="text-xl font-bold mb-4 text-slate-900 dark:text-white">Create Payment Reminder</h2>
             <form onSubmit={handleCreateReminder}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
-                  <Label htmlFor="customer_name">Customer Name *</Label>
+                  <Label htmlFor="customer_name" className="text-gray-700 dark:text-gray-300">Customer Name *</Label>
                   <Input
                     id="customer_name"
                     value={formData.customer_name}
                     onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
                     required
                     placeholder="Enter customer name"
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="customer_id">Customer ID *</Label>
+                  <Label htmlFor="customer_id" className="text-gray-700 dark:text-gray-300">Customer ID *</Label>
                   <Input
                     id="customer_id"
                     value={formData.customer_id}
                     onChange={(e) => setFormData({ ...formData, customer_id: e.target.value })}
                     required
                     placeholder="Customer ID"
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="phone">Customer Phone *</Label>
+                  <Label htmlFor="phone" className="text-gray-700 dark:text-gray-300">Customer Phone *</Label>
                   <Input
                     id="phone"
                     type="tel"
@@ -174,10 +176,11 @@ const PaymentReminders = () => {
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     required
                     placeholder="+91XXXXXXXXXX or 10-digit number"
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="amount">Amount (₹) *</Label>
+                  <Label htmlFor="amount" className="text-gray-700 dark:text-gray-300">Amount (₹) *</Label>
                   <Input
                     id="amount"
                     type="number"
@@ -186,25 +189,27 @@ const PaymentReminders = () => {
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                     required
                     placeholder="10000.00"
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="due_date">Due Date *</Label>
+                  <Label htmlFor="due_date" className="text-gray-700 dark:text-gray-300">Due Date *</Label>
                   <Input
                     id="due_date"
                     type="date"
                     value={formData.due_date}
                     onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
                     required
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="reminder_type">Reminder Type *</Label>
+                  <Label htmlFor="reminder_type" className="text-gray-700 dark:text-gray-300">Reminder Type *</Label>
                   <select
                     id="reminder_type"
                     value={formData.reminder_type}
                     onChange={(e) => setFormData({ ...formData, reminder_type: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                     required
                   >
                     <option value="whatsapp">WhatsApp</option>
@@ -213,21 +218,22 @@ const PaymentReminders = () => {
                   </select>
                 </div>
                 <div>
-                  <Label htmlFor="notes">Notes</Label>
+                  <Label htmlFor="notes" className="text-gray-700 dark:text-gray-300">Notes</Label>
                   <Input
                     id="notes"
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     placeholder="Optional notes"
+                    className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button type="submit" className="bg-purple-600 hover:bg-purple-700">
+                <Button type="submit" className="bg-purple-600 hover:bg-purple-700 text-white">
                   <Clock className="h-4 w-4 mr-2" />
                   Create Reminder
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)} className="border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
                   Cancel
                 </Button>
               </div>
@@ -238,16 +244,16 @@ const PaymentReminders = () => {
 
       {/* Filters */}
       <div className="max-w-6xl mx-auto mb-6">
-        <Card className="p-4 bg-white/80 backdrop-blur-sm">
+        <Card className="p-4 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                 <Input
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search by customer name or ID..."
-                  className="pl-10"
+                  className="pl-10 bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                 />
               </div>
             </div>
@@ -256,6 +262,7 @@ const PaymentReminders = () => {
                 variant={statusFilter === 'pending' ? 'default' : 'outline'}
                 onClick={() => setStatusFilter('pending')}
                 size="sm"
+                className={statusFilter !== 'pending' ? 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' : ''}
               >
                 Pending
               </Button>
@@ -263,6 +270,7 @@ const PaymentReminders = () => {
                 variant={statusFilter === 'sent' ? 'default' : 'outline'}
                 onClick={() => setStatusFilter('sent')}
                 size="sm"
+                className={statusFilter !== 'sent' ? 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' : ''}
               >
                 Sent
               </Button>
@@ -270,6 +278,7 @@ const PaymentReminders = () => {
                 variant={statusFilter === 'all' ? 'default' : 'outline'}
                 onClick={() => setStatusFilter('all')}
                 size="sm"
+                className={statusFilter !== 'all' ? 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' : ''}
               >
                 All
               </Button>
@@ -281,13 +290,13 @@ const PaymentReminders = () => {
       {/* Reminders List */}
       <div className="max-w-6xl mx-auto">
         {loading ? (
-          <Card className="p-12 bg-white/80 backdrop-blur-sm text-center">
-            <p className="text-gray-500">Loading reminders...</p>
+          <Card className="p-12 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center">
+            <p className="text-gray-500 dark:text-gray-400">Loading reminders...</p>
           </Card>
         ) : filteredReminders.length === 0 ? (
-          <Card className="p-12 bg-white/80 backdrop-blur-sm text-center">
-            <Clock className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-            <p className="text-gray-500 text-lg">No reminders found</p>
+          <Card className="p-12 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center">
+            <Clock className="h-16 w-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
+            <p className="text-gray-500 dark:text-gray-400 text-lg">No reminders found</p>
             <Button
               onClick={() => setShowCreateForm(true)}
               className="mt-4"
@@ -298,11 +307,11 @@ const PaymentReminders = () => {
         ) : (
           <div className="space-y-4">
             {filteredReminders.map((reminder) => (
-              <Card key={reminder.id} className="p-4 md:p-6 bg-white/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
+              <Card key={reminder.id} className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-bold text-slate-800">
+                      <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                         {reminder.customer_name}
                       </h3>
                       {reminder.status === 'sent' ? (
@@ -319,21 +328,21 @@ const PaymentReminders = () => {
                         </Badge>
                       )}
                     </div>
-                    <div className="text-sm text-gray-600 space-y-1">
-                      <p><strong>Amount:</strong> ₹{parseFloat(reminder.amount).toLocaleString('en-IN')}</p>
+                    <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
+                      <p><strong className="text-gray-800 dark:text-gray-200">Amount:</strong> ₹{parseFloat(reminder.amount).toLocaleString('en-IN')}</p>
                       <p className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        <strong>Due:</strong> {new Date(reminder.due_date).toLocaleDateString('en-IN')}
+                        <strong className="text-gray-800 dark:text-gray-200">Due:</strong> {new Date(reminder.due_date).toLocaleDateString('en-IN')}
                       </p>
                       <p className="flex items-center gap-1">
                         <MessageSquare className="h-3 w-3" />
-                        <strong>Type:</strong> {reminder.reminder_type}
+                        <strong className="text-gray-800 dark:text-gray-200">Type:</strong> {reminder.reminder_type}
                       </p>
                       {reminder.notes && (
-                        <p className="text-gray-500"><em>{reminder.notes}</em></p>
+                        <p className="text-gray-500 dark:text-gray-500"><em>{reminder.notes}</em></p>
                       )}
                       {reminder.retry_count > 0 && (
-                        <p className="text-orange-600">Retries: {reminder.retry_count}</p>
+                        <p className="text-orange-600 dark:text-orange-400">Retries: {reminder.retry_count}</p>
                       )}
                     </div>
                   </div>
@@ -348,7 +357,7 @@ const PaymentReminders = () => {
                         Send Now
                       </Button>
                     )}
-                    <p className="text-xs text-gray-500 text-center">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
                       Created {new Date(reminder.created_at).toLocaleDateString('en-IN')}
                     </p>
                   </div>

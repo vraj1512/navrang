@@ -513,7 +513,7 @@ const SupplierMaster = () => {
                 </div>
 
                 {/* Default Wastage Settings */}
-                <div className="border-t border-amber-200 pt-6">
+                <div className="border-t border-amber-200 dark:border-amber-800 pt-6">
                   <Label className="label-text text-lg font-semibold mb-3">Default Wastage Settings (Optional)</Label>
                   <p className="text-sm text-amber-700 dark:text-amber-300 mb-4">
                     Set default wastage % for each purity level. This will auto-fill when adding jewellery.
@@ -556,14 +556,14 @@ const SupplierMaster = () => {
                       <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-2">Configured Defaults:</p>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(formData.default_wastage).map(([purity, wastage]) => (
-                          <div key={purity} className="bg-white dark:bg-gray-600 px-3 py-2 rounded-lg border border-amber-300 flex items-center gap-2">
+                          <div key={purity} className="bg-white dark:bg-gray-600 px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700 flex items-center gap-2">
                             <span className="text-amber-900 dark:text-amber-100 font-medium">
                               {purity}% → {wastage}%
                             </span>
                             <button
                               type="button"
                               onClick={() => removeWastageDefault(purity)}
-                              className="text-red-500 hover:text-red-700 font-bold"
+                              className="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-bold"
                             >
                               ×
                             </button>

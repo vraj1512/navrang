@@ -146,7 +146,7 @@ const DebitPaymentModal = ({
                   }}
                   onClick={(e) => e.stopPropagation()}
                   onFocus={(e) => e.stopPropagation()}
-                  className="pl-10 h-12 border-2"
+                  className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                   required
                   autoFocus
                 />
@@ -170,7 +170,7 @@ const DebitPaymentModal = ({
                   }}
                   onClick={(e) => e.stopPropagation()}
                   onFocus={(e) => e.stopPropagation()}
-                  className="pl-10 h-12 border-2"
+                  className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                   required
                 />
               </div>
@@ -211,7 +211,7 @@ const DebitPaymentModal = ({
               <Button
                 type="button"
                 onClick={handleCloseClick}
-                className="bg-gray-300 hover:bg-gray-400 text-gray-800 h-12 px-6"
+                className="bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500 text-gray-800 dark:text-gray-100 h-12 px-6"
               >
                 Cancel
               </Button>
