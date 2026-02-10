@@ -12,6 +12,11 @@ from app.models.notification import PaymentReminder, PaymentReminderCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role
+from app.services.whatsapp_service import (
+    send_whatsapp_message,
+    NotificationType,
+    validate_phone_number
+)
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -169,3 +174,127 @@ async def mark_reminder_paid(
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Reminder not found")
     return {"message": "Reminder marked as paid"}
+
+
+@router.post("/payment-reminders/{reminder_id}/send")
+@limiter.limit("20/minute")
+async def send_payment_reminder(
+    request: Request,
+    reminder_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """
+    Send payment reminder via WhatsApp/SMS
+
+    This endpoint:
+    1. Retrieves the reminder and customer details
+    2. Formats a payment reminder message
+    3. Sends via WhatsApp service
+    4. Updates reminder status based on delivery result
+    """
+    # Get reminder
+    reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+
+    if reminder.get("status") == "sent":
+        return {"message": "Reminder already sent", "reminder": reminder}
+
+    # Get customer to retrieve phone number
+    customer = await database.db.customers.find_one({"id": reminder.get("customer_id")})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    phone = customer.get("phone")
+    if not phone:
+        raise HTTPException(status_code=400, detail="Customer phone number not found")
+
+    # Validate phone number
+    is_valid, result = validate_phone_number(phone)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=f"Invalid phone number: {result}")
+    phone_cleaned = result
+
+    # Format reminder message
+    customer_name = reminder.get("customer_name", customer.get("name", "Valued Customer"))
+    amount = reminder.get("amount", 0)
+    due_date = reminder.get("due_date", "")
+    reminder_type = reminder.get("reminder_type", "whatsapp")
+
+    message = f"""💰 *Payment Reminder*
+
+नमस्ते {customer_name},
+
+Gentle reminder about your pending payment.
+
+💵 *Amount:* ₹{amount:,.2f}
+📅 *Due Date:* {due_date}
+
+Please complete the payment at your earliest convenience.
+
+Payment Methods:
+• Cash
+• Card
+• UPI
+• Bank Transfer
+
+📞 Contact us for any queries.
+
+Thank you!
+Navrang Jewellers"""
+
+    # Send reminder based on type
+    send_result = {"success": False}
+
+    if reminder_type in ["whatsapp", "both"]:
+        send_result = await send_whatsapp_message(
+            phone=phone_cleaned,
+            message=message,
+            notification_type=NotificationType.PAYMENT_REMINDER
+        )
+    elif reminder_type == "sms":
+        # SMS service not implemented yet, log for now
+        logging.warning(f"SMS not implemented, would send to {phone_cleaned}: {message[:50]}...")
+        send_result = {"success": False, "error": "SMS service not implemented"}
+
+    # Update reminder status based on send result
+    if send_result.get("success"):
+        update_data = {
+            "status": "sent",
+            "sent_at": get_ist_now_isoformat(),
+            "whatsapp_sent": True if reminder_type in ["whatsapp", "both"] else False,
+            "sms_sent": True if reminder_type == "sms" else False
+        }
+        await database.db.payment_reminders.update_one(
+            {"id": reminder_id},
+            {"$set": update_data}
+        )
+        return {
+            "message": "Reminder sent successfully",
+            "result": send_result
+        }
+    else:
+        # Increment retry count on failure
+        retry_count = reminder.get("retry_count", 0) + 1
+        if retry_count >= 3:
+            await database.db.payment_reminders.update_one(
+                {"id": reminder_id},
+                {"$set": {
+                    "status": "failed",
+                    "retry_count": retry_count,
+                    "failed_at": get_ist_now_isoformat()
+                }}
+            )
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to send reminder after {retry_count} attempts: {send_result.get('error', 'Unknown error')}"
+            )
+        else:
+            await database.db.payment_reminders.update_one(
+                {"id": reminder_id},
+                {"$set": {"retry_count": retry_count}}
+            )
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to send reminder (will retry): {send_result.get('error', 'Unknown error')}"
+            )

@@ -1,0 +1,269 @@
+/**
+ * DASHBOARD.JS INTEGRATION SNIPPETS
+ *
+ * Copy and paste these snippets to integrate the enhanced MetricCard
+ * into your Dashboard.js file
+ *
+ * File: /frontend/src/pages/Dashboard.js
+ */
+
+//==============================================================================
+// SNIPPET 1: Add to imports section (around line 1-24)
+//==============================================================================
+
+// Add this line with the other imports:
+import MetricCard from '../components/dashboard/MetricCard';
+
+// Your imports should look like this:
+/*
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'sonner';
+import NotificationSystem from '../components/NotificationSystem';
+import ActivityFeed from '../components/dashboard/ActivityFeed';
+import GlobalSearch from '../components/GlobalSearch';
+import BiometricSettings from '../components/BiometricSettings';
+import MetricCard from '../components/dashboard/MetricCard';  // <-- ADD THIS
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+// ... rest of imports
+*/
+
+//==============================================================================
+// SNIPPET 2: Replace keyMetrics array (around line 179-213)
+//==============================================================================
+
+// DELETE the existing keyMetrics array and REPLACE with:
+
+const keyMetrics = [
+  {
+    title: "Today's Revenue",
+    value: metrics?.today_revenue ? (metrics.today_revenue / 1000).toFixed(1) : 0,
+    change: metrics?.revenue_change || 0,
+    icon: IndianRupee,
+    color: 'emerald',
+    details: 'Daily sales collection',
+    prefix: '₹',
+    suffix: 'K',
+    trendData: salesTrend.map(item => ({
+      date: item.date,
+      value: item.amount / 1000
+    })),
+    comparison: {
+      previous: metrics?.last_week_revenue ? (metrics.last_week_revenue / 1000).toFixed(1) : 0,
+      period: 'week'
+    }
+  },
+  {
+    title: 'Gold Inventory',
+    value: metrics?.inventory_balance || 0,
+    change: metrics?.inventory_change || 0,
+    icon: Package,
+    color: 'amber',
+    details: 'Available gold stock',
+    suffix: 'g',
+    trendData: salesTrend.map(item => ({
+      date: item.date,
+      value: metrics?.inventory_balance || 0
+    })),
+    comparison: {
+      previous: metrics?.last_month_inventory || 0,
+      period: 'month'
+    }
+  },
+  {
+    title: 'Pending Orders',
+    value: metrics?.pending_orders || 0,
+    change: metrics?.orders_change || 0,
+    icon: Package,
+    color: 'blue',
+    details: 'Orders in progress',
+    trendData: salesTrend.map(item => ({
+      date: item.date,
+      value: metrics?.pending_orders || 0
+    })),
+    comparison: {
+      previous: metrics?.last_week_orders || 0,
+      period: 'week'
+    }
+  },
+  {
+    title: 'Cash Flow',
+    value: ((metrics?.cash_receivables || 0) - (metrics?.cash_payables || 0)),
+    change: ((metrics?.cash_receivables || 0) - (metrics?.cash_payables || 0)) > 0 ? 5 : -2,
+    icon: TrendingUp,
+    color: 'purple',
+    details: `Receivables: ₹${(metrics?.cash_receivables || 0).toLocaleString('en-IN')}`,
+    prefix: '₹',
+    trendData: salesTrend.map(item => ({
+      date: item.date,
+      value: (item.receivables || 0) - (item.payables || 0)
+    })),
+    comparison: {
+      previous: metrics?.last_month_cashflow || 0,
+      period: 'month'
+    }
+  }
+];
+
+//==============================================================================
+// SNIPPET 3: Replace metrics rendering section (around line 413-440)
+//==============================================================================
+
+// FIND this section in the JSX:
+/*
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+  {keyMetrics.map((metric, idx) => {
+    const Icon = metric.icon;
+    const isPositive = metric.change >= 0;
+    return (
+      <Card
+        key={idx}
+        className="group relative overflow-hidden bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700 hover:border-emerald-400 dark:hover:border-emerald-600 transition-all duration-300 hover:scale-105 hover:shadow-xl p-4 md:p-6"
+      >
+        <div className="flex items-start justify-between mb-3">
+          <div className={`p-2 md:p-3 rounded-xl bg-gradient-to-br from-${metric.color}-500 to-${metric.color}-600`}>
+            <Icon className={`h-5 w-5 md:h-6 md:w-6 text-${metric.color}-600 dark:text-${metric.color}-400`} />
+          </div>
+          <div className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${
+            isPositive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
+          }`}>
+            {isPositive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+            {Math.abs(metric.change)}%
+          </div>
+        </div>
+        <p className="text-2xl md:text-3xl font-bold text-slate-800 dark:text-white mb-1">{metric.value}</p>
+        <p className="text-xs md:text-sm text-slate-600 dark:text-gray-400 font-medium">{metric.title}</p>
+        <p className="text-xs text-slate-500 dark:text-gray-500 mt-1">{metric.details}</p>
+      </Card>
+    );
+  })}
+</div>
+*/
+
+// REPLACE it with this much simpler version:
+
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+  {keyMetrics.map((metric, idx) => (
+    <MetricCard key={idx} {...metric} />
+  ))}
+</div>
+
+//==============================================================================
+// OPTIONAL: Add backend data fetching
+//==============================================================================
+
+// In your fetchDashboardData function (around line 74-111),
+// you might want to add these fields to the API response:
+
+/*
+const metricsData = await get('/analytics/dashboard-metrics');
+
+// Expected response structure:
+{
+  today_revenue: 125500,
+  revenue_change: 12.5,
+  inventory_balance: 485.25,
+  inventory_change: -2.3,
+  pending_orders: 23,
+  orders_change: 8.5,
+  cash_receivables: 625000,
+  cash_payables: 140000,
+  cashflow_change: 15.2,
+
+  // For comparison
+  last_week_revenue: 111500,
+  last_month_inventory: 497.5,
+  last_week_orders: 21,
+  last_month_cashflow: 421000
+}
+
+setMetrics(metricsData);
+*/
+
+//==============================================================================
+// VERIFICATION CHECKLIST
+//==============================================================================
+
+/*
+After integration, verify:
+
+[ ] Import statement added at top
+[ ] keyMetrics array replaced with new structure
+[ ] Metrics rendering section replaced with MetricCard component
+[ ] Cards display with icons and values
+[ ] Change percentages show correctly (green/red)
+[ ] Hover effects work (scale, icon animation)
+[ ] Sparkline charts display (if trendData provided)
+[ ] Expanded details show on hover (high/low/avg)
+[ ] Dark mode works correctly
+[ ] All 4 cards display (Revenue, Inventory, Orders, Cash Flow)
+[ ] No console errors
+[ ] Responsive on mobile/tablet/desktop
+*/
+
+//==============================================================================
+// TROUBLESHOOTING
+//==============================================================================
+
+/*
+Problem: Cards not displaying
+Solution: Check that metrics?.today_revenue exists in the API response
+
+Problem: Sparkline not showing
+Solution: Verify salesTrend array has 7 days of data with date and amount fields
+
+Problem: Icon not rendering
+Solution: Ensure icon is imported from lucide-react (e.g., import { IndianRupee } from 'lucide-react')
+
+Problem: Color not applying
+Solution: Check color prop is one of: emerald, amber, blue, purple, cyan, rose
+
+Problem: Animations not working
+Solution: Verify Framer Motion is installed (npm list framer-motion)
+
+Problem: Comparison not showing
+Solution: Ensure comparison.previous has a value and comparison.period is 'week' or 'month'
+*/
+
+//==============================================================================
+// QUICK TEST
+//==============================================================================
+
+/*
+To quickly test without full integration:
+
+1. Add to Dashboard.js after the imports:
+   const testMetrics = [
+     {
+       title: "Test Revenue",
+       value: 125.5,
+       change: 12.5,
+       icon: IndianRupee,
+       color: 'emerald',
+       details: 'Test metric',
+       prefix: '₹',
+       suffix: 'K',
+       trendData: [
+         { date: '2025-02-05', value: 95 },
+         { date: '2025-02-06', value: 110 },
+         { date: '2025-02-07', value: 105 },
+         { date: '2025-02-08', value: 125 },
+         { date: '2025-02-09', value: 115 },
+         { date: '2025-02-10', value: 130 },
+         { date: '2025-02-11', value: 125.5 }
+       ],
+       comparison: { previous: 111.5, period: 'week' }
+     }
+   ];
+
+2. Replace metrics rendering with:
+   <div className="grid grid-cols-4 gap-4">
+     {testMetrics.map((metric, idx) => (
+       <MetricCard key={idx} {...metric} />
+     ))}
+   </div>
+
+3. You should see one enhanced metric card
+*/
