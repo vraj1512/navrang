@@ -108,6 +108,9 @@ const CustomerInstallmentsPage = () => {
 
   // Modal open timestamps for protection
   const modalOpenedAt = useRef({});
+  
+  // Track active modal clicks
+  const modalClickProtection = useRef({});
 
   // Voucher state
   const [voucherData, setVoucherData] = useState(null);
@@ -657,13 +660,32 @@ const CustomerInstallmentsPage = () => {
     setter(true);
   };
 
-  const closeModalWithProtection = (modalName, setter) => {
-    // Prevent closing if modal just opened (within 400ms)
-    if (modalOpenedAt.current[modalName] && Date.now() - modalOpenedAt.current[modalName] < 400) {
-      console.log(`🚫 ${modalName} close prevented - too soon after open`);
-      return;
+  const closeModalWithProtection = (modalName, setter, force = false) => {
+    // Prevent closing if modal just opened (within 600ms) - protects against animation issues
+    const timeOpen = modalOpenedAt.current[modalName] ? Date.now() - modalOpenedAt.current[modalName] : Infinity;
+    if (!force && timeOpen < 600) {
+      console.log(`🚫 ${modalName} close prevented - only open for ${timeOpen}ms`);
+      return false;
     }
     setter(false);
+    delete modalOpenedAt.current[modalName];
+    return true;
+  };
+
+  // Handle backdrop clicks with extra protection
+  const handleBackdropClick = (modalName, setter, e) => {
+    // Only close if clicking the backdrop element directly
+    if (e.target !== e.currentTarget) return;
+    
+    // Check if we're still in the protection window
+    const timeOpen = modalOpenedAt.current[modalName] ? Date.now() - modalOpenedAt.current[modalName] : 0;
+    if (timeOpen < 600) {
+      console.log(`🚫 Backdrop click blocked for ${modalName} - too soon (${timeOpen}ms)`);
+      return;
+    }
+    
+    setter(false);
+    delete modalOpenedAt.current[modalName];
   };
 
   // Safe modal close handlers
@@ -1417,10 +1439,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseAddCustomerModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('addCustomer', setShowAddCustomerModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Add New Customer</h3>
               <button onClick={handleCloseAddCustomerModal} className="close-btn">
@@ -1468,10 +1488,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Edit Customer Modal */}
       {showEditCustomerModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseEditCustomerModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('editCustomer', setShowEditCustomerModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Edit Customer</h3>
               <button onClick={handleCloseEditCustomerModal} className="close-btn">
@@ -1519,10 +1537,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Plan Modal */}
       {showAddPlanModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseAddPlanModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('addPlan', setShowAddPlanModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Create Installment Plan</h3>
               <button onClick={handleCloseAddPlanModal} className="close-btn">
@@ -1597,10 +1613,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Record Payment Modal */}
       {showPaymentModal && selectedPlan && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleClosePaymentModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('payment', setShowPaymentModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Record Payment</h3>
               <button onClick={handleClosePaymentModal} className="close-btn">
@@ -1676,10 +1690,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Edit Payment Modal */}
       {showEditPaymentModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseEditPaymentModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('editPayment', setShowEditPaymentModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Edit Payment</h3>
               <button onClick={handleCloseEditPaymentModal} className="close-btn">
@@ -1741,10 +1753,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Set Reminder Modal (Plan) */}
       {showReminderModal && selectedPlan && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseReminderModal();
-        }}>
-          <div className="modal-content modal-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('reminder', setShowReminderModal, e)}>
+          <div className="modal-content modal-sm" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Set Reminder</h3>
               <button onClick={handleCloseReminderModal} className="close-btn">
@@ -1776,10 +1786,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Debit/Pending Bill Modal */}
       {showAddDebitModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseAddDebitModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('addDebit', setShowAddDebitModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Add Pending Bill</h3>
               <button onClick={handleCloseAddDebitModal} className="close-btn">
@@ -1841,10 +1849,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Record Debit Payment Modal */}
       {showDebitPaymentModal && selectedDebit && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseDebitPaymentModal();
-        }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('debitPayment', setShowDebitPaymentModal, e)}>
+          <div className="modal-content" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Record Payment</h3>
               <button onClick={handleCloseDebitPaymentModal} className="close-btn">
@@ -1920,10 +1926,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Set Reminder Modal (Debit) */}
       {showDebitReminderModal && selectedDebit && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseDebitReminderModal();
-        }}>
-          <div className="modal-content modal-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('debitReminder', setShowDebitReminderModal, e)}>
+          <div className="modal-content modal-sm" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Set Reminder</h3>
               <button onClick={handleCloseDebitReminderModal} className="close-btn">
@@ -1955,13 +1959,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Voucher Modal */}
       {showVoucherModal && generatedVoucher && (
-        <div className="modal-overlay voucher-modal-overlay" onClick={(e) => {
-          // Only close if clicking the backdrop directly, not the content
-          if (e.target === e.currentTarget) {
-            handleCloseVoucherModal();
-          }
-        }}>
-          <div className="modal-content modal-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay voucher-modal-overlay" onMouseDown={(e) => handleBackdropClick('voucher', setShowVoucherModal, e)}>
+          <div className="modal-content modal-lg" onMouseDown={(e) => e.stopPropagation()}}>
             <div className="modal-header voucher-header">
               <h3>Payment Receipt Generated!</h3>
               <button onClick={handleCloseVoucherModal} className="close-btn">
@@ -1998,10 +1997,8 @@ const CustomerInstallmentsPage = () => {
 
       {/* Confirm Dialog Modal */}
       {showConfirmModal && (
-        <div className="modal-overlay" onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseConfirmModal();
-        }}>
-          <div className="modal-content modal-sm confirm-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay" onMouseDown={(e) => handleBackdropClick('confirm', setShowConfirmModal, e)}>
+          <div className="modal-content modal-sm confirm-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className={`modal-header ${confirmConfig.confirmVariant === 'danger' ? 'danger-header' : 'success-header'}`}>
               <h3>
                 {confirmConfig.confirmVariant === 'danger' ? (
