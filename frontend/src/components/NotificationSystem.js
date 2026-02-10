@@ -218,7 +218,7 @@ const NotificationSystem = () => {
 
         {/* Redesigned Modern Dropdown with Glassmorphism */}
         {showDropdown && (
-          <div className="fixed right-2 left-2 sm:left-auto sm:right-auto sm:w-96 max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="fixed right-2 left-2 sm:right-4 sm:left-auto sm:w-96 sm:max-w-[400px] max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200" style={{ top: '60px' }}>
             {/* Header with Gradient */}
             <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 p-4">
               <div className="flex items-center justify-between">
