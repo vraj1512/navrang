@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { useModal } from '../components/ModalManager';
 import { toast } from 'sonner';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
@@ -11,48 +10,18 @@ import { Card } from '../components/ui/card';
 import {
   get, post, put, del,
   createCustomerDebit, getCustomerDebits, updateCustomerDebit, deleteCustomerDebit,
-  recordDebitPayment, getDebitPayments, updateInstallmentPayment, deleteInstallmentPayment
+  recordDebitPayment, updateInstallmentPayment, deleteInstallmentPayment
 } from '../utils/api';
 import { formatCurrency } from '../utils/numberToWords';
-import { generateVoucherImage, generateWhatsAppLink, shareToWhatsAppWithImage, downloadVoucherForWhatsApp } from '../utils/voucherGenerator';
-import { whatsappIntegration, shareToWhatsApp } from '../utils/whatsappIntegration';
-import {
-  checkAllReminders,
-  startReminderScheduler,
-  stopReminderScheduler,
-  isToday,
-  isOverdue,
-  formatISTTime,
-  isWithinNotificationWindow
-} from '../utils/notificationScheduler';
+import { generateVoucherImage } from '../utils/voucherGenerator';
 import Pagination from '../components/Pagination';
-import { Search, Grid, CalendarDays, LayoutGrid } from 'lucide-react';
+import { Search, X, Plus, Edit2, Trash2, Calendar, Bell, DollarSign, CheckCircle, AlertCircle } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
-
-// 🎨 NEW: Smart Installment Components
-import ProgressCard from '../components/installments/ProgressCard';
-import DebitProgressCard from '../components/installments/DebitProgressCard';
-import InstallmentCalendar from '../components/installments/InstallmentCalendar';
-
-// Modular Components
-import CustomerList from '../components/customer-installments/CustomerList';
-import CustomerDetails from '../components/customer-installments/CustomerDetails';
-import InstallmentPlansView from '../components/customer-installments/InstallmentPlansView';
-import DebitManagement from '../components/customer-installments/DebitManagement';
-import PaymentModals from '../components/customer-installments/PaymentModals';
-
-// NEW: Modal Content Components (used with ModalContext)
-import DebitPaymentContent from '../components/customer-installments/modal-contents/DebitPaymentContent';
-import InstallmentPaymentContent from '../components/customer-installments/modal-contents/InstallmentPaymentContent';
-import ReminderContent from '../components/customer-installments/modal-contents/ReminderContent';
-import VoucherContent from '../components/customer-installments/modal-contents/VoucherContent';
-
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isStaff } = useAuth();
-  const { openModal, closeModal } = useModal();
-  
+
   // Main state
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -75,23 +44,50 @@ const CustomerInstallments = () => {
   const [showDeleted, setShowDeleted] = useState(false);
 
   // UI state
-  const [activeTab, setActiveTab] = useState('installments'); // installments, debits, pending_bills
-  const [viewMode, setViewMode] = useState('grid'); // 🎨 NEW: grid or calendar
-  const [showAddCustomer, setShowAddCustomer] = useState(false);
-  const [showEditCustomer, setShowEditCustomer] = useState(false);
-  const [showAddPlan, setShowAddPlan] = useState(false);
-  const [showAddDebit, setShowAddDebit] = useState(false);
-  const [showAddPendingBill, setShowAddPendingBill] = useState(false);
-  const [showPendingBillPayment, setShowPendingBillPayment] = useState(false);
-  const [showVoucherModal, setShowVoucherModal] = useState(false);
-  const [planPaymentContext, setPlanPaymentContext] = useState(null);
-  const [debitPaymentContext, setDebitPaymentContext] = useState(null);
-  const [followUpTarget, setFollowUpTarget] = useState(null); // { type: 'debit'|'plan', data: {...} }
-  const [followUpDate, setFollowUpDate] = useState('');
+  const [activeTab, setActiveTab] = useState('installments');
+  const [viewMode, setViewMode] = useState('grid');
 
-  // Notification state
-  const [reminderSchedulerId, setReminderSchedulerId] = useState(null);
-  const [showReminders, setShowReminders] = useState(false);
+  // ============ INLINE MODAL STATES ============
+  const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
+  const [showEditCustomerModal, setShowEditCustomerModal] = useState(false);
+  const [showAddPlanModal, setShowAddPlanModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showDebitModal, setShowDebitModal] = useState(false);
+  const [showDebitPaymentModal, setShowDebitPaymentModal] = useState(false);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
+
+  // Form state
+  const [customerForm, setCustomerForm] = useState({
+    name: '', contact: '', address: ''
+  });
+
+  const [planForm, setPlanForm] = useState({
+    customer_id: '', total_amount: '', installment_amount: '',
+    frequency: 'monthly', due_day: '', start_date: ''
+  });
+
+  const [paymentForm, setPaymentForm] = useState({
+    plan_id: '', amount: '', payment_date: new Date().toISOString().split('T')[0],
+    payment_type: 'regular', payment_method: 'cash', notes: ''
+  });
+
+  const [debitForm, setDebitForm] = useState({
+    customer_id: '', total_amount: '', description: '', due_date: ''
+  });
+
+  const [debitPaymentForm, setDebitPaymentForm] = useState({
+    payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
+    payment_method: 'cash', notes: ''
+  });
+
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [selectedDebit, setSelectedDebit] = useState(null);
+  const [followUpTarget, setFollowUpTarget] = useState(null);
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [generatedVoucher, setGeneratedVoucher] = useState(null);
+  const [voucherData, setVoucherData] = useState(null);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -102,325 +98,6 @@ const CustomerInstallments = () => {
     confirmText: 'Confirm',
     confirmVariant: 'default',
   });
-
-  // Form state
-  const [customerForm, setCustomerForm] = useState({
-    name: '', contact: '', address: ''
-  });
-  
-  const [planForm, setPlanForm] = useState({
-    customer_id: '', total_amount: '', installment_amount: '',
-    frequency: 'monthly', due_day: '', start_date: ''
-  });
-  
-
-  const [editPaymentForm, setEditPaymentForm] = useState({
-    amount: '', payment_date: '', payment_type: 'regular', payment_method: 'cash', notes: ''
-  });
-
-  const [debitForm, setDebitForm] = useState({
-    customer_id: '', total_amount: '', owed_amount: '', description: '', due_date: ''
-  });
-
-  const [pendingBillForm, setPendingBillForm] = useState({
-    customer_id: '', bill_amount: '', paid_amount: '',
-    due_date: '', bill_details: '', payment_method: 'cash'
-  });
-
-  const [pendingBillPaymentForm, setPendingBillPaymentForm] = useState({
-    payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
-    payment_method: 'cash', notes: ''
-  });
-
-  // Selection state
-  const [pendingBills, setPendingBills] = useState([]);
-  const [selectedPendingBill, setSelectedPendingBill] = useState(null);
-  const [editingCustomer, setEditingCustomer] = useState(null);
-  const [editingPayment, setEditingPayment] = useState(null);
-  const [selectedDebit, setSelectedDebit] = useState(null);
-  const [debitPaymentForm, setDebitPaymentForm] = useState({
-    payment_amount: '',
-    payment_date: new Date().toISOString().split('T')[0],
-    payment_method: 'cash',
-    notes: ''
-  });
-  const [generatedVoucher, setGeneratedVoucher] = useState(null);
-  const [voucherData, setVoucherData] = useState(null);
-
-  // 🔥 NEW MODAL SYSTEM - Using ModalContext (No more propagation issues!)
-
-  /**
-   * Open Installment Payment Modal (NEW - Uses ModalContext)
-   */
-  const openInstallmentPaymentModal = (plan) => {
-    console.log('🟢 Opening installment payment modal (NEW SYSTEM) for plan:', plan.id);
-
-    const modalId = openModal(
-      <InstallmentPaymentContent
-        plan={plan}
-        paymentForm={{
-          plan_id: plan.id,
-          amount: plan.installment_amount?.toString() || '',
-          payment_date: new Date().toISOString().split('T')[0],
-          payment_type: 'regular',
-          payment_method: 'cash',
-          notes: ''
-        }}
-        onFormChange={(field, value) => {
-          console.log(`📝 Form field changed: ${field} = ${value}`);
-        }}
-        onSubmit={async (formData) => {
-          console.log('💰 Submitting installment payment with form data:', formData);
-
-          // Prevent double submission
-          if (isSubmittingPayment) {
-            console.log('⚠️ Already submitting payment, ignoring');
-            return;
-          }
-
-          setIsSubmittingPayment(true);
-
-          try {
-            // Use the formData passed from the component
-            const paymentPayload = {
-              plan_id: plan.id,
-              amount: parseFloat(formData.amount),
-              payment_date: formData.payment_date,
-              payment_type: formData.payment_type || 'regular',
-              payment_method: formData.payment_method || 'cash',
-              notes: formData.notes || ''
-            };
-
-            console.log('📤 Sending payment payload:', paymentPayload);
-            const response = await post('/installment-payments', paymentPayload);
-            toast.success('✅ Payment recorded successfully!');
-
-            // Close modal
-            closeModal(modalId);
-
-            // Refresh data
-            await Promise.all([
-              fetchCustomerData(selectedCustomer.id),
-              fetchPlanDetails(plan.id)
-            ]);
-
-            // Generate voucher after successful payment
-            try {
-              console.log('🎫 Generating voucher for payment:', response.data);
-              const planResponse = await get(`/installment-plans/${plan.id}`);
-              const freshPlanData = planResponse.data;
-
-              // Use the proper generatePaymentVoucher function that formats data correctly
-              await generatePaymentVoucher(response.data, freshPlanData);
-            } catch (voucherError) {
-              console.error('❌ Voucher generation error:', voucherError);
-              toast.error('Payment recorded but voucher generation failed. Check payment history.');
-            }
-
-          } catch (error) {
-            console.error('❌ Payment error:', error);
-            toast.error(error.response?.data?.detail || 'Failed to record payment');
-          } finally {
-            setIsSubmittingPayment(false);
-          }
-        }}
-        onCancel={() => {
-          console.log('❌ Installment payment cancelled');
-          closeModal(modalId);
-        }}
-      />,
-      {
-        title: '💰 Record Installment Payment',
-        size: 'md',
-        closeOnBackdrop: false, // Prevent accidental closes
-        showCloseButton: true
-      }
-    );
-  };
-
-  /**
-   * Open Debit Payment Modal (NEW - Uses ModalContext)
-   */
-  const openDebitPaymentModal = (debit) => {
-    console.log('🟢 Opening debit payment modal (NEW SYSTEM) for debit:', debit.id);
-
-    const modalId = openModal(
-      <DebitPaymentContent
-        debit={debit}
-        paymentForm={{
-          payment_amount: '',
-          payment_date: new Date().toISOString().split('T')[0],
-          payment_method: 'cash',
-          notes: ''
-        }}
-        onFormChange={(field, value) => {
-          console.log(`📝 Debit form field changed: ${field} = ${value}`);
-        }}
-        onSubmit={async (formData) => {
-          console.log('💰 Submitting debit payment with form data:', formData);
-
-          if (!formData.payment_amount) {
-            toast.error('Payment amount is required');
-            return;
-          }
-
-          try {
-            const paymentPayload = {
-              payment_amount: parseFloat(formData.payment_amount),
-              payment_date: formData.payment_date,
-              payment_method: formData.payment_method || 'cash',
-              notes: formData.notes || ''
-            };
-
-            console.log('📤 Sending debit payment payload:', paymentPayload);
-            await recordDebitPayment(debit.id, paymentPayload);
-            toast.success('✅ Payment recorded successfully!');
-
-            // Close modal
-            closeModal(modalId);
-
-            // Refresh data
-            await Promise.all([
-              fetchCustomerDebits(selectedCustomer.id),
-              fetchCustomerData(selectedCustomer.id)
-            ]);
-
-          } catch (error) {
-            console.error('❌ Debit payment error:', error);
-            toast.error(error.response?.data?.detail || 'Failed to record payment');
-          }
-        }}
-        onCancel={() => {
-          console.log('❌ Debit payment cancelled');
-          closeModal(modalId);
-        }}
-      />,
-      {
-        title: '💰 Record Debit Payment',
-        size: 'md',
-        closeOnBackdrop: false,
-        showCloseButton: true
-      }
-    );
-  };
-
-  /**
-   * Open Reminder Modal (NEW - Uses ModalContext)
-   */
-  const openReminderModal = (type, item) => {
-    console.log('🟢 Opening reminder modal (NEW SYSTEM) for:', type, item.id);
-
-    if (!item) {
-      toast.error('Unable to open reminder - no data found');
-      return;
-    }
-
-    // Normalize debit data if needed
-    let normalizedItem = item;
-    if (type === 'debit' && item.customer_debit_id) {
-      normalizedItem = {
-        ...item,
-        id: item.customer_debit_id,
-        _id: item.id || item._id,
-      };
-    }
-
-    let reminderDateState = '';
-
-    const modalId = openModal(
-      <ReminderContent
-        item={normalizedItem}
-        itemType={type}
-        reminderDate={reminderDateState}
-        onDateChange={(newDate) => {
-          console.log(`📅 Reminder date changed: ${newDate}`);
-          reminderDateState = newDate;
-        }}
-        onSubmit={async () => {
-          console.log('🔔 Setting reminder for:', type, reminderDateState);
-
-          if (!reminderDateState) {
-            toast.error('Please select a follow-up date');
-            return;
-          }
-
-          try {
-            const endpoint = type === 'debit'
-              ? `/customer-debits/${normalizedItem.id}`
-              : `/installment-plans/${normalizedItem.id}`;
-
-            await put(endpoint, { follow_up_date: reminderDateState });
-            toast.success(`✅ Reminder set for ${new Date(reminderDateState).toLocaleDateString('en-IN')}`);
-
-            // Close modal
-            closeModal(modalId);
-
-            // Refresh data
-            if (type === 'debit') {
-              await fetchCustomerDebits(selectedCustomer.id);
-            } else {
-              await fetchCustomerData(selectedCustomer.id);
-            }
-
-          } catch (error) {
-            console.error('❌ Reminder error:', error);
-            toast.error('Failed to set reminder');
-          }
-        }}
-        onCancel={() => {
-          console.log('❌ Reminder cancelled');
-          closeModal(modalId);
-        }}
-      />,
-      {
-        title: '🔔 Set Follow-up Reminder',
-        size: 'md',
-        closeOnBackdrop: true,
-        showCloseButton: true
-      }
-    );
-  };
-
-  /**
-   * Open Voucher Modal (NEW - Uses ModalContext)
-   */
-  const openVoucherModal = (voucherUrl, paymentData, planData) => {
-    console.log('🟢 Opening voucher modal (NEW SYSTEM)');
-
-    const modalId = openModal(
-      <VoucherContent
-        voucherUrl={voucherUrl}
-        onDownload={() => {
-          console.log('📥 Downloading voucher');
-          const link = document.createElement('a');
-          link.href = voucherUrl;
-          link.download = `payment-voucher-${Date.now()}.png`;
-          link.click();
-          toast.success('Voucher downloaded!');
-        }}
-        onShare={async () => {
-          console.log('📤 Sharing voucher via WhatsApp');
-          try {
-            await shareToWhatsAppWithImage(voucherUrl, paymentData, planData);
-            toast.success('Opening WhatsApp...');
-          } catch (error) {
-            console.error('❌ Share error:', error);
-            toast.error('Failed to share voucher');
-          }
-        }}
-        onClose={() => {
-          console.log('❌ Voucher modal closed');
-          closeModal(modalId);
-        }}
-      />,
-      {
-        title: 'Payment Voucher Generated! 🎉',
-        size: 'lg',
-        closeOnBackdrop: true,
-        showCloseButton: true
-      }
-    );
-  };
 
   // Access control
   useEffect(() => {
@@ -435,28 +112,6 @@ const CustomerInstallments = () => {
     fetchCustomers();
   }, [currentPage, searchTerm, showDeleted]);
 
-  // Start notification scheduler when component mounts
-  useEffect(() => {
-    // CRITICAL FIX #44: Capture schedulerId in closure to prevent memory leak
-    let schedulerId = null;
-
-    // Check reminders immediately
-    if (customers.length > 0 && (installmentPlans.length > 0 || customerDebits.length > 0)) {
-      checkAllReminders(installmentPlans, customerDebits, customers);
-
-      // Start scheduler (checks every hour)
-      schedulerId = startReminderScheduler(installmentPlans, customerDebits, customers);
-      setReminderSchedulerId(schedulerId);
-    }
-
-    // Cleanup on unmount - use local variable, not state (prevents closure bug)
-    return () => {
-      if (schedulerId) {
-        stopReminderScheduler(schedulerId);
-      }
-    };
-  }, [customers, installmentPlans, customerDebits]);
-
   // API Functions
   const fetchCustomers = async () => {
     try {
@@ -470,25 +125,20 @@ const CustomerInstallments = () => {
 
       const response = await get(`/customers?${params.toString()}`);
 
-      // Handle paginated response - backend returns "customers" key
       if (response.data.customers) {
         setCustomers(response.data.customers);
         setTotalPages(response.data.total_pages);
         setTotalItems(response.data.total);
       } else if (response.data.items) {
-        // Legacy support for old "items" key
         setCustomers(response.data.items);
         setTotalPages(response.data.total_pages);
         setTotalItems(response.data.total);
       } else {
-        // Fallback for old non-paginated response
         setCustomers(response.data);
       }
     } catch (error) {
       console.error('Error fetching customers:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to load customers: ${errorMsg}`);
+      toast.error('Failed to load customers');
     } finally {
       setIsLoading(false);
       setLoading(false);
@@ -498,7 +148,7 @@ const CustomerInstallments = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     setSearchTerm(searchInput);
-    setCurrentPage(1); // Reset to first page on search
+    setCurrentPage(1);
   };
 
   const handleClearSearch = () => {
@@ -517,120 +167,59 @@ const CustomerInstallments = () => {
       setCustomerBalance(balanceResponse.data);
     } catch (error) {
       console.error('Error fetching customer data:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to load customer data: ${errorMsg}`);
+      toast.error('Failed to load customer data');
     }
   };
 
-  const normalizeDebit = (debit) => {
-    if (!debit) return null;
-    const normalizedId = debit.id || debit._id;
-    return {
-      ...debit,
-      id: normalizedId,
-      _id: normalizedId,
-    };
-  };
-
-  const fetchCustomerDebits = async (customerId, { silent = false } = {}) => {
-    if (!customerId) {
-      if (!silent) {
-        toast.error('No customer selected.');
-      }
-      return [];
-    }
+  const fetchCustomerDebits = async (customerId) => {
+    if (!customerId) return [];
 
     try {
       const response = await getCustomerDebits({ customer_id: customerId });
-      console.log('📋 Response data:', response.data);
-      console.log('📋 Response structure:', {
-        hasItems: !!response.data?.items,
-        hasData: !!response.data?.data,
-        isArray: Array.isArray(response.data),
-        keys: response.data ? Object.keys(response.data) : []
-      });
-
-      // Ensure we always set an array
       let debitsArray = [];
 
-      // CRITICAL FIX: Check for paginated response FIRST (items array)
       if (response.data && Array.isArray(response.data.items)) {
         debitsArray = response.data.items;
       } else if (Array.isArray(response.data)) {
         debitsArray = response.data;
       } else if (response.data && Array.isArray(response.data.data)) {
         debitsArray = response.data.data;
-      } else if (response.data && typeof response.data === 'object' && response.data.debit_amount !== undefined) {
-        // Single debit object (not pagination object)
-        console.log('✅ Found single debit object');
-        debitsArray = [response.data];
       } else {
-        // Default to empty array if data is weird
-        console.warn('⚠️ Customer debits response format not recognized, defaulting to []');
-        console.warn('Response data:', response.data);
         debitsArray = [];
       }
 
-      console.log(`📊 Extracted ${debitsArray.length} debits from response`);
-
-      // DON'T filter out ₹0 bills - they might be legitimate
-      // Only filter out completely empty/invalid objects
       const validDebits = debitsArray.filter(debit => {
-        // Must have an ID and customer_id to be valid
-        if (!debit.id && !debit._id) {
-          console.log('⚠️ Filtering out debit without ID:', debit);
-          return false;
-        }
-        if (!debit.customer_id) {
-          console.log('⚠️ Filtering out debit without customer_id:', debit);
-          return false;
-        }
-        // If it looks like a pagination wrapper object (has items, total, page), filter it out
-        if (debit.items !== undefined || debit.total !== undefined || debit.page !== undefined) {
-          console.log('⚠️ Filtering out pagination wrapper object:', debit);
-          return false;
-        }
+        if (!debit.id && !debit._id) return false;
+        if (!debit.customer_id) return false;
         return true;
       });
 
-      console.log('✅ Valid debits after filtering:', validDebits.length, 'of', debitsArray.length);
-      console.log('✅ All debits:', validDebits);
-      const normalizedDebits = validDebits.map(normalizeDebit).filter(Boolean);
+      const normalizedDebits = validDebits.map(debit => ({
+        ...debit,
+        id: debit.id || debit._id,
+      }));
+
       setCustomerDebits(normalizedDebits);
       return normalizedDebits;
     } catch (error) {
-      console.error('❌ Error fetching customer debits:', error);
-      console.error('Error details:', error.response?.data);
-      setCustomerDebits([]); // Always set to empty array on error
-      if (!silent) {
-        toast.error('Failed to load customer pending bills.');
-      }
+      console.error('Error fetching customer debits:', error);
+      setCustomerDebits([]);
       return [];
     }
   };
 
   const fetchPlanDetails = async (planId) => {
     try {
-      console.log('🔍 Fetching plan details for planId:', planId);
       const [scheduleResponse, paymentsResponse] = await Promise.all([
         get(`/installment-plans/${planId}/schedule`),
         get(`/installment-plans/${planId}/payments`)
       ]);
-      console.log('📊 Payments API response:', paymentsResponse);
-      console.log('📊 Payments data:', paymentsResponse.data);
-      console.log('📊 Payments count:', paymentsResponse.data?.length || 0);
 
       setInstallmentSchedule(scheduleResponse.data);
       setInstallmentPayments(paymentsResponse.data);
-
-      console.log('✅ Set installmentPayments state to:', paymentsResponse.data);
     } catch (error) {
-      console.error('❌ Error fetching plan details:', error);
-      console.error('❌ Error response:', error.response);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to load plan details: ${errorMsg}`);
+      console.error('Error fetching plan details:', error);
+      toast.error('Failed to load plan details');
     }
   };
 
@@ -646,12 +235,6 @@ const CustomerInstallments = () => {
     setSelectedPlan(null);
   };
 
-  const handlePlanSelect = async (plan) => {
-    setSelectedPlan(plan);
-    // Payment form is now managed in modal context, not here
-    await fetchPlanDetails(plan.id);
-  };
-
   // Customer Operations
   const handleAddCustomer = async (e) => {
     e.preventDefault();
@@ -664,13 +247,11 @@ const CustomerInstallments = () => {
       const response = await post('/customers', customerForm);
       setCustomers([...customers, response.data]);
       setCustomerForm({ name: '', contact: '', address: '' });
-      setShowAddCustomer(false);
+      setShowAddCustomerModal(false);
       toast.success('Customer added successfully');
-      await fetchCustomers(); // Refresh the list
+      await fetchCustomers();
     } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to add customer: ${errorMsg}`);
+      toast.error(error.response?.data?.detail || 'Failed to add customer');
     }
   };
 
@@ -681,7 +262,7 @@ const CustomerInstallments = () => {
       contact: customer.contact || '',
       address: customer.address || ''
     });
-    setShowEditCustomer(true);
+    setShowEditCustomerModal(true);
   };
 
   const handleUpdateCustomer = async (e) => {
@@ -694,21 +275,16 @@ const CustomerInstallments = () => {
     try {
       await put(`/customers/${editingCustomer.id}`, customerForm);
       toast.success('Customer updated successfully');
-      setShowEditCustomer(false);
+      setShowEditCustomerModal(false);
       setEditingCustomer(null);
       setCustomerForm({ name: '', contact: '', address: '' });
-
-      // Refresh customer list
       await fetchCustomers();
 
-      // If this was the selected customer, refresh their data
       if (selectedCustomer?.id === editingCustomer.id) {
         setSelectedCustomer({ ...editingCustomer, ...customerForm });
       }
     } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to update customer: ${errorMsg}`);
+      toast.error(error.response?.data?.detail || 'Failed to update customer');
     }
   };
 
@@ -718,116 +294,38 @@ const CustomerInstallments = () => {
 
     setConfirmDialog({
       open: true,
-      title: 'Soft Delete Customer',
-      description: `Are you sure you want to delete ${customerName}?\n\nThis is a SOFT DELETE - customer will be hidden but data preserved.\nYou can restore them later using "Show Deleted Customers" toggle.`,
+      title: 'Delete Customer',
+      description: `Are you sure you want to delete ${customerName}?`,
       confirmText: 'Delete',
       confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
           await del(`/customers/${customerId}`);
-          toast.success('Customer soft deleted successfully');
+          toast.success('Customer deleted successfully');
 
-          // Clear selection if deleted customer was selected
           if (selectedCustomer?.id === customerId) {
             setSelectedCustomer(null);
             setInstallmentPlans([]);
             setCustomerDebits([]);
           }
 
-          // Refresh customer list
           await fetchCustomers();
         } catch (error) {
-          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-          toast.error(`Failed to delete customer: ${errorMsg}`);
+          toast.error(error.response?.data?.detail || 'Failed to delete customer');
         }
       },
     });
   };
 
-  const handleRestoreCustomer = (customerId) => {
-    const customer = customers.find(c => c.id === customerId);
-    const customerName = customer?.name || 'this customer';
-
-    setConfirmDialog({
-      open: true,
-      title: 'Restore Customer',
-      description: `Restore ${customerName}?\n\nCustomer will reappear in the active customer list with all their data intact.`,
-      confirmText: 'Restore',
-      confirmVariant: 'default',
-      onConfirm: async () => {
-        try {
-          await post(`/customers/${customerId}/restore`, {});
-          toast.success(`Customer ${customerName} restored successfully!`);
-
-          // Refresh customer list
-          await fetchCustomers();
-        } catch (error) {
-          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-          toast.error(`Failed to restore customer: ${errorMsg}`);
-        }
-      },
-    });
-  };
-
-  const handleForceDeleteCustomer = (customerId) => {
-    const customer = customers.find(c => c.id === customerId);
-    const customerName = customer?.name || 'this customer';
-
-    setConfirmDialog({
-      open: true,
-      title: '🔥 PERMANENT DELETE - DANGER ZONE',
-      description: `⚠️ PERMANENTLY DELETE ${customerName}?\n\n🚨 THIS CANNOT BE UNDONE!\n\nThis will PERMANENTLY remove:\n- Customer record\n- All installment plans\n- All payment history\n- All pending bills\n- All reminders\n\nOnly use this for testing or data cleanup.\n\nType "DELETE" in the next confirmation to proceed.`,
-      confirmText: 'Force Delete',
-      confirmVariant: 'destructive',
-      onConfirm: async () => {
-        try {
-          await del(`/customers/${customerId}?force=true`);
-          toast.success(`Customer ${customerName} permanently deleted`);
-
-          // Clear selection if deleted customer was selected
-          if (selectedCustomer?.id === customerId) {
-            setSelectedCustomer(null);
-            setInstallmentPlans([]);
-            setCustomerDebits([]);
-          }
-
-          // Refresh customer list
-          await fetchCustomers();
-        } catch (error) {
-          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-          const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-          toast.error(`Failed to force delete customer: ${errorMsg}`);
-        }
-      },
-    });
-  };
-
-  // Installment Operations
-  const [isSubmittingPlan, setIsSubmittingPlan] = useState(false);
-  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
-
+  // Installment Plan Operations
   const handleAddPlan = async (e) => {
     e.preventDefault();
 
-    // CRITICAL FIX #32: Prevent double-submission
-    if (isSubmittingPlan) return;
-
-    // CRITICAL FIX #46: Validate ALL required fields before submission
     if (!planForm.total_amount || !planForm.installment_amount || !planForm.due_day || !planForm.start_date) {
       toast.error('Please fill all required fields');
       return;
     }
 
-    // Validate due_day is a valid number (1-31 for monthly)
-    const dueDay = parseInt(planForm.due_day);
-    if (isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
-      toast.error('Due day must be between 1 and 31');
-      return;
-    }
-
-    setIsSubmittingPlan(true);
     try {
       await post('/installment-plans', {
         ...planForm,
@@ -835,533 +333,241 @@ const CustomerInstallments = () => {
         installment_amount: parseFloat(planForm.installment_amount),
         due_day: parseInt(planForm.due_day)
       });
-      
+
       setPlanForm({
         customer_id: selectedCustomer?.id || '',
         total_amount: '', installment_amount: '', frequency: 'monthly',
         due_day: '', start_date: ''
       });
-      setShowAddPlan(false);
+      setShowAddPlanModal(false);
       toast.success('Installment plan created successfully');
-      
+
       if (selectedCustomer) {
         await fetchCustomerData(selectedCustomer.id);
       }
     } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to create installment plan: ${errorMsg}`);
-    } finally {
-      // CRITICAL FIX #32: Always reset submitting state
-      setIsSubmittingPlan(false);
+      toast.error(error.response?.data?.detail || 'Failed to create installment plan');
     }
   };
 
+  const handlePlanSelect = async (plan) => {
+    setSelectedPlan(plan);
+    await fetchPlanDetails(plan.id);
+  };
+
+  // Payment Operations
   const handleRecordPayment = async (e) => {
     e.preventDefault();
 
-    // CRITICAL FIX #32: Prevent double-submission
-    if (isSubmittingPayment) return;
-
-    if (!planPaymentContext?.form?.amount || !planPaymentContext?.form?.payment_date) {
+    if (!paymentForm.amount || !paymentForm.payment_date) {
       toast.error('Please fill all required fields');
       return;
     }
 
-    setIsSubmittingPayment(true);
-
-    let paymentResponse = null;
-
     try {
-      // Record payment
       const response = await post('/installment-payments', {
-        ...planPaymentContext.form,
-        amount: parseFloat(planPaymentContext.form.amount)
+        plan_id: paymentForm.plan_id,
+        amount: parseFloat(paymentForm.amount),
+        payment_date: paymentForm.payment_date,
+        payment_type: paymentForm.payment_type || 'regular',
+        payment_method: paymentForm.payment_method || 'cash',
+        notes: paymentForm.notes || ''
       });
 
-      paymentResponse = response;
-      console.log('💰 Payment response:', response.data);
-
       toast.success('Payment recorded successfully!');
+      setShowPaymentModal(false);
+      setPaymentForm({
+        plan_id: '', amount: '', payment_date: new Date().toISOString().split('T')[0],
+        payment_type: 'regular', payment_method: 'cash', notes: ''
+      });
 
-      // Close modal
-      setPlanPaymentContext(null);
-
-      // CRITICAL FIX #56: Fetch fresh plan data and pass directly to voucher generator
-      // Previous: Fetched data into state, but voucher used stale state (race condition!)
-      // Now: Pass fresh data directly to voucher generator without relying on state
-
-      let freshPlanData = null;
       if (selectedPlan?.id) {
-        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
-        freshPlanData = planResponse.data;
-        // Also update state for UI
         await fetchPlanDetails(selectedPlan.id);
       }
       if (selectedCustomer?.id) {
         await fetchCustomerData(selectedCustomer.id);
       }
 
+      // Generate voucher
+      try {
+        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
+        const freshPlanData = planResponse.data;
+
+        const voucherInfo = {
+          customerName: selectedCustomer?.name || 'Customer',
+          amountReceived: parseFloat(paymentForm.amount),
+          date: paymentForm.payment_date,
+          receiptNo: `NJ${Date.now()}`,
+          paymentMethod: paymentForm.payment_method || 'cash',
+          remainingBalance: freshPlanData.remaining_amount || 0
+        };
+
+        const voucherImage = await generateVoucherImage(voucherInfo);
+        setGeneratedVoucher(voucherImage);
+        setVoucherData(voucherInfo);
+        setShowVoucherModal(true);
+      } catch (voucherError) {
+        console.error('Voucher generation error:', voucherError);
+      }
     } catch (error) {
-      console.error('Payment error:', error);
-      console.error('Full error response:', JSON.stringify(error.response?.data, null, 2));
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || "Unknown error";
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to record payment: ${errorMsg}`);
-      return;  // Don't try to generate voucher if payment failed
-    } finally {
-      // CRITICAL FIX #32: Always reset submitting state
-      setIsSubmittingPayment(false);
-    }
-
-    // CRITICAL FIX: Generate voucher AFTER payment is recorded (separate error handling)
-    // This ensures payment success message is shown even if voucher generation fails
-    // Use setTimeout to prevent click event propagation from closing the voucher modal
-    if (paymentResponse) {
-      setTimeout(async () => {
-        try {
-          console.log('🎫 Starting voucher generation after delay...');
-          const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
-          const freshPlanData = planResponse.data;
-          await generatePaymentVoucher(paymentResponse.data, freshPlanData);
-        } catch (voucherError) {
-          console.error('❌ Voucher generation error:', voucherError);
-          toast.error('Payment successful, but voucher generation failed. Please try again from payment history.');
-        }
-      }, 600); // CRITICAL: Must be > modal protection time (500ms)
+      toast.error(error.response?.data?.detail || 'Failed to record payment');
     }
   };
 
-  // Edit Payment Operations
-  const handleEditPayment = (payment) => {
-    setEditingPayment(payment);
-    setEditPaymentForm({
-      amount: payment.amount.toString(),
-      payment_date: payment.payment_date,
-      payment_method: payment.payment_method || 'cash',
-      notes: payment.notes || ''
+  const openPaymentModal = (plan) => {
+    setSelectedPlan(plan);
+    setPaymentForm({
+      plan_id: plan.id,
+      amount: plan.installment_amount?.toString() || '',
+      payment_date: new Date().toISOString().split('T')[0],
+      payment_type: 'regular',
+      payment_method: 'cash',
+      notes: ''
     });
-    // Modal visibility driven by editingPayment state
+    setShowPaymentModal(true);
   };
 
-  const handleUpdatePayment = async (e) => {
-    e.preventDefault();
-    if (!editPaymentForm.amount || !editPaymentForm.payment_date) {
-      toast.error('Please fill all required fields');
-      return;
-    }
-
-    try {
-      await updateInstallmentPayment(editingPayment.id, {
-        amount: parseFloat(editPaymentForm.amount),
-        payment_date: editPaymentForm.payment_date,
-        payment_method: editPaymentForm.payment_method,
-        notes: editPaymentForm.notes
-      });
-      
-      toast.success('Payment updated successfully');
-      setEditingPayment(null);
-      
-      // Refresh data
-      await fetchCustomerData(selectedCustomer.id);
-      await fetchPlanDetails(selectedPlan.id);
-    } catch (error) {
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to update payment: ${errorMsg}`);
-    }
-  };
-
-  const handleDeletePayment = (paymentId, paymentAmount) => {
-    setConfirmDialog({
-      open: true,
-      title: 'Delete Payment',
-      description: `Are you sure you want to delete this payment${paymentAmount ? ` of ₹${paymentAmount.toLocaleString('en-IN')}` : ''}?\n\nThis action cannot be undone.`,
-      confirmText: 'Delete',
-      confirmVariant: 'destructive',
-      onConfirm: async () => {
-        try {
-          const result = await deleteInstallmentPayment(paymentId);
-
-          if (result.data.requires_approval) {
-            toast.info('Payment deletion request sent for admin approval');
-          } else {
-            toast.success('Payment deleted successfully');
-          }
-
-          // Refresh data
-          await fetchCustomerData(selectedCustomer.id);
-          await fetchPlanDetails(selectedPlan.id);
-        } catch (error) {
-          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-          toast.error(`Failed to delete payment: ${errorMsg}`);
-        }
-      },
-    });
-  };
-
-  // Customer Debit Operations (Pending Bills)
+  // Debit Operations
   const handleAddDebit = async (e) => {
     e.preventDefault();
 
-    const totalAmount = parseFloat(debitForm.total_amount);
-    const owedAmount = parseFloat(debitForm.owed_amount);
-
-    if (!totalAmount || !owedAmount || !debitForm.due_date) {
+    if (!debitForm.total_amount || !debitForm.due_date) {
       toast.error('Please fill all required fields');
       return;
     }
 
-    if (owedAmount > totalAmount) {
-      toast.error('Owed amount cannot be more than total amount');
-      return;
-    }
-
     try {
-      // Calculate already paid amount
-      const alreadyPaid = totalAmount - owedAmount;
-
-      console.log('💰 Creating pending bill with data:', {
-        customer_id: selectedCustomer.id,
-        debit_amount: totalAmount,
-        description: debitForm.description || 'Jewelry purchase',
-        due_date: debitForm.due_date
-      });
-
-      // Create the pending bill
       const debitResponse = await createCustomerDebit({
         customer_id: selectedCustomer.id,
-        debit_amount: totalAmount,
+        debit_amount: parseFloat(debitForm.total_amount),
         description: debitForm.description || 'Jewelry purchase',
         due_date: debitForm.due_date
       });
 
-      console.log('✅ Debit created - FULL RESPONSE:', debitResponse);
-      console.log('✅ Debit data:', debitResponse.data);
-      console.log('✅ Response structure check:', {
-        hasData: !!debitResponse.data,
-        hasDataDebit: !!debitResponse.data?.debit,
-        hasDataId: !!debitResponse.data?.id,
-        dataKeys: debitResponse.data ? Object.keys(debitResponse.data) : []
-      });
+      let debitObject = debitResponse.data?.debit || debitResponse.data;
 
-      // Extract the actual debit object from response (handle nested formats)
-      let debitObject = null;
-      if (debitResponse.data?.debit) {
-        // Nested format: { data: { success: true, debit: {...} } }
-        console.log('📦 Extracting from nested format (data.debit)');
-        debitObject = debitResponse.data.debit;
-      } else if (debitResponse.data?.id) {
-        // Direct format: { data: { id: ..., debit_amount: ... } }
-        console.log('📦 Using direct format (data)');
-        debitObject = debitResponse.data;
-      } else if (debitResponse.id) {
-        // No data wrapper: { id: ..., debit_amount: ... }
-        console.log('📦 Using no wrapper format (response)');
-        debitObject = debitResponse;
-      } else {
-        console.error('❌ Could not find debit object in response!');
-        throw new Error('Invalid response format - no debit object found');
-      }
+      debitObject = {
+        ...debitObject,
+        id: debitObject.id || debitObject._id,
+        paid_amount: 0,
+        remaining_amount: parseFloat(debitForm.total_amount),
+        status: 'pending'
+      };
 
-      console.log('✅ Extracted debit object:', debitObject);
-
-      // If they already paid something, record that payment
-      if (alreadyPaid > 0) {
-        const debitId = debitObject.id;
-        console.log('💵 Recording initial payment for debit ID:', debitId);
-
-        await recordDebitPayment(debitId, {
-          payment_amount: alreadyPaid,
-          payment_date: new Date().toISOString().split('T')[0],
-          payment_method: 'cash',
-          notes: 'Initial payment'
-        });
-
-        // Update the debit object with the payment
-        debitObject.paid_amount = alreadyPaid;
-        debitObject.remaining_amount = owedAmount;
-        debitObject.status = owedAmount <= 0 ? 'paid' : 'pending';
-      } else {
-        // No initial payment - set defaults
-        debitObject.paid_amount = 0;
-        debitObject.remaining_amount = totalAmount;
-        debitObject.status = 'pending';
-      }
-
-      // Add the new debit to the list directly (backend fetch endpoint is broken)
-      console.log('➕ Adding debit to local state:', debitObject);
-      setCustomerDebits(prev => {
-        const newList = [...(prev || []), debitObject];
-        console.log('✅ New customerDebits array:', newList);
-        return newList;
-      });
+      setCustomerDebits(prev => [...prev, debitObject]);
 
       setDebitForm({
         customer_id: selectedCustomer?.id || '',
-        total_amount: '', owed_amount: '', description: '', due_date: ''
+        total_amount: '', description: '', due_date: ''
       });
-      setShowAddDebit(false);
-      toast.success(`Pending bill saved! Customer owes ₹${owedAmount.toLocaleString('en-IN')}`);
+      setShowDebitModal(false);
+      toast.success('Pending bill added successfully');
     } catch (error) {
-      console.error('Error adding pending bill:', error);
-      console.error('Error response:', error.response?.data);
-      toast.error(error.response?.data?.message || 'Failed to add pending bill');
+      toast.error(error.response?.data?.detail || 'Failed to add pending bill');
     }
   };
 
-  const handleDebitPayment = async (e) => {
+  const openDebitPaymentModal = (debit) => {
+    setSelectedDebit(debit);
+    setDebitPaymentForm({
+      payment_amount: '',
+      payment_date: new Date().toISOString().split('T')[0],
+      payment_method: 'cash',
+      notes: ''
+    });
+    setShowDebitPaymentModal(true);
+  };
+
+  const handleRecordDebitPayment = async (e) => {
     e.preventDefault();
+
     if (!debitPaymentForm.payment_amount) {
       toast.error('Payment amount is required');
       return;
     }
 
     try {
-      const paymentAmount = parseFloat(debitPaymentForm.payment_amount);
-
       await recordDebitPayment(selectedDebit.id, {
-        payment_amount: paymentAmount,
+        payment_amount: parseFloat(debitPaymentForm.payment_amount),
         payment_date: debitPaymentForm.payment_date,
-        payment_method: debitPaymentForm.payment_method,
-        notes: debitPaymentForm.notes
+        payment_method: debitPaymentForm.payment_method || 'cash',
+        notes: debitPaymentForm.notes || ''
       });
 
-      // Update the debit in local state (backend fetch is broken)
-      setCustomerDebits(prev => prev.map(debit => {
-        if (debit.id === selectedDebit.id) {
-          const newPaidAmount = (debit.paid_amount || 0) + paymentAmount;
-          const newRemainingAmount = (debit.debit_amount || 0) - newPaidAmount;
-          return {
-            ...debit,
-            paid_amount: newPaidAmount,
-            remaining_amount: newRemainingAmount,
-            status: newRemainingAmount <= 0 ? 'paid' : 'pending'
-          };
-        }
-        return debit;
-      }));
+      toast.success('Payment recorded successfully');
+      setShowDebitPaymentModal(false);
 
-      toast.success('Debit payment recorded successfully');
-      setSelectedDebit(null);
-      setDebitPaymentForm({
-        payment_amount: '', payment_date: new Date().toISOString().split('T')[0],
-        payment_method: 'cash', notes: ''
-      });
+      await fetchCustomerDebits(selectedCustomer.id);
+      await fetchCustomerData(selectedCustomer.id);
     } catch (error) {
-      console.error('Payment error:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to record debit payment: ${errorMsg}`);
+      toast.error(error.response?.data?.detail || 'Failed to record payment');
     }
   };
 
   const handleDeleteDebit = (debitId) => {
-    console.log('🗑️ Attempting to delete debit with ID:', debitId);
-
-    if (!debitId) {
-      console.error('❌ No debit ID provided!');
-      toast.error('Cannot delete - invalid debit ID');
-      return;
-    }
-
     const debit = customerDebits.find(d => d.id === debitId);
     const debitDescription = debit?.description || 'Pending Bill';
-    const remainingAmount = (debit?.debit_amount || 0) - (debit?.paid_amount || 0);
 
     setConfirmDialog({
       open: true,
       title: 'Delete Pending Bill',
-      description: `Are you sure you want to delete "${debitDescription}"${remainingAmount > 0 ? ` with ₹${remainingAmount.toLocaleString('en-IN')} remaining` : ''}?\n\nThis action cannot be undone.`,
+      description: `Are you sure you want to delete "${debitDescription}"?`,
       confirmText: 'Delete',
       confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
           await deleteCustomerDebit(debitId);
-
-          // Remove from local state (backend fetch is broken)
-          setCustomerDebits(prev => prev.filter(debit => debit.id !== debitId));
-
-          toast.success('Debit record deleted successfully');
+          setCustomerDebits(prev => prev.filter(d => d.id !== debitId));
+          toast.success('Pending bill deleted successfully');
         } catch (error) {
-          console.error('❌ Delete error:', error);
-          const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-          toast.error(`Failed to delete debit record: ${errorMsg}`);
+          toast.error(error.response?.data?.detail || 'Failed to delete pending bill');
         }
       },
     });
   };
 
-  // Follow-up Date Operations
-  const handleSetFollowUp = (type, data) => {
-    if (!data) {
-      toast.error('Unable to open reminder - no data found');
-      return;
-    }
-
-    console.log('🟢 Reminder button clicked for', type, data.id || data._id);
-
-    // ✅ Ensure debit data exists for follow-up modal
-    if (type === 'debit') {
-      const sourceDebit = (customerDebits || []).find(
-        (debit) => debit.id === data.id || debit.id === data._id || debit._id === data.id || debit._id === data._id
-      );
-
-      if (!sourceDebit) {
-        toast.error('Pending bill details not loaded yet. Please wait a moment.');
-        console.warn('⚠️ Reminder requested but debit not found in state:', data);
-        return;
-      }
-
-      // Normalize debit data (convert _id → id for consistency)
-      const normalizedDebit = {
-        ...sourceDebit,
-        id: sourceDebit.id || sourceDebit._id,
-        _id: sourceDebit.id || sourceDebit._id,
-      };
-
-      setFollowUpTarget({ type, data: normalizedDebit });
-    } else {
-      setFollowUpTarget({ type, data });
-    }
-
+  // Reminder Operations
+  const openReminderModal = (type, item) => {
+    setFollowUpTarget({ type, data: item });
     setFollowUpDate('');
+    setShowReminderModal(true);
   };
 
-  const handleSaveFollowUp = async () => {
+  const handleSaveReminder = async () => {
     if (!followUpDate) {
       toast.error('Please select a follow-up date');
       return;
     }
 
     try {
+      const endpoint = followUpTarget.type === 'debit'
+        ? `/customer-debits/${followUpTarget.data.id}`
+        : `/installment-plans/${followUpTarget.data.id}`;
+
+      await put(endpoint, { follow_up_date: followUpDate });
+      toast.success(`Reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+
+      setShowReminderModal(false);
+
       if (followUpTarget.type === 'debit') {
-        // Update pending bill follow-up date
-        await updateCustomerDebit(followUpTarget.data.id, {
-          follow_up_date: followUpDate
-        });
-
-        // Update local state
-        setCustomerDebits(prev => prev.map(debit => {
-          if (debit.id === followUpTarget.data.id) {
-            return { ...debit, follow_up_date: followUpDate };
-          }
-          return debit;
-        }));
-
-        toast.success(`✅ Follow-up reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
-      } else if (followUpTarget.type === 'plan') {
-        // Update installment plan follow-up date
-        await put(`/installment-plans/${followUpTarget.data.id}`, {
-          follow_up_date: followUpDate
-        });
-
-        // Update local state
-        setInstallmentPlans(prev => prev.map(plan => {
-          if (plan.id === followUpTarget.data.id) {
-            return { ...plan, follow_up_date: followUpDate };
-          }
-          return plan;
-        }));
-
-        toast.success(`✅ Follow-up reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+        await fetchCustomerDebits(selectedCustomer.id);
+      } else {
+        await fetchCustomerData(selectedCustomer.id);
       }
-
-      setFollowUpTarget(null);
-      setFollowUpDate('');
     } catch (error) {
-      console.error('Error setting follow-up date:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to set follow-up date: ${errorMsg}`);
+      toast.error('Failed to set reminder');
     }
   };
 
   // Voucher Operations
-  const generatePaymentVoucher = async (paymentData, freshPlanData = null) => {
-    try {
-      console.log('=== VOUCHER GENERATION ===');
-      console.log('Payment data:', paymentData);
-      console.log('Fresh plan data:', freshPlanData);
+  const downloadVoucher = () => {
+    if (!generatedVoucher) return;
 
-      // CRITICAL FIX #56: Use fresh plan data passed from API response
-      // Previous: Used stale selectedPlan state (race condition!)
-      // Now: Use freshPlanData fetched immediately after payment
-
-      const planData = freshPlanData || selectedPlan;
-      let remainingBalance = 0;
-
-      if (planData && planData.remaining_amount !== undefined && planData.remaining_amount !== null) {
-        remainingBalance = planData.remaining_amount;
-
-        console.log('✅ USING FRESH BALANCE:');
-        console.log('  - Fresh remaining balance:', remainingBalance);
-      } else {
-        console.log('❌ Plan data not available');
-        console.log('   planData:', planData);
-      }
-
-      const paidAmount = paymentData.amount || 0;
-
-      const voucherInfo = {
-        customerName: selectedCustomer?.name || 'Customer',
-        amountReceived: paidAmount,
-        date: paymentData.payment_date,
-        receiptNo: `NJ${Date.now()}`,
-        paymentMethod: paymentData.payment_method || 'cash',
-        remainingBalance: remainingBalance
-      };
-
-      const voucherImage = await generateVoucherImage(voucherInfo);
-
-      setGeneratedVoucher(voucherImage);
-      setVoucherData(voucherInfo);
-      setShowVoucherModal(true);
-
-      console.log('✅ Voucher generated with balance:', remainingBalance);
-
-    } catch (error) {
-      console.error('Voucher error:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to generate voucher: ${errorMsg}`);
-    }
-  };
-
-  const shareVoucherWhatsApp = async () => {
-    if (!voucherData || !generatedVoucher) {
-      toast.error('Voucher required');
-      return;
-    }
-
-    try {
-      console.log('📱 Sharing image only...');
-
-      // Share ONLY the image (no text, no download)
-      const result = await shareToWhatsAppWithImage(
-        selectedCustomer?.contact,
-        generatedVoucher,
-        voucherData
-      );
-
-      console.log('Share result:', result);
-
-      if (result.success) {
-        toast.success('✅ Image shared! Select WhatsApp to send', { duration: 3000 });
-      } else if (result.cancelled) {
-        // User cancelled, no error message needed
-      } else {
-        toast.error('Share not supported on this device');
-      }
-
-    } catch (error) {
-      console.error('❌ Share error:', error);
-      const errorDetail = error.response?.data?.detail || error.response?.data?.message || error.message || 'Unknown error';
-      const errorMsg = typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail;
-      toast.error(`Failed to share: ${errorMsg}`);
-    }
+    const link = document.createElement('a');
+    link.href = generatedVoucher;
+    link.download = `payment-voucher-${Date.now()}.png`;
+    link.click();
+    toast.success('Voucher downloaded!');
   };
 
   // Utility functions
@@ -1384,7 +590,6 @@ const CustomerInstallments = () => {
     return Math.min((paid / total) * 100, 100);
   };
 
-
   // Loading state
   if (isLoading) {
     return (
@@ -1398,243 +603,842 @@ const CustomerInstallments = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
       <Header
         title="Customer Installments & Debits"
-        subtitle="Manage customer payments, installments, and debt records for jewellery business"
+        subtitle="Manage customer payments, installments, and debt records"
       />
 
       <div className="container mx-auto px-4 py-6 space-y-6">
 
-        {/* Customer Selection */}
-        <CustomerList
-          customers={customers}
-          selectedCustomer={selectedCustomer}
-          loading={loading}
-          searchInput={searchInput}
-          searchTerm={searchTerm}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          pageSize={pageSize}
-          showDeleted={showDeleted}
-          onShowDeletedChange={setShowDeleted}
-          onCustomerSelect={handleCustomerSelect}
-          onAddCustomer={() => setShowAddCustomer(true)}
-          onEditCustomer={handleEditCustomer}
-          onDeleteCustomer={handleDeleteCustomer}
-          onRestoreCustomer={handleRestoreCustomer}
-          onForceDeleteCustomer={handleForceDeleteCustomer}
-          onSearch={handleSearch}
-          onClearSearch={handleClearSearch}
-          onSearchInputChange={setSearchInput}
-        />
+        {/* Customer Selection Section */}
+        <Card className="p-6 bg-white/80 backdrop-blur-sm shadow-lg">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Customers</h2>
+            <Button
+              onClick={() => setShowAddCustomerModal(true)}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Customer
+            </Button>
+          </div>
+
+          {/* Search */}
+          <form onSubmit={handleSearch} className="flex gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Input
+                type="text"
+                placeholder="Search customers by name or contact..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Button type="submit" className="bg-amber-600 hover:bg-amber-700">
+              Search
+            </Button>
+            {searchInput && (
+              <Button type="button" variant="outline" onClick={handleClearSearch}>
+                Clear
+              </Button>
+            )}
+          </form>
+
+          {/* Customer List */}
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {loading ? (
+              <div className="text-center py-8">Loading...</div>
+            ) : customers.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">No customers found</div>
+            ) : (
+              customers.map((customer) => (
+                <div
+                  key={customer.id}
+                  className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                    selectedCustomer?.id === customer.id
+                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
+                      : 'border-gray-200 hover:border-amber-300 bg-white dark:bg-gray-800'
+                  }`}
+                  onClick={() => handleCustomerSelect(customer)}
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-white">{customer.name}</h3>
+                      {customer.contact && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400">{customer.contact}</p>
+                      )}
+                      {customer.address && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400">{customer.address}</p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditCustomer(customer);
+                        }}
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCustomer(customer.id);
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex justify-center mt-4">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
+        </Card>
 
         {/* Selected Customer Details */}
         {selectedCustomer && (
-          <CustomerDetails
-            customer={selectedCustomer}
-            customerBalance={customerBalance}
-            activeTab={activeTab}
-            installmentCount={installmentPlans.length}
-            debitCount={customerDebits?.length || 0}
-            onTabChange={setActiveTab}
-            onAddInstallment={() => setShowAddPlan(true)}
-            onAddDebit={() => setShowAddDebit(true)}
-          />
-        )}
+          <Card className="p-6 bg-white/80 backdrop-blur-sm shadow-lg">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{selectedCustomer.name}</h2>
+                {customerBalance && (
+                  <div className="mt-2 flex gap-4">
+                    <div className="text-sm">
+                      <span className="text-gray-600 dark:text-gray-400">Total Balance: </span>
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">
+                        ₹{customerBalance.total_balance?.toLocaleString('en-IN') || '0'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
 
-        {/* Content Based on Active Tab */}
-        {selectedCustomer && (
-          <>
+              {/* Tabs */}
+              <div className="flex gap-2">
+                <Button
+                  variant={activeTab === 'installments' ? 'default' : 'outline'}
+                  onClick={() => setActiveTab('installments')}
+                  className={activeTab === 'installments' ? 'bg-amber-600 hover:bg-amber-700' : ''}
+                >
+                  Installments ({installmentPlans.length})
+                </Button>
+                <Button
+                  variant={activeTab === 'debits' ? 'default' : 'outline'}
+                  onClick={() => setActiveTab('debits')}
+                  className={activeTab === 'debits' ? 'bg-amber-600 hover:bg-amber-700' : ''}
+                >
+                  Pending Bills ({customerDebits.length})
+                </Button>
+              </div>
+            </div>
+
             {/* Installments Tab */}
             {activeTab === 'installments' && (
-              <InstallmentPlansView
-                installmentPlans={installmentPlans}
-                customerDebits={customerDebits}
-                selectedPlan={selectedPlan}
-                installmentPayments={installmentPayments}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                onPlanSelect={handlePlanSelect}
-                onRecordPayment={(plan) => {
-                  console.log('🟢 Pay Now clicked for plan:', plan);
-                  // 🔥 NEW SYSTEM: No setTimeout needed!
-                  setSelectedPlan(plan);
-                  openInstallmentPaymentModal(plan);
-                }}
-                onSetFollowUp={(type, data) => {
-                  console.log('🔔 Set Reminder clicked');
-                  // 🔥 NEW SYSTEM: No setTimeout needed!
-                  openReminderModal(type, data);
-                }}
-                onEditPayment={handleEditPayment}
-                onDeletePayment={handleDeletePayment}
-                onAddPlan={() => setShowAddPlan(true)}
-                onDeletePlan={(plan) => {
-                  setConfirmDialog({
-                    open: true,
-                    title: 'Delete Installment Plan',
-                    description: `Are you sure you want to delete this installment plan?\n\nThis will also delete all payment history.\n\nThis action cannot be undone.`,
-                    confirmText: 'Delete',
-                    confirmVariant: 'destructive',
-                    onConfirm: async () => {
-                      try {
-                        await del(`/installment-plans/${plan.id}`);
-                        toast.success('Installment plan deleted successfully');
-                        await fetchCustomerData(selectedCustomer.id);
-                        if (selectedPlan?.id === plan.id) {
-                          setSelectedPlan(null);
-                          setInstallmentSchedule([]);
-                          setInstallmentPayments([]);
-                        }
-                      } catch (error) {
-                        const errorMsg = error.response?.data?.detail || 'Failed to delete plan';
-                        toast.error(errorMsg);
-                      }
-                    },
-                  });
-                }}
-                onDebitTabSwitch={() => setActiveTab('debits')}
-                formatDate={formatDate}
-              />
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <Button
+                    onClick={() => setShowAddPlanModal(true)}
+                    className="bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Installment Plan
+                  </Button>
+                </div>
+
+                {installmentPlans.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    No installment plans found. Add one to get started.
+                  </div>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {installmentPlans.map((plan) => (
+                      <Card
+                        key={plan.id}
+                        className={`p-4 cursor-pointer transition-all ${
+                          selectedPlan?.id === plan.id
+                            ? 'ring-2 ring-amber-500 bg-amber-50 dark:bg-amber-900/20'
+                            : 'hover:shadow-lg bg-white dark:bg-gray-800'
+                        }`}
+                        onClick={() => handlePlanSelect(plan)}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-start">
+                            <h3 className="font-semibold text-gray-900 dark:text-white">Plan</h3>
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(plan.status)}`}>
+                              {plan.status || 'active'}
+                            </span>
+                          </div>
+
+                          <div className="text-sm space-y-1">
+                            <p className="text-gray-600 dark:text-gray-400">
+                              Total: <span className="font-semibold">₹{plan.total_amount?.toLocaleString('en-IN')}</span>
+                            </p>
+                            <p className="text-gray-600 dark:text-gray-400">
+                              Installment: <span className="font-semibold">₹{plan.installment_amount?.toLocaleString('en-IN')}</span>
+                            </p>
+                            <p className="text-gray-600 dark:text-gray-400">
+                              Paid: <span className="font-semibold">₹{plan.paid_amount?.toLocaleString('en-IN') || '0'}</span>
+                            </p>
+                            {plan.remaining_amount !== undefined && (
+                              <p className="text-gray-600 dark:text-gray-400">
+                                Remaining: <span className="font-semibold text-amber-600">₹{plan.remaining_amount.toLocaleString('en-IN')}</span>
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Progress bar */}
+                          {plan.total_amount && (
+                            <div className="mt-2">
+                              <div className="w-full bg-gray-200 rounded-full h-2 dark:bg-gray-700">
+                                <div
+                                  className="bg-amber-600 h-2 rounded-full transition-all"
+                                  style={{ width: `${calculateProgress(plan.paid_amount, plan.total_amount)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex gap-2 pt-2">
+                            <Button
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openPaymentModal(plan);
+                              }}
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                            >
+                              <DollarSign className="w-4 h-4 mr-1" />
+                              Pay
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openReminderModal('plan', plan);
+                              }}
+                            >
+                              <Bell className="w-4 h-4 mr-1" />
+                              Reminder
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+
+                {/* Payment History */}
+                {selectedPlan && installmentPayments.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">Payment History</h3>
+                    <div className="space-y-2">
+                      {installmentPayments.map((payment) => (
+                        <div key={payment.id} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <p className="font-medium text-gray-900 dark:text-white">
+                                ₹{payment.amount?.toLocaleString('en-IN')}
+                              </p>
+                              <p className="text-sm text-gray-600 dark:text-gray-400">
+                                {formatDate(payment.payment_date)} • {payment.payment_method}
+                              </p>
+                            </div>
+                            <span className={`px-2 py-1 rounded text-xs ${getStatusColor('paid')}`}>
+                              Paid
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             {/* Debits Tab */}
             {activeTab === 'debits' && (
-              <DebitManagement
-                customerDebits={customerDebits}
-                onRecordPayment={(debit) => {
-                  if (!debit) {
-                    toast.error('Payment data not available. Please refresh and try again.');
-                    return;
-                  }
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <Button
+                    onClick={() => setShowDebitModal(true)}
+                    className="bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Pending Bill
+                  </Button>
+                </div>
 
-                  const normalizedDebit = normalizeDebit(debit);
-
-                  if (!normalizedDebit) {
-                    toast.error('Unable to load payment details for this pending bill.');
-                    return;
-                  }
-
-                  console.log('🟢 Pay button clicked for debit:', normalizedDebit.id);
-
-                  // 🔥 NEW SYSTEM: Open modal directly
-                  setSelectedDebit(normalizedDebit);
-                  openDebitPaymentModal(normalizedDebit);
-                }}
-                onSetFollowUp={(debit) => {
-                  console.log('🔔 Set Reminder clicked for debit');
-                  if (!debit) {
-                    toast.error('Unable to open follow-up reminder. Please refresh and try again.');
-                    return;
-                  }
-
-                  const normalizedDebit = normalizeDebit(debit);
-
-                  if (!normalizedDebit) {
-                    toast.error('Pending bill data not available.');
-                    return;
-                  }
-
-                  // Ensure debits state is populated
-                  if (!customerDebits || customerDebits.length === 0) {
-                    fetchCustomerDebits(selectedCustomer?.id, { silent: true });
-                  }
-
-                  console.log('🔔 Opening reminder modal for debit');
-                  // 🔥 NEW SYSTEM: No setTimeout needed!
-                  openReminderModal('debit', normalizedDebit);
-                }}
-                onDeleteDebit={handleDeleteDebit}
-                onAddDebit={() => setShowAddDebit(true)}
-              />
+                {customerDebits.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    No pending bills found.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {customerDebits.map((debit) => (
+                      <Card key={debit.id} className="p-4 bg-white dark:bg-gray-800">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-gray-900 dark:text-white">
+                              {debit.description || 'Pending Bill'}
+                            </h4>
+                            <div className="mt-2 text-sm space-y-1">
+                              <p className="text-gray-600 dark:text-gray-400">
+                                Total: <span className="font-semibold">₹{debit.debit_amount?.toLocaleString('en-IN')}</span>
+                              </p>
+                              <p className="text-gray-600 dark:text-gray-400">
+                                Paid: <span className="font-semibold">₹{(debit.paid_amount || 0).toLocaleString('en-IN')}</span>
+                              </p>
+                              <p className="text-gray-600 dark:text-gray-400">
+                                Remaining: <span className="font-semibold text-amber-600">
+                                  ₹{(debit.remaining_amount !== undefined ? debit.remaining_amount : debit.debit_amount).toLocaleString('en-IN')}
+                                </span>
+                              </p>
+                              <p className="text-gray-600 dark:text-gray-400">
+                                Due: {formatDate(debit.due_date)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => openDebitPaymentModal(debit)}
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                            >
+                              <DollarSign className="w-4 h-4 mr-1" />
+                              Pay
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openReminderModal('debit', debit)}
+                            >
+                              <Bell className="w-4 h-4 mr-1" />
+                              Reminder
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDeleteDebit(debit.id)}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-          </>
+          </Card>
         )}
-
-        {/* All Modals */}
-        <PaymentModals
-          // Customer modals
-          showAddCustomer={showAddCustomer}
-          showEditCustomer={showEditCustomer}
-          customerForm={customerForm}
-          editingCustomer={editingCustomer}
-          onCustomerFormChange={(field, value) => setCustomerForm(prev => ({ ...prev, [field]: value }))}
-          onAddCustomer={handleAddCustomer}
-          onUpdateCustomer={handleUpdateCustomer}
-          onCloseCustomerModals={() => {
-            setShowAddCustomer(false);
-            setShowEditCustomer(false);
-            setEditingCustomer(null);
-            setCustomerForm({ name: '', contact: '', address: '' });
-          }}
-
-          // Plan modals
-          showAddPlan={showAddPlan}
-          planForm={planForm}
-          onPlanFormChange={(field, value) => setPlanForm(prev => ({ ...prev, [field]: value }))}
-          onAddPlan={handleAddPlan}
-          onCloseAddPlan={() => setShowAddPlan(false)}
-          isSubmittingPlan={isSubmittingPlan}
-
-          // Payment modals (Record Payment now handled by NEW MODAL SYSTEM)
-          showRecordPayment={false}
-          showEditPayment={!!editingPayment}
-          paymentForm={{}} // Not used anymore - NEW MODAL SYSTEM handles this
-          editPaymentForm={editPaymentForm}
-          editingPayment={editingPayment}
-          selectedPlan={selectedPlan}
-          onPaymentFormChange={() => {}} // Not used - NEW MODAL SYSTEM
-          onEditPaymentFormChange={(field, value) => setEditPaymentForm(prev => ({ ...prev, [field]: value }))}
-          onRecordPayment={() => {}} // Not used - NEW MODAL SYSTEM
-          onUpdatePayment={handleUpdatePayment}
-          onClosePaymentModals={() => {
-            setEditingPayment(null);
-          }}
-
-          // Debit modals (only Add Debit - Payment handled by NEW MODAL SYSTEM)
-          showAddDebit={showAddDebit}
-          showDebitPayment={false}  // NEW MODAL SYSTEM handles debit payments
-          debitForm={debitForm}
-          debitPaymentForm={{}} // Not used - NEW MODAL SYSTEM
-          selectedDebit={null}  // Not used - NEW MODAL SYSTEM
-          selectedCustomer={selectedCustomer}
-          onDebitFormChange={(field, value) => setDebitForm(prev => ({ ...prev, [field]: value }))}
-          onDebitPaymentFormChange={() => {}} // Not used - NEW MODAL SYSTEM
-          onAddDebit={handleAddDebit}
-          onDebitPayment={() => {}} // Not used - NEW MODAL SYSTEM
-          onCloseDebitModals={() => {
-            setShowAddDebit(false);
-            setDebitForm({
-              customer_id: selectedCustomer?.id || '',
-              total_amount: '', owed_amount: '', description: '', due_date: ''
-            });
-          }}
-
-          // Voucher modal
-          showVoucherModal={showVoucherModal}
-          generatedVoucher={generatedVoucher}
-          voucherData={voucherData}
-          onCloseVoucherModal={() => setShowVoucherModal(false)}
-          onShareVoucherWhatsApp={shareVoucherWhatsApp}
-
-          // Follow-up modal (now handled by NEW MODAL SYSTEM)
-          showFollowUpModal={false}
-          followUpTarget={null} // Not used - NEW MODAL SYSTEM
-          followUpDate=""
-          onFollowUpDateChange={() => {}} // Not used - NEW MODAL SYSTEM
-          onSaveFollowUp={() => {}} // Not used - NEW MODAL SYSTEM
-          onCloseFollowUpModal={() => {}}
-          formatDate={formatDate}
-        />
-
-        {/* 🔥 NEW MODAL SYSTEM: All modals now managed by ModalContext - No components here! */}
-        {/* Modals open via openInstallmentPaymentModal(), openDebitPaymentModal(), openReminderModal(), openVoucherModal() */}
-
       </div>
 
-      {/* Accessible Confirmation Dialog */}
+      {/* ============ INLINE MODALS ============ */}
+
+      {/* Add Customer Modal */}
+      {showAddCustomerModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowAddCustomerModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Add Customer</h3>
+              <button
+                onClick={() => setShowAddCustomerModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddCustomer} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="name">Name *</Label>
+                <Input
+                  id="name"
+                  value={customerForm.name}
+                  onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="contact">Contact</Label>
+                <Input
+                  id="contact"
+                  value={customerForm.contact}
+                  onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="address">Address</Label>
+                <Input
+                  id="address"
+                  value={customerForm.address}
+                  onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
+                  Add Customer
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddCustomerModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Customer Modal */}
+      {showEditCustomerModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowEditCustomerModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Edit Customer</h3>
+              <button
+                onClick={() => setShowEditCustomerModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateCustomer} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="edit-name">Name *</Label>
+                <Input
+                  id="edit-name"
+                  value={customerForm.name}
+                  onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-contact">Contact</Label>
+                <Input
+                  id="edit-contact"
+                  value={customerForm.contact}
+                  onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-address">Address</Label>
+                <Input
+                  id="edit-address"
+                  value={customerForm.address}
+                  onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
+                  Update Customer
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowEditCustomerModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Installment Plan Modal */}
+      {showAddPlanModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowAddPlanModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Add Installment Plan</h3>
+              <button
+                onClick={() => setShowAddPlanModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddPlan} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="total_amount">Total Amount *</Label>
+                <Input
+                  id="total_amount"
+                  type="number"
+                  value={planForm.total_amount}
+                  onChange={(e) => setPlanForm({ ...planForm, total_amount: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="installment_amount">Installment Amount *</Label>
+                <Input
+                  id="installment_amount"
+                  type="number"
+                  value={planForm.installment_amount}
+                  onChange={(e) => setPlanForm({ ...planForm, installment_amount: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="due_day">Due Day (1-31) *</Label>
+                <Input
+                  id="due_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={planForm.due_day}
+                  onChange={(e) => setPlanForm({ ...planForm, due_day: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="start_date">Start Date *</Label>
+                <Input
+                  id="start_date"
+                  type="date"
+                  value={planForm.start_date}
+                  onChange={(e) => setPlanForm({ ...planForm, start_date: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
+                  Create Plan
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddPlanModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowPaymentModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-green-600 to-green-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Record Payment</h3>
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="payment-amount">Amount *</Label>
+                <Input
+                  id="payment-amount"
+                  type="number"
+                  value={paymentForm.amount}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="payment-date">Payment Date *</Label>
+                <Input
+                  id="payment-date"
+                  type="date"
+                  value={paymentForm.payment_date}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="payment-method">Payment Method</Label>
+                <select
+                  id="payment-method"
+                  value={paymentForm.payment_method}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="card">Card</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="payment-notes">Notes</Label>
+                <Input
+                  id="payment-notes"
+                  value={paymentForm.notes}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700">
+                  Record Payment
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowPaymentModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Debit Modal */}
+      {showDebitModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowDebitModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Add Pending Bill</h3>
+              <button
+                onClick={() => setShowDebitModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddDebit} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="debit-amount">Amount *</Label>
+                <Input
+                  id="debit-amount"
+                  type="number"
+                  value={debitForm.total_amount}
+                  onChange={(e) => setDebitForm({ ...debitForm, total_amount: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="debit-description">Description</Label>
+                <Input
+                  id="debit-description"
+                  value={debitForm.description}
+                  onChange={(e) => setDebitForm({ ...debitForm, description: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="debit-due-date">Due Date *</Label>
+                <Input
+                  id="debit-due-date"
+                  type="date"
+                  value={debitForm.due_date}
+                  onChange={(e) => setDebitForm({ ...debitForm, due_date: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
+                  Add Bill
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDebitModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Debit Payment Modal */}
+      {showDebitPaymentModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowDebitPaymentModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-green-600 to-green-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Record Payment</h3>
+              <button
+                onClick={() => setShowDebitPaymentModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleRecordDebitPayment} className="p-6 space-y-4">
+              <div>
+                <Label htmlFor="debit-payment-amount">Amount *</Label>
+                <Input
+                  id="debit-payment-amount"
+                  type="number"
+                  value={debitPaymentForm.payment_amount}
+                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_amount: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="debit-payment-date">Payment Date *</Label>
+                <Input
+                  id="debit-payment-date"
+                  type="date"
+                  value={debitPaymentForm.payment_date}
+                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_date: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="debit-payment-method">Payment Method</Label>
+                <select
+                  id="debit-payment-method"
+                  value={debitPaymentForm.payment_method}
+                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_method: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="card">Card</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="debit-payment-notes">Notes</Label>
+                <Input
+                  id="debit-payment-notes"
+                  value={debitPaymentForm.notes}
+                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, notes: e.target.value })}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700">
+                  Record Payment
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDebitPaymentModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reminder Modal */}
+      {showReminderModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowReminderModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Set Reminder</h3>
+              <button
+                onClick={() => setShowReminderModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-gray-600 dark:text-gray-400">
+                Set a follow-up reminder for {followUpTarget?.type === 'debit' ? 'this pending bill' : 'this installment plan'}
+              </p>
+              <div>
+                <Label htmlFor="reminder-date">Follow-up Date *</Label>
+                <Input
+                  id="reminder-date"
+                  type="date"
+                  value={followUpDate}
+                  onChange={(e) => setFollowUpDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  onClick={handleSaveReminder}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                  disabled={!followUpDate}
+                >
+                  Set Reminder
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowReminderModal(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Voucher Modal */}
+      {showVoucherModal && generatedVoucher && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowVoucherModal(false)} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-purple-700 p-4 flex justify-between items-center rounded-t-lg">
+              <h3 className="text-lg font-bold text-white">Payment Voucher</h3>
+              <button
+                onClick={() => setShowVoucherModal(false)}
+                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <img
+                src={generatedVoucher}
+                alt="Payment Voucher"
+                className="w-full h-auto border rounded-lg"
+              />
+              <div className="flex gap-2">
+                <Button
+                  onClick={downloadVoucher}
+                  className="flex-1 bg-purple-600 hover:bg-purple-700"
+                >
+                  Download Voucher
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowVoucherModal(false)}
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Dialog */}
       <ConfirmDialog
         open={confirmDialog.open}
         onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
