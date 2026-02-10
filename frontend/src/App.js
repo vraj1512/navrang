@@ -8,10 +8,13 @@ import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
 import PageLoader from "./components/PageLoader";
+import ScrollToTop from "./components/ScrollToTop";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
+const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
 
 // 🏠 2026 Futuristic AI Hub Dashboards
 const HomeDashboard = lazy(() => import("./pages/HomeDashboard"));
@@ -119,6 +122,7 @@ function App() {
         <ModalProvider>
           <AuthProvider>
             <BrowserRouter>
+            <ScrollToTop />
             <Suspense fallback={<PageLoader />}>
             <Routes>
             {/* Public Routes */}
@@ -141,6 +145,26 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Staff Dashboard - Role-based for staff users */}
+            <Route
+              path="/staff-dashboard"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <StaffDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Karigar Dashboard - Role-based for karigar users */}
+            <Route
+              path="/karigar-dashboard"
+              element={
+                <ProtectedRoute requiredRoles={['karigar']}>
+                  <KarigarDashboard />
                 </ProtectedRoute>
               }
             />

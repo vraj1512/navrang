@@ -15,10 +15,28 @@ import {
 /**
  * Navrang Jewellers - Responsive Dashboard
  * Optimized for both mobile (99%) and desktop/web
+ * Redirects to role-based dashboard
  */
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isStaff, isKarigar } = useAuth();
+
+  // Redirect to role-based dashboard
+  useEffect(() => {
+    // Reset scroll to top when dashboard loads
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+
+    // Redirect based on role
+    if (isKarigar()) {
+      navigate('/karigar-dashboard', { replace: true });
+      return null;
+    } else if (!isAdmin()) {
+      // Staff but not admin
+      navigate('/staff-dashboard', { replace: true });
+      return null;
+    }
+    // Admin stays on main dashboard
+  }, [navigate, isAdmin, isStaff, isKarigar]);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
@@ -127,15 +145,14 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
-      {/* Header */}
+      {/* Header - Mobile Optimized */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <img src="/logo96.png" alt="Navrang" className="w-8 h-8 sm:w-10 sm:h-10" />
-              <div>
-                <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">Navrang Jewellers</h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">ERP Dashboard</p>
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <img src="/logo96.png" alt="Navrang" className="w-7 h-7 sm:w-10 sm:h-10" />
+              <div className="hidden sm:block">
+                <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white">Navrang Jewellers</h1>
               </div>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
@@ -143,17 +160,17 @@ const Dashboard = () => {
               <NotificationSystem />
               <button
                 onClick={toggleDarkMode}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
                 title="Toggle theme"
               >
-                {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                {darkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
               <button
                 onClick={handleLogout}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
                 title="Logout"
               >
-                <LogOut className="w-5 h-5" />
+                <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             </div>
           </div>
@@ -281,7 +298,7 @@ const Dashboard = () => {
 
           {/* Right Column - Recent Activity (1/3 width on desktop) */}
           <div className="lg:col-span-1">
-            <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sticky top-24">
+            <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 relative z-0">
               <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <Activity className="w-5 h-5" />
                 Recent Activity

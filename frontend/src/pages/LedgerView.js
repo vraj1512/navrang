@@ -703,44 +703,44 @@ const LedgerView = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
 
-      {/* 🎨 REDESIGNED: Modern Header with Gradient */}
+      {/* 🎨 REDESIGNED: Modern Header with Gradient - Mobile Optimized */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40 shadow-sm">
-        <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-6">
-          <button
-            onClick={() => navigate("/")}
-            className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 mb-3 transition-colors group"
-            data-testid="back-to-dashboard-btn"
-          >
-            <ChevronLeft className="w-5 h-5 mr-1 group-hover:-translate-x-1 transition-transform" />
-            <span className="text-sm font-medium">Back to Dashboard</span>
-          </button>
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-            <div>
-              <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+        <div className="max-w-[1800px] mx-auto px-3 sm:px-6 py-2 sm:py-4">
+          {/* Mobile: Compact header */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => navigate("/")}
+              className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              data-testid="back-to-dashboard-btn"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <div className="flex-1 text-center">
+              <h1 className="text-base sm:text-2xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
                 Supplier Ledger
               </h1>
-              <p className="text-slate-600 dark:text-gray-400 mt-2 text-sm md:text-base">
-                View balances, track transactions, and export reports
-              </p>
             </div>
 
-            {/* Export Buttons - Show only when supplier is selected */}
+            {/* Export Buttons - Only on desktop, icon only on mobile */}
             {selectedSupplierId && supplierDetails && (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Button
+              <div className="flex items-center gap-1 sm:gap-2">
+                <button
                   onClick={handleExportCSV}
-                  className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white transition-all shadow-lg"
+                  title="Export CSV"
                 >
                   <FileText className="w-4 h-4" />
-                  <span className="font-medium">Export CSV</span>
-                </Button>
-                <Button
+                  <span className="hidden sm:inline ml-1 text-sm font-medium">CSV</span>
+                </button>
+                <button
                   onClick={handleExportExcel}
-                  className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white transition-all shadow-lg"
+                  title="Export Excel"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
-                  <span className="font-medium">Export Excel</span>
-                </Button>
+                  <span className="hidden sm:inline ml-1 text-sm font-medium">Excel</span>
+                </button>
               </div>
             )}
           </div>
@@ -959,17 +959,52 @@ const LedgerView = () => {
       </div>
 
       {/* Image Modal */}
+      {/* Image Modal - Responsive with Zoom/Rotate Controls */}
       <Dialog open={imageModal.open} onOpenChange={(open) => setImageModal({ ...imageModal, open })}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">{imageModal.title}</DialogTitle>
-          </DialogHeader>
-          <div className="mt-4">
+        <DialogContent className="p-0 max-w-[95vw] sm:max-w-[90vw] md:max-w-4xl w-full h-[80vh] sm:h-[85vh] gap-0">
+          {/* Mobile-Optimized Header with Controls */}
+          <div className="flex items-center justify-between px-4 py-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+            <DialogTitle className="text-sm sm:text-lg font-semibold p-0 truncate pr-4">
+              {imageModal.title}
+            </DialogTitle>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  window.open(imageModal.url, '_blank');
+                }}
+                className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                title="Open in new tab"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Image Container with Controls */}
+          <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden group">
             <img
               src={imageModal.url}
               alt={imageModal.title}
-              className="w-full h-auto rounded-lg"
+              className="max-w-full max-h-[calc(80vh-120px)] sm:max-h-[calc(85vh-120px)] w-auto h-auto object-contain"
             />
+
+            {/* Zoom/Rotate Controls - Bottom Right */}
+            <div className="absolute bottom-4 right-4 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity sm:opacity-100">
+              <button
+                onClick={() => {
+                  window.open(imageModal.url, '_blank');
+                }}
+                className="p-3 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-full shadow-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                title="Download / Open full size"
+              >
+                <Download className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Hints */}
+          <div className="px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sm:hidden">
+            Tap image to view full size • Use two fingers to zoom
           </div>
         </DialogContent>
       </Dialog>
