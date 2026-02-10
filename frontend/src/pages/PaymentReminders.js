@@ -31,6 +31,7 @@ const PaymentReminders = () => {
   const [formData, setFormData] = useState({
     customer_id: '',
     customer_name: '',
+    phone: '',
     amount: '',
     due_date: '',
     reminder_type: 'whatsapp',
@@ -67,6 +68,7 @@ const PaymentReminders = () => {
       setFormData({
         customer_id: '',
         customer_name: '',
+        phone: '',
         amount: '',
         due_date: '',
         reminder_type: 'whatsapp',
@@ -79,14 +81,21 @@ const PaymentReminders = () => {
     }
   };
 
-  const handleSendReminder = async (reminderId) => {
+  const handleSendReminder = async (reminderId, customerName) => {
+    // Add confirmation dialog
+    const confirmed = window.confirm(
+      `Send payment reminder to ${customerName} via WhatsApp?\n\nThis will send a notification to their registered phone number.`
+    );
+
+    if (!confirmed) return;
+
     try {
-      await post(`/payment-reminders/${reminderId}/send`, {});
-      toast.success('Reminder sent successfully');
+      const result = await post(`/payment-reminders/${reminderId}/send`, {});
+      toast.success(result.message || 'Reminder sent successfully');
       fetchReminders();
     } catch (error) {
       console.error('Send reminder error:', error);
-      toast.error('Failed to send reminder');
+      toast.error(error.detail || 'Failed to send reminder');
     }
   };
 
@@ -154,6 +163,17 @@ const PaymentReminders = () => {
                     onChange={(e) => setFormData({ ...formData, customer_id: e.target.value })}
                     required
                     placeholder="Customer ID"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="phone">Customer Phone *</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    required
+                    placeholder="+91XXXXXXXXXX or 10-digit number"
                   />
                 </div>
                 <div>
@@ -321,7 +341,7 @@ const PaymentReminders = () => {
                     {reminder.status === 'pending' && (
                       <Button
                         size="sm"
-                        onClick={() => handleSendReminder(reminder.id)}
+                        onClick={() => handleSendReminder(reminder.id, reminder.customer_name)}
                         className="bg-purple-600 hover:bg-purple-700 text-white"
                       >
                         <Bell className="h-4 w-4 mr-1" />

@@ -21,8 +21,7 @@ const SettlementForm = lazy(() => import("./pages/SettlementForm"));
 const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
 const PurgeModule = lazy(() => import("./pages/PurgeModule"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
-const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments")); // OLD version
-const CustomerInstallmentsV2 = lazy(() => import("./pages/CustomerInstallmentsV2/CustomerInstallmentsPage")); // NEW: Redesigned version
+const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments"));
 const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
 const NotificationCenter = lazy(() => import("./pages/NotificationCenter"));
 const DataManagement = lazy(() => import("./pages/DataManagement"));
@@ -56,9 +55,6 @@ const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const GoldRatesPage = lazy(() => import("./pages/GoldRatesPage"));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
-const ModuleSettingsPage = lazy(() => import("./pages/ModuleSettingsPage"));
-const AIConfigPage = lazy(() => import("./pages/AIConfigPage"));
-const APIHealthPage = lazy(() => import("./pages/APIHealthPage"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -221,16 +217,6 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['installments']}>
                   <CustomerInstallments />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* NEW: Customer Installments V2 (Redesigned) - Admin & Staff */}
-            <Route
-              path="/customer-installments-v2"
-              element={
-                <ProtectedRoute requiredModules={['installments']}>
-                  <CustomerInstallmentsV2 />
                 </ProtectedRoute>
               }
             />
@@ -455,36 +441,6 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <ExportCenterPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Module Settings */}
-            <Route
-              path="/module-settings"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <ModuleSettingsPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* AI Configuration */}
-            <Route
-              path="/ai-config"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <AIConfigPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* API Health Status */}
-            <Route
-              path="/api-health"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <APIHealthPage />
                 </ProtectedRoute>
               }
             />

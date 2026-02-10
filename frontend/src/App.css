@@ -13,18 +13,21 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Prevent bounce/overscroll on iOS */
-  overscroll-behavior: none;
+  /* Enhanced scrolling behavior - works on mobile AND desktop */
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
 
-  /* Fix for iOS Safari bottom bar */
+  /* Responsive height handling */
+  height: 100%;
   min-height: 100vh;
-  min-height: -webkit-fill-available;
 }
 
 .App {
+  height: 100%;
   min-height: 100vh;
-  min-height: -webkit-fill-available;
+  display: flex;
+  flex-direction: column;
   /* 🎨 Phase 1: Emerald/Gold Theme - Light beige background */
   background: hsl(var(--background));
   transition: background-color 0.3s ease;
@@ -34,6 +37,9 @@ html, body {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+
+  /* Space for fixed bottom navigation on desktop */
+  padding-bottom: max(env(safe-area-inset-bottom), 80px);
 
   /* Ensure content doesn't get hidden */
   position: relative;

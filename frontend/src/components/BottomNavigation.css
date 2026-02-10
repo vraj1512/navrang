@@ -174,3 +174,10 @@
 .bottom-navigation {
   animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+/* Desktop: Hide bottom navigation - not needed on larger screens */
+@media (min-width: 769px) {
+  .bottom-navigation {
+    display: none;
+  }
+}
