@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -106,9 +106,13 @@ const CustomerInstallmentsPage = () => {
   const [showDebitReminderModal, setShowDebitReminderModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
+  // Modal open timestamps for protection
+  const modalOpenedAt = useRef({});
+
   // Voucher state
   const [voucherData, setVoucherData] = useState(null);
   const [generatedVoucher, setGeneratedVoucher] = useState(null);
+  const voucherModalOpenedAt = useRef(null);
 
   // Form states
   const [customerForm, setCustomerForm] = useState({ name: '', contact: '', address: '' });
@@ -231,7 +235,7 @@ const CustomerInstallmentsPage = () => {
       contact: customer.contact || '',
       address: customer.address || '',
     });
-    setShowEditCustomerModal(true);
+    handleOpenEditCustomerModal();
   };
 
   const handleUpdateCustomer = async (e) => {
@@ -437,8 +441,12 @@ const CustomerInstallmentsPage = () => {
         await fetchPayments(selectedPlan.id);
       }
 
-      // Show voucher modal
-      setTimeout(() => setShowVoucherModal(true), 200);
+      // Show voucher modal after a longer delay to prevent race conditions
+      // and allow the payment modal to fully close first
+      setTimeout(() => {
+        voucherModalOpenedAt.current = Date.now();
+        setShowVoucherModal(true);
+      }, 600);
     } catch (error) {
       // Error handled by store
     }
@@ -452,7 +460,7 @@ const CustomerInstallmentsPage = () => {
       payment_method: payment.payment_method || 'cash',
       notes: payment.notes || '',
     });
-    setShowEditPaymentModal(true);
+    openModalWithProtection('editPayment', setShowEditPaymentModal);
   };
 
   const handleUpdatePayment = async (e) => {
@@ -641,8 +649,51 @@ const CustomerInstallmentsPage = () => {
   };
 
   // =============================================
+  // MODAL PROTECTION HELPERS
+  // =============================================
+
+  const openModalWithProtection = (modalName, setter) => {
+    modalOpenedAt.current[modalName] = Date.now();
+    setter(true);
+  };
+
+  const closeModalWithProtection = (modalName, setter) => {
+    // Prevent closing if modal just opened (within 400ms)
+    if (modalOpenedAt.current[modalName] && Date.now() - modalOpenedAt.current[modalName] < 400) {
+      console.log(`🚫 ${modalName} close prevented - too soon after open`);
+      return;
+    }
+    setter(false);
+  };
+
+  // Safe modal close handlers
+  const handleCloseAddCustomerModal = () => closeModalWithProtection('addCustomer', setShowAddCustomerModal);
+  const handleCloseEditCustomerModal = () => closeModalWithProtection('editCustomer', setShowEditCustomerModal);
+  const handleCloseAddPlanModal = () => closeModalWithProtection('addPlan', setShowAddPlanModal);
+  const handleClosePaymentModal = () => closeModalWithProtection('payment', setShowPaymentModal);
+  const handleCloseEditPaymentModal = () => closeModalWithProtection('editPayment', setShowEditPaymentModal);
+  const handleCloseReminderModal = () => closeModalWithProtection('reminder', setShowReminderModal);
+  const handleCloseAddDebitModal = () => closeModalWithProtection('addDebit', setShowAddDebitModal);
+  const handleCloseDebitPaymentModal = () => closeModalWithProtection('debitPayment', setShowDebitPaymentModal);
+  const handleCloseDebitReminderModal = () => closeModalWithProtection('debitReminder', setShowDebitReminderModal);
+  const handleCloseConfirmModal = () => closeModalWithProtection('confirm', setShowConfirmModal);
+
+  // Safe modal open handlers
+  const handleOpenAddCustomerModal = () => openModalWithProtection('addCustomer', setShowAddCustomerModal);
+  const handleOpenEditCustomerModal = () => openModalWithProtection('editCustomer', setShowEditCustomerModal);
+
+  // =============================================
   // VOUCHER OPERATIONS
   // =============================================
+
+  const handleCloseVoucherModal = () => {
+    // Prevent closing if modal just opened (within 500ms)
+    if (voucherModalOpenedAt.current && Date.now() - voucherModalOpenedAt.current < 500) {
+      console.log('🚫 Voucher modal close prevented - too soon after open');
+      return;
+    }
+    setShowVoucherModal(false);
+  };
 
   const handleShareWhatsApp = async () => {
     if (!selectedCustomer?.contact) {
@@ -755,7 +806,7 @@ const CustomerInstallmentsPage = () => {
               <span>Customers</span>
               <span className="customer-count">{totalItems || customers.length}</span>
             </div>
-            <button onClick={() => setShowAddCustomerModal(true)} className="add-btn" title="Add Customer">
+            <button onClick={handleOpenAddCustomerModal} className="add-btn" title="Add Customer">
               <Plus className="w-4 h-4" />
             </button>
           </div>
@@ -801,7 +852,7 @@ const CustomerInstallmentsPage = () => {
               <div className="empty-customers">
                 <Users className="w-12 h-12 text-gray-300" />
                 <p>{searchInput ? 'No customers found' : 'No customers yet'}</p>
-                <button onClick={() => setShowAddCustomerModal(true)} className="add-first-btn">
+                <button onClick={handleOpenAddCustomerModal} className="add-first-btn">
                   Add Customer
                 </button>
               </div>
@@ -956,7 +1007,7 @@ const CustomerInstallmentsPage = () => {
                       </button>
                     </div>
                     {!selectedCustomer.is_deleted && (
-                      <button onClick={() => setShowAddPlanModal(true)} className="add-plan-btn">
+                      <button onClick={() => openModalWithProtection('addPlan', setShowAddPlanModal)} className="add-plan-btn">
                         <Plus className="w-5 h-5" />
                         New Plan
                       </button>
@@ -965,7 +1016,7 @@ const CustomerInstallmentsPage = () => {
                 )}
 
                 {activeTab === 'debits' && !selectedCustomer.is_deleted && (
-                  <button onClick={() => setShowAddDebitModal(true)} className="add-debit-btn">
+                  <button onClick={() => openModalWithProtection('addDebit', setShowAddDebitModal)} className="add-debit-btn">
                     <Plus className="w-5 h-5" />
                     New Pending Bill
                   </button>
@@ -987,7 +1038,7 @@ const CustomerInstallmentsPage = () => {
                       <h4>No Installment Plans</h4>
                       <p>Create a plan to start tracking customer payments</p>
                       {!selectedCustomer.is_deleted && (
-                        <button onClick={() => setShowAddPlanModal(true)} className="create-plan-btn">
+                        <button onClick={() => openModalWithProtection('addPlan', setShowAddPlanModal)} className="create-plan-btn">
                           <Plus className="w-5 h-5" />
                           Create First Plan
                         </button>
@@ -1093,7 +1144,7 @@ const CustomerInstallmentsPage = () => {
                                           ...prev,
                                           amount: plan.installment_amount?.toString() || '',
                                         }));
-                                        setShowPaymentModal(true);
+                                        openModalWithProtection('payment', setShowPaymentModal);
                                       }}
                                     >
                                       <DollarSign className="w-4 h-4" />
@@ -1104,7 +1155,7 @@ const CustomerInstallmentsPage = () => {
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedPlan(plan);
-                                        setShowReminderModal(true);
+                                        openModalWithProtection('reminder', setShowReminderModal);
                                       }}
                                       title="Set Reminder"
                                     >
@@ -1229,7 +1280,7 @@ const CustomerInstallmentsPage = () => {
                       <h4>No Pending Bills</h4>
                       <p>Create a pending bill when customer makes a partial payment</p>
                       {!selectedCustomer.is_deleted && (
-                        <button onClick={() => setShowAddDebitModal(true)} className="create-debit-btn">
+                        <button onClick={() => openModalWithProtection('addDebit', setShowAddDebitModal)} className="create-debit-btn">
                           <Plus className="w-5 h-5" />
                           Add Pending Bill
                         </button>
@@ -1320,7 +1371,7 @@ const CustomerInstallmentsPage = () => {
                                     className="action-btn pay"
                                     onClick={() => {
                                       setSelectedDebit(debit);
-                                      setShowDebitPaymentModal(true);
+                                      openModalWithProtection('debitPayment', setShowDebitPaymentModal);
                                     }}
                                   >
                                     <DollarSign className="w-4 h-4" />
@@ -1330,7 +1381,7 @@ const CustomerInstallmentsPage = () => {
                                     className="action-btn remind"
                                     onClick={() => {
                                       setSelectedDebit(debit);
-                                      setShowDebitReminderModal(true);
+                                      openModalWithProtection('debitReminder', setShowDebitReminderModal);
                                     }}
                                     title="Set Reminder"
                                   >
@@ -1366,11 +1417,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="modal-overlay" onClick={() => setShowAddCustomerModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseAddCustomerModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Add New Customer</h3>
-              <button onClick={() => setShowAddCustomerModal(false)} className="close-btn">
+              <button onClick={handleCloseAddCustomerModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1405,7 +1458,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowAddCustomerModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseAddCustomerModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Add Customer</button>
               </div>
             </form>
@@ -1415,11 +1468,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Edit Customer Modal */}
       {showEditCustomerModal && (
-        <div className="modal-overlay" onClick={() => setShowEditCustomerModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseEditCustomerModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Edit Customer</h3>
-              <button onClick={() => setShowEditCustomerModal(false)} className="close-btn">
+              <button onClick={handleCloseEditCustomerModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1454,7 +1509,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowEditCustomerModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseEditCustomerModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Update Customer</button>
               </div>
             </form>
@@ -1464,11 +1519,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Plan Modal */}
       {showAddPlanModal && (
-        <div className="modal-overlay" onClick={() => setShowAddPlanModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseAddPlanModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Create Installment Plan</h3>
-              <button onClick={() => setShowAddPlanModal(false)} className="close-btn">
+              <button onClick={handleCloseAddPlanModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1530,7 +1587,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowAddPlanModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseAddPlanModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Create Plan</button>
               </div>
             </form>
@@ -1540,11 +1597,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Record Payment Modal */}
       {showPaymentModal && selectedPlan && (
-        <div className="modal-overlay" onClick={() => setShowPaymentModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleClosePaymentModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Record Payment</h3>
-              <button onClick={() => setShowPaymentModal(false)} className="close-btn">
+              <button onClick={handleClosePaymentModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1607,7 +1666,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowPaymentModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleClosePaymentModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Record Payment</button>
               </div>
             </form>
@@ -1617,11 +1676,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Edit Payment Modal */}
       {showEditPaymentModal && (
-        <div className="modal-overlay" onClick={() => setShowEditPaymentModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseEditPaymentModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Edit Payment</h3>
-              <button onClick={() => setShowEditPaymentModal(false)} className="close-btn">
+              <button onClick={handleCloseEditPaymentModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1670,7 +1731,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowEditPaymentModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseEditPaymentModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Update Payment</button>
               </div>
             </form>
@@ -1680,11 +1741,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Set Reminder Modal (Plan) */}
       {showReminderModal && selectedPlan && (
-        <div className="modal-overlay" onClick={() => setShowReminderModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseReminderModal();
+        }}>
           <div className="modal-content modal-sm" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Set Reminder</h3>
-              <button onClick={() => setShowReminderModal(false)} className="close-btn">
+              <button onClick={handleCloseReminderModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1704,7 +1767,7 @@ const CustomerInstallmentsPage = () => {
               <span>You'll get a notification on this date to call the customer.</span>
             </div>
             <div className="modal-actions">
-              <button type="button" onClick={() => setShowReminderModal(false)} className="btn-cancel">Cancel</button>
+              <button type="button" onClick={handleCloseReminderModal} className="btn-cancel">Cancel</button>
               <button type="button" onClick={handleSetReminder} className="btn-primary">Set Reminder</button>
             </div>
           </div>
@@ -1713,11 +1776,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Add Debit/Pending Bill Modal */}
       {showAddDebitModal && (
-        <div className="modal-overlay" onClick={() => setShowAddDebitModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseAddDebitModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Add Pending Bill</h3>
-              <button onClick={() => setShowAddDebitModal(false)} className="close-btn">
+              <button onClick={handleCloseAddDebitModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1766,7 +1831,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowAddDebitModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseAddDebitModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Add Pending Bill</button>
               </div>
             </form>
@@ -1776,11 +1841,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Record Debit Payment Modal */}
       {showDebitPaymentModal && selectedDebit && (
-        <div className="modal-overlay" onClick={() => setShowDebitPaymentModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseDebitPaymentModal();
+        }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Record Payment</h3>
-              <button onClick={() => setShowDebitPaymentModal(false)} className="close-btn">
+              <button onClick={handleCloseDebitPaymentModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1843,7 +1910,7 @@ const CustomerInstallmentsPage = () => {
                 />
               </div>
               <div className="modal-actions">
-                <button type="button" onClick={() => setShowDebitPaymentModal(false)} className="btn-cancel">Cancel</button>
+                <button type="button" onClick={handleCloseDebitPaymentModal} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-primary">Record Payment</button>
               </div>
             </form>
@@ -1853,11 +1920,13 @@ const CustomerInstallmentsPage = () => {
 
       {/* Set Reminder Modal (Debit) */}
       {showDebitReminderModal && selectedDebit && (
-        <div className="modal-overlay" onClick={() => setShowDebitReminderModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseDebitReminderModal();
+        }}>
           <div className="modal-content modal-sm" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header debit-header">
               <h3>Set Reminder</h3>
-              <button onClick={() => setShowDebitReminderModal(false)} className="close-btn">
+              <button onClick={handleCloseDebitReminderModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1877,7 +1946,7 @@ const CustomerInstallmentsPage = () => {
               <span>You'll get a notification on this date to call the customer.</span>
             </div>
             <div className="modal-actions">
-              <button type="button" onClick={() => setShowDebitReminderModal(false)} className="btn-cancel">Cancel</button>
+              <button type="button" onClick={handleCloseDebitReminderModal} className="btn-cancel">Cancel</button>
               <button type="button" onClick={handleSetDebitReminder} className="btn-primary">Set Reminder</button>
             </div>
           </div>
@@ -1886,11 +1955,16 @@ const CustomerInstallmentsPage = () => {
 
       {/* Voucher Modal */}
       {showVoucherModal && generatedVoucher && (
-        <div className="modal-overlay" onClick={() => setShowVoucherModal(false)}>
+        <div className="modal-overlay voucher-modal-overlay" onClick={(e) => {
+          // Only close if clicking the backdrop directly, not the content
+          if (e.target === e.currentTarget) {
+            handleCloseVoucherModal();
+          }
+        }}>
           <div className="modal-content modal-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header voucher-header">
               <h3>Payment Receipt Generated!</h3>
-              <button onClick={() => setShowVoucherModal(false)} className="close-btn">
+              <button onClick={handleCloseVoucherModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1924,7 +1998,9 @@ const CustomerInstallmentsPage = () => {
 
       {/* Confirm Dialog Modal */}
       {showConfirmModal && (
-        <div className="modal-overlay" onClick={() => setShowConfirmModal(false)}>
+        <div className="modal-overlay" onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseConfirmModal();
+        }}>
           <div className="modal-content modal-sm confirm-modal" onClick={(e) => e.stopPropagation()}>
             <div className={`modal-header ${confirmConfig.confirmVariant === 'danger' ? 'danger-header' : 'success-header'}`}>
               <h3>
@@ -1935,7 +2011,7 @@ const CustomerInstallmentsPage = () => {
                 )}
                 {confirmConfig.title}
               </h3>
-              <button onClick={() => setShowConfirmModal(false)} className="close-btn">
+              <button onClick={handleCloseConfirmModal} className="close-btn">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1945,7 +2021,7 @@ const CustomerInstallmentsPage = () => {
               ))}
             </div>
             <div className="modal-actions">
-              <button type="button" onClick={() => setShowConfirmModal(false)} className="btn-cancel">Cancel</button>
+              <button type="button" onClick={handleCloseConfirmModal} className="btn-cancel">Cancel</button>
               <button
                 type="button"
                 onClick={confirmConfig.onConfirm}
