@@ -8,10 +8,13 @@ COPY package*.json ./
 # Install dependencies with legacy peer deps to handle React 19
 RUN npm ci --legacy-peer-deps
 
+# Copy environment file first
+COPY .env .env
+
 # Copy all files
 COPY . .
 
-# Build
+# Build with environment variables
 RUN npm run build
 
 # Production stage
