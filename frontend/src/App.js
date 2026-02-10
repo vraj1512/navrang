@@ -3,7 +3,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
-import { ModalProvider } from "./contexts/ModalContext";
+import { ModalProvider } from "./components/ModalManager";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
