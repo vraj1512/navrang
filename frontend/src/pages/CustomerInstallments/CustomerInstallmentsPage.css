@@ -1510,6 +1510,17 @@
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
+  /* Prevent clicks during initial render */
+  animation: modalOverlayEnable 0.6s ease forwards;
+}
+
+@keyframes modalOverlayEnable {
+  0%, 50% {
+    pointer-events: none;
+  }
+  100% {
+    pointer-events: auto;
+  }
 }
 
 .modal-content {
@@ -1521,6 +1532,8 @@
   overflow-y: auto;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
   animation: modalSlideIn 0.3s ease;
+  /* Ensure clicks on content don't bubble to overlay during animation */
+  pointer-events: auto;
 }
 
 .modal-content.modal-sm {
