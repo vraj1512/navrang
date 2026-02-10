@@ -19,7 +19,9 @@
       "Bash(git push)",
       "Bash(npx eslint:*)",
       "Bash(node:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "WebSearch",
+      "Bash(npm run build:*)"
     ]
   }
 }

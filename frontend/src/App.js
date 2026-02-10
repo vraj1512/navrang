@@ -12,6 +12,16 @@ import PageLoader from "./components/PageLoader";
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+
+// 🏠 2026 Futuristic AI Hub Dashboards
+const HomeDashboard = lazy(() => import("./pages/HomeDashboard"));
+const OrderHubDashboard = lazy(() => import("./pages/hubs/OrderHubDashboard"));
+const OperationsHubDashboard = lazy(() => import("./pages/hubs/OperationsHubDashboard"));
+const FinanceHubDashboard = lazy(() => import("./pages/hubs/FinanceHubDashboard"));
+const AnalyticsHubDashboard = lazy(() => import("./pages/hubs/AnalyticsHubDashboard"));
+const AdminHubDashboard = lazy(() => import("./pages/hubs/AdminHubDashboard"));
+const SystemHubDashboard = lazy(() => import("./pages/hubs/SystemHubDashboard"));
+
 const Module1Dashboard = lazy(() => import("./pages/Module1Dashboard"));
 const SupplierMaster = lazy(() => import("./pages/SupplierMaster"));
 const JewelleryEntry = lazy(() => import("./pages/JewelleryEntry"));
@@ -115,24 +125,98 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
 
-            {/* Main Dashboard - Homepage for authenticated users */}
-            <Route 
-              path="/" 
+            {/* Main Dashboard - Homepage for authenticated users (NEW: HomeDashboard) */}
+            <Route
+              path="/"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <HomeDashboard />
                 </ProtectedRoute>
-              } 
+              }
             />
-            
-            {/* Dashboard alternate route */}
-            <Route 
-              path="/dashboard" 
+
+            {/* Dashboard alternate route (also uses HomeDashboard for backwards compatibility) */}
+            <Route
+              path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <HomeDashboard />
                 </ProtectedRoute>
-              } 
+              }
+            />
+
+            {/* ═══════════════════════════════════════════════════════════════
+                🏠 2026 FUTURISTIC AI HUB DASHBOARDS
+                ═══════════════════════════════════════════════════════════════ */}
+
+            {/* Home Dashboard - Central Hub (Default Route) */}
+            <Route
+              path="/home"
+              element={
+                <ProtectedRoute>
+                  <HomeDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Order Hub Dashboard */}
+            <Route
+              path="/orders/hub-dashboard"
+              element={
+                <ProtectedRoute requiredModules={['orders']}>
+                  <OrderHubDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Operations Hub Dashboard */}
+            <Route
+              path="/operations/hub-dashboard"
+              element={
+                <ProtectedRoute requiredModules={['jewellery']}>
+                  <OperationsHubDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Finance Hub Dashboard */}
+            <Route
+              path="/finance/hub-dashboard"
+              element={
+                <ProtectedRoute requiredModules={['installments']}>
+                  <FinanceHubDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Analytics Hub Dashboard */}
+            <Route
+              path="/analytics/hub-dashboard"
+              element={
+                <ProtectedRoute requiredModules={['reports']}>
+                  <AnalyticsHubDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin Hub Dashboard */}
+            <Route
+              path="/admin/hub-dashboard"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <AdminHubDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* System Hub Dashboard */}
+            <Route
+              path="/system/hub-dashboard"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <SystemHubDashboard />
+                </ProtectedRoute>
+              }
             />
             
             {/* Module 1 Routes - All authenticated users */}
@@ -446,7 +530,7 @@ function App() {
             />
 
             {/* Default redirect */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
 
