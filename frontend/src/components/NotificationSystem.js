@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import apiClient, { getAuthHeaders } from '../utils/api';
 
@@ -217,7 +218,7 @@ const NotificationSystem = () => {
 
         {/* Redesigned Modern Dropdown with Glassmorphism */}
         {showDropdown && (
-          <div className="absolute right-0 top-full mt-3 w-96 max-w-[calc(100vw-2rem)] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="fixed right-2 left-2 sm:left-auto sm:right-auto sm:w-96 max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             {/* Header with Gradient */}
             <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 p-4">
               <div className="flex items-center justify-between">
@@ -336,12 +337,13 @@ const NotificationSystem = () => {
             {/* Footer with View All Button */}
             {pendingApprovals.length > 0 && (
               <div className="p-3 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-700">
-                <a
-                  href="/notifications"
+                <Link
+                  to="/notifications"
+                  onClick={() => setShowDropdown(false)}
                   className="block text-center text-sm font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
                 >
                   View All Approvals →
-                </a>
+                </Link>
               </div>
             )}
           </div>

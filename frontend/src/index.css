@@ -174,6 +174,15 @@ code {
   }
 }
 
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.6s ease-out forwards;
   opacity: 0;
@@ -287,4 +296,425 @@ code {
     margin-left: 1rem !important;
     margin-right: 1rem !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   🚀 2026 FUTURISTIC AI DESIGN SYSTEM - HUB DASHBOARDS
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* 🌌 Background Colors - Deep Space Theme */
+  --navy-bg: #0a1628;
+  --charcoal-bg: #1a1f36;
+  --deep-space: #050a14;
+
+  /* ✨ Glassmorphism */
+  --glass-bg: rgba(255, 255, 255, 0.05);
+  --glass-bg-hover: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+
+  /* 🎨 Accent Colors */
+  --gold-primary: #FFD700;
+  --gold-secondary: #FFA500;
+  --gold-gradient: linear-gradient(135deg, #FFD700, #FFA500);
+  --ai-blue: #00D4FF;
+  --electric-blue: #0099FF;
+  --futuristic-purple: #8B5CF6;
+  --neon-purple: #A855F7;
+  --success-green: #10B981;
+  --warning-amber: #F59E0B;
+  --danger-red: #EF4444;
+
+  /* 💫 Glow Effects */
+  --blue-glow: 0 0 30px rgba(0, 212, 255, 0.5);
+  --purple-glow: 0 0 30px rgba(139, 92, 246, 0.5);
+  --gold-glow: 0 0 20px rgba(255, 215, 0, 0.4);
+  --green-glow: 0 0 20px rgba(16, 185, 129, 0.4);
+  --red-glow: 0 0 20px rgba(239, 68, 68, 0.4);
+}
+
+/* 🌟 Glassmorphism Card Component */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.1),
+    transparent
+  );
+  transition: left 0.5s;
+}
+
+.glass-card:hover::before {
+  left: 100%;
+}
+
+.glass-card:active {
+  transform: scale(0.98);
+}
+
+/* AI Pulse Animation for Active Elements */
+.glass-card.ai-glow {
+  animation: aiPulse 2s ease-in-out infinite;
+}
+
+@keyframes aiPulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    border-color: rgba(0, 212, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(0, 212, 255, 0.6);
+    border-color: rgba(0, 212, 255, 0.6);
+  }
+}
+
+/* Hub-specific glow effects */
+.glass-card.order-glow {
+  border-color: rgba(59, 130, 246, 0.3);
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+}
+
+.glass-card.operations-glow {
+  border-color: rgba(139, 92, 246, 0.3);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+}
+
+.glass-card.finance-glow {
+  border-color: rgba(16, 185, 129, 0.3);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+}
+
+.glass-card.analytics-glow {
+  border-color: rgba(0, 212, 255, 0.3);
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+}
+
+.glass-card.admin-glow {
+  border-color: rgba(99, 102, 241, 0.3);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+}
+
+.glass-card.system-glow {
+  border-color: rgba(148, 163, 184, 0.3);
+  box-shadow: 0 0 20px rgba(148, 163, 184, 0.2);
+}
+
+/* Gold gradient text */
+.gold-text {
+  background: var(--gold-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Futuristic button styles */
+.futuristic-btn {
+  background: var(--gold-gradient);
+  border: none;
+  border-radius: 16px;
+  padding: 16px 24px;
+  font-weight: 600;
+  color: #0a1628;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: var(--gold-glow);
+  position: relative;
+  overflow: hidden;
+}
+
+.futuristic-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.3),
+    transparent
+  );
+  transition: left 0.5s;
+}
+
+.futuristic-btn:hover::before {
+  left: 100%;
+}
+
+.futuristic-btn:active {
+  transform: scale(0.95);
+}
+
+/* Particle canvas background */
+.particle-background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* Dark theme overrides for hub dashboards */
+.hub-dashboard {
+  background: linear-gradient(135deg, var(--deep-space) 0%, var(--navy-bg) 50%, var(--charcoal-bg) 100%);
+  min-height: 100vh;
+  color: #ffffff;
+}
+
+/* Hub button grid */
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  padding: 16px;
+}
+
+@media (min-width: 768px) {
+  .hub-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    padding: 24px;
+  }
+}
+
+/* Hub button card */
+.hub-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-height: 140px;
+}
+
+.hub-button:active {
+  transform: scale(0.96);
+}
+
+.hub-button .hub-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  font-size: 28px;
+}
+
+/* Hub-specific colors */
+.hub-button.order-hub .hub-icon {
+  background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+}
+
+.hub-button.operations-hub .hub-icon {
+  background: linear-gradient(135deg, #8B5CF6, #6D28D9);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+}
+
+.hub-button.finance-hub .hub-icon {
+  background: linear-gradient(135deg, #10B981, #059669);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+}
+
+.hub-button.analytics-hub .hub-icon {
+  background: linear-gradient(135deg, #00D4FF, #0099FF);
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
+}
+
+.hub-button.admin-hub .hub-icon {
+  background: linear-gradient(135deg, #6366F1, #4F46E5);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+}
+
+.hub-button.system-hub .hub-icon {
+  background: linear-gradient(135deg, #64748B, #475569);
+  box-shadow: 0 0 20px rgba(148, 163, 184, 0.4);
+}
+
+/* Pending items badge */
+.pending-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: linear-gradient(135deg, #EF4444, #DC2626);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--red-glow);
+}
+
+/* KPI Metric Card */
+.kpi-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 16px;
+  transition: all 0.3s ease;
+}
+
+.kpi-card:active {
+  transform: scale(0.98);
+}
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 700;
+  background: var(--gold-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.kpi-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 4px;
+}
+
+/* AI Status Indicator */
+.ai-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  border-radius: 20px;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+}
+
+.ai-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ai-blue);
+  animation: aiPulse 2s ease-in-out infinite;
+}
+
+/* Timeline for recent activity */
+.activity-timeline {
+  position: relative;
+  padding-left: 24px;
+}
+
+.activity-timeline::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, var(--ai-blue), transparent);
+}
+
+.activity-item {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.activity-item::before {
+  content: '';
+  position: absolute;
+  left: -29px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ai-blue);
+  box-shadow: var(--blue-glow);
+}
+
+/* Business health pulse animation */
+.health-pulse {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.health-pulse::before,
+.health-pulse::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  animation: pulse-ring 2s ease-out infinite;
+}
+
+.health-pulse::after {
+  animation-delay: 1s;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Scrollbar styling for hub dashboards */
+.hub-dashboard::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hub-dashboard::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.hub-dashboard::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.hub-dashboard::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
