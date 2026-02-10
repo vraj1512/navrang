@@ -22,6 +22,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
   const searchRef = useRef(null);
@@ -94,7 +95,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showResults, filteredModules, selectedIndex, navigate]);
 
-  // Click outside to close
+  // Click outside to close (desktop only)
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (searchRef.current && !searchRef.current.contains(event.target)) {
@@ -160,9 +161,22 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
 
   return (
     <>
-      <div ref={searchRef} className="relative">
-        {/* Search Input */}
-        <div className="relative">
+      {/* Mobile: Search Icon Button | Desktop: Full Search Bar */}
+      <div className="relative">
+        {/* Mobile Search Icon Button */}
+        <button
+          onClick={() => {
+            setIsMobileSearchOpen(true);
+            setTimeout(() => inputRef.current?.focus(), 100);
+          }}
+          className="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors relative"
+          title="Search (Ctrl+K)"
+        >
+          <Search className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+        </button>
+
+        {/* Desktop Search Input */}
+        <div className="hidden lg:block relative" ref={searchRef}>
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
           <input
             ref={inputRef}
@@ -177,24 +191,112 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 setShowResults(true);
               }
             }}
-            className="w-full pl-12 pr-24 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base md:text-lg shadow-lg"
+            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base shadow-lg"
           />
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-          {searchQuery && (
-            <button
-              onClick={clearSearch}
-              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
-              title="Clear search"
-            >
-              <X className="h-4 w-4 text-slate-400" />
-            </button>
-          )}
-          <kbd className="hidden md:inline-block px-2 py-1 text-xs font-semibold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 rounded">
-            Ctrl+K
-          </kbd>
-        </div>
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            {searchQuery && (
+              <button
+                onClick={clearSearch}
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                title="Clear search"
+              >
+                <X className="h-4 w-4 text-slate-400" />
+              </button>
+            )}
+            <kbd className="px-2 py-1 text-xs font-semibold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 rounded">
+              Ctrl+K
+            </kbd>
+          </div>
         </div>
       </div>
+
+      {/* Mobile Full-Screen Search Overlay */}
+      {isMobileSearchOpen && (
+        <div className="fixed inset-0 z-[10000] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl lg:hidden">
+          <div className="flex flex-col h-full p-4">
+            {/* Mobile Search Header */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex-1 relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  placeholder="Search modules..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={clearSearch}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    <X className="h-5 w-5 text-slate-400" />
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  setIsMobileSearchOpen(false);
+                  setSearchQuery('');
+                  setShowResults(false);
+                }}
+                className="p-3 rounded-lg bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300 font-medium"
+              >
+                Cancel
+              </button>
+            </div>
+
+            {/* Mobile Search Results */}
+            <div className="flex-1 overflow-y-auto">
+              {filteredModules.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
+                    Modules ({filteredModules.length})
+                  </div>
+                  {filteredModules.map((module, index) => {
+                    const Icon = module.icon;
+                    return (
+                      <button
+                        key={`${module.category}-${module.title}`}
+                        onClick={() => {
+                          handleModuleClick(module);
+                          setIsMobileSearchOpen(false);
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all"
+                      >
+                        <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl">
+                          <Icon className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="flex-1 text-left">
+                          <p className="text-base font-semibold text-slate-800 dark:text-white">
+                            {module.title}
+                          </p>
+                          <p className="text-sm text-slate-500 dark:text-gray-400">
+                            {module.category}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : searchQuery.trim() ? (
+                <div className="flex flex-col items-center justify-center h-full text-center">
+                  <div className="text-6xl mb-4">🔍</div>
+                  <p className="text-lg font-semibold text-slate-800 dark:text-white">No results found</p>
+                  <p className="text-sm text-slate-500 dark:text-gray-400 mt-2">Try a different search term</p>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full text-center">
+                  <div className="text-6xl mb-4">🔍</div>
+                  <p className="text-lg font-semibold text-slate-800 dark:text-white">Search Modules</p>
+                  <p className="text-sm text-slate-500 dark:text-gray-400 mt-2">Type to search across all modules</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Search Results Dropdown - Rendered via Portal */}
       {showResults && ReactDOM.createPortal(
