@@ -151,6 +151,16 @@ class Token(BaseModel):
         extra = "ignore"
 
 
+class LoginResponse(BaseModel):
+    """P1 FIX: Login response WITHOUT access token in body (uses httpOnly cookie)"""
+    message: str
+    token_type: str
+    user: User
+
+    class Config:
+        extra = "ignore"
+
+
 class TokenData(BaseModel):
     """JWT token data"""
     username: Optional[str] = None

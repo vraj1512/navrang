@@ -64,7 +64,8 @@ class Config:
     CACHE_TTL: int = int(os.getenv('CACHE_TTL', '300'))
 
     # ============ JWT AUTHENTICATION ============
-    JWT_SECRET_KEY: str = os.getenv('JWT_SECRET_KEY', '')
+    # P0 FIX: NO DEFAULT VALUE - must be explicitly set in environment
+    JWT_SECRET_KEY: str = os.getenv('JWT_SECRET_KEY', '__REQUIRE_EXPLICIT_VALUE__')
     JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'HS256')
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
 
@@ -74,6 +75,11 @@ class Config:
     R2_SECRET_ACCESS_KEY: str = os.getenv('R2_SECRET_ACCESS_KEY', '')
     R2_BUCKET_NAME: str = os.getenv('R2_BUCKET_NAME', '')
     R2_PUBLIC_URL: str = os.getenv('R2_PUBLIC_URL', '')
+
+    # ============ VOUCHER AUTO-DELETION ============
+    # Voucher PDFs are auto-deleted after this many hours (72-98 range recommended)
+    # Default: 84 hours (3.5 days) - allows time for admin approval while keeping storage low
+    VOUCHER_RETENTION_HOURS: int = int(os.getenv('VOUCHER_RETENTION_HOURS', '84'))
 
     # ============ ONESIGNAL PUSH NOTIFICATIONS ============
     ONESIGNAL_APP_ID: Optional[str] = os.getenv('ONESIGNAL_APP_ID')
@@ -100,7 +106,7 @@ class Config:
         """Validate configuration and initialize external services"""
 
         # Validate JWT Secret
-        if not cls.JWT_SECRET_KEY or cls.JWT_SECRET_KEY == 'fallback-secret-key':
+        if not cls.JWT_SECRET_KEY or cls.JWT_SECRET_KEY in ('', '__REQUIRE_EXPLICIT_VALUE__', 'fallback-secret-key'):
             raise ValueError(
                 "❌ CRITICAL: JWT_SECRET_KEY must be set in environment variables. "
                 "Generate with: openssl rand -hex 32"

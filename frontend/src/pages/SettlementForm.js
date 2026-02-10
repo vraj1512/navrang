@@ -39,6 +39,7 @@ const SettlementForm = () => {
   const [insuranceValue, setInsuranceValue] = useState("");
   const [selectedCourier, setSelectedCourier] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lastSubmittedId, setLastSubmittedId] = useState(null);  // Track last submission for PDF download
 
   // Courier options - Updated list
   const courierOptions = [
@@ -307,26 +308,35 @@ const SettlementForm = () => {
 
       // Check if response is an approval (staff) or direct settlement (admin)
       const isApproval = createdSettlement.approval_id && !createdSettlement.id;
-      const settlementId = isApproval ? null : createdSettlement.id;
+      const settlementId = isApproval ? createdSettlement.approval_id : createdSettlement.id;
+
+      // Store the ID for PDF download
+      setLastSubmittedId(settlementId);
 
       // Show success message based on approval status
       if (isApproval) {
-        // Staff - needs approval, PDF not available yet
+        // Staff - needs approval, but PDF is NOW available with watermark!
         toast.success(
           <div>
             <p>✅ Settlement submitted for admin approval!</p>
-            <p className="text-xs text-gray-600 mt-1">PDF voucher will be available after admin approves your submission.</p>
+            <p className="text-xs text-gray-600 mt-1">You can download the voucher now (with "PENDING APPROVAL" watermark).</p>
+            <button
+              onClick={() => downloadSettlementPDF(settlementId)}
+              className="mt-2 px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-sm font-medium"
+            >
+              📄 Download Voucher (Pending)
+            </button>
           </div>,
-          { duration: 8000 }
+          { duration: 12000 }
         );
-      } else if (insuranceValue && selectedCourier && settlementId) {
+      } else if (settlementId) {
         // Admin - show PDF download button
         toast.success(
           <div>
             <p>Settlement recorded successfully!</p>
             <button
               onClick={() => downloadSettlementPDF(settlementId)}
-              className="mt-2 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm"
+              className="mt-2 px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-sm font-medium"
             >
               📄 Download PDF Voucher
             </button>

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import logging
 import re
 import os
+from urllib.parse import unquote  # P0 FIX: For URL-decoding image_key
 
 # Import dependencies from app/
 from app import database
@@ -199,31 +200,42 @@ async def serve_image(
 ):
     """
     🚀 OPTIMIZED: Serve images via presigned URL redirect.
-    
+
     Returns a 307 Temporary Redirect to a presigned R2 URL.
     This allows existing <img src="/api/images/..." /> tags to work
     without changes while avoiding bandwidth costs.
-    
+
     Security:
     1. Requires authentication (no public access)
     2. Presigned URL expires in 5 minutes
     3. Signed with R2 credentials (cannot be forged)
     4. No file data passes through Render
-    
+
     Backward Compatibility:
     ✅ Existing <img src="/api/images/file.jpg" /> tags keep working
     ✅ No frontend code changes needed
     ✅ Browser follows redirect automatically
-    
+
     Performance:
     - Before: 200-500ms (proxy entire file through Render)
     - After: 50-100ms + 5ms redirect (direct from R2)
     - Render bandwidth: 100% → ~1KB per image
     """
     try:
+        # P0 FIX: URL-decode first, then validate to prevent path traversal via encoding
+        decoded_key = unquote(image_key)
+
         # SECURITY: Validate image_key to prevent path traversal
-        if not image_key or '/' in image_key or '..' in image_key:
+        # Check both raw and decoded versions for dangerous patterns
+        if not decoded_key or '/' in decoded_key or '..' in decoded_key or '\\' in decoded_key:
             raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Also check for null bytes
+        if '\x00' in decoded_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Use decoded key for R2 operations
+        image_key = decoded_key
 
         # Generate presigned URL (signing only, no file transfer)
         from app.utils.presigned_url_utils import get_presigned_url
@@ -398,9 +410,19 @@ async def cancel_upload(
     Only admin or file owner can delete files.
     """
     try:
+        # P0 FIX: URL-decode first, then validate to prevent path traversal via encoding
+        decoded_key = unquote(image_key)
+
         # SECURITY: Validate image_key to prevent path traversal
-        if not image_key or '/' in image_key or '..' in image_key:
+        if not decoded_key or '/' in decoded_key or '..' in decoded_key or '\\' in decoded_key:
             raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Also check for null bytes
+        if '\x00' in decoded_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Use decoded key for R2 operations
+        image_key = decoded_key
 
         # SECURITY P0 FIX: Check authorization - Admin OR file owner only
         user_role = current_user.get("role")
@@ -445,10 +467,23 @@ async def delete_r2_image(
 ):
     """Delete an image from R2 storage (Admin only)"""
     try:
+        # P0 FIX: URL-decode first, then validate to prevent path traversal via encoding
+        decoded_key = unquote(image_key)
+
+        # SECURITY: Validate image_key to prevent path traversal
+        if not decoded_key or '/' in decoded_key or '..' in decoded_key or '\\' in decoded_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Also check for null bytes
+        if '\x00' in decoded_key:
+            raise HTTPException(status_code=400, detail="Invalid image key")
+
+        # Use decoded key for R2 operations
+        image_key = decoded_key
+
         # CRITICAL FIX #57: Escape regex special characters to prevent injection
         # Previous: Used raw image_key in regex (potential regex injection!)
         # Now: Escape special chars to match literal string only
-
         escaped_key = re.escape(image_key)
 
         # OPTIMIZED: Use MongoDB query to find linked entries instead of loading all into memory

@@ -2,14 +2,16 @@
 Health Check API Routes
 System monitoring and status endpoints
 """
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, BackgroundTasks
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 from app import database
 from app.services.cache_service import redis_client
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_role
+from app.models.user import UserRole
+from app.tasks.voucher_cleanup import cleanup_old_vouchers, get_voucher_cleanup_stats
 
 router = APIRouter()
 
@@ -180,3 +182,39 @@ async def ping():
     Returns immediately without any database calls
     """
     return {"pong": True, "timestamp": get_ist_now_isoformat()}
+
+
+@router.get("/system/voucher-cleanup/stats")
+async def voucher_cleanup_stats(_: dict = Depends(require_role([UserRole.ADMIN]))):
+    """
+    Get statistics about vouchers that would be cleaned up.
+    Admin only - for monitoring storage usage.
+    """
+    return await get_voucher_cleanup_stats()
+
+
+@router.post("/system/voucher-cleanup/run")
+async def run_voucher_cleanup(
+    background_tasks: BackgroundTasks,
+    dry_run: bool = False,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Trigger voucher cleanup manually or schedule it.
+    Admin only - for manual cleanup trigger.
+
+    Args:
+        dry_run: If true, only report what would be deleted
+    """
+    def cleanup_task():
+        import asyncio
+        asyncio.run(cleanup_old_vouchers(dry_run=dry_run))
+
+    # Run in background
+    background_tasks.add_task(cleanup_task)
+
+    return {
+        "message": "Voucher cleanup task started",
+        "dry_run": dry_run,
+        "timestamp": get_ist_now_isoformat()
+    }
