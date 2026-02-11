@@ -17,38 +17,96 @@ from ..config import Config
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# 🚨 CRITICAL FIX #1: Use Redis for token blacklist instead of in-memory set
+# This prevents token blacklist bypass in multi-server deployments
+# Fallback to in-memory for single-instance development environments
 _token_blacklist: set = set()
 _blacklist_cleanup_time: datetime = datetime.now(timezone.utc)
+_redis_blacklist_prefix = "token_blacklist:"
 
 
-def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None) -> None:
+async def _get_redis_client():
+    """Get Redis client from cache_service"""
+    try:
+        from app.services.cache_service import redis_client
+        return redis_client
+    except ImportError:
+        return None
+
+
+async def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None) -> None:
     """
-    Add a token to the in-memory blacklist for revocation.
-    
-    For production with multiple servers, use Redis instead.
-    Tokens are automatically cleaned up when they would have expired anyway.
+    Add a token to the blacklist for revocation.
+
+    🚨 CRITICAL FIX: Now uses Redis for multi-server deployments.
+    Tokens automatically expire based on JWT expiration time.
+
+    Args:
+        token: JWT token to blacklist
+        exp_timestamp: Optional expiration timestamp (uses JWT exp claim if not provided)
     """
-    global _token_blacklist, _blacklist_cleanup_time
-    
-    _token_blacklist.add(token)
-    
-    now = datetime.now(timezone.utc)
-    if (now - _blacklist_cleanup_time).total_seconds() > 3600:
-        _cleanup_expired_tokens()
-        _blacklist_cleanup_time = now
+    redis_client = await _get_redis_client()
+
+    # Calculate TTL from token expiration
+    if exp_timestamp:
+        ttl_seconds = max(0, exp_timestamp - int(datetime.now(timezone.utc).timestamp()))
+    else:
+        # Decode token to get expiration
+        try:
+            payload = jwt.decode(
+                token,
+                Config.JWT_SECRET_KEY,
+                algorithms=[Config.JWT_ALGORITHM],
+                options={"verify_exp": False}
+            )
+            exp = payload.get("exp")
+            if exp:
+                ttl_seconds = max(0, exp - int(datetime.now(timezone.utc).timestamp()))
+            else:
+                ttl_seconds = 86400  # Default 1 day if no expiration
+        except:
+            ttl_seconds = 86400
+
+    if redis_client:
+        # Use Redis for distributed blacklist
+        key = f"{_redis_blacklist_prefix}{token}"
+        await redis_client.setex(key, ttl_seconds, "1")
+        logging.info(f"Token blacklisted in Redis (TTL: {ttl_seconds}s)")
+    else:
+        # Fallback to in-memory (single instance only)
+        global _token_blacklist, _blacklist_cleanup_time
+        _token_blacklist.add(token)
+        now = datetime.now(timezone.utc)
+        if (now - _blacklist_cleanup_time).total_seconds() > 3600:
+            await _cleanup_expired_tokens()
+            _blacklist_cleanup_time = now
 
 
-def is_token_blacklisted(token: str) -> bool:
-    """Check if a token has been revoked/blacklisted"""
+async def is_token_blacklisted(token: str) -> bool:
+    """
+    Check if a token has been revoked/blacklisted.
+
+    🚨 CRITICAL FIX: Checks Redis first, then falls back to in-memory.
+    """
+    redis_client = await _get_redis_client()
+
+    if redis_client:
+        # Check Redis blacklist
+        key = f"{_redis_blacklist_prefix}{token}"
+        result = await redis_client.get(key)
+        if result:
+            return True
+
+    # Fallback to in-memory check
     return token in _token_blacklist
 
 
-def _cleanup_expired_tokens() -> None:
-    """Remove expired tokens from blacklist to prevent memory growth"""
+async def _cleanup_expired_tokens() -> None:
+    """Remove expired tokens from in-memory blacklist (fallback only)"""
     global _token_blacklist
     valid_tokens = set()
     now = datetime.now(timezone.utc)
-    
+
     for token in _token_blacklist:
         try:
             payload = jwt.decode(
@@ -62,16 +120,16 @@ def _cleanup_expired_tokens() -> None:
                 valid_tokens.add(token)
         except:
             pass
-    
+
     removed = len(_token_blacklist) - len(valid_tokens)
     if removed > 0:
-        logging.info(f"Cleaned up {removed} expired tokens from blacklist")
+        logging.info(f"Cleaned up {removed} expired tokens from in-memory blacklist")
     _token_blacklist = valid_tokens
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    Verify a plaintext password against its bcrypt hash
+    🚨 HIGH FIX #2: Verify password with timing-attack protection.
 
     Args:
         plain_password: The plaintext password to verify
@@ -79,7 +137,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
     Returns:
         bool: True if password matches, False otherwise
+
+    SECURITY FIX:
+    - Using pwd_context.verify() which internally uses constant-time comparison
+    - Bcrypt's verify() already implements timing-safe comparison
+    - This prevents attackers from guessing passwords character-by-character
     """
+    if not plain_password or not hashed_password:
+        return False
     return pwd_context.verify(plain_password, hashed_password)
 
 

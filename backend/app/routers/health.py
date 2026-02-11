@@ -79,7 +79,7 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
         "status": "healthy",
         "timestamp": get_ist_now_isoformat(),
         "version": version,  # Git commit hash
-        "environment": "production",
+        "environment": Config.ENVIRONMENT,  # 🚨 LOW FIX #2: Use actual environment from config
         "services": {},
         "metrics": {}
     }
@@ -133,9 +133,10 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
     # R2 Storage check
     try:
         if Config.R2_ACCOUNT_ID != 'YOUR_ACCOUNT_ID':
+            # 🚨 LOW FIX #3: Remove bucket name to prevent reconnaissance
             detailed_status["services"]["r2_storage"] = {
-                "status": "configured",
-                "bucket": Config.R2_BUCKET_NAME
+                "status": "configured"
+                # "bucket": Config.R2_BUCKET_NAME  # Removed for security
             }
         else:
             detailed_status["services"]["r2_storage"] = {
@@ -151,12 +152,16 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
 
 
 @router.get("/health/version")
-async def version_check():
+async def version_check(_: dict = Depends(get_current_user)):
     """
-    📌 Public endpoint to get application version
+    🚨 LOW FIX #1: Version endpoint now requires authentication.
 
-    Returns git commit hash for frontend deployment verification
-    No authentication required - version info is not sensitive
+    Previously public, version information can aid attackers in:
+    - Fingerprinting specific vulnerable versions
+    - Cross-referencing with known CVEs
+    - Planning targeted exploits
+
+    Now requires authentication to access.
     """
     import os
 

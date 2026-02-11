@@ -10,17 +10,21 @@ import logging
 
 # Import dependencies from app/
 from app import database
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_role
+from app.models.user import UserRole
 from app.services.cache_service import get_cached, set_cached
+from app.utils.audit import create_audit_log
 
 router = APIRouter()
 
 
 @router.get("/analytics/dashboard-metrics")
 async def get_dashboard_metrics(
-    _: dict = Depends(get_current_user)
+    request,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
+    🚨 CRITICAL FIX #10: Admin/Staff only - contains financial data
     Get comprehensive dashboard metrics for business overview
 
     Returns:
@@ -32,6 +36,14 @@ async def get_dashboard_metrics(
         - Total suppliers count
         - Recent activity summary
     """
+    # 🚨 MEDIUM FIX #3: Audit log for analytics access (financial data)
+    await create_audit_log(
+        action="analytics_accessed",
+        resource_type="analytics",
+        resource_id="dashboard_metrics",
+        user=current_user,
+        details={"endpoint": "dashboard_metrics", "accessed_by": current_user.get("username")}
+    )
     # Cache for 2 minutes
     cache_key = "analytics:dashboard_metrics"
     cached_result = await get_cached(cache_key)
@@ -173,9 +185,10 @@ async def get_dashboard_metrics(
 @router.get("/analytics/sales-trend")
 async def get_sales_trend(
     period: str = "week",  # week, month, year
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
+    🚨 CRITICAL FIX #10: Admin/Staff only - contains sales data
     Get sales trend data for charts (entries over time)
 
     Args:
@@ -277,9 +290,10 @@ async def get_sales_trend(
 @router.get("/analytics/top-suppliers")
 async def get_top_suppliers(
     limit: int = 5,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
+    🚨 CRITICAL FIX #10: Admin/Staff only - contains supplier balance data
     Get top suppliers by pending balance (fine + cash converted to single metric)
 
     Returns:
@@ -329,9 +343,10 @@ async def get_top_suppliers(
 @router.get("/analytics/recent-activity")
 async def get_recent_activity(
     limit: int = 10,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
+    🚨 CRITICAL FIX #10: Admin/Staff only - contains activity data
     Get recent activity (entries and settlements)
 
     Returns:

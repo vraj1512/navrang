@@ -330,6 +330,9 @@ async def bulk_approve_entries(
     """
     Bulk approve multiple pending entries (Admin only)
 
+    SECURITY FIX: Each approval is validated individually including self-approval check.
+    Uses atomic updates to prevent TOCTOU race conditions.
+
     Returns summary of successful and failed approvals
     """
     if not approval_ids or len(approval_ids) == 0:
@@ -344,9 +347,12 @@ async def bulk_approve_entries(
         "total": len(approval_ids)
     }
 
+    # Track self-approval attempts for security monitoring
+    self_approval_attempts = []
+
     for approval_id in approval_ids:
         try:
-            # Get approval
+            # SECURITY: Get approval first to validate before atomic update
             approval = await database.db.pending_approvals.find_one({"id": approval_id})
             if not approval:
                 results["failed"].append({
@@ -355,7 +361,16 @@ async def bulk_approve_entries(
                 })
                 continue
 
-            # Atomically mark as approved
+            # SECURITY FIX: Four-eyes principle - prevent self-approval in bulk
+            if approval.get("submitted_by") == current_user.get("username"):
+                self_approval_attempts.append(approval_id)
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Cannot approve your own request"
+                })
+                continue
+
+            # Atomically mark as approved with status check (TOCTOU fix)
             update_result = await database.db.pending_approvals.find_one_and_update(
                 {
                     "id": approval_id,
@@ -471,7 +486,7 @@ async def bulk_approve_entries(
     # Invalidate general ledger cache once at the end
     await invalidate_cache("ledger:*")
 
-    # AUDIT LOG
+    # AUDIT LOG - include self-approval attempts for security monitoring
     await create_audit_log(
         action="bulk_approve_entries",
         resource_type="approval",
@@ -480,7 +495,8 @@ async def bulk_approve_entries(
             "total_requested": len(approval_ids),
             "successful_count": len(results["successful"]),
             "failed_count": len(results["failed"]),
-            "failed_ids": [f["id"] for f in results["failed"]]
+            "failed_ids": [f["id"] for f in results["failed"]],
+            "self_approval_attempts": self_approval_attempts
         }
     )
 
@@ -505,7 +521,22 @@ async def edit_and_approve_entry(
 
     This allows admins to fix minor errors (like 10gm -> 10.1gm) without
     rejecting and making staff re-upload images.
+
+    SECURITY FIX #64: Self-approval check added before atomic update
     """
+    # SECURITY FIX #64: Check for self-approval BEFORE atomic update
+    # Fetch the approval first to validate submitter
+    original_approval = await database.db.pending_approvals.find_one({"id": approval_id})
+    if not original_approval:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    # SECURITY FIX: Four-eyes principle - prevent self-approval
+    if original_approval.get("submitted_by") == current_user.get("username"):
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot approve your own request. Another admin must approve this entry."
+        )
+
     # CRITICAL FIX #21: Use atomic find_one_and_update to prevent race conditions
     # Mark as approved FIRST atomically (same pattern as regular approve endpoint)
     approval = await database.db.pending_approvals.find_one_and_update(

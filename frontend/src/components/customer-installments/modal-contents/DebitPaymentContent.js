@@ -38,11 +38,9 @@ const DebitPaymentContent = ({ debit, paymentForm: initialPaymentForm, onFormCha
     e.stopPropagation();
     
     if (isSubmitting) {
-      console.log('⚠️ Already submitting, ignoring');
       return;
     }
     
-    console.log('💰 DebitPayment form submitted with data:', formData);
     setIsSubmitting(true);
     
     try {

@@ -69,7 +69,6 @@ const StaffDashboard = () => {
         const approvalsRes = await get('/approvals/count');
         setStats(prev => ({ ...prev, pendingApprovals: approvalsRes.data?.count || 0 }));
       } catch (e) {
-        console.log('Approvals count not available');
       }
 
       // Fetch today's jewellery entries count
@@ -78,7 +77,6 @@ const StaffDashboard = () => {
         const entriesRes = await get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`);
         setStats(prev => ({ ...prev, todayEntries: entriesRes.data?.total || 0 }));
       } catch (e) {
-        console.log('Entries count not available');
       }
 
       // Fetch today's orders count
@@ -87,7 +85,6 @@ const StaffDashboard = () => {
         const ordersRes = await get(`/orders?start_date=${today}&end_date=${today}&page_size=1`);
         setStats(prev => ({ ...prev, todayOrders: ordersRes.data?.total || 0 }));
       } catch (e) {
-        console.log('Orders count not available');
       }
 
       // Fetch recent activity
@@ -95,7 +92,6 @@ const StaffDashboard = () => {
         const activityRes = await get('/analytics/recent-activity?limit=5');
         setRecentActivity(activityRes.data?.activity || []);
       } catch (e) {
-        console.log('Activity not available');
       }
 
     } catch (error) {

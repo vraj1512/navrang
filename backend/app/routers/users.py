@@ -83,28 +83,40 @@ async def get_user_from_db(username: str):
 async def create_user(
     request: Request,
     user_data: UserCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Create a new user (Admin only)"""
+    """
+    🚨 HIGH FIX #3: Create a new user (Admin only) with mass assignment protection.
+    """
     logging.info(f"Creating user: {user_data.username}")
 
     # 🚨 P1 FIX: Validate password complexity early to fail fast
     validate_password_complexity(user_data.password)
 
-    # Hash password and create user
+    # Hash password
     password_hash = get_password_hash(user_data.password)
-    user_obj = User(
-        username=user_data.username,
-        full_name=user_data.full_name,
-        role=user_data.role,
-        allowed_modules=user_data.allowed_modules,
-        requires_approval=user_data.requires_approval,
-        is_active=user_data.is_active  # NEW: Include is_active field
-    )
 
-    # Store in database with password hash
-    user_dict = user_obj.dict()
-    user_dict["password_hash"] = password_hash
+    # 🚨 HIGH FIX #3: Mass assignment protection - use whitelist of allowed fields
+    # Only explicitly copy safe fields from user_data, preventing privilege escalation
+    user_dict = {
+        "id": str(ObjectId()),
+        "username": user_data.username,
+        "full_name": user_data.full_name,
+        "role": user_data.role.value if hasattr(user_data.role, 'value') else user_data.role,
+        "allowed_modules": user_data.allowed_modules or [],
+        "requires_approval": user_data.requires_approval if user_data.requires_approval is not None else True,
+        "is_active": user_data.is_active if user_data.is_active is not None else True,
+        "password_hash": password_hash,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        # SECURITY: Never copy these from request (use defaults):
+        # - biometric_enabled: default False
+        # - webauthn_credentials: default []
+        # - deleted_at: default None
+        # - credentials_invalidated_at: default None
+        "biometric_enabled": False,
+        "webauthn_credentials": [],
+        "deleted_at": None
+    }
 
     logging.info(f"Inserting user to database: {user_dict['id']}")
     # 🚨 P1 FIX: Let unique index handle race conditions (removed pre-check)
@@ -130,7 +142,33 @@ async def create_user(
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to create user. Please check the input and try again.")
 
-    return user_obj
+    # AUDIT LOG: User creation (security event)
+    await create_audit_log(
+        action="user_created",
+        resource_type="user",
+        resource_id=user_dict["id"],
+        user=current_user,
+        details={
+            "created_username": user_data.username,
+            "created_role": user_dict["role"],
+            "created_by": current_user.get("username")
+        }
+    )
+
+    # Return User model (not user_obj which doesn't exist anymore)
+    return User(
+        id=user_dict["id"],
+        username=user_dict["username"],
+        full_name=user_dict["full_name"],
+        role=user_dict["role"],
+        allowed_modules=user_dict["allowed_modules"],
+        requires_approval=user_dict["requires_approval"],
+        is_active=user_dict["is_active"],
+        biometric_enabled=user_dict["biometric_enabled"],
+        webauthn_credentials=user_dict["webauthn_credentials"],
+        created_at=user_dict["created_at"],
+        deleted_at=user_dict["deleted_at"]
+    )
 
 @router.get("/users")
 async def get_users(
@@ -273,12 +311,22 @@ async def restore_user(
     return {"message": f"User '{user.get('username')}' restored successfully"}
 
 @router.put("/users/{user_id}/permissions")
+@limiter.limit("20/minute")  # 🚨 HIGH FIX #1: Rate limit permission updates
 async def update_user_permissions(
+    request: Request,
     user_id: str,
     permissions: UserPermissionsUpdate,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Update user's module permissions and approval settings (Admin only)"""
+    # Get current user state for audit log
+    existing_user = await database.db.users.find_one({"id": user_id})
+    if not existing_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    old_modules = existing_user.get("allowed_modules", [])
+    old_approval = existing_user.get("requires_approval", True)
+
     update_data = {
         "allowed_modules": permissions.allowed_modules,
         "requires_approval": permissions.requires_approval
@@ -308,6 +356,22 @@ async def update_user_permissions(
 
         if result.matched_count == 0:
             raise HTTPException(status_code=404, detail="User not found")
+
+    # 🚨 MEDIUM FIX #6: Audit log for permission changes (security event)
+    await create_audit_log(
+        action="permissions_updated",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "target_username": existing_user.get("username"),
+            "old_modules": old_modules,
+            "new_modules": permissions.allowed_modules,
+            "old_requires_approval": old_approval,
+            "new_requires_approval": permissions.requires_approval,
+            "updated_by": current_user.get("username")
+        }
+    )
 
     return {"message": "User permissions updated successfully"}
 
@@ -366,6 +430,15 @@ async def change_own_password(
     if result.modified_count == 0:
         raise HTTPException(status_code=500, detail="Failed to update password")
 
+    # 🚨 MEDIUM FIX #4: Audit log for password change (security event)
+    await create_audit_log(
+        action="password_changed",
+        resource_type="user",
+        resource_id=current_user["id"],
+        user=current_user,
+        details={"username": current_user.get("username"), "changed_by": "self"}
+    )
+
     logging.info(f"User {current_user['username']} changed their password")
     return {"message": "Password changed successfully"}
 
@@ -395,6 +468,18 @@ async def admin_reset_user_password(
 
     if result.modified_count == 0:
         raise HTTPException(status_code=500, detail="Failed to reset password")
+
+    # 🚨 MEDIUM FIX #5: Audit log for admin password reset (security event)
+    await create_audit_log(
+        action="password_reset",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "target_username": user.get("username"),
+            "reset_by": current_user.get("username")
+        }
+    )
 
     logging.info(f"Admin {current_user['username']} reset password for user {user['username']}")
     return {

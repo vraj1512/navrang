@@ -437,28 +437,58 @@ const LedgerView = () => {
     if (!editingSettlement) return;
 
     try {
+      // Get the supplier name from supplierDetails
+      const supplierName = supplierDetails?.supplier?.name || editingSettlement.supplier_name || '';
+
       // Prepare complete settlement object for PUT request
+      const settlementType = editingSettlement.settlement_type || editingSettlement.type;
+
+      // Build update data based on settlement type
       const updateData = {
-        supplier_id: editingSettlement.supplier_id,
-        supplier_name: editingSettlement.supplier_name,
-        settlement_type: editingSettlement.settlement_type || editingSettlement.type,
+        supplier_id: editingSettlement.supplier_id || selectedSupplierId,
+        supplier_name: supplierName,
+        settlement_type: settlementType,
         amount: parseFloat(editingSettlement.amount) || 0,
-        rate_per_gram: editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null,
-        cash_paid: editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null,
-        notes: editingSettlement.notes || null
+        notes: editingSettlement.notes || null,
+        settlement_date: editingSettlement.settlement_date || editingSettlement.date
       };
 
+      // Add type-specific fields
+      if (settlementType === 'rate_cut') {
+        updateData.rate_per_gram = editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null;
+        updateData.cash_paid = editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null;
+      } else if (settlementType === 'money') {
+        updateData.cash_paid = editingSettlement.cash_paid || editingSettlement.amount || 0;
+        updateData.rate_per_gram = null;
+      } else {
+        // fine_metal
+        updateData.rate_per_gram = null;
+        updateData.cash_paid = null;
+      }
+
+      console.log('Updating settlement:', updateData);
+
       await apiClient.put(`/settlements/${editingSettlement.id}`, updateData);
-      toast.success("Settlement updated successfully");
+      toast.success("Settlement updated successfully! Ledger balance has been recalculated.");
       setEditingSettlement(null);
       if (selectedSupplierId) {
-        fetchSupplierDetails(selectedSupplierId);
+        await fetchSupplierDetails(selectedSupplierId);
       }
     } catch (error) {
       console.error("Error updating settlement:", error);
       const errorMsg = error.response?.data?.detail || "Failed to update settlement";
       toast.error(errorMsg);
     }
+  };
+
+  // CSV formula injection sanitization - prefix dangerous characters with single quote
+  const sanitizeCsvField = (value) => {
+    if (value === null || value === undefined) return '';
+    const str = String(value);
+    if (/^[=+\-@\t\r]/.test(str)) {
+      return "'" + str;
+    }
+    return str;
   };
 
   // 🎯 FIXED: Export Functions - Export current supplier's detailed entries
@@ -489,12 +519,12 @@ const LedgerView = () => {
           const date = new Date(entry.entry_date).toLocaleDateString();
           const item = entry.items?.[0] || {};
           csvRows.push([
-            date,
-            'Jewellery Entry',
-            `${item.item_type || 'Item'} - ${item.purity || 'N/A'}%`,
-            item.fine_payable || '0',
-            item.extra_charges || '0',
-            entry.status || 'approved'
+            sanitizeCsvField(date),
+            sanitizeCsvField('Jewellery Entry'),
+            sanitizeCsvField(`${item.item_type || 'Item'} - ${item.purity || 'N/A'}%`),
+            sanitizeCsvField(item.fine_payable || '0'),
+            sanitizeCsvField(item.extra_charges || '0'),
+            sanitizeCsvField(entry.status || 'approved')
           ].join(','));
         });
 
@@ -504,12 +534,12 @@ const LedgerView = () => {
         .forEach(settlement => {
           const date = new Date(settlement.settlement_date).toLocaleDateString();
           csvRows.push([
-            date,
-            'Settlement',
-            settlement.settlement_type || 'Payment',
-            settlement.amount || '0',
-            settlement.cash_paid || '0',
-            'completed'
+            sanitizeCsvField(date),
+            sanitizeCsvField('Settlement'),
+            sanitizeCsvField(settlement.settlement_type || 'Payment'),
+            sanitizeCsvField(settlement.amount || '0'),
+            sanitizeCsvField(settlement.cash_paid || '0'),
+            sanitizeCsvField('completed')
           ].join(','));
         });
 
@@ -673,44 +703,44 @@ const LedgerView = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
 
-      {/* 🎨 REDESIGNED: Modern Header with Gradient */}
+      {/* 🎨 REDESIGNED: Modern Header with Gradient - Mobile Optimized */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40 shadow-sm">
-        <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-6">
-          <button
-            onClick={() => navigate("/")}
-            className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 mb-3 transition-colors group"
-            data-testid="back-to-dashboard-btn"
-          >
-            <ChevronLeft className="w-5 h-5 mr-1 group-hover:-translate-x-1 transition-transform" />
-            <span className="text-sm font-medium">Back to Dashboard</span>
-          </button>
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-            <div>
-              <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+        <div className="max-w-[1800px] mx-auto px-3 sm:px-6 py-2 sm:py-4">
+          {/* Mobile: Compact header */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => navigate("/")}
+              className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              data-testid="back-to-dashboard-btn"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <div className="flex-1 text-center">
+              <h1 className="text-base sm:text-2xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
                 Supplier Ledger
               </h1>
-              <p className="text-slate-600 dark:text-gray-400 mt-2 text-sm md:text-base">
-                View balances, track transactions, and export reports
-              </p>
             </div>
 
-            {/* Export Buttons - Show only when supplier is selected */}
+            {/* Export Buttons - Only on desktop, icon only on mobile */}
             {selectedSupplierId && supplierDetails && (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Button
+              <div className="flex items-center gap-1 sm:gap-2">
+                <button
                   onClick={handleExportCSV}
-                  className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white transition-all shadow-lg"
+                  title="Export CSV"
                 >
                   <FileText className="w-4 h-4" />
-                  <span className="font-medium">Export CSV</span>
-                </Button>
-                <Button
+                  <span className="hidden sm:inline ml-1 text-sm font-medium">CSV</span>
+                </button>
+                <button
                   onClick={handleExportExcel}
-                  className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white transition-all shadow-lg"
+                  title="Export Excel"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
-                  <span className="font-medium">Export Excel</span>
-                </Button>
+                  <span className="hidden sm:inline ml-1 text-sm font-medium">Excel</span>
+                </button>
               </div>
             )}
           </div>
@@ -755,7 +785,7 @@ const LedgerView = () => {
         {loading && (
           <div className="text-center py-12">
             <div className="text-6xl mb-4">⏳</div>
-            <p className="text-2xl text-stone-600">Loading...</p>
+            <p className="text-2xl text-stone-600 dark:text-stone-300">Loading...</p>
           </div>
         )}
 
@@ -800,10 +830,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Jewellery Entries
                   </h3>
-                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length} {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length === 1 ? 'entry' : 'entries'}
                   </span>
                 </div>
@@ -831,10 +861,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Settlements
                   </h3>
-                  <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => e.settlement_date).length} {filteredEntries.filter(e => e.settlement_date).length === 1 ? 'settlement' : 'settlements'}
                   </span>
                 </div>
@@ -846,7 +876,7 @@ const LedgerView = () => {
                         entryNumber={filteredEntries.filter(e => e.settlement_date).length - index}
                         type="settlement"
                         highlighted={highlightedSettlementId === entry.id}
-                        onEdit={handleEditEntry}
+                        onEdit={handleEditSettlement}
                         onDelete={handleDeleteSettlement}
                         onDownloadPDF={downloadSettlementPDF}
                         onViewImage={viewImage}
@@ -865,7 +895,7 @@ const LedgerView = () => {
             })() && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Supplier Returns
                   </h3>
                   <div className="flex items-center gap-3">
@@ -876,7 +906,7 @@ const LedgerView = () => {
                       <Calculator className="w-4 h-4 mr-2" />
                       Verify Calculation
                     </Button>
-                    <span className="text-sm text-gray-600 bg-gray-100 px-4 py-2 rounded-full font-semibold">
+                    <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
                       {filteredEntries.filter(e => e.isSupplierReturn).length} {filteredEntries.filter(e => e.isSupplierReturn).length === 1 ? 'return' : 'returns'}
                     </span>
                   </div>
@@ -903,12 +933,12 @@ const LedgerView = () => {
             {(!filteredEntries || filteredEntries.length === 0) && (
               <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
                 <div className="text-6xl mb-4">🔍</div>
-                <p className="text-2xl text-stone-600 font-semibold">
+                <p className="text-2xl text-stone-600 dark:text-stone-300 font-semibold">
                   {searchTerm || selectedFilter !== 'all'
                     ? 'No transactions match your filters'
                     : 'No transactions found'}
                 </p>
-                <p className="text-stone-500 mt-2">
+                <p className="text-stone-500 dark:text-stone-400 mt-2">
                   {searchTerm || selectedFilter !== 'all'
                     ? 'Try adjusting your search or filter criteria'
                     : 'This supplier has no entries or settlements yet'}
@@ -922,24 +952,59 @@ const LedgerView = () => {
         {!loading && !selectedSupplierId && (
           <div className="text-center py-20">
             <div className="text-7xl mb-6">📊</div>
-            <p className="text-3xl text-stone-600 font-semibold mb-2">Select a Supplier</p>
-            <p className="text-stone-500 text-xl">Choose a supplier from the dropdown above to view their ledger</p>
+            <p className="text-3xl text-stone-600 dark:text-stone-300 font-semibold mb-2">Select a Supplier</p>
+            <p className="text-stone-500 dark:text-stone-400 text-xl">Choose a supplier from the dropdown above to view their ledger</p>
           </div>
         )}
       </div>
 
       {/* Image Modal */}
+      {/* Image Modal - Responsive with Zoom/Rotate Controls */}
       <Dialog open={imageModal.open} onOpenChange={(open) => setImageModal({ ...imageModal, open })}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">{imageModal.title}</DialogTitle>
-          </DialogHeader>
-          <div className="mt-4">
+        <DialogContent className="p-0 max-w-[95vw] sm:max-w-[90vw] md:max-w-4xl w-full h-[80vh] sm:h-[85vh] gap-0">
+          {/* Mobile-Optimized Header with Controls */}
+          <div className="flex items-center justify-between px-4 py-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+            <DialogTitle className="text-sm sm:text-lg font-semibold p-0 truncate pr-4">
+              {imageModal.title}
+            </DialogTitle>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  window.open(imageModal.url, '_blank');
+                }}
+                className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                title="Open in new tab"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Image Container with Controls */}
+          <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden group">
             <img
               src={imageModal.url}
               alt={imageModal.title}
-              className="w-full h-auto rounded-lg"
+              className="max-w-full max-h-[calc(80vh-120px)] sm:max-h-[calc(85vh-120px)] w-auto h-auto object-contain"
             />
+
+            {/* Zoom/Rotate Controls - Bottom Right */}
+            <div className="absolute bottom-4 right-4 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity sm:opacity-100">
+              <button
+                onClick={() => {
+                  window.open(imageModal.url, '_blank');
+                }}
+                className="p-3 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-full shadow-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                title="Download / Open full size"
+              >
+                <Download className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Hints */}
+          <div className="px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sm:hidden">
+            Tap image to view full size • Use two fingers to zoom
           </div>
         </DialogContent>
       </Dialog>
@@ -959,13 +1024,13 @@ const LedgerView = () => {
       <Dialog open={editingEntry !== null} onOpenChange={(open) => !open && setEditingEntry(null)}>
         <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">Edit Jewellery Entry</DialogTitle>
+            <DialogTitle className="text-2xl font-bold dark:text-white">Edit Jewellery Entry</DialogTitle>
           </DialogHeader>
           {editingEntry && (
             <div className="space-y-6 mt-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-base font-semibold">Entry Date</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Entry Date</Label>
                   <Input
                     type="date"
                     value={editingEntry.entry_date || ''}
@@ -975,11 +1040,11 @@ const LedgerView = () => {
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold">Status</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Status</Label>
                   <select
                     value={editingEntry.status || 'pending'}
                     onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white"
                   >
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
@@ -990,18 +1055,18 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold mb-3 block">Items</Label>
+                <Label className="text-base font-semibold mb-3 block dark:text-gray-200">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
-                  <div key={idx} className="mb-6 p-6 bg-amber-50 rounded-xl border-2 border-amber-300">
-                    <h4 className="font-bold text-lg mb-4 text-amber-900">Item {idx + 1} - {item.supplier_name}</h4>
+                  <div key={idx} className="mb-6 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border-2 border-amber-300 dark:border-amber-800">
+                    <h4 className="font-bold text-lg mb-4 text-amber-900 dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
-                        <Label className="text-sm">Purity</Label>
+                        <Label className="text-sm dark:text-gray-300">Purity</Label>
                         <select
                           value={item.purity || 92}
                           onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value))}
-                          className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white"
+                          className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white"
                         >
                           <option value="999">999 - Pure Gold (24K)</option>
                           <option value="92">92% - ~22K Gold</option>
@@ -1011,81 +1076,81 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm">Gross Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Gross Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.gross_weight || ''}
                           onChange={(e) => updateItemField(idx, 'gross_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm">Net Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Net Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.net_weight || ''}
                           onChange={(e) => updateItemField(idx, 'net_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm">Wastage %</Label>
+                        <Label className="text-sm dark:text-gray-300">Wastage %</Label>
                         <Input
                           type="number"
                           step="0.01"
                           value={item.wastage_percent || ''}
                           onChange={(e) => updateItemField(idx, 'wastage_percent', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm">Ghat Weight (g)</Label>
+                        <Label className="text-sm dark:text-gray-300">Ghat Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.ghat_weight || 0}
                           onChange={(e) => updateItemField(idx, 'ghat_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm">Fine Payable (999 eqv) - Auto-calculated</Label>
+                        <Label className="text-sm dark:text-gray-300">Fine Payable (999 eqv) - Auto-calculated</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.fine_payable || ''}
                           onChange={(e) => updateItemField(idx, 'fine_payable', parseFloat(e.target.value) || 0)}
-                          className="mt-1 bg-blue-50"
+                          className="mt-1 bg-blue-50 dark:bg-blue-900/30 dark:text-white dark:border-blue-800"
                           readOnly
                           title="This is auto-calculated from purity, net weight, wastage%, and ghat weight"
                         />
-                        <p className="text-xs text-blue-600 mt-1">✨ Auto-calculated from weights & purity</p>
+                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">✨ Auto-calculated from weights & purity</p>
                       </div>
 
                       <div>
-                        <Label className="text-sm">Extra Charges (₹)</Label>
+                        <Label className="text-sm dark:text-gray-300">Extra Charges (₹)</Label>
                         <Input
                           type="number"
                           step="0.01"
                           value={item.extra_charges || 0}
                           onChange={(e) => updateItemField(idx, 'extra_charges', parseFloat(e.target.value) || 0)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                         />
                       </div>
 
                       <div className="col-span-2">
-                        <Label className="text-sm">Item Description</Label>
+                        <Label className="text-sm dark:text-gray-300">Item Description</Label>
                         <Input
                           type="text"
                           value={item.item_description || ''}
                           onChange={(e) => updateItemField(idx, 'item_description', e.target.value)}
-                          className="mt-1"
+                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                           placeholder="Optional description..."
                         />
                       </div>
@@ -1095,11 +1160,11 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold">Notes</Label>
+                <Label className="text-base font-semibold dark:text-gray-200">Notes</Label>
                 <textarea
                   value={editingEntry.notes || ''}
                   onChange={(e) => setEditingEntry({ ...editingEntry, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1114,7 +1179,7 @@ const LedgerView = () => {
                 </Button>
                 <Button
                   onClick={() => setEditingEntry(null)}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                 >
                   Cancel
                 </Button>
@@ -1128,84 +1193,134 @@ const LedgerView = () => {
       <Dialog open={editingSettlement !== null} onOpenChange={(open) => !open && setEditingSettlement(null)}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">Edit Settlement</DialogTitle>
+            <DialogTitle className="text-2xl font-bold flex items-center gap-2 dark:text-white">
+              <HandCoins className="w-6 h-6 text-emerald-600" />
+              Edit Settlement
+            </DialogTitle>
           </DialogHeader>
           {editingSettlement && (
             <div className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-base font-semibold">Settlement Type</Label>
+              {/* Display current settlement info */}
+              <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800">
+                <p className="text-sm text-amber-800 dark:text-amber-200 font-semibold mb-1">
+                  💡 Editing settlement will update the ledger balance immediately.
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  Original: {editingSettlement.type || editingSettlement.settlement_type} - {editingSettlement.amount_display || `${editingSettlement.amount}g`}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-2">
+                  <Label className="text-base font-semibold dark:text-gray-200">Settlement Type</Label>
                   <select
                     value={editingSettlement.settlement_type || editingSettlement.type || ''}
-                    onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_type: e.target.value, type: e.target.value })}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                    onChange={(e) => {
+                      const newType = e.target.value;
+                      setEditingSettlement({ ...editingSettlement, settlement_type: newType, type: newType });
+                    }}
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-gray-700 dark:text-white"
                   >
-                    <option value="">Select Type</option>
-                    <option value="Fine Payment (999 eqv)">Fine Payment (999 eqv)</option>
-                    <option value="Cash Payment">Cash Payment</option>
-                    <option value="Fine Return">Fine Return</option>
-                    <option value="Cash Return">Cash Return</option>
+                    <option value="fine_metal">Fine Metal (999 equivalent)</option>
+                    <option value="rate_cut">Rate Cut (Convert to Cash)</option>
+                    <option value="money">Money (Cash Payment)</option>
                   </select>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {editingSettlement.settlement_type === 'fine_metal' && 'Subtracts fine gold from balance'}
+                    {editingSettlement.settlement_type === 'rate_cut' && 'Converts fine gold to cash at given rate'}
+                    {editingSettlement.settlement_type === 'money' && 'Direct cash payment'}
+                  </p>
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold">Settlement Date</Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Date</Label>
                   <Input
                     type="date"
                     value={editingSettlement.settlement_date ? editingSettlement.settlement_date.split('T')[0] : editingSettlement.date ? editingSettlement.date.split('T')[0] : ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_date: e.target.value, date: e.target.value })}
-                    className="mt-2"
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-base font-semibold">Amount (grams)</Label>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    value={editingSettlement.amount || ''}
-                    onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
-                    className="mt-2"
-                    placeholder="e.g., 100.5"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Fine weight in grams (999 purity equivalent)</p>
-                </div>
+              {/* Amount field - always in grams for fine_metal and rate_cut */}
+              <div>
+                <Label className="text-base font-semibold dark:text-gray-200">
+                  Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut') && '(in grams)'}
+                  {editingSettlement.settlement_type === 'money' && '(in grams - will be converted at rate)'}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editingSettlement.amount || ''}
+                  onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
+                  className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                  placeholder="e.g., 24.21"
+                />
+                <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                  ⚠️ Example: Enter 24.21 for 24.21 grams (not 24)
+                </p>
+              </div>
 
+              {/* Rate per gram - for rate_cut */}
+              {editingSettlement.settlement_type === 'rate_cut' && (
                 <div>
-                  <Label className="text-base font-semibold">Rate per Gram (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
+                  <Label className="text-base font-semibold dark:text-gray-200">Rate per Gram (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editingSettlement.rate_per_gram || ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, rate_per_gram: parseFloat(e.target.value) || null })}
-                    className="mt-2"
-                    placeholder="e.g., 6500"
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="e.g., 11150"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Cash rate per gram (for conversions)</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {editingSettlement.amount && editingSettlement.rate_per_gram && (
+                      <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                        Conversion: {editingSettlement.amount}g × ₹{editingSettlement.rate_per_gram} = ₹{(editingSettlement.amount * editingSettlement.rate_per_gram).toFixed(2)}
+                      </span>
+                    )}
+                  </p>
                 </div>
-              </div>
+              )}
+
+              {/* Cash paid - for money and rate_cut */}
+              {editingSettlement.settlement_type === 'money' && (
+                <div>
+                  <Label className="text-base font-semibold dark:text-gray-200">Cash Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.cash_paid || editingSettlement.amount || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="e.g., 50000"
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Direct cash payment amount</p>
+                </div>
+              )}
+
+              {editingSettlement.settlement_type === 'rate_cut' && editingSettlement.cash_paid && (
+                <div>
+                  <Label className="text-base font-semibold dark:text-gray-200">Additional Cash Paid (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.cash_paid || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
+                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    placeholder="Cash paid along with conversion"
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional additional cash paid</p>
+                </div>
+              )}
 
               <div>
-                <Label className="text-base font-semibold">Cash Paid (₹) <span className="text-gray-500 font-normal">(Optional)</span></Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={editingSettlement.cash_paid || ''}
-                  onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
-                  className="mt-2"
-                  placeholder="e.g., 50000"
-                />
-                <p className="text-xs text-gray-500 mt-1">Cash amount paid (if cash payment type)</p>
-              </div>
-
-              <div>
-                <Label className="text-base font-semibold">Notes <span className="text-gray-500 font-normal">(Optional)</span></Label>
+                <Label className="text-base font-semibold dark:text-gray-200">Notes (Optional)</Label>
                 <textarea
                   value={editingSettlement.notes || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1214,13 +1329,14 @@ const LedgerView = () => {
               <div className="flex gap-3 pt-4">
                 <Button
                   onClick={handleSaveSettlement}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                  className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold"
                 >
+                  <HandCoins className="w-4 h-4 mr-2" />
                   Save Changes
                 </Button>
                 <Button
                   onClick={() => setEditingSettlement(null)}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800"
+                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 font-semibold"
                 >
                   Cancel
                 </Button>
@@ -1234,7 +1350,7 @@ const LedgerView = () => {
       <Dialog open={showCalculation} onOpenChange={setShowCalculation}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="text-2xl flex items-center gap-2">
+            <DialogTitle className="text-2xl flex items-center gap-2 dark:text-white">
               <Calculator className="w-6 h-6 text-blue-600" />
               Calculation Verification
             </DialogTitle>
@@ -1243,100 +1359,100 @@ const LedgerView = () => {
           {supplierDetails && supplierDetails.calculation_breakdown && (
             <div className="space-y-6 mt-4">
               {/* Fine Metal Calculation */}
-              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 rounded-xl p-5 border-2 border-amber-200">
-                <h3 className="text-lg font-bold text-amber-800 mb-4 flex items-center gap-2">
+              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-900/30 dark:to-yellow-900/30 rounded-xl p-5 border-2 border-amber-200 dark:border-amber-800">
+                <h3 className="text-lg font-bold text-amber-800 dark:text-amber-200 mb-4 flex items-center gap-2">
                   <Scale className="w-5 h-5" />
                   Fine Metal Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total from Entries:</span>
-                    <span className="font-bold text-amber-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
                       +{supplierDetails.calculation_breakdown.fine_calculation.total_from_entries.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Settled:</span>
-                    <span className="font-bold text-green-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Settled:</span>
+                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_settled.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Returned:</span>
-                    <span className="font-bold text-red-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Returned:</span>
+                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
                     </span>
                   </div>
-                  <hr className="border-amber-300 my-3" />
+                  <hr className="border-amber-300 dark:border-amber-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-amber-900">BALANCE:</span>
-                    <span className="text-amber-900 text-2xl">
+                    <span className="text-amber-900 dark:text-amber-100">BALANCE:</span>
+                    <span className="text-amber-900 dark:text-amber-100 text-2xl">
                       {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
                   {supplierDetails.calculation_breakdown.fine_calculation.formula}
                 </div>
               </div>
 
               {/* Cash Calculation */}
-              <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-5 border-2 border-green-200">
-                <h3 className="text-lg font-bold text-green-800 mb-4 flex items-center gap-2">
+              <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/30 dark:to-emerald-900/30 rounded-xl p-5 border-2 border-green-200 dark:border-green-800">
+                <h3 className="text-lg font-bold text-green-800 dark:text-green-200 mb-4 flex items-center gap-2">
                   <HandCoins className="w-5 h-5" />
                   Cash Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total from Entries:</span>
-                    <span className="font-bold text-green-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
+                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_from_entries.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Rate Cut Conversions:</span>
-                    <span className="font-bold text-amber-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Rate Cut Conversions:</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_rate_cut_added.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Total Cash Paid:</span>
-                    <span className="font-bold text-red-700 text-lg">
+                    <span className="text-gray-700 dark:text-gray-300">Total Cash Paid:</span>
+                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
                       -₹{supplierDetails.calculation_breakdown.cash_calculation.total_cash_paid.toLocaleString()}
                     </span>
                   </div>
-                  <hr className="border-green-300 my-3" />
+                  <hr className="border-green-300 dark:border-green-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-green-900">BALANCE:</span>
-                    <span className="text-green-900 text-2xl">
+                    <span className="text-green-900 dark:text-green-100">BALANCE:</span>
+                    <span className="text-green-900 dark:text-green-100 text-2xl">
                       ₹{supplierDetails.calculation_breakdown.cash_calculation.balance.toLocaleString()}
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white rounded-lg text-xs font-mono text-gray-600">
+                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
                   {supplierDetails.calculation_breakdown.cash_calculation.formula}
                 </div>
               </div>
 
               {/* Transaction Summary */}
-              <div className="bg-gray-50 rounded-xl p-5">
-                <h4 className="font-bold text-gray-800 mb-3">Transaction Summary</h4>
+              <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-5">
+                <h4 className="font-bold text-gray-800 dark:text-gray-200 mb-3">Transaction Summary</h4>
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Entries</p>
-                    <p className="text-3xl font-bold text-purple-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Entries</p>
+                    <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">
                       {supplierDetails.calculation_breakdown.counts.entries}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Settlements</p>
-                    <p className="text-3xl font-bold text-green-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Settlements</p>
+                    <p className="text-3xl font-bold text-green-600 dark:text-green-400">
                       {supplierDetails.calculation_breakdown.counts.settlements}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm mb-1">Returns</p>
-                    <p className="text-3xl font-bold text-red-600">
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Returns</p>
+                    <p className="text-3xl font-bold text-red-600 dark:text-red-400">
                       {supplierDetails.calculation_breakdown.counts.returns}
                     </p>
                   </div>

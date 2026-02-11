@@ -41,11 +41,9 @@ const InstallmentPaymentContent = ({ plan, paymentForm: initialPaymentForm, onFo
     e.stopPropagation();
     
     if (isSubmitting) {
-      console.log('⚠️ Already submitting, ignoring');
       return;
     }
     
-    console.log('💰 InstallmentPayment form submitted with data:', formData);
     setIsSubmitting(true);
     
     try {

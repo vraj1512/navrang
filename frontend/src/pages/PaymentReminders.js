@@ -175,7 +175,7 @@ const PaymentReminders = () => {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     required
-                    placeholder="+91XXXXXXXXXX or 10-digit number"
+                    placeholder="+91 9876543210 or 10-digit number"
                     className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>

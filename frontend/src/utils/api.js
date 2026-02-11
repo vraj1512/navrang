@@ -7,7 +7,6 @@ if (!API_BASE_URL) {
   throw new Error('REACT_APP_BACKEND_URL is required. Please set it in your environment.');
 }
 
-console.log('API Base URL:', API_BASE_URL);
 
 const sanitizeErrorMessage = (error) => {
   const status = error.response?.status;

@@ -22,10 +22,12 @@ JOB_LOCK_TTL_SECONDS = 300  # 5 minutes - jobs should complete within this time
 
 async def acquire_job_lock(job_name: str, ttl: int = JOB_LOCK_TTL_SECONDS) -> bool:
     """
-    Acquire a distributed lock for a specific job.
+    🚨 CRITICAL FIX #7: Acquire a distributed lock for a specific job.
     Returns True if lock acquired, False if job is already running elsewhere.
 
     Uses Redis SET NX (only if not exists) for atomic lock acquisition.
+
+    SECURITY FIX: Changed from fail-open to fail-closed to prevent duplicate job execution.
     """
     if not redis_client:
         # No Redis = single instance mode, always proceed
@@ -48,8 +50,10 @@ async def acquire_job_lock(job_name: str, ttl: int = JOB_LOCK_TTL_SECONDS) -> bo
             logging.info(f"⏭️ Job {job_name} already running on another instance, skipping")
             return False
     except Exception as e:
-        logging.warning(f"Failed to acquire lock for {job_name}: {e}, proceeding anyway")
-        return True  # Fail-open: proceed if Redis error
+        # 🚨 CRITICAL FIX: Fail-closed instead of fail-open
+        # If Redis fails, skip job execution to prevent duplicates
+        logging.error(f"Failed to acquire lock for {job_name}: {e}, skipping job execution (fail-closed)")
+        return False  # Fail-closed: skip job if Redis unavailable
 
 
 async def release_job_lock(job_name: str) -> None:
@@ -129,7 +133,8 @@ async def create_reminder_atomic(
 @with_job_lock("update_overdue_statuses", ttl=120)
 async def update_overdue_statuses():
     """Check and update overdue installments and debits daily."""
-    logging.info("Running scheduled job: update_overdue_statuses")
+    job_name = "update_overdue_statuses"
+    logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
         today = date.today().isoformat()
@@ -140,7 +145,8 @@ async def update_overdue_statuses():
             },
             {"$set": {"status": "overdue"}}
         )
-        logging.info("Updated %s overdue installment plans", result.modified_count)
+        installment_count = result.modified_count
+        logging.info("Updated %s overdue installment plans", installment_count)
 
         result = await db.customer_debits.update_many(
             {
@@ -149,16 +155,23 @@ async def update_overdue_statuses():
             },
             {"$set": {"payment_status": "overdue"}}
         )
-        logging.info("Updated %s overdue customer debits", result.modified_count)
+        debit_count = result.modified_count
+        logging.info("Updated %s overdue customer debits", debit_count)
+
+        logging.info(
+            "[AUDIT:END] Job=%s modified installment_plans=%s customer_debits=%s",
+            job_name, installment_count, debit_count
+        )
 
     except Exception as exc:
-        logging.error("Error updating overdue statuses: %s", exc, exc_info=True)
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
 
 
 @with_job_lock("create_payment_reminders", ttl=300)
 async def create_payment_reminders():
     """Create payment reminders for upcoming dues."""
-    logging.info("Running scheduled job: create_payment_reminders")
+    job_name = "create_payment_reminders"
+    logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
         today = date.today()
@@ -208,18 +221,19 @@ async def create_payment_reminders():
                 skipped_count += 1
 
         logging.info(
-            "Payment reminders: created=%d, skipped (duplicate)=%d",
-            created_count, skipped_count
+            "[AUDIT:END] Job=%s collection=payment_reminders created=%d skipped=%d",
+            job_name, created_count, skipped_count
         )
 
     except Exception as exc:
-        logging.error("Error creating payment reminders: %s", exc, exc_info=True)
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
 
 
 @with_job_lock("process_order_reminders", ttl=300)
 async def process_order_reminders():
     """Process order reminders for upcoming deliveries and production tracking."""
-    logging.info("Running scheduled job: process_order_reminders")
+    job_name = "process_order_reminders"
+    logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
         today = date.today()
@@ -347,12 +361,12 @@ async def process_order_reminders():
                 stats["skipped"] += 1
 
         logging.info(
-            "Order reminders complete: production=%d, delivery=%d, low_advance=%d, skipped=%d",
-            stats["production"], stats["delivery"], stats["low_advance"], stats["skipped"]
+            "[AUDIT:END] Job=%s collection=order_reminders production=%d delivery=%d low_advance=%d skipped=%d",
+            job_name, stats["production"], stats["delivery"], stats["low_advance"], stats["skipped"]
         )
 
     except Exception as exc:
-        logging.error("Error in process_order_reminders: %s", exc, exc_info=True)
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
 
 
 @with_job_lock("send_pending_notifications", ttl=180)
@@ -360,6 +374,7 @@ async def send_pending_notifications():
     """Send pending payment reminder notifications via OneSignal."""
     from app.services.notification_service import send_onesignal_notification
 
+    job_name = "send_pending_notifications"
     ist = pytz.timezone('Asia/Kolkata')
     current_hour = datetime.now(ist).hour
 
@@ -367,7 +382,7 @@ async def send_pending_notifications():
         logging.debug("Outside notification window (11 AM - 9 PM IST)")
         return
 
-    logging.info("Running scheduled job: send_pending_notifications")
+    logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
         reminders = await db.payment_reminders.find({
@@ -379,6 +394,10 @@ async def send_pending_notifications():
             logging.warning("OneSignal not configured, skipping notifications")
             return
 
+        sent_count = 0
+        failed_count = 0
+        skipped_count = 0
+
         for reminder in reminders:
             try:
                 retry_count = reminder.get("retry_count", 0)
@@ -387,6 +406,7 @@ async def send_pending_notifications():
                         {"id": reminder["id"]},
                         {"$set": {"status": "failed"}}
                     )
+                    failed_count += 1
                     continue
 
                 message = (
@@ -413,6 +433,7 @@ async def send_pending_notifications():
                             "retry_count": retry_count
                         }}
                     )
+                    sent_count += 1
                     logging.info("Sent notification for reminder %s", reminder["id"])
                 else:
                     new_retry_count = retry_count + 1
@@ -426,6 +447,10 @@ async def send_pending_notifications():
                             "last_retry_at": get_ist_now_isoformat()
                         }}
                     )
+                    if status == "failed":
+                        failed_count += 1
+                    else:
+                        skipped_count += 1
                     logging.warning(
                         "Failed to send reminder %s. Attempt %s/3",
                         reminder["id"],
@@ -434,19 +459,26 @@ async def send_pending_notifications():
 
             except Exception as exc:
                 logging.error(
-                    "Error sending notification for reminder %s: %s",
+                    "[AUDIT:ERROR] Job=%s reminder_id=%s error=%s",
+                    job_name,
                     reminder.get("id"),
                     exc
                 )
 
+        logging.info(
+            "[AUDIT:END] Job=%s collection=payment_reminders sent=%d failed=%d skipped=%d",
+            job_name, sent_count, failed_count, skipped_count
+        )
+
     except Exception as exc:
-        logging.error("Error in send_pending_notifications: %s", exc, exc_info=True)
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
 
 
 @with_job_lock("cleanup_old_cache", ttl=60)
 async def cleanup_old_cache():
     """Maintenance job: log cache stats and optionally cleanup."""
-    logging.info("Running scheduled job: cleanup_old_cache")
+    job_name = "cleanup_old_cache"
+    logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
         if redis_client:
@@ -456,11 +488,34 @@ async def cleanup_old_cache():
             keyspace_info = await redis_client.info('keyspace')
             db_keys = keyspace_info.get('db0', {})
 
-            logging.info("✅ Cache Stats: %s commands processed", total_commands)
-            if db_keys:
-                logging.info("   Cache Keys: %s", db_keys)
+            logging.info("[AUDIT:END] Job=%s commands_processed=%s keys=%s",
+                        job_name, total_commands, db_keys)
         else:
             logging.debug("Redis not configured, skipping cache cleanup")
 
     except Exception as exc:
-        logging.error("Error in cleanup_old_cache: %s", exc, exc_info=True)
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
+
+
+@with_job_lock("cleanup_old_vouchers", ttl=300)
+async def cleanup_old_vouchers():
+    """Maintenance job: Delete old voucher PDFs from R2 storage."""
+    from app.tasks.voucher_cleanup import cleanup_old_vouchers, get_voucher_cleanup_stats
+    from app.config import Config
+
+    job_name = "cleanup_old_vouchers"
+    logging.info("[AUDIT:START] Job=%s", job_name)
+
+    try:
+        # Get stats before cleanup
+        stats = await get_voucher_cleanup_stats()
+        logging.info(f"[AUDIT:Voucher Cleanup Stats] total=%s old=%s size_mb=%s",
+                    stats['total_vouchers'], stats['old_vouchers'], stats['total_size_estimate_mb'])
+
+        # Run cleanup
+        result = await cleanup_old_vouchers(dry_run=False)
+
+        logging.info("[AUDIT:END] Job=%s deleted=%d errors=%d",
+                    job_name, result['deleted_count'], len(result.get('errors', [])))
+    except Exception as exc:
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)

@@ -25,7 +25,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
       // 🔧 V1 FIX: Record when modal actually opened
       openTimeRef.current = Date.now();
       setIsInteractable(false);
-      console.log('🔒 Modal opening - Interactions locked synchronously at', openTimeRef.current);
     }
     if (!isOpen) {
       // Reset when closing
@@ -43,7 +42,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
       // This allows any pending bubbling events from the trigger button to clear
       const timer = setTimeout(() => {
         setIsInteractable(true);
-        console.log('✅ Modal interactions enabled after 600ms');
       }, 600); // 600ms safety window
 
       return () => {
@@ -60,7 +58,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     // 🛡️ V1 FIX: Double-check with timestamp as a failsafe
     const timeSinceOpen = openTimeRef.current ? Date.now() - openTimeRef.current : 0;
     if (timeSinceOpen < 600) {
-      console.log('🚫 Ignoring click - modal opened only', timeSinceOpen, 'ms ago');
       e.stopPropagation();
       e.preventDefault();
       return;
@@ -68,7 +65,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
 
     // 🛡️ CRITICAL: Ignore all clicks during the safety window
     if (!isInteractable) {
-      console.log('🚫 Ignoring click - modal is stabilizing (state check)');
       e.stopPropagation();
       e.preventDefault();
       return;
@@ -76,7 +72,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
 
     // Only close if clicking the backdrop itself, not its children
     if (e.target === backdropRef.current) {
-      console.log('🔴 Backdrop clicked - closing modal');
       e.stopPropagation();
       onClose();
     }
@@ -87,7 +82,6 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     // Double-check with timestamp as a failsafe
     const timeSinceOpen = openTimeRef.current ? Date.now() - openTimeRef.current : 0;
     if (timeSinceOpen < 600 || !isInteractable) {
-      console.log('🚫 Ignoring mousedown - modal not ready');
       e.stopPropagation();
       e.preventDefault();
       return;
@@ -229,7 +223,7 @@ const PaymentModals = ({
               type="tel"
               value={customerForm.contact}
               onChange={(e) => onCustomerFormChange('contact', e.target.value)}
-              placeholder="+91 XXXXXXXXXX"
+              placeholder="+91 9876543210"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
               className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
@@ -292,7 +286,7 @@ const PaymentModals = ({
               type="tel"
               value={customerForm.contact}
               onChange={(e) => onCustomerFormChange('contact', e.target.value)}
-              placeholder="+91 XXXXXXXXXX"
+              placeholder="+91 9876543210"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
               className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
@@ -690,7 +684,6 @@ const PaymentModals = ({
             e.preventDefault();
             e.stopPropagation();
           }
-          console.log('🔴 Modal closing triggered');
           onCloseDebitModals();
         }}
         title="Record Debit Payment"

@@ -97,7 +97,9 @@ async def create_settlement(
         raise HTTPException(status_code=500, detail=f"Failed to create settlement: {str(e)}")
 
 @router.get("/settlements")
+@limiter.limit("60/minute")
 async def get_settlements(
+    request: Request,
     page: int = 1,
     page_size: int = 50,
     _: dict = Depends(require_settlement_access)
@@ -117,7 +119,9 @@ async def get_settlements(
     return result
 
 @router.get("/settlements/supplier/{supplier_id}")
+@limiter.limit("60/minute")
 async def get_supplier_settlements(
+    request: Request,
     supplier_id: str,
     page: int = 1,
     page_size: int = 50,
@@ -141,14 +145,29 @@ async def get_supplier_settlements(
 async def update_settlement(
     settlement_id: str,
     settlement: SettlementCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
+    """
+    🚨 HIGH FIX #4: Update settlement with audit logging.
+
+    CRITICAL: Admin can modify settlement amounts - this must be logged.
+    SECURITY FIX #62: Check if settlement is locked (prevents modifications after certain point)
+    SECURITY FIX #63: Significant amount changes require re-approval flag
+    """
     try:
         result = await database.db.settlements.find_one({"id": settlement_id})
         if not result:
             raise HTTPException(status_code=404, detail="Settlement not found")
 
         settlement_obj = Settlement(**settlement.dict())
+
+        # SECURITY FIX #62: Check if settlement is locked
+        # Settlements that are "finalized" cannot be modified
+        if result.get("is_locked", False):
+            raise HTTPException(
+                status_code=403,
+                detail="This settlement is locked and cannot be modified. Contact system administrator."
+            )
 
         # Validate supplier exists and name matches
         # CRITICAL FIX #19: Check that supplier exists AND is not deleted (same as create)
@@ -176,6 +195,27 @@ async def update_settlement(
         new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 
+        # SECURITY FIX #63: Detect significant amount changes
+        old_amount = float(result.get("total_amount", 0))
+        new_amount = float(settlement_obj.total_amount)
+        amount_changed = abs(new_amount - old_amount) > 0.01  # More than 1 paisa difference
+        amount_change_percent = 0
+        if amount_changed and old_amount != 0:
+            amount_change_percent = abs((new_amount - old_amount) / old_amount) * 100
+
+        # SECURITY FIX #63: Flag if amount changed significantly (>5%)
+        requires_reapproval = False
+        if amount_change_percent > 5:
+            requires_reapproval = True
+            update_data['requires_reapproval'] = True
+            update_data['reapproval_reason'] = f"Amount changed from {old_amount} to {new_amount} ({amount_change_percent:.1f}%)"
+
+        # Track modification count
+        modification_count = result.get("modification_count", 0) + 1
+        update_data['modification_count'] = modification_count
+        update_data['last_modified_by'] = current_user["username"]
+        update_data['last_modified_at'] = new_updated_at
+
         # CRITICAL FIX #31: Optimistic locking - prevent lost updates
         old_updated_at = result.get('updated_at', result.get('created_at'))
 
@@ -198,6 +238,25 @@ async def update_settlement(
                 status_code=409,
                 detail="Settlement was modified by another user. Please refresh and try again."
             )
+
+        # 🚨 HIGH FIX #4: Audit log for settlement modification (financial data)
+        from app.utils.audit import create_audit_log
+        await create_audit_log(
+            action="settlement_updated",
+            resource_type="settlement",
+            resource_id=settlement_id,
+            user=current_user,
+            details={
+                "settlement_number": settlement_obj.settlement_number,
+                "old_amount": old_amount,
+                "new_amount": new_amount,
+                "amount_change_percent": round(amount_change_percent, 2),
+                "supplier_id": settlement_obj.supplier_id,
+                "modified_by": current_user.get("username"),
+                "modification_count": modification_count,
+                "requires_reapproval": requires_reapproval
+            }
+        )
 
         # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
         # (settlement might have changed suppliers or amounts)
@@ -227,7 +286,7 @@ async def update_settlement(
 @router.delete("/settlements/{settlement_id}")
 async def delete_settlement(
     settlement_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Delete settlement, its images from R2, and invalidate related cache"""
     # Get settlement first to access supplier_id and images
@@ -235,10 +294,31 @@ async def delete_settlement(
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
+    # SECURITY FIX #62: Check if settlement is locked before deleting
+    if settlement.get("is_locked", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot delete locked settlement. Unlock it first or contact system administrator."
+        )
+
     # Delete from database
     result = await database.db.settlements.delete_one({"id": settlement_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Settlement not found")
+
+    # AUDIT LOG for settlement deletion
+    from app.utils.audit import create_audit_log
+    await create_audit_log(
+        action="settlement_deleted",
+        resource_type="settlement",
+        resource_id=settlement_id,
+        user=current_user,
+        details={
+            "settlement_number": settlement.get("settlement_number"),
+            "supplier_id": settlement.get("supplier_id"),
+            "amount": settlement.get("total_amount")
+        }
+    )
 
     # Delete images from R2 storage (best effort - don't fail if image deletion fails)
     images_deleted = 0
@@ -291,3 +371,115 @@ async def delete_settlement(
         await invalidate_cache("ledger:*")
 
     return {"message": "Settlement deleted successfully"}
+
+
+@router.post("/settlements/{settlement_id}/lock")
+async def lock_settlement(
+    settlement_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    SECURITY FIX #62: Lock a settlement to prevent further modifications.
+
+    This is a security measure to prevent tampering with finalized settlements.
+    Once locked, a settlement cannot be updated or deleted.
+    """
+    settlement = await database.db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    if settlement.get("is_locked", False):
+        raise HTTPException(status_code=400, detail="Settlement is already locked")
+
+    # Use atomic update to prevent race conditions
+    update_result = await database.db.settlements.find_one_and_update(
+        {"id": settlement_id, "is_locked": {"$ne": True}},  # Only update if not locked
+        {
+            "$set": {
+                "is_locked": True,
+                "locked_by": current_user["username"],
+                "locked_at": get_ist_now_isoformat()
+            }
+        },
+        return_document=True
+    )
+
+    if not update_result:
+        # Someone else locked it concurrently
+        raise HTTPException(
+            status_code=409,
+            detail="Settlement was just locked by another user. Please refresh."
+        )
+
+    # AUDIT LOG
+    from app.utils.audit import create_audit_log
+    await create_audit_log(
+        action="settlement_locked",
+        resource_type="settlement",
+        resource_id=settlement_id,
+        user=current_user,
+        details={
+            "settlement_number": settlement.get("settlement_number"),
+            "supplier_id": settlement.get("supplier_id"),
+            "amount": settlement.get("total_amount")
+        }
+    )
+
+    return {"message": "Settlement locked successfully"}
+
+
+@router.post("/settlements/{settlement_id}/unlock")
+async def unlock_settlement(
+    settlement_id: str,
+    reason: str = None,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    SECURITY FIX #62: Unlock a settlement (requires explicit reason).
+
+    Unlocking is intentionally restrictive - requires audit trail with reason.
+    """
+    settlement = await database.db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    if not settlement.get("is_locked", False):
+        raise HTTPException(status_code=400, detail="Settlement is not locked")
+
+    # Use atomic update to prevent race conditions
+    update_result = await database.db.settlements.find_one_and_update(
+        {"id": settlement_id, "is_locked": True},  # Only update if locked
+        {
+            "$set": {
+                "is_locked": False,
+                "unlocked_by": current_user["username"],
+                "unlocked_at": get_ist_now_isoformat(),
+                "unlock_reason": reason or "No reason provided"
+            }
+        },
+        return_document=True
+    )
+
+    if not update_result:
+        # Someone else unlocked it concurrently
+        raise HTTPException(
+            status_code=409,
+            detail="Settlement state changed. Please refresh."
+        )
+
+    # AUDIT LOG - critical for unlock operations
+    from app.utils.audit import create_audit_log
+    await create_audit_log(
+        action="settlement_unlocked",
+        resource_type="settlement",
+        resource_id=settlement_id,
+        user=current_user,
+        details={
+            "settlement_number": settlement.get("settlement_number"),
+            "supplier_id": settlement.get("supplier_id"),
+            "amount": settlement.get("total_amount"),
+            "unlock_reason": reason
+        }
+    )
+
+    return {"message": "Settlement unlocked successfully"}

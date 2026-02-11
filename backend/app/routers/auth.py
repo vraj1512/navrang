@@ -214,7 +214,8 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     }
 
 @router.get("/auth/me", response_model=User)
-async def get_me(current_user: dict = Depends(get_current_user)):
+@limiter.limit("100/minute")  # 🚨 HIGH FIX #1: Add rate limiting to prevent abuse
+async def get_me(request: Request, current_user: dict = Depends(get_current_user)):
     """Get current user information"""
     return User(
         id=current_user["id"],

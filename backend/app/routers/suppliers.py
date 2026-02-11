@@ -14,6 +14,7 @@ from app.models.supplier import Supplier, SupplierCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role
+from app.utils.security import sanitize_mongodb_input
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -24,7 +25,7 @@ router = APIRouter()
 
 
 @router.post("/suppliers", response_model=Supplier)
-@limiter.limit("30/minute")  # P0-5: Rate limit supplier creation
+@limiter.limit("10/minute")  # P0-5: Rate limit supplier creation to prevent abuse
 async def create_supplier(
     request: Request,
     supplier: SupplierCreate,
@@ -61,7 +62,9 @@ async def get_suppliers(
 
     if search:
         # SECURITY: Escape regex metacharacters to prevent NoSQL injection
-        escaped_search = re.escape(search)
+        # First sanitize to remove any MongoDB operators, then escape regex
+        sanitized_search = sanitize_mongodb_input(search)
+        escaped_search = re.escape(str(sanitized_search))
         search_query = {"$or": [
             {"name": {"$regex": escaped_search, "$options": "i"}},
             {"contact": {"$regex": escaped_search, "$options": "i"}}  # ✅ FIX: Changed contact_person → contact
@@ -83,7 +86,9 @@ async def get_suppliers(
     return result
 
 @router.put("/suppliers/{supplier_id}", response_model=Supplier)
+@limiter.limit("20/minute")
 async def update_supplier(
+    request: Request,
     supplier_id: str,
     supplier: SupplierCreate,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))

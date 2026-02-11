@@ -5,7 +5,6 @@ import { useAuth } from '../contexts/AuthContext';
 const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null }) => {
   const { isAuthenticated, user, isLoading, hasModuleAccess } = useAuth();
 
-  console.log('🛡️ ProtectedRoute: Checking access -', {
     isLoading,
     isAuthenticated,
     hasUser: !!user,
@@ -15,7 +14,6 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
   });
 
   if (isLoading) {
-    console.log('🛡️ ProtectedRoute: Still loading, showing spinner');
     return (
       <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center">
         <div className="text-center">
@@ -27,11 +25,9 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
   }
 
   if (!isAuthenticated) {
-    console.log('🛡️ ProtectedRoute: NOT AUTHENTICATED, redirecting to /login');
     return <Navigate to="/login" replace />;
   }
 
-  console.log('🛡️ ProtectedRoute: User authenticated, allowing access');
 
   // Check role requirements
   if (requiredRoles) {

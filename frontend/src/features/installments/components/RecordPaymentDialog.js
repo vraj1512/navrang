@@ -93,11 +93,9 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
         notes: formData.notes || null,
       };
 
-      console.log('📝 Recording payment:', paymentData);
 
       // Record payment and get fresh plan data
       const result = await recordPayment(paymentData);
-      console.log('✅ Payment recorded:', result);
 
       // 🔒 FIX: Guard clause for missing fresh plan data
       if (!result || !result.payment) {
@@ -109,14 +107,12 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
       }
 
       // Generate voucher with fresh data (or fall back to existing plan)
-      console.log('🎫 Generating voucher...');
       const planForVoucher = result.freshPlan || {
         ...plan,
         remaining_amount: Math.max(0, (plan?.remaining_amount || 0) - paymentData.amount),
         paid_amount: (plan?.paid_amount || 0) + paymentData.amount
       };
       const voucher = await generateVoucher(result.payment, planForVoucher);
-      console.log('✅ Voucher generated:', voucher);
 
       // Reset form
       setFormData({
@@ -132,7 +128,6 @@ const RecordPaymentDialog = ({ open, onOpenChange, plan, onSuccess }) => {
 
       // Call success callback with voucher flag
       if (onSuccess) {
-        console.log('🎉 Calling onSuccess to show voucher');
         onSuccess(true); // true means voucher should be shown
       }
     } catch (error) {

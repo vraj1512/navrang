@@ -40,13 +40,10 @@ const useCustomerStore = create(
             ...(searchQuery && { search: searchQuery }),
           });
 
-          console.log('🔍 CustomerStore: Fetching customers with URL:', `/customers?${params}`);
 
           let response;
           try {
             response = await apiGet(`/customers?${params}`);
-            console.log('🔍 CustomerStore: Raw response:', response);
-            console.log('🔍 CustomerStore: Response.data:', response?.data);
           } catch (apiError) {
             console.error('❌ CustomerStore: apiGet threw error:', apiError);
             console.error('❌ CustomerStore: Error details:', {

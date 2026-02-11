@@ -121,7 +121,7 @@ async def get_jewellery_entries(
     page: int = 1,
     page_size: int = 50,
     supplier_id: str = None,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_jewellery_access)
 ):
     """Get jewellery entries with pagination and optional supplier filter"""
     query = {}
@@ -158,7 +158,7 @@ async def get_jewellery_entries(
 @router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
 async def get_jewellery_entry(
     entry_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_jewellery_access)
 ):
     entry = await database.db.jewellery_entries.find_one({"id": entry_id})
     if not entry:

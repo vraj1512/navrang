@@ -91,14 +91,12 @@ const VoucherActions = ({ voucher, voucherRef }) => {
     setIsSharing(true);
 
     try {
-      console.log('🚀 Starting WhatsApp share (V1-style with image)...');
 
       // Generate image from HTML
       const imgData = await generateImage();
 
       // Check if Web Share API is available with file support
       if (navigator.share) {
-        console.log('📤 Web Share API available, converting to file...');
 
         // Convert base64 to blob
         const response = await fetch(imgData);
@@ -108,25 +106,20 @@ const VoucherActions = ({ voucher, voucherRef }) => {
           lastModified: Date.now()
         });
 
-        console.log('📦 File created:', file.name, file.size, 'bytes');
 
         // Share data with image only (cleaner for WhatsApp)
         const shareData = { files: [file] };
 
         // Check if device can share files
         if (navigator.canShare && navigator.canShare(shareData)) {
-          console.log('📤 Opening share sheet with image...');
           await navigator.share(shareData);
-          console.log('✅ Share completed');
           toast.success('Select WhatsApp to send the receipt!', { duration: 3000 });
         } else {
           // Device doesn't support file sharing, use text fallback
-          console.log('⚠️ Device cannot share files, using text fallback');
           await shareTextOnly();
         }
       } else {
         // Web Share API not available
-        console.log('⚠️ Web Share API not available, using text fallback');
         await shareTextOnly();
       }
     } catch (error) {
@@ -134,12 +127,10 @@ const VoucherActions = ({ voucher, voucherRef }) => {
 
       // If user cancelled, don't show error
       if (error.name === 'AbortError') {
-        console.log('ℹ️ User cancelled share');
         return;
       }
 
       // Fallback to text-only sharing
-      console.log('⚠️ Share failed, falling back to text');
       await shareTextOnly();
     } finally {
       setIsSharing(false);

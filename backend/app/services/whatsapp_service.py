@@ -19,6 +19,8 @@ import logging
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 from enum import Enum
+from collections import defaultdict
+from threading import Lock
 
 
 class WhatsAppProvider(str, Enum):
@@ -35,6 +37,104 @@ class NotificationType(str, Enum):
     PAYMENT_REMINDER = "payment_reminder"
     ORDER_READY = "order_ready"
     STATUS_UPDATE = "status_update"
+
+
+# ============================================================================
+# RATE LIMITING: Prevent WhatsApp message spam
+# ============================================================================
+# Track messages sent per phone number within time windows
+# Structure: {phone: {"minute": {"count": int, "window_start": datetime}, "hour": {...}}}
+_whatsapp_rate_tracker = defaultdict(lambda: {
+    "minute": {"count": 0, "window_start": None},
+    "hour": {"count": 0, "window_start": None}
+})
+_rate_limit_lock = Lock()
+
+# Rate limit configuration (conservative defaults)
+MAX_MESSAGES_PER_MINUTE = 30
+MAX_MESSAGES_PER_HOUR = 200
+
+
+def _check_whatsapp_rate_limit(phone: str) -> tuple[bool, str]:
+    """
+    Check if phone number has exceeded WhatsApp rate limits.
+
+    Args:
+        phone: Cleaned phone number (E.164 format)
+
+    Returns:
+        (True, "") if within rate limit
+        (False, error_message) if limit exceeded
+    """
+    now = datetime.now()
+    phone_data = _whatsapp_rate_tracker[phone]
+
+    with _rate_limit_lock:
+        # Check per-minute limit
+        minute_data = phone_data["minute"]
+        if minute_data["window_start"] is None:
+            minute_data["window_start"] = now
+            minute_data["count"] = 0
+        else:
+            # Check if minute window expired (60 seconds)
+            window_age_seconds = (now - minute_data["window_start"]).total_seconds()
+            if window_age_seconds >= 60:
+                minute_data["window_start"] = now
+                minute_data["count"] = 0
+
+        if minute_data["count"] >= MAX_MESSAGES_PER_MINUTE:
+            logging.warning(
+                f"⚠️ WhatsApp rate limit (per-minute) exceeded for {phone}: "
+                f"{minute_data['count']}/{MAX_MESSAGES_PER_MINUTE}"
+            )
+            return False, f"Rate limit exceeded: maximum {MAX_MESSAGES_PER_MINUTE} messages per minute"
+
+        # Check per-hour limit
+        hour_data = phone_data["hour"]
+        if hour_data["window_start"] is None:
+            hour_data["window_start"] = now
+            hour_data["count"] = 0
+        else:
+            # Check if hour window expired (3600 seconds)
+            window_age_seconds = (now - hour_data["window_start"]).total_seconds()
+            if window_age_seconds >= 3600:
+                hour_data["window_start"] = now
+                hour_data["count"] = 0
+
+        if hour_data["count"] >= MAX_MESSAGES_PER_HOUR:
+            logging.warning(
+                f"⚠️ WhatsApp rate limit (per-hour) exceeded for {phone}: "
+                f"{hour_data['count']}/{MAX_MESSAGES_PER_HOUR}"
+            )
+            return False, f"Rate limit exceeded: maximum {MAX_MESSAGES_PER_HOUR} messages per hour"
+
+        # Within limits - increment both counters
+        minute_data["count"] += 1
+        hour_data["count"] += 1
+        return True, ""
+
+
+def get_whatsapp_rate_limit_status(phone: str) -> dict:
+    """
+    Get current rate limit status for a phone number.
+
+    Returns:
+        Dict with current usage and limits
+    """
+    phone_data = _whatsapp_rate_tracker[phone]
+    return {
+        "phone": phone,
+        "minute": {
+            "count": phone_data["minute"]["count"],
+            "max": MAX_MESSAGES_PER_MINUTE,
+            "remaining": max(0, MAX_MESSAGES_PER_MINUTE - phone_data["minute"]["count"])
+        },
+        "hour": {
+            "count": phone_data["hour"]["count"],
+            "max": MAX_MESSAGES_PER_HOUR,
+            "remaining": max(0, MAX_MESSAGES_PER_HOUR - phone_data["hour"]["count"])
+        }
+    }
 
 
 class WhatsAppConfig:
@@ -248,7 +348,8 @@ def validate_phone_number(phone: str) -> tuple[bool, str]:
 async def send_whatsapp_message(
     phone: str,
     message: str,
-    notification_type: NotificationType = NotificationType.ORDER_CONFIRMATION
+    notification_type: NotificationType = NotificationType.ORDER_CONFIRMATION,
+    skip_rate_limit: bool = False
 ) -> Dict:
     """
     Send WhatsApp message using configured provider.
@@ -257,6 +358,7 @@ async def send_whatsapp_message(
         phone: Customer phone number (with country code)
         message: Message text
         notification_type: Type of notification
+        skip_rate_limit: If True, bypass rate limit checks (use sparingly for critical messages)
 
     Returns:
         {
@@ -282,8 +384,20 @@ async def send_whatsapp_message(
             "error": f"Invalid phone number: {result}",
             "provider": "validation"
         }
-    
+
     phone_cleaned = result
+
+    # RATE LIMIT CHECK: Prevent message spam per phone number
+    if not skip_rate_limit:
+        within_limit, error_msg = _check_whatsapp_rate_limit(phone_cleaned)
+        if not within_limit:
+            logging.warning(f"Rate limit blocked message to {phone_cleaned}: {error_msg}")
+            return {
+                "success": False,
+                "error": error_msg,
+                "provider": "rate_limited",
+                "rate_limit_status": get_whatsapp_rate_limit_status(phone_cleaned)
+            }
 
     provider = WhatsAppConfig.PROVIDER
 

@@ -156,7 +156,6 @@ const JewelleryCard = () => {
             // User cancelled
             return;
           }
-          console.log('Share with files failed, trying alternatives...', error);
         }
       }
 

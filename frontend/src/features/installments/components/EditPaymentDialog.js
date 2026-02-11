@@ -116,7 +116,6 @@ const EditPaymentDialog = ({ open, onOpenChange, plan, payment, onSuccess }) => 
         notes: formData.notes || null,
       };
 
-      console.log('📝 Updating payment:', paymentUpdateData);
 
       // Update payment
       await updatePayment(payment.id, paymentUpdateData);

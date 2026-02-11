@@ -205,83 +205,111 @@ Important:
 
 
 async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict:
-    """Scan using OpenAI GPT-4 Vision"""
+    """
+    🚨 CRITICAL FIX #17: Scan using OpenAI GPT-4 Vision with timeout protection.
+    """
     from openai import OpenAI
     import json
+    import httpx
 
-    client = OpenAI(api_key=ai_config.OPENAI_API_KEY)
-
-    response = client.chat.completions.create(
-        model=ai_config.OPENAI_VISION_MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": system_prompt
-            },
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": "Extract all order data from this image:"
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:image/jpeg;base64,{image_base64}",
-                            "detail": "high"
-                        }
-                    }
-                ]
-            }
-        ],
-        response_format={"type": "json_object"},
-        max_tokens=2000,
-        temperature=0.2
+    # Create HTTP client with timeout
+    http_client = httpx.AsyncClient(
+        timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    result = json.loads(response.choices[0].message.content)
-    return result
+    client = OpenAI(
+        api_key=ai_config.OPENAI_API_KEY,
+        http_client=http_client
+    )
+
+    try:
+        response = client.chat.completions.create(
+            model=ai_config.OPENAI_VISION_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Extract all order data from this image:"
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{image_base64}",
+                                "detail": "high"
+                            }
+                        }
+                    ]
+                }
+            ],
+            response_format={"type": "json_object"},
+            max_tokens=2000,
+            temperature=0.2
+        )
+
+        result = json.loads(response.choices[0].message.content)
+        return result
+    finally:
+        await http_client.aclose()
 
 
 async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Dict:
-    """Detect jewelry using OpenAI GPT-4 Vision"""
+    """
+    🚨 CRITICAL FIX #17: Detect jewelry using OpenAI GPT-4 Vision with timeout protection.
+    """
     from openai import OpenAI
     import json
+    import httpx
 
-    client = OpenAI(api_key=ai_config.OPENAI_API_KEY)
-
-    response = client.chat.completions.create(
-        model=ai_config.OPENAI_VISION_MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": system_prompt
-            },
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": "Analyze this jewelry and provide detailed specs:"
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:image/jpeg;base64,{image_base64}",
-                            "detail": "high"
-                        }
-                    }
-                ]
-            }
-        ],
-        response_format={"type": "json_object"},
-        max_tokens=1500,
-        temperature=0.3
+    # Create HTTP client with timeout
+    http_client = httpx.AsyncClient(
+        timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    result = json.loads(response.choices[0].message.content)
-    return result
+    client = OpenAI(
+        api_key=ai_config.OPENAI_API_KEY,
+        http_client=http_client
+    )
+
+    try:
+        response = client.chat.completions.create(
+            model=ai_config.OPENAI_VISION_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Analyze this jewelry and provide detailed specs:"
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{image_base64}",
+                                "detail": "high"
+                            }
+                        }
+                    ]
+                }
+            ],
+            response_format={"type": "json_object"},
+            max_tokens=1500,
+            temperature=0.3
+        )
+
+        result = json.loads(response.choices[0].message.content)
+        return result
+    finally:
+        await http_client.aclose()
 
 
 async def _scan_via_google_vision(image_bytes: bytes, system_prompt: str) -> Dict:

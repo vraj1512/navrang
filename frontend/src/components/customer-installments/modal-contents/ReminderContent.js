@@ -13,7 +13,6 @@ const ReminderContent = ({ item, itemType, reminderDate, onDateChange, onSubmit,
   const handleSubmit = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('🔔 Reminder form submitted');
     onSubmit();
   };
 

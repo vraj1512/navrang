@@ -44,7 +44,6 @@ export const ModalProvider = ({ children }) => {
         // Check if modal was opened recently (within 600ms)
         const timeOpen = Date.now() - modal.timestamp;
         if (timeOpen < 600) {
-          console.log(`[ModalManager] Blocking close for ${id} - only open for ${timeOpen}ms`);
           return prev;
         }
         

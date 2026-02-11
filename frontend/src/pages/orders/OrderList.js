@@ -267,15 +267,15 @@ const OrderList = () => {
                     </div>
                     <div>
                       <p className="text-gray-500 dark:text-gray-400">Total</p>
-                      <p className="font-bold text-gray-900 dark:text-white">{formatCurrency(order.grand_total).replace('₹', '₹')}</p>
+                      <p className="font-bold text-gray-900 dark:text-white">{formatCurrency(order.grand_total)}</p>
                     </div>
                     <div>
                       <p className="text-green-600 dark:text-green-400">Paid</p>
-                      <p className="font-bold text-green-700 dark:text-green-300">{formatCurrency(order.total_paid).replace('₹', '₹')}</p>
+                      <p className="font-bold text-green-700 dark:text-green-300">{formatCurrency(order.total_paid)}</p>
                     </div>
                     <div>
                       <p className="text-orange-600 dark:text-orange-400">Balance</p>
-                      <p className="font-bold text-orange-700 dark:text-orange-300">{formatCurrency(order.balance_remaining).replace('₹', '₹')}</p>
+                      <p className="font-bold text-orange-700 dark:text-orange-300">{formatCurrency(order.balance_remaining)}</p>
                     </div>
                   </div>
 

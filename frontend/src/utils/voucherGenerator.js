@@ -141,15 +141,12 @@ export const generateWhatsAppLink = (phoneNumber, voucherImage, paymentData) => 
 // Enhanced WhatsApp sharing - Share image only (no text, no download)
 export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl, paymentData) => {
   try {
-    console.log('🚀 Starting image share (Web Share API - image only)...');
 
     // Check if Web Share API is available
     if (!navigator.share) {
-      console.log('❌ Web Share API not available');
       return { success: false, error: 'Share not supported on this device' };
     }
 
-    console.log('📤 Converting image to file...');
 
     // Convert base64 to blob
     const response = await fetch(voucherImageDataUrl);
@@ -159,7 +156,6 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
       lastModified: Date.now()
     });
 
-    console.log('📦 File created:', file.name, file.size, 'bytes');
 
     // Share ONLY the image (no text)
     const shareData = {
@@ -168,14 +164,11 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
 
     // Check if device can share files
     if (navigator.canShare && !navigator.canShare(shareData)) {
-      console.log('❌ Device cannot share files');
       return { success: false, error: 'File sharing not supported on this device' };
     }
 
-    console.log('📤 Opening share sheet...');
     await navigator.share(shareData);
 
-    console.log('✅ Share completed');
     return { success: true, method: 'image_only_share' };
 
   } catch (error) {
@@ -183,7 +176,6 @@ export const shareToWhatsAppWithImage = async (phoneNumber, voucherImageDataUrl,
 
     // If user cancelled
     if (error.name === 'AbortError') {
-      console.log('ℹ️ User cancelled share');
       return { success: false, error: 'User cancelled', cancelled: true };
     }
 

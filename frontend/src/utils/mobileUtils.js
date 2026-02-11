@@ -130,7 +130,6 @@ export class KeyboardManager {
       // Emit custom event
       window.dispatchEvent(new CustomEvent('keyboardOpen'));
 
-      console.log('📱 Keyboard opened');
     }
   }
 
@@ -145,7 +144,6 @@ export class KeyboardManager {
       // Scroll to top of page (fixes iOS stuck scroll)
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      console.log('📱 Keyboard closed');
     }
   }
 
@@ -257,14 +255,11 @@ export const optimizeInputForMobile = (inputElement, type = 'text') => {
 
 // 🚀 Initialize all mobile optimizations
 export const initMobileOptimizations = () => {
-  console.log('📱 Initializing mobile optimizations...');
 
   // Start keyboard manager
   const keyboardManager = new KeyboardManager();
 
   // Log device info
-  console.log('Device: iOS?', isMobile.iOS(), 'Android?', isMobile.Android());
-  console.log('Notch device?', isMobile.isNotchDevice());
 
   // Prevent double-tap zoom on iOS
   let lastTouchEnd = 0;
@@ -288,7 +283,6 @@ export const initMobileOptimizations = () => {
     setTimeout(setVH, 100);
   });
 
-  console.log('✅ Mobile optimizations initialized');
 
   return keyboardManager;
 };
