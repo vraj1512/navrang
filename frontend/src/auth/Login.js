@@ -54,6 +54,17 @@ const Login = () => {
 
       if (result.success) {
         toast.success(`Welcome back, ${result.user.full_name}!`);
+
+        // Redirect to role-based dashboard
+        const role = result.user.role;
+        if (role === 'karigar') {
+          window.location.href = '/karigar-dashboard';
+        } else if (role === 'staff') {
+          window.location.href = '/staff-dashboard';
+        } else {
+          // Admin stays on main dashboard
+          window.location.href = '/';
+        }
       } else {
         toast.error(result.error);
       }
@@ -81,6 +92,17 @@ const Login = () => {
           await loginWithBiometric(result.user);
         }
         toast.success(`Welcome back, ${result.user.full_name}!`);
+
+        // Redirect to role-based dashboard
+        const role = result.user.role;
+        if (role === 'karigar') {
+          window.location.href = '/karigar-dashboard';
+        } else if (role === 'staff') {
+          window.location.href = '/staff-dashboard';
+        } else {
+          // Admin stays on main dashboard
+          window.location.href = '/';
+        }
       } else {
         toast.error(result.error);
       }
