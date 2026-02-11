@@ -393,12 +393,6 @@ const LedgerView = () => {
         supplier_name: item.supplier_name || editingEntry.supplier_name || supplierName
       }));
 
-      // 🐛 DEBUG: Log to verify supplier info is present
-        supplier_id: i.supplier_id,
-        supplier_name: i.supplier_name,
-        description: i.item_description
-      })));
-
       // Prepare complete entry object for PUT request
       const updateData = {
         items: itemsWithSupplierInfo,

@@ -5,14 +5,6 @@ import { useAuth } from '../contexts/AuthContext';
 const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null }) => {
   const { isAuthenticated, user, isLoading, hasModuleAccess } = useAuth();
 
-    isLoading,
-    isAuthenticated,
-    hasUser: !!user,
-    username: user?.username,
-    requiredRoles,
-    requiredModules
-  });
-
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center">
@@ -28,13 +20,12 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
     return <Navigate to="/login" replace />;
   }
 
-
   // Check role requirements
   if (requiredRoles) {
-    const hasRequiredRole = Array.isArray(requiredRoles) 
+    const hasRequiredRole = Array.isArray(requiredRoles)
       ? requiredRoles.includes(user?.role)
       : user?.role === requiredRoles;
-      
+
     if (!hasRequiredRole) {
       return (
         <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center p-4">
@@ -46,7 +37,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Access Denied</h2>
             <p className="text-gray-600 mb-6">
-              You don't have permission to access this page. 
+              You don't have permission to access this page.
               Required role: {Array.isArray(requiredRoles) ? requiredRoles.join(' or ') : requiredRoles}
             </p>
             <button
@@ -65,7 +56,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
   if (requiredModules) {
     const modules = Array.isArray(requiredModules) ? requiredModules : [requiredModules];
     const hasAccess = modules.some(moduleId => hasModuleAccess(moduleId));
-    
+
     if (!hasAccess) {
       return (
         <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center p-4">
