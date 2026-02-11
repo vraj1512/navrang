@@ -6,8 +6,10 @@ Creates professional PDFs for settlements with complete branding
 Updated Layout: Single Page, Samor Gold Style (Red Theme, Grid Layout)
 Update: Added 6x6.2cm Box Sticker at the bottom
 """
+import html
 import io
 import logging
+import re
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import inch, cm
@@ -15,6 +17,175 @@ from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
+
+
+# ==================== SECURITY FUNCTIONS ====================
+
+# Maximum field lengths to prevent DoS in PDF generation
+MAX_FIELD_LENGTHS = {
+    'name': 100,
+    'address': 200,
+    'phone': 20,
+    'gst_number': 20,
+    'email': 100,
+    'notes': 500,
+    'remarks': 300,
+    'city': 50,
+    'pin_code': 10,
+    'description': 200,
+    'tracking_number': 50,
+    'courier': 50,
+}
+
+# Dangerous HTML tags that should never appear in PDF content
+DANGEROUS_HTML_TAGS = [
+    'script', 'iframe', 'object', 'embed', 'link', 'meta',
+    'style', 'form', 'input', 'button', 'javascript'
+]
+
+# Dangerous patterns in user input
+DANGEROUS_PATTERNS = [
+    r'javascript:',
+    r'data:',
+    r'vbscript:',
+    r'onload=',
+    r'onerror=',
+    r'onclick=',
+    r'<\s*!',
+]
+
+
+def sanitize_pdf_text(text: str, field_type: str = 'default') -> str:
+    """
+    Sanitize user input for safe embedding in PDF.
+
+    Args:
+        text: User-supplied text
+        field_type: Type of field for length limits
+
+    Returns:
+        Sanitized text safe for PDF embedding
+    """
+    if text is None:
+        return ''
+
+    # Convert to string and strip whitespace
+    text = str(text).strip()
+
+    # Apply length limits
+    max_length = MAX_FIELD_LENGTHS.get(field_type, MAX_FIELD_LENGTHS.get('default', 200))
+    text = text[:max_length]
+
+    # Remove dangerous HTML/JavaScript patterns
+    for pattern in DANGEROUS_PATTERNS:
+        text = re.sub(pattern, '', text, flags=re.IGNORECASE)
+
+    # Remove dangerous HTML tags
+    for tag in DANGEROUS_HTML_TAGS:
+        # Remove opening tags
+        text = re.sub(r'<\s*' + re.escape(tag) + r'\b[^>]*>', '', text, flags=re.IGNORECASE)
+        # Remove closing tags
+        text = re.sub(r'<\s*/\s*' + re.escape(tag) + r'\s*>', '', text, flags=re.IGNORECASE)
+
+    # Escape HTML entities for Paragraph safety
+    # Note: We don't use html.escape because we want to allow basic formatting like <b>, <i>, <br>
+    # But we do escape dangerous characters
+    text = text.replace('&', '&amp;')
+    text = text.replace('<', '&lt;').replace('>', '&gt;')
+    text = text.replace('"', '&quot;').replace("'", '&apos;')
+
+    return text
+
+
+def sanitize_pdf_number(value, default=0.0) -> float:
+    """
+    Validate and sanitize numeric values for PDF.
+
+    Args:
+        value: Value to sanitize
+        default: Default value if invalid
+
+    Returns:
+        Safe float value
+    """
+    try:
+        if value is None:
+            return default
+        # Convert to float and ensure it's not infinite or NaN
+        result = float(value)
+        if not (float('-inf') < result < float('inf')):
+            return default
+        # Limit to reasonable range (0 to 1 billion)
+        return max(0, min(result, 1_000_000_000))
+    except (ValueError, TypeError):
+        return default
+
+
+def sanitize_pdf_html(text: str, field_type: str = 'default') -> str:
+    """
+    Sanitize text that will be used with limited HTML tags (b, i, br, u).
+    Allows basic formatting but removes dangerous content.
+
+    Args:
+        text: User-supplied text
+        field_type: Type of field for length limits
+
+    Returns:
+        Sanitized text with safe HTML formatting only
+    """
+    if text is None:
+        return ''
+
+    text = str(text).strip()
+
+    # Apply length limits first
+    max_length = MAX_FIELD_LENGTHS.get(field_type, MAX_FIELD_LENGTHS.get('default', 200))
+    text = text[:max_length]
+
+    # Remove dangerous patterns
+    for pattern in DANGEROUS_PATTERNS:
+        text = re.sub(pattern, '', text, flags=re.IGNORECASE)
+
+    # Remove dangerous HTML tags
+    for tag in DANGEROUS_HTML_TAGS:
+        text = re.sub(r'<\s*/\s*' + re.escape(tag) + r'\s*>', '', text, flags=re.IGNORECASE)
+        text = re.sub(r'<\s*' + re.escape(tag) + r'\b[^>]*>', '', text, flags=re.IGNORECASE)
+
+    # Only allow safe tags: b, i, u, br, p (with basic attributes)
+    # Remove any tag attributes except for simple cases
+    text = re.sub(r'<(b|i|u|br|p)\s+[^>]*>', r'<\1>', text, flags=re.IGNORECASE)
+
+    # Escape script-like content in attributes
+    text = html.escape(text)
+
+    # Unescape safe tags (restore them)
+    for tag in ['b', 'i', 'u', 'br', 'p']:
+        text = text.replace(f'&lt;{tag}&gt;', f'<{tag}>')
+        text = text.replace(f'&lt;/{tag}&gt;', f'</{tag}>')
+        text = text.replace(f'&lt;{tag}/&gt;', f'<{tag}/>')
+        text = text.replace(f'&lt;{tag} /&gt;', f'<{tag} />')
+
+    return text
+
+
+def validate_dict_field(data: dict, field: str, default='', field_type: str = 'default') -> str:
+    """
+    Safely extract and validate a field from a dictionary.
+
+    Args:
+        data: Source dictionary
+        field: Field name
+        default: Default value if missing or invalid
+        field_type: Type of field for length limits
+
+    Returns:
+        Sanitized field value
+    """
+    if not isinstance(data, dict):
+        return default
+
+    value = data.get(field, default)
+    return sanitize_pdf_text(value, field_type)
 
 
 def number_to_words(num):
@@ -172,11 +343,11 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     )
 
     # ==================== DATA PREPARATION ====================
-    # Extract data securely
+    # Extract data securely with sanitization
     voucher_date = settlement_data.get('settlement_date', datetime.now().isoformat())
     full_voucher_id = settlement_data.get('id', 'N/A')
     voucher_id = full_voucher_id[-6:] if len(full_voucher_id) > 6 else full_voucher_id
-    settlement_type = settlement_data.get('settlement_type', 'Fine')
+    settlement_type = sanitize_pdf_text(settlement_data.get('settlement_type', 'Fine'), 'description')
 
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
@@ -185,26 +356,27 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         logging.warning(f"Date parsing failed for '{voucher_date}': {e}")
         formatted_date = voucher_date[:10] if isinstance(voucher_date, str) and len(voucher_date) >= 10 else 'N/A'
 
-    customer_name = supplier_data.get('name') or 'N/A'
-    phone = supplier_data.get('contact') or 'N/A'
-    customer_gst = supplier_data.get('gst_number') or 'N/A'
+    # Sanitize all user-supplied data
+    customer_name = validate_dict_field(supplier_data, 'name', 'N/A', 'name')
+    phone = validate_dict_field(supplier_data, 'contact', 'N/A', 'phone')
+    customer_gst = validate_dict_field(supplier_data, 'gst_number', 'N/A', 'gst_number')
 
-    # Build complete address with city and pincode
+    # Build complete address with city and pincode (sanitized)
     address_parts = []
     if supplier_data.get('address'):
-        address_parts.append(supplier_data.get('address'))
+        address_parts.append(sanitize_pdf_text(supplier_data.get('address'), 'address'))
     if supplier_data.get('city'):
-        address_parts.append(supplier_data.get('city'))
+        address_parts.append(sanitize_pdf_text(supplier_data.get('city'), 'city'))
     if supplier_data.get('pin_code'):
-        address_parts.append(supplier_data.get('pin_code'))
+        pincode = sanitize_pdf_text(supplier_data.get('pin_code'), 'pin_code')
+        address_parts.append(pincode)
     customer_address = ', '.join(address_parts) if address_parts else 'N/A'
-    
-    # Financials
-    # FIX: Fetch 'insurance_value' first (sent from frontend), fallback to 'fine_paid'
-    insurance_amount = settlement_data.get('insurance_value') or settlement_data.get('fine_paid') or 0.0
-    weight_grams = settlement_data.get('amount') or 0.0
-    courier_name = settlement_data.get('courier') or ''
-    remarks = settlement_data.get('notes') or ''
+
+    # Financials - sanitize numeric values
+    insurance_amount = sanitize_pdf_number(settlement_data.get('insurance_value') or settlement_data.get('fine_paid'))
+    weight_grams = sanitize_pdf_number(settlement_data.get('amount'))
+    courier_name = validate_dict_field(settlement_data, 'courier', '', 'courier')
+    remarks = validate_dict_field(settlement_data, 'notes', '', 'notes')
 
     # ==================== HEADER LAYOUT ====================
     # Row 1: Logo/Name (Left) and Address/Contact (Right)
@@ -626,10 +798,11 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
     )
 
     # ==================== DATA PREPARATION ====================
-    receipt_number = payment_data.get('receipt_number', 'N/A')
-    order_number = payment_data.get('order_number', 'N/A')
-    customer_name = payment_data.get('customer_name', 'N/A')
-    customer_phone = payment_data.get('customer_phone', 'N/A')
+    # Sanitize all user input fields
+    receipt_number = validate_dict_field(payment_data, 'receipt_number', 'N/A', 'description')
+    order_number = validate_dict_field(payment_data, 'order_number', 'N/A', 'description')
+    customer_name = validate_dict_field(payment_data, 'customer_name', 'N/A', 'name')
+    customer_phone = validate_dict_field(payment_data, 'customer_phone', 'N/A', 'phone')
 
     payment_date = payment_data.get('payment_date', '')
     try:
@@ -639,23 +812,24 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
         logging.warning(f"Payment date parsing failed for '{payment_date}': {e}")
         formatted_date = payment_date[:10] if payment_date else 'N/A'
 
-    amount = payment_data.get('amount', 0)
-    payment_method = payment_data.get('payment_method', 'cash').upper()
+    # Sanitize numeric values
+    amount = sanitize_pdf_number(payment_data.get('amount'))
+    payment_method = sanitize_pdf_text(payment_data.get('payment_method', 'cash'), 'description').upper()
 
-    order_total = payment_data.get('order_total', 0)
-    previous_paid = payment_data.get('previous_paid', 0)
-    total_paid_after = payment_data.get('total_paid_after', 0)
-    balance_after = payment_data.get('balance_after', 0)
+    order_total = sanitize_pdf_number(payment_data.get('order_total'))
+    previous_paid = sanitize_pdf_number(payment_data.get('previous_paid'))
+    total_paid_after = sanitize_pdf_number(payment_data.get('total_paid_after'))
+    balance_after = sanitize_pdf_number(payment_data.get('balance_after'))
 
-    notes = payment_data.get('notes', '')
-    received_by = payment_data.get('received_by_name', 'Staff')
+    notes = validate_dict_field(payment_data, 'notes', '', 'notes')
+    received_by = validate_dict_field(payment_data, 'received_by_name', 'Staff', 'name')
 
-    # Gold payment details
+    # Gold payment details - with sanitization
     is_gold_payment = payment_data.get('is_gold_payment', False)
-    gold_weight = payment_data.get('gold_weight_grams')
-    gold_purity = payment_data.get('gold_purity')
-    gold_rate = payment_data.get('gold_rate_used')
-    gold_value = payment_data.get('gold_value')
+    gold_weight = sanitize_pdf_number(payment_data.get('gold_weight_grams'))
+    gold_purity = sanitize_pdf_text(payment_data.get('gold_purity', ''), 'description')
+    gold_rate = sanitize_pdf_number(payment_data.get('gold_rate_used'))
+    gold_value = sanitize_pdf_number(payment_data.get('gold_value'))
 
     # ==================== HEADER ====================
     company_name_para = Paragraph(COMPANY_NAME, title_style)
@@ -950,10 +1124,11 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
     )
 
     # ==================== DATA PREPARATION ====================
-    order_number = order_data.get('order_number', 'N/A')
-    customer_name = order_data.get('customer_name', 'N/A')
-    customer_phone = order_data.get('customer_phone', 'N/A')
-    customer_address = order_data.get('customer_address', 'N/A')
+    # Sanitize all user input fields
+    order_number = validate_dict_field(order_data, 'order_number', 'N/A', 'description')
+    customer_name = validate_dict_field(order_data, 'customer_name', 'N/A', 'name')
+    customer_phone = validate_dict_field(order_data, 'customer_phone', 'N/A', 'phone')
+    customer_address = validate_dict_field(order_data, 'customer_address', 'N/A', 'address')
 
     order_date = order_data.get('created_at', '')
     try:
@@ -971,17 +1146,18 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
         logging.warning(f"Delivery date parsing failed for '{delivery_date}': {e}")
         formatted_delivery_date = delivery_date[:10] if delivery_date else 'N/A'
 
-    status = order_data.get('status', 'booked').upper()
+    status = sanitize_pdf_text(order_data.get('status', 'booked'), 'description').upper()
     items = order_data.get('items', [])
 
-    subtotal = order_data.get('subtotal', 0)
-    discount_amount = order_data.get('discount_amount', 0)
-    grand_total = order_data.get('grand_total', 0)
-    total_paid = order_data.get('total_paid', 0)
-    balance_remaining = order_data.get('balance_remaining', 0)
-    payment_percentage = order_data.get('payment_percentage', 0)
+    # Sanitize numeric values
+    subtotal = sanitize_pdf_number(order_data.get('subtotal'))
+    discount_amount = sanitize_pdf_number(order_data.get('discount_amount'))
+    grand_total = sanitize_pdf_number(order_data.get('grand_total'))
+    total_paid = sanitize_pdf_number(order_data.get('total_paid'))
+    balance_remaining = sanitize_pdf_number(order_data.get('balance_remaining'))
+    payment_percentage = sanitize_pdf_number(order_data.get('payment_percentage'))
 
-    special_instructions = order_data.get('special_instructions', '')
+    special_instructions = validate_dict_field(order_data, 'special_instructions', '', 'notes')
 
     # ==================== HEADER ====================
     company_name_para = Paragraph(COMPANY_NAME, title_style)
@@ -1066,16 +1242,25 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
     items_data = [items_header]
 
     for idx, item in enumerate(items, 1):
-        item_desc = f"{item.get('item_type', 'Item').upper()} ({item.get('purity', '22K')})"
+        # Sanitize item data
+        item_type = sanitize_pdf_text(item.get('item_type', 'Item'), 'description')
+        purity = sanitize_pdf_text(item.get('purity', '22K'), 'description')
+        item_desc = f"{item_type.upper()} ({purity})"
         if item.get('description'):
-            item_desc += f"\n{item['description'][:50]}"
+            desc = sanitize_pdf_text(item['description'], 'description')
+            item_desc += f"\n{desc[:50]}"
+
+        # Sanitize numeric values
+        weight = sanitize_pdf_number(item.get('estimated_weight_grams'))
+        rate = sanitize_pdf_number(item.get('locked_gold_rate'))
+        total = sanitize_pdf_number(item.get('item_total'))
 
         row = [
             Paragraph(str(idx), ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
             Paragraph(item_desc, box_content_style),
-            Paragraph(f"{item.get('estimated_weight_grams', 0):.2f}g", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
-            Paragraph(f"Rs. {item.get('locked_gold_rate', 0):,.0f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
-            Paragraph(f"Rs. {item.get('item_total', 0):,.2f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold'))
+            Paragraph(f"{weight:.2f}g", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(f"Rs. {rate:,.0f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(f"Rs. {total:,.2f}", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT, fontName='Helvetica-Bold'))
         ]
         items_data.append(row)
 
@@ -1281,24 +1466,26 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
         logging.warning(f"Return date parsing failed for '{return_date}': {e}")
         formatted_date = return_date[:10] if isinstance(return_date, str) and len(return_date) >= 10 else 'N/A'
 
-    supplier_name = supplier_data.get('name') or return_data.get('supplier_name') or 'N/A'
-    phone = supplier_data.get('contact') or 'N/A'
-    supplier_gst = supplier_data.get('gst_number') or 'N/A'
-    supplier_address = (supplier_data.get('address') or 'N/A')
+    # Sanitize all user input
+    supplier_name = validate_dict_field(supplier_data, 'name',
+                                       validate_dict_field(return_data, 'supplier_name', 'N/A', 'name'), 'name')
+    phone = validate_dict_field(supplier_data, 'contact', 'N/A', 'phone')
+    supplier_gst = validate_dict_field(supplier_data, 'gst_number', 'N/A', 'gst_number')
+    supplier_address = validate_dict_field(supplier_data, 'address', 'N/A', 'address')
 
-    # Return details
-    return_reason = return_data.get('return_reason', 'faulty').upper()
-    insurance_amount = return_data.get('insurance_value') or 0.0
-    weight_grams = return_data.get('fine_metal_returned') or 0.0
-    courier_name = return_data.get('courier') or 'N/A'
-    tracking_number = return_data.get('tracking_number') or 'Pending'
-    remarks = return_data.get('return_notes') or ''
+    # Return details - sanitized
+    return_reason = sanitize_pdf_text(return_data.get('return_reason', 'faulty'), 'description').upper()
+    insurance_amount = sanitize_pdf_number(return_data.get('insurance_value'))
+    weight_grams = sanitize_pdf_number(return_data.get('fine_metal_returned'))
+    courier_name = validate_dict_field(return_data, 'courier', 'N/A', 'courier')
+    tracking_number = validate_dict_field(return_data, 'tracking_number', 'Pending', 'tracking_number')
+    remarks = validate_dict_field(return_data, 'return_notes', '', 'notes')
 
-    # Item details
-    item_description = return_data.get('item_description') or 'Item description not available'
-    purity = return_data.get('purity') or 0.0
-    gross_weight = return_data.get('gross_weight') or 0.0
-    net_weight = return_data.get('net_weight') or 0.0
+    # Item details - sanitized
+    item_description = validate_dict_field(return_data, 'item_description', 'Item description not available', 'description')
+    purity = sanitize_pdf_text(return_data.get('purity', ''), 'description')
+    gross_weight = sanitize_pdf_number(return_data.get('gross_weight'))
+    net_weight = sanitize_pdf_number(return_data.get('net_weight'))
 
     # ==================== HEADER LAYOUT ====================
     company_name_para = Paragraph(COMPANY_NAME, title_style)

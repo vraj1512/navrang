@@ -24,22 +24,18 @@ const DebitPaymentModal = ({
 
   // Lock body scroll
   useEffect(() => {
-    console.log('📊 Modal state changed - isOpen:', isOpen, 'debit:', debit?.id || 'null');
 
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 DebitPaymentModal opened, body scroll locked');
       // Mark modal as just opened
       justOpenedRef.current = true;
       // Clear the flag after 500ms (increased for slower clicks)
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
-        console.log('✅ DebitPaymentModal ready for backdrop clicks');
       }, 500);
       return () => clearTimeout(timer);
     } else {
       document.body.style.overflow = 'unset';
-      console.log('⚪ Modal closed, body scroll restored');
       justOpenedRef.current = false;
     }
   }, [isOpen, debit]);
@@ -48,37 +44,31 @@ const DebitPaymentModal = ({
   const handleBackdropClick = (e) => {
     // Ignore clicks if modal just opened
     if (justOpenedRef.current) {
-      console.log('🚫 Ignoring click - modal just opened');
       return;
     }
 
     // Only close if clicking backdrop directly
     if (e.target === backdropRef.current) {
-      console.log('🔴 Backdrop clicked - closing modal');
       onClose();
     }
   };
 
   if (!isOpen || !debit) {
-    console.log('🔴 Modal not rendering - isOpen:', isOpen, 'debit:', !!debit);
     return null;
   }
 
-  console.log('🟢 Modal rendering with debit:', debit);
 
   const remainingAmount = (debit.debit_amount || 0) - (debit.paid_amount || 0);
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('💰 Form submitted');
     onSubmit(e);
   };
 
   const handleCloseClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('❌ Close button clicked');
     onClose();
   };
 

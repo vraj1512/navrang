@@ -16,7 +16,6 @@ const NotificationSystem = () => {
   const playNotificationSound = () => {
     if (audioRef.current) {
       audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(e => console.log('Audio play failed:', e));
     }
   };
 
@@ -89,9 +88,7 @@ const NotificationSystem = () => {
   // Approve/Reject functions
   const handleApprove = async (approvalId) => {
     try {
-      console.log('Approving entry with ID:', approvalId);
       const response = await apiClient.post(`/approvals/${approvalId}/approve`, {});
-      console.log('Approval response:', response.data);
       toast.success('Entry approved successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();
@@ -111,9 +108,7 @@ const NotificationSystem = () => {
 
   const handleReject = async (approvalId, reason) => {
     try {
-      console.log('Rejecting entry with ID:', approvalId, 'Reason:', reason);
       const response = await apiClient.post(`/approvals/${approvalId}/reject`, { reason });
-      console.log('Rejection response:', response.data);
       toast.success('Entry rejected successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();

@@ -27,13 +27,11 @@ const InstallmentPaymentModal = ({
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 InstallmentPaymentModal opened, body scroll locked');
       // Mark modal as just opened
       justOpenedRef.current = true;
       // Clear the flag after 500ms (increased for slower clicks)
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
-        console.log('✅ InstallmentPaymentModal ready for backdrop clicks');
       }, 500);
       return () => clearTimeout(timer);
     } else {
@@ -46,37 +44,31 @@ const InstallmentPaymentModal = ({
   const handleBackdropClick = (e) => {
     // Ignore clicks if modal just opened
     if (justOpenedRef.current) {
-      console.log('🚫 Ignoring click - modal just opened');
       return;
     }
 
     // Only close if clicking backdrop directly
     if (e.target === backdropRef.current) {
-      console.log('🔴 Backdrop clicked - closing modal');
       onClose();
     }
   };
 
   if (!isOpen || !plan) {
-    console.log('🔴 Modal not rendering - isOpen:', isOpen, 'plan:', !!plan);
     return null;
   }
 
-  console.log('🟢 Modal rendering with plan:', plan);
 
   const remainingAmount = (plan.total_amount || 0) - (plan.paid_amount || 0);
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('💰 Installment payment form submitted');
     onSubmit(e);
   };
 
   const handleCloseClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('❌ Close button clicked');
     onClose();
   };
 

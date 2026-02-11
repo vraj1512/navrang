@@ -185,6 +185,8 @@ async def create_database_indexes():
         await safe_create_index(db.order_payments, "order_id", name="idx_order_payments_order_id")
         await safe_create_index(db.order_payments, "receipt_number", unique=True, name="idx_order_payments_receipt_number")
         await safe_create_index(db.order_payments, "payment_date", name="idx_order_payments_payment_date")
+        # SECURITY: Sparse unique index on (order_id, idempotency_key) for idempotency
+        await safe_create_index(db.order_payments, [("order_id", 1), ("idempotency_key", 1)], unique=True, sparse=True, name="idx_order_payments_idempotency")
 
         # 🚨 P0 FIX: Order changes collection indexes
         await safe_create_index(db.order_changes, "id", unique=True, name="idx_order_changes_id")

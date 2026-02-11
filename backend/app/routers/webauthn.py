@@ -357,12 +357,15 @@ async def register_complete(
 # ============================================================================
 
 @router.post("/auth/webauthn/login/options")
-@limiter.limit("10/minute")
+@limiter.limit("20/minute")
 async def login_options(request: Request, body: dict):
     """
     Generate WebAuthn authentication options for biometric login
 
     Returns PublicKeyCredentialRequestOptions for navigator.credentials.get()
+
+    SECURITY: Always generates a challenge to prevent user enumeration.
+    Returns identical response structure whether user exists or not.
     """
     try:
         username = body.get("username")
@@ -376,40 +379,86 @@ async def login_options(request: Request, body: dict):
         # Find user by username
         user = await database.db.users.find_one({"username": username})
 
+        # SECURITY: Generate a fake challenge for non-existent users to prevent enumeration
+        # This ensures timing and response structure are identical for both cases
         if not user:
-            # Don't reveal if user exists (security best practice)
-            logging.warning(f"WebAuthn login failed: User '{username}' not found")
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid username or biometric authentication not enabled"
+            logging.warning(f"WebAuthn login attempt for non-existent user: '{username}'")
+            # Generate a valid-looking challenge with no credentials
+            # This prevents timing attacks that could reveal user existence
+            fake_options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],  # Empty list - no credentials for this "user"
+                user_verification="preferred"
             )
 
-        # Check if user is deleted
+            # Save the fake challenge (it will never be used, but keeps timing consistent)
+            challenge_b64url = bytes_to_base64url(fake_options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="fake_user_" + secrets.token_hex(16),  # Fake user ID
+                challenge_type="authentication"
+            )
+
+            # Return valid options with empty allowCredentials
+            # Frontend will receive this but authentication will fail at verify stage
+            return serialize_authentication_options(fake_options)
+
+        # SECURITY: Check if user is deleted - return same response as non-existent user
         if user.get("deleted_at") is not None:
-            logging.warning(f"WebAuthn login failed: User '{username}' is deleted")
-            raise HTTPException(
-                status_code=401,
-                detail="User account has been deactivated"
+            logging.warning(f"WebAuthn login attempt for deleted user: '{username}'")
+            # Generate fake response to prevent enumeration
+            fake_options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],
+                user_verification="preferred"
             )
+            challenge_b64url = bytes_to_base64url(fake_options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="fake_user_" + secrets.token_hex(16),
+                challenge_type="authentication"
+            )
+            return serialize_authentication_options(fake_options)
 
-        # Check if user is active
+        # SECURITY: Check if user is active - return same response as above
         if user.get("is_active") == False:
-            logging.warning(f"WebAuthn login failed: User '{username}' is inactive")
-            raise HTTPException(
-                status_code=401,
-                detail="Account has been disabled"
+            logging.warning(f"WebAuthn login attempt for inactive user: '{username}'")
+            fake_options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],
+                user_verification="preferred"
             )
+            challenge_b64url = bytes_to_base64url(fake_options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="fake_user_" + secrets.token_hex(16),
+                challenge_type="authentication"
+            )
+            return serialize_authentication_options(fake_options)
 
         # Check if biometric is enabled
         biometric_enabled = user.get("biometric_enabled")
         logging.info(f"WebAuthn login attempt for '{username}': biometric_enabled={biometric_enabled}, webauthn_credentials={user.get('webauthn_credentials', [])}")
 
+        # SECURITY: If biometric not enabled, return empty allowCredentials (same as above)
         if not biometric_enabled:
-            logging.warning(f"WebAuthn login failed: User '{username}' does not have biometric_enabled=True")
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid username or biometric authentication not enabled"
+            logging.warning(f"WebAuthn login attempt for user without biometric: '{username}'")
+            fake_options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],
+                user_verification="preferred"
             )
+            challenge_b64url = bytes_to_base64url(fake_options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="fake_user_" + secrets.token_hex(16),
+                challenge_type="authentication"
+            )
+            return serialize_authentication_options(fake_options)
 
         user_id = user["id"]
 
@@ -420,12 +469,22 @@ async def login_options(request: Request, body: dict):
 
         logging.info(f"WebAuthn login: Found {len(credentials)} credentials for user '{username}' (user_id={user_id})")
 
+        # SECURITY: No credentials found - return empty allowCredentials (prevents enumeration)
         if not credentials:
-            logging.warning(f"WebAuthn login failed: No credentials found for user '{username}' (user_id={user_id})")
-            raise HTTPException(
-                status_code=401,
-                detail="No biometric credentials registered"
+            logging.warning(f"WebAuthn login attempt for user with no credentials: '{username}' (user_id={user_id})")
+            fake_options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],
+                user_verification="preferred"
             )
+            challenge_b64url = bytes_to_base64url(fake_options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="fake_user_" + secrets.token_hex(16),
+                challenge_type="authentication"
+            )
+            return serialize_authentication_options(fake_options)
 
         # Build allow credentials list
         # CRITICAL: credential_id is now stored as base64url, so use base64url_to_bytes
@@ -483,7 +542,7 @@ async def login_options(request: Request, body: dict):
 
 
 @router.post("/auth/webauthn/login/complete", response_model=Token)
-@limiter.limit("10/minute")
+@limiter.limit("20/minute")
 async def login_complete(
     request: Request,
     response: Response,

@@ -699,6 +699,10 @@ class OrderPaymentCreate(BaseModel):
     gold_purity: Optional[str] = None
     gold_rate_used: Optional[float] = None
 
+    # SECURITY: Idempotency key to prevent duplicate payments on network retries
+    # If provided, a payment with the same key for the same order will be returned instead of creating a duplicate
+    idempotency_key: Optional[str] = Field(None, max_length=255)
+
     @validator('payment_date', pre=True, always=True)
     def set_payment_date(cls, v):
         return v or date.today().isoformat()

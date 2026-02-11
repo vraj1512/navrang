@@ -12,6 +12,8 @@ Uses APScheduler for background task scheduling.
 import logging
 from datetime import datetime, timedelta
 from typing import List, Dict
+from collections import defaultdict
+from threading import Lock
 from app import database
 from app.services.whatsapp_service import (
     send_whatsapp_message,
@@ -19,14 +21,73 @@ from app.services.whatsapp_service import (
     format_payment_reminder_message,
     NotificationType
 )
+from app.utils.datetime_utils import get_ist_now
+
+# ============================================================================
+# RATE LIMITING: Prevent notification spam per customer
+# ============================================================================
+# Track reminders sent per customer within a time window
+# Structure: {customer_id: {"count": int, "window_start": datetime}}
+_reminder_rate_tracker = defaultdict(lambda: {"count": 0, "window_start": None})
+_tracker_lock = Lock()
+
+# Rate limit configuration
+MAX_REMINDERS_PER_HOUR_PER_CUSTOMER = 3
+RATE_LIMIT_WINDOW_MINUTES = 60
 
 
-def get_ist_now():
-    """Get current datetime in IST"""
-    from datetime import timezone
-    utc_now = datetime.now(timezone.utc)
-    ist_offset = timedelta(hours=5, minutes=30)
-    return utc_now + ist_offset
+def _check_rate_limit(customer_id: str) -> bool:
+    """
+    Check if customer has exceeded reminder rate limit.
+
+    Args:
+        customer_id: Unique customer identifier (phone or customer.id)
+
+    Returns:
+        True if within rate limit, False if limit exceeded
+    """
+    now = datetime.now()
+    customer_data = _reminder_rate_tracker[customer_id]
+
+    with _tracker_lock:
+        # Reset window if expired
+        if customer_data["window_start"] is None:
+            customer_data["window_start"] = now
+            customer_data["count"] = 0
+        else:
+            window_age = (now - customer_data["window_start"]).total_seconds() / 60
+            if window_age >= RATE_LIMIT_WINDOW_MINUTES:
+                # Window expired, reset
+                customer_data["window_start"] = now
+                customer_data["count"] = 0
+
+        # Check limit
+        if customer_data["count"] >= MAX_REMINDERS_PER_HOUR_PER_CUSTOMER:
+            logging.warning(
+                f"⚠️ Rate limit exceeded for customer {customer_id}: "
+                f"{customer_data['count']}/{MAX_REMINDERS_PER_HOUR_PER_CUSTOMER} reminders"
+            )
+            return False
+
+        # Increment counter
+        customer_data["count"] += 1
+        return True
+
+
+def _get_rate_limit_status(customer_id: str) -> dict:
+    """
+    Get current rate limit status for a customer.
+
+    Returns:
+        Dict with count, max, window_start, remaining
+    """
+    customer_data = _reminder_rate_tracker[customer_id]
+    return {
+        "count": customer_data["count"],
+        "max": MAX_REMINDERS_PER_HOUR_PER_CUSTOMER,
+        "window_start": customer_data["window_start"],
+        "remaining": max(0, MAX_REMINDERS_PER_HOUR_PER_CUSTOMER - customer_data["count"])
+    }
 
 
 async def send_delivery_reminders():
@@ -61,6 +122,16 @@ async def send_delivery_reminders():
         reminder_count = 0
         for order in orders:
             try:
+                # RATE LIMIT CHECK: Prevent spam per customer
+                customer_id = order.get("customer_phone", "")
+                if not _check_rate_limit(customer_id):
+                    status = _get_rate_limit_status(customer_id)
+                    logging.info(
+                        f"⏭️ Skipping delivery reminder for {order['order_number']}: "
+                        f"Rate limit reached ({status['count']}/{status['max']} reminders)"
+                    )
+                    continue
+
                 # Check if reminder already sent today
                 last_reminder = order.get("last_delivery_reminder_sent")
                 if last_reminder:
@@ -143,6 +214,16 @@ async def send_payment_reminders():
         reminder_count = 0
         for order in orders:
             try:
+                # RATE LIMIT CHECK: Prevent spam per customer
+                customer_id = order.get("customer_phone", "")
+                if not _check_rate_limit(customer_id):
+                    status = _get_rate_limit_status(customer_id)
+                    logging.info(
+                        f"⏭️ Skipping payment reminder for {order['order_number']}: "
+                        f"Rate limit reached ({status['count']}/{status['max']} reminders)"
+                    )
+                    continue
+
                 # Check if reminder was sent recently (avoid spam - wait 3 days)
                 last_reminder = order.get("last_payment_reminder_sent")
                 if last_reminder:
@@ -222,6 +303,16 @@ async def send_overdue_delivery_alerts():
         alert_count = 0
         for order in orders:
             try:
+                # RATE LIMIT CHECK: Prevent spam per customer
+                customer_id = order.get("customer_phone", "")
+                if not _check_rate_limit(customer_id):
+                    status = _get_rate_limit_status(customer_id)
+                    logging.info(
+                        f"⏭️ Skipping overdue alert for {order['order_number']}: "
+                        f"Rate limit reached ({status['count']}/{status['max']} reminders)"
+                    )
+                    continue
+
                 # Calculate days overdue
                 delivery_date = datetime.fromisoformat(order["delivery_date"])
                 days_overdue = (now - delivery_date).days

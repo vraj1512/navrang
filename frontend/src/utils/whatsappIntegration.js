@@ -182,7 +182,6 @@ _This is an automated receipt from Navrang Jewellers_`;
           }
           results.push(result);
         } catch (error) {
-          console.log('Native sharing failed:', error);
         }
       }
 

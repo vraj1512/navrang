@@ -17,21 +17,17 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
 
   // Check if platform authenticator is available
   useEffect(() => {
-    console.log('🔐 BiometricSetupModal: Component mounted, isOpen:', isOpen);
 
     const checkSupport = async () => {
       const available = await isPlatformAuthenticatorAvailable();
-      console.log('🔐 BiometricSetupModal: Platform authenticator available:', available);
       setIsSupported(available);
       if (available) {
         const name = getBiometricName();
-        console.log('🔐 BiometricSetupModal: Biometric name:', name);
         setBiometricName(name);
       }
     };
 
     if (isOpen) {
-      console.log('✅ BiometricSetupModal: Modal is open, checking support...');
       checkSupport();
     }
   }, [isOpen]);
@@ -94,17 +90,14 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
   };
 
   if (!isOpen) {
-    console.log('🔐 BiometricSetupModal: Not rendering (isOpen = false)');
     return null;
   }
 
   // Don't show modal if biometrics aren't supported
   if (!isSupported) {
-    console.log('🔐 BiometricSetupModal: Not rendering (biometrics not supported)');
     return null;
   }
 
-  console.log('✅ BiometricSetupModal: Rendering modal!');
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4 animate-fade-in"

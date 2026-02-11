@@ -53,7 +53,6 @@ export const ModalProvider = ({ children }) => {
       }
     };
 
-    console.log('🟢 ModalManager: Opening modal', modalId, 'title:', newModal.options.title);
 
     setModals(prev => [...prev, newModal]);
     return modalId;
@@ -64,7 +63,6 @@ export const ModalProvider = ({ children }) => {
    * @param {string} modalId - Modal ID returned from openModal
    */
   const closeModal = useCallback((modalId) => {
-    console.log('🔴 ModalManager: Closing modal', modalId);
 
     setModals(prev => {
       const modal = prev.find(m => m.id === modalId);
@@ -93,7 +91,6 @@ export const ModalProvider = ({ children }) => {
    * Close all modals
    */
   const closeAllModals = useCallback(() => {
-    console.log('🔴 ModalManager: Closing all modals');
     modals.forEach(modal => {
       if (modal.options.onClose) {
         modal.options.onClose();
@@ -127,10 +124,8 @@ const ModalRenderer = ({ modals, closeModal, closeTopModal }) => {
   useEffect(() => {
     if (modals.length > 0) {
       document.body.style.overflow = 'hidden';
-      console.log('🔒 Body scroll locked - modals open:', modals.length);
     } else {
       document.body.style.overflow = 'unset';
-      console.log('🔓 Body scroll unlocked - no modals');
     }
 
     return () => {
@@ -144,7 +139,6 @@ const ModalRenderer = ({ modals, closeModal, closeTopModal }) => {
       if (e.key === 'Escape' && modals.length > 0) {
         const topModal = modals[modals.length - 1];
         if (topModal.options.closeOnEscape) {
-          console.log('⌨️ ESC pressed - closing top modal');
           closeTopModal();
         }
       }
@@ -181,7 +175,6 @@ const ModalElement = ({ modal, zIndex, closeModal, isTopModal }) => {
     justOpenedRef.current = true;
     const timer = setTimeout(() => {
       justOpenedRef.current = false;
-      console.log('✅ Modal ready for interactions:', modal.id);
     }, 500);
     return () => clearTimeout(timer);
   }, [modal.id]);
@@ -189,19 +182,16 @@ const ModalElement = ({ modal, zIndex, closeModal, isTopModal }) => {
   const handleBackdropClick = (e) => {
     // Only process clicks if this is the top modal
     if (!isTopModal) {
-      console.log('⚠️ Not top modal - ignoring click');
       return;
     }
 
     // Protection window
     if (justOpenedRef.current) {
-      console.log('🚫 Modal just opened - ignoring click');
       return;
     }
 
     // Only close if clicking backdrop directly
     if (modal.options.closeOnBackdrop && e.target === backdropRef.current) {
-      console.log('🔴 Backdrop clicked - closing modal:', modal.id);
       closeModal(modal.id);
     }
   };
@@ -211,7 +201,6 @@ const ModalElement = ({ modal, zIndex, closeModal, isTopModal }) => {
       e.preventDefault();
       e.stopPropagation();
     }
-    console.log('❌ Close button clicked - closing modal:', modal.id);
     closeModal(modal.id);
   };
 

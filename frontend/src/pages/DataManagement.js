@@ -131,7 +131,6 @@ const DataManagement = () => {
 
       const response = await get(`${collection.endpoint}?page=${currentPage}&page_size=${pageSize}`);
 
-      console.log('📊 Data Management - Response:', response.data);
 
       // All backend endpoints use paginate_results and return { items, total, total_pages, ... }
       if (response.data && response.data.items) {

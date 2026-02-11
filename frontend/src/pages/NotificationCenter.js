@@ -56,10 +56,8 @@ const NotificationCenter = () => {
   const fetchPendingApprovals = async () => {
     try {
       setIsLoading(true);
-      console.log('Fetching all notifications...');
 
       const response = await get(`/notifications`);
-      console.log('Notifications response:', response.data);
 
       // Set approvals
       if (response.data.approvals) {
@@ -74,7 +72,6 @@ const NotificationCenter = () => {
       // Play sound if there are new notifications
       const totalCount = response.data.total_count || 0;
       if (totalCount > 0 && audioRef.current) {
-        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
       }
     } catch (error) {
       console.error('Error fetching notifications:', error);
@@ -94,10 +91,8 @@ const NotificationCenter = () => {
 
   const handleApprove = async (approvalId) => {
     try {
-      console.log('Approving entry with ID:', approvalId);
       
       const response = await post(`/approvals/${approvalId}/approve`, {});
-      console.log('Approval response:', response.data);
       
       toast.success('Entry approved successfully!');
       fetchPendingApprovals(); // Refresh the list
@@ -125,10 +120,8 @@ const NotificationCenter = () => {
     }
 
     try {
-      console.log('Rejecting entry with ID:', selectedApproval.id, 'Reason:', rejectReason);
 
       const response = await post(`/approvals/${selectedApproval.id}/reject`, { reason: rejectReason });
-      console.log('Rejection response:', response.data);
 
       toast.success('Entry rejected successfully!');
       setShowRejectModal(false);
@@ -158,10 +151,8 @@ const NotificationCenter = () => {
     }
 
     try {
-      console.log('Editing and approving entry:', selectedApproval.id, 'Updated data:', editedData);
 
       const response = await post(`/approvals/${selectedApproval.id}/edit-and-approve`, editedData);
-      console.log('Edit and approve response:', response.data);
 
       toast.success(`Entry approved with changes! Edited: ${response.data.edited_fields.join(', ')}`);
       setShowEditModal(false);
@@ -321,10 +312,8 @@ const NotificationCenter = () => {
 
     setIsBulkApproving(true);
     try {
-      console.log('Bulk approving entries:', selectedApprovals);
 
       const response = await post('/approvals/bulk-approve', selectedApprovals);
-      console.log('Bulk approval response:', response.data);
 
       toast.success(
         `${response.data.successful_count} ${response.data.successful_count === 1 ? 'entry' : 'entries'} approved successfully!` +

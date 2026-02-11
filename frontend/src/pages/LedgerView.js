@@ -394,12 +394,10 @@ const LedgerView = () => {
       }));
 
       // 🐛 DEBUG: Log to verify supplier info is present
-      console.log('🔍 Updating entry with items:', itemsWithSupplierInfo.map(i => ({
         supplier_id: i.supplier_id,
         supplier_name: i.supplier_name,
         description: i.item_description
       })));
-      console.log('📦 Supplier details:', supplierDetails?.supplier);
 
       // Prepare complete entry object for PUT request
       const updateData = {
@@ -466,7 +464,6 @@ const LedgerView = () => {
         updateData.cash_paid = null;
       }
 
-      console.log('Updating settlement:', updateData);
 
       await apiClient.put(`/settlements/${editingSettlement.id}`, updateData);
       toast.success("Settlement updated successfully! Ledger balance has been recalculated.");

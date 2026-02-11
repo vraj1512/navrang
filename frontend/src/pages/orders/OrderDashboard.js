@@ -54,7 +54,6 @@ const OrderDashboard = () => {
         const dueSoonResponse = await get('/orders/dashboard/due-soon');
         setOrdersDueSoon(dueSoonResponse.data.orders || []);
       } catch (apiError) {
-        console.log('Using placeholder metrics');
         setMetrics({
           total_orders: 0,
           in_progress: 0,

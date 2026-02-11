@@ -28,13 +28,11 @@ const ReminderModal = ({
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      console.log('🟢 ReminderModal opened, body scroll locked');
       // Mark modal as just opened
       justOpenedRef.current = true;
       // Clear the flag after 500ms (increased for slower clicks)
       const timer = setTimeout(() => {
         justOpenedRef.current = false;
-        console.log('✅ ReminderModal ready for backdrop clicks');
       }, 500);
       return () => clearTimeout(timer);
     } else {
@@ -47,35 +45,29 @@ const ReminderModal = ({
   const handleBackdropClick = (e) => {
     // Ignore clicks if modal just opened
     if (justOpenedRef.current) {
-      console.log('🚫 Ignoring click - modal just opened');
       return;
     }
 
     // Only close if clicking backdrop directly
     if (e.target === backdropRef.current) {
-      console.log('🔴 Backdrop clicked - closing modal');
       onClose();
     }
   };
 
   if (!isOpen || !target) {
-    console.log('🔴 Modal not rendering - isOpen:', isOpen, 'target:', !!target);
     return null;
   }
 
-  console.log('🟢 Modal rendering with target:', target);
 
   const handleSaveClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('💾 Save reminder clicked');
     onSave();
   };
 
   const handleCloseClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('❌ Close button clicked');
     onClose();
   };
 

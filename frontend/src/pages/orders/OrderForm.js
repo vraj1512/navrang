@@ -346,7 +346,6 @@ const OrderForm = () => {
 
         // Delete from R2 storage
         await apiClient.delete(`/upload/${imageKey}`);
-        console.log(`✅ Deleted from R2: ${imageKey}`);
       } catch (error) {
         console.error('Failed to delete image from R2:', error);
         // Continue with removal even if R2 deletion fails (best effort)
@@ -445,7 +444,6 @@ const OrderForm = () => {
   // ========== AI HANDLERS ==========
 
   const handleVoiceExtract = (extractedData) => {
-    console.log('Voice extracted data:', extractedData);
 
     // Auto-fill customer if provided
     if (extractedData.customer_name || extractedData.customer_phone) {
@@ -500,7 +498,6 @@ const OrderForm = () => {
   };
 
   const handleFormScan = (scannedData) => {
-    console.log('Scanned form data:', scannedData);
 
     // Auto-fill customer
     if (scannedData.customer_name || scannedData.customer_phone) {
@@ -565,7 +562,6 @@ const OrderForm = () => {
   };
 
   const handleJewelryDetect = (jewelryData) => {
-    console.log('Detected jewelry:', jewelryData);
 
     // Auto-fill current item with detected data
     setCurrentItem(prev => ({
@@ -674,7 +670,6 @@ const OrderForm = () => {
         return;
       }
 
-      console.log('📤 Submitting order to backend:', JSON.stringify(orderPayload, null, 2));
 
       const response = isEditMode
         ? await put(`/orders/${id}`, orderPayload)

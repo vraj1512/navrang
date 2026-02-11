@@ -68,7 +68,6 @@ const KarigarDashboard = () => {
         const entriesRes = await get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`);
         setStats(prev => ({ ...prev, todayEntries: entriesRes.data?.total || 0 }));
       } catch (e) {
-        console.log('Entries count not available');
       }
 
       // Fetch pending approvals
@@ -76,7 +75,6 @@ const KarigarDashboard = () => {
         const approvalsRes = await get('/approvals/count');
         setStats(prev => ({ ...prev, pendingApprovals: approvalsRes.data?.count || 0 }));
       } catch (e) {
-        console.log('Approvals count not available');
       }
 
       // Fetch order stats
@@ -87,7 +85,6 @@ const KarigarDashboard = () => {
         const completedRes = await get('/orders?status=completed&page_size=1');
         setStats(prev => ({ ...prev, completedOrders: completedRes.data?.total || 0 }));
       } catch (e) {
-        console.log('Order stats not available');
       }
 
       // Fetch recent activity
@@ -95,7 +92,6 @@ const KarigarDashboard = () => {
         const activityRes = await get('/analytics/recent-activity?limit=5');
         setRecentActivity(activityRes.data?.activity || []);
       } catch (e) {
-        console.log('Activity not available');
       }
 
     } catch (error) {

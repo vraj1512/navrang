@@ -79,7 +79,7 @@ async def export_settlement_pdf(
         )
     except Exception as e:
         logging.error(f"PDF generation failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate PDF: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate PDF. Please contact support if this persists.")
 
 
 @router.get("/exports/ledger/csv")
@@ -127,7 +127,7 @@ async def export_ledger_to_csv(
         )
     except Exception as e:
         logging.error(f"CSV export failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export CSV: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to export CSV. Please contact support if this persists.")
 
 
 @router.get("/exports/ledger/excel")
@@ -174,7 +174,7 @@ async def export_ledger_to_excel(
         )
     except Exception as e:
         logging.error(f"Excel export failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export Excel: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to export Excel. Please contact support if this persists.")
 
 
 @router.get("/exports/customers/csv")
@@ -227,7 +227,7 @@ async def export_customers_to_csv(
         )
     except Exception as e:
         logging.error(f"Customer export failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export customers: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to export customers. Please contact support if this persists.")
 
 
 @router.get("/exports/settlements/csv")
@@ -284,4 +284,4 @@ async def export_settlements_to_csv(
         )
     except Exception as e:
         logging.error(f"Settlements export failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export settlements: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to export settlements. Please contact support if this persists.")

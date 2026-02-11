@@ -16,6 +16,7 @@ from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role, require_customer_access
+from app.utils.security import sanitize_mongodb_input
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -34,7 +35,19 @@ async def create_customer(
 ):
     """Create a new customer (Admin/Staff only) with duplicate phone check"""
     from pymongo.errors import DuplicateKeyError
-    
+
+    # SECURITY: Validate phone number format to prevent injection
+    if customer.contact:
+        # Remove common formatting, keep only digits and +
+        sanitized_phone = re.sub(r'[^\d+]', '', str(customer.contact))
+        # Validate: Indian phone format or international
+        if not re.match(r'^\+?[1-9]\d{6,14}$', sanitized_phone):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid phone number format. Use international format (e.g., +919876543210) or local format (10 digits)"
+            )
+        customer.contact = sanitized_phone
+
     customer_obj = Customer(**customer.dict())
     
     try:
@@ -88,7 +101,9 @@ async def get_customers(
 
     if search:
         # P0-3 FIX: Escape regex special characters to prevent NoSQL injection
-        escaped_search = re.escape(search)
+        # First sanitize to remove any MongoDB operators, then escape regex
+        sanitized_search = sanitize_mongodb_input(search)
+        escaped_search = re.escape(str(sanitized_search))
         search_query = {"$or": [
             {"name": {"$regex": escaped_search, "$options": "i"}},
             {"contact": {"$regex": escaped_search, "$options": "i"}}
@@ -148,6 +163,15 @@ async def update_customer(
 
     # SECURITY FIX #4: Check phone uniqueness before update
     if customer.contact and customer.contact != result.get("contact"):
+        # Validate phone number format
+        sanitized_phone = re.sub(r'[^\d+]', '', str(customer.contact))
+        if not re.match(r'^\+?[1-9]\d{6,14}$', sanitized_phone):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid phone number format. Use international format (e.g., +919876543210) or local format (10 digits)"
+            )
+        customer.contact = sanitized_phone
+
         existing_phone = await database.db.customers.find_one({
             "contact": customer.contact,
             "id": {"$ne": customer_id},

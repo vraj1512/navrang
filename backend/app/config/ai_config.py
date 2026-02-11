@@ -52,6 +52,11 @@ class AIConfig:
     MAX_IMAGE_SIZE_MB = 20  # Max 20MB for images
     SUPPORTED_IMAGE_FORMATS = ["jpg", "jpeg", "png", "webp"]
 
+    # 🚨 CRITICAL FIX #17: Timeout settings to prevent DoS
+    # AI API calls without timeout can hang indefinitely
+    API_TIMEOUT_SECONDS = int(os.getenv("AI_API_TIMEOUT_SECONDS", "30"))  # 30 second default
+    MAX_PROMPT_LENGTH = 5000  # Max characters in prompts to prevent resource exhaustion
+
     @classmethod
     def is_openai_configured(cls) -> bool:
         """Check if OpenAI is properly configured"""

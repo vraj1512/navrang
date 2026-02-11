@@ -82,7 +82,6 @@ function App() {
   // Listen for biometric prompt needed event
   useEffect(() => {
     const handleBiometricPrompt = (event) => {
-      console.log('🔐 App.js: Received biometric-prompt-needed event', event.detail);
       setShowBiometricModal(event.detail.show);
     };
     
@@ -106,7 +105,6 @@ function App() {
           });
 
           setOneSignalInitialized(true);
-          console.log('✅ OneSignal ready (push notifications enabled)');
 
         } catch (error) {
           // Silently fail - OneSignal errors are usually service worker issues
@@ -592,11 +590,9 @@ function App() {
         <BiometricSetupModal
           isOpen={showBiometricModal}
           onClose={() => {
-            console.log('🔐 App.js: Biometric modal closed');
             setShowBiometricModal(false);
           }}
           onSuccess={() => {
-            console.log('🔐 App.js: Biometric setup successful');
             setShowBiometricModal(false);
             localStorage.setItem('biometric_setup_prompted', 'true');
           }}

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import uuid
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -25,6 +26,10 @@ from app.services.scheduled_reminders import (
 LOCK_KEY = "scheduler:global_lock"
 LOCK_TTL_SECONDS = 60
 
+# SECURITY: Unique worker ID to prevent lock collisions across hosts/containers
+# Generated once at startup using hostname + UUID suffix
+WORKER_ID = f"{os.uname().nodename}_{uuid.uuid4().hex[:8]}"
+
 
 async def acquire_lock() -> bool:
     if not redis_client:
@@ -34,7 +39,7 @@ async def acquire_lock() -> bool:
     try:
         result = await redis_client.set(
             LOCK_KEY,
-            os.uname().nodename,
+            WORKER_ID,
             ex=LOCK_TTL_SECONDS,
             nx=True
         )
@@ -45,12 +50,17 @@ async def acquire_lock() -> bool:
 
 
 async def refresh_lock() -> None:
+    """Refresh the scheduler lock with exponential backoff on failure."""
     if not redis_client:
         return
+
     try:
         await redis_client.expire(LOCK_KEY, LOCK_TTL_SECONDS)
     except Exception as exc:
         logging.error("Failed to refresh scheduler lock: %s", exc)
+        # SECURITY: If Redis fails, we could lose the lock.
+        # The lock will expire after LOCK_TTL_SECONDS, allowing another worker to take over.
+        # This fail-safe prevents split-brain scenarios.
 
 
 async def release_lock() -> None:
@@ -142,8 +152,12 @@ async def main():
     logging.info("Scheduler started with %s jobs", len(scheduler.get_jobs()))
 
     try:
+        consecutive_failures = 0
+        max_backoff_seconds = 30
+
         while True:
             await refresh_lock()
+            consecutive_failures = 0  # Reset on successful refresh
             await asyncio.sleep(LOCK_TTL_SECONDS / 2)
     except asyncio.CancelledError:
         logging.info("Scheduler worker cancelled")

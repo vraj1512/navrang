@@ -27,7 +27,6 @@ export const isWithinNotificationWindow = () => {
   const istTime = getISTTime();
   const hour = istTime.getUTCHours(); // Use UTC hours because we already converted to IST
 
-  console.log(`⏰ Current IST hour: ${hour}:${istTime.getUTCMinutes()}`);
 
   // Between 11am (11) and 8pm (20)
   return hour >= 11 && hour < 20;
@@ -94,7 +93,6 @@ export const isOverdue = (dateString) => {
  */
 export const sendNotification = async (title, message, data = {}) => {
   try {
-    console.log('📤 Sending notification:', { title, message, data });
 
     // Check if browser supports notifications
     if (!('Notification' in window)) {
@@ -127,7 +125,6 @@ export const sendNotification = async (title, message, data = {}) => {
             window.OneSignal.showNativePrompt();
           });
         } catch (err) {
-          console.log('OneSignal not ready, using browser notification only');
         }
       }
 
@@ -343,7 +340,6 @@ export const checkPendingBillReminders = async (debits, customers) => {
  * Main reminder check - call this periodically
  */
 export const checkAllReminders = async (installmentPlans, pendingBills, customers) => {
-  console.log('🔔 Checking reminders at', formatISTTime(new Date()));
 
   const installmentReminders = await checkInstallmentReminders(installmentPlans, customers);
   const pendingBillReminders = await checkPendingBillReminders(pendingBills, customers);
@@ -351,7 +347,6 @@ export const checkAllReminders = async (installmentPlans, pendingBills, customer
   const allReminders = [...installmentReminders, ...pendingBillReminders];
 
   if (allReminders.length > 0) {
-    console.log(`✅ Sent ${allReminders.length} reminders:`, allReminders);
   } else {
   }
 
@@ -362,7 +357,6 @@ export const checkAllReminders = async (installmentPlans, pendingBills, customer
  * Schedule reminder checks every hour during business hours
  */
 export const startReminderScheduler = (installmentPlans, pendingBills, customers) => {
-  console.log('🚀 Starting reminder scheduler (checks every hour during 11am-8pm IST)');
 
   // Check immediately
   checkAllReminders(installmentPlans, pendingBills, customers);

@@ -120,7 +120,7 @@ async def update_balance(purity: str, quantity_change: float) -> dict:
 @router.get("/inventory/balance")
 async def get_inventory_balance(
     purity: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    _: dict = Depends(require_inventory_access)
 ):
     """
     Get current inventory balance
@@ -167,7 +167,7 @@ async def list_transactions(
     transaction_type: Optional[TransactionType] = None,
     order_id: Optional[str] = None,
     limit: int = 100,
-    current_user: dict = Depends(get_current_user)
+    _: dict = Depends(require_inventory_access)
 ):
     """List inventory transactions with filters"""
     try:

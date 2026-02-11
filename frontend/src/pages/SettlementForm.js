@@ -301,7 +301,6 @@ const SettlementForm = () => {
         })
       };
 
-      console.log("💰 Submitting settlement:", settlementData);
 
       const response = await apiClient.post('/settlements', settlementData);
       const createdSettlement = response.data;

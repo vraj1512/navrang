@@ -404,7 +404,6 @@ const JewelleryEntry = () => {
 
         // Delete from R2 storage
         await apiClient.delete(`/upload/${imageKey}`);
-        console.log(`✅ Deleted from R2: ${imageKey}`);
       } catch (error) {
         console.error('Failed to delete image from R2:', error);
         // Continue with removal even if R2 deletion fails (best effort)

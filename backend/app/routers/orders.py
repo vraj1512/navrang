@@ -9,12 +9,17 @@ Complete order lifecycle:
 - Dashboard and analytics
 - Karigar assignment
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta, datetime
 from typing import Optional, List
 import logging
 import re
 from pymongo import ReturnDocument
+
+# Import rate limiter
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
 
 from app import database
 from app.models.order import (
@@ -33,6 +38,15 @@ from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
 from app.models.inventory import InventoryTransaction, TransactionType
+from app.utils.security import validate_field_name, sanitize_mongodb_input
+
+# SECURITY: Whitelist of allowed sort fields for orders endpoint
+ALLOWED_ORDER_SORT_FIELDS = [
+    "created_at", "updated_at", "order_date", "expected_delivery_date",
+    "grand_total", "balance_remaining", "total_paid", "payment_percentage",
+    "total_weight_grams", "customer_name", "order_number", "status",
+    "actual_delivery_date", "delivery_date"
+]
 
 router = APIRouter(tags=["Orders"])
 
@@ -441,14 +455,53 @@ async def create_order(
 
 
 @router.get("/orders/{order_id}", response_model=Order)
+@limiter.limit("100/minute")
 async def get_order(
+    request: Request,
     order_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
-    """Get order details by ID"""
+    """
+    🚨 CRITICAL FIX #4: Get order details by ID with access control.
+
+    SECURITY FIX: Added ownership/assignment verification to prevent IDOR.
+    - Admin: Can access all orders
+    - Staff: Can access all orders (for business operations)
+    - Karigar: Can only access orders assigned to them
+    """
     order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+
+    # 🚨 CRITICAL FIX #4: Karigar access control
+    if current_user.get("role") == UserRole.KARIGAR:
+        # Karigar can only view orders assigned to them
+        karigar_id = current_user.get("id")
+        is_assigned = False
+
+        # Check if karigar is assigned to any item in this order
+        for item in order.get("items", []):
+            if item.get("karigar_id") == karigar_id:
+                is_assigned = True
+                break
+
+        if not is_assigned:
+            # Log unauthorized access attempt
+            await create_audit_log(
+                action="unauthorized_access_attempt",
+                resource_type="order",
+                resource_id=order_id,
+                user=current_user,
+                details={
+                    "order_number": order.get("order_number"),
+                    "warning": "Karigar attempted to access unassigned order"
+                }
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="You can only view orders assigned to you."
+            )
+
     return Order(**order)
 
 
@@ -489,14 +542,21 @@ async def list_orders(
     - customer_name: Name search (partial match)
     - from_date/to_date: Date range filter
     """
+    # SECURITY: Validate sort_by field against whitelist
+    validate_field_name(sort_by, ALLOWED_ORDER_SORT_FIELDS)
+
     query = {"deleted_at": None}
 
     if status:
         query["status"] = status
     if customer_phone:
-        query["customer_phone"] = {"$regex": re.escape(customer_phone)}
+        # SECURITY: Sanitize phone input to prevent NoSQL injection
+        sanitized_phone = sanitize_mongodb_input(customer_phone)
+        query["customer_phone"] = {"$regex": re.escape(str(sanitized_phone))}
     if customer_name:
-        query["customer_name"] = {"$regex": re.escape(customer_name), "$options": "i"}
+        # SECURITY: Sanitize name input to prevent NoSQL injection
+        sanitized_name = sanitize_mongodb_input(customer_name)
+        query["customer_name"] = {"$regex": re.escape(str(sanitized_name)), "$options": "i"}
     if from_date:
         query["order_date"] = {"$gte": from_date}
     if to_date:
@@ -528,16 +588,41 @@ async def update_order(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
-    Update order details (not items).
+    🚨 CRITICAL FIX #3: Update order details (not items).
 
-    🔒 LOW FIX: Supports optimistic locking via version field.
-    If client sends version, update only succeeds if version matches.
+    SECURITY FIX: Pricing fields (discount_percent, discount_amount) restricted to ADMIN only.
+    Staff can only modify customer info, delivery dates, notes - NOT pricing.
     """
     existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
     update_dict = {k: v for k, v in order_data.dict().items() if v is not None}
+
+    # 🚨 CRITICAL FIX #3: Prevent staff from modifying pricing fields
+    is_staff = current_user.get("role") == UserRole.STAFF
+    pricing_fields = ["discount_percent", "discount_amount"]
+
+    if is_staff:
+        for field in pricing_fields:
+            if field in update_dict and update_dict[field] != existing.get(field):
+                # Log attempted unauthorized price modification
+                await create_audit_log(
+                    action="unauthorized_access_attempt",
+                    resource_type="order",
+                    resource_id=order_id,
+                    user=current_user,
+                    details={
+                        "attempted_field": field,
+                        "attempted_value": update_dict[field],
+                        "warning": "Staff attempted to modify pricing field - blocked"
+                    }
+                )
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Only administrators can modify {field}. Contact admin for price changes."
+                )
+
     update_dict["updated_at"] = get_ist_now_isoformat()
     update_dict["updated_by"] = current_user["id"]
 
@@ -1130,8 +1215,21 @@ async def record_payment(
             f"Payment ₹{payment_amount} exceeds balance ₹{current_balance:.2f} by ₹{excess:.2f}"
         )
 
-    receipt_number = await generate_receipt_number()
     now_iso = get_ist_now_isoformat()
+
+    # SECURITY: Idempotency check - prevent duplicate payments from network retries
+    # If an idempotency key is provided, check if this exact payment was already recorded
+    if payment_data.idempotency_key:
+        existing_payment = await database.db.order_payments.find_one({
+            "order_id": order_id,
+            "idempotency_key": payment_data.idempotency_key
+        })
+        if existing_payment:
+            logging.info(
+                f"Idempotency key hit for order {order['order_number']}: "
+                f"returning existing payment {existing_payment.get('receipt_number')}"
+            )
+            return OrderPayment(**existing_payment)
 
     # Atomic order update with optimistic concurrency (total_paid must match)
     updated_order = await database.db.orders.find_one_and_update(
@@ -1201,6 +1299,10 @@ async def record_payment(
             detail="Payment could not be recorded. Order balance changed. Please refresh and try again."
         )
 
+    # SECURITY: Generate receipt number AFTER successful atomic update
+    # This prevents receipt number gaps when payment recording fails
+    receipt_number = await generate_receipt_number()
+
     previous_paid = float(updated_order["total_paid"]) - payment_amount
     balance_after = float(updated_order.get("balance_remaining", 0))
 
@@ -1224,7 +1326,8 @@ async def record_payment(
         gold_rate_used=payment_data.gold_rate_used,
         gold_value=gold_value,
         received_by=current_user["id"],
-        received_by_name=current_user.get("username")
+        received_by_name=current_user.get("username"),
+        idempotency_key=payment_data.idempotency_key
     )
 
     await database.db.order_payments.insert_one(payment.dict())
@@ -1305,7 +1408,9 @@ async def get_order_payments(
 
 
 @router.patch("/orders/{order_id}/status")
+@limiter.limit("30/minute")
 async def update_order_status(
+    request: Request,
     order_id: str,
     new_status: OrderStatus,
     karigar_id: Optional[str] = None,
@@ -1341,8 +1446,13 @@ async def update_order_status(
         "dispute": ["booked", "in_progress", "ready", "cancelled"]
     }
 
+    # 🚨 MEDIUM FIX #1: Idempotency check - skip if already in target status
     if new_status.value == old_status:
-        raise HTTPException(status_code=400, detail="Order is already in this status")
+        return {
+            "message": "Order is already in this status",
+            "order_id": order_id,
+            "status": old_status
+        }
 
     if new_status.value not in valid_transitions.get(old_status, []):
         raise HTTPException(

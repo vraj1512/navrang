@@ -11,7 +11,7 @@ import logging
 
 from app import database
 from app.models.user import UserRole
-from app.dependencies import require_role, require_report_access
+from app.dependencies import require_report_access
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -116,7 +116,7 @@ async def get_monthly_summary(
         
     except Exception as e:
         logging.error(f"Monthly summary report failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
 
 
 @router.get("/reports/supplier-activity")
@@ -125,7 +125,7 @@ async def get_supplier_activity_report(
     request: Request,
     supplier_id: str,
     days: int = Query(30, ge=1, le=365, description="Number of days to look back"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_report_access)
 ):
     """
     🎯 PHASE 6: Individual supplier activity report
@@ -206,14 +206,14 @@ async def get_supplier_activity_report(
         raise
     except Exception as e:
         logging.error(f"Supplier activity report failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
 
 
 @router.get("/reports/overdue-summary")
 @limiter.limit("5/minute")
 async def get_overdue_summary(
     request: Request,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_report_access)
 ):
     """
     🎯 PHASE 6: Summary of all overdue items
@@ -268,7 +268,7 @@ async def get_overdue_summary(
         
     except Exception as e:
         logging.error(f"Overdue summary report failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
 
 
 @router.get("/reports/payment-collection")
@@ -277,7 +277,7 @@ async def get_payment_collection_report(
     request: Request,
     start_date: str,
     end_date: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_report_access)
 ):
     """
     🎯 PHASE 6: Payment collection report for date range
@@ -337,4 +337,4 @@ async def get_payment_collection_report(
         
     except Exception as e:
         logging.error(f"Payment collection report failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
