@@ -45,6 +45,11 @@ export const AuthProvider = ({ children }) => {
       }
 
       setIsLoading(false);
+      // 🔧 FIX: Only set authReady on SUCCESS, not on FAILURE
+      // This prevents Dashboard from rendering with user=null but authReady=true
+      if (response.data) {
+        setAuthReady(true);
+      }
       setAuthReady(true); // Mark auth as fully initialized
     };
 

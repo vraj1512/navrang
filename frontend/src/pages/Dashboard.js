@@ -33,11 +33,12 @@ const Dashboard = () => {
     // Redirect based on role
     if (isKarigar()) {
       navigate('/karigar-dashboard', { replace: true });
-      return null;
     } else if (!isAdmin()) {
       // Staff but not admin
       navigate('/staff-dashboard', { replace: true });
-      return null;
+      // ⚠️ DON'T return null - let navigation happen naturally
+      // Returning null after navigate() causes React.lazy race condition
+      // The Navigate component will handle the redirect
     }
     // Admin stays on main dashboard
   }, [navigate, isAdmin, isStaff, isKarigar, authReady]);
