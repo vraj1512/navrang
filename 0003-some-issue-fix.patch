@@ -1,0 +1,145 @@
+From a492ee38285698369ad01f84a720bcbbd49a08ff Mon Sep 17 00:00:00 2001
+From: Vraj anandpara <vrajanandpara098@gmail.com>
+Date: Wed, 11 Feb 2026 18:14:08 +0530
+Subject: [PATCH 3/3] some issue fix
+
+---
+ frontend/src/components/NotificationSystem.js |  2 +-
+ frontend/src/contexts/AuthContext.js          |  3 +++
+ frontend/src/pages/Dashboard.js               |  8 ++++--
+ frontend/src/pages/orders/OrderDetail.js      | 26 +++++++++++++------
+ 4 files changed, 28 insertions(+), 11 deletions(-)
+
+diff --git a/frontend/src/components/NotificationSystem.js b/frontend/src/components/NotificationSystem.js
+index 05e8b68..5e749a0 100644
+--- a/frontend/src/components/NotificationSystem.js
++++ b/frontend/src/components/NotificationSystem.js
+@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
+ import { useAuth } from '../contexts/AuthContext';
+ import { Link } from 'react-router-dom';
+ import { toast } from 'sonner';
+-import apiClient, { getAuthHeaders } from '../utils/api';
++import apiClient from '../utils/api';
+ 
+ const NotificationSystem = () => {
+   const { user, isAdmin } = useAuth();
+diff --git a/frontend/src/contexts/AuthContext.js b/frontend/src/contexts/AuthContext.js
+index ed4af80..fe4cc15 100644
+--- a/frontend/src/contexts/AuthContext.js
++++ b/frontend/src/contexts/AuthContext.js
+@@ -14,6 +14,7 @@ export const useAuth = () => {
+ export const AuthProvider = ({ children }) => {
+   const [user, setUser] = useState(null);
+   const [isLoading, setIsLoading] = useState(true);
++  const [authReady, setAuthReady] = useState(false);
+ 
+   const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://api.nj.zexus.co';
+ 
+@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }) => {
+       }
+ 
+       setIsLoading(false);
++      setAuthReady(true); // Mark auth as fully initialized
+     };
+ 
+     checkAuth();
+@@ -158,6 +160,7 @@ export const AuthProvider = ({ children }) => {
+   const value = {
+     user,
+     isLoading,
++    authReady,
+     login,
+     loginWithBiometric, // NEW: Biometric login function
+     logout,
+diff --git a/frontend/src/pages/Dashboard.js b/frontend/src/pages/Dashboard.js
+index 95badd3..5c97cf8 100644
+--- a/frontend/src/pages/Dashboard.js
++++ b/frontend/src/pages/Dashboard.js
+@@ -19,13 +19,17 @@ import {
+  */
+ const Dashboard = () => {
+   const navigate = useNavigate();
+-  const { user, logout, isAdmin, isStaff, isKarigar } = useAuth();
++  const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
+ 
+   // Redirect to role-based dashboard
+   useEffect(() => {
+     // Reset scroll to top when dashboard loads
+     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+ 
++    // Wait for auth to be fully initialized before redirecting
++    // This prevents race conditions and multiple reload loops
++    if (!authReady) return;
++
+     // Redirect based on role
+     if (isKarigar()) {
+       navigate('/karigar-dashboard', { replace: true });
+@@ -36,7 +40,7 @@ const Dashboard = () => {
+       return null;
+     }
+     // Admin stays on main dashboard
+-  }, [navigate, isAdmin, isStaff, isKarigar]);
++  }, [navigate, isAdmin, isStaff, isKarigar, authReady]);
+   const [darkMode, setDarkMode] = useState(() => {
+     const saved = localStorage.getItem('darkMode');
+     if (saved !== null) return saved === 'true';
+diff --git a/frontend/src/pages/orders/OrderDetail.js b/frontend/src/pages/orders/OrderDetail.js
+index e34e828..fb696fa 100644
+--- a/frontend/src/pages/orders/OrderDetail.js
++++ b/frontend/src/pages/orders/OrderDetail.js
+@@ -1,5 +1,6 @@
+ import React, { useState, useEffect } from 'react';
+ import { useParams, useNavigate } from 'react-router-dom';
++import { useAuth } from '../../contexts/AuthContext';
+ import { toast } from 'sonner';
+ import { Button } from '../../components/ui/button';
+ import { Card } from '../../components/ui/card';
+@@ -39,6 +40,7 @@ import {
+ const OrderDetail = () => {
+   const { id } = useParams();
+   const navigate = useNavigate();
++  const { isAdmin } = useAuth();
+ 
+   const [order, setOrder] = useState(null);
+   const [payments, setPayments] = useState([]);
+@@ -276,6 +278,12 @@ const OrderDetail = () => {
+   };
+ 
+   const handleForceDelete = async () => {
++    // Check permission before attempting - admin only
++    if (!isAdmin()) {
++      toast.error('Only administrators can delete orders.');
++      return;
++    }
++
+     try {
+       setDeletingOrder(true);
+ 
+@@ -460,14 +468,16 @@ const OrderDetail = () => {
+               <Plus className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+               <span className="hidden sm:inline">Add</span> Payment
+             </Button>
+-            <Button
+-              size="sm"
+-              onClick={() => setShowForceDeleteModal(true)}
+-              className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+-            >
+-              <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+-              <span className="hidden sm:inline">Force</span> Delete
+-            </Button>
++            {isAdmin() && (
++              <Button
++                size="sm"
++                onClick={() => setShowForceDeleteModal(true)}
++                className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
++              >
++                <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
++                <span className="hidden sm:inline">Force</span> Delete
++              </Button>
++            )}
+           </div>
+         </div>
+       </div>
+-- 
+2.50.1 (Apple Git-155)
+
