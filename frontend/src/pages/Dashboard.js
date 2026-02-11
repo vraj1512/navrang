@@ -19,12 +19,16 @@ import {
  */
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, logout, isAdmin, isStaff, isKarigar } = useAuth();
+  const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
 
   // Redirect to role-based dashboard
   useEffect(() => {
     // Reset scroll to top when dashboard loads
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+
+    // Wait for auth to be fully initialized before redirecting
+    // This prevents race conditions and multiple reload loops
+    if (!authReady) return;
 
     // Redirect based on role
     if (isKarigar()) {
@@ -36,7 +40,7 @@ const Dashboard = () => {
       return null;
     }
     // Admin stays on main dashboard
-  }, [navigate, isAdmin, isStaff, isKarigar]);
+  }, [navigate, isAdmin, isStaff, isKarigar, authReady]);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';

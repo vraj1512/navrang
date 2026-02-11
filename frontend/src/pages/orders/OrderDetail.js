@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -39,6 +40,7 @@ import {
 const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const [order, setOrder] = useState(null);
   const [payments, setPayments] = useState([]);
@@ -276,6 +278,12 @@ const OrderDetail = () => {
   };
 
   const handleForceDelete = async () => {
+    // Check permission before attempting - admin only
+    if (!isAdmin()) {
+      toast.error('Only administrators can delete orders.');
+      return;
+    }
+
     try {
       setDeletingOrder(true);
 
@@ -460,14 +468,16 @@ const OrderDetail = () => {
               <Plus className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               <span className="hidden sm:inline">Add</span> Payment
             </Button>
-            <Button
-              size="sm"
-              onClick={() => setShowForceDeleteModal(true)}
-              className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
-            >
-              <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
-              <span className="hidden sm:inline">Force</span> Delete
-            </Button>
+            {isAdmin() && (
+              <Button
+                size="sm"
+                onClick={() => setShowForceDeleteModal(true)}
+                className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              >
+                <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+                <span className="hidden sm:inline">Force</span> Delete
+              </Button>
+            )}
           </div>
         </div>
       </div>

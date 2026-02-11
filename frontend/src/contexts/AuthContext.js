@@ -14,6 +14,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
 
   const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://api.nj.zexus.co';
 
@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       setIsLoading(false);
+      setAuthReady(true); // Mark auth as fully initialized
     };
 
     checkAuth();
@@ -158,6 +160,7 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     isLoading,
+    authReady,
     login,
     loginWithBiometric, // NEW: Biometric login function
     logout,

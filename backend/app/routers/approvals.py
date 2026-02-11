@@ -841,7 +841,7 @@ async def reject_entry(
     }
 
 @router.get("/approvals/count")
-async def get_approval_count(current_user: dict = Depends(require_ledger_access)):
-    """Get count of pending approvals for notifications (Admin or users with Ledger View access)"""
+async def get_approval_count(current_user: dict = Depends(require_admin_or_staff)):
+    """Get count of pending approvals for notifications (Admin or Staff)"""
     count = await database.db.pending_approvals.count_documents({"status": "pending"})
     return {"count": count}
