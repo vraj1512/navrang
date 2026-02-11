@@ -18,6 +18,21 @@ import {
 const StaffDashboard = () => {
   const navigate = useNavigate();
   const { user, logout, authReady } = useAuth();
+
+  // ⚠️ CRITICAL: Check authReady BEFORE any hooks to prevent React.lazy lifecycle issues
+  // See: https://github.com/facebook/react/issues/15639
+  // When using React.lazy, useEffect runs before early return, causing conflicts
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-blue-700 dark:text-blue-300 font-medium">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
@@ -147,8 +162,16 @@ const StaffDashboard = () => {
 
   // Wait for auth to be fully initialized before rendering
   // This prevents accessing undefined user properties during render
+  // IMPORTANT: Return a loading div instead of null to avoid React lazy load issues
   if (!authReady) {
-    return null;
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-blue-700 dark:text-blue-300 font-medium">Loading...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
