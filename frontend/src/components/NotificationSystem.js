@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import apiClient, { getAuthHeaders } from '../utils/api';
+import apiClient from '../utils/api';
 
 const NotificationSystem = () => {
   const { user, isAdmin } = useAuth();
