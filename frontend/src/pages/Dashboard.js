@@ -30,18 +30,21 @@ const Dashboard = () => {
     // This prevents race conditions and multiple reload loops
     if (!authReady) return;
 
+    // Ensure user exists before checking roles
+    if (!user) return;
+
     // Redirect based on role
     if (isKarigar()) {
       navigate('/karigar-dashboard', { replace: true });
-    } else if (!isAdmin()) {
+      return;
+    }
+    if (!isAdmin()) {
       // Staff but not admin
       navigate('/staff-dashboard', { replace: true });
-      // ⚠️ DON'T return null - let navigation happen naturally
-      // Returning null after navigate() causes React.lazy race condition
-      // The Navigate component will handle the redirect
+      return;
     }
     // Admin stays on main dashboard
-  }, [navigate, isAdmin, isStaff, isKarigar, authReady]); // 🔧 FIX: Added authReady to dependencies so redirect logic re-runs when authReady changes
+  }, [navigate, user, isAdmin, isStaff, isKarigar, authReady]); // 🔧 FIX: Added authReady and user to dependencies so redirect logic re-runs when auth/user changes
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
