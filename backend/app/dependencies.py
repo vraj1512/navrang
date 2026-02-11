@@ -71,7 +71,7 @@ async def get_current_user(
             detail="Not authenticated. Please log in."
         )
 
-    if is_token_blacklisted(access_token):
+    if await is_token_blacklisted(access_token):
         raise HTTPException(
             status_code=401,
             detail="Session has been revoked. Please log in again."
