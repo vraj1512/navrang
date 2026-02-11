@@ -16,7 +16,7 @@ from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role, require_ledger_access
+from app.dependencies import require_role, require_ledger_access, require_admin_or_staff
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
