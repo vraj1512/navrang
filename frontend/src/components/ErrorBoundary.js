@@ -25,7 +25,10 @@ class ErrorBoundary extends React.Component {
   };
 
   handleGoHome = () => {
-    window.location.href = '/dashboard';
+    // 🔧 FIX: Just reload current page instead of navigating
+  // window.location.href bypasses React Router and causes state corruption
+  // which leads to "u is not a function" error on dashboard mount
+  window.location.reload();
   };
 
   render() {
