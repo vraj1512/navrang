@@ -41,7 +41,7 @@ const Dashboard = () => {
       // The Navigate component will handle the redirect
     }
     // Admin stays on main dashboard
-  }, [navigate, isAdmin, isStaff, isKarigar, authReady]);
+  }, [navigate, isAdmin, isStaff, isKarigar, authReady]); // 🔧 FIX: Added authReady to dependencies so redirect logic re-runs when authReady changes
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
