@@ -17,7 +17,7 @@ import {
  */
 const StaffDashboard = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, authReady } = useAuth();
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';
@@ -144,6 +144,12 @@ const StaffDashboard = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     navigate(path);
   };
+
+  // Wait for auth to be fully initialized before rendering
+  // This prevents accessing undefined user properties during render
+  if (!authReady) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
