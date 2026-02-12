@@ -573,6 +573,51 @@ from functools import wraps
 from fastapi import Request, HTTPException
 
 
+def validate_password_complexity(password: str) -> None:
+    """
+    Validate password meets security requirements.
+
+    Password must meet ALL of the following criteria:
+    - At least 8 characters long
+    - At least one uppercase letter (A-Z)
+    - At least one lowercase letter (a-z)
+    - At least one digit (0-9)
+    - At least one special character (!@#$%^&*()_+-=[]{}|;:,.<>?)
+
+    Raises:
+        HTTPException: If password doesn't meet requirements
+    """
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must be at least 8 characters long"
+        )
+
+    if not re.search(r'[A-Z]', password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least one uppercase letter"
+        )
+
+    if not re.search(r'[a-z]', password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least one lowercase letter"
+        )
+
+    if not re.search(r'[0-9]', password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least one digit"
+        )
+
+    if not re.search(r'[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]', password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least one special character (!@#$%^&*()_+-=[]{}|;:,.<>?)"
+        )
+
+
 def validate_uuid_param(param_name: str = "id"):
     """
     Decorator factory to validate UUID path parameters.
