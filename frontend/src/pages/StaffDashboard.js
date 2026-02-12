@@ -114,6 +114,7 @@ const StaffDashboard = () => {
   const staffModules = [
     { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders' },
     { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history' },
+    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards' },
     { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements' },
     { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database' },
     { label: 'Delivery', path: '/orders?status=out_for_delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Pending deliveries' },

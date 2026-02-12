@@ -273,6 +273,20 @@ async def record_installment_payment(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Record payment against installment plan"""
+
+    # IDEMPOTENCY CHECK: Check if payment with same idempotency_key already exists
+    # This MUST happen before any other processing to prevent duplicate payments
+    if payment.idempotency_key:
+        existing_payment = await database.db.installment_payments.find_one({
+            "idempotency_key": payment.idempotency_key
+        })
+        if existing_payment:
+            logging.warning(f"Duplicate payment attempt with idempotency_key: {payment.idempotency_key}")
+            raise HTTPException(
+                status_code=409,
+                detail=f"Payment with this idempotency key already exists. Original payment ID: {existing_payment['id']}"
+            )
+
     # Verify plan exists
     plan = await database.db.installment_plans.find_one({"id": payment.plan_id})
     if not plan:
@@ -299,7 +313,8 @@ async def record_installment_payment(
         payment_type=payment.payment_type,
         payment_method=payment.payment_method,  # CRITICAL FIX: Include payment_method from request
         notes=payment.notes,
-        created_by=current_user["username"]
+        created_by=current_user["username"],
+        idempotency_key=payment.idempotency_key  # IDEMPOTENCY: Store idempotency key
     )
 
     # 🚨 P1 FIX: Add transaction-like behavior with rollback on failure

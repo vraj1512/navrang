@@ -66,6 +66,7 @@ class CustomerDebitPayment(BaseModel):
     notes: Optional[str] = Field(None, max_length=1000)
     created_by: str
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
+    idempotency_key: Optional[str] = None  # IDEMPOTENCY: Prevent duplicate payment processing
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -78,3 +79,4 @@ class CustomerDebitPaymentCreate(BaseModel):
     payment_date: date = Field(default_factory=date.today)
     payment_method: str = "cash"
     notes: Optional[str] = None
+    idempotency_key: Optional[str] = Field(None, max_length=255)

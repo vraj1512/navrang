@@ -67,7 +67,10 @@ class Config:
     # P0 FIX: NO DEFAULT VALUE - must be explicitly set in environment
     JWT_SECRET_KEY: str = os.getenv('JWT_SECRET_KEY', '__REQUIRE_EXPLICIT_VALUE__')
     JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'HS256')
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
+    
+    # SECURITY: JWT Algorithm Whitelist - only allow HMAC algorithms (not 'none' or asymmetric)
+    ALLOWED_JWT_ALGORITHMS = ["HS256", "HS384", "HS512"]
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '480'))
 
     # ============ CLOUDFLARE R2 STORAGE ============
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
@@ -112,15 +115,30 @@ class Config:
                 "Generate with: openssl rand -hex 32"
             )
 
-        if len(cls.JWT_SECRET_KEY) < 32:
+        if len(cls.JWT_SECRET_KEY) < 64:
             raise ValueError(
                 f"❌ CRITICAL: JWT_SECRET_KEY is too weak ({len(cls.JWT_SECRET_KEY)} bytes). "
-                f"Must be at least 32 bytes for security. Generate with: openssl rand -hex 32"
+                f"Must be at least 64 characters (256 bits) for security. Generate with: openssl rand -hex 32"
+            )
+
+        # Validate JWT secret is hex-encoded (only 0-9, a-f allowed)
+        if not all(c.lower() in '0123456789abcdef' for c in cls.JWT_SECRET_KEY):
+            raise ValueError(
+                "❌ CRITICAL: JWT_SECRET_KEY must be hex-encoded (only 0-9, a-f characters). "
+                "Generate with: openssl rand -hex 32"
             )
 
         # Validate JWT secret entropy
         cls._validate_jwt_secret_entropy(cls.JWT_SECRET_KEY)
-
+        
+        # SECURITY: Validate JWT algorithm is whitelisted
+        jwt_alg = cls.JWT_ALGORITHM
+        if jwt_alg not in cls.ALLOWED_JWT_ALGORITHMS:
+            raise ValueError(
+                f"❌ CRITICAL: JWT_ALGORITHM '{jwt_alg}' is not allowed. "
+                f"Must be one of: {', '.join(cls.ALLOWED_JWT_ALGORITHMS)}"
+            )
+        
         # Validate R2 credentials
         if not cls.R2_ACCOUNT_ID or not cls.R2_ACCESS_KEY_ID or not cls.R2_SECRET_ACCESS_KEY:
             raise ValueError(
@@ -168,6 +186,21 @@ class Config:
         # Warn if cookie domain missing in production
         if cls.ENVIRONMENT.lower() == 'production' and not cls.COOKIE_DOMAIN:
             logging.warning("⚠️ COOKIE_DOMAIN not configured. HttpOnly cookies will be limited to current host.")
+
+        # 🚨 CRITICAL: Redis is mandatory in production for rate limiting
+        if cls.ENVIRONMENT.lower() == 'production':
+            if not cls.REDIS_URL:
+                raise ValueError(
+                    "❌ CRITICAL: REDIS_URL is required in production environment!\n"
+                    "Redis is required for persistent rate limiting to prevent brute force attacks.\n"
+                    "Without Redis, rate limits reset on server restart, creating a security vulnerability.\n"
+                    "Set REDIS_URL environment variable (e.g., redis://localhost:6379/0 or redis-cloud URL)."
+                )
+        else:
+            # Development/staging: warn but continue
+            if not cls.REDIS_URL:
+                logging.warning("⚠️ REDIS_URL not configured - rate limiting will use in-memory storage")
+                logging.warning("⚠️ In-memory rate limits reset on server restart (OK for development)")
 
         # Initialize Sentry if configured
         if cls.SENTRY_DSN:

@@ -231,6 +231,53 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
     return round(rate_24k * multipliers.get(normalized, 0.916), 2)
 
 
+async def validate_gold_rate(client_rate: float, purity: str = "22K") -> float:
+    """
+    SECURITY: Validate client-provided gold rate against server-side rate.
+
+    Prevents gold rate manipulation where a malicious client could send
+    artificially low rates to underpay for orders.
+
+    Args:
+        client_rate: The rate provided by the client
+        purity: Gold purity (e.g., "22K", "24K")
+
+    Returns:
+        The validated rate (server rate if within tolerance, client rate if None provided)
+
+    Raises:
+        HTTPException 400: If client rate differs from server rate by more than 0.1%
+    """
+    if client_rate is None:
+        # No rate provided, will fetch server rate
+        return None
+
+    # Get current server rate
+    server_rate = await get_rate_for_purity(purity)
+
+    # Calculate variance percentage
+    # SECURITY FIX: 0.1% tolerance allows for minor timing differences
+    # but prevents manipulation attempts
+    TOLERANCE_PERCENT = 0.1
+    variance_percent = abs((client_rate - server_rate) / server_rate) * 100
+
+    if variance_percent > TOLERANCE_PERCENT:
+        logging.warning(
+            f"Gold rate validation failed: client_rate={client_rate}, "
+            f"server_rate={server_rate}, variance={variance_percent:.2f}%"
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid gold rate. Current rate for {purity} is {server_rate}. "
+                   f"Provided rate {client_rate} differs by {variance_percent:.2f}% "
+                   f"(maximum tolerance: {TOLERANCE_PERCENT}%). "
+                   f"Please refresh and use the current rate."
+        )
+
+    # Rate is within tolerance, use server rate for consistency
+    return server_rate
+
+
 # ============== ORDER CRUD ==============
 
 @router.post("/orders", response_model=Order)
@@ -508,15 +555,41 @@ async def get_order(
 @router.get("/orders/by-number/{order_number}", response_model=Order)
 async def get_order_by_number(
     order_number: str,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
-    """Get order details by order number (NJ-2025-0001)"""
+    """
+    Get order details by order number (NJ-2025-0001).
+
+    SECURITY FIX: Added ownership/assignment verification to prevent IDOR.
+    - Admin: Can access all orders
+    - Staff: Can access all orders (for business operations)
+    - Karigar: Can only access orders assigned to them
+    """
     order = await database.db.orders.find_one({
         "order_number": order_number.upper(),
         "deleted_at": None
     })
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+
+    # SECURITY FIX: Karigar access control to prevent IDOR
+    if current_user.get("role") == UserRole.KARIGAR:
+        # Karigar can only view orders assigned to them
+        karigar_id = current_user.get("id")
+        is_assigned = False
+
+        # Check if karigar is assigned to any item in this order
+        for item in order.get("items", []):
+            if item.get("karigar_id") == karigar_id:
+                is_assigned = True
+                break
+
+        if not is_assigned:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only view orders assigned to you."
+            )
+
     return Order(**order)
 
 
@@ -1180,9 +1253,11 @@ async def record_payment(
     # Calculate gold value if gold payment
     gold_value = None
     if payment_data.is_gold_payment and payment_data.gold_weight_grams:
-        rate = payment_data.gold_rate_used or await get_rate_for_purity(
-            payment_data.gold_purity or "22K"
-        )
+        # SECURITY FIX: Validate client-provided gold rate against server rate
+        # Prevents manipulation where client could send artificially low rates
+        purity = payment_data.gold_purity or "22K"
+        validated_rate = await validate_gold_rate(payment_data.gold_rate_used, purity)
+        rate = validated_rate or await get_rate_for_purity(purity)
         gold_value = round(payment_data.gold_weight_grams * rate, 2)
         # Use gold value as payment amount if not specified
         if not payment_data.amount or payment_data.amount == gold_value:
@@ -1198,9 +1273,10 @@ async def record_payment(
     # Check payment doesn't exceed balance - allow small rounding tolerance only
     current_total_paid = float(order.get("total_paid", 0))
     current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
-    
-    # SECURITY FIX #9: Tighten overpayment tolerance from 0.50 to 0.01 (rounding only)
-    PAYMENT_TOLERANCE = 0.01
+
+    # SECURITY FIX #9: Further tighten overpayment tolerance from 0.01 to 0.005 (0.5%)
+    # This reduces the maximum overpayment to prevent abuse while allowing minor rounding
+    PAYMENT_TOLERANCE = 0.005
     is_overpayment = payment_amount > current_balance + PAYMENT_TOLERANCE
 
     if is_overpayment:

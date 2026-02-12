@@ -221,6 +221,46 @@ async def add_security_headers(request: Request, call_next):
 
 # ============ STARTUP/SHUTDOWN EVENTS ============
 
+async def _verify_mongodb_replica_set():
+    """
+    Verify MongoDB is configured as a replica set.
+    MongoDB transactions require replica set configuration.
+    This check runs on startup to warn early if transactions won't work.
+    """
+    from app.database import client
+
+    try:
+        # Run rs.status() to check if this is a replica set
+        result = await client.admin.command('replSetGetStatus', check=False)
+
+        # If we got here, it's a replica set
+        replica_set_name = result.get('set', 'unknown')
+        logging.info(f"✅ MongoDB is configured as replica set: '{replica_set_name}'")
+        logging.info("✅ MongoDB transactions are enabled and will work correctly")
+
+        return True
+
+    except Exception as e:
+        error_msg = str(e).lower()
+
+        # Check if error indicates "not running with --replSet"
+        if any(code in error_msg for code in ['not running with --replset', 'no replset', 'not a replica set', 'not master']):
+            logging.critical("=" * 80)
+            logging.critical("⚠️  MongoDB is NOT configured as a replica set!")
+            logging.critical("⚠️  MongoDB transactions will FAIL silently!")
+            logging.critical("⚠️  To enable transactions, configure MongoDB as a replica set:")
+            logging.critical("      1. For development: mongod --replSet rs0 --port 27017")
+            logging.critical("      2. Then run: rs.initiate()")
+            logging.critical("      3. For production: Use MongoDB Atlas (automatic replica set)")
+            logging.critical("=" * 80)
+            return False
+        else:
+            # Some other error - log but don't crash
+            logging.warning(f"⚠️  Could not verify replica set status: {e}")
+            logging.warning("⚠️  Continuing startup, but transactions may not work properly")
+            return False
+
+
 @app.on_event("startup")
 async def startup_event():
     """Initialize database, Redis, scheduler, and default users"""
@@ -232,6 +272,9 @@ async def startup_event():
 
     # Connect to MongoDB
     await connect_to_mongodb()
+
+    # 🚨 CRITICAL: Verify replica set configuration for transactions
+    await _verify_mongodb_replica_set()
 
     # Create database indexes for performance
     from app.database import create_database_indexes, init_default_users
