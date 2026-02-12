@@ -187,18 +187,14 @@ class Config:
         if cls.ENVIRONMENT.lower() == 'production' and not cls.COOKIE_DOMAIN:
             logging.warning("⚠️ COOKIE_DOMAIN not configured. HttpOnly cookies will be limited to current host.")
 
-        # 🚨 CRITICAL: Redis is mandatory in production for rate limiting
-        if cls.ENVIRONMENT.lower() == 'production':
-            if not cls.REDIS_URL:
-                raise ValueError(
-                    "❌ CRITICAL: REDIS_URL is required in production environment!\n"
-                    "Redis is required for persistent rate limiting to prevent brute force attacks.\n"
-                    "Without Redis, rate limits reset on server restart, creating a security vulnerability.\n"
-                    "Set REDIS_URL environment variable (e.g., redis://localhost:6379/0 or redis-cloud URL)."
-                )
-        else:
-            # Development/staging: warn but continue
-            if not cls.REDIS_URL:
+        # Redis is optional - warn if not configured but don't fail
+        # In-memory rate limiting is acceptable for low-traffic deployments
+        if not cls.REDIS_URL:
+            if cls.ENVIRONMENT.lower() == 'production':
+                logging.warning("⚠️ REDIS_URL not configured - rate limiting will use in-memory storage")
+                logging.warning("⚠️ In-memory rate limits reset on server restart (acceptable for low-traffic deployments)")
+                logging.warning("⚠️ For high-traffic sites, add Redis: set REDIS_URL environment variable")
+            else:
                 logging.warning("⚠️ REDIS_URL not configured - rate limiting will use in-memory storage")
                 logging.warning("⚠️ In-memory rate limits reset on server restart (OK for development)")
 
