@@ -127,6 +127,19 @@ async def record_debit_payment(
 ):
     """Record payment against customer debit"""
 
+    # IDEMPOTENCY CHECK: Check if payment with same idempotency_key already exists
+    # This MUST happen before any other processing to prevent duplicate payments
+    if payment.idempotency_key:
+        existing_payment = await database.db.customer_debit_payments.find_one({
+            "idempotency_key": payment.idempotency_key
+        })
+        if existing_payment:
+            logging.warning(f"Duplicate payment attempt with idempotency_key: {payment.idempotency_key}")
+            raise HTTPException(
+                status_code=409,
+                detail=f"Payment with this idempotency key already exists. Original payment ID: {existing_payment['id']}"
+            )
+
     # Get debit
     debit = await database.db.customer_debits.find_one({"id": debit_id})
     if not debit:
@@ -152,7 +165,8 @@ async def record_debit_payment(
         "customer_id": debit["customer_id"],
         "created_by": current_user["username"],
         "created_at": get_ist_now_isoformat(),
-        "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date
+        "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date,
+        "idempotency_key": payment.idempotency_key  # IDEMPOTENCY: Store idempotency key
     })
 
     # CRITICAL FIX #17: Use atomic conditional update to prevent overpayment race conditions

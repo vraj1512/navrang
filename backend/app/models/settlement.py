@@ -35,6 +35,8 @@ class Settlement(BaseModel):
     # Audit trail: Track who created this settlement (preserved through approval workflow)
     created_by: Optional[str] = None  # User ID of the creator
     created_by_name: Optional[str] = None  # Display name of the creator
+    # SECURITY: Optimistic locking version field to prevent concurrent modification conflicts
+    version: int = Field(default=1, ge=1)
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output

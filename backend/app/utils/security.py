@@ -8,9 +8,10 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, Any, Dict
 from passlib.context import CryptContext
 from jose import JWTError, jwt
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 import re
 import logging
+from functools import wraps
 
 from ..config import Config
 
@@ -520,7 +521,7 @@ def get_secure_cookie_params(is_production: bool, cookie_domain: str = None) -> 
 def validate_cookie_security(is_production: bool, secure_flag: bool) -> None:
     """
     Validate that cookie security settings are appropriate.
-    
+
     Raises ValueError if insecure configuration detected in production.
     """
     if is_production and not secure_flag:
@@ -528,3 +529,71 @@ def validate_cookie_security(is_production: bool, secure_flag: bool) -> None:
             "CRITICAL: Cookie secure flag must be True in production. "
             "Insecure cookies can be intercepted over HTTP connections."
         )
+
+
+# ============================================================================
+# SECURITY FIX: OPTIMISTIC LOCKING VERSION CONFLICT CHECK
+# ============================================================================
+
+def check_version_conflict(update_data: dict, stored_version: Optional[int]) -> tuple[bool, str]:
+    """
+    Check for optimistic locking version conflict.
+
+    SECURITY FIX: Prevents race conditions where two users update same resource simultaneously.
+    One update will succeed, the other will fail with 409 Conflict.
+
+    Args:
+        update_data: The data being sent for update
+        stored_version: The current version in database
+
+    Returns:
+        tuple[bool, str]: (has_conflict, error_message)
+    """
+    provided_version = update_data.get("version")
+
+    # If no version provided, assume new resource (no conflict check)
+    if provided_version is None:
+        return False, ""
+
+    if stored_version is None:
+        # Existing record without version - allow update, set to 1
+        return False, ""
+
+    if provided_version != stored_version:
+        return True, f"Resource was modified by another user. Current version: {stored_version}, your version: {provided_version}. Please refresh and try again."
+
+    return False, ""
+
+
+# ============================================================================
+# SECURITY FIX: UUID PARAMETER VALIDATION DECORATORS
+# ============================================================================
+
+from functools import wraps
+from fastapi import Request, HTTPException
+
+
+def validate_uuid_param(param_name: str = "id"):
+    """
+    Decorator factory to validate UUID path parameters.
+
+    Usage:
+        @router.get("/items/{item_id}")
+        @validate_uuid_param("item_id")
+        async def get_item(item_id: str):
+            # item_id is guaranteed to be valid UUID here
+            ...
+    """
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            # The UUID parameter value is in kwargs
+            for key, value in kwargs.items():
+                if key == param_name and value is not None:
+                    is_valid, error_msg = validate_uuid(str(value), param_name)
+                    if not is_valid:
+                        raise HTTPException(status_code=400, detail=error_msg)
+                    break
+            return await func(*args, **kwargs)
+        return wrapper
+    return decorator

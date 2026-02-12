@@ -99,3 +99,4 @@ chainlit.md
 # Environment files
 *.env
 *.env.*
+*.bak

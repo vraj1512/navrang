@@ -20,6 +20,25 @@ def get_database():
     return db
 
 
+def get_mongo_client():
+    """
+    Get MongoDB client for transaction support.
+
+    Used for multi-document transactions that require atomic operations.
+    Transactions require MongoDB replica set (not standalone).
+
+    Returns:
+        AsyncIOMotorClient: MongoDB client instance
+
+    Example:
+        async with await get_mongo_client().start_session() as session:
+            async with session.start_transaction():
+                # Atomic operations here
+                pass
+    """
+    return client
+
+
 async def connect_to_mongodb():
     """
     Connect to MongoDB

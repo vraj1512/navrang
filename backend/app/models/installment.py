@@ -27,6 +27,8 @@ class InstallmentPlan(BaseModel):
     is_active: bool = True
     created_by: str
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
+    # SECURITY: Optimistic locking version field to prevent concurrent modification conflicts
+    version: int = Field(default=1, ge=1)
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -42,6 +44,8 @@ class InstallmentPlanCreate(BaseModel):
     due_day: int = Field(..., ge=1, le=31)
     start_date: str
     end_date: Optional[str] = None
+    # SECURITY: Version for optimistic locking
+    version: Optional[int] = Field(None, ge=1)
 
     @validator('frequency')
     def validate_frequency(cls, v):

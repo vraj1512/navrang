@@ -11,7 +11,10 @@ import os
 # Import dependencies from app/
 from app import database
 from app.models.user import User, UserLogin, Token, LoginResponse
-from app.utils.security import verify_password, create_access_token
+from app.utils.security import (
+    verify_password,
+    validate_password_complexity
+), create_access_token
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user
 from app.config import Config
@@ -139,7 +142,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     # Create access token
     token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     if user_data.remember_me:
-        token_expires = timedelta(days=30)  # Extended for remember me (30 days)
+        token_expires = timedelta(hours=8)  # Extended for remember me (8 hours)
 
     access_token = create_access_token(
         data={
@@ -245,7 +248,7 @@ async def logout(
     from app.utils.security import add_token_to_blacklist
     
     if access_token:
-        add_token_to_blacklist(access_token)
+        await add_token_to_blacklist(access_token)
     
     await create_audit_log(
         action="logout",
