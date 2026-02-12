@@ -13,8 +13,9 @@ from app import database
 from app.models.user import User, UserLogin, Token, LoginResponse
 from app.utils.security import (
     verify_password,
-    validate_password_complexity
-), create_access_token
+    validate_password_complexity,
+    create_access_token
+)
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user
 from app.config import Config
