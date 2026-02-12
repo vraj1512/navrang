@@ -9,7 +9,8 @@ import { Card } from '../components/ui/card';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
-  TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity
+  TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
+  Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image
 } from 'lucide-react';
 
 /**
@@ -99,13 +100,25 @@ const Dashboard = () => {
     { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'text-orange-600' },
     { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'text-cyan-600' },
     { label: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3, color: 'text-indigo-600' },
-    { label: 'Reports', path: '/reports', icon: BarChart3, color: 'text-violet-600' }
+    { label: 'Reports', path: '/reports', icon: BarChart3, color: 'text-violet-600' },
+    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'text-pink-600' },
+    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'text-red-600' },
+    { label: 'Order Hub', path: '/orders/hub', icon: Package, color: 'text-blue-700' },
+    { label: 'Order Dashboard', path: '/orders/dashboard', icon: BarChart3, color: 'text-blue-800' },
+    { label: 'Voice Entry', path: '/orders/voice', icon: Mic, color: 'text-purple-700' },
+    { label: 'Scan Entry', path: '/orders/scan', icon: ScanLine, color: 'text-indigo-600' },
+    { label: 'Order Templates', path: '/orders/templates', icon: Copy, color: 'text-slate-600' },
+    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'text-amber-600' }
   ];
 
   const adminModules = isAdmin() ? [
     { label: 'Notifications (Approvals)', path: '/notifications', icon: Bell, color: 'text-red-600' },
     { label: 'Users', path: '/users', icon: Users, color: 'text-indigo-600' },
-    { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee, color: 'text-amber-600' }
+    { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee, color: 'text-amber-600' },
+    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'text-rose-600' },
+    { label: 'Export Center', path: '/export-center', icon: Download, color: 'text-cyan-600' },
+    { label: 'Data Management', path: '/data-management', icon: Database, color: 'text-gray-600' },
+    { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' }
   ] : [];
 
   // Search modules - organized by category for GlobalSearch
@@ -135,7 +148,15 @@ const Dashboard = () => {
         { title: 'Payment Reminders', path: '/payment-reminders', icon: Bell },
         { title: 'Ledger', path: '/ledger', icon: BarChart3 },
         { title: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3 },
-        { title: 'Reports', path: '/reports', icon: BarChart3 }
+        { title: 'Reports', path: '/reports', icon: BarChart3 },
+        { title: 'Jewellery Card', path: '/jewellery-card', icon: Camera },
+        { title: 'Customer Debits', path: '/customer-debits', icon: CreditCard },
+        { title: 'Order Hub', path: '/orders/hub', icon: Package },
+        { title: 'Order Dashboard', path: '/orders/dashboard', icon: BarChart3 },
+        { title: 'Voice Entry', path: '/orders/voice', icon: Mic },
+        { title: 'Scan Entry', path: '/orders/scan', icon: ScanLine },
+        { title: 'Order Templates', path: '/orders/templates', icon: Copy },
+        { title: 'Gold Inventory', path: '/inventory', icon: Coins }
       ]
     },
     ...(isAdmin() ? [{
@@ -143,7 +164,11 @@ const Dashboard = () => {
       modules: [
         { title: 'Notifications (Approvals)', path: '/notifications', icon: Bell },
         { title: 'Users', path: '/users', icon: Users },
-        { title: 'Gold Rates', path: '/gold-rates', icon: IndianRupee }
+        { title: 'Gold Rates', path: '/gold-rates', icon: IndianRupee },
+        { title: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft },
+        { title: 'Export Center', path: '/export-center', icon: Download },
+        { title: 'Data Management', path: '/data-management', icon: Database },
+        { title: 'R2 Images', path: '/r2-images', icon: Image }
       ]
     }] : [])
   ];
