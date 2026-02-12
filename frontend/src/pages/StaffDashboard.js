@@ -6,9 +6,9 @@ import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
-  PlusCircle, Sparkles, Moon, Sun, ChevronRight,
+  PlusCircle, Sparkles, Moon, Sun, ChevronRight, Camera,
   LayoutGrid, Activity, ShoppingCart, Truck, FileText,
-  Clock, CheckCircle, AlertCircle
+  Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins
 } from 'lucide-react';
 
 /**
@@ -118,7 +118,11 @@ const StaffDashboard = () => {
     { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements' },
     { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database' },
     { label: 'Delivery', path: '/orders?status=out_for_delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Pending deliveries' },
-    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger' }
+    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger' },
+    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers' },
+    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders' },
+    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits' },
+    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management' }
   ];
 
   // Format activity item for display
