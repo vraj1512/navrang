@@ -79,8 +79,8 @@
     "npm": ">=9.0.0"
   },
   "scripts": {
-    "prestart": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'dev' > public/VERSION && node -e \"import('./src/config/env-validator.js').then(m => m.validateEnv())\"",
-    "prebuild": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'unknown' > public/VERSION && node -e \"import('./src/config/env-validator.js').then(m => m.validateEnv())\"",
+    "prestart": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'dev' > public/VERSION && node -e \"require('./src/config/env-validator.js').validateEnv()\"",
+    "prebuild": "git rev-parse --short HEAD > public/VERSION 2>/dev/null || echo 'unknown' > public/VERSION && node -e \"require('./src/config/env-validator.js').validateEnv()\"",
     "start": "craco start",
     "build": "craco build",
     "test": "craco test"

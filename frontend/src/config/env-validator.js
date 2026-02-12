@@ -13,7 +13,7 @@ const allowedEnvValues = {
   REACT_APP_ENVIRONMENT: ['development', 'production', 'test']
 };
 
-export function validateEnv() {
+function validateEnv() {
   const missing = [];
   const invalid = [];
 
@@ -52,7 +52,7 @@ export function validateEnv() {
   return true;
 }
 
-export function getBackendUrl() {
+function getBackendUrl() {
   const url = process.env.REACT_APP_BACKEND_URL;
   if (!url) {
     throw new Error('REACT_APP_BACKEND_URL is not configured');
@@ -60,6 +60,13 @@ export function getBackendUrl() {
   return url;
 }
 
-export function isProduction() {
+function isProduction() {
   return process.env.REACT_APP_ENVIRONMENT === 'production';
 }
+
+// CommonJS exports for Node.js compatibility
+module.exports = {
+  validateEnv,
+  getBackendUrl,
+  isProduction
+};
