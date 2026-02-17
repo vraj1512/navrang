@@ -147,3 +147,76 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - MongoDB runs in standalone mode (no replica set), so transactions are disabled
 - Scheduler requires Redis for distributed locking - use free Redis Cloud tier (30MB free)
 - All services communicate via Docker network (`nj-network`)
+
+---
+
+## Recent Changes (Session 2026-02-17)
+
+### 1. PDF Address Fix
+- **File**: `backend/app/services/pdf_generator.py`
+- **Change**: Updated both `generate_settlement_pdf` and `generate_supplier_return_pdf` to include full address with city, state, and pin_code (not just address field)
+- **Lines affected**: ~370-385 (settlement), ~1555-1570 (supplier return)
+
+### 2. Parcel Sticker Box Added
+- **File**: `backend/app/services/pdf_generator.py`
+- **Change**: Added 6cm x 6.2cm sticker box at bottom of supplier return PDF (same as settlement PDF)
+- **Purpose**: Staff can cut and paste on parcel box
+- **Contains**: Supplier name, address, phone, insurance value, company details
+
+### 3. QR Code Delivery Tracking System (NEW FEATURE)
+
+#### New Files Created:
+- `backend/app/routers/delivery.py` - Public delivery confirmation endpoints
+- `backend/.env.local` - Local dev config template
+- `frontend/.env.local` - Frontend local dev config
+
+#### Files Modified:
+- `backend/app/models/settlement.py` - Added: `delivery_token`, `delivery_status`, `delivered_at`, `delivery_confirmed_by`
+- `backend/app/models/supplier_return.py` - Added same delivery fields
+- `backend/app/services/pdf_generator.py`:
+  - Added QR code generation functions (`generate_delivery_token`, `generate_qr_code_image`)
+  - Updated `generate_settlement_pdf` to return `(pdf_bytes, delivery_token)` tuple
+  - Updated `generate_supplier_return_pdf` to return `(pdf_bytes, delivery_token)` tuple
+  - QR code section added to both PDFs with scan-to-confirm-delivery feature
+- `backend/app/routers/exports.py` - Saves delivery token when generating settlement PDF
+- `backend/app/routers/supplier_returns.py` - Saves delivery token when generating return PDF
+- `backend/app/routers/__init__.py` - Registered `delivery_router`
+- `backend/app/config/__init__.py` - Added `DELIVERY_BASE_URL` config
+- `backend/server.py` - Registered delivery router (NO /api prefix - public endpoints)
+
+#### How It Works:
+1. When staff generates a PDF, a unique `delivery_token` is created
+2. QR code is embedded in PDF with URL: `{DELIVERY_BASE_URL}/delivery/{type}/{token}`
+3. Recipient scans QR code → opens public page → enters name/phone → confirms delivery
+4. Dashboard can track which vouchers were delivered via `/api/delivery/status`
+
+#### API Endpoints Added:
+- `GET /delivery/{voucher_type}/{token}` - Public delivery confirmation page (HTML)
+- `POST /delivery/{voucher_type}/{token}/confirm` - Confirm delivery (public, no auth)
+- `GET /api/delivery/status` - List pending/recent deliveries (requires auth)
+
+#### Config Required:
+Add to `.env`:
+```
+DELIVERY_BASE_URL=https://nj.zexus.co
+```
+
+### 4. Local Development Setup (Incomplete)
+- Created `.env.local` templates for backend and frontend
+- SSH tunnel method documented but not tested
+- User couldn't get local development working
+
+---
+
+## TODO / Next Steps
+
+1. **Test QR Code Feature** - Deploy to VPS and test:
+   - Generate a settlement PDF → check QR code appears
+   - Scan QR code → check delivery page opens
+   - Confirm delivery → check status updates in DB
+
+2. **Frontend Delivery Dashboard** - Need to add UI to show delivery status:
+   - Page or component to show pending deliveries
+   - Show which vouchers were delivered and when
+
+3. **Local Development** - Still need to set up properly for testing before deployment
