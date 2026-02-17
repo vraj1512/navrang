@@ -38,6 +38,12 @@ class Settlement(BaseModel):
     # SECURITY: Optimistic locking version field to prevent concurrent modification conflicts
     version: int = Field(default=1, ge=1)
 
+    # Delivery tracking via QR code
+    delivery_token: Optional[str] = None  # Unique token for QR code delivery confirmation
+    delivery_status: str = "pending"  # pending, delivered, failed
+    delivered_at: Optional[str] = None  # Timestamp when delivery was confirmed
+    delivery_confirmed_by: Optional[str] = None  # Name/phone of person who confirmed delivery
+
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
         extra = "ignore"  # Changed from "allow" to "ignore" - this prevents _id from being included

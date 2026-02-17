@@ -456,10 +456,12 @@ async def generate_return_pdf(
     Generate PDF voucher for a supplier return.
     Similar to settlement PDF but for item returns.
     Uses thread pool to avoid blocking the event loop.
+    NEW: QR code for delivery confirmation tracking.
     """
     try:
         from app.services.pdf_generator import generate_supplier_return_pdf
         from fastapi.concurrency import run_in_threadpool
+        from datetime import datetime
 
         supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
         if not supplier_return:
@@ -471,7 +473,25 @@ async def generate_return_pdf(
 
         entry = await database.db.jewellery_entries.find_one({"id": supplier_return['entry_id']})
 
-        pdf_bytes = await run_in_threadpool(generate_supplier_return_pdf, supplier_return, supplier, entry)
+        # Get existing delivery token or generate new one
+        delivery_token = supplier_return.get('delivery_token')
+
+        # Generate PDF with QR code
+        pdf_bytes, delivery_token = await run_in_threadpool(
+            generate_supplier_return_pdf, supplier_return, supplier, entry, delivery_token
+        )
+
+        # Save delivery token to database if not already saved
+        if not supplier_return.get('delivery_token'):
+            await database.db.supplier_returns.update_one(
+                {"id": return_id},
+                {"$set": {
+                    "delivery_token": delivery_token,
+                    "delivery_status": "pending",
+                    "voucher_generated_at": datetime.now().isoformat()
+                }}
+            )
+            logging.info(f"Saved delivery token for supplier return {return_id}")
 
         from fastapi.responses import Response
         return Response(

@@ -5,18 +5,27 @@ PDF Generation Service - Professional Approval/Delivery Challan
 Creates professional PDFs for settlements with complete branding
 Updated Layout: Single Page, Samor Gold Style (Red Theme, Grid Layout)
 Update: Added 6x6.2cm Box Sticker at the bottom
+Update: Added QR Code for delivery confirmation tracking
 """
 import html
 import io
 import logging
 import re
+import secrets
+import os
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import inch, cm
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
+import qrcode
+from qrcode.image.pil import PilImage
+from app.config import Config
+
+# Delivery confirmation base URL from config
+DELIVERY_BASE_URL = Config.DELIVERY_BASE_URL
 
 
 # ==================== SECURITY FUNCTIONS ====================
@@ -188,6 +197,44 @@ def validate_dict_field(data: dict, field: str, default='', field_type: str = 'd
     return sanitize_pdf_text(value, field_type)
 
 
+def generate_delivery_token() -> str:
+    """Generate a secure unique token for delivery confirmation"""
+    return secrets.token_urlsafe(32)
+
+
+def generate_qr_code_image(url: str, size: int = 150) -> io.BytesIO:
+    """
+    Generate a QR code image for the given URL.
+
+    Args:
+        url: The URL to encode in the QR code
+        size: Size of the QR code in pixels
+
+    Returns:
+        BytesIO buffer containing the PNG image
+    """
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=2,
+    )
+    qr.add_data(url)
+    qr.make(fit=True)
+
+    img = qr.make_image(fill_color="black", back_color="white")
+
+    # Resize to desired size
+    img = img.resize((size, size))
+
+    # Save to buffer
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG')
+    buffer.seek(0)
+
+    return buffer
+
+
 def number_to_words(num):
     """Convert number to Indian rupees format in words"""
     try:
@@ -263,7 +310,7 @@ LIGHT_THEME_COLOR = colors.HexColor('#FFF5F5')
 BORDER_COLOR = colors.HexColor('#8B0000')
 
 
-def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pending: bool = False) -> bytes:
+def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pending: bool = False, delivery_token: str = None) -> tuple:
     """
     Generate a professional Approval/Delivery Challan PDF in Samor Gold style (Single Page)
 
@@ -271,7 +318,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         settlement_data: Settlement data dictionary
         supplier_data: Supplier data dictionary
         is_pending: If True, add "PENDING APPROVAL" watermark (for staff downloads before admin approval)
+        delivery_token: Unique token for QR code delivery confirmation (generated if not provided)
+
+    Returns:
+        Tuple of (pdf_bytes, delivery_token)
     """
+    # Generate delivery token if not provided
+    if not delivery_token:
+        delivery_token = generate_delivery_token()
+
     buffer = io.BytesIO()
     
     # Reduced margins to ensure single page fit
@@ -361,12 +416,14 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     phone = validate_dict_field(supplier_data, 'contact', 'N/A', 'phone')
     customer_gst = validate_dict_field(supplier_data, 'gst_number', 'N/A', 'gst_number')
 
-    # Build complete address with city and pincode (sanitized)
+    # Build complete address with city, state and pincode (sanitized)
     address_parts = []
     if supplier_data.get('address'):
         address_parts.append(sanitize_pdf_text(supplier_data.get('address'), 'address'))
     if supplier_data.get('city'):
         address_parts.append(sanitize_pdf_text(supplier_data.get('city'), 'city'))
+    if supplier_data.get('state'):
+        address_parts.append(sanitize_pdf_text(supplier_data.get('state'), 'city'))
     if supplier_data.get('pin_code'):
         pincode = sanitize_pdf_text(supplier_data.get('pin_code'), 'pin_code')
         address_parts.append(pincode)
@@ -657,11 +714,52 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('TOPPADDING', (0,0), (-1,-1), 5),
         ('BOTTOMPADDING', (0,0), (-1,-1), 5),
     ]))
-    
+
     # Add sticker to the left side (or standard flow)
     # Using a container table to ensure it doesn't stretch if we wanted to center it,
     # but strictly appending it keeps it left-aligned like a stamp.
     story.append(sticker_table)
+
+    # ==================== QR CODE DELIVERY CONFIRMATION SECTION ====================
+    # Add a QR code section that can be cut out and placed in parcel
+    # When scanned, recipient confirms delivery
+    story.append(Spacer(1, 10))
+
+    # Generate QR code URL
+    qr_url = f"{DELIVERY_BASE_URL}/delivery/settlement/{delivery_token}"
+    qr_buffer = generate_qr_code_image(qr_url, size=120)
+
+    # Create QR code image for PDF
+    qr_image = Image(qr_buffer, width=3*cm, height=3*cm)
+
+    # QR Code section content
+    qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=10, alignment=TA_CENTER)
+    qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=9, leading=11, alignment=TA_CENTER)
+
+    qr_section_content = [
+        Paragraph("<b>SCAN TO CONFIRM DELIVERY</b>", qr_style_bold),
+        Spacer(1, 5),
+        qr_image,
+        Spacer(1, 5),
+        Paragraph("Scan this QR code after receiving", qr_style_center),
+        Paragraph("the parcel to confirm delivery", qr_style_center),
+        Spacer(1, 3),
+        Paragraph(f"Voucher: {voucher_id}", ParagraphStyle('QRTiny', parent=styles['Normal'], fontSize=7, alignment=TA_CENTER)),
+    ]
+
+    # Create QR section table (5cm x 5cm)
+    qr_table = Table([[qr_section_content]], colWidths=[5*cm], rowHeights=[5*cm])
+    qr_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 1.5, THEME_COLOR),      # Red border
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),           # Center content
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#FFF9F9')),
+    ]))
+    story.append(qr_table)
 
     # Build PDF with optional watermark
     if is_pending:
@@ -707,7 +805,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
 
     status_text = "with PENDING APPROVAL watermark" if is_pending else "approved"
     logging.info(f"✅ Professional Samor-Style PDF generated ({status_text}) for {voucher_id} ({len(pdf_bytes)} bytes)")
-    return pdf_bytes
+    return pdf_bytes, delivery_token
 
 
 def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
@@ -1385,11 +1483,24 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
     return pdf_bytes
 
 
-def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_data: dict = None) -> bytes:
+def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_data: dict = None, delivery_token: str = None) -> tuple:
     """
     Generate a professional Supplier Return Voucher PDF
     Similar to settlement voucher but for returning faulty/damaged items to suppliers
+
+    Args:
+        return_data: Return data dictionary
+        supplier_data: Supplier data dictionary
+        entry_data: Optional entry data dictionary
+        delivery_token: Unique token for QR code delivery confirmation (generated if not provided)
+
+    Returns:
+        Tuple of (pdf_bytes, delivery_token)
     """
+    # Generate delivery token if not provided
+    if not delivery_token:
+        delivery_token = generate_delivery_token()
+
     buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
@@ -1471,7 +1582,19 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
                                        validate_dict_field(return_data, 'supplier_name', 'N/A', 'name'), 'name')
     phone = validate_dict_field(supplier_data, 'contact', 'N/A', 'phone')
     supplier_gst = validate_dict_field(supplier_data, 'gst_number', 'N/A', 'gst_number')
-    supplier_address = validate_dict_field(supplier_data, 'address', 'N/A', 'address')
+
+    # Build complete address with city, state and pincode (sanitized)
+    address_parts = []
+    if supplier_data.get('address'):
+        address_parts.append(sanitize_pdf_text(supplier_data.get('address'), 'address'))
+    if supplier_data.get('city'):
+        address_parts.append(sanitize_pdf_text(supplier_data.get('city'), 'city'))
+    if supplier_data.get('state'):
+        address_parts.append(sanitize_pdf_text(supplier_data.get('state'), 'city'))
+    if supplier_data.get('pin_code'):
+        pincode = sanitize_pdf_text(supplier_data.get('pin_code'), 'pin_code')
+        address_parts.append(pincode)
+    supplier_address = ', '.join(address_parts) if address_parts else 'N/A'
 
     # Return details - sanitized
     return_reason = sanitize_pdf_text(return_data.get('return_reason', 'faulty'), 'description').upper()
@@ -1682,20 +1805,40 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     story.append(terms_table)
 
     # ==================== SIGNATURE SECTION ====================
-    story.append(Spacer(1, 25))
+    # Replaced with QR code delivery confirmation
+    story.append(Spacer(1, 15))
 
-    sig_data = [
-        [
-            Paragraph("<b>AUTHORIZED SIGNATORY</b><br/>(Navrang Jewellers)", box_content_style),
-            "",
-            Paragraph("<b>SUPPLIER ACKNOWLEDGEMENT</b><br/>(Stamp & Signature)", box_content_style)
-        ]
+    # Generate QR code URL for supplier return
+    qr_url = f"{DELIVERY_BASE_URL}/delivery/supplier_return/{delivery_token}"
+    qr_buffer = generate_qr_code_image(qr_url, size=100)
+
+    # Create QR code image for PDF
+    qr_image = Image(qr_buffer, width=2.5*cm, height=2.5*cm)
+
+    # QR Code section with signature on left
+    qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, alignment=TA_CENTER)
+    qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=TA_CENTER)
+
+    sig_left = Paragraph("<b>AUTHORIZED SIGNATORY</b><br/>(Navrang Jewellers)<br/><br/><br/>_________________", box_content_style)
+
+    qr_right_content = [
+        Paragraph("<b>SCAN TO CONFIRM</b>", qr_style_bold),
+        Paragraph("<b>RECEIPT</b>", qr_style_bold),
+        qr_image,
+        Paragraph(f"RV-{return_id}", qr_style_center),
     ]
-    sig_table = Table(sig_data, colWidths=[2.5*inch, 2.5*inch, 2.5*inch])
+
+    qr_right_table = Table([[qr_right_content]], colWidths=[3.5*cm])
+    qr_right_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+    ]))
+
+    sig_data = [[sig_left, "", qr_right_table]]
+    sig_table = Table(sig_data, colWidths=[3*inch, 1.5*inch, 3*cm])
     sig_table.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('LINEABOVE', (0,0), (0,0), 1, colors.black),
-        ('LINEABOVE', (2,0), (2,0), 1, colors.black),
+        ('ALIGN', (2,0), (2,0), 'CENTER'),
     ]))
     story.append(sig_table)
 
@@ -1708,10 +1851,52 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     story.append(Spacer(1, 10))
     story.append(timestamp)
 
+    # ==================== STICKER SECTION (6cm x 6.2cm) - FOR PARCEL BOX ====================
+    # Add spacer to push sticker to empty space at bottom
+    story.append(Spacer(1, 3.5*cm))
+
+    # Styles for sticker (Compact)
+    sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_LEFT)
+    sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_CENTER)
+
+    # Amount in words for insurance value
+    insurance_in_words = number_to_words(insurance_amount)
+
+    # Sticker Content Construction - Supplier details for parcel
+    sticker_content = [
+        Paragraph(f"To, <b>{supplier_name.upper()}</b>", sticker_style_left),
+        Paragraph(f"{supplier_address}", sticker_style_left),
+        Paragraph(f"MO NO: {phone}", sticker_style_left),
+        Spacer(1, 3),
+        Paragraph(f"INS: <b>{insurance_amount:,.2f}</b>", sticker_style_left),
+        Paragraph(f"({insurance_in_words})", ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
+        Spacer(1, 3),
+        Paragraph("----------------------------------------------", sticker_style_center),
+        Spacer(1, 2),
+        Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_center),
+        Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
+        Paragraph("9898235406 / 9429159819", sticker_style_center),
+    ]
+
+    # Create the Sticker Table with fixed dimensions
+    # 6 cm width, 6.2 cm height
+    sticker_table = Table([[sticker_content]], colWidths=[6*cm], rowHeights=[6.2*cm])
+    sticker_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 1, colors.black),      # Box Border
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),             # Content aligns to top
+        ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ('RIGHTPADDING', (0,0), (-1,-1), 5),
+        ('TOPPADDING', (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+    ]))
+
+    # Add sticker to the left side (can be cut and pasted on parcel box)
+    story.append(sticker_table)
+
     # Build PDF
     doc.build(story)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
     logging.info(f"✅ Supplier Return PDF generated for RV-{return_id} ({len(pdf_bytes)} bytes)")
-    return pdf_bytes
+    return pdf_bytes, delivery_token
