@@ -104,6 +104,9 @@ class Config:
     WEBAUTHN_RP_NAME: str = os.getenv('WEBAUTHN_RP_NAME', 'Navrang Jewellers')
     WEBAUTHN_ORIGIN: str = os.getenv('WEBAUTHN_ORIGIN', 'http://localhost:3000')
 
+    # ============ DELIVERY TRACKING ============
+    DELIVERY_BASE_URL: str = os.getenv('DELIVERY_BASE_URL', 'https://nj.zexus.co')
+
     @classmethod
     def validate(cls):
         """Validate configuration and initialize external services"""

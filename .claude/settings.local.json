@@ -38,7 +38,8 @@
       "Bash(docker compose:*)",
       "Bash(git check-ignore:*)",
       "Bash(docker ps:*)",
-      "mcp__zai-mcp-server__extract_text_from_screenshot"
+      "mcp__zai-mcp-server__extract_text_from_screenshot",
+      "Bash(mongod:*)"
     ]
   },
   "outputStyle": "default"

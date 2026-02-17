@@ -62,6 +62,12 @@ class SupplierReturn(BaseModel):
     acknowledged_at: Optional[str] = None
     acknowledged_by_supplier: Optional[bool] = False
 
+    # Delivery tracking via QR code
+    delivery_token: Optional[str] = None  # Unique token for QR code delivery confirmation
+    delivery_status: str = "pending"  # pending, delivered, failed
+    delivered_at: Optional[str] = None  # Timestamp when delivery was confirmed
+    delivery_confirmed_by: Optional[str] = None  # Name/phone of person who confirmed delivery
+
     # Soft delete support
     deleted_at: Optional[str] = None
     deleted_by: Optional[str] = None

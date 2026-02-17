@@ -38,6 +38,7 @@ async def export_settlement_pdf(
     Uses thread pool to avoid blocking the event loop.
 
     NEW: Staff can download vouchers for pending settlements with "PENDING APPROVAL" watermark
+    NEW: QR code for delivery confirmation tracking
     """
     logging.info(f"PDF download requested for settlement_id={settlement_id} by user={current_user.get('username')}")
 
@@ -65,11 +66,28 @@ async def export_settlement_pdf(
         raise HTTPException(status_code=404, detail="Supplier not found")
 
     try:
-        # Pass is_pending flag to add watermark
-        pdf_bytes = await run_in_threadpool(generate_settlement_pdf, settlement, supplier, is_pending)
-        
+        # Get existing delivery token or generate new one
+        delivery_token = settlement.get('delivery_token')
+
+        # Pass is_pending flag and delivery token to PDF generator
+        pdf_bytes, delivery_token = await run_in_threadpool(
+            generate_settlement_pdf, settlement, supplier, is_pending, delivery_token
+        )
+
+        # Save delivery token to database if not already saved (only for approved settlements)
+        if not is_pending and not settlement.get('delivery_token'):
+            await database.db.settlements.update_one(
+                {"id": settlement_id},
+                {"$set": {
+                    "delivery_token": delivery_token,
+                    "delivery_status": "pending",
+                    "voucher_generated_at": datetime.now().isoformat()
+                }}
+            )
+            logging.info(f"Saved delivery token for settlement {settlement_id}")
+
         filename = f"settlement_{settlement_id}_{datetime.now().strftime('%Y%m%d')}.pdf"
-        
+
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",

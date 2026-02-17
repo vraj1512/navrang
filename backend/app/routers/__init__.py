@@ -38,6 +38,9 @@ from .ai import router as ai_router
 # 🔐 WEBAUTHN (Biometric Login)
 from .webauthn import router as webauthn_router
 
+# 📦 DELIVERY TRACKING (QR Code)
+from .delivery import router as delivery_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -71,4 +74,6 @@ __all__ = [
     "ai_router",
     # WEBAUTHN
     "webauthn_router",
+    # DELIVERY TRACKING
+    "delivery_router",
 ]
