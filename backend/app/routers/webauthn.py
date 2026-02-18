@@ -806,14 +806,42 @@ async def delete_credential(
 ):
     """
     Delete a specific WebAuthn credential
+
+    Accepts either:
+    - credential_id (the WebAuthn credential ID, base64url encoded)
+    - id (the document ID, UUID format)
+
+    This supports both new and legacy credential formats.
     """
     try:
         user_id = current_user["id"]
 
-        # Find and delete credential
-        result = await database.db.webauthn_credentials.delete_one({
+        # Try to find credential by credential_id first (standard way)
+        credential = await database.db.webauthn_credentials.find_one({
             "credential_id": credential_id,
             "user_id": user_id
+        })
+
+        # Fallback: try to find by document id (for legacy credentials)
+        if not credential:
+            credential = await database.db.webauthn_credentials.find_one({
+                "id": credential_id,
+                "user_id": user_id
+            })
+
+        if not credential:
+            logging.warning(f"Credential not found for deletion: {credential_id[:16]}... (user: {user_id})")
+            raise HTTPException(
+                status_code=404,
+                detail="Credential not found"
+            )
+
+        # Get the actual credential_id for updating user's list
+        actual_credential_id = credential.get("credential_id")
+
+        # Delete the credential
+        result = await database.db.webauthn_credentials.delete_one({
+            "_id": credential["_id"]
         })
 
         if result.deleted_count == 0:
@@ -822,11 +850,12 @@ async def delete_credential(
                 detail="Credential not found"
             )
 
-        # Remove from user's credential list
-        await database.db.users.update_one(
-            {"id": user_id},
-            {"$pull": {"webauthn_credentials": credential_id}}
-        )
+        # Remove from user's credential list (use actual credential_id)
+        if actual_credential_id:
+            await database.db.users.update_one(
+                {"id": user_id},
+                {"$pull": {"webauthn_credentials": actual_credential_id}}
+            )
 
         # Check if user has any remaining credentials
         remaining = await database.db.webauthn_credentials.count_documents({
@@ -845,7 +874,7 @@ async def delete_credential(
             action="webauthn_credential_deleted",
             resource_type="authentication",
             user=current_user,
-            details={"credential_id": credential_id[:16] + "..."}
+            details={"credential_id": (actual_credential_id or credential_id)[:16] + "..."}
         )
 
         return {
