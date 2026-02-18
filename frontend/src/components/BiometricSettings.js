@@ -167,7 +167,7 @@ const BiometricSettings = ({ onClose }) => {
           </p>
           {credentials.map((cred) => (
             <div
-              key={cred.credential_id}
+              key={cred.id || cred.credential_id}
               className="flex items-center gap-3 p-3 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
             >
               <Smartphone className="h-4 w-4 text-gray-400" />
@@ -182,11 +182,11 @@ const BiometricSettings = ({ onClose }) => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => handleDeleteCredential(cred.credential_id)}
-                disabled={deletingId === cred.credential_id}
+                onClick={() => handleDeleteCredential(cred.id || cred.credential_id)}
+                disabled={deletingId === (cred.id || cred.credential_id)}
                 className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
               >
-                {deletingId === cred.credential_id ? (
+                {deletingId === (cred.id || cred.credential_id) ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Trash2 className="h-4 w-4" />
