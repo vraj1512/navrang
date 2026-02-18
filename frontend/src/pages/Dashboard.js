@@ -6,11 +6,13 @@ import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
 import GlobalSearch from '../components/GlobalSearch';
 import { Card } from '../components/ui/card';
+import BiometricSetupModal from '../components/BiometricSetupModal';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
-  Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image
+  Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
+  Fingerprint
 } from 'lucide-react';
 
 /**
@@ -65,6 +67,9 @@ const Dashboard = () => {
     setDarkMode(newMode);
     localStorage.setItem('darkMode', newMode.toString());
   };
+
+  // Biometric modal state
+  const [showBiometricModal, setShowBiometricModal] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -191,6 +196,14 @@ const Dashboard = () => {
             <div className="flex items-center gap-1 sm:gap-2">
               <GlobalSearch modules={searchModules} hasRole={hasSearchRole} />
               <NotificationSystem />
+              {/* Biometric/Passkey Setup Button */}
+              <button
+                onClick={() => setShowBiometricModal(true)}
+                className="p-1.5 sm:p-2 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-colors text-emerald-600 dark:text-emerald-400"
+                title="Setup Face ID / Touch ID"
+              >
+                <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
               <button
                 onClick={toggleDarkMode}
                 className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
@@ -341,6 +354,15 @@ const Dashboard = () => {
           </div>
         </div>
       </main>
+
+      {/* Biometric Setup Modal */}
+      <BiometricSetupModal
+        isOpen={showBiometricModal}
+        onClose={() => setShowBiometricModal(false)}
+        onSuccess={() => {
+          toast.success('Passkey registered successfully! You can now login with Face ID / Touch ID.');
+        }}
+      />
     </div>
   );
 };

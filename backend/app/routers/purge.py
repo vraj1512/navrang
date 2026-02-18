@@ -18,6 +18,138 @@ router = APIRouter()
 # R2 Storage Configuration
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
+
+async def _calculate_supplier_balance(supplier_id: str) -> dict:
+    """
+    Calculate supplier balance directly from database (bypasses cache and soft-delete filter).
+    Used for purge verification to handle deleted suppliers.
+    """
+    # Calculate total fine and cash from jewellery entries
+    entry_aggregation = [
+        {"$match": {"items.supplier_id": supplier_id}},
+        {"$unwind": "$items"},
+        {"$match": {"items.supplier_id": supplier_id}},
+        {"$group": {
+            "_id": None,
+            "total_fine": {
+                "$sum": {
+                    "$cond": [
+                        {"$ifNull": ["$items.fine_payable", False]},
+                        {"$toDouble": "$items.fine_payable"},
+                        0
+                    ]
+                }
+            },
+            "total_cash": {
+                "$sum": {
+                    "$cond": [
+                        {"$ifNull": ["$items.extra_charges", False]},
+                        {"$toDouble": "$items.extra_charges"},
+                        0
+                    ]
+                }
+            }
+        }}
+    ]
+
+    entry_result = await database.db.jewellery_entries.aggregate(entry_aggregation).to_list(None)
+    entry_totals = entry_result[0] if entry_result else {"total_fine": 0, "total_cash": 0}
+
+    total_fine = entry_totals.get("total_fine", 0)
+    total_cash = entry_totals.get("total_cash", 0)
+
+    # Subtract settlements
+    settlements = await database.db.settlements.find({"supplier_id": supplier_id}).to_list(None)
+    for settlement in settlements:
+        if settlement['settlement_type'] == 'fine_metal':
+            total_fine -= settlement['amount']
+        elif settlement['settlement_type'] == 'rate_cut':
+            total_fine -= settlement['amount']
+            rate = settlement.get('rate_per_gram', 0)
+            cash_equivalent = settlement['amount'] * rate
+            total_cash += cash_equivalent
+            cash_paid = settlement.get('cash_paid') or 0
+            if cash_paid > 0:
+                total_cash -= cash_paid
+        elif settlement['settlement_type'] == 'money':
+            cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+            total_cash -= cash_paid
+
+    # Subtract supplier returns
+    returns_aggregation = [
+        {"$match": {"supplier_id": supplier_id, "deleted_at": None}},
+        {"$group": {
+            "_id": None,
+            "total_returned": {
+                "$sum": {
+                    "$cond": [
+                        {"$ifNull": ["$fine_metal_returned", False]},
+                        {"$toDouble": "$fine_metal_returned"},
+                        0
+                    ]
+                }
+            }
+        }}
+    ]
+    returns_result = await database.db.supplier_returns.aggregate(returns_aggregation).to_list(None)
+    fine_returned = returns_result[0].get("total_returned", 0) if returns_result else 0
+    total_fine -= fine_returned
+
+    return {
+        "total_fine_pending": round(total_fine, 3),
+        "total_cash_pending": round(total_cash, 2)
+    }
+
+
+@router.get("/purge/eligible-suppliers")
+async def get_eligible_suppliers(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Get all suppliers eligible for purge (zero balance, including soft-deleted ones).
+    This endpoint bypasses the main ledger cache and includes deleted suppliers.
+    """
+    eligible_suppliers = []
+
+    # Get ALL suppliers (including soft-deleted)
+    all_suppliers = await database.db.suppliers.find({}).to_list(None)
+
+    for supplier in all_suppliers:
+        supplier_id = supplier['id']
+
+        # Count entries and settlements for this supplier
+        entry_count = await database.db.jewellery_entries.count_documents({
+            "items.supplier_id": supplier_id
+        })
+        settlement_count = await database.db.settlements.count_documents({
+            "supplier_id": supplier_id
+        })
+
+        # Skip suppliers with no data at all
+        if entry_count == 0 and settlement_count == 0:
+            continue
+
+        # Calculate balance directly
+        balance = await _calculate_supplier_balance(supplier_id)
+
+        # Only include if balance is 0
+        if balance['total_fine_pending'] == 0 and balance['total_cash_pending'] == 0:
+            eligible_suppliers.append({
+                "supplier_id": supplier_id,
+                "supplier_name": supplier['name'],
+                "is_deleted": supplier.get('deleted_at') is not None,
+                "entry_count": entry_count,
+                "settlement_count": settlement_count,
+                "total_fine_pending": balance['total_fine_pending'],
+                "total_cash_pending": balance['total_cash_pending']
+            })
+
+    return {
+        "suppliers": eligible_suppliers,
+        "count": len(eligible_suppliers)
+    }
+
+
 @router.delete("/purge/supplier/{supplier_id}")
 async def purge_supplier(
     supplier_id: str,
@@ -39,24 +171,19 @@ async def purge_supplier(
     ⚠️ This action is PERMANENT and CANNOT be undone!
     """
 
-    # Verify supplier exists
+    # Verify supplier exists (including soft-deleted)
     supplier = await database.db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
 
-    # Get current ledger balance
-    from app.routers.ledger import get_ledger
-    ledger = await get_ledger(current_user)
-    supplier_ledger = next((l for l in ledger if l['supplier_id'] == supplier_id), None)
-
-    if not supplier_ledger:
-        raise HTTPException(status_code=404, detail="Supplier ledger not found")
+    # Calculate balance directly (bypasses ledger cache and soft-delete filter)
+    balance = await _calculate_supplier_balance(supplier_id)
 
     # Verify zero balance
-    if supplier_ledger['total_fine_pending'] != 0 or supplier_ledger['total_cash_pending'] != 0:
+    if balance['total_fine_pending'] != 0 or balance['total_cash_pending'] != 0:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot purge supplier with outstanding balance: {supplier_ledger['total_fine_pending']}g fine, ₹{supplier_ledger['total_cash_pending']} cash"
+            detail=f"Cannot purge supplier with outstanding balance: {balance['total_fine_pending']}g fine, ₹{balance['total_cash_pending']} cash"
         )
 
     deleted_entries = 0

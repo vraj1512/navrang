@@ -6,16 +6,15 @@ import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
 import { toast } from "sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { Trash2, AlertTriangle, CheckCircle, Database, FileX } from "lucide-react";
+import { Trash2, AlertTriangle, CheckCircle, Database, FileX, UserX } from "lucide-react";
 
 const PurgeModule = () => {
   const navigate = useNavigate();
-  const [suppliers, setSuppliers] = useState([]);
-  const [ledger, setLedger] = useState([]);
   const [settledSuppliers, setSettledSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [loading, setLoading] = useState(false);
   const [purgeResult, setPurgeResult] = useState(null);
+  const [dataLoading, setDataLoading] = useState(true);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -28,30 +27,21 @@ const PurgeModule = () => {
   });
 
   useEffect(() => {
-    fetchData();
+    fetchEligibleSuppliers();
   }, []);
 
-  const fetchData = async () => {
+  const fetchEligibleSuppliers = async () => {
+    setDataLoading(true);
     try {
-      const [suppliersRes, ledgerRes] = await Promise.all([
-        get('/suppliers'),
-        get('/ledger')
-      ]);
-
-      const suppliersData = suppliersRes.data?.items || suppliersRes.data || [];
-      const ledgerData = ledgerRes.data?.items || ledgerRes.data || [];
-
-      setSuppliers(suppliersData);
-      setLedger(ledgerData);
-
-      // Filter suppliers with 0 balance
-      const settled = ledgerData.filter(
-        l => l.total_fine_pending === 0 && l.total_cash_pending === 0
-      );
-      setSettledSuppliers(settled);
+      // Use the new endpoint that includes soft-deleted suppliers with 0 balance
+      const response = await get('/purge/eligible-suppliers');
+      setSettledSuppliers(response.data?.suppliers || []);
     } catch (error) {
-      console.error("Error fetching data:", error);
-      toast.error("Failed to load data");
+      console.error("Error fetching eligible suppliers:", error);
+      toast.error("Failed to load eligible suppliers");
+      setSettledSuppliers([]);
+    } finally {
+      setDataLoading(false);
     }
   };
 
@@ -62,11 +52,12 @@ const PurgeModule = () => {
     }
 
     const supplier = settledSuppliers.find(s => s.supplier_id === selectedSupplier);
+    const deletedWarning = supplier?.is_deleted ? "\n\n⚠️ NOTE: This supplier has been soft-deleted but still has data in the system." : "";
 
     setConfirmDialog({
       open: true,
       title: '⚠️ Permanent Data Deletion',
-      description: `You are about to PERMANENTLY DELETE all data for:\n\n🏢 ${supplier.supplier_name}\n\nThis will delete:\n✓ ALL jewellery entries (including old ones)\n✓ ALL settlements\n✓ ALL images from cloud storage\n\n⚠️ THIS ACTION CANNOT BE UNDONE!\n\nAre you absolutely sure?`,
+      description: `You are about to PERMANENTLY DELETE all data for:\n\n🏢 ${supplier?.supplier_name}${deletedWarning}\n\nThis will delete:\n✓ ALL jewellery entries (${supplier?.entry_count || 0} entries)\n✓ ALL settlements (${supplier?.settlement_count || 0} settlements)\n✓ ALL images from cloud storage\n\n⚠️ THIS ACTION CANNOT BE UNDONE!\n\nAre you absolutely sure?`,
       confirmText: 'Yes, Purge Everything',
       confirmVariant: 'destructive',
       onConfirm: async () => {
@@ -74,13 +65,13 @@ const PurgeModule = () => {
         setPurgeResult(null);
 
         try {
-          // Use new backend endpoint that handles everything
+          // Use backend endpoint that handles everything
           const response = await del(`/purge/supplier/${selectedSupplier}`);
 
           setPurgeResult(response.data);
 
           toast.success(
-            `✅ Successfully purged ${supplier.supplier_name}!\n` +
+            `✅ Successfully purged ${supplier?.supplier_name}!\n` +
             `📊 ${response.data.deleted_entries} entries\n` +
             `📋 ${response.data.deleted_settlements} settlements\n` +
             `🖼️ ${response.data.deleted_images} images`,
@@ -89,7 +80,7 @@ const PurgeModule = () => {
 
           // Refresh data and reset form
           setSelectedSupplier("");
-          await fetchData();
+          await fetchEligibleSuppliers();
 
           // Auto-clear result card after 5 seconds
           setTimeout(() => {
@@ -174,7 +165,12 @@ const PurgeModule = () => {
               </h2>
             </div>
 
-            {settledSuppliers.length === 0 ? (
+            {dataLoading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600 mx-auto mb-4"></div>
+                <p className="text-gray-500 dark:text-gray-400">Checking for eligible suppliers...</p>
+              </div>
+            ) : settledSuppliers.length === 0 ? (
               <div className="text-center py-12">
                 <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
                 <p className="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
@@ -199,11 +195,39 @@ const PurgeModule = () => {
                     <option value="">-- Select a Supplier --</option>
                     {settledSuppliers.map(supplier => (
                       <option key={supplier.supplier_id} value={supplier.supplier_id}>
-                        {supplier.supplier_name} (Balance: 0g / ₹0)
+                        {supplier.supplier_name} ({supplier.entry_count} entries, {supplier.settlement_count} settlements){supplier.is_deleted ? ' [DELETED]' : ''}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {/* Show selected supplier details */}
+                {selectedSupplier && (
+                  <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+                    {(() => {
+                      const supp = settledSuppliers.find(s => s.supplier_id === selectedSupplier);
+                      if (!supp) return null;
+                      return (
+                        <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
+                          <div className="flex justify-between">
+                            <span>Entries to delete:</span>
+                            <span className="font-medium text-gray-900 dark:text-white">{supp.entry_count}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Settlements to delete:</span>
+                            <span className="font-medium text-gray-900 dark:text-white">{supp.settlement_count}</span>
+                          </div>
+                          {supp.is_deleted && (
+                            <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 mt-2">
+                              <UserX className="w-4 h-4" />
+                              <span>Supplier was deleted but still has data</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
 
                 <Button
                   onClick={handlePurge}
