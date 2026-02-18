@@ -10,6 +10,7 @@ import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { toast } from "sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
+import ImageModal from "../components/ImageModal";
 import {
   ArrowLeft,
   FileDown,
@@ -949,56 +950,14 @@ const LedgerView = () => {
         )}
       </div>
 
-      {/* Image Modal */}
-      {/* Image Modal - Responsive with Zoom/Rotate Controls */}
-      <Dialog open={imageModal.open} onOpenChange={(open) => setImageModal({ ...imageModal, open })}>
-        <DialogContent className="p-0 max-w-[95vw] sm:max-w-[90vw] md:max-w-4xl w-full h-[80vh] sm:h-[85vh] gap-0">
-          {/* Mobile-Optimized Header with Controls */}
-          <div className="flex items-center justify-between px-4 py-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-            <DialogTitle className="text-sm sm:text-lg font-semibold p-0 truncate pr-4">
-              {imageModal.title}
-            </DialogTitle>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => {
-                  window.open(imageModal.url, '_blank');
-                }}
-                className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                title="Open in new tab"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Image Container with Controls */}
-          <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden group">
-            <img
-              src={imageModal.url}
-              alt={imageModal.title}
-              className="max-w-full max-h-[calc(80vh-120px)] sm:max-h-[calc(85vh-120px)] w-auto h-auto object-contain"
-            />
-
-            {/* Zoom/Rotate Controls - Bottom Right */}
-            <div className="absolute bottom-4 right-4 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity sm:opacity-100">
-              <button
-                onClick={() => {
-                  window.open(imageModal.url, '_blank');
-                }}
-                className="p-3 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-full shadow-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
-                title="Download / Open full size"
-              >
-                <Download className="w-5 h-5 text-gray-700 dark:text-gray-300" />
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile Hints */}
-          <div className="px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sm:hidden">
-            Tap image to view full size • Use two fingers to zoom
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Image Modal - Same nice modal as NotificationCenter with zoom/rotate/pan */}
+      {imageModal.open && (
+        <ImageModal
+          imageUrl={imageModal.url}
+          title={imageModal.title}
+          onClose={() => setImageModal({ ...imageModal, open: false })}
+        />
+      )}
 
       {/* Accessible Confirmation Dialog */}
       <ConfirmDialog

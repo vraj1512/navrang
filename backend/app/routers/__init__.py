@@ -41,6 +41,9 @@ from .webauthn import router as webauthn_router
 # 📦 DELIVERY TRACKING (QR Code)
 from .delivery import router as delivery_router
 
+# 🔒 SESSION MANAGEMENT (Security)
+from .sessions import router as sessions_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -76,4 +79,6 @@ __all__ = [
     "webauthn_router",
     # DELIVERY TRACKING
     "delivery_router",
+    # SESSION MANAGEMENT
+    "sessions_router",
 ]
