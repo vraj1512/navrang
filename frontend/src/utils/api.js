@@ -32,6 +32,7 @@ const sanitizeErrorMessage = (error) => {
   
   if (typeof detail === 'string') {
     // Block patterns that expose internal structure
+    // 🔒 SECURITY FIX: Added PII patterns (SRO, Aadhaar, PAN) to prevent sensitive data leakage
     const sensitivePatterns = [
       /File "/i,
       /Traceback/i,
@@ -44,6 +45,8 @@ const sanitizeErrorMessage = (error) => {
       /starlette/i,
       /fastapi/i,
       /motor/i,
+      /s\.r\.o\.|sro/i,           // SRO references (PII)
+      /aadhar|aadhaar|pan/i,       // PII patterns
       /validation error.*field/i,
       /field.*required/i,
       /field.*missing/i,
