@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -7,12 +7,13 @@ import ActivityFeed from '../components/dashboard/ActivityFeed';
 import GlobalSearch from '../components/GlobalSearch';
 import { Card } from '../components/ui/card';
 import BiometricSetupModal from '../components/BiometricSetupModal';
+import BiometricSettings from '../components/BiometricSettings';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2
+  Fingerprint, Trash2, ChevronDown, CheckCircle2
 } from 'lucide-react';
 
 /**
@@ -68,8 +69,21 @@ const Dashboard = () => {
     localStorage.setItem('darkMode', newMode.toString());
   };
 
-  // Biometric modal state
+  // Biometric state
   const [showBiometricModal, setShowBiometricModal] = useState(false);
+  const [showBiometricPopover, setShowBiometricPopover] = useState(false);
+  const biometricPopoverRef = useRef(null);
+
+  // Close popover when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (biometricPopoverRef.current && !biometricPopoverRef.current.contains(event.target)) {
+        setShowBiometricPopover(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -198,14 +212,38 @@ const Dashboard = () => {
             <div className="flex items-center gap-1 sm:gap-2">
               <GlobalSearch modules={searchModules} hasRole={hasSearchRole} />
               <NotificationSystem />
-              {/* Biometric/Passkey Setup Button */}
-              <button
-                onClick={() => setShowBiometricModal(true)}
-                className="p-1.5 sm:p-2 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-colors text-emerald-600 dark:text-emerald-400"
-                title="Setup Face ID / Touch ID"
-              >
-                <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
-              </button>
+
+              {/* Biometric/Passkey Button with Device List Popover */}
+              <div className="relative" ref={biometricPopoverRef}>
+                <button
+                  onClick={() => {
+                    if (user?.biometric_enabled) {
+                      setShowBiometricPopover(!showBiometricPopover);
+                    } else {
+                      setShowBiometricModal(true);
+                    }
+                  }}
+                  className={`p-1.5 sm:p-2 rounded-lg transition-colors relative ${
+                    user?.biometric_enabled
+                      ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50'
+                      : 'hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
+                  }`}
+                  title={user?.biometric_enabled ? 'View Passkeys' : 'Setup Face ID / Touch ID'}
+                >
+                  <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
+                  {user?.biometric_enabled && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-500 rounded-full"></span>
+                  )}
+                </button>
+
+                {/* Device List Popover */}
+                {showBiometricPopover && user?.biometric_enabled && (
+                  <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <BiometricSettings onClose={() => setShowBiometricPopover(false)} />
+                  </div>
+                )}
+              </div>
+
               <button
                 onClick={toggleDarkMode}
                 className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"

@@ -51,15 +51,16 @@ const BiometricSettings = ({ onClose }) => {
     setIsRegistering(true);
     try {
       localStorage.removeItem('biometric_setup_prompted');
-      
+
       const result = await registerBiometric();
-      
+
       if (result.success) {
         toast.success(result.message || 'Biometric authentication enabled!');
         await checkSupportAndLoadCredentials();
         if (refreshUser) {
           await refreshUser();
         }
+        // Don't close popover after adding - let user see the new device
       } else {
         toast.error(result.error || 'Failed to enable biometric authentication');
       }
@@ -75,12 +76,16 @@ const BiometricSettings = ({ onClose }) => {
     setDeletingId(credentialId);
     try {
       const result = await deleteCredential(credentialId);
-      
+
       if (result.success) {
         toast.success('Device removed successfully');
         await checkSupportAndLoadCredentials();
         if (refreshUser) {
           await refreshUser();
+        }
+        // Close popover if no more devices
+        if (credentials.length <= 1 && onClose) {
+          setTimeout(() => onClose(), 500);
         }
       } else {
         toast.error(result.error || 'Failed to remove device');

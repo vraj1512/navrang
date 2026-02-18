@@ -608,14 +608,21 @@ async def login_complete(
         )
 
         # Check sign count (clone detection)
+        # NOTE: Platform authenticators (Touch ID, Face ID, Windows Hello) often
+        # return sign_count = 0, meaning they don't support the counter feature.
+        # We only trigger clone detection if:
+        # 1. The stored count is > 0 (authenticator supports counters) AND
+        # 2. The new count is LESS than stored (counter went backwards = possible clone)
+        # This fixes the "Security anomaly detected" error on first login after registration.
         new_sign_count = verification_result.new_sign_count
+        stored_sign_count = credential["sign_count"]
 
-        if new_sign_count <= credential["sign_count"]:
+        if stored_sign_count > 0 and new_sign_count < stored_sign_count:
             # Possible cloned authenticator - SECURITY ALERT
             logging.error(
                 f"WebAuthn sign count anomaly detected! "
                 f"User: {user_id}, Credential: {raw_id_b64[:16]}..., "
-                f"Old count: {credential['sign_count']}, New count: {new_sign_count}"
+                f"Old count: {stored_sign_count}, New count: {new_sign_count}"
             )
 
             # AUDIT LOG - SECURITY ALERT
@@ -626,7 +633,7 @@ async def login_complete(
                 user=user,
                 details={
                     "credential_id": raw_id_b64[:16] + "...",
-                    "old_sign_count": credential["sign_count"],
+                    "old_sign_count": stored_sign_count,
                     "new_sign_count": new_sign_count,
                     "severity": "high"
                 }
@@ -636,6 +643,10 @@ async def login_complete(
                 status_code=401,
                 detail="Authentication failed: Security anomaly detected"
             )
+
+        # Log if authenticator doesn't support counter (for debugging)
+        if stored_sign_count == 0 and new_sign_count == 0:
+            logging.info(f"WebAuthn: Authenticator doesn't support sign counter for user {user_id}")
 
         # Update sign count and last used timestamp
         await database.db.webauthn_credentials.update_one(
