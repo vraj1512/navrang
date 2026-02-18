@@ -12,7 +12,7 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint
+  Fingerprint, Trash2
 } from 'lucide-react';
 
 /**
@@ -123,6 +123,7 @@ const Dashboard = () => {
     { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'text-rose-600' },
     { label: 'Export Center', path: '/export-center', icon: Download, color: 'text-cyan-600' },
     { label: 'Data Management', path: '/data-management', icon: Database, color: 'text-gray-600' },
+    { label: 'Purge Module', path: '/purge', icon: Trash2, color: 'text-red-700' },
     { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' }
   ] : [];
 
@@ -173,6 +174,7 @@ const Dashboard = () => {
         { title: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft },
         { title: 'Export Center', path: '/export-center', icon: Download },
         { title: 'Data Management', path: '/data-management', icon: Database },
+        { title: 'Purge Module', path: '/purge', icon: Trash2 },
         { title: 'R2 Images', path: '/r2-images', icon: Image }
       ]
     }] : [])
