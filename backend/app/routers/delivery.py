@@ -11,6 +11,18 @@ import logging
 import secrets
 import io
 
+# 🔒 SECURITY FIX: Import Limiter for rate limiting public delivery endpoints
+# Using separate limiter instance with in-memory storage (simple, no shared state needed)
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+# Create dedicated limiter for delivery endpoints
+# In-memory storage is acceptable here since:
+# 1. These are public endpoints with low traffic (only when QR codes are scanned)
+# 2. Rate limit reset on restart is acceptable for this use case
+# 3. Avoids complexity of sharing the main app's limiter state
+limiter = Limiter(key_func=get_remote_address)
+
 from app import database
 from app.services.cache_service import invalidate_cache
 from app.dependencies import get_current_user
@@ -47,6 +59,7 @@ async def get_voucher_by_token(voucher_type: str, token: str):
 
 
 @router.get("/delivery/{voucher_type}/{token}", response_class=HTMLResponse)
+@limiter.limit("30/minute")  # 🔒 SECURITY FIX: Rate limit prevents scraping of delivery pages
 async def delivery_confirmation_page(
     voucher_type: str,
     token: str,
@@ -237,6 +250,7 @@ async def delivery_confirmation_page(
 
 
 @router.post("/delivery/{voucher_type}/{token}/confirm")
+@limiter.limit("10/minute")  # 🔒 SECURITY FIX: Rate limit prevents spam/brute force on public endpoint
 async def confirm_delivery(
     voucher_type: str,
     token: str,

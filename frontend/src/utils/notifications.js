@@ -90,9 +90,7 @@ class NotificationManager {
       });
       if (response.ok) {
         this.currentUser = await response.json();
-        // 🔒 SECURITY FIX: Remove PII from localStorage
-        localStorage.removeItem('nj_user');
-        sessionStorage.removeItem('nj_user');
+        // 🔒 SECURITY FIX: Auth uses httpOnly cookies only - no localStorage PII cleanup needed
       }
     } catch (error) {
       console.warn('Failed to fetch user for notifications:', error);

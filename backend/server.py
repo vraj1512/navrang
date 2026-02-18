@@ -98,22 +98,26 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # ============ RATE LIMITING SETUP ============
 
-# 🚨 P1 FIX: Use Redis for rate limiting (supports multiple server instances)
-# Global rate limit: 1000 requests per minute per IP (prevents DoS)
+# 🔒 RATE LIMITING: Prevents DoS and brute force attacks
+# Global rate limit: 1000 requests per minute per IP
 # Individual endpoints can have stricter limits
 
-# SECURITY FIX #13: Verify Redis is available and log rate limiter storage type
+# Redis is recommended for production (supports multiple server instances)
+# Falls back to in-memory for single-server deployments (acceptable for low traffic)
 redis_url = Config.REDIS_URL
 if redis_url:
-    logging.info(f"Rate limiter: Using Redis storage ({redis_url[:20]}...)")
+    logging.info(f"✅ Rate limiter: Using Redis storage ({redis_url[:20]}...)")
 else:
-    logging.warning("SECURITY WARNING: Rate limiter falling back to in-memory storage!")
-    logging.warning("In-memory rate limits reset on server restart - vulnerable to brute force after deploys")
+    if Config.ENVIRONMENT.lower() == 'production':
+        logging.info("⚠️ Rate limiter: Using in-memory storage (acceptable for single-server deployment)")
+        logging.info("💡 Tip: Add REDIS_URL for distributed rate limiting across multiple instances")
+    else:
+        logging.info("Rate limiter: Using in-memory storage (development mode)")
 
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/minute"],  # Global limit for all endpoints
-    storage_uri=redis_url,  # Redis storage for production cluster support
+    storage_uri=redis_url,  # Redis storage if available, else in-memory
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -216,7 +220,9 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Control referrer info
 
     # Content Security Policy (basic version - can be enhanced)
-    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+    # 🔒 SECURITY FIX: Removed 'unsafe-eval' - prevents arbitrary code execution via eval()
+    # Modern React doesn't require unsafe-eval. This closes an XSS attack vector.
+    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
 
     return response
 

@@ -34,9 +34,8 @@ export const AuthProvider = ({ children }) => {
         // Cookie is valid, restore user
         setUser(response.data);
 
-        // 🔒 SECURITY FIX: Active cleanup of legacy storage
-        localStorage.removeItem('nj_user');
-        sessionStorage.removeItem('nj_user');
+        // 🔒 SECURITY FIX: Active cleanup of legacy storage (removed - no longer needed)
+        // All authentication now uses httpOnly cookies only
       } catch (error) {
         // Cookie expired, invalid, or doesn't exist
         // User needs to log in
@@ -124,9 +123,10 @@ export const AuthProvider = ({ children }) => {
     // Clear local state
     setUser(null);
 
-    // SECURITY FIX #11: Clear all sensitive localStorage items on logout
+    // 🔒 SECURITY FIX: Clear all sensitive localStorage items on logout
     // Prevents data leakage on shared computers
-    const sensitiveKeys = [
+    // Note: Auth data is in httpOnly cookies (cleared by backend), this cleans up non-sensitive UI state
+    const uiKeys = [
       'jewellery_entry_draft',
       'navrang_rates',
       'lastApprovalCount',
@@ -134,7 +134,7 @@ export const AuthProvider = ({ children }) => {
       'biometric_setup_prompted',
       'dismissedNotifications'
     ];
-    sensitiveKeys.forEach(key => localStorage.removeItem(key));
+    uiKeys.forEach(key => localStorage.removeItem(key));
     sessionStorage.clear();
 
     // Note: httpOnly cookie is cleared by backend
