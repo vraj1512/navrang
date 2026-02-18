@@ -642,3 +642,116 @@ def validate_uuid_param(param_name: str = "id"):
             return await func(*args, **kwargs)
         return wrapper
     return decorator
+
+
+# ============================================================================
+# SESSION MANAGEMENT UTILITIES
+# ============================================================================
+
+import hashlib
+
+
+# ============================================================================
+# SESSION MANAGEMENT UTILITIES
+# ============================================================================
+
+
+def parse_user_agent(user_agent: str) -> dict:
+    """
+    Extract device type, browser, OS from user agent string.
+
+    Args:
+        user_agent: User-Agent header string
+
+    Returns:
+        dict with device_type, browser, os keys
+    """
+    ua_lower = user_agent.lower()
+
+    # Detect device type
+    device_type = "desktop"
+    if any(mobile in ua_lower for mobile in ["mobile", "android", "iphone", "ipod"]):
+        device_type = "mobile"
+    elif any(tablet in ua_lower for tablet in ["ipad", "tablet"]):
+        device_type = "tablet"
+
+    # Detect browser
+    browser = "unknown"
+    if "edg/" in ua_lower or "edge/" in ua_lower:
+        browser = "Edge"
+    elif "chrome/" in ua_lower and "edg/" not in ua_lower:
+        browser = "Chrome"
+    elif "safari/" in ua_lower and "chrome/" not in ua_lower:
+        browser = "Safari"
+    elif "firefox/" in ua_lower:
+        browser = "Firefox"
+    elif "opr/" in ua_lower or "opera/" in ua_lower:
+        browser = "Opera"
+
+    # Detect OS
+    os = "unknown"
+    if "windows" in ua_lower:
+        os = "Windows"
+    elif "mac os x" in ua_lower or "macos" in ua_lower:
+        os = "macOS"
+    elif "linux" in ua_lower:
+        os = "Linux"
+    elif "android" in ua_lower:
+        os = "Android"
+    elif "iphone" in ua_lower or "ipad" in ua_lower:
+        os = "iOS"
+
+    return {
+        "device_type": device_type,
+        "browser": browser,
+        "os": os
+    }
+
+
+def get_location_from_ip(ip_address: str) -> str:
+    """
+    Get basic location info from IP address.
+
+    Args:
+        ip_address: IP address string
+
+    Returns:
+        str: Location description
+    """
+    if ip_address == "127.0.0.1" or ip_address == "::1" or ip_address.startswith("192.168."):
+        return "Local Network"
+    # For production, integrate with geo IP service like ipinfo.io, maxmind, etc.
+    return "Unknown Location"
+
+
+def hash_string(input_string: str) -> str:
+    """
+    Hash a string using SHA256 for session identification.
+
+    Args:
+        input_string: String to hash (e.g., JWT token)
+
+    Returns:
+        str: Hexadecimal hash of the input
+    """
+    return hashlib.sha256(input_string.encode()).hexdigest()
+
+
+def validate_uuid(uuid_str: str, param_name: str = "id") -> tuple[bool, str]:
+    """
+    Validate UUID format.
+
+    Args:
+        uuid_str: UUID string to validate
+        param_name: Parameter name for error message
+
+    Returns:
+        tuple[bool, str]: (is_valid, error_message)
+    """
+    import re
+    uuid_pattern = r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+
+    if not re.match(uuid_pattern, uuid_str.lower()):
+        return False, f"Invalid {param_name} format. Expected UUID."
+
+    return True, ""

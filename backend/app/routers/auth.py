@@ -208,6 +208,51 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     response.set_cookie(**cookie_params)
 
+    # 🔒 SESSION MANAGEMENT: Create session record after successful login
+    try:
+        from app.models.session import SessionCreate
+        from app.utils.security import parse_user_agent, get_location_from_ip, hash_string
+        from datetime import timedelta
+
+        # Calculate expiration time
+        expires_at = (datetime.utcnow() + token_expires).isoformat()
+
+        session_data = SessionCreate(
+            user_id=user["id"],
+            username=user["username"],
+            full_name=user["full_name"],
+            session_token=access_token,
+            user_agent=request.headers.get("user-agent", ""),
+            ip_address=client_ip,
+            expires_at=expires_at
+        )
+
+        # Insert session directly (skip session creation endpoint to avoid circular auth)
+        device_info = parse_user_agent(session_data.user_agent)
+        location = get_location_from_ip(session_data.ip_address)
+
+        from app.models.session import UserSession
+
+        session = UserSession(
+            user_id=session_data.user_id,
+            username=session_data.username,
+            full_name=session_data.full_name,
+            session_token=hash_string(session_data.session_token)[:16],
+            user_agent=session_data.user_agent,
+            device_type=device_info["device_type"],
+            browser=device_info["browser"],
+            os=device_info["os"],
+            ip_address=session_data.ip_address,
+            location=location,
+            expires_at=session_data.expires_at,
+            is_active=True
+        )
+
+        await database.db.sessions.insert_one(session.dict())
+    except Exception as e:
+        # Don't fail login if session creation fails
+        logging.warning(f"Failed to create session record: {e}")
+
     # P1 FIX: Don't return token in response body - httpOnly cookie is sufficient
     # Returning token in body could expose it via XSS, browser extensions, or logs
     # Frontend should use the cookie which is automatically sent with requests
@@ -280,5 +325,24 @@ async def logout(
     # Also try to delete without domain (defense in depth)
     # This ensures cookie is deleted even if domain mismatch
     response.delete_cookie("access_token", path="/")
+
+    # 🔒 SESSION MANAGEMENT: Mark current session as inactive
+    try:
+        from app.utils.security import hash_string
+        token_hash = hash_string(access_token)[:16] if access_token else None
+
+        if token_hash:
+            await database.db.sessions.update_one(
+                {"session_token": token_hash, "user_id": current_user.get("id")},
+                {
+                    "$set": {
+                        "is_active": False,
+                        "revoked": True,
+                        "revoke_reason": "user_logout"
+                    }
+                }
+            )
+    except Exception as e:
+        logging.warning(f"Failed to update session on logout: {e}")
 
     return {"message": "Successfully logged out"}

@@ -60,6 +60,8 @@ from app.routers import (
     webauthn_router,
     # 📦 DELIVERY TRACKING (QR Code)
     delivery_router,
+    # 🔒 SESSION MANAGEMENT
+    sessions_router,
 )
 
 # Validate configuration on startup
@@ -166,7 +168,10 @@ app.include_router(webauthn_router, prefix="/api")
 # 📦 DELIVERY TRACKING (QR Code) - NO /api prefix, public endpoints
 app.include_router(delivery_router)
 
-logging.info("✅ All 140+ API endpoints loaded across 24 routers (including AI Services, WebAuthn & Delivery Tracking)")
+# 🔒 SESSION MANAGEMENT
+app.include_router(sessions_router, prefix="/api")
+
+logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
 
 # ============ CORS CONFIGURATION ============
 

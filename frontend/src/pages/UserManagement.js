@@ -11,6 +11,7 @@ import { get, post, put, del } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
 import ConfirmDialog from '../components/ConfirmDialog';
+import SessionManager from '../components/SessionManager';
 
 const UserManagement = () => {
   const navigate = useNavigate();
@@ -789,6 +790,20 @@ const UserManagement = () => {
             </div>
           </div>
         </Card>
+
+        {/* Session Management - Admin Only */}
+        {isAdmin() && (
+          <Card className="mt-8 p-6 border border-purple-200 dark:border-purple-800 shadow-sm bg-purple-50 dark:bg-purple-900/20">
+            <div className="flex items-center gap-2 mb-4">
+              <span className="text-xl">🔒</span>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Session Management</h3>
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+              Monitor and remotely revoke user sessions. Use this if you suspect a user's credentials have been compromised.
+            </p>
+            <SessionManager userId={user?.id} userName={user?.full_name} isAdmin={isAdmin()} />
+          </Card>
+        )}
       </div>
 
       {/* Accessible Confirmation Dialog */}
