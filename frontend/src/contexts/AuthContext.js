@@ -159,6 +159,23 @@ export const AuthProvider = ({ children }) => {
     return allowedModules.includes(moduleId);
   };
 
+  /**
+   * Refresh user data from server (used after biometric setup, etc.)
+   * @returns {Promise<boolean>} True if refresh successful
+   */
+  const refreshUser = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
+        withCredentials: true
+      });
+      setUser(response.data);
+      return true;
+    } catch (error) {
+      console.error('Failed to refresh user:', error);
+      return false;
+    }
+  };
+
   const value = {
     user,
     isLoading,
@@ -166,6 +183,7 @@ export const AuthProvider = ({ children }) => {
     login,
     loginWithBiometric, // NEW: Biometric login function
     logout,
+    refreshUser, // NEW: Refresh user data from server
     hasRole,
     isAdmin,
     isStaff,
