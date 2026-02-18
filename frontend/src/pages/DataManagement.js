@@ -132,18 +132,36 @@ const DataManagement = () => {
       const response = await get(`${collection.endpoint}?page=${currentPage}&page_size=${pageSize}`);
 
 
-      // All backend endpoints use paginate_results and return { items, total, total_pages, ... }
-      if (response.data && response.data.items) {
-        setEntries(response.data.items);
-        setTotalPages(response.data.total_pages || 1);
-        setTotalItems(response.data.total || 0);
-      } else {
-        console.error('Unexpected response format (expected paginated):', response.data);
-        toast.error('Unexpected data format received');
-        setEntries([]);
-        setTotalPages(1);
-        setTotalItems(0);
+      // Handle different response formats from backend
+      // - Most endpoints return { items, total, total_pages, ... }
+      // - Customers endpoint returns { customers, total, total_pages, ... }
+      let items = [];
+      let totalPages = 1;
+      let totalItems = 0;
+
+      if (response.data) {
+        // Check for 'items' first (standard format)
+        if (response.data.items) {
+          items = response.data.items;
+          totalPages = response.data.total_pages || 1;
+          totalItems = response.data.total || 0;
+        }
+        // Check for 'customers' (customers endpoint specific)
+        else if (response.data.customers) {
+          items = response.data.customers;
+          totalPages = response.data.total_pages || 1;
+          totalItems = response.data.total || 0;
+        }
+        // Fallback: check for array directly
+        else if (Array.isArray(response.data)) {
+          items = response.data;
+          totalItems = items.length;
+        }
       }
+
+      setEntries(items);
+      setTotalPages(totalPages);
+      setTotalItems(totalItems);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error(`Failed to load ${selectedCollection}`);
