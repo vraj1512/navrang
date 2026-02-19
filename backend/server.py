@@ -81,6 +81,39 @@ app = FastAPI(
     redoc_url="/api/redoc"
 )
 
+# ============ CORS MUST BE FIRST MIDDLEWARE ============
+# CRITICAL: CORS middleware must be added BEFORE any BaseHTTPMiddleware
+# Otherwise, error responses from other middlewares won't include CORS headers
+cors_origins = Config.CORS_ORIGINS
+
+if cors_origins:
+    from starlette.middleware.cors import CORSMiddleware
+
+    ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    ALLOWED_HEADERS = [
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "Accept",
+        "Origin",
+        "Access-Control-Request-Method",
+        "Access-Control-Request-Headers",
+        "X-Request-ID"
+    ]
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=ALLOWED_METHODS,
+        allow_headers=ALLOWED_HEADERS,
+        expose_headers=["X-Request-ID", "Content-Disposition"]
+    )
+    logging.info(f"✅ CORS enabled for origins: {cors_origins}")
+else:
+    raise ValueError("❌ CRITICAL: CORS_ORIGINS must be configured")
+
+# Other middlewares added AFTER CORS
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
 
@@ -172,40 +205,6 @@ app.include_router(delivery_router)
 app.include_router(sessions_router, prefix="/api")
 
 logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
-
-# ============ CORS CONFIGURATION ============
-
-# Use CORS settings from Config which already handles validation and defaults
-cors_origins = Config.CORS_ORIGINS
-
-if cors_origins:
-    from starlette.middleware.cors import CORSMiddleware
-
-    # P1 FIX: Use explicit list of allowed methods and headers instead of wildcard
-    # Wildcard allows any method/header which could be abused
-    ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-    ALLOWED_HEADERS = [
-        "Content-Type",
-        "Authorization",
-        "X-Requested-With",
-        "Accept",
-        "Origin",
-        "Access-Control-Request-Method",
-        "Access-Control-Request-Headers",
-        "X-Request-ID"
-    ]
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=cors_origins,
-        allow_credentials=True,
-        allow_methods=ALLOWED_METHODS,
-        allow_headers=ALLOWED_HEADERS,
-        expose_headers=["X-Request-ID", "Content-Disposition"]
-    )
-    logging.info(f"✅ CORS enabled for origins: {cors_origins}")
-    logging.info(f"✅ CORS methods: {ALLOWED_METHODS}")
-    logging.info(f"✅ CORS headers: {ALLOWED_HEADERS}")
 
 # P1 FIX: Add security headers middleware
 @app.middleware("http")
