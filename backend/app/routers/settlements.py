@@ -95,7 +95,7 @@ async def create_settlement(
             async with await client.start_session() as session:
                 async with session.start_transaction():
                     # Insert settlement within transaction
-                    logging.info(f"Creating settlement {settlement_obj.settlement_number} in transaction")
+                    logging.info(f"Creating settlement {settlement_obj.id} in transaction")
                     await database.db.settlements.insert_one(settlement_dict, session=session)
 
                     # If you need to update supplier balance or other collections atomically,
@@ -114,7 +114,7 @@ async def create_settlement(
         await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")
         await invalidate_cache("ledger:*")  # Also invalidate general ledger cache
 
-        logging.info(f"Settlement {settlement_obj.settlement_number} created successfully")
+        logging.info(f"Settlement {settlement_obj.id} created successfully")
         return settlement_obj
     except HTTPException:
         raise
@@ -279,7 +279,7 @@ async def update_settlement(
             resource_id=settlement_id,
             user=current_user,
             details={
-                "settlement_number": settlement_obj.settlement_number,
+                "settlement_number": settlement_obj.id,
                 "old_amount": old_amount,
                 "new_amount": new_amount,
                 "amount_change_percent": round(amount_change_percent, 2),
@@ -346,7 +346,7 @@ async def delete_settlement(
         resource_id=settlement_id,
         user=current_user,
         details={
-            "settlement_number": settlement.get("settlement_number"),
+            "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
             "amount": settlement.get("total_amount")
         }
@@ -451,7 +451,7 @@ async def lock_settlement(
         resource_id=settlement_id,
         user=current_user,
         details={
-            "settlement_number": settlement.get("settlement_number"),
+            "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
             "amount": settlement.get("total_amount")
         }
@@ -507,7 +507,7 @@ async def unlock_settlement(
         resource_id=settlement_id,
         user=current_user,
         details={
-            "settlement_number": settlement.get("settlement_number"),
+            "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
             "amount": settlement.get("total_amount"),
             "unlock_reason": reason
