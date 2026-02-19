@@ -62,6 +62,8 @@ from app.routers import (
     delivery_router,
     # 🔒 SESSION MANAGEMENT
     sessions_router,
+    # 📦 KARAT ERP - STOCK MODULE
+    stock_router,
 )
 
 # Validate configuration on startup
@@ -203,6 +205,9 @@ app.include_router(delivery_router)
 
 # 🔒 SESSION MANAGEMENT
 app.include_router(sessions_router, prefix="/api")
+
+# 📦 KARAT ERP - STOCK MODULE
+app.include_router(stock_router, prefix="/api")
 
 logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
 

@@ -13,7 +13,7 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2
+  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box
 } from 'lucide-react';
 
 /**
@@ -93,10 +93,10 @@ const Dashboard = () => {
 
   // Quick Actions - For staff adding stock
   const quickActions = [
+    { title: 'Stock', icon: Box, path: '/stock', color: 'bg-amber-500', desc: 'Stock & Barcode' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
-    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
-    { title: 'Customers', icon: Users, path: '/customers', color: 'bg-amber-600', desc: 'Customer list' }
+    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' }
   ];
 
   // Hub Dashboards - Specialized views
@@ -110,6 +110,7 @@ const Dashboard = () => {
 
   // All modules navigation
   const allModules = [
+    { label: '📦 Stock', path: '/stock', icon: Box, color: 'text-amber-600' },
     { label: 'All Orders', path: '/orders', icon: Package, color: 'text-blue-600' },
     { label: 'Suppliers', path: '/suppliers', icon: Users, color: 'text-purple-600' },
     { label: 'Customers', path: '/customers', icon: Users, color: 'text-amber-600' },

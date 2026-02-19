@@ -69,6 +69,10 @@ const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const GoldRatesPage = lazy(() => import("./pages/GoldRatesPage"));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 
+// 📦 KARAT ERP - Stock Module
+const StockEntry = lazy(() => import("./stock/StockEntry"));
+const StockList = lazy(() => import("./stock/StockList"));
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -547,6 +551,40 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <ExportCenterPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* ═══════════════════════════════════════════════════════════════
+                📦 KARAT ERP - STOCK MODULE
+                ═══════════════════════════════════════════════════════════════ */}
+
+            {/* Stock List - Browse All Stock Items */}
+            <Route
+              path="/stock"
+              element={
+                <ProtectedRoute>
+                  <StockList />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Stock Entry - Add New Stock Item */}
+            <Route
+              path="/stock/new"
+              element={
+                <ProtectedRoute>
+                  <StockEntry />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Stock Detail - View Single Item */}
+            <Route
+              path="/stock/:barcode"
+              element={
+                <ProtectedRoute>
+                  <StockList />
                 </ProtectedRoute>
               }
             />
