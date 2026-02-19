@@ -212,9 +212,8 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     try:
         from app.models.session import SessionCreate
         from app.utils.security import parse_user_agent, get_location_from_ip, hash_string
-        from datetime import timedelta
 
-        # Calculate expiration time
+        # Calculate expiration time (timedelta already imported at top of file)
         expires_at = (datetime.utcnow() + token_expires).isoformat()
 
         session_data = SessionCreate(
