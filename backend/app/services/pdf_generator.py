@@ -401,7 +401,12 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     # Extract data securely with sanitization
     voucher_date = settlement_data.get('settlement_date', datetime.now().isoformat())
     full_voucher_id = settlement_data.get('id', 'N/A')
-    voucher_id = full_voucher_id[-6:] if len(full_voucher_id) > 6 else full_voucher_id
+    # Use voucher_number if available (e.g., SET-25-0001), else fall back to UUID suffix
+    voucher_number = settlement_data.get('voucher_number')
+    if voucher_number:
+        voucher_id = voucher_number  # Use human-readable voucher number
+    else:
+        voucher_id = full_voucher_id[-6:].upper() if len(full_voucher_id) > 6 else full_voucher_id.upper()
     settlement_type = sanitize_pdf_text(settlement_data.get('settlement_type', 'Fine'), 'description')
 
     try:
@@ -679,103 +684,80 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     story.append(Spacer(1, 5))
     story.append(timestamp)
 
-    # ==================== PARCEL BOX + QR CODE SECTION ====================
-    # SEPARATE boxes: Parcel Box (6cm x 6.2cm) + QR Code Box (4cm x 6.2cm)
-    # User cuts parcel box to paste on package, QR box goes inside package
+    # ==================== SINGLE PARCEL TAG WITH QR ====================
+    # ONE simple tag: 6cm x 8cm with QR embedded
+    # Cut and paste on parcel box
 
     story.append(Spacer(1, 0.3*cm))
 
-    # Styles for sticker (Compact)
-    sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_LEFT)
-    sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_CENTER)
-
-    # PARCEL BOX CONTENT (Left side - 6cm x 6.2cm - ORIGINAL SIZE)
-    parcel_box_content = [
-        Paragraph(f"To, <b>{customer_name.upper()}</b>", sticker_style_left),
-        Paragraph(f"{customer_address}", sticker_style_left),
-        Paragraph(f"MO NO: {phone}", sticker_style_left),
-        Spacer(1, 3),
-        Paragraph(f"INS: <b>{insurance_amount:,.2f}</b>", sticker_style_left),
-        Paragraph(f"({amount_in_words[:40]}...)" if len(amount_in_words) > 40 else f"({amount_in_words})",
-                  ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
-        Spacer(1, 3),
-        Paragraph("────────────────────────────", sticker_style_center),
-        Spacer(1, 2),
-        Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_center),
-        Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
-        Paragraph("9898235406 / 9429159819", sticker_style_center),
-        Spacer(1, 2),
-        Paragraph(f"<b>Voucher No:- {voucher_id.upper()}</b>", sticker_style_center),
-    ]
+    # Styles for tag
+    tag_style_left = ParagraphStyle('TagLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=9, alignment=TA_LEFT)
+    tag_style_center = ParagraphStyle('TagCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=9, alignment=TA_CENTER)
+    tag_style_bold = ParagraphStyle('TagBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=9, alignment=TA_CENTER)
 
     # Generate QR code URL
     qr_url = f"{DELIVERY_BASE_URL}/delivery/settlement/{delivery_token}"
-    qr_buffer = generate_qr_code_image(qr_url, size=90)
+    qr_buffer = generate_qr_code_image(qr_url, size=80)
 
     # Create QR code image for PDF
-    qr_image = Image(qr_buffer, width=2.5*cm, height=2.5*cm)
+    qr_image = Image(qr_buffer, width=2*cm, height=2*cm)
 
-    # QR CODE BOX CONTENT - Bilingual text (English + Gujarati)
-    qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, alignment=TA_CENTER)
-    qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7, leading=9, alignment=TA_CENTER)
-    qr_style_tiny = ParagraphStyle('QRTiny', parent=styles['Normal'], fontName='Helvetica', fontSize=6, leading=8, alignment=TA_CENTER)
-
-    # Bilingual text: English and Gujarati
-    # Gujarati: "દાગીનાની ડિલિવરી નોંધવા અને નવરંગ જ્વેલર્સને જાણ કરવા માટે QR કોડ સ્કેન કરો"
-    # Translation: "Scan QR code to note the jewellery delivery and inform Navrang Jewellers"
-    qr_box_content = [
-        Spacer(1, 5),
-        Paragraph("<b>SCAN QR CODE</b>", qr_style_bold),
-        Paragraph("<b>સ્કેન કરો</b>", qr_style_bold),
+    # SINGLE TAG CONTENT - All in one box
+    # Left side: Recipient info | Right side: QR code
+    left_content = [
+        Paragraph(f"To: <b>{customer_name.upper()}</b>", tag_style_left),
+        Paragraph(f"{customer_address[:40]}", tag_style_left) if len(customer_address) > 40 else Paragraph(f"{customer_address}", tag_style_left),
+        Paragraph(f"Ph: {phone}", tag_style_left),
         Spacer(1, 3),
-        qr_image,
-        Spacer(1, 4),
-        Paragraph("દાગીનાની ડિલિવરી", qr_style_tiny),
-        Paragraph("નોંધવા અને નવરંગ", qr_style_tiny),
-        Paragraph("જ્વેલર્સને જાણ કરવા", qr_style_tiny),
-        Paragraph("માટે QR સ્કેન કરો", qr_style_tiny),
+        Paragraph(f"Value: Rs. {insurance_amount:,.0f}", tag_style_left),
         Spacer(1, 3),
-        Paragraph(f"#{voucher_id}", qr_style_center),
+        Paragraph("─" * 25, tag_style_center),
+        Paragraph(f"<b>{COMPANY_NAME}</b>", tag_style_bold),
+        Paragraph("Junagadh | 9898235406", tag_style_center),
+        Spacer(1, 2),
+        Paragraph(f"<b>Voucher: {voucher_id.upper()}</b>", tag_style_bold),
     ]
 
-    # PARCEL BOX - Original 6cm x 6.2cm
-    parcel_table = Table([[parcel_box_content]], colWidths=[6*cm], rowHeights=[6.2*cm])
-    parcel_table.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1.5, colors.black),      # Thick black border
+    right_content = [
+        Paragraph("<b>SCAN TO</b>", tag_style_bold),
+        Paragraph("<b>CONFIRM</b>", tag_style_bold),
+        Spacer(1, 2),
+        qr_image,
+        Spacer(1, 2),
+        Paragraph(f"#{voucher_id}", tag_style_center),
+    ]
+
+    # Create side-by-side layout within single tag
+    left_table = Table([[left_content]], colWidths=[4*cm])
+    left_table.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('LEFTPADDING', (0,0), (-1,-1), 5),
-        ('RIGHTPADDING', (0,0), (-1,-1), 5),
-        ('TOPPADDING', (0,0), (-1,-1), 5),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+        ('LEFTPADDING', (0,0), (-1,-1), 3),
+        ('RIGHTPADDING', (0,0), (-1,-1), 3),
     ]))
 
-    # QR CODE BOX - 4cm x 6.2cm (same height as parcel)
-    qr_table = Table([[qr_box_content]], colWidths=[4*cm], rowHeights=[6.2*cm])
-    qr_table.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1.5, THEME_COLOR),       # Maroon border
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    right_table = Table([[right_content]], colWidths=[2.2*cm])
+    right_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#FFF5F5')),
+    ]))
+
+    # SINGLE TAG - 6.2cm x 5cm
+    tag_data = [[left_table, right_table]]
+    tag_table = Table(tag_data, colWidths=[4*cm, 2.2*cm], rowHeights=[5*cm])
+    tag_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 2, colors.black),         # Single thick border
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (-1,-1), 3),
         ('RIGHTPADDING', (0,0), (-1,-1), 3),
         ('TOPPADDING', (0,0), (-1,-1), 3),
         ('BOTTOMPADDING', (0,0), (-1,-1), 3),
-        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#FFF9F9')),
+        ('LINEAFTER', (0,0), (0,-1), 1, colors.HexColor('#8B0000')),  # Divider line
     ]))
+    story.append(tag_table)
 
-    # COMBINED TABLE: Parcel Box (left) | QR Code (right) - side by side
-    combined_data = [[parcel_table, qr_table]]
-    combined_table = Table(combined_data, colWidths=[6*cm, 4*cm])
-    combined_table.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('LEFTPADDING', (0,0), (-1,-1), 0),
-        ('RIGHTPADDING', (0,0), (-1,-1), 0),
-        ('TOPPADDING', (0,0), (-1,-1), 0),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 0),
-    ]))
-    story.append(combined_table)
-
-    # Cut instruction - bilingual
-    cut_instruction = Paragraph("✂️ Cut along borders | Parcel box → paste on package | QR box → keep inside",
+    # Cut instruction
+    cut_instruction = Paragraph("Cut along border and paste on parcel",
                                  ParagraphStyle('CutNote', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER))
     story.append(Spacer(1, 2))
     story.append(cut_instruction)
