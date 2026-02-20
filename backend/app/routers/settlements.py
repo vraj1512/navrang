@@ -3,7 +3,7 @@ Settlements API Routes
 Supplier settlement tracking and ledger management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import Union
 import logging
@@ -32,6 +32,44 @@ router = APIRouter()
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
+def get_financial_year() -> str:
+    """
+    Get current financial year (April-March cycle).
+    Returns 2-digit year string (e.g., "25" for FY2025-26)
+    """
+    today = date.today()
+    # Financial year starts in April
+    if today.month >= 4:
+        return str(today.year)[2:]  # e.g., 2025 -> "25"
+    else:
+        return str(today.year - 1)[2:]  # e.g., 2024 -> "24"
+
+
+async def generate_voucher_number() -> str:
+    """
+    Generate sequential voucher number for settlements.
+    Format: SET-{FY}-{SEQUENCE}
+    Example: SET-25-0001
+
+    Uses MongoDB atomic counter for thread-safety.
+    """
+    from pymongo import ReturnDocument
+
+    fy = get_financial_year()
+    counter_id = f"voucher_settlement_{fy}"
+
+    # ATOMIC INCREMENT - guaranteed unique across concurrent requests
+    counter_doc = await database.db.counters.find_one_and_update(
+        {"_id": counter_id},
+        {"$inc": {"sequence": 1}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER
+    )
+
+    sequence_number = counter_doc["sequence"]
+    return f"SET-{fy}-{sequence_number:04d}"
+
+
 @router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
 @limiter.limit("30/minute")  # Rate limit settlements to prevent abuse
 async def create_settlement(
@@ -51,6 +89,9 @@ async def create_settlement(
     """
     try:
         settlement_obj = Settlement(**settlement.dict())
+
+        # Generate human-readable voucher number (e.g., SET-25-0001)
+        settlement_obj.voucher_number = await generate_voucher_number()
 
         # Validate supplier exists and name matches
         # CRITICAL FIX #19: Check that supplier exists AND is not deleted

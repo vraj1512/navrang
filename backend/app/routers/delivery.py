@@ -122,32 +122,52 @@ async def delivery_landing_page(request: Request):
     return HTMLResponse(content=html_content)
 
 
-@router.get("/api/delivery/lookup/{voucher_suffix}")
-async def lookup_voucher_by_suffix(voucher_suffix: str):
+@router.get("/api/delivery/lookup/{voucher_input}")
+async def lookup_voucher_by_suffix(voucher_input: str):
     """
-    Look up a voucher by its suffix (last 6 digits) and return redirect URL.
+    Look up a voucher by its number or suffix and return redirect URL.
     Used for manual entry when QR code doesn't work.
-    """
-    voucher_suffix = voucher_suffix.upper().strip()
 
-    if len(voucher_suffix) < 4:
+    Supports:
+    - New format: SET-25-0001 (voucher_number)
+    - Old format: C78A0C (last 6 chars of UUID)
+    """
+    voucher_input = voucher_input.upper().strip()
+
+    if len(voucher_input) < 4:
         raise HTTPException(status_code=400, detail="Voucher number too short")
 
-    # Search in settlements
+    # Try exact match on voucher_number first (new format like SET-25-0001)
     settlement = await database.db.settlements.find_one(
-        {"id": {"$regex": voucher_suffix + "$", "$options": "i"}, "deleted_at": None}
+        {"voucher_number": voucher_input, "deleted_at": None}
     )
-
     if settlement:
         token = settlement.get('delivery_token')
         if token:
             return {"redirect_url": f"/delivery/settlement/{token}"}
 
-    # Search in supplier returns
+    # Try exact match on supplier return voucher_number
     supplier_return = await database.db.supplier_returns.find_one(
-        {"id": {"$regex": voucher_suffix + "$", "$options": "i"}, "deleted_at": None}
+        {"voucher_number": voucher_input, "deleted_at": None}
     )
+    if supplier_return:
+        token = supplier_return.get('delivery_token')
+        if token:
+            return {"redirect_url": f"/delivery/supplier_return/{token}"}
 
+    # Fallback: Search by UUID suffix (old format like C78A0C)
+    settlement = await database.db.settlements.find_one(
+        {"id": {"$regex": voucher_input + "$", "$options": "i"}, "deleted_at": None}
+    )
+    if settlement:
+        token = settlement.get('delivery_token')
+        if token:
+            return {"redirect_url": f"/delivery/settlement/{token}"}
+
+    # Search in supplier returns by UUID suffix
+    supplier_return = await database.db.supplier_returns.find_one(
+        {"id": {"$regex": voucher_input + "$", "$options": "i"}, "deleted_at": None}
+    )
     if supplier_return:
         token = supplier_return.get('delivery_token')
         if token:

@@ -18,6 +18,7 @@ class SettlementType(str, Enum):
 class Settlement(BaseModel):
     """Settlement model - No validation on read, accepts any data from DB"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    voucher_number: Optional[str] = None  # Human-readable voucher number (e.g., SET-25-0001)
     supplier_id: str
     supplier_name: str
     settlement_date: str = Field(default_factory=lambda: get_ist_now_isoformat())
