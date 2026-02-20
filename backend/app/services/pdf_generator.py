@@ -704,6 +704,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_center),
         Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
         Paragraph("9898235406 / 9429159819", sticker_style_center),
+        Spacer(1, 2),
+        Paragraph(f"<b>Voucher No:- {voucher_id.upper()}</b>", sticker_style_center),
     ]
 
     # Generate QR code URL

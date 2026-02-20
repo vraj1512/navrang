@@ -30,6 +30,132 @@ from app.dependencies import get_current_user
 router = APIRouter()
 
 
+@router.get("/delivery", response_class=HTMLResponse)
+@limiter.limit("30/minute")
+async def delivery_landing_page(request: Request):
+    """
+    Landing page for manual delivery confirmation.
+    User can enter voucher number if QR code is not working.
+    """
+    html_content = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Delivery Confirmation - Navrang Jewellers</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noindex, nofollow">
+        <meta name="googlebot" content="noindex, nofollow">
+        <style>
+            * { box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; max-width: 500px; margin: 20px auto; padding: 20px; background: #FFF8F4; }
+            .header { text-align: center; border-bottom: 2px solid #8B0000; padding-bottom: 15px; margin-bottom: 20px; }
+            .header h1 { color: #8B0000; margin: 0; font-size: 24px; }
+            .header p { color: #666; margin: 5px 0 0 0; }
+            .card { background: white; border-radius: 10px; padding: 20px; margin: 15px 0; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+            .form-group { margin: 20px 0; }
+            .form-group label { display: block; margin-bottom: 8px; font-weight: bold; color: #8B0000; }
+            .form-group input { width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 18px; text-align: center; letter-spacing: 3px; }
+            .form-group input:focus { border-color: #8B0000; outline: none; }
+            .btn { width: 100%; padding: 15px; background: #8B0000; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+            .btn:hover { background: #5C0000; }
+            .note { font-size: 12px; color: #666; text-align: center; margin-top: 15px; }
+            .error { color: #dc3545; text-align: center; margin: 10px 0; }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>NAVRANG JEWELLERS</h1>
+            <p>Choksi Bazar, Junagadh | 9898235406 / 9429159819</p>
+        </div>
+
+        <h2 style="text-align: center; color: #8B0000;">Delivery Confirmation</h2>
+
+        <div class="card">
+            <form id="lookupForm" onsubmit="return lookupVoucher(event)">
+                <div class="form-group">
+                    <label for="voucherNo">Enter Voucher Number:</label>
+                    <input type="text" id="voucherNo" name="voucher_no" placeholder="e.g., 302308" required maxlength="10" autocomplete="off">
+                </div>
+                <button type="submit" class="btn">FIND DELIVERY</button>
+            </form>
+            <div id="errorMsg" class="error" style="display:none;"></div>
+        </div>
+
+        <p class="note">Enter the voucher number from your delivery slip to confirm receipt of jewellery item.</p>
+
+        <script>
+            async function lookupVoucher(e) {
+                e.preventDefault();
+                const voucherNo = document.getElementById('voucherNo').value.trim().toUpperCase();
+                const errorMsg = document.getElementById('errorMsg');
+
+                if (!voucherNo) {
+                    errorMsg.textContent = 'Please enter a voucher number';
+                    errorMsg.style.display = 'block';
+                    return false;
+                }
+
+                errorMsg.style.display = 'none';
+
+                try {
+                    // Try settlement first
+                    let response = await fetch('/api/delivery/lookup/' + voucherNo);
+                    const data = await response.json();
+
+                    if (response.ok && data.redirect_url) {
+                        window.location.href = data.redirect_url;
+                    } else {
+                        errorMsg.textContent = data.detail || 'Voucher not found. Please check the number.';
+                        errorMsg.style.display = 'block';
+                    }
+                } catch (error) {
+                    errorMsg.textContent = 'Error looking up voucher. Please try again.';
+                    errorMsg.style.display = 'block';
+                }
+
+                return false;
+            }
+        </script>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html_content)
+
+
+@router.get("/api/delivery/lookup/{voucher_suffix}")
+async def lookup_voucher_by_suffix(voucher_suffix: str):
+    """
+    Look up a voucher by its suffix (last 6 digits) and return redirect URL.
+    Used for manual entry when QR code doesn't work.
+    """
+    voucher_suffix = voucher_suffix.upper().strip()
+
+    if len(voucher_suffix) < 4:
+        raise HTTPException(status_code=400, detail="Voucher number too short")
+
+    # Search in settlements
+    settlement = await database.db.settlements.find_one(
+        {"id": {"$regex": voucher_suffix + "$", "$options": "i"}, "deleted_at": None}
+    )
+
+    if settlement:
+        token = settlement.get('delivery_token')
+        if token:
+            return {"redirect_url": f"/delivery/settlement/{token}"}
+
+    # Search in supplier returns
+    supplier_return = await database.db.supplier_returns.find_one(
+        {"id": {"$regex": voucher_suffix + "$", "$options": "i"}, "deleted_at": None}
+    )
+
+    if supplier_return:
+        token = supplier_return.get('delivery_token')
+        if token:
+            return {"redirect_url": f"/delivery/supplier_return/{token}"}
+
+    raise HTTPException(status_code=404, detail="Voucher not found")
+
+
 def generate_delivery_token() -> str:
     """Generate a secure unique token for delivery confirmation"""
     return secrets.token_urlsafe(32)
