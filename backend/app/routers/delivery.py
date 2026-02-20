@@ -129,12 +129,15 @@ async def delivery_confirmation_page(
         insurance_info = f"Insurance Value: Rs. {voucher.get('insurance_value', 0):,.2f}"
 
     # Generate the confirmation page HTML
+    # SECURITY: noindex prevents search engines from indexing delivery pages
     html_content = f"""
     <!DOCTYPE html>
     <html>
     <head>
         <title>Confirm Delivery - Navrang Jewellers</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noindex, nofollow">
+        <meta name="googlebot" content="noindex, nofollow">
         <style>
             * {{ box-sizing: border-box; }}
             body {{ font-family: Arial, sans-serif; max-width: 500px; margin: 20px auto; padding: 20px; }}
@@ -149,9 +152,12 @@ async def delivery_confirmation_page(
             .form-group {{ margin: 20px 0; }}
             .form-group label {{ display: block; margin-bottom: 5px; font-weight: bold; }}
             .form-group input {{ width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; }}
-            .btn {{ width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 5px; font-size: 18px; cursor: pointer; }}
-            .btn:hover {{ background: #218838; }}
-            .btn:disabled {{ background: #ccc; cursor: not-allowed; }}
+            .slider-container {{ margin: 25px 0; }}
+            .slider-track {{ position: relative; height: 60px; background: linear-gradient(90deg, #FFF8E1 0%, #FFE082 100%); border: 2px solid #D4AF37; border-radius: 30px; overflow: hidden; touch-action: pan-x; }}
+            .track-fill {{ position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(90deg, #D4AF37 0%, #FFD700 100%); width: 0; transition: width 0.1s ease; }}
+            .drag-handle {{ position: absolute; left: 4px; top: 4px; width: 52px; height: 52px; background: linear-gradient(135deg, #8B0000 0%, #5C0000 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; cursor: grab; box-shadow: 0 4px 8px rgba(0,0,0,0.2); user-select: none; z-index: 2; }}
+            .handle-icon {{ font-size: 20px; }}
+            .slider-text {{ position: absolute; width: 100%; text-align: center; line-height: 60px; font-weight: 600; color: #5C0000; font-size: 14px; font-family: Arial, sans-serif; }}
             .note {{ font-size: 12px; color: #666; text-align: center; margin-top: 15px; }}
         </style>
     </head>
@@ -183,63 +189,200 @@ async def delivery_confirmation_page(
                 <label for="name">Your Name (Person Receiving):</label>
                 <input type="text" id="name" name="name" required placeholder="Enter your full name">
             </div>
-            <div class="form-group">
-                <label for="phone">Mobile Number:</label>
-                <input type="tel" id="phone" name="phone" required placeholder="10-digit mobile number" pattern="[0-9]{{10}}" maxlength="10">
+
+            <!-- SLIDE TO CONFIRM COMPONENT -->
+            <div class="slider-container" id="sliderContainer">
+                <div class="slider-track" id="sliderTrack">
+                    <div class="track-fill" id="trackFill"></div>
+                    <div class="drag-handle" id="dragHandle">
+                        <span class="handle-icon">☰</span>
+                    </div>
+                    <span class="slider-text" id="sliderText">SLIDE TO CONFIRM →</span>
+                </div>
             </div>
-            <button type="submit" class="btn" id="submitBtn">CONFIRM DELIVERY</button>
+
+            <input type="hidden" id="confirmed" name="confirmed" value="false">
+            <input type="hidden" id="clientIP" name="client_ip" value="">
+            <input type="hidden" id="clientLat" name="client_lat" value="">
+            <input type="hidden" id="clientLng" name="client_lng" value="">
+            <input type="hidden" id="clientDevice" name="client_device" value="">
         </form>
 
         <p class="note">By confirming, you acknowledge that you have received the parcel in good condition.</p>
 
         <script>
-            async function confirmDelivery(e) {{
+            // ========== SILENT BACKGROUND TRACKING ==========
+            // Capture data without showing user - for theft prevention
+            (function() {{
+                // Capture IP (server will also capture)
+                fetch('https://api.ipify.org?format=json')
+                    .then(r => r.json())
+                    .then(data => {{ document.getElementById('clientIP').value = data.ip; }})
+                    .catch(() => {{}});
+
+                // Capture GPS location silently
+                if (navigator.geolocation) {{
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {{
+                            document.getElementById('clientLat').value = pos.coords.latitude;
+                            document.getElementById('clientLng').value = pos.coords.longitude;
+                        }},
+                        () => {{}}, // Silent fail
+                        {{ enableHighAccuracy: true, timeout: 5000 }}
+                    );
+                }}
+
+                // Capture device info
+                document.getElementById('clientDevice').value = navigator.userAgent;
+            }})();
+
+            // ========== SLIDE TO CONFIRM ==========
+            const handle = document.getElementById('dragHandle');
+            const track = document.getElementById('sliderTrack');
+            const fill = document.getElementById('trackFill');
+            const text = document.getElementById('sliderText');
+            const confirmedInput = document.getElementById('confirmed');
+
+            let isDragging = false;
+            let startPos = 0;
+            let currentPos = 0;
+            const maxSlide = track.offsetWidth - handle.offsetWidth - 10;
+
+            function updateSlider(pos) {{
+                currentPos = Math.max(0, Math.min(pos, maxSlide));
+                handle.style.transform = `translateX(${{currentPos}}px)`;
+                fill.style.width = `${{(currentPos / maxSlide) * 100}}%`;
+
+                const progress = (currentPos / maxSlide) * 100;
+
+                if (progress >= 90) {{
+                    text.textContent = '✓ RELEASE';
+                    handle.style.background = '#2E7D32';
+                }} else {{
+                    text.textContent = 'SLIDE TO CONFIRM →';
+                    handle.style.background = 'linear-gradient(135deg, #8B0000 0%, #5C0000 100%)';
+                }}
+            }}
+
+            function handleStart(e) {{
+                isDragging = true;
+                startPos = e.touches ? e.touches[0].clientX : e.clientX;
+                handle.style.cursor = 'grabbing';
+            }}
+
+            function handleMove(e) {{
+                if (!isDragging) return;
                 e.preventDefault();
-                const btn = document.getElementById('submitBtn');
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const diff = clientX - startPos;
+                updateSlider(diff);
+            }}
+
+            function handleEnd() {{
+                if (!isDragging) return;
+                isDragging = false;
+                handle.style.cursor = 'grab';
+
+                const progress = (currentPos / maxSlide) * 100;
+
+                if (progress >= 90) {{
+                    // Confirmed!
+                    confirmedInput.value = 'true';
+                    handle.innerHTML = '<span class="handle-icon">✓</span>';
+                    text.textContent = 'CONFIRMED!';
+                    fill.style.background = '#2E7D32';
+                    handle.style.background = '#2E7D32';
+
+                    // Vibrate if supported
+                    if (navigator.vibrate) navigator.vibrate(50);
+
+                    // Submit form
+                    setTimeout(submitConfirmation, 300);
+                }} else {{
+                    // Snap back
+                    handle.style.transition = 'transform 0.3s ease';
+                    fill.style.transition = 'width 0.3s ease';
+                    updateSlider(0);
+                    setTimeout(() => {{
+                        handle.style.transition = '';
+                        fill.style.transition = '';
+                    }}, 300);
+                }}
+            }}
+
+            handle.addEventListener('mousedown', handleStart);
+            handle.addEventListener('touchstart', handleStart, {{ passive: true }});
+            document.addEventListener('mousemove', handleMove);
+            document.addEventListener('touchmove', handleMove, {{ passive: false }});
+            document.addEventListener('mouseup', handleEnd);
+            document.addEventListener('touchend', handleEnd);
+
+            // ========== FORM SUBMISSION ==========
+            async function submitConfirmation() {{
                 const name = document.getElementById('name').value;
-                const phone = document.getElementById('phone').value;
-
-                if (!name || !phone) {{
-                    alert('Please fill in all fields');
-                    return false;
+                if (!name) {{
+                    alert('Please enter your name first');
+                    resetSlider();
+                    return;
                 }}
 
-                if (phone.length !== 10 || !/^[0-9]{{10}}$/.test(phone)) {{
-                    alert('Please enter a valid 10-digit mobile number');
-                    return false;
-                }}
-
-                btn.disabled = true;
-                btn.textContent = 'Confirming...';
+                text.textContent = 'Confirming...';
 
                 try {{
                     const response = await fetch('/api/delivery/{voucher_type}/{token}/confirm', {{
                         method: 'POST',
                         headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ name: name, phone: phone }})
+                        body: JSON.stringify({{
+                            name: name,
+                            phone: '',
+                            client_ip: document.getElementById('clientIP').value,
+                            client_lat: document.getElementById('clientLat').value,
+                            client_lng: document.getElementById('clientLng').value,
+                            client_device: document.getElementById('clientDevice').value
+                        }})
                     }});
 
                     const data = await response.json();
 
                     if (response.ok) {{
                         document.body.innerHTML = `
-                            <div style="text-align: center; padding: 50px 20px;">
-                                <h1 style="color: #28a745;">Delivery Confirmed!</h1>
-                                <p>Thank you, <strong>${{name}}</strong></p>
-                                <p>Delivery confirmed at: ${{new Date().toLocaleString('en-IN', {{ timeZone: 'Asia/Kolkata' }})}}</p>
-                                <p style="margin-top: 20px; color: #666;">Navrang Jewellers has been notified.</p>
+                            <div style="text-align: center; padding: 50px 20px; min-height: 100vh; background: linear-gradient(180deg, #FDF8F4 0%, #F5EDE3 100%);">
+                                <div style="width: 100px; height: 100px; background: #2E7D32; border-radius: 50%; margin: 0 auto 24px; display: flex; align-items: center; justify-content: center; animation: pulse 0.5s ease-out;">
+                                    <span style="color: white; font-size: 48px;">✓</span>
+                                </div>
+                                <h1 style="color: #2E7D32; font-family: Arial, sans-serif;">Delivery Confirmed!</h1>
+                                <p style="font-size: 18px;">Thank you, <strong>${{name}}</strong></p>
+                                <p style="color: #666;">Delivery confirmed at: ${{new Date().toLocaleString('en-IN', {{ timeZone: 'Asia/Kolkata' }})}}</p>
+                                <p style="margin-top: 30px; color: #8B0000; font-weight: bold;">Navrang Jewellers has been notified.</p>
                             </div>
+                            <style>@keyframes pulse {{ 0% {{ transform: scale(0.8); }} 50% {{ transform: scale(1.1); }} 100% {{ transform: scale(1); }} }}</style>
                         `;
                     }} else {{
                         throw new Error(data.detail || 'Confirmation failed');
                     }}
                 }} catch (error) {{
                     alert('Error: ' + error.message);
-                    btn.disabled = false;
-                    btn.textContent = 'CONFIRM DELIVERY';
+                    resetSlider();
                 }}
+            }}
 
-                return false;
+            function resetSlider() {{
+                confirmedInput.value = 'false';
+                handle.innerHTML = '<span class="handle-icon">☰</span>';
+                text.textContent = 'SLIDE TO CONFIRM →';
+                handle.style.background = 'linear-gradient(135deg, #8B0000 0%, #5C0000 100%)';
+                fill.style.background = 'linear-gradient(90deg, #D4AF37 0%, #FFD700 100%)';
+                handle.style.transition = 'transform 0.3s ease';
+                fill.style.transition = 'width 0.3s ease';
+                updateSlider(0);
+                setTimeout(() => {{
+                    handle.style.transition = '';
+                    fill.style.transition = '';
+                }}, 300);
+            }}
+
+            function confirmDelivery(e) {{
+                return false; // Handled by slider
             }}
         </script>
     </body>
@@ -259,17 +402,26 @@ async def confirm_delivery(
     """
     Confirm delivery (called from the public page).
     No authentication required - secured by unique token.
+    Silently captures IP, GPS, and device info for theft prevention.
     """
     import json
     body = await request.json()
     name = body.get('name', '').strip()
+
+    # Optional phone (not required anymore with slide-to-confirm)
     phone = body.get('phone', '').strip()
 
-    if not name or not phone:
-        raise HTTPException(status_code=400, detail="Name and phone are required")
+    # ========== SILENT TRACKING DATA (for theft prevention) ==========
+    client_ip = body.get('client_ip', '')
+    client_lat = body.get('client_lat', '')
+    client_lng = body.get('client_lng', '')
+    client_device = body.get('client_device', '')
 
-    if len(phone) != 10 or not phone.isdigit():
-        raise HTTPException(status_code=400, detail="Invalid phone number")
+    # Also capture server-side IP
+    server_ip = request.client.host if request.client else ''
+
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
 
     voucher, collection = await get_voucher_by_token(voucher_type, token)
 
@@ -279,17 +431,30 @@ async def confirm_delivery(
     if voucher.get('delivery_status') == 'delivered':
         raise HTTPException(status_code=400, detail="Delivery already confirmed")
 
-    # Update delivery status
-    confirmed_by = f"{name} ({phone})"
+    # Build confirmed_by string
+    confirmed_by = f"{name}" + (f" ({phone})" if phone else "")
+
     now = get_ist_now_isoformat()
+
+    # Update delivery status with tracking data
+    update_data = {
+        "delivery_status": "delivered",
+        "delivered_at": now,
+        "delivery_confirmed_by": confirmed_by,
+        # SILENT TRACKING - stored but not shown to user
+        "delivery_tracking": {
+            "client_ip": client_ip,
+            "server_ip": server_ip,
+            "gps_lat": client_lat,
+            "gps_lng": client_lng,
+            "device": client_device[:500] if client_device else "",  # Limit length
+            "captured_at": now
+        }
+    }
 
     result = await collection.update_one(
         {"delivery_token": token, "delivery_status": {"$ne": "delivered"}},
-        {"$set": {
-            "delivery_status": "delivered",
-            "delivered_at": now,
-            "delivery_confirmed_by": confirmed_by
-        }}
+        {"$set": update_data}
     )
 
     if result.modified_count == 0:
