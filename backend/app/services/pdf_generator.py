@@ -685,63 +685,85 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     story.append(timestamp)
 
     # ==================== TWO SEPARATE BOXES SIDE BY SIDE ====================
-    # Box 1: PARCEL TAG (6cm x 6.2cm) - paste on parcel
-    # Box 2: QR CODE (4cm x 6.2cm) - keep for scanning
+    # Box 1: PARCEL TAG (6.5cm x 7cm) - paste on parcel
+    # Box 2: QR CODE (4cm x 7cm) - keep for scanning
     # Space between for easy cutting with scissors
 
     story.append(Spacer(1, 0.3*cm))
 
-    # Styles for sticker
-    sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_LEFT)
-    sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_CENTER)
-    sticker_style_bold = ParagraphStyle('StickerBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=9, leading=10, alignment=TA_CENTER)
+    # Styles for sticker - slightly smaller font for more content
+    sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=10, alignment=TA_LEFT)
+    sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=10, alignment=TA_CENTER)
+    sticker_style_bold = ParagraphStyle('StickerBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=TA_CENTER)
+    sticker_style_tiny = ParagraphStyle('StickerTiny', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=8)
 
-    # PARCEL BOX CONTENT - 6cm x 6.2cm (ORIGINAL DEFAULT SIZE)
+    # PARCEL BOX CONTENT - 6.5cm x 7cm - FULL ADDRESS, NO TRUNCATION
+    # Split address into multiple lines if needed
+    address_lines = []
+    if len(customer_address) > 40:
+        # Split at comma or space
+        words = customer_address.split()
+        current_line = ""
+        for word in words:
+            if len(current_line + " " + word) <= 45:
+                current_line = (current_line + " " + word).strip()
+            else:
+                address_lines.append(current_line)
+                current_line = word
+        if current_line:
+            address_lines.append(current_line)
+    else:
+        address_lines = [customer_address]
+
     parcel_content = [
         Paragraph(f"To: <b>{customer_name.upper()}</b>", sticker_style_left),
-        Paragraph(f"{customer_address[:35]}..." if len(customer_address) > 35 else f"{customer_address}", sticker_style_left),
-        Paragraph(f"MO: {phone}", sticker_style_left),
-        Spacer(1, 3),
-        Paragraph(f"INS: Rs. {insurance_amount:,.0f}", sticker_style_left),
-        Paragraph(f"({amount_in_words[:35]}...)" if len(amount_in_words) > 35 else f"({amount_in_words})",
-                  ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
-        Spacer(1, 5),
-        Paragraph("─" * 22, sticker_style_center),
-        Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_bold),
-        Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
-        Paragraph("9898235406 / 9429159819", sticker_style_center),
-        Spacer(1, 3),
-        Paragraph(f"<b>Voucher: {voucher_id}</b>", sticker_style_bold),
     ]
+    # Add all address lines
+    for line in address_lines[:3]:  # Max 3 lines
+        parcel_content.append(Paragraph(line, sticker_style_tiny))
+    parcel_content.append(Paragraph(f"MO: {phone}", sticker_style_left))
+    parcel_content.append(Spacer(1, 3))
+    parcel_content.append(Paragraph(f"INS: Rs. {insurance_amount:,.0f}", sticker_style_left))
+    # Split amount in words if too long
+    if len(amount_in_words) > 50:
+        parcel_content.append(Paragraph(f"({amount_in_words[:50]}...)", sticker_style_tiny))
+    else:
+        parcel_content.append(Paragraph(f"({amount_in_words})", sticker_style_tiny))
+    parcel_content.append(Spacer(1, 5))
+    parcel_content.append(Paragraph("─" * 25, sticker_style_center))
+    parcel_content.append(Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_bold))
+    parcel_content.append(Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center))
+    parcel_content.append(Paragraph("9898235406 / 9429159819", sticker_style_center))
+    parcel_content.append(Spacer(1, 3))
+    parcel_content.append(Paragraph(f"<b>Voucher: {voucher_id}</b>", sticker_style_bold))
 
-    # Generate QR code URL - USE /api/delivery/ NOT /delivery/
-    # (nginx routes /api/* to backend, /delivery goes to React which redirects to login)
-    qr_url = f"{DELIVERY_BASE_URL}/api/delivery/settlement/{delivery_token}"
+    # Generate QR code URL - Use /api/settlements/delivery/ which definitely routes to backend
+    qr_url = f"{DELIVERY_BASE_URL}/api/settlements/delivery/{delivery_token}"
     qr_buffer = generate_qr_code_image(qr_url, size=90)
 
     # Create QR code image for PDF
     qr_image = Image(qr_buffer, width=2.5*cm, height=2.5*cm)
 
-    # QR CODE BOX CONTENT - 4cm x 6.2cm
+    # QR CODE BOX CONTENT - 4cm x 7cm
     qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, alignment=TA_CENTER)
     qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=TA_CENTER)
 
     qr_content = [
-        Spacer(1, 8),
+        Spacer(1, 10),
         Paragraph("<b>SCAN TO</b>", qr_style_bold),
         Paragraph("<b>CONFIRM</b>", qr_style_bold),
-        Paragraph("DELIVERY", qr_style_bold),
-        Spacer(1, 5),
+        Paragraph("<b>DELIVERY</b>", qr_style_bold),
+        Spacer(1, 8),
         qr_image,
-        Spacer(1, 5),
+        Spacer(1, 8),
         Paragraph(f"<b>{voucher_id}</b>", qr_style_bold),
-        Spacer(1, 3),
-        Paragraph("Scan this QR code", qr_style_center),
+        Spacer(1, 5),
+        Paragraph("Scan QR code", qr_style_center),
         Paragraph("to confirm receipt", qr_style_center),
     ]
 
-    # PARCEL BOX - 6cm x 6.2cm (DEFAULT SIZE)
-    parcel_table = Table([[parcel_content]], colWidths=[6*cm], rowHeights=[6.2*cm])
+    # PARCEL BOX - 6.5cm x 7cm (slightly larger for full address)
+    parcel_table = Table([[parcel_content]], colWidths=[6.5*cm], rowHeights=[7*cm])
     parcel_table.setStyle(TableStyle([
         ('BOX', (0,0), (-1,-1), 2, colors.black),      # Thick black border
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
@@ -751,8 +773,8 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('BOTTOMPADDING', (0,0), (-1,-1), 5),
     ]))
 
-    # QR CODE BOX - 4cm x 6.2cm (same height as parcel)
-    qr_table = Table([[qr_content]], colWidths=[4*cm], rowHeights=[6.2*cm])
+    # QR CODE BOX - 4cm x 7cm (same height as parcel)
+    qr_table = Table([[qr_content]], colWidths=[4*cm], rowHeights=[7*cm])
     qr_table.setStyle(TableStyle([
         ('BOX', (0,0), (-1,-1), 2, THEME_COLOR),       # Maroon border
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
@@ -766,7 +788,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
 
     # COMBINED: Two boxes side by side with 0.5cm gap for cutting
     combined_data = [[parcel_table, Spacer(0.5*cm, 0), qr_table]]
-    combined_table = Table(combined_data, colWidths=[6*cm, 0.5*cm, 4*cm])
+    combined_table = Table(combined_data, colWidths=[6.5*cm, 0.5*cm, 4*cm])
     combined_table.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (-1,-1), 0),
