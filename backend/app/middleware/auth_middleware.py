@@ -18,6 +18,7 @@ PUBLIC_PATHS: Iterable[str] = {
     "/api/auth/refresh",
     "/api/auth/webauthn/login/options",  # 🔐 WebAuthn login - user is logging in (not authenticated yet)
     "/api/auth/webauthn/login/complete",  # 🔐 WebAuthn login completion - user is logging in
+    "/api/delivery",  # 📦 DELIVERY: Landing page for manual voucher entry
 }
 
 # Public path prefixes (any path starting with these is public)

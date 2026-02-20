@@ -738,7 +738,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     parcel_content.append(Paragraph(f"<b>Voucher: {voucher_id}</b>", sticker_style_bold))
 
     # Generate QR code URL - Use /api/settlements/delivery/ which definitely routes to backend
-    qr_url = f"{DELIVERY_BASE_URL}/api/settlements/delivery/{delivery_token}"
+    qr_url = f"{DELIVERY_BASE_URL}/api/delivery/settlement/{delivery_token}"
     qr_buffer = generate_qr_code_image(qr_url, size=90)
 
     # Create QR code image for PDF
@@ -1852,7 +1852,7 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     story.append(Spacer(1, 15))
 
     # Generate QR code URL for supplier return
-    qr_url = f"{DELIVERY_BASE_URL}/delivery/supplier_return/{delivery_token}"
+    qr_url = f"{DELIVERY_BASE_URL}/api/delivery/supplier_return/{delivery_token}"
     qr_buffer = generate_qr_code_image(qr_url, size=100)
 
     # Create QR code image for PDF
