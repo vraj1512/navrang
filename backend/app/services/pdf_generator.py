@@ -716,25 +716,24 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     # QR CODE BOX CONTENT - Bilingual text (English + Gujarati)
     qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, alignment=TA_CENTER)
     qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7, leading=9, alignment=TA_CENTER)
-    qr_style_tiny = ParagraphStyle('QRTiny', parent=styles['Normal'], fontName='Helvetica', fontSize=6, leading=7, alignment=TA_CENTER)
+    qr_style_tiny = ParagraphStyle('QRTiny', parent=styles['Normal'], fontName='Helvetica', fontSize=6, leading=8, alignment=TA_CENTER)
 
     # Bilingual text: English and Gujarati
-    # "Scan to mark that you got fine/jewellery item delivered"
-    # Gujarati: "સ્કેન કરો જ્યારે તમને ચીજ મળે"
+    # Gujarati: "દાગીનાની ડિલિવરી નોંધવા અને નવરંગ જ્વેલર્સને જાણ કરવા માટે QR કોડ સ્કેન કરો"
+    # Translation: "Scan QR code to note the jewellery delivery and inform Navrang Jewellers"
     qr_box_content = [
         Spacer(1, 5),
-        Paragraph("<b>SCAN TO CONFIRM</b>", qr_style_bold),
-        Paragraph("<b>સ્કેન કરો</b>", qr_style_bold),  # Gujarati: "Scan"
+        Paragraph("<b>SCAN QR CODE</b>", qr_style_bold),
+        Paragraph("<b>સ્કેન કરો</b>", qr_style_bold),
         Spacer(1, 3),
         qr_image,
+        Spacer(1, 4),
+        Paragraph("દાગીનાની ડિલિવરી", qr_style_tiny),
+        Paragraph("નોંધવા અને નવરંગ", qr_style_tiny),
+        Paragraph("જ્વેલર્સને જાણ કરવા", qr_style_tiny),
+        Paragraph("માટે QR સ્કેન કરો", qr_style_tiny),
         Spacer(1, 3),
-        Paragraph("<b>RECEIPT</b>", qr_style_bold),
-        Paragraph("મળેલ ખાતરી", qr_style_tiny),  # Gujarati: "Received confirmation"
-        Spacer(1, 2),
         Paragraph(f"#{voucher_id}", qr_style_center),
-        Spacer(1, 2),
-        Paragraph("Fine Metal Delivery", qr_style_tiny),
-        Paragraph("ફાઇન મેટલ ડિલિવરી", qr_style_tiny),  # Gujarati
     ]
 
     # PARCEL BOX - Original 6cm x 6.2cm
