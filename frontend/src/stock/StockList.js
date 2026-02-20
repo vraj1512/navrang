@@ -1,95 +1,45 @@
 /**
  * Stock List - KARAT ERP
- * Displays all stock items with search, filter, and quick actions
+ * Displays list of stock items with search and filters
+ * Uses Tailwind CSS (no MUI)
  */
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Box,
-  Paper,
-  Typography,
-  TextField,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  Chip,
-  IconButton,
-  InputAdornment,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Card,
-  CardContent,
-  Grid,
-  Button,
-  CircularProgress
-} from '@mui/material';
-import {
-  Search as SearchIcon,
-  Add as AddIcon,
-  Visibility as ViewIcon,
-  Print as PrintIcon,
-  QrCodeScanner as ScanIcon
-} from '@mui/icons-material';
+import { Plus, Search, Package, Eye, Printer } from 'lucide-react';
+import Button from '../components/ui/ButtonCustom';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 
-const STATUS_COLORS = {
-  in_stock: 'success',
-  sold: 'default',
-  reserved: 'warning',
-  on_approval: 'info',
-  returned: 'error',
-  damaged: 'error'
-};
-
-const LOCATION_LABELS = {
-  showroom: 'Showroom',
-  vault: 'Vault',
-  karigar: 'With Karigar',
-  other: 'Other'
-};
-
-function StockList() {
+const StockList = () => {
   const navigate = useNavigate();
-  const [stock, setStock] = useState([]);
+  const [stockItems, setStockItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(20);
-  const [total, setTotal] = useState(0);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState({
+    total_items: 0,
+    total_weight: 0,
+    total_value: 0,
+    by_status: {}
+  });
 
-  // Fetch stock items
+  useEffect(() => {
+    fetchStock();
+    fetchStats();
+  }, []);
+
   const fetchStock = async () => {
-    setLoading(true);
     try {
-      const params = new URLSearchParams({
-        page: page + 1,
-        page_size: rowsPerPage
-      });
-      if (search) params.append('search', search);
-      if (statusFilter) params.append('status', statusFilter);
-      if (categoryFilter) params.append('category', categoryFilter);
-
-      const response = await fetch(`${API_BASE}/api/stock?${params}`, {
-        credentials: 'include'
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/api/stock/`, {
+        headers: { 'Authorization': `Bearer ${token}` }
       });
 
       if (!response.ok) throw new Error('Failed to fetch stock');
 
       const data = await response.json();
-      setStock(data.items);
-      setTotal(data.total);
+      setStockItems(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -97,12 +47,13 @@ function StockList() {
     }
   };
 
-  // Fetch stats
   const fetchStats = async () => {
     try {
+      const token = localStorage.getItem('token');
       const response = await fetch(`${API_BASE}/api/stock/stats/summary`, {
-        credentials: 'include'
+        headers: { 'Authorization': `Bearer ${token}` }
       });
+
       if (response.ok) {
         const data = await response.json();
         setStats(data);
@@ -112,263 +63,207 @@ function StockList() {
     }
   };
 
-  useEffect(() => {
-    fetchStock();
-    fetchStats();
-  }, [page, rowsPerPage, statusFilter, categoryFilter]);
+  const filteredItems = stockItems.filter(item =>
+    item.item_name?.toLowerCase().includes(search.toLowerCase()) ||
+    item.barcode?.toLowerCase().includes(search.toLowerCase()) ||
+    item.category?.toLowerCase().includes(search.toLowerCase())
+  );
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (search !== undefined) fetchStock();
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  // Brand colors
-  const colors = {
-    gold: '#D4AF37',
-    maroon: '#800020',
-    cream: '#FFFDD0',
-    dark: '#2C1810'
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'available': return 'bg-green-100 text-green-800';
+      case 'sold': return 'bg-gray-100 text-gray-800';
+      case 'reserved': return 'bg-yellow-100 text-yellow-800';
+      case 'in_making': return 'bg-blue-100 text-blue-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
   };
 
+  const handlePrintLabel = async (barcode) => {
+    try {
+      const response = await fetch(`${API_BASE}/api/stock/${barcode}/zpl`);
+      const zpl = await response.text();
+
+      // Send to Zebra printer via Browser Print SDK or copy to clipboard
+      // For now, just show the ZPL
+      alert(`ZPL for ${barcode}:\n${zpl.substring(0, 100)}...`);
+    } catch (err) {
+      alert('Failed to get label: ' + err.message);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading stock...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <Box sx={{ p: 3, backgroundColor: colors.cream, minHeight: '100vh' }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" sx={{ color: colors.maroon, fontWeight: 'bold' }}>
-          Stock Management
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 2 }}>
+    <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">Stock Management</h1>
+            <p className="text-gray-500 text-sm">Manage your jewellery inventory</p>
+          </div>
           <Button
-            variant="outlined"
-            startIcon={<ScanIcon />}
-            sx={{ borderColor: colors.gold, color: colors.dark }}
-            onClick={() => navigate('/stock/scan')}
-          >
-            Scan
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
+            variant="primary"
             onClick={() => navigate('/stock/new')}
-            sx={{
-              backgroundColor: colors.gold,
-              color: colors.dark,
-              '&:hover': { backgroundColor: '#C4A030' }
-            }}
           >
+            <Plus className="w-4 h-4 mr-2" />
             Add Stock
           </Button>
-        </Box>
-      </Box>
+        </div>
 
-      {/* Stats Cards */}
-      {stats && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid item xs={6} sm={3}>
-            <Card sx={{ border: `1px solid ${colors.gold}` }}>
-              <CardContent sx={{ textAlign: 'center' }}>
-                <Typography variant="h4" sx={{ color: colors.maroon, fontWeight: 'bold' }}>
-                  {stats.total_items_in_stock || 0}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Items in Stock
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={6} sm={3}>
-            <Card sx={{ border: `1px solid ${colors.gold}` }}>
-              <CardContent sx={{ textAlign: 'center' }}>
-                <Typography variant="h4" sx={{ color: colors.maroon, fontWeight: 'bold' }}>
-                  {stats.total_weight_grams ? `${stats.total_weight_grams.toFixed(2)}g` : '0g'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Total Weight
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={6} sm={3}>
-            <Card sx={{ border: `1px solid ${colors.gold}` }}>
-              <CardContent sx={{ textAlign: 'center' }}>
-                <Typography variant="h4" sx={{ color: colors.maroon, fontWeight: 'bold' }}>
-                  {stats.by_status?.length || 0}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Status Types
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={6} sm={3}>
-            <Card sx={{ border: `1px solid ${colors.gold}` }}>
-              <CardContent sx={{ textAlign: 'center' }}>
-                <Typography variant="h4" sx={{ color: colors.maroon, fontWeight: 'bold' }}>
-                  {stats.by_category?.length || 0}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Categories
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
-      )}
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-amber-100 rounded-lg">
+                <Package className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Total Items</p>
+                <p className="text-xl font-bold text-gray-800">{stats.total_items}</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-yellow-100 rounded-lg">
+                <span className="text-yellow-600 text-lg">⚖️</span>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Total Weight</p>
+                <p className="text-xl font-bold text-gray-800">{stats.total_weight?.toFixed(3)} g</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-100 rounded-lg">
+                <span className="text-green-600 text-lg">₹</span>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Total Value</p>
+                <p className="text-xl font-bold text-gray-800">₹{(stats.total_value || 0).toLocaleString()}</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <span className="text-blue-600 text-lg">📊</span>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Available</p>
+                <p className="text-xl font-bold text-gray-800">{stats.by_status?.available || 0}</p>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      {/* Filters */}
-      <Paper sx={{ p: 2, mb: 2, border: `1px solid ${colors.gold}` }}>
-        <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} sm={4}>
-            <TextField
-              fullWidth
-              placeholder="Search by name, barcode, HUID..."
+        {/* Search */}
+        <div className="bg-white rounded-lg shadow mb-6 p-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <input
+              type="text"
+              placeholder="Search by name, barcode, or category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon />
-                  </InputAdornment>
-                )
-              }}
-              size="small"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
             />
-          </Grid>
-          <Grid item xs={6} sm={3}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Status</InputLabel>
-              <Select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                label="Status"
-              >
-                <MenuItem value="">All</MenuItem>
-                <MenuItem value="in_stock">In Stock</MenuItem>
-                <MenuItem value="reserved">Reserved</MenuItem>
-                <MenuItem value="on_approval">On Approval</MenuItem>
-                <MenuItem value="sold">Sold</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-          <Grid item xs={6} sm={3}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Category</InputLabel>
-              <Select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                label="Category"
-              >
-                <MenuItem value="">All</MenuItem>
-                <MenuItem value="Necklace Set">Necklace Set</MenuItem>
-                <MenuItem value="Necklace">Necklace</MenuItem>
-                <MenuItem value="Ring">Ring</MenuItem>
-                <MenuItem value="Bangles">Bangles</MenuItem>
-                <MenuItem value="Earrings">Earrings</MenuItem>
-                <MenuItem value="Pendant">Pendant</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-        </Grid>
-      </Paper>
+          </div>
+        </div>
 
-      {/* Stock Table */}
-      <Paper sx={{ border: `2px solid ${colors.gold}` }}>
-        <TableContainer>
-          {loading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-              <CircularProgress sx={{ color: colors.gold }} />
-            </Box>
-          ) : error ? (
-            <Box sx={{ p: 4, textAlign: 'center', color: 'error.main' }}>
-              {error}
-            </Box>
-          ) : (
-            <Table>
-              <TableHead sx={{ backgroundColor: colors.maroon }}>
-                <TableRow>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Barcode</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Item Name</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Category</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Purity</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Weight (g)</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Price</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Status</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Location</TableCell>
-                  <TableCell sx={{ color: colors.cream, fontWeight: 'bold' }}>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {stock.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    hover
-                    sx={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/stock/${item.barcode}`)}
-                  >
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
-                        {item.barcode_short}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{item.item_name}</TableCell>
-                    <TableCell>{item.category}</TableCell>
-                    <TableCell>{item.purity}</TableCell>
-                    <TableCell>
-                      {item.gross_weight_grams}g / {item.net_weight_grams}g
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 'bold' }}>
-                      ₹{item.customer_price?.toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={item.status?.replace('_', ' ')}
-                        color={STATUS_COLORS[item.status] || 'default'}
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell>{LOCATION_LABELS[item.location] || item.location}</TableCell>
-                    <TableCell>
-                      <IconButton
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          // Print label
-                          window.open(`/stock/${item.barcode}/print`, '_blank');
-                        }}
-                      >
-                        <PrintIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {stock.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={9} sx={{ textAlign: 'center', py: 4 }}>
-                      No stock items found
-                    </TableCell>
-                  </TableRow>
+        {/* Error */}
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-700">{error}</p>
+          </div>
+        )}
+
+        {/* Stock Table */}
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Barcode</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Weight</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredItems.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-6 py-12 text-center text-gray-500">
+                      {search ? 'No items found matching your search' : 'No stock items yet. Click "Add Stock" to create one.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredItems.map((item) => (
+                    <tr key={item.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="font-mono text-sm text-amber-600">{item.barcode}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{item.item_name}</div>
+                        <div className="text-sm text-gray-500">{item.purity}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {item.category}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {item.gross_weight?.toFixed(3)} g
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        ₹{(item.selling_price || 0).toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(item.status)}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => navigate(`/stock/${item.barcode}`)}
+                            className="p-1 text-gray-400 hover:text-amber-600"
+                            title="View Details"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handlePrintLabel(item.barcode)}
+                            className="p-1 text-gray-400 hover:text-amber-600"
+                            title="Print Label"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
                 )}
-              </TableBody>
-            </Table>
-          )}
-        </TableContainer>
-        <TablePagination
-          rowsPerPageOptions={[10, 20, 50, 100]}
-          component="div"
-          count={total}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={(e, newPage) => setPage(newPage)}
-          onRowsPerPageChange={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
-          }}
-        />
-      </Paper>
-    </Box>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   );
-}
+};
 
 export default StockList;
