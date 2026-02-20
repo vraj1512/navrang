@@ -74,7 +74,7 @@ async def delivery_landing_page(request: Request):
             <form id="lookupForm" onsubmit="return lookupVoucher(event)">
                 <div class="form-group">
                     <label for="voucherNo">Enter Voucher Number:</label>
-                    <input type="text" id="voucherNo" name="voucher_no" placeholder="e.g., 302308" required maxlength="10" autocomplete="off">
+                    <input type="text" id="voucherNo" name="voucher_no" placeholder="e.g., NJ/200226/001" required maxlength="20" autocomplete="off">
                 </div>
                 <button type="submit" class="btn">FIND DELIVERY</button>
             </form>
@@ -129,7 +129,7 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     Used for manual entry when QR code doesn't work.
 
     Supports:
-    - New format: SET-25-0001 (voucher_number)
+    - New format: NJ/200226/001 (voucher_number)
     - Old format: C78A0C (last 6 chars of UUID)
     """
     voucher_input = voucher_input.upper().strip()
@@ -137,14 +137,14 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     if len(voucher_input) < 4:
         raise HTTPException(status_code=400, detail="Voucher number too short")
 
-    # Try exact match on voucher_number first (new format like SET-25-0001)
+    # Try exact match on voucher_number first (new format like NJ/200226/001)
     settlement = await database.db.settlements.find_one(
         {"voucher_number": voucher_input, "deleted_at": None}
     )
     if settlement:
         token = settlement.get('delivery_token')
         if token:
-            return {"redirect_url": f"/delivery/settlement/{token}"}
+            return {"redirect_url": f"/api/delivery/settlement/{token}"}
 
     # Try exact match on supplier return voucher_number
     supplier_return = await database.db.supplier_returns.find_one(
@@ -153,7 +153,7 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     if supplier_return:
         token = supplier_return.get('delivery_token')
         if token:
-            return {"redirect_url": f"/delivery/supplier_return/{token}"}
+            return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
 
     # Fallback: Search by UUID suffix (old format like C78A0C)
     settlement = await database.db.settlements.find_one(
@@ -162,7 +162,7 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     if settlement:
         token = settlement.get('delivery_token')
         if token:
-            return {"redirect_url": f"/delivery/settlement/{token}"}
+            return {"redirect_url": f"/api/delivery/settlement/{token}"}
 
     # Search in supplier returns by UUID suffix
     supplier_return = await database.db.supplier_returns.find_one(
@@ -171,7 +171,7 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     if supplier_return:
         token = supplier_return.get('delivery_token')
         if token:
-            return {"redirect_url": f"/delivery/supplier_return/{token}"}
+            return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
 
     raise HTTPException(status_code=404, detail="Voucher not found")
 
