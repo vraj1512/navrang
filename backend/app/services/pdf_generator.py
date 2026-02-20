@@ -674,92 +674,94 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
 
     # Generated Timestamp (Tiny at bottom)
     generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
-    timestamp = Paragraph(f"Generated: {generated_time} | System: Navrang Jewellers Management System", 
+    timestamp = Paragraph(f"Generated: {generated_time} | System: Navrang Jewellers Management System",
                           ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER))
     story.append(Spacer(1, 5))
     story.append(timestamp)
 
-    # ==================== NEW STICKER SECTION (6cm x 6.2cm) ====================
-    # We add a spacer to push the sticker to the empty space at the bottom
-    story.append(Spacer(1, 3.5*cm))
-    
+    # ==================== COMBINED PARCEL BOX + QR CODE SECTION ====================
+    # Side-by-side layout: Parcel Box (left) + QR Code (right)
+    # Both fit on single page, user cuts parcel box to paste on physical parcel
+
+    story.append(Spacer(1, 0.5*cm))  # Reduced spacer
+
     # Styles for sticker (Compact)
     sticker_style_left = ParagraphStyle('StickerLeft', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_LEFT)
     sticker_style_center = ParagraphStyle('StickerCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=9, leading=10, alignment=TA_CENTER)
-    
-    # Sticker Content Construction
-    sticker_content = [
+
+    # PARCEL BOX CONTENT (Left side - 6cm x 7cm - slightly taller for QR)
+    parcel_box_content = [
         Paragraph(f"To, <b>{customer_name.upper()}</b>", sticker_style_left),
         Paragraph(f"{customer_address}", sticker_style_left),
         Paragraph(f"MO NO: {phone}", sticker_style_left),
         Spacer(1, 3),
         Paragraph(f"INS: <b>{insurance_amount:,.2f}</b>", sticker_style_left),
-        Paragraph(f"({amount_in_words})", ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
+        Paragraph(f"({amount_in_words[:40]}...)" if len(amount_in_words) > 40 else f"({amount_in_words})",
+                  ParagraphStyle('StickerTiny', parent=styles['Normal'], fontSize=7, leading=8)),
         Spacer(1, 3),
-        Paragraph("----------------------------------------------", sticker_style_center),
+        Paragraph("────────────────────────────", sticker_style_center),
         Spacer(1, 2),
         Paragraph(f"<b>{COMPANY_NAME}</b>", sticker_style_center),
         Paragraph("CHOKSI BAZAR, JUNAGADH", sticker_style_center),
         Paragraph("9898235406 / 9429159819", sticker_style_center),
     ]
 
-    # Create the Sticker Table with fixed dimensions
-    # 6 cm width, 6.2 cm height
-    sticker_table = Table([[sticker_content]], colWidths=[6*cm], rowHeights=[6.2*cm])
-    sticker_table.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1, colors.black),      # Box Border
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),             # Content aligns to top
+    # Generate QR code URL
+    qr_url = f"{DELIVERY_BASE_URL}/delivery/settlement/{delivery_token}"
+    qr_buffer = generate_qr_code_image(qr_url, size=100)
+
+    # Create QR code image for PDF
+    qr_image = Image(qr_buffer, width=2.8*cm, height=2.8*cm)
+
+    # QR CODE CONTENT (Right side - inside parcel box area)
+    qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, alignment=TA_CENTER)
+    qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=TA_CENTER)
+
+    qr_box_content = [
+        Paragraph("<b>SCAN TO</b>", qr_style_bold),
+        Paragraph("<b>CONFIRM</b>", qr_style_bold),
+        Spacer(1, 3),
+        qr_image,
+        Spacer(1, 3),
+        Paragraph(f"#{voucher_id}", qr_style_center),
+    ]
+
+    # Create inner tables for each section
+    parcel_inner = Table([[parcel_box_content]], colWidths=[6*cm], rowHeights=[6.5*cm])
+    parcel_inner.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (-1,-1), 5),
         ('RIGHTPADDING', (0,0), (-1,-1), 5),
         ('TOPPADDING', (0,0), (-1,-1), 5),
         ('BOTTOMPADDING', (0,0), (-1,-1), 5),
     ]))
 
-    # Add sticker to the left side (or standard flow)
-    # Using a container table to ensure it doesn't stretch if we wanted to center it,
-    # but strictly appending it keeps it left-aligned like a stamp.
-    story.append(sticker_table)
-
-    # ==================== QR CODE DELIVERY CONFIRMATION SECTION ====================
-    # Add a QR code section that can be cut out and placed in parcel
-    # When scanned, recipient confirms delivery
-    story.append(Spacer(1, 10))
-
-    # Generate QR code URL
-    qr_url = f"{DELIVERY_BASE_URL}/delivery/settlement/{delivery_token}"
-    qr_buffer = generate_qr_code_image(qr_url, size=120)
-
-    # Create QR code image for PDF
-    qr_image = Image(qr_buffer, width=3*cm, height=3*cm)
-
-    # QR Code section content
-    qr_style_center = ParagraphStyle('QRCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=8, leading=10, alignment=TA_CENTER)
-    qr_style_bold = ParagraphStyle('QRBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=9, leading=11, alignment=TA_CENTER)
-
-    qr_section_content = [
-        Paragraph("<b>SCAN TO CONFIRM DELIVERY</b>", qr_style_bold),
-        Spacer(1, 5),
-        qr_image,
-        Spacer(1, 5),
-        Paragraph("Scan this QR code after receiving", qr_style_center),
-        Paragraph("the parcel to confirm delivery", qr_style_center),
-        Spacer(1, 3),
-        Paragraph(f"Voucher: {voucher_id}", ParagraphStyle('QRTiny', parent=styles['Normal'], fontSize=7, alignment=TA_CENTER)),
-    ]
-
-    # Create QR section table (5cm x 5cm)
-    qr_table = Table([[qr_section_content]], colWidths=[5*cm], rowHeights=[5*cm])
-    qr_table.setStyle(TableStyle([
-        ('BOX', (0,0), (-1,-1), 1.5, THEME_COLOR),      # Red border
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),           # Center content
+    qr_inner = Table([[qr_box_content]], colWidths=[3.5*cm], rowHeights=[6.5*cm])
+    qr_inner.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('LEFTPADDING', (0,0), (-1,-1), 8),
-        ('RIGHTPADDING', (0,0), (-1,-1), 8),
-        ('TOPPADDING', (0,0), (-1,-1), 8),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
         ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#FFF9F9')),
     ]))
-    story.append(qr_table)
+
+    # COMBINED TABLE: Parcel Box (left) | QR Code (right)
+    combined_data = [[parcel_inner, qr_inner]]
+    combined_table = Table(combined_data, colWidths=[6*cm, 3.5*cm])
+    combined_table.setStyle(TableStyle([
+        ('BOX', (0,0), (0,-1), 1.5, colors.black),      # Parcel box border (thick)
+        ('BOX', (1,0), (1,-1), 1.5, THEME_COLOR),       # QR box border (maroon)
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0),
+        ('RIGHTPADDING', (0,0), (-1,-1), 0),
+        ('TOPPADDING', (0,0), (-1,-1), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 0),
+    ]))
+    story.append(combined_table)
+
+    # Cut instruction
+    cut_instruction = Paragraph("✂️ Cut along borders - Paste parcel box on package, keep QR accessible",
+                                 ParagraphStyle('CutNote', parent=styles['Normal'], fontSize=7, textColor=colors.gray, alignment=TA_CENTER))
+    story.append(Spacer(1, 3))
+    story.append(cut_instruction)
 
     # Build PDF with optional watermark
     if is_pending:
