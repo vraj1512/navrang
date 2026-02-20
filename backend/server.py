@@ -200,7 +200,7 @@ app.include_router(ai_router, prefix="/api")
 # 🔐 WEBAUTHN (Biometric Login)
 app.include_router(webauthn_router, prefix="/api")
 
-# 📦 DELIVERY TRACKING (QR Code) - NO /api prefix, public endpoints
+# 📦 DELIVERY TRACKING (QR Code) - All routes start with /api/delivery/
 app.include_router(delivery_router)
 
 # 🔒 SESSION MANAGEMENT

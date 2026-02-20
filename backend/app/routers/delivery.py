@@ -30,7 +30,7 @@ from app.dependencies import get_current_user
 router = APIRouter()
 
 
-@router.get("/delivery", response_class=HTMLResponse)
+@router.get("/api/delivery", response_class=HTMLResponse)
 @limiter.limit("30/minute")
 async def delivery_landing_page(request: Request):
     """
@@ -204,7 +204,7 @@ async def get_voucher_by_token(voucher_type: str, token: str):
     return voucher, collection
 
 
-@router.get("/delivery/{voucher_type}/{token}", response_class=HTMLResponse)
+@router.get("/api/delivery/{voucher_type}/{token}", response_class=HTMLResponse)
 @limiter.limit("30/minute")  # 🔒 SECURITY FIX: Rate limit prevents scraping of delivery pages
 async def delivery_confirmation_page(
     voucher_type: str,
@@ -538,7 +538,7 @@ async def delivery_confirmation_page(
     return HTMLResponse(content=html_content)
 
 
-@router.post("/delivery/{voucher_type}/{token}/confirm")
+@router.post("/api/delivery/{voucher_type}/{token}/confirm")
 @limiter.limit("10/minute")  # 🔒 SECURITY FIX: Rate limit prevents spam/brute force on public endpoint
 async def confirm_delivery(
     voucher_type: str,
