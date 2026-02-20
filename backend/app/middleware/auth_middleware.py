@@ -23,6 +23,8 @@ PUBLIC_PATHS: Iterable[str] = {
 # Public path prefixes (any path starting with these is public)
 PUBLIC_PATH_PREFIXES: Iterable[str] = {
     "/api/customer-portal/",  # 🔒 FIX: Customer order tracking (no auth required)
+    "/delivery/",  # 📦 DELIVERY: QR code delivery confirmation (suppliers have no login)
+    "/api/delivery/",  # 📦 DELIVERY: API endpoints for confirmation
 }
 
 
