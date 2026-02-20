@@ -45,18 +45,27 @@ def get_financial_year() -> str:
         return str(today.year - 1)[2:]  # e.g., 2024 -> "24"
 
 
+def get_date_code() -> str:
+    """
+    Get today's date code in DDMMYY format.
+    Example: 20 Feb 2026 -> "200226"
+    """
+    today = date.today()
+    return today.strftime("%d%m%y")
+
+
 async def generate_voucher_number() -> str:
     """
     Generate sequential voucher number for settlements.
-    Format: SET-{FY}-{SEQUENCE}
-    Example: SET-25-0001
+    Format: NJ/DDMMYY/NUMBER
+    Example: NJ/200226/001
 
     Uses MongoDB atomic counter for thread-safety.
     """
     from pymongo import ReturnDocument
 
-    fy = get_financial_year()
-    counter_id = f"voucher_settlement_{fy}"
+    date_code = get_date_code()
+    counter_id = f"voucher_nj_{date_code}"
 
     # ATOMIC INCREMENT - guaranteed unique across concurrent requests
     counter_doc = await database.db.counters.find_one_and_update(
@@ -67,7 +76,7 @@ async def generate_voucher_number() -> str:
     )
 
     sequence_number = counter_doc["sequence"]
-    return f"SET-{fy}-{sequence_number:04d}"
+    return f"NJ/{date_code}/{sequence_number:03d}"
 
 
 @router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
