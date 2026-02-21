@@ -288,6 +288,33 @@ export const deleteCredential = async (credentialId) => {
 };
 
 /**
+ * Get all users who have biometric authentication enabled
+ * Used to populate the user dropdown on the login page
+ * @returns {Promise<{success: boolean, users?: array, error?: string}>}
+ */
+export const getBiometricUsers = async () => {
+  try {
+    const response = await axios.get(
+      `${API_BASE_URL}/api/auth/webauthn/users`,
+      { withCredentials: true }
+    );
+
+    return {
+      success: true,
+      users: response.data
+    };
+
+  } catch (error) {
+    console.error('Error fetching biometric users:', error);
+    return {
+      success: false,
+      error: error.response?.data?.detail || 'Failed to fetch users.',
+      users: []
+    };
+  }
+};
+
+/**
  * Get a default device name based on browser and platform
  * @returns {string} Default device name
  */

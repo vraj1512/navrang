@@ -799,6 +799,42 @@ async def list_credentials(current_user: dict = Depends(get_current_user)):
         )
 
 
+@router.get("/auth/webauthn/users")
+@limiter.limit("30/minute")
+async def list_biometric_users(request: Request):
+    """
+    List all users who have biometric authentication enabled.
+
+    This is a PUBLIC endpoint (no authentication required) used by the login page
+    to populate the user dropdown for biometric login.
+
+    SECURITY: Only returns username and full_name - no sensitive data.
+    """
+    try:
+        # Find all users with biometric_enabled=True and not deleted
+        users = await database.db.users.find({
+            "biometric_enabled": True,
+            "deleted_at": None,
+            "is_active": {"$ne": False}  # Only active users
+        }).to_list(length=None)
+
+        # Return only safe fields
+        return [
+            {
+                "username": user["username"],
+                "full_name": user.get("full_name", user["username"])
+            }
+            for user in users
+        ]
+
+    except Exception as e:
+        logging.error(f"Failed to list biometric users: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to retrieve users"
+        )
+
+
 @router.delete("/auth/webauthn/credentials/{credential_id}")
 async def delete_credential(
     credential_id: str,
