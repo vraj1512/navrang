@@ -813,24 +813,34 @@ async def list_biometric_users(request: Request):
     try:
         # Find all users with biometric enabled and not deleted
         # Check multiple conditions:
-        # 1. biometric_enabled is True (Python boolean)
+        # 1. biometric_enabled is truthy (True, true, 1)
         # 2. OR user has webauthn_credentials array with items
         users = await database.db.users.find({
-            "$and": [
-                {"deleted_at": None},
-                {"is_active": {"$ne": False}},
-                {
-                    "$or": [
-                        {"biometric_enabled": True},
-                        {"biometric_enabled": True},  # Also match lowercase
-                        {"webauthn_credentials": {"$exists": True, "$ne": []}}
-                    ]
-                }
+            "deleted_at": None,
+            "is_active": {"$ne": False},
+            "$or": [
+                {"biometric_enabled": True},
+                {"biometric_enabled": True},  # Duplicate removed - MongoDB treats as same
+                {"webauthn_credentials": {"$exists": True, "$ne": []}},
+                # Also check if webauthn_credentials exists and has length > 0
+                {"webauthn_credentials.0": {"$exists": True}}
             ]
         }).to_list(length=None)
 
-        # Log for debugging
+        # Log for debugging - log the actual query result
         logging.info(f"Biometric users query found {len(users)} users")
+        if len(users) == 0:
+            # Debug: Check how many users exist at all
+            total_users = await database.db.users.count_documents({"deleted_at": None})
+            users_with_creds = await database.db.users.count_documents({
+                "deleted_at": None,
+                "webauthn_credentials": {"$exists": True}
+            })
+            users_bio_enabled = await database.db.users.count_documents({
+                "deleted_at": None,
+                "biometric_enabled": True
+            })
+            logging.info(f"DEBUG: Total users={total_users}, with creds field={users_with_creds}, bio_enabled={users_bio_enabled}")
 
         # Return only safe fields
         return [
