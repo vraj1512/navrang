@@ -8,7 +8,7 @@ import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, ChevronRight, Camera,
   LayoutGrid, Activity, ShoppingCart, Truck, FileText,
-  Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins
+  Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins, Wallet
 } from 'lucide-react';
 
 /**
@@ -131,20 +131,30 @@ const StaffDashboard = () => {
     { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Manage customer list' }
   ];
 
-  // Staff navigation modules
-  const staffModules = [
-    { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders' },
-    { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history' },
-    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards' },
-    { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements' },
-    { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database' },
-    { label: 'Delivery', path: '/orders?status=out_for_delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Pending deliveries' },
-    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger' },
-    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers' },
-    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders' },
-    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits' },
-    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management' }
+  // Staff navigation modules - all available modules (filtered by permission below)
+  const allStaffModules = [
+    { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
+    { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history', module: 'jewellery' },
+    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
+    { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
+    { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database', module: 'customers' },
+    { label: 'Delivery', path: '/orders?status=out_for_delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Pending deliveries', module: 'orders' },
+    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger', module: 'ledger' },
+    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers', module: 'settlements' },
+    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders', module: 'installments' },
+    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits', module: 'customers' },
+    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management', module: 'inventory' },
+    { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'from-green-500 to-teal-600', desc: 'Track money across accounts', module: 'cash_flow' }
   ];
+
+  // Filter modules based on user's allowed_modules
+  const staffModules = allStaffModules.filter(mod => {
+    // Always show these core modules for staff
+    const alwaysAllowed = ['orders', 'jewellery', 'settlements', 'ledger'];
+    if (alwaysAllowed.includes(mod.module)) return true;
+    // Check if user has this module in their allowed_modules
+    return user?.allowed_modules?.includes(mod.module);
+  });
 
   // Format activity item for display
   const formatActivity = (item) => {
