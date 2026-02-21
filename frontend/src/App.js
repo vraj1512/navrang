@@ -73,6 +73,9 @@ const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 const StockEntry = lazy(() => import("./stock/StockEntry"));
 const StockList = lazy(() => import("./stock/StockList"));
 
+// 💰 Cash Flow Module
+const CashFlow = lazy(() => import("./pages/CashFlow"));
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -519,6 +522,16 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['inventory']}>
                   <GoldInventory />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 💰 CASH FLOW MODULE */}
+            <Route
+              path="/cash-flow"
+              element={
+                <ProtectedRoute requiredModules={['cash_flow']}>
+                  <CashFlow />
                 </ProtectedRoute>
               }
             />

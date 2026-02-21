@@ -64,7 +64,8 @@ const UserManagement = () => {
     { id: 'installments', name: 'Customer Installments', description: 'Installment plans & reminders' },
     { id: 'orders', name: 'Order Management', description: 'Create & manage orders' },
     { id: 'inventory', name: 'Gold Inventory', description: 'Track gold stock & transactions' },
-    { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' }
+    { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' },
+    { id: 'cash_flow', name: 'Cash Flow', description: 'Track money across accounts' }
   ];
 
   const validatePasswordStrength = (password) => {
