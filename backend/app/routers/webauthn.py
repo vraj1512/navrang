@@ -812,35 +812,59 @@ async def list_biometric_users(request: Request):
     """
     try:
         # Find all users with biometric enabled and not deleted
-        # Check multiple conditions:
-        # 1. biometric_enabled is truthy (True, true, 1)
+        # Check multiple conditions to be robust:
+        # 1. biometric_enabled is True
         # 2. OR user has webauthn_credentials array with items
-        users = await database.db.users.find({
+
+        # First, let's find ALL users (for debugging)
+        all_users_count = await database.db.users.count_documents({"deleted_at": None})
+        logging.info(f"Biometric users: Total users in DB = {all_users_count}")
+
+        # Query with simpler logic - check if NOT deleted and NOT explicitly inactive
+        query = {
             "deleted_at": None,
-            "is_active": {"$ne": False},
+            "$or": [
+                {"is_active": True},
+                {"is_active": None},
+                {"is_active": {"$exists": False}}
+            ],
             "$or": [
                 {"biometric_enabled": True},
-                {"biometric_enabled": True},  # Duplicate removed - MongoDB treats as same
                 {"webauthn_credentials": {"$exists": True, "$ne": []}},
-                # Also check if webauthn_credentials exists and has length > 0
                 {"webauthn_credentials.0": {"$exists": True}}
+            ]
+        }
+
+        # Actually let's use a simpler $or at the top level
+        users = await database.db.users.find({
+            "deleted_at": None,
+            "$or": [
+                # User has biometric_enabled = True
+                {"biometric_enabled": True, "is_active": {"$ne": False}},
+                # User has webauthn_credentials with items
+                {"webauthn_credentials.0": {"$exists": True}, "is_active": {"$ne": False}}
             ]
         }).to_list(length=None)
 
-        # Log for debugging - log the actual query result
+        # Log for debugging
         logging.info(f"Biometric users query found {len(users)} users")
+
         if len(users) == 0:
-            # Debug: Check how many users exist at all
+            # Debug: Check what's in the database
             total_users = await database.db.users.count_documents({"deleted_at": None})
             users_with_creds = await database.db.users.count_documents({
                 "deleted_at": None,
-                "webauthn_credentials": {"$exists": True}
+                "webauthn_credentials.0": {"$exists": True}
             })
             users_bio_enabled = await database.db.users.count_documents({
                 "deleted_at": None,
                 "biometric_enabled": True
             })
-            logging.info(f"DEBUG: Total users={total_users}, with creds field={users_with_creds}, bio_enabled={users_bio_enabled}")
+            users_inactive = await database.db.users.count_documents({
+                "deleted_at": None,
+                "is_active": False
+            })
+            logging.info(f"DEBUG: Total={total_users}, with_creds={users_with_creds}, bio_enabled={users_bio_enabled}, inactive={users_inactive}")
 
         # Return only safe fields
         return [
