@@ -132,48 +132,72 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     - New format: NJ/200226/001 (voucher_number)
     - Old format: C78A0C (last 6 chars of UUID)
     """
-    voucher_input = voucher_input.upper().strip()
+    import re
+
+    voucher_input = voucher_input.strip()
 
     if len(voucher_input) < 4:
         raise HTTPException(status_code=400, detail="Voucher number too short")
 
-    # Try exact match on voucher_number first (new format like NJ/200226/001)
+    # Escape special regex characters for safe pattern matching
+    escaped_input = re.escape(voucher_input)
+
+    # Try case-insensitive match on voucher_number first (new format like NJ/200226/001)
     settlement = await database.db.settlements.find_one(
-        {"voucher_number": voucher_input, "deleted_at": None}
+        {"voucher_number": {"$regex": f"^{escaped_input}$", "$options": "i"}, "deleted_at": None}
     )
     if settlement:
         token = settlement.get('delivery_token')
         if token:
             return {"redirect_url": f"/api/delivery/settlement/{token}"}
+        # Voucher exists but no delivery token yet
+        raise HTTPException(
+            status_code=400,
+            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first to generate the QR code."
+        )
 
-    # Try exact match on supplier return voucher_number
+    # Try case-insensitive match on supplier return voucher_number
     supplier_return = await database.db.supplier_returns.find_one(
-        {"voucher_number": voucher_input, "deleted_at": None}
+        {"voucher_number": {"$regex": f"^{escaped_input}$", "$options": "i"}, "deleted_at": None}
     )
     if supplier_return:
         token = supplier_return.get('delivery_token')
         if token:
             return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
+        # Voucher exists but no delivery token yet
+        raise HTTPException(
+            status_code=400,
+            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first to generate the QR code."
+        )
 
-    # Fallback: Search by UUID suffix (old format like C78A0C)
+    # Fallback: Search by UUID suffix (old format like C78A0C) - uppercase for UUID matching
+    uuid_suffix = voucher_input.upper()
     settlement = await database.db.settlements.find_one(
-        {"id": {"$regex": voucher_input + "$", "$options": "i"}, "deleted_at": None}
+        {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
     )
     if settlement:
         token = settlement.get('delivery_token')
         if token:
             return {"redirect_url": f"/api/delivery/settlement/{token}"}
+        raise HTTPException(
+            status_code=400,
+            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first."
+        )
 
     # Search in supplier returns by UUID suffix
     supplier_return = await database.db.supplier_returns.find_one(
-        {"id": {"$regex": voucher_input + "$", "$options": "i"}, "deleted_at": None}
+        {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
     )
     if supplier_return:
         token = supplier_return.get('delivery_token')
         if token:
             return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
+        raise HTTPException(
+            status_code=400,
+            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first."
+        )
 
-    raise HTTPException(status_code=404, detail="Voucher not found")
+    raise HTTPException(status_code=404, detail="Voucher not found. Please check the voucher number and try again.")
 
 
 def generate_delivery_token() -> str:
