@@ -811,12 +811,26 @@ async def list_biometric_users(request: Request):
     SECURITY: Only returns username and full_name - no sensitive data.
     """
     try:
-        # Find all users with biometric_enabled=True and not deleted
+        # Find all users with biometric enabled and not deleted
+        # Check multiple conditions:
+        # 1. biometric_enabled is True (Python boolean)
+        # 2. OR user has webauthn_credentials array with items
         users = await database.db.users.find({
-            "biometric_enabled": True,
-            "deleted_at": None,
-            "is_active": {"$ne": False}  # Only active users
+            "$and": [
+                {"deleted_at": None},
+                {"is_active": {"$ne": False}},
+                {
+                    "$or": [
+                        {"biometric_enabled": True},
+                        {"biometric_enabled": True},  # Also match lowercase
+                        {"webauthn_credentials": {"$exists": True, "$ne": []}}
+                    ]
+                }
+            ]
         }).to_list(length=None)
+
+        # Log for debugging
+        logging.info(f"Biometric users query found {len(users)} users")
 
         # Return only safe fields
         return [
