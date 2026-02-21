@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Sparkles, Fingerprint } from 'lucide-react';
-import { loginBiometric, getBiometricName, isPlatformAuthenticatorAvailable } from '../utils/webauthn';
+import { loginBiometric, getBiometricName, isPlatformAuthenticatorAvailable, getBiometricUsers } from '../utils/webauthn';
 
 const Login = () => {
   const { login, loginWithBiometric, isAuthenticated } = useAuth();
@@ -18,6 +18,8 @@ const Login = () => {
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricName, setBiometricName] = useState('Biometric Login');
   const [biometricUsername, setBiometricUsername] = useState('');
+  const [biometricUsers, setBiometricUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
 
   // Check if biometric authentication is available
   useEffect(() => {
@@ -32,6 +34,26 @@ const Login = () => {
 
     checkBiometricSupport();
   }, []);
+
+  // Fetch biometric users when biometric tab is selected
+  useEffect(() => {
+    const fetchUsers = async () => {
+      if (loginMethod === 'biometric' && biometricUsers.length === 0) {
+        setLoadingUsers(true);
+        const result = await getBiometricUsers();
+        if (result.success) {
+          setBiometricUsers(result.users);
+          // Auto-select first user if available
+          if (result.users.length > 0) {
+            setBiometricUsername(result.users[0].username);
+          }
+        }
+        setLoadingUsers(false);
+      }
+    };
+
+    fetchUsers();
+  }, [loginMethod, biometricUsers.length]);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -284,18 +306,35 @@ const Login = () => {
               {/* Username Field for Biometric */}
               <div>
                 <label htmlFor="biometric-username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Username
+                  Select User
                 </label>
-                <input
-                  type="text"
-                  id="biometric-username"
-                  value={biometricUsername}
-                  onChange={(e) => setBiometricUsername(e.target.value)}
-                  required
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:border-emerald-500 dark:focus:border-emerald-400 transition-all text-base placeholder-gray-400 dark:placeholder-gray-500 hover:border-emerald-300 dark:hover:border-emerald-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                  placeholder="Enter your username"
-                  autoComplete="username"
-                />
+                {loadingUsers ? (
+                  <div className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-700 flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-emerald-600"></div>
+                    <span className="text-gray-500 dark:text-gray-400">Loading users...</span>
+                  </div>
+                ) : biometricUsers.length === 0 ? (
+                  <div className="w-full px-4 py-3 border-2 border-amber-200 dark:border-amber-800 rounded-xl bg-amber-50 dark:bg-amber-900/20">
+                    <p className="text-sm text-amber-700 dark:text-amber-300">
+                      No users have biometric login enabled yet.
+                    </p>
+                  </div>
+                ) : (
+                  <select
+                    id="biometric-username"
+                    value={biometricUsername}
+                    onChange={(e) => setBiometricUsername(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:border-emerald-500 dark:focus:border-emerald-400 transition-all text-base hover:border-emerald-300 dark:hover:border-emerald-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white cursor-pointer"
+                  >
+                    <option value="" disabled>Select your username</option>
+                    {biometricUsers.map((user) => (
+                      <option key={user.username} value={user.username}>
+                        {user.full_name} ({user.username})
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               {/* Info Text */}
@@ -310,7 +349,7 @@ const Login = () => {
               <button
                 type="button"
                 onClick={handleBiometricLogin}
-                disabled={isLoading || !biometricUsername}
+                disabled={isLoading || !biometricUsername || biometricUsers.length === 0}
                 className="w-full bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-500 dark:to-green-500 text-white py-3.5 px-4 rounded-xl font-semibold text-lg hover:from-emerald-700 hover:to-green-700 dark:hover:from-emerald-600 dark:hover:to-green-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
               >
                 {isLoading ? (
