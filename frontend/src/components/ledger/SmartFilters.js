@@ -17,6 +17,8 @@ const SmartFilters = ({
   onSearchChange,
   selectedFilter,
   onFilterChange,
+  entryTypeFilter = 'all',
+  onEntryTypeChange,
   className = ''
 }) => {
   const quickFilters = [
@@ -25,6 +27,13 @@ const SmartFilters = ({
     { id: 'week', label: 'Last 7 Days', icon: '📆', days: 7 },
     { id: 'month', label: 'This Month', icon: '🗓️', days: 30 },
     { id: 'quarter', label: 'Last 90 Days', icon: '📊', days: 90 },
+  ];
+
+  const entryTypes = [
+    { id: 'all', label: 'All Types', icon: '📋' },
+    { id: 'entry', label: 'Jewellery Entry', icon: '💍' },
+    { id: 'settlement', label: 'Settlement', icon: '💰' },
+    { id: 'return', label: 'Return', icon: '↩️' },
   ];
 
   return (
@@ -75,8 +84,35 @@ const SmartFilters = ({
         ))}
       </div>
 
+      {/* Entry Type filter buttons */}
+      {onEntryTypeChange && (
+        <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mr-2">
+            <span>Entry Type:</span>
+          </div>
+          {entryTypes.map(type => (
+            <Button
+              key={type.id}
+              size="sm"
+              variant={entryTypeFilter === type.id ? 'default' : 'outline'}
+              onClick={() => onEntryTypeChange(type.id)}
+              className={`
+                transition-all duration-200
+                ${entryTypeFilter === type.id
+                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg scale-105'
+                  : 'bg-white hover:bg-purple-50 text-gray-700 border-2 border-gray-200 hover:border-purple-300'
+                }
+              `}
+            >
+              <span className="mr-1.5">{type.icon}</span>
+              {type.label}
+            </Button>
+          ))}
+        </div>
+      )}
+
       {/* Active filters indicator */}
-      {(searchTerm || selectedFilter !== 'all') && (
+      {(searchTerm || selectedFilter !== 'all' || entryTypeFilter !== 'all') && (
         <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
           <span className="text-sm font-medium text-blue-800">
             Active Filters:
@@ -104,6 +140,17 @@ const SmartFilters = ({
                 </button>
               </span>
             )}
+            {entryTypeFilter !== 'all' && onEntryTypeChange && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">
+                {entryTypes.find(t => t.id === entryTypeFilter)?.label}
+                <button
+                  onClick={() => onEntryTypeChange('all')}
+                  className="hover:bg-purple-200 rounded-full p-0.5"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
           </div>
           <Button
             size="sm"
@@ -111,6 +158,7 @@ const SmartFilters = ({
             onClick={() => {
               onSearchChange('');
               onFilterChange('all');
+              if (onEntryTypeChange) onEntryTypeChange('all');
             }}
             className="ml-auto text-blue-700 hover:text-blue-900 hover:bg-blue-100 text-xs"
           >

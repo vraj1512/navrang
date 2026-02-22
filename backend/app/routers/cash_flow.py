@@ -35,8 +35,32 @@ from app.models.cash_flow import (
 from app.dependencies import get_current_user
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
+from bson import ObjectId
 
 router = APIRouter()
+
+
+def sanitize_doc(doc):
+    """Convert MongoDB document to JSON-serializable dict"""
+    if doc is None:
+        return None
+    if isinstance(doc, list):
+        return [sanitize_doc(d) for d in doc]
+    if isinstance(doc, dict):
+        result = {}
+        for k, v in doc.items():
+            if isinstance(v, ObjectId):
+                result[k] = str(v)
+            elif isinstance(v, dict):
+                result[k] = sanitize_doc(v)
+            elif isinstance(v, list):
+                result[k] = sanitize_doc(v)
+            else:
+                result[k] = v
+        return result
+    if isinstance(doc, ObjectId):
+        return str(doc)
+    return doc
 
 
 # ==================== HELPER FUNCTIONS ====================
@@ -151,7 +175,7 @@ async def list_cash_flow_users(
 
     users = await database.db.cash_flow_users.find(query).sort("name", 1).to_list(length=None)
 
-    return users
+    return sanitize_doc(users)
 
 
 @router.get("/cash-flow/users/{user_id}")
@@ -171,7 +195,7 @@ async def get_cash_flow_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    return user
+    return sanitize_doc(user)
 
 
 @router.put("/cash-flow/users/{user_id}")
@@ -392,7 +416,7 @@ async def list_cash_flow_entries(
         entry["user_name"] = user_map.get(entry["user_id"], "Unknown")
 
     return {
-        "entries": entries,
+        "entries": sanitize_doc(entries),
         "total": total,
         "page": page,
         "page_size": page_size,
