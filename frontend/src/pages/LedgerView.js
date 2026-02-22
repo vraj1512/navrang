@@ -59,6 +59,7 @@ const LedgerView = () => {
   // 🎨 NEW: Smart filtering state
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
+  const [entryTypeFilter, setEntryTypeFilter] = useState("all");
 
   // 🎯 NEW: Highlight specific entry/settlement from URL
   const [highlightedEntryId, setHighlightedEntryId] = useState(null);
@@ -627,6 +628,15 @@ const LedgerView = () => {
 
     let filtered = [...fullEntries];
 
+    // Apply entry type filter
+    if (entryTypeFilter === 'entry') {
+      filtered = filtered.filter(e => !e.settlement_date && !e.isSupplierReturn);
+    } else if (entryTypeFilter === 'settlement') {
+      filtered = filtered.filter(e => e.settlement_date);
+    } else if (entryTypeFilter === 'return') {
+      filtered = filtered.filter(e => e.isSupplierReturn);
+    }
+
     // Apply time filter
     if (selectedFilter !== 'all') {
       const now = new Date();
@@ -682,7 +692,7 @@ const LedgerView = () => {
       const dateB = new Date(b.entry_date || b.settlement_date);
       return dateB - dateA;
     });
-  }, [fullEntries, searchTerm, selectedFilter]);
+  }, [fullEntries, searchTerm, selectedFilter, entryTypeFilter]);
 
   // Separate entries and settlements for timeline
   const { jewelEntries, settlements } = useMemo(() => {
@@ -815,6 +825,8 @@ const LedgerView = () => {
               onSearchChange={setSearchTerm}
               selectedFilter={selectedFilter}
               onFilterChange={setSelectedFilter}
+              entryTypeFilter={entryTypeFilter}
+              onEntryTypeChange={setEntryTypeFilter}
               className="mb-8"
             />
 
