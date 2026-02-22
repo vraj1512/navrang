@@ -10,6 +10,7 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const imageRef = useRef(null);
+  const scrollYRef = useRef(0); // Persist scroll position across renders
 
   useEffect(() => {
     setZoom(1);
@@ -50,19 +51,32 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
 
   useEffect(() => {
     // Store current scroll position to prevent scroll-to-top bug
-    const scrollY = window.scrollY;
+    scrollYRef.current = window.scrollY;
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
-    document.body.style.top = `-${scrollY}px`;
+    document.body.style.top = `-${scrollYRef.current}px`;
     document.body.style.width = '100%';
 
     return () => {
-      // Restore scroll position when modal closes
-      document.body.style.overflow = 'unset';
+      // Remove fixed positioning first
+      document.body.style.overflow = '';
       document.body.style.position = '';
       document.body.style.top = '';
       document.body.style.width = '';
-      window.scrollTo(0, scrollY);
+
+      // Use requestAnimationFrame + setTimeout to ensure scroll restoration
+      // happens AFTER React finishes its re-render and browser processes style changes
+      // Also use behavior: 'instant' to override CSS scroll-behavior: smooth
+      const savedScrollY = scrollYRef.current;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          window.scrollTo({
+            top: savedScrollY,
+            left: 0,
+            behavior: 'instant'
+          });
+        }, 0);
+      });
     };
   }, []);
 
