@@ -737,6 +737,34 @@ def hash_string(input_string: str) -> str:
     return hashlib.sha256(input_string.encode()).hexdigest()
 
 
+def sanitize_for_logging(value: str, max_length: int = 200) -> str:
+    """
+    🔒 SECURITY FIX CVE-NJ-003: Sanitize user input before logging.
+
+    Prevents log injection attacks by:
+    - Removing CRLF sequences (\\r, \\n) that could inject fake log entries
+    - Removing other control characters
+    - Limiting length to prevent log flooding
+
+    Args:
+        value: User input string to sanitize
+        max_length: Maximum allowed length (default 200)
+
+    Returns:
+        Sanitized string safe for logging
+
+    Example:
+        >>> sanitize_for_logging("John\\n[ERROR] Fake alert")
+        'John[ERROR] Fake alert'
+    """
+    if not value:
+        return ""
+    # Remove CRLF and control characters (except space)
+    sanitized = re.sub(r'[\r\n\t\x00-\x1f\x7f-\x9f]', '', str(value))
+    # Limit length
+    return sanitized[:max_length]
+
+
 def validate_uuid(uuid_str: str, param_name: str = "id") -> tuple[bool, str]:
     """
     Validate UUID format.

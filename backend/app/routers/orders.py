@@ -2031,7 +2031,9 @@ async def list_all_payments(
         else:
             query["payment_date"] = {"$lte": to_date}
     if customer_phone:
-        query["customer_phone"] = {"$regex": re.escape(customer_phone)}
+        # 🔒 SECURITY FIX CVE-NJ-004: Sanitize input to prevent NoSQL injection
+        sanitized_phone = sanitize_mongodb_input(customer_phone)
+        query["customer_phone"] = {"$regex": re.escape(str(sanitized_phone))}
 
     result = await paginate_results(
         collection=database.db.order_payments,

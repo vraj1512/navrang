@@ -14,6 +14,7 @@ from typing import Optional, List
 from datetime import datetime
 import logging
 import uuid
+import re
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -21,6 +22,7 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 from app import database
+from app.utils.security import sanitize_mongodb_input
 from app.models.cash_flow import (
     CashFlowUser,
     CashFlowUserCreate,
@@ -123,8 +125,11 @@ async def create_cash_flow_user(
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
 
     # Check if name already exists
+    # 🔒 SECURITY FIX: Sanitize and escape user input to prevent NoSQL/regex injection
+    sanitized_name = sanitize_mongodb_input(user_data.name)
+    escaped_name = re.escape(str(sanitized_name))
     existing = await database.db.cash_flow_users.find_one({
-        "name": {"$regex": f"^{user_data.name}$", "$options": "i"},
+        "name": {"$regex": f"^{escaped_name}$", "$options": "i"},
         "deleted_at": None
     })
     if existing:
@@ -221,8 +226,11 @@ async def update_cash_flow_user(
 
     if user_data.name is not None:
         # Check for duplicate name
+        # 🔒 SECURITY FIX: Sanitize and escape user input to prevent NoSQL/regex injection
+        sanitized_name = sanitize_mongodb_input(user_data.name)
+        escaped_name = re.escape(str(sanitized_name))
         dup = await database.db.cash_flow_users.find_one({
-            "name": {"$regex": f"^{user_data.name}$", "$options": "i"},
+            "name": {"$regex": f"^{escaped_name}$", "$options": "i"},
             "id": {"$ne": user_id},
             "deleted_at": None
         })
