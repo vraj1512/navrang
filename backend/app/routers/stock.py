@@ -8,8 +8,10 @@ from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from typing import Optional, List
 from datetime import datetime
 import logging
+import re
 
 from app import database
+from app.utils.security import sanitize_mongodb_input
 from app.models.stock import (
     StockItem,
     StockItemCreate,
@@ -203,11 +205,15 @@ async def list_stock_items(
     if location:
         query["location"] = location.value
     if search:
+        # 🔒 CRITICAL SECURITY FIX: Sanitize and escape user input to prevent NoSQL injection
+        # CVE-NJ-001: Previous code allowed regex injection and MongoDB operator injection
+        sanitized_search = sanitize_mongodb_input(search)
+        escaped_search = re.escape(str(sanitized_search))
         query["$or"] = [
-            {"item_name": {"$regex": search, "$options": "i"}},
-            {"barcode": {"$regex": search, "$options": "i"}},
-            {"barcode_short": {"$regex": search, "$options": "i"}},
-            {"huid": {"$regex": search, "$options": "i"}}
+            {"item_name": {"$regex": escaped_search, "$options": "i"}},
+            {"barcode": {"$regex": escaped_search, "$options": "i"}},
+            {"barcode_short": {"$regex": escaped_search, "$options": "i"}},
+            {"huid": {"$regex": escaped_search, "$options": "i"}}
         ]
 
     # Get total count

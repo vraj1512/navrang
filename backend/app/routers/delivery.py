@@ -7,9 +7,11 @@ from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.responses import HTMLResponse
 from datetime import datetime
 from app.utils.datetime_utils import get_ist_now_isoformat
+from html import escape as html_escape
 import logging
 import secrets
 import io
+import re
 
 # 🔒 SECURITY FIX: Import Limiter for rate limiting public delivery endpoints
 # Using separate limiter instance with in-memory storage (simple, no shared state needed)
@@ -171,7 +173,12 @@ async def lookup_voucher_by_suffix(voucher_input: str):
         )
 
     # Fallback: Search by UUID suffix (old format like C78A0C) - uppercase for UUID matching
+    # 🔒 SECURITY FIX: Validate UUID format (hex only) before using in regex to prevent injection
     uuid_suffix = voucher_input.upper()
+    # UUID suffix should only contain hex characters (0-9, A-F)
+    if not re.match(r'^[0-9A-F]+$', uuid_suffix):
+        raise HTTPException(status_code=400, detail="Invalid voucher format")
+
     settlement = await database.db.settlements.find_one(
         {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
     )
@@ -185,6 +192,7 @@ async def lookup_voucher_by_suffix(voucher_input: str):
         )
 
     # Search in supplier returns by UUID suffix
+    # (uuid_suffix already validated above)
     supplier_return = await database.db.supplier_returns.find_one(
         {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
     )
@@ -264,7 +272,8 @@ async def delivery_confirmation_page(
 
     # Check if already delivered
     if voucher.get('delivery_status') == 'delivered':
-        delivered_at = voucher.get('delivered_at', 'Unknown')
+        # 🔒 SECURITY FIX CVE-NJ-002: HTML escape user-controllable data to prevent XSS
+        delivered_at = html_escape(voucher.get('delivered_at', 'Unknown'))
         return HTMLResponse(content=f"""
         <!DOCTYPE html>
         <html>
@@ -285,15 +294,17 @@ async def delivery_confirmation_page(
         """)
 
     # Get display info based on voucher type
+    # 🔒 SECURITY FIX CVE-NJ-002: HTML escape user-controllable data to prevent XSS
+    # Supplier names are user-controllable and could contain malicious scripts
     if voucher_type == 'settlement':
         title = "Fine Metal / Settlement Delivery"
-        recipient_name = voucher.get('supplier_name', 'Supplier')
+        recipient_name = html_escape(voucher.get('supplier_name', 'Supplier'))
         voucher_id = voucher.get('id', '')[-6:]
         amount_info = f"Amount: {voucher.get('amount', 0):.3f} grams fine metal"
         insurance_info = f"Insurance Value: Rs. {voucher.get('insurance_value', 0):,.2f}" if voucher.get('insurance_value') else ""
     else:  # supplier_return
         title = "Supplier Return Delivery"
-        recipient_name = voucher.get('supplier_name', 'Supplier')
+        recipient_name = html_escape(voucher.get('supplier_name', 'Supplier'))
         voucher_id = voucher.get('id', '')[-6:]
         amount_info = f"Fine Metal Returned: {voucher.get('fine_metal_returned', 0):.3f} grams"
         insurance_info = f"Insurance Value: Rs. {voucher.get('insurance_value', 0):,.2f}"
@@ -638,7 +649,10 @@ async def confirm_delivery(
         await invalidate_cache(f"ledger:supplier:{voucher.get('supplier_id')}")
         await invalidate_cache("ledger:*")
 
-    logging.info(f"Delivery confirmed for {voucher_type} {voucher.get('id', '')[-6:]} by {confirmed_by}")
+    # 🔒 SECURITY FIX CVE-NJ-003: Sanitize user input before logging to prevent log injection
+    from app.utils.security import sanitize_for_logging
+    safe_confirmed_by = sanitize_for_logging(confirmed_by)
+    logging.info(f"Delivery confirmed for {voucher_type} {voucher.get('id', '')[-6:]} by {safe_confirmed_by}")
 
     return {
         "success": True,

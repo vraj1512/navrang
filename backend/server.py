@@ -260,6 +260,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"  # Prevent clickjacking
     response.headers["X-XSS-Protection"] = "1; mode=block"  # XSS protection (legacy browsers)
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Control referrer info
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"  # Disable sensitive APIs
 
     # Content Security Policy (basic version - can be enhanced)
     # 🔒 SECURITY FIX: Removed 'unsafe-eval' - prevents arbitrary code execution via eval()

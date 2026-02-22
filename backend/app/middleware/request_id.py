@@ -53,14 +53,16 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
             response.headers["X-Request-ID"] = request_id
-            
+
+            # Security headers - Note: CSP is set in server.py add_security_headers middleware
+            # which runs after this and provides a more comprehensive policy
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-XSS-Protection"] = "1; mode=block"
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
             response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-            response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
-            
+            # CSP removed - set in server.py add_security_headers middleware to avoid duplication
+
             return response
         except Exception as e:
             logging.error(f"[{request_id}] Request failed: {str(e)}")
