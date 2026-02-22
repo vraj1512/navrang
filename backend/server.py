@@ -7,6 +7,7 @@ All 74 API endpoints are now organized into 15 router modules.
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.exceptions import RequestValidationError
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -122,6 +123,33 @@ app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
 
 # ============ GLOBAL EXCEPTION HANDLER ============
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """
+    Sanitize Pydantic validation errors to prevent information disclosure.
+    In production: returns generic field error messages without Pydantic version URLs or raw input values.
+    In development: returns full error details for debugging.
+    """
+    if ENVIRONMENT == 'production':
+        # Sanitize: only show which fields failed, not raw values or Pydantic internals
+        safe_errors = []
+        for error in exc.errors():
+            safe_errors.append({
+                "loc": error.get("loc", []),
+                "msg": error.get("msg", "Invalid input"),
+                "type": error.get("type", "value_error"),
+            })
+        return JSONResponse(
+            status_code=422,
+            content={"detail": safe_errors},
+        )
+    else:
+        # Development: return full Pydantic errors for debugging
+        return JSONResponse(
+            status_code=422,
+            content={"detail": exc.errors()},
+        )
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
