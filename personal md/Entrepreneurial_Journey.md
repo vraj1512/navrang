@@ -53,44 +53,58 @@
   - Transformed from introvert to confident extrovert
   - Developed the interpersonal skills that now power his retail sales ability
 
-### ~2024 — US Entity Registration
-- Registered **Emerald Horizon LLC** in Colorado, USA
+### 2024 — US Entity Registration
+- Registered **Emerald Horizons LLC** in Denver, Colorado, USA
 - US-based agency entity for international clients and opportunities
+- Address: 1500N Grant St, Denver, Colorado
 
 ### May 2023 — Return to Navrang
 - Joined Navrang Jewellers full-time while still completing college
 - Took on retail sales, customer relationships, and operational management
 - Immediately identified problems with existing Omunim software (buggy, 5+ years old, didn't solve core business issues)
 
-### The Strategic Pause — Focus Decision
-- Recognized the pattern: too many ventures, not enough focus
-- Made the deliberate choice to **pause** dropshipping, TopFiften, and Emerald Horizon
-- Concentrated all energy on two things: **Navrang Jewellers** and **NJ ERP**
-- This decision reflects the Uttara Ashadha principle: win by persistent focus, not by fighting every battle
-
-### 2025 — NJ ERP Development
+### 2025 — Karat ERP Development (formerly NJ ERP)
 - Frustrated with Omunim's limitations, decided to build a custom solution
 - Started development with **emergent.sh** (AI-assisted coding platform)
 - Refined and made production-ready using **Claude Code** (Sonnet + Opus models)
 - Despite self-describing as a "noob at advanced coding," built a fully functional production system
 
-### Late 2025 — NJ ERP Goes Live
+### Late 2025 — Karat ERP Goes Live
 - **nj.zexus.co** launched into production
 - Features: supplier management, jewellery entry/management with images, payment settlement, customer installment/debit tracking
 - Stack: Render (FE+BE), Cloudflare R2 (images), MongoDB Atlas (database)
 - Successfully replaced Omunim as Navrang's daily operations system
-- Been in continuous production use for 2+ months
+- Been in continuous production use
 
-### October 2025 — Jupiter Mahadasha Begins
-- Entered Jupiter Mahadasha (16-year period running to ~2041)
-- Astrologically, this marks the beginning of the major expansion phase
-- Jupiter exalted in 11th house = gains through networks, community, social connections
+### 2025 — OpenClaw Expertise
+- Began building AI agent armies using OpenClaw framework
+- Developed Mission Control dashboards for multi-agent orchestration
+- Capable of deploying 10+ autonomous agents with specific roles
+
+### February 2026 — OpenAI Acquires OpenClaw Creator
+- Peter Steinberger (OpenClaw creator) hired by OpenAI
+- Framework about to explode in popularity
+- Vraj positioned as early expert with production experience
 
 ### 2026 — The Scale Year (Current)
-- Revenue target: scale from ~₹1Cr/month significantly upward
-- NJ ERP: continue buildout as complete business operations platform
-- Personal: marriage, health transformation, new showroom planning
-- Astrological highlight: Ju/Ju/Ke period (March–May 2026) rated "Excellent" for business
+
+**Emerald Horizons LLC — Client Acquisition:**
+- Target: First paying clients within 30 days (by March 20, 2026)
+- Services: AI Mission Control setups, Micro SaaS builds, AI audits
+- Target markets: US real estate agents, law firms, e-commerce founders, marketing agencies
+
+**Karat ERP — White-Label Launch:**
+- Rebranding from NJ ERP to Karat ERP
+- Target rollout: April - August 2026
+- Goal: First external jeweller customers
+
+**Navrang Jewellers:**
+- Continuing operations and growth
+- Leveraging Karat ERP for efficiency
+
+**Personal:**
+- Marriage planning (best window March–May 2026 per astrological chart)
+- Health transformation goals
 
 ---
 
@@ -100,9 +114,9 @@
 |---------|-------------|------|--------|-----------------|
 | Dropshipping Store | Sep 2020 | Ecommerce | Paused | ₹1Cr in 90 days |
 | TopFiften Pvt Ltd | Jan 2021 | Digital Agency | Paused | Client services |
-| Emerald Horizon LLC | ~2024 | US Agency | Paused | Entity registered |
-| Navrang Jewellers (3rd gen) | May 2023 | Gold Jewellery Retail | **Active** | ~₹1Cr/month |
-| NJ ERP | 2025 | AI SaaS | **Active** | Production system |
+| Emerald Horizons LLC | 2024 | AI Agency | **Active** | Building client base |
+| Navrang Jewellers (3rd gen) | May 2023 | Gold Jewellery Retail | **Active** | Running operations |
+| Karat ERP | 2025 | AI SaaS | **Active** | Production system, white-label coming |
 
 ---
 
@@ -136,12 +150,19 @@
 - In-house production oversight
 - Family business dynamics
 
-### From NJ ERP (2025+)
+### From Karat ERP (2025+)
 - AI-assisted software development
 - Web application architecture
 - Database management
 - Cloud deployment and hosting
 - Product management (building for actual users — himself and staff)
+
+### From OpenClaw (2025+)
+- AI agent framework expertise
+- Mission Control dashboard development
+- Multi-agent orchestration
+- Workflow automation design
+- LLM integration and prompt engineering
 
 ---
 
@@ -155,7 +176,7 @@ Vraj's entrepreneurial pattern reveals a consistent cycle:
 4. **Evaluate** — assess if this is the highest-leverage opportunity
 5. **Pause if not** — redirect energy to what matters most
 
-This isn't a failure pattern. It's a **learning and filtering** pattern. Each paused venture left Vraj with skills, knowledge, and experience that compound into his current capabilities. The dropshipping taught him marketing. The agency taught him client management. College taught him social skills and tech fundamentals. And now all of it converges at Navrang Jewellers and NJ ERP.
+This isn't a failure pattern. It's a **learning and filtering** pattern. Each paused venture left Vraj with skills, knowledge, and experience that compound into his current capabilities. The dropshipping taught him marketing. The agency taught him client management. College taught him social skills and tech fundamentals. And now all of it converges at Emerald Horizons, Navrang Jewellers, and Karat ERP.
 
 ---
 
@@ -163,10 +184,31 @@ This isn't a failure pattern. It's a **learning and filtering** pattern. Each pa
 
 1. **Scattered focus reduces effectiveness** — The most successful periods are when energy is concentrated on 1-2 priorities
 2. **Build your own systems** — Tolerating broken software (Omunim) for 5 years taught the family that custom solutions, while harder to build, actually solve problems
-3. **Communication is the ultimate skill** — Whether selling gold, running ads, or pitching an agency, the ability to communicate persuasively is the common thread
+3. **Communication is the ultimate skill** — Whether selling gold, running ads, or pitching AI services, the ability to communicate persuasively is the common thread
 4. **Family legacy is the foundation** — Quick wins (dropshipping) are exciting, but sustainable wealth comes from building on an established foundation
 5. **Failure is redirection** — Failed boards → dropshipping success → agency → Navrang. Each "failure" redirected toward something bigger
 6. **Technology is leverage** — A single person (Vraj) building an ERP system creates more operational value than years of using someone else's software
+7. **AI is the new advantage** — Those who learn to build with AI agents now will have 10x leverage over those who don't
+
+---
+
+## Current Active Ventures (2026)
+
+### Priority 1: Emerald Horizons LLC (Client Acquisition)
+**Goal:** First paying clients within 30 days  
+**Services:** AI Mission Control setups ($1,500+), Micro SaaS MVPs ($5,000+), AI audits ($250)  
+**Target markets:** US real estate, law firms, e-commerce, marketing agencies  
+**Strategy:** LinkedIn + Twitter content, cold outreach, value-first engagement
+
+### Priority 2: Karat ERP (Product Launch)
+**Goal:** White-label launch April-August 2026  
+**Current status:** Live at Navrang, production-ready  
+**Next steps:** Branding, pricing, first external customers
+
+### Priority 3: Navrang Jewellers (Operations)
+**Goal:** Continue running and growing  
+**Role:** Retail sales, operations, strategic direction  
+**Advantage:** Custom ERP gives operational edge
 
 ---
 

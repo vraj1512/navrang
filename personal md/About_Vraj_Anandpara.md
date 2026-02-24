@@ -2,11 +2,33 @@
 
 ## The Person
 
-Vraj Anandpara is a 22-year-old entrepreneur, jeweller, and technology builder from Junagadh, Gujarat, India. Born on January 15, 2003, at 11:11 PM IST, he represents the third generation of the Anandpara jewellery legacy — a lineage forged through adversity, discipline, and an unyielding commitment to family.
+Vraj Anandpara is a 22-year-old entrepreneur, jeweller, and AI systems builder from Junagadh, Gujarat, India. Born on January 15, 2003, at 11:11 PM IST, he represents the third generation of the Anandpara jewellery legacy — a lineage forged through adversity, discipline, and an unyielding commitment to family.
 
-At an age when most people are still figuring out what they want to do with their lives, Vraj has already built and paused multiple businesses, generated ₹1 crore in revenue at 17, constructed a production-grade AI ERP system, and taken on a leadership role in a family business that his father built from the ashes of debt and tragedy.
+At an age when most people are still figuring out what they want to do with their lives, Vraj has already:
+- Generated ₹1 crore in revenue at 17 via dropshipping (90 days)
+- Built a production-grade AI ERP system from scratch
+- Deployed custom AI agent armies using OpenClaw
+- Taken on a leadership role in a 3rd-generation family business
+- Registered and operated a US-based agency (Emerald Horizons LLC)
 
 He is not a trust-fund kid coasting on generational wealth. He is a builder who earns everything through hustle, strategy, and an almost supernatural ability to connect with people and sell them anything.
+
+---
+
+## Current Identity (2026)
+
+**One-liner:** "I build AI armies for businesses that need 24/7 operations without 24/7 staff."
+
+**What that means:**
+- Custom AI agent squads using OpenClaw
+- Mission Control dashboards for monitoring
+- Micro SaaS MVP builds in 2-4 weeks
+- Automation that saves 10+ hours/week
+
+**Daily routine:**
+- 6-8 AM: Code AI agents and SaaS products
+- 10 AM-7 PM: Sell gold at Navrang Jewellers (family business)
+- 9 PM-1 AM: Run Emerald Horizons LLC (US agency hours)
 
 ---
 
@@ -63,7 +85,7 @@ This achievement was covered by multiple media outlets including **Midday**, **D
 
 ### The Agency Phase (2021+)
 
-Riding the momentum, Vraj launched **TopFiften Pvt Ltd**, a digital marketing agency, in January 2021 (GST registered under Vraj Anandpara proprietorship). He later registered **Emerald Horizon LLC** in Colorado, USA — a US-based agency entity.
+Riding the momentum, Vraj launched **TopFiften Pvt Ltd**, a digital marketing agency, in January 2021 (GST registered under Vraj Anandpara proprietorship). He later registered **Emerald Horizons LLC** in Denver, Colorado, USA — a US-based agency entity for serving American clients.
 
 ### The College Years (2021–2025)
 
@@ -71,13 +93,14 @@ Vraj pursued a **BTech in Computer Engineering** with a specialization in **Data
 
 During college, he served as **Head of Marketing at TEDxDYPatilUniversity**. More importantly, his Mumbai hostel life — living with friends from different states, backgrounds, and personalities — transformed him from an introvert into a confident extrovert who can talk to anyone, connect with anyone, and sell to anyone.
 
-### The Strategic Pause
+### The Strategic Focus
 
-Vraj recognized a pattern in himself: he was starting too many things. Dropshipping, the agency, TopFiften, Emerald Horizon — all were generating results, but none were getting his full attention. He made a mature decision that most 20-year-olds wouldn't:
+Vraj recognized a pattern in himself: he was starting too many things. He made a mature decision to focus on what matters most:
+- **Navrang Jewellers** — The family foundation
+- **Karat ERP** — The SaaS product for jewellers
+- **Emerald Horizons LLC** — The US agency for AI services
 
-**He paused everything to focus on what mattered most — Navrang Jewellers and building NJ ERP.**
-
-This wasn't failure. This was strategic prioritization. And it's the smartest business decision he's made so far.
+This wasn't failure. This was strategic prioritization.
 
 ---
 
@@ -103,35 +126,66 @@ Vraj is actively running retail operations at Navrang Jewellers in Junagadh. His
 - Direct retail sales to walk-in customers
 - Inventory and supplier management
 - Strategic direction for business growth
-- Technology integration via NJ ERP
+- Technology integration via Karat ERP
 - In-house production oversight
 
-**Current revenue:** ~₹1 Crore/month
-**2026 ambition:** Massive revenue scaling
+**Established:** 1992 (3rd generation)  
+**Location:** Junagadh, Gujarat, India  
+**Specialization:** 22K & 20K gold jewellery, in-house production  
+**Capability:** Can recreate luxury designs at 40-60% of branded prices with identical quality
 
-### 2. NJ ERP — The Custom AI System
+### 2. Karat ERP (formerly NJ ERP) — The SaaS Product
 
-Dissatisfied with Omunim (a Pune-based jewellery software they'd used for 5 years that was riddled with bugs), Vraj decided to build his own. NJ ERP is a custom AI-based web SaaS platform hosted at **nj.zexus.co**.
+Dissatisfied with Omunim (a Pune-based jewellery software riddled with bugs), Vraj decided to build his own. Karat ERP is an AI-powered ERP system for jewellers, built by a jeweller, for jewellers.
 
-**Development journey:**
-- Started building with emergent.sh
-- Made production-ready using Claude Code (Sonnet + Opus models)
-- Been in live production use for 2+ months
+| Detail | Info |
+|--------|------|
+| **Current Status** | Live at Navrang Jewellers (internal use) |
+| **White-Label Launch** | April - August 2026 |
+| **URL** | nj.zexus.co (internal) → karaterp.com (planned) |
+| **Tech Stack** | Render (FE+BE), MongoDB Atlas, Cloudflare R2 |
 
 **Core features:**
 - Supplier management
 - Jewellery entry and management (with images)
 - Payment settlement
 - Customer installment and debit tracking
+- Inventory management
 
-**Tech stack:**
-- Frontend & Backend: Hosted on Render
-- Image Storage: Cloudflare R2
-- Database: MongoDB Atlas (free tier)
+### 3. Emerald Horizons LLC — AI Agency
+
+US-registered agency based in Denver, Colorado. Vraj runs this during US hours (India night time).
+
+| Detail | Info |
+|--------|------|
+| **Registered** | 2024 |
+| **Location** | 1500N Grant St, Denver, Colorado, USA |
+| **Status** | Active |
+| **Focus** | AI automation, custom AI agents, SaaS development |
+
+**Services:**
+- AI Mission Control Setup (custom AI agent armies)
+- Micro SaaS MVP builds
+- AI automation audits
+- White-label AI services for agencies
+
+**Pricing:**
+| Service | Starting Price |
+|---------|---------------|
+| AI Mission Control Setup | $1,500 |
+| Micro SaaS MVP | $5,000 |
+| AI Audit | $250 |
 
 ---
 
 ## Skills & Expertise
+
+### AI & Automation (Expert Level)
+- **OpenClaw** — AI agent framework (expert)
+- **Mission Control** — Multi-agent orchestration
+- **AI-assisted development** — Claude Code, emergent.sh
+- **Workflow automation** — n8n, Make, Zapier
+- **LLM integration** — Claude, GPT, local models
 
 ### Digital Marketing (Mastery Level)
 - Facebook Ads, TikTok Ads, Snapchat Ads, Google Ads
@@ -147,17 +201,18 @@ Dissatisfied with Omunim (a Pune-based jewellery software they'd used for 5 year
 - All current AI tools
 
 ### Technology & Development
-- Built production ERP from scratch (despite self-described coding limitations)
-- Proficient with AI-assisted development (Claude Code, emergent.sh)
+- Built production ERP from scratch using AI-assisted development
 - Web SaaS architecture and deployment
 - Database management (MongoDB)
 - Cloud hosting (Render, Cloudflare R2)
+- API development and integrations
 
 ### Sales & Communication
 - Retail jewellery sales (can sell to any customer who walks in)
 - Persuasion and negotiation
 - Customer relationship building
 - Network building and community engagement
+- Cross-cultural communication (US + India clients)
 
 ### Business Operations
 - Jewellery business management (retail + production)
@@ -171,11 +226,23 @@ Dissatisfied with Omunim (a Pune-based jewellery software they'd used for 5 year
 
 | Entity | Type | Location | Status |
 |--------|------|----------|--------|
-| Navrang Jewellers | Family Business (3rd Gen) | Junagadh, Gujarat | **Active** — Primary focus |
-| NJ ERP (Zexus) | AI SaaS Platform | nj.zexus.co | **Active** — In production |
+| Navrang Jewellers | Family Business (3rd Gen) | Junagadh, Gujarat | **Active** — Primary day focus |
+| Karat ERP | AI SaaS Platform | nj.zexus.co | **Active** — White-label launching Apr-Aug 2026 |
+| Emerald Horizons LLC | AI Agency LLC | Denver, Colorado, USA | **Active** — US hours operation |
 | Vraj Anandpara (Prop.) | GST Proprietorship | India | Active |
 | TopFiften Pvt Ltd | Digital Agency | India | Paused |
-| Emerald Horizon LLC | Agency LLC | Denver, Colorado, USA | **Active** — US hours |
+
+---
+
+## Micro SaaS Pipeline (5 Ideas in Validation)
+
+| # | Idea | Target Market | Status |
+|---|------|---------------|--------|
+| 1 | AI Content Repurposing Engine | Creators, marketers | Validating |
+| 2 | Automated Review Collector + AI Responder | Local businesses, e-commerce | Validating |
+| 3 | Client Portal for Consultants | Freelancers, consultants | Validating |
+| 4 | E-commerce Stock Sync + Description Generator | Shopify/Etsy sellers | Validating |
+| 5 | Pre-launch Waitlist + Referral Builder | Startups, product launchers | Validating |
 
 ---
 
@@ -217,7 +284,7 @@ His approach to faith is practical: he believes in divine timing combined with r
 ### Personality Traits
 - **Extrovert** (transformed from introvert during Mumbai hostel life)
 - **Analytical thinker** with a system-builder mentality
-- **Persuasive communicator** — people love listening to him
+- **Persuasive communicator** — people love listening to him (86% linguistic intelligence)
 - **Risk-taker** who calculates before leaping
 - **Ambitious** — thinks in crores, not lakhs
 - **Disciplined** when focused on a single goal
@@ -231,17 +298,18 @@ In the traditional Vedic classification, Vraj belongs to the **Vaishya (merchant
 ## 2026 Goals
 
 ### Tier 1 — Foundation (Must Achieve)
-1. **Scale Navrang revenue significantly** — from 1Cr/month toward multi-crore monthly
-2. **Complete NJ ERP buildout** — make it the backbone of all Navrang operations
-3. **Health transformation** — athletic body, fix stage 3 hair loss, address medical issues, reduce body fat
+1. **Get first paying clients for Emerald Horizons** — $2,000-$10,000 in revenue
+2. **Launch Karat ERP white-label** — First external customers
+3. **Scale Navrang** — Continue growth trajectory
+4. **Health transformation** — Athletic body, address medical issues
 
 ### Tier 2 — Strategic Timing
-4. **Get married** — chart indicates better window March–May 2026
-5. **New showroom planning** — design, location, financing
+5. **Get married** — Chart indicates better window March–May 2026
+6. **New showroom planning** — Design, location, financing
 
 ### Tier 3 — Outcomes of Success
-6. **Luxury car**
-7. **New house (buy or build)**
+7. **Luxury car**
+8. **New house (buy or build)**
 
 ---
 
@@ -250,6 +318,17 @@ In the traditional Vedic classification, Vraj belongs to the **Vaishya (merchant
 - **Midday** — Coverage of ₹1 Crore dropshipping achievement at age 17
 - **DailyHunt** — Feature on young entrepreneurship journey
 - **ThriveGlobal** — Profile on Vraj Anandpara's business journey
+- **Forbes/NYTimes** — PR features (archives available via screenshots)
+
+---
+
+## Social Presence
+
+| Platform | Handle/URL |
+|----------|------------|
+| Twitter/X | @vraj__anandpara |
+| LinkedIn | linkedin.com/in/vraj-anandpara |
+| Karat ERP | nj.zexus.co |
 
 ---
 
@@ -258,8 +337,19 @@ In the traditional Vedic classification, Vraj belongs to the **Vaishya (merchant
 - **Main Phone:** 9429159819 (Samsung S25 Ultra)
 - **Secondary:** 9429420243 (Samsung S25 Ultra)
 - **iPhone:** 7600003038 (iPhone 16 Pro Max)
-- **NJ ERP:** nj.zexus.co
 - **LinkedIn:** linkedin.com/in/vraj-anandpara
+
+---
+
+## Unique Competitive Advantages
+
+1. **Rare skill combination** — Jeweller + AI builder + Agency owner = unique positioning
+2. **OpenClaw expertise** — One of few who can build production AI agent armies
+3. **Proven builder** — Karat ERP is live in production
+4. **US hours from India** — Available when US clients are awake
+5. **Direct access** — Clients get the builder, not a support team
+6. **Speed** — AI-assisted development = weeks, not months
+7. **Business acumen** — 3rd gen entrepreneur who understands real problems
 
 ---
 

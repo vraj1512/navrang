@@ -38,9 +38,9 @@ The empire was built quietly — through discipline, integrity, and decades of c
 ### The Third Generation — Vraj (2023–Present)
 - Joined actively in **May 2023** after completing college in Mumbai
 - Brought digital marketing expertise, technology skills, and fresh strategic thinking
-- Built **NJ ERP** — a custom AI-powered operations system replacing the old buggy Omunim software
+- Built **Karat ERP** — a custom AI-powered operations system replacing the old buggy Omunim software
 - Handles retail sales, technology integration, supplier management, and growth strategy
-- Goal: scale revenue from current ~₹1Cr/month to significantly higher levels
+- Goal: scale revenue significantly and expand operations
 
 ---
 
@@ -104,12 +104,13 @@ However, Navrang offers two gemstone-related services on request:
 - Used for 5 years
 - What it solved: basic inventory management, jewellery images, barcode printing, billing
 - What it didn't solve: numerous bugs, didn't address core business workflow problems
-- Status: **Replaced by NJ ERP**
+- Status: **Replaced by Karat ERP**
 
-### Current System: NJ ERP
+### Current System: Karat ERP
 - Custom AI-based web SaaS built by Vraj
-- URL: **nj.zexus.co**
-- In production for 2+ months
+- URL: **nj.zexus.co** (internal) → **karaterp.com** (white-label launch planned)
+- Status: In production use
+- White-label launch: April - August 2026
 - Features:
   - Supplier management
   - Jewellery entry and management (with images)
@@ -144,7 +145,7 @@ However, Navrang offers two gemstone-related services on request:
 
 ### Current Challenges
 - **Rising gold prices** — leads to reduced buying volume as customers feel the pinch
-- **Revenue target gap** — currently at ~₹1Cr/month, ambitious scaling goals
+- **Scaling goals** — ambitious growth targets for 2026
 - **Small-town market limitations** — Junagadh is not Mumbai or Ahmedabad
 - **Single showroom** — planning for expansion
 
@@ -153,13 +154,13 @@ However, Navrang offers two gemstone-related services on request:
 ## Growth Strategy (2026)
 
 ### Revenue Scaling
-- From ~₹1Cr/month toward significantly higher monthly figures
-- Focus on increasing average ticket size (move upmarket into bridal/high-value categories)
+- Focus on significant revenue growth
+- Increasing average ticket size (move upmarket into bridal/high-value categories)
 - Expanding customer base through digital presence
-- Using NJ ERP data to identify highest-margin products and repeat customers
+- Using Karat ERP data to identify highest-margin products and repeat customers
 
 ### Technology Integration
-- Complete NJ ERP buildout as the operational backbone
+- Complete Karat ERP buildout as the operational backbone
 - Data-driven decision making on inventory, pricing, and customer management
 - Potential for customer-facing features (installment tracking, order status)
 
