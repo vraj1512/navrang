@@ -98,6 +98,7 @@ class InstallmentPayment(BaseModel):
     notes: Optional[str] = None
     created_by: str
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
+    idempotency_key: Optional[str] = None
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -113,6 +114,7 @@ class InstallmentPaymentCreate(BaseModel):
     payment_type: str = "regular"
     notes: Optional[str] = None
     payment_method: Optional[str] = "cash"
+    idempotency_key: Optional[str] = None
 
 
 def generate_installment_schedule(plan_data):
