@@ -277,10 +277,14 @@ const JewelleryEntry = () => {
     }
 
     if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage) {
+      // Try multiple key formats: "92", "92.0" (Python str(float) stored old data as "92.0")
+      const purityNum = parseFloat(value);
       const purityKey = value.toString();
-      if (selectedSupplier.default_wastage[purityKey] !== undefined) {
-        updatedItems[index].wastage_percent = selectedSupplier.default_wastage[purityKey];
-        toast.success(`Auto-filled wastage: ${selectedSupplier.default_wastage[purityKey]}% for ${value}% purity`);
+      const purityKeyFloat = isNaN(purityNum) ? purityKey : (Number.isInteger(purityNum) ? String(purityNum) + ".0" : String(purityNum));
+      const wastageVal = selectedSupplier.default_wastage[purityKey] ?? selectedSupplier.default_wastage[purityKeyFloat];
+      if (wastageVal !== undefined) {
+        updatedItems[index].wastage_percent = wastageVal;
+        toast.success(`Auto-filled wastage: ${wastageVal}% for ${value}% purity`);
       }
     }
 
