@@ -706,3 +706,207 @@ async def get_delivery_status(current_user: dict = Depends(get_current_user)):
             "supplier_returns": recent_deliveries_returns
         }
     }
+
+
+# ============ DELIVERY MANAGEMENT ENDPOINTS (Admin/Staff Only) ============
+
+@router.post("/api/delivery/settlements")
+async def create_manual_settlement_delivery(
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Create a manual settlement delivery record.
+    Admin/Staff only - for adding deliveries that weren't generated through settlements.
+    """
+    from app.models.user import UserRole
+    if current_user.get('role') not in [UserRole.ADMIN, UserRole.STAFF]:
+        raise HTTPException(status_code=403, detail="Admin/Staff access required")
+
+    body = await request.json()
+    supplier_name = body.get('supplier_name', '').strip()
+    amount = body.get('amount', 0)
+    courier = body.get('courier', '').strip()
+    notes = body.get('notes', '').strip()
+
+    if not supplier_name:
+        raise HTTPException(status_code=400, detail="supplier_name is required")
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="amount must be positive")
+
+    # Generate unique IDs and token
+    import uuid
+    delivery_id = str(uuid.uuid4())
+    delivery_token = generate_delivery_token()
+
+    now = get_ist_now_isoformat()
+
+    # Create manual settlement record
+    settlement_data = {
+        "id": delivery_id,
+        "supplier_name": supplier_name,
+        "supplier_id": f"MANUAL-{supplier_name[:20].upper()}",
+        "settlement_date": now.split('T')[0],
+        "amount": amount,
+        "courier": courier,
+        "delivery_status": "pending",
+        "delivery_token": delivery_token,
+        "voucher_generated_at": now,
+        "notes": notes,
+        "created_at": now,
+        "deleted_at": None,
+        "is_manual_delivery": True  # Flag to identify manual deliveries
+    }
+
+    await database.db.settlements.insert_one(settlement_data)
+
+    return {
+        "success": True,
+        "message": "Manual settlement delivery created",
+        "delivery_id": delivery_id,
+        "delivery_token": delivery_token
+    }
+
+
+@router.post("/api/delivery/supplier-returns")
+async def create_manual_return_delivery(
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Create a manual supplier return delivery record.
+    Admin/Staff only - for adding return deliveries that weren't generated through returns.
+    """
+    from app.models.user import UserRole
+    if current_user.get('role') not in [UserRole.ADMIN, UserRole.STAFF]:
+        raise HTTPException(status_code=403, detail="Admin/Staff access required")
+
+    body = await request.json()
+    supplier_name = body.get('supplier_name', '').strip()
+    fine_metal_returned = body.get('fine_metal_returned', 0)
+    courier = body.get('courier', '').strip()
+    notes = body.get('notes', '').strip()
+
+    if not supplier_name:
+        raise HTTPException(status_code=400, detail="supplier_name is required")
+    if fine_metal_returned <= 0:
+        raise HTTPException(status_code=400, detail="fine_metal_returned must be positive")
+
+    # Generate unique IDs and token
+    import uuid
+    delivery_id = str(uuid.uuid4())
+    delivery_token = generate_delivery_token()
+
+    now = get_ist_now_isoformat()
+
+    # Create manual return record
+    return_data = {
+        "id": delivery_id,
+        "supplier_name": supplier_name,
+        "supplier_id": f"MANUAL-{supplier_name[:20].upper()}",
+        "return_date": now.split('T')[0],
+        "fine_metal_returned": fine_metal_returned,
+        "courier": courier,
+        "delivery_status": "pending",
+        "delivery_token": delivery_token,
+        "voucher_generated_at": now,
+        "notes": notes,
+        "created_at": now,
+        "deleted_at": None,
+        "is_manual_delivery": True  # Flag to identify manual deliveries
+    }
+
+    await database.db.supplier_returns.insert_one(return_data)
+
+    return {
+        "success": True,
+        "message": "Manual return delivery created",
+        "delivery_id": delivery_id,
+        "delivery_token": delivery_token
+    }
+
+
+@router.get("/api/delivery/all")
+async def get_all_deliveries_with_tracking(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get ALL deliveries (pending and delivered) with full tracking details.
+    Admin/Staff only - shows IP, GPS, device info for theft prevention.
+    """
+    from app.models.user import UserRole
+    if current_user.get('role') not in [UserRole.ADMIN, UserRole.STAFF]:
+        raise HTTPException(status_code=403, detail="Admin/Staff access required")
+
+    # Get all settlements (excluding deleted)
+    all_settlements = await database.db.settlements.find(
+        {"deleted_at": None, "delivery_token": {"$ne": None}},
+        {"_id": 0}
+    ).sort("voucher_generated_at", -1).to_list(None)
+
+    # Get all supplier returns (excluding deleted)
+    all_returns = await database.db.supplier_returns.find(
+        {"deleted_at": None, "delivery_token": {"$ne": None}},
+        {"_id": 0}
+    ).sort("voucher_generated_at", -1).to_list(None)
+
+    # Add type field for frontend
+    for s in all_settlements:
+        s['type'] = 'settlement'
+    for r in all_returns:
+        r['type'] = 'supplier_return'
+
+    return {
+        "deliveries": all_settlements + all_returns,
+        "total": len(all_settlements) + len(all_returns)
+    }
+
+
+@router.put("/api/delivery/{voucher_type}/{delivery_id}")
+async def update_delivery_details(
+    voucher_type: str,
+    delivery_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Update delivery details (courier, notes) for pending deliveries.
+    Admin/Staff only.
+    """
+    from app.models.user import UserRole
+    if current_user.get('role') not in [UserRole.ADMIN, UserRole.STAFF]:
+        raise HTTPException(status_code=403, detail="Admin/Staff access required")
+
+    if voucher_type not in ['settlement', 'supplier_return']:
+        raise HTTPException(status_code=400, detail="Invalid voucher type")
+
+    body = await request.json()
+    courier = body.get('courier', '').strip()
+    notes = body.get('notes', '').strip()
+
+    # Determine collection
+    collection = database.db.settlements if voucher_type == 'settlement' else database.db.supplier_returns
+
+    # Build update data
+    update_data = {}
+    if courier:
+        update_data['courier'] = courier
+    if notes:
+        update_data['notes'] = notes
+
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    # Update delivery
+    result = await collection.update_one(
+        {"id": delivery_id, "deleted_at": None},
+        {"$set": update_data}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Delivery not found or no changes made")
+
+    return {
+        "success": True,
+        "message": "Delivery updated successfully"
+    }
