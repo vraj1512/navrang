@@ -38,6 +38,7 @@ const SettlementForm = () => {
   const [uploadingVoucher, setUploadingVoucher] = useState(false);
   const [insuranceValue, setInsuranceValue] = useState("");
   const [selectedCourier, setSelectedCourier] = useState("");
+  const [customCourier, setCustomCourier] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmittedId, setLastSubmittedId] = useState(null);  // Track last submission for PDF download
 
@@ -47,8 +48,12 @@ const SettlementForm = () => {
     "Chandrakantbhai Parmar",
     "Maheshbhai Rajpara",
     "Jayeshbhai",
-    "K. Ratanlal"
+    "K. Ratanlal",
+    "Other — type below"
   ];
+
+  // Resolves to the actual courier name for submit/display
+  const effectiveCourier = selectedCourier === "Other — type below" ? customCourier.trim() : selectedCourier;
 
   useEffect(() => {
     fetchSuppliers();
@@ -252,7 +257,7 @@ const SettlementForm = () => {
       case 3:
         // Step 3 is now optional - users can skip voucher generation
         // Only validate if they've started filling courier or insurance
-        if ((selectedCourier || insuranceValue) && (!selectedCourier || !insuranceValue || parseFloat(insuranceValue) <= 0)) {
+        if ((selectedCourier || insuranceValue) && (!effectiveCourier || !insuranceValue || parseFloat(insuranceValue) <= 0)) {
           toast.error("Please complete both courier and insurance value, or leave both empty to skip voucher");
           return false;
         }
@@ -295,9 +300,9 @@ const SettlementForm = () => {
         notes: notes || null,
         voucher_image: voucherImage || null,
         // Only include insurance_value and courier if both are provided
-        ...(insuranceValue && selectedCourier && {
+        ...(insuranceValue && effectiveCourier && {
           insurance_value: parseFloat(insuranceValue),
-          courier: selectedCourier
+          courier: effectiveCourier
         })
       };
 
@@ -684,7 +689,7 @@ const SettlementForm = () => {
                   </Label>
                   <select
                     value={selectedCourier}
-                    onChange={(e) => setSelectedCourier(e.target.value)}
+                    onChange={(e) => { setSelectedCourier(e.target.value); setCustomCourier(""); }}
                     className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:focus:ring-amber-900/30 transition-all"
                   >
                     <option value="">Choose courier service...</option>
@@ -694,6 +699,14 @@ const SettlementForm = () => {
                       </option>
                     ))}
                   </select>
+                  {selectedCourier === "Other — type below" && (
+                    <Input
+                      className="mt-2"
+                      placeholder="Enter courier name..."
+                      value={customCourier}
+                      onChange={(e) => setCustomCourier(e.target.value)}
+                    />
+                  )}
                 </div>
 
                 {/* Insurance Value */}
@@ -886,10 +899,10 @@ const SettlementForm = () => {
                     Voucher Details
                   </h3>
                   <div className="space-y-3">
-                    {selectedCourier && (
+                    {effectiveCourier && (
                       <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                         <span className="text-gray-600 dark:text-gray-400">Courier:</span>
-                        <span className="font-semibold text-gray-900 dark:text-white">{selectedCourier}</span>
+                        <span className="font-semibold text-gray-900 dark:text-white">{effectiveCourier}</span>
                       </div>
                     )}
                     {insuranceValue && (

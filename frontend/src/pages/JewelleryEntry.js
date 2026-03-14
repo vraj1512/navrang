@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../utils/api";
 import { API } from "../App";
@@ -73,6 +73,24 @@ const JewelleryEntry = () => {
     fetchSuppliers();
     loadDraft();
   }, []);
+
+  // Track latest draft state in a ref so we can save on unmount without stale closures
+  const draftStateRef = useRef({});
+  useEffect(() => {
+    draftStateRef.current = { selectedSupplier, items, voucherImages, voucherPreviews, notes, currentStep };
+  }, [selectedSupplier, items, voucherImages, voucherPreviews, notes, currentStep]);
+
+  // Save immediately on unmount — fixes data loss when user navigates away mid-debounce
+  useEffect(() => {
+    return () => {
+      const s = draftStateRef.current;
+      if (s.selectedSupplier || s.items?.some(i => i.jewellery_image) || s.voucherImages?.length > 0) {
+        try {
+          localStorage.setItem('jewellery_entry_draft', JSON.stringify({ ...s, savedAt: new Date().toISOString() }));
+        } catch (e) { console.error('Error saving draft on unmount:', e); }
+      }
+    };
+  }, []); // empty deps = cleanup only runs on unmount
 
   // 🚨 CRITICAL FIX: Auto-save draft to prevent orphaned images
   useEffect(() => {
