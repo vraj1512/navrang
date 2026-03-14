@@ -143,7 +143,7 @@ const ParcelDelivery = () => {
         {t.gps_lat && t.gps_lng && (
           <div className="flex items-center gap-1">
             <MapPin className="w-3 h-3 text-green-600 flex-shrink-0" />
-            <span className="font-mono">{t.gps_lat?.toFixed(4)}, {t.gps_lng?.toFixed(4)}</span>
+            <span className="font-mono">{parseFloat(t.gps_lat).toFixed(4)}, {parseFloat(t.gps_lng).toFixed(4)}</span>
           </div>
         )}
         {t.server_ip && (
@@ -206,76 +206,30 @@ const ParcelDelivery = () => {
 
       {/* Main Content */}
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-slate-600 to-slate-700 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-80">Total</p>
-                <p className="text-3xl font-bold mt-1">{loading ? '...' : stats.total}</p>
-              </div>
-              <Truck className="w-10 h-10 opacity-50" />
-            </div>
-          </Card>
 
-          <Card className="bg-gradient-to-br from-cyan-500 to-blue-600 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-80">Pending</p>
-                <p className="text-3xl font-bold mt-1">{loading ? '...' : stats.pending}</p>
-              </div>
-              <Clock className="w-10 h-10 opacity-50" />
-            </div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-green-500 to-emerald-600 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-80">Delivered</p>
-                <p className="text-3xl font-bold mt-1">{loading ? '...' : stats.delivered}</p>
-              </div>
-              <CheckCircle className="w-10 h-10 opacity-50" />
-            </div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-purple-500 to-violet-600 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-80">GPS Tracked</p>
-                <p className="text-3xl font-bold mt-1">{loading ? '...' : stats.withTracking}</p>
-              </div>
-              <MapPin className="w-10 h-10 opacity-50" />
-            </div>
-          </Card>
-        </div>
-
-        {/* Tabs + Search + Filters */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-          {/* Tabs */}
+        {/* Tabs row with inline stat counts + search/filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          {/* Tabs with inline counts */}
           <div className="flex gap-1 bg-white dark:bg-gray-800 p-1 rounded-lg border border-gray-200 dark:border-gray-700">
             {[
-              { key: 'all', label: 'All', count: stats.total },
-              { key: 'pending', label: 'Pending', count: stats.pending },
-              { key: 'delivered', label: 'Delivered', count: stats.delivered }
+              { key: 'all', label: 'All', count: stats.total, active: 'bg-slate-700' },
+              { key: 'pending', label: 'Pending', count: stats.pending, active: 'bg-cyan-600' },
+              { key: 'delivered', label: 'Delivered', count: stats.delivered, active: 'bg-green-600' }
             ].map(tab => (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
                   activeTab === tab.key
-                    ? tab.key === 'pending'
-                      ? 'bg-cyan-600 text-white'
-                      : tab.key === 'delivered'
-                      ? 'bg-green-600 text-white'
-                      : 'bg-slate-700 text-white'
+                    ? `${tab.active} text-white`
                     : 'text-gray-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-700'
                 }`}
               >
                 {tab.label}
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
                   activeTab === tab.key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 }`}>
-                  {tab.count}
+                  {loading ? '-' : tab.count}
                 </span>
               </button>
             ))}
@@ -289,23 +243,39 @@ const ParcelDelivery = () => {
                 placeholder="Search supplier, courier, ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 w-56 text-sm"
+                className="pl-9 w-52 text-sm"
               />
             </div>
-            <div className="flex items-center gap-1">
-              <Filter className="w-4 h-4 text-gray-500" />
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="all">All Types</option>
-                <option value="settlement">Settlements</option>
-                <option value="supplier_return">Returns</option>
-              </select>
-            </div>
+            <Filter className="w-4 h-4 text-gray-500 flex-shrink-0" />
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Types</option>
+              <option value="settlement">Settlements</option>
+              <option value="supplier_return">Returns</option>
+            </select>
           </div>
         </div>
+
+        {/* Small stat pills below tabs */}
+        {!loading && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-gray-300">
+              <Truck className="w-3 h-3" /> {stats.total} total
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300">
+              <Clock className="w-3 h-3" /> {stats.pending} pending
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+              <CheckCircle className="w-3 h-3" /> {stats.delivered} delivered
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">
+              <MapPin className="w-3 h-3" /> {stats.withTracking} with GPS
+            </span>
+          </div>
+        )}
 
         {/* Error state */}
         {error && (
