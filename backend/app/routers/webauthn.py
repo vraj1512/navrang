@@ -190,8 +190,8 @@ async def register_options(
             # Authenticator selection criteria - use string literals, not enums
             authenticator_selection=AuthenticatorSelectionCriteria(
                 authenticator_attachment="platform",  # Prefer platform authenticators (Touch ID, Face ID, Windows Hello)
-                resident_key="preferred",  # Prefer resident keys for better UX
-                user_verification="preferred"  # Prefer biometric verification
+                resident_key="required",  # REQUIRED: must be discoverable for auto-auth
+                user_verification="required"  # REQUIRED: must verify device lock
             ),
             timeout=60000,  # 60 seconds
             attestation="none"  # No attestation required for privacy
@@ -370,11 +370,21 @@ async def login_options(request: Request, body: dict):
     try:
         username = body.get("username")
 
+        # Discoverable credential flow (no username needed — device finds credential)
         if not username:
-            raise HTTPException(
-                status_code=400,
-                detail="Username is required"
+            options = generate_authentication_options(
+                rp_id=RP_ID,
+                timeout=60000,
+                allow_credentials=[],       # empty = OS finds credential itself
+                user_verification="required"
             )
+            challenge_b64url = bytes_to_base64url(options.challenge)
+            await database.save_challenge(
+                challenge=challenge_b64url,
+                user_id="discoverable",     # marker for discoverable flow
+                challenge_type="authentication"
+            )
+            return serialize_authentication_options(options)
 
         # Find user by username
         user = await database.db.users.find_one({"username": username})
@@ -581,11 +591,32 @@ async def login_complete(
                 detail="Missing credential ID in response"
             )
 
-        # Find credential in database
-        credential = await database.db.webauthn_credentials.find_one({
-            "credential_id": raw_id_b64,
-            "user_id": user_id
-        })
+        # Handle discoverable credential flow (no username was provided)
+        if user_id == "discoverable":
+            credential_inner_response = credential_response.get("response", {})
+            user_handle_b64 = credential_inner_response.get("userHandle")
+            if not user_handle_b64:
+                logging.warning("Discoverable auth: no userHandle in response")
+                raise HTTPException(status_code=401, detail="Authentication failed")
+            try:
+                user_id = base64url_to_bytes(user_handle_b64).decode('utf-8')
+            except Exception as e:
+                logging.error(f"Failed to decode userHandle: {e}")
+                raise HTTPException(status_code=401, detail="Authentication failed")
+            # Find credential by credential_id only (user unknown at this point)
+            credential = await database.db.webauthn_credentials.find_one({
+                "credential_id": raw_id_b64
+            })
+            # Security: verify credential belongs to the user from userHandle
+            if credential and credential.get("user_id") != user_id:
+                logging.error(f"Discoverable auth: credential user_id mismatch")
+                raise HTTPException(status_code=401, detail="Authentication failed")
+        else:
+            # Standard flow — find credential scoped to user
+            credential = await database.db.webauthn_credentials.find_one({
+                "credential_id": raw_id_b64,
+                "user_id": user_id
+            })
 
         if not credential:
             raise HTTPException(

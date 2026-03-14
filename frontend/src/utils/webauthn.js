@@ -315,6 +315,58 @@ export const getBiometricUsers = async () => {
 };
 
 /**
+ * Authenticate using discoverable device lock (no username needed)
+ * Device finds the credential automatically using Face ID / fingerprint / PIN
+ * @returns {Promise<{success: boolean, user?: object, cancelled?: boolean, error?: string}>}
+ */
+export const loginBiometricDiscoverable = async () => {
+  try {
+    if (!isWebAuthnSupported()) {
+      return { success: false, error: 'not_supported' };
+    }
+
+    // Get auth options — no username, OS finds credential automatically
+    const optionsResponse = await axios.post(
+      `${API_BASE_URL}/api/auth/webauthn/login/options`,
+      {},
+      { withCredentials: true }
+    );
+
+    const options = optionsResponse.data;
+
+    // Trigger device lock prompt
+    let credential;
+    try {
+      credential = await startAuthentication({ optionsJSON: options });
+    } catch (error) {
+      if (error.name === 'NotAllowedError') {
+        return { success: false, cancelled: true };
+      }
+      return { success: false, error: error.message };
+    }
+
+    // Verify with backend
+    const verificationResponse = await axios.post(
+      `${API_BASE_URL}/api/auth/webauthn/login/complete`,
+      { credential, challenge: options.challenge },
+      { withCredentials: true }
+    );
+
+    return {
+      success: true,
+      user: verificationResponse.data.user
+    };
+
+  } catch (error) {
+    console.error('Device lock login error:', error);
+    return {
+      success: false,
+      error: error.response?.data?.detail || error.message || 'Authentication failed'
+    };
+  }
+};
+
+/**
  * Get a default device name based on browser and platform
  * @returns {string} Default device name
  */

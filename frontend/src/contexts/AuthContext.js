@@ -70,12 +70,9 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
 
-      // NEW: Dispatch event if biometric needs setup
-      const hasBeenPrompted = localStorage.getItem('biometric_setup_prompted') === 'true';
-      if (!userData.biometric_enabled && !hasBeenPrompted) {
-        window.dispatchEvent(new CustomEvent('biometric-prompt-needed', {
-          detail: { show: true }
-        }));
+      // If user already has biometric enabled on another device, flag this device too
+      if (userData.biometric_enabled) {
+        localStorage.setItem('device_lock_registered', 'true');
       }
 
       return { success: true, user: userData };
