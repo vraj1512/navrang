@@ -76,6 +76,9 @@ const StockList = lazy(() => import("./stock/StockList"));
 // 💰 Cash Flow Module
 const CashFlow = lazy(() => import("./pages/CashFlow"));
 
+// 🚚 Delivery Tracking Module
+const DeliveryTracking = lazy(() => import("./pages/DeliveryTracking"));
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
@@ -532,6 +535,16 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['cash_flow']}>
                   <CashFlow />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 🚚 DELIVERY TRACKING - Admin & Staff */}
+            <Route
+              path="/delivery-tracking"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <DeliveryTracking />
                 </ProtectedRoute>
               }
             />
