@@ -100,7 +100,7 @@ const CustomerDebits = () => {
 
     try {
       await post(`/customer-debits/${debitId}/payments`, {
-        amount: numericAmount,
+        payment_amount: numericAmount,
         payment_method: 'cash',
         notes: ''
       });
