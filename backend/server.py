@@ -266,7 +266,7 @@ async def add_security_headers(request: Request, call_next):
     # Content Security Policy (basic version - can be enhanced)
     # 🔒 SECURITY FIX: Removed 'unsafe-eval' - prevents arbitrary code execution via eval()
     # Modern React doesn't require unsafe-eval. This closes an XSS attack vector.
-    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://nj.zexus.co;"
 
     return response
 
