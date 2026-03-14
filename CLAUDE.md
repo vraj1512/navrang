@@ -154,69 +154,142 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ### 1. PDF Address Fix
 - **File**: `backend/app/services/pdf_generator.py`
-- **Change**: Updated both `generate_settlement_pdf` and `generate_supplier_return_pdf` to include full address with city, state, and pin_code (not just address field)
+- **Change**: Updated both `generate_settlement_pdf` and `generate_supplier_return_pdf` to include full address with city, state, and pin_code
 - **Lines affected**: ~370-385 (settlement), ~1555-1570 (supplier return)
 
 ### 2. Parcel Sticker Box Added
 - **File**: `backend/app/services/pdf_generator.py`
-- **Change**: Added 6cm x 6.2cm sticker box at bottom of supplier return PDF (same as settlement PDF)
+- **Change**: Added 6cm x 6.2cm sticker box at bottom of supplier return PDF
 - **Purpose**: Staff can cut and paste on parcel box
-- **Contains**: Supplier name, address, phone, insurance value, company details
 
-### 3. QR Code Delivery Tracking System (NEW FEATURE)
-
-#### New Files Created:
+### 3. QR Code Delivery Tracking System (NEW)
 - `backend/app/routers/delivery.py` - Public delivery confirmation endpoints
-- `backend/.env.local` - Local dev config template
-- `frontend/.env.local` - Frontend local dev config
+- Added `delivery_token`, `delivery_status`, `delivered_at`, `delivery_confirmed_by` to settlement and supplier_return models
+- QR code embedded in PDFs: `{DELIVERY_BASE_URL}/delivery/{type}/{token}`
+- API: `GET /delivery/{type}/{token}` (public HTML page), `POST /delivery/{type}/{token}/confirm`, `GET /api/delivery/status`
+- Config required: `DELIVERY_BASE_URL=https://nj.zexus.co`
 
-#### Files Modified:
-- `backend/app/models/settlement.py` - Added: `delivery_token`, `delivery_status`, `delivered_at`, `delivery_confirmed_by`
-- `backend/app/models/supplier_return.py` - Added same delivery fields
-- `backend/app/services/pdf_generator.py`:
-  - Added QR code generation functions (`generate_delivery_token`, `generate_qr_code_image`)
-  - Updated `generate_settlement_pdf` to return `(pdf_bytes, delivery_token)` tuple
-  - Updated `generate_supplier_return_pdf` to return `(pdf_bytes, delivery_token)` tuple
-  - QR code section added to both PDFs with scan-to-confirm-delivery feature
-- `backend/app/routers/exports.py` - Saves delivery token when generating settlement PDF
-- `backend/app/routers/supplier_returns.py` - Saves delivery token when generating return PDF
-- `backend/app/routers/__init__.py` - Registered `delivery_router`
-- `backend/app/config/__init__.py` - Added `DELIVERY_BASE_URL` config
-- `backend/server.py` - Registered delivery router (NO /api prefix - public endpoints)
+---
 
-#### How It Works:
-1. When staff generates a PDF, a unique `delivery_token` is created
-2. QR code is embedded in PDF with URL: `{DELIVERY_BASE_URL}/delivery/{type}/{token}`
-3. Recipient scans QR code → opens public page → enters name/phone → confirms delivery
-4. Dashboard can track which vouchers were delivered via `/api/delivery/status`
+## Recent Changes (Sessions 2026-02-18 to 2026-03-14)
 
-#### API Endpoints Added:
-- `GET /delivery/{voucher_type}/{token}` - Public delivery confirmation page (HTML)
-- `POST /delivery/{voucher_type}/{token}/confirm` - Confirm delivery (public, no auth)
-- `GET /api/delivery/status` - List pending/recent deliveries (requires auth)
+### Feb 18 — WebAuthn & Dashboard
+- Fixed WebAuthn credential deletion "not found" error (old credentials in different format)
+- Fixed "Security anomaly" WebAuthn login error — added login endpoints to `PUBLIC_PATHS`
+- Added biometric setup button and device list popover in dashboard
+- Added Purge Module link to admin dashboard
+- Fixed Data Management errors
 
-#### Config Required:
-Add to `.env`:
+### Feb 19 — Critical Fixes + Stock Module
+- **CRITICAL**: Fixed login crash — duplicate `timedelta` import inside login function (commit: b97cbc6)
+- **CRITICAL**: Fixed CORS error — moved CORS middleware to be first, before `BaseHTTPMiddleware` (commit: 9bfdc2a)
+- Fixed settlement creation crash — `settlement_obj.id` not `settlement_obj.settlement_number` (commit: 378b0e0)
+- Built **Stock Module** — `StockEntry.js`, `StockList.js`, barcode generation (commit: a31a03c)
+- Created `Plans/STOCK_BARCODE_DESIGN.md` — complete barcode + label design spec
+
+### Feb 20 — Delivery QR Fixes + Stock Cleanup
+- CRITICAL: Fixed QR URL path — changed to `/api/delivery/` prefix (commit: 1e219f9)
+- Fixed voucher numbering, PDF single-tag layout, larger parcel boxes
+- Added manual delivery lookup landing page at `/delivery`
+- Updated Gujarati text in QR code section
+- Fixed voucher lookup `maxlength` + redirect URLs
+- Rewrote `StockEntry.js` and `StockList.js` — removed MUI, using Tailwind CSS only (commit: 07e8816)
+
+### Feb 21 — Cash Flow Module + Biometric Dropdown
+- Added **biometric login user dropdown** — `GET /api/auth/webauthn/users` endpoint, dropdown in `Login.js`
+- Built **Cash Flow module** — full CRUD for money tracking (commit: 3065f3c)
+  - `backend/app/routers/cash_flow.py` + `backend/app/models/cash_flow.py`
+  - `frontend/src/pages/CashFlow.js` — 3 tabs: Dashboard, Entries, Users
+  - Features: IN/OUT tracking, Cash/Bank/UPI/Card methods, running balance, approval workflow, module-based access
+- Added delivery status section to `StaffDashboard.js`
+- Fixed case-insensitive voucher lookup in `delivery.py` using `$regex` + `re.escape()`
+- Fixed API call bug in CashFlow: `post(url, data, 'PUT')` → `put(url, data)`
+- Fixed duplicate JSX `<div>` causing "Unterminated JSX contents" build error
+
+### Feb 22 — Ledger Fixes + Security Hardening
+- Fixed **Ledger scroll-to-top bug** when closing ImageModal — used `useRef` + `requestAnimationFrame` + `behavior: 'instant'` (commit: af7af09)
+- Added **entry type filter** to Ledger — All / Jewellery Entry / Settlement / Return (commit: b5b39db)
+- Fixed **CashFlow ObjectId serialization** — added `sanitize_doc()` helper to convert MongoDB `_id` to string
+- Fixed `useNavigate` missing import in CashFlow (commit: c78a875)
+- **Security hardening** — added `RequestValidationError` handler, sanitized errors, hid nginx version (commit: 3b3c8a7)
+
+### Mar 14 — Full Delivery Management System
+- Built complete delivery management CRUD with full admin UI (commit: 2c7941a)
+- Fixed `_id` exclusion from delivery status queries to prevent ObjectId serialization (commit: db6b9ae)
+- Updated `CORS_ORIGINS` to include production domains (commit: df1dd34)
+- Added **delivery tracking dashboard** for both admin and staff views (commit: e94af19)
+
+---
+
+## Current Module Status
+
+### ✅ Working (Don't Touch)
+- Jewellery Entry, Settlements, Ledger (with entry type filter)
+- Customer Installments, Customer Debits
+- Gold Rates, Approvals, Suppliers
+- R2 Storage (Cloudflare), WebAuthn/Biometric Login
+- QR Delivery Tracking (full CRUD + dashboard)
+- Cash Flow (IN/OUT tracking + approval workflow)
+- Stock Module (entry + list, Tailwind-only)
+- Session Management
+
+### 🚧 Not Yet Built (from Master Plan)
+1. **Barcode Scan System** — Zebra ZD220 label printing, scan-to-bill
+2. **Billing/POS** — Invoice creation, scan items, GST, `NJ-INV-26-XXXXXX` series
+3. **Old Gold Exchange** — Hallmark testing, lab-tested exchange
+4. **Customer 360°** — Full customer profile, purchase history
+5. **Stock Tally & Theft Prevention** — Physical count vs DB
+6. **Online Munim Migration** — CSV import of existing 10kg stock
+
+---
+
+## Plans Folder Summary
+
+| File | Contents |
+|------|----------|
+| `Plans/NAVANG_ERP_MASTER_PLAN.md` | Full 8-phase ERP transformation plan (April 1, 2026 deadline) |
+| `Plans/STOCK_BARCODE_DESIGN.md` | Barcode format `NAV-26-XXXXXXXX`, label layout, ZPL template, making charge codes |
+| `Plans/calm-forging-micali.md` | UI/UX market-ready transformation plan (12 weeks, incremental) |
+| `Plans/snappy-shimmying-ladybug.md` | Premium UI overhaul plan — luxury design, mobile-first, feature flags |
+| `docs/plans/2026-02-12-fix-docker-backend-cors.md` | ✅ Completed — Redis optional, CORS fix |
+| `docs/plans/2026-02-12-module-access-control-design.md` | 27 modules defined, 17 missing from UserManagement.js |
+
+### Barcode Format (from design doc)
 ```
-DELIVERY_BASE_URL=https://nj.zexus.co
+NAV-26-00013321
+│    │   └── Sequential ID (8 digits)
+│    └────── Year (26 = 2026)
+└─────────── Brand prefix (NAV = Navrang)
 ```
+Label: 81mm × 12mm, Zebra ZD220 ZPL template ready in `Plans/STOCK_BARCODE_DESIGN.md`
 
-### 4. Local Development Setup (Incomplete)
-- Created `.env.local` templates for backend and frontend
-- SSH tunnel method documented but not tested
-- User couldn't get local development working
+### Making Charge Codes
+| Code | Supplier | Rate |
+|------|----------|------|
+| AJ9.5 | Ameza Jewels | 9.5% of gold value |
+| SK800 | Shree Krishna | ₹800/gram |
+| RJ12 | Raj Jewellers | 12% of gold value |
+| NM500 | Navrang Making | ₹500 fixed |
+
+---
+
+## Business Context
+
+- **Owner**: Vraj — Vyapari (merchant), not a coder
+- **Stock**: ~10kg gold (~₹8+ crore), 15+ active suppliers
+- **Devices**: iMac, MacBook, 5-6 Mobile PWA, iPad
+- **Printer**: Zebra ZD220, 81mm × 12mm labels
+- **Deadline**: April 1, 2026 — New financial year, "NJ" invoice series
+- **Key fears**: Stock theft, billing errors
+- **Payment types**: Cash, UPI, Card, Bank Transfer, Old Gold Exchange
 
 ---
 
 ## TODO / Next Steps
 
-1. **Test QR Code Feature** - Deploy to VPS and test:
-   - Generate a settlement PDF → check QR code appears
-   - Scan QR code → check delivery page opens
-   - Confirm delivery → check status updates in DB
-
-2. **Frontend Delivery Dashboard** - Need to add UI to show delivery status:
-   - Page or component to show pending deliveries
-   - Show which vouchers were delivered and when
-
-3. **Local Development** - Still need to set up properly for testing before deployment
+1. **Stock Barcode Printing** — Implement Zebra ZD220 ZPL label printing with `NAV-26-XXXXXXXX` barcodes
+2. **Billing/POS System** — Scan barcode → add to bill → GST invoice → print `NJ-INV-26-XXXXXX`
+3. **Biometric Dropdown Fix** — Check MongoDB for `webauthn_credentials` array on user docs; may still show "No users"
+4. **Online Munim Migration** — CSV import script for existing 10kg stock data
+5. **Module Access Control** — 17 modules missing from `UserManagement.js` (see `docs/plans/2026-02-12-module-access-control-design.md`)
+6. **UI/UX Overhaul** — See `Plans/snappy-shimmying-ladybug.md` and `Plans/calm-forging-micali.md` for full plan
