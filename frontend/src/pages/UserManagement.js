@@ -65,7 +65,30 @@ const UserManagement = () => {
     { id: 'orders', name: 'Order Management', description: 'Create & manage orders' },
     { id: 'inventory', name: 'Gold Inventory', description: 'Track gold stock & transactions' },
     { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' },
-    { id: 'cash_flow', name: 'Cash Flow', description: 'Track money across accounts' }
+    { id: 'cash_flow', name: 'Cash Flow', description: 'Track money across accounts' },
+    // Hub Dashboards
+    { id: 'admin_hub', name: 'Admin Hub', description: 'Admin dashboard & system metrics' },
+    { id: 'finance_hub', name: 'Finance Hub', description: 'Financial metrics, collections, receivables' },
+    { id: 'order_hub', name: 'Order Hub', description: 'Order tracking & delivery schedules' },
+    { id: 'operations_hub', name: 'Operations Hub', description: 'Production metrics, inventory, supplier status' },
+    { id: 'analytics_hub', name: 'Analytics Hub', description: 'Business analytics & revenue' },
+    { id: 'system_hub', name: 'System Hub', description: 'System health, database, backups' },
+    { id: 'order_hub_manager', name: 'Order Hub Manager', description: 'Comprehensive order management view' },
+    // AI & Security
+    { id: 'ai_services', name: 'AI Services', description: 'Voice recognition & image scanning' },
+    { id: 'biometric_auth', name: 'Biometric Auth', description: 'WebAuthn face/touch ID setup' },
+    // Data & Media
+    { id: 'image_manager', name: 'R2 Image Manager', description: 'Cloud image management' },
+    { id: 'data_management', name: 'Data Management', description: 'Database entry management' },
+    // Customer Portal
+    { id: 'customer_portal', name: 'Customer Portal', description: 'Public order tracking page' },
+    // Communication
+    { id: 'whatsapp_integration', name: 'WhatsApp Integration', description: 'Automated messaging & receipts' },
+    { id: 'notification_center', name: 'Notification Center', description: 'Approval management hub' },
+    { id: 'payment_reminders', name: 'Payment Reminders', description: 'Automated payment scheduling' },
+    // Exports
+    { id: 'export_center', name: 'Export Center', description: 'Data export & reports' },
+    { id: 'voucher_generator', name: 'Voucher Generator', description: 'Payment receipt generation' }
   ];
 
   const validatePasswordStrength = (password) => {

@@ -816,26 +816,6 @@ async def list_biometric_users(request: Request):
         # 1. biometric_enabled is True
         # 2. OR user has webauthn_credentials array with items
 
-        # First, let's find ALL users (for debugging)
-        all_users_count = await database.db.users.count_documents({"deleted_at": None})
-        logging.info(f"Biometric users: Total users in DB = {all_users_count}")
-
-        # Query with simpler logic - check if NOT deleted and NOT explicitly inactive
-        query = {
-            "deleted_at": None,
-            "$or": [
-                {"is_active": True},
-                {"is_active": None},
-                {"is_active": {"$exists": False}}
-            ],
-            "$or": [
-                {"biometric_enabled": True},
-                {"webauthn_credentials": {"$exists": True, "$ne": []}},
-                {"webauthn_credentials.0": {"$exists": True}}
-            ]
-        }
-
-        # Actually let's use a simpler $or at the top level
         users = await database.db.users.find({
             "deleted_at": None,
             "$or": [
