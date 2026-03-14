@@ -32,7 +32,7 @@ from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 from app import database
-from app.models.user import User, Token
+from app.models.user import User, Token, LoginResponse
 from app.models.webauthn import (
     UserCredential,
     UserCredentialCreate,
@@ -541,7 +541,7 @@ async def login_options(request: Request, body: dict):
         )
 
 
-@router.post("/auth/webauthn/login/complete", response_model=Token)
+@router.post("/auth/webauthn/login/complete", response_model=LoginResponse)
 @limiter.limit("20/minute")
 async def login_complete(
     request: Request,
