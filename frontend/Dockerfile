@@ -14,8 +14,8 @@ COPY .env .env
 # Copy all files
 COPY . .
 
-# Build with environment variables
-RUN npm run build
+# Build without source maps (prevents source code exposure in production)
+RUN GENERATE_SOURCEMAP=false npm run build
 
 # Production stage
 FROM nginx:alpine

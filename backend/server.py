@@ -82,8 +82,9 @@ app = FastAPI(
     title="Navrang Jewellers API",
     description="Business Management System for Jewellery Operations - Phase 2 Modular Architecture",
     version="2.0.0",
-    docs_url="/api/docs",  # Enable API documentation
-    redoc_url="/api/redoc"
+    docs_url=None if ENVIRONMENT == "production" else "/api/docs",
+    redoc_url=None if ENVIRONMENT == "production" else "/api/redoc",
+    openapi_url=None if ENVIRONMENT == "production" else "/api/openapi.json",
 )
 
 # ============ CORS MUST BE FIRST MIDDLEWARE ============
