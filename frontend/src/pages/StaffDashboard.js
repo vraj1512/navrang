@@ -129,7 +129,7 @@ const StaffDashboard = () => {
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'from-blue-500 to-blue-600', desc: 'Create customer order' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'from-emerald-500 to-emerald-600', desc: 'Record supplier payment' },
     { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Manage customer list' },
-    { title: 'Delivery', icon: Truck, path: '/delivery-tracking', color: 'from-cyan-500 to-cyan-600', desc: 'Track deliveries' }
+    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries' }
   ];
 
   // Staff navigation modules - all available modules (filtered by permission below)
@@ -139,7 +139,7 @@ const StaffDashboard = () => {
     { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
     { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
     { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database', module: 'customers' },
-    { label: 'Delivery', path: '/orders?status=out_for_delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Pending deliveries', module: 'orders' },
+    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries', module: 'orders' },
     { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger', module: 'ledger' },
     { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers', module: 'settlements' },
     { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders', module: 'installments' },

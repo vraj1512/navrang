@@ -123,7 +123,7 @@ const Dashboard = () => {
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
-    { title: 'Delivery', icon: Truck, path: '/delivery-tracking', color: 'bg-cyan-600', desc: 'Track deliveries' }
+    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'bg-cyan-600', desc: 'Track & manage deliveries' }
   ];
 
   // Hub Dashboards - Specialized views
