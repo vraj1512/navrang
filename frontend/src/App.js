@@ -78,6 +78,7 @@ const CashFlow = lazy(() => import("./pages/CashFlow"));
 
 // 🚚 Delivery Tracking Module
 const DeliveryTracking = lazy(() => import("./pages/DeliveryTracking"));
+const DeliveryManagement = lazy(() => import("./pages/DeliveryManagement"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -545,6 +546,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin', 'staff']}>
                   <DeliveryTracking />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 🚚 DELIVERY MANAGEMENT - Admin & Staff */}
+            <Route
+              path="/delivery-management"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <DeliveryManagement />
                 </ProtectedRoute>
               }
             />
