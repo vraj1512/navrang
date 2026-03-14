@@ -128,7 +128,8 @@ const StaffDashboard = () => {
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'from-purple-500 to-purple-600', desc: 'Add new stock from supplier' },
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'from-blue-500 to-blue-600', desc: 'Create customer order' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'from-emerald-500 to-emerald-600', desc: 'Record supplier payment' },
-    { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Manage customer list' }
+    { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Manage customer list' },
+    { title: 'Delivery', icon: Truck, path: '/delivery-tracking', color: 'from-cyan-500 to-cyan-600', desc: 'Track deliveries' }
   ];
 
   // Staff navigation modules - all available modules (filtered by permission below)

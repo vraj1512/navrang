@@ -8,12 +8,13 @@ import GlobalSearch from '../components/GlobalSearch';
 import { Card } from '../components/ui/card';
 import BiometricSetupModal from '../components/BiometricSetupModal';
 import BiometricSettings from '../components/BiometricSettings';
+import { get } from '../utils/api';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet
+  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle
 } from 'lucide-react';
 
 /**
@@ -85,6 +86,31 @@ const Dashboard = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Delivery tracking state
+  const [deliveryStatus, setDeliveryStatus] = useState({
+    pending: { settlements: [], supplier_returns: [], total: 0 },
+    recently_delivered: { settlements: [], supplier_returns: [] }
+  });
+  const [loadingDelivery, setLoadingDelivery] = useState(false);
+
+  // Fetch delivery status function
+  const fetchDeliveryStatus = async () => {
+    try {
+      setLoadingDelivery(true);
+      const res = await get('/delivery/status');
+      setDeliveryStatus(res.data);
+    } catch (error) {
+      console.error('Failed to fetch delivery status:', error);
+    } finally {
+      setLoadingDelivery(false);
+    }
+  };
+
+  // Fetch delivery status on mount
+  useEffect(() => {
+    fetchDeliveryStatus();
+  }, []);
+
   const handleLogout = () => {
     logout();
     toast.success('Logged out successfully');
@@ -96,7 +122,8 @@ const Dashboard = () => {
     { title: 'Stock', icon: Box, path: '/stock', color: 'bg-amber-500', desc: 'Stock & Barcode' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
-    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' }
+    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
+    { title: 'Delivery', icon: Truck, path: '/delivery-tracking', color: 'bg-cyan-600', desc: 'Track deliveries' }
   ];
 
   // Hub Dashboards - Specialized views
@@ -305,6 +332,84 @@ const Dashboard = () => {
                 ))}
               </div>
             </div>
+
+            {/* Delivery Status Section */}
+            {(deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                  <Truck className="w-5 h-5" />
+                  Delivery Status
+                  {loadingDelivery && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>}
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Pending Deliveries */}
+                  {deliveryStatus.pending.total > 0 && (
+                    <Card className="bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-cyan-900/20 dark:to-blue-900/20 border border-cyan-200 dark:border-cyan-800 p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-semibold text-cyan-800 dark:text-cyan-200 flex items-center gap-2">
+                          <Clock className="w-4 h-4" />
+                          Pending Deliveries
+                        </h4>
+                        <span className="bg-cyan-600 text-white text-sm px-2 py-0.5 rounded-full">
+                          {deliveryStatus.pending.total}
+                        </span>
+                      </div>
+                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {deliveryStatus.pending.settlements.slice(0, 3).map((s) => (
+                          <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-gray-800/50 rounded-lg p-2">
+                            <span className="font-medium text-gray-800 dark:text-gray-200">{s.supplier_name}</span>
+                            <span className="text-gray-500 dark:text-gray-400">{s.amount?.toFixed(3)}g</span>
+                          </div>
+                        ))}
+                        {deliveryStatus.pending.supplier_returns.slice(0, 3).map((s) => (
+                          <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-gray-800/50 rounded-lg p-2">
+                            <span className="font-medium text-gray-800 dark:text-gray-200">{s.supplier_name}</span>
+                            <span className="text-gray-500 dark:text-gray-400">{s.fine_metal_returned?.toFixed(3)}g</span>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+
+                  {/* Recently Confirmed */}
+                  {(deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
+                    <Card className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border border-green-200 dark:border-green-800 p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-semibold text-green-800 dark:text-green-200 flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4" />
+                          Recently Confirmed
+                        </h4>
+                      </div>
+                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {deliveryStatus.recently_delivered.settlements.slice(0, 3).map((s) => (
+                          <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-gray-800/50 rounded-lg p-2">
+                            <div>
+                              <span className="font-medium text-gray-800 dark:text-gray-200">{s.supplier_name}</span>
+                              <p className="text-xs text-gray-500">by {s.delivery_confirmed_by}</p>
+                            </div>
+                            <span className="text-green-600 dark:text-green-400 text-xs">
+                              {s.delivered_at ? new Date(s.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
+                            </span>
+                          </div>
+                        ))}
+                        {deliveryStatus.recently_delivered.supplier_returns.slice(0, 3).map((s) => (
+                          <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-gray-800/50 rounded-lg p-2">
+                            <div>
+                              <span className="font-medium text-gray-800 dark:text-gray-200">{s.supplier_name}</span>
+                              <p className="text-xs text-gray-500">by {s.delivery_confirmed_by}</p>
+                            </div>
+                            <span className="text-green-600 dark:text-green-400 text-xs">
+                              {s.delivered_at ? new Date(s.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Hub Dashboards - Specialized views */}
             <div>
