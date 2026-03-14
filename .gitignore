@@ -100,3 +100,4 @@ chainlit.md
 *.env
 *.env.*
 *.bak
+*.bak[0-9]*

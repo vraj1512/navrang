@@ -67,7 +67,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         )
         raise HTTPException(
             status_code=401,
-            detail="User account has been deactivated. Please contact admin."
+            detail="Incorrect username or password"
         )
 
     # NEW: Check if user is_active (for resigned/disabled staff)
@@ -82,7 +82,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         )
         raise HTTPException(
             status_code=401,
-            detail="Your account has been disabled. Please contact admin."
+            detail="Incorrect username or password"
         )
 
     # NEW: Check login time restrictions (if set)
@@ -115,7 +115,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST. Current time: {current_time_str} IST."
             )
 
-    if not user or not verify_password(user_data.password, user["password_hash"] if user else "$2b$12$fakehash.to.prevent.timing.attacks"):
+    if not user or not verify_password(user_data.password, user.get("password_hash", "$2b$12$fakehash.to.prevent.timing.attacks") if user else "$2b$12$fakehash.to.prevent.timing.attacks"):
         if not user:
             verify_password("dummy", "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.3f.kH0K2")
         

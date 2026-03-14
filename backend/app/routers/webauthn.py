@@ -745,12 +745,12 @@ async def login_complete(
 
         response.set_cookie(**cookie_params)
 
-        # Return token
-        return Token(
-            access_token=access_token,
-            token_type="bearer",
-            user=user_response
-        )
+        # Cookie already set above — do NOT return token in body (XSS risk)
+        return {
+            "message": "Login successful",
+            "token_type": "bearer",
+            "user": user_response
+        }
 
     except HTTPException:
         raise
@@ -758,7 +758,7 @@ async def login_complete(
         logging.error(f"WebAuthn login completion error: {e}")
         raise HTTPException(
             status_code=401,
-            detail=f"Authentication failed: {str(e)}"
+            detail="Authentication failed"
         )
 
 

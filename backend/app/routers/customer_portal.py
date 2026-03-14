@@ -26,6 +26,7 @@ from slowapi.util import get_remote_address
 from app.database import db
 from app.utils.datetime_utils import get_ist_now_isoformat
 import hashlib
+import hmac
 import logging
 
 router = APIRouter(tags=["Customer Portal"])
@@ -59,9 +60,9 @@ def generate_order_token(order_id: str, phone: str) -> str:
 
 
 def verify_order_token(order_id: str, phone: str, token: str) -> bool:
-    """Verify order access token"""
+    """Verify order access token using constant-time comparison (prevents timing attacks)"""
     expected_token = generate_order_token(order_id, phone)
-    return token == expected_token
+    return hmac.compare_digest(token, expected_token)
 
 
 def clean_phone_for_match(phone: str) -> list:
