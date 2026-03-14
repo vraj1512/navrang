@@ -85,7 +85,8 @@ class SupplierCreate(BaseModel):
                     raise ValueError(f'Purity {purity} must be between 0 and 999')
                 if wastage_val < 0 or wastage_val > 50:
                     raise ValueError(f'Wastage {wastage} must be between 0 and 50')
-                normalized_purity = str(purity_val / 10 if purity_val > 100 else purity_val)
+                purity_stored = purity_val / 10 if purity_val > 100 else purity_val
+                normalized_purity = str(int(purity_stored)) if purity_stored == int(purity_stored) else str(purity_stored)
                 normalized[normalized_purity] = wastage_val
             except (ValueError, TypeError):
                 raise ValueError(f'Invalid wastage setting: {purity}={wastage}')
