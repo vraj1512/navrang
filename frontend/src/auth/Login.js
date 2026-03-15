@@ -214,7 +214,7 @@ const Login = () => {
                 value={formData.username}
                 onChange={handleChange}
                 required
-                autoComplete="username"
+                autoComplete="username webauthn"
                 className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
                 placeholder="Enter your username"
               />
