@@ -337,7 +337,7 @@ export const loginBiometricDiscoverable = async () => {
     // Trigger device lock prompt
     let credential;
     try {
-      credential = await startAuthentication({ optionsJSON: options });
+      credential = await startAuthentication(options);
     } catch (error) {
       if (error.name === 'NotAllowedError') {
         return { success: false, cancelled: true };
