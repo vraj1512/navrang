@@ -70,10 +70,9 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
 
-      // If user already has biometric enabled on another device, flag this device too
-      if (userData.biometric_enabled) {
-        localStorage.setItem('device_lock_registered', 'true');
-      }
+      // NOTE: Do NOT set device_lock_registered here based on biometric_enabled.
+      // biometric_enabled reflects the user has enrolled on SOME device, not THIS device.
+      // device_lock_registered is set only when THIS device completes registration.
 
       return { success: true, user: userData };
     } catch (error) {

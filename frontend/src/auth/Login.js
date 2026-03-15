@@ -48,7 +48,15 @@ const Login = () => {
           toast.success(`Welcome back, ${result.user.full_name}!`);
           return; // redirect will happen via isAuthenticated
         }
-        // Cancelled or failed — fall through to form
+        // Auto-trigger failed or cancelled.
+        // Migration fix: if this device never went through enrollment flow
+        // (biometric_setup_prompted not set), device_lock_registered was likely
+        // set incorrectly (from another device's biometric_enabled flag).
+        // Reset it so the enrollment prompt can appear after password login.
+        const hasBeenPrompted = localStorage.getItem('biometric_setup_prompted') === 'true';
+        if (!hasBeenPrompted) {
+          localStorage.removeItem('device_lock_registered');
+        }
       }
 
       setPhase('form');
