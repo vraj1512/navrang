@@ -38,9 +38,16 @@ npx eslint src/                           # Lint check
 
 ### Docker (from root)
 ```bash
+# FIRST TIME ONLY: generate MongoDB keyfile (required for replica set + transactions)
+openssl rand -base64 756 > mongo-keyfile && chmod 400 mongo-keyfile
+
 docker compose up -d                       # Start all services (MongoDB, backend, frontend)
 docker compose up mongodb                  # Start only MongoDB
 docker compose logs -f backend             # View backend logs
+
+# FIRST TIME ONLY: initiate the replica set (run once after first docker compose up)
+docker exec nj-mongodb mongosh 'mongodb://navratna_admin:<PASSWORD>@localhost:27017/admin?authSource=admin' \
+  --eval 'rs.initiate({_id:"rs0", members:[{_id:0, host:"mongodb:27017"}]})'
 ```
 
 ## Architecture
@@ -219,6 +226,32 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - Updated `CORS_ORIGINS` to include production domains (commit: df1dd34)
 - Added **delivery tracking dashboard** for both admin and staff views (commit: e94af19)
 
+### Mar 15 — Bug Fixes + Security + Module Access Control
+- Fixed 3 core bugs: draft loss on navigation, hardcoded couriers in delivery, debit payment field (commit: c75736e)
+- Fixed wastage auto-fetch — Python `float` was returning `"9.5"` string, broke comparisons (commit: 0d72380)
+- Fixed installment payment 500 error — missing `idempotency_key` field in model (commit: 5fad690)
+- Merged delivery pages into unified `ParcelDelivery` at `/parcel-delivery` (commit: c1a2363)
+- Fixed ParcelDelivery crash + updated dashboard delivery buttons (commit: dcb25d8)
+- **Module Access Control complete** — biometric login dropdown fixed + all 27 modules wired in `UserManagement.js` (commit: 0c190e9)
+- **Security hardening** — fixed 10 findings from full pentest audit (commit: 532f8ba)
+- Removed old stock prototype frontend — full rebuild planned in `STOCK_MODULE_PLAN.md` (commit: d6881ab)
+
+### Mar 16 — Device Lock Auto-Auth + WebAuthn Fixes
+- Fixed WebAuthn login crash — `response_model Token` → `LoginResponse` (commit: bf2af03)
+- Fixed CSP blocking API calls — added `api.nj.zexus.co` to `connect-src` (commit: 5a7b7c5)
+- Built **Device Lock auto-auth** — Google Pay-style biometric login, locks to registered devices (commit: b202b3d)
+- Added `autocomplete="username webauthn"` for passkey autofill surfacing (commit: 153ec51)
+- Fixed device lock login crash — consistent `startAuthentication` API (commit: 08b9b46)
+- Fixed Android device lock — was incorrectly flagging all devices as enrolled (commit: d230589)
+
+### Mar 17 — MongoDB Replica Set + Index Bug Fix
+- **Enabled MongoDB replica set** (`rs0`) on Oracle VPS — MongoDB transactions now fully supported
+- Generated keyfile (`mongo-keyfile`) for replica set auth, mounted into container via docker-compose
+- Updated `MONGO_URL` in `.env` to include `&replicaSet=rs0`
+- Updated `docker-compose.yml` — MongoDB command now: `--auth --replSet rs0 --bind_ip_all --keyFile /etc/mongo-keyfile`
+- **Fixed `safe_create_index()` bug** — function was missing `sparse` and `partialFilterExpression` params, causing `❌ Failed to create indexes` error on every backend startup
+- Cleaned up `.gitignore` — removed 7 duplicate env entries, added `mongo-keyfile` to prevent accidental secret commit
+
 ---
 
 ## Current Module Status
@@ -228,10 +261,14 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - Customer Installments, Customer Debits
 - Gold Rates, Approvals, Suppliers
 - R2 Storage (Cloudflare), WebAuthn/Biometric Login
-- QR Delivery Tracking (full CRUD + dashboard)
+- QR Delivery Tracking → unified ParcelDelivery at `/parcel-delivery`
 - Cash Flow (IN/OUT tracking + approval workflow)
-- Stock Module (entry + list, Tailwind-only)
 - Session Management
+- **Module Access Control** — all 27 modules wired in UserManagement.js ✅ (completed Mar 15)
+- **Device Lock Auto-Auth** — Google Pay-style biometric login, per-device enrollment ✅ (completed Mar 16)
+
+### 🔨 In Progress
+- **Stock Module Rebuild** — backend CRUD complete, frontend being rebuilt from scratch (see `STOCK_MODULE_PLAN.md`)
 
 ### 🚧 Not Yet Built (from Master Plan)
 1. **Barcode Scan System** — Zebra ZD220 label printing, scan-to-bill
@@ -251,8 +288,9 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 | `Plans/STOCK_BARCODE_DESIGN.md` | Barcode format `NAV-26-XXXXXXXX`, label layout, ZPL template, making charge codes |
 | `Plans/calm-forging-micali.md` | UI/UX market-ready transformation plan (12 weeks, incremental) |
 | `Plans/snappy-shimmying-ladybug.md` | Premium UI overhaul plan — luxury design, mobile-first, feature flags |
+| `Plans/STOCK_MODULE_PLAN.md` | Stock module full rebuild — 5 pages, backend already built, frontend from scratch |
 | `docs/plans/2026-02-12-fix-docker-backend-cors.md` | ✅ Completed — Redis optional, CORS fix |
-| `docs/plans/2026-02-12-module-access-control-design.md` | 27 modules defined, 17 missing from UserManagement.js |
+| `docs/plans/2026-02-12-module-access-control-design.md` | ✅ Completed — 27 modules all wired in UserManagement.js (Mar 15) |
 
 ### Barcode Format (from design doc)
 ```
@@ -287,9 +325,7 @@ Label: 81mm × 12mm, Zebra ZD220 ZPL template ready in `Plans/STOCK_BARCODE_DESI
 
 ## TODO / Next Steps
 
-1. **Stock Barcode Printing** — Implement Zebra ZD220 ZPL label printing with `NAV-26-XXXXXXXX` barcodes
+1. **Stock Module Rebuild** — 5 new pages (Dashboard, List, Entry, Import, Detail) per `STOCK_MODULE_PLAN.md`
 2. **Billing/POS System** — Scan barcode → add to bill → GST invoice → print `NJ-INV-26-XXXXXX`
-3. **Biometric Dropdown Fix** — Check MongoDB for `webauthn_credentials` array on user docs; may still show "No users"
-4. **Online Munim Migration** — CSV import script for existing 10kg stock data
-5. **Module Access Control** — 17 modules missing from `UserManagement.js` (see `docs/plans/2026-02-12-module-access-control-design.md`)
-6. **UI/UX Overhaul** — See `Plans/snappy-shimmying-ladybug.md` and `Plans/calm-forging-micali.md` for full plan
+3. **Online Munim Migration** — CSV import script for existing 10kg stock data
+4. **UI/UX Overhaul** — See `Plans/snappy-shimmying-ladybug.md` and `Plans/calm-forging-micali.md` for full plan

@@ -22,9 +22,13 @@ services:
     volumes:
       - mongodb-data:/data/db
       - mongodb-backup:/backup
+      - ./mongo-keyfile:/etc/mongo-keyfile:ro
     networks:
       - nj-network
-    command: --auth
+    # Replica set rs0 enabled — required for MongoDB transactions
+    # Run once after first start: docker exec nj-mongodb mongosh ... rs.initiate(...)
+    # Generate keyfile: openssl rand -base64 756 > mongo-keyfile && chmod 400 mongo-keyfile
+    command: ["--auth", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s

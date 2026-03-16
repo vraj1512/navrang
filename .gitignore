@@ -27,9 +27,10 @@ dist
 *.env.*
 !.env.example
 
-# Credentials
+# Credentials & secrets
 *token.json*
 *credentials.json*
+mongo-keyfile
 
 # Logs and debug files
 npm-debug.log*
@@ -67,37 +68,5 @@ chainlit.md
 
 # Build caches
 .cache/
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
 *.bak
 *.bak[0-9]*

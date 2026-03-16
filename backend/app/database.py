@@ -92,16 +92,15 @@ async def create_database_indexes():
     Handles existing indexes gracefully (idempotent)
     """
 
-    async def safe_create_index(collection, field_or_list, unique=False, name=None):
+    async def safe_create_index(collection, field_or_list, unique=False, name=None, sparse=False, partialFilterExpression=None):
         """Safely create index, handling conflicts with existing indexes"""
         try:
-            # 🚨 P0 FIX: Remove deprecated 'background=True' parameter (deprecated in MongoDB 4.2+)
-            await collection.create_index(
-                field_or_list,
-                unique=unique,
-                name=name
-                # background=True  # REMOVED: Deprecated - all index builds are background by default now
-            )
+            kwargs = {"unique": unique, "name": name}
+            if sparse:
+                kwargs["sparse"] = sparse
+            if partialFilterExpression is not None:
+                kwargs["partialFilterExpression"] = partialFilterExpression
+            await collection.create_index(field_or_list, **kwargs)
             return True
         except Exception as e:
             error_str = str(e)
