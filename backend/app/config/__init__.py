@@ -98,6 +98,9 @@ class Config:
     CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000,https://nj.zexus.co,https://api.nj.zexus.co').split(',') if item.strip()]
     COOKIE_DOMAIN: Optional[str] = os.getenv('COOKIE_DOMAIN')
     SCHEDULER_MODE: str = os.getenv('SCHEDULER_MODE', 'external')
+    # CSP connect-src domains — space-separated list of API origins allowed in browser
+    # Default covers both the main app and the API subdomain
+    CSP_CONNECT_DOMAINS: str = os.getenv('CSP_CONNECT_DOMAINS', 'https://nj.zexus.co https://api.nj.zexus.co')
 
     # ============ WEBAUTHN (BIOMETRIC LOGIN) ============
     WEBAUTHN_RP_ID: str = os.getenv('WEBAUTHN_RP_ID', 'localhost')
