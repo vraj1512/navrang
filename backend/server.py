@@ -263,10 +263,19 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Control referrer info
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"  # Disable sensitive APIs
 
-    # Content Security Policy (basic version - can be enhanced)
+    # Content Security Policy — connect-src is env-driven via Config.CSP_CONNECT_DOMAINS
     # 🔒 SECURITY FIX: Removed 'unsafe-eval' - prevents arbitrary code execution via eval()
     # Modern React doesn't require unsafe-eval. This closes an XSS attack vector.
-    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://nj.zexus.co;"
+    # To add domains: set CSP_CONNECT_DOMAINS="https://nj.zexus.co https://api.nj.zexus.co" in .env
+    from app.config import Config as _Cfg
+    _csp_connect = _Cfg.CSP_CONNECT_DOMAINS
+    response.headers["Content-Security-Policy"] = (
+        f"default-src 'self'; "
+        f"img-src 'self' data: blob: https:; "
+        f"script-src 'self' 'unsafe-inline'; "
+        f"style-src 'self' 'unsafe-inline'; "
+        f"connect-src 'self' {_csp_connect};"
+    )
 
     return response
 
