@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.database import db
 from app.dependencies import get_current_user, require_role
-from app.models.user import User, UserRole
+from app.models.user import UserRole
 from app.models.billing import Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now
 
@@ -14,12 +14,12 @@ router = APIRouter(tags=["Billing & POS"])
 @router.post("/invoices/draft", response_model=Invoice)
 async def create_draft_invoice(
     invoice_data: Invoice,
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Create a new draft invoice (POS session started)"""
     invoice_dict = invoice_data.dict(by_alias=True, exclude={"id"})
     invoice_dict["status"] = InvoiceStatus.DRAFT.value
-    invoice_dict["created_by"] = str(current_user.id)
+    invoice_dict["created_by"] = str(current_user.get("_id", current_user.get("id", "")))
     invoice_dict["created_at"] = get_ist_now()
     invoice_dict["updated_at"] = get_ist_now()
     
@@ -30,7 +30,7 @@ async def create_draft_invoice(
 @router.get("/invoices/{invoice_id}", response_model=Invoice)
 async def get_invoice(
     invoice_id: str,
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Get a specific invoice by ID"""
     from bson import ObjectId
@@ -48,7 +48,7 @@ async def get_invoice(
 async def finalize_invoice(
     invoice_id: str,
     invoice_update: Invoice,
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Finalize an invoice and assign an invoice number"""
     from bson import ObjectId
@@ -97,7 +97,7 @@ async def finalize_invoice(
 @router.get("/invoices/{invoice_id}/pdf")
 async def download_invoice_pdf(
     invoice_id: str,
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Generate and download invoice PDF"""
     from bson import ObjectId
