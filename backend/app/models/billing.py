@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, validator, GetCoreSchemaHandler
+from pydantic_core import core_schema as pydantic_core_schema
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
@@ -6,8 +7,8 @@ from bson import ObjectId
 
 class PyObjectId(ObjectId):
     @classmethod
-    def __get_validators__(cls):
-        yield cls.validate
+    def __get_pydantic_core_schema__(cls, source_type, handler: GetCoreSchemaHandler):
+        return pydantic_core_schema.no_info_plain_validator_function(cls.validate)
 
     @classmethod
     def validate(cls, v):
@@ -16,8 +17,9 @@ class PyObjectId(ObjectId):
         return ObjectId(v)
 
     @classmethod
-    def __modify_schema__(cls, field_schema):
+    def __get_pydantic_json_schema__(cls, field_schema, handler):
         field_schema.update(type="string")
+        return field_schema
 
 
 class PaymentMethod(str, Enum):
