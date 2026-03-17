@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { api } from '../../utils/api';
+import { api } from '../utils/api';
 import { MessageSquare, X, Send, Command, Loader2 } from 'lucide-react';
 
 export default function AIAssistantWidget() {
