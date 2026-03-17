@@ -657,3 +657,141 @@ async def purge_rejected_approvals(
     except Exception as e:
         logging.error(f"Error purging rejected approvals: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to purge rejected approvals: {str(e)}")
+
+
+# ─── Trash / Recycle Bin ────────────────────────────────────────────────────────
+
+ALLOWED_TRASH_COLLECTIONS = [
+    "users", "customers", "suppliers", "orders",
+    "cash_flow_entries", "order_templates", "supplier_returns"
+]
+
+# Collection metadata: (type label, primary label field, secondary label field)
+_TRASH_COLLECTION_META = {
+    "users":            ("User",            "name",           "phone",          "role"),
+    "customers":        ("Customer",        "name",           "phone",          None),
+    "suppliers":        ("Supplier",        "name",           "phone",          None),
+    "orders":           ("Order",           "order_number",   "customer_name",  None),
+    "cash_flow_entries": ("Cash Flow",      "description",    "amount",         "type"),
+    "order_templates":  ("Order Template",  "name",           None,             None),
+    "supplier_returns": ("Supplier Return", "return_number",  "supplier_name",  None),
+}
+
+
+@router.get("/trash")
+async def get_trash(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Returns ALL soft-deleted records across all collections, grouped by type.
+    """
+    items = []
+    by_type = {}
+
+    for collection_name in ALLOWED_TRASH_COLLECTIONS:
+        meta = _TRASH_COLLECTION_META[collection_name]
+        type_label, primary_field, secondary_field, extra_field = meta
+
+        collection = database.db[collection_name]
+        deleted_records = await collection.find(
+            {"deleted_at": {"$ne": None}},
+            {"_id": 0}
+        ).to_list(None)
+
+        count = 0
+        for record in deleted_records:
+            label = str(record.get(primary_field, ""))
+            sub_parts = []
+            if secondary_field and record.get(secondary_field) is not None:
+                sub_parts.append(str(record.get(secondary_field)))
+            if extra_field and record.get(extra_field) is not None:
+                sub_parts.append(str(record.get(extra_field)))
+            sub_label = ", ".join(sub_parts) if sub_parts else ""
+
+            items.append({
+                "id": record.get("id"),
+                "collection": collection_name,
+                "type": type_label,
+                "label": label,
+                "sub_label": sub_label,
+                "deleted_at": record.get("deleted_at"),
+            })
+            count += 1
+
+        if count > 0:
+            by_type[type_label] = count
+
+    return {
+        "items": items,
+        "total": len(items),
+        "by_type": by_type,
+    }
+
+
+@router.delete("/trash/{collection}/{record_id}")
+async def permanent_delete_one(
+    collection: str,
+    record_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Permanently delete ONE soft-deleted record.
+    """
+    if collection not in ALLOWED_TRASH_COLLECTIONS:
+        raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
+
+    coll = database.db[collection]
+    record = await coll.find_one({"id": record_id, "deleted_at": {"$ne": None}})
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
+
+    await coll.delete_one({"id": record_id})
+
+    return {"message": "Permanently deleted", "id": record_id, "collection": collection}
+
+
+@router.post("/trash/{collection}/{record_id}/restore")
+async def restore_record(
+    collection: str,
+    record_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Restore (un-delete) ONE soft-deleted record.
+    """
+    if collection not in ALLOWED_TRASH_COLLECTIONS:
+        raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
+
+    coll = database.db[collection]
+    record = await coll.find_one({"id": record_id, "deleted_at": {"$ne": None}})
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
+
+    await coll.update_one({"id": record_id}, {"$set": {"deleted_at": None}})
+
+    return {"message": "Restored successfully", "id": record_id, "collection": collection}
+
+
+@router.delete("/trash/empty")
+async def empty_trash(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Permanently delete ALL soft-deleted records across all collections.
+    """
+    deleted_counts = {}
+    total = 0
+
+    for collection_name in ALLOWED_TRASH_COLLECTIONS:
+        coll = database.db[collection_name]
+        result = await coll.delete_many({"deleted_at": {"$ne": None}})
+        count = result.deleted_count
+        if count > 0:
+            deleted_counts[collection_name] = count
+            total += count
+
+    return {
+        "message": "Trash emptied successfully",
+        "deleted_counts": deleted_counts,
+        "total": total,
+    }
