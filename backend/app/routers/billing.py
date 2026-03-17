@@ -70,8 +70,11 @@ async def create_draft_invoice(
 ):
     """Create a new draft invoice"""
     # Build the full invoice from the create payload
+    # Exclude 'status' from input — we force it to DRAFT server-side
+    data = invoice_data.model_dump(exclude_none=False)
+    data.pop("status", None)
     invoice = Invoice(
-        **invoice_data.model_dump(exclude_none=False),
+        **data,
         status=InvoiceStatus.DRAFT.value,
         created_by=str(current_user.get("_id", current_user.get("id", ""))),
         created_at=get_ist_now_isoformat(),
