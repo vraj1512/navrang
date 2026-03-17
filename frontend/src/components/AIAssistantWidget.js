@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { post } from '../utils/api';
-import { MessageSquare, X, Send, Command, Loader2 } from 'lucide-react';
+import { X, Send, Command, Loader2 } from 'lucide-react';
 
 export default function AIAssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,7 +28,7 @@ export default function AIAssistantWidget() {
     setIsLoading(true);
 
     try {
-      const response = await post('/api/ai-agent/chat', {
+      const response = await post('/ai-agent/chat', {
         messages: newMessages
       });
       
@@ -109,7 +109,7 @@ export default function AIAssistantWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               placeholder="Ask OpenClaw to check pending work..."
               className="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
