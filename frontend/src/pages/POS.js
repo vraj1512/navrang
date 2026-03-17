@@ -506,7 +506,9 @@ export default function POS() {
       setStep('done');
       toast.success(`Invoice ${finalized.invoice_number} created!`);
     } catch (err) {
-      toast.error('Failed to create invoice');
+      console.error('Invoice creation failed:', err?.response?.data || err?.message || err);
+      const msg = err?.response?.data?.detail || err?.sanitizedMessage || 'Failed to create invoice';
+      toast.error(typeof msg === 'string' ? msg : 'Failed to create invoice');
     } finally {
       setIsSubmitting(false);
     }
