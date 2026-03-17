@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { api } from '../utils/api';
+import { post } from '../utils/api';
 import { MessageSquare, X, Send, Command, Loader2 } from 'lucide-react';
 
 export default function AIAssistantWidget() {
@@ -28,7 +28,7 @@ export default function AIAssistantWidget() {
     setIsLoading(true);
 
     try {
-      const response = await api.post('/api/ai-agent/chat', {
+      const response = await post('/api/ai-agent/chat', {
         messages: newMessages
       });
       
