@@ -1943,3 +1943,724 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
 
     logging.info(f"✅ Supplier Return PDF generated for RV-{return_id} ({len(pdf_bytes)} bytes)")
     return pdf_bytes, delivery_token
+
+
+# ==================== GST TAX INVOICE PDF ====================
+
+def generate_invoice_pdf(invoice_data: dict) -> bytes:
+    """
+    Generate a Tanishq-style GST Tax Invoice PDF for Navrang Jewellers.
+
+    Args:
+        invoice_data: Dictionary containing invoice details (see CLAUDE.md for schema)
+
+    Returns:
+        Raw PDF bytes
+    """
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.lib import colors as rl_colors
+
+    buffer = io.BytesIO()
+    width, height = A4  # 595.27 x 841.89 points
+
+    c = canvas.Canvas(buffer, pagesize=A4)
+    c.setTitle("GST Tax Invoice - Navrang Jewellers")
+
+    # --- Helper functions ---
+    def safe_str(val, default=''):
+        if val is None:
+            return default
+        return sanitize_pdf_text(str(val).strip())
+
+    def safe_num(val, default=0.0, allow_negative=False):
+        """Sanitize numeric value. allow_negative=True permits negative values."""
+        try:
+            if val is None:
+                return default
+            result = float(val)
+            if not (float('-inf') < result < float('inf')):
+                return default
+            if allow_negative:
+                sign = -1 if result < 0 else 1
+                return sign * min(abs(result), 1_000_000_000)
+            return max(0, min(result, 1_000_000_000))
+        except (ValueError, TypeError):
+            return default
+
+    def fmt_amount(val):
+        """Format amount with commas (Indian numbering)."""
+        if isinstance(val, (int, float)):
+            pass
+        else:
+            val = safe_num(val)
+        if val == 0:
+            return "0.00"
+        negative = val < 0
+        val = abs(val)
+        integer_part = int(val)
+        decimal_part = round((val - integer_part) * 100)
+        # Indian comma format: 1,23,456
+        s = str(integer_part)
+        if len(s) > 3:
+            last3 = s[-3:]
+            rest = s[:-3]
+            # Add commas every 2 digits from right in the remaining part
+            parts = []
+            while len(rest) > 2:
+                parts.insert(0, rest[-2:])
+                rest = rest[:-2]
+            if rest:
+                parts.insert(0, rest)
+            s = ','.join(parts) + ',' + last3
+        result = f"{s}.{decimal_part:02d}"
+        if negative:
+            result = f"-{result}"
+        return result
+
+    def draw_text(x, y, text, font='Helvetica', size=9, align='left', max_width=None, color=None):
+        """Draw text with alignment support."""
+        if color:
+            c.setFillColor(color)
+        else:
+            c.setFillColor(rl_colors.black)
+        c.setFont(font, size)
+        if align == 'right' and max_width:
+            tw = c.stringWidth(text, font, size)
+            c.drawString(x + max_width - tw, y, text)
+        elif align == 'center' and max_width:
+            tw = c.stringWidth(text, font, size)
+            c.drawString(x + (max_width - tw) / 2, y, text)
+        else:
+            c.drawString(x, y, text)
+        c.setFillColor(rl_colors.black)
+
+    # --- Extract data ---
+    invoice_number = safe_str(invoice_data.get('invoice_number', ''))
+    created_at_raw = invoice_data.get('created_at', '')
+    try:
+        dt = datetime.fromisoformat(str(created_at_raw))
+        inv_date = dt.strftime('%d/%m/%Y')
+        inv_time = dt.strftime('%I:%M %p').lower()
+    except Exception:
+        inv_date = safe_str(created_at_raw)
+        inv_time = ''
+
+    customer_name = safe_str(invoice_data.get('customer_name', ''), 'name')
+    customer_address = safe_str(invoice_data.get('customer_address', ''), 'address')
+    customer_phone = safe_str(invoice_data.get('customer_phone', ''), 'phone')
+    customer_aadhar = safe_str(invoice_data.get('customer_aadhar'))
+    customer_pan = safe_str(invoice_data.get('customer_pan'))
+
+    items = invoice_data.get('items', [])
+    if not isinstance(items, list):
+        items = []
+
+    subtotal = safe_num(invoice_data.get('subtotal'))
+    cgst_total = safe_num(invoice_data.get('cgst_total'))
+    sgst_total = safe_num(invoice_data.get('sgst_total'))
+    grand_total = safe_num(invoice_data.get('grand_total'))
+    round_off = safe_num(invoice_data.get('round_off'), allow_negative=True)
+    paid_amount = safe_num(invoice_data.get('paid_amount'))
+    balance_due = safe_num(invoice_data.get('balance_due'), allow_negative=True)
+    amount_in_words = safe_str(invoice_data.get('amount_in_words', ''))
+    payments = invoice_data.get('payments', [])
+    if not isinstance(payments, list):
+        payments = []
+
+    # --- Page margins ---
+    margin_left = 28
+    margin_right = 28
+    page_width = width - margin_left - margin_right
+    y = height - 20  # start from top
+
+    # --- Colors ---
+    dark_navy = rl_colors.HexColor('#1a1a2e')
+    dark_maroon = rl_colors.HexColor('#4a0e0e')
+    header_bg = rl_colors.HexColor('#2c2c54')
+    light_gray = rl_colors.HexColor('#f0f0f0')
+    border_color = rl_colors.HexColor('#333333')
+    red_color = rl_colors.HexColor('#cc0000')
+
+    # ============================================================
+    # SECTION 1 - TOP HEADER
+    # ============================================================
+
+    # Top line: GST | Prayer | Phone
+    c.setFont('Helvetica', 6.5)
+    c.setFillColor(rl_colors.gray)
+    c.drawString(margin_left, y, "GST: 24AAKFN2459A1ZK | PAN: AAKFN2459A")
+    prayer = "!! Shree Ganeshay Namah !!"
+    prayer_w = c.stringWidth(prayer, 'Helvetica-Oblique', 6.5)
+    c.setFont('Helvetica-Oblique', 6.5)
+    c.drawString(margin_left + (page_width - prayer_w) / 2, y, prayer)
+    phone_text = "+91-9429420243 | +91-9898235406"
+    phone_w = c.stringWidth(phone_text, 'Helvetica', 6.5)
+    c.drawString(margin_left + page_width - phone_w, y, phone_text)
+
+    # "CUSTOMER COPY" top right
+    c.setFont('Helvetica-Bold', 7)
+    c.setFillColor(dark_maroon)
+    cc_text = "CUSTOMER COPY"
+    cc_w = c.stringWidth(cc_text, 'Helvetica-Bold', 7)
+    c.drawString(margin_left + page_width - cc_w, y + 10, cc_text)
+    c.setFillColor(rl_colors.black)
+
+    y -= 20
+
+    # NAVRANG JEWELLERS - large centered
+    c.setFont('Times-Bold', 22)
+    c.setFillColor(dark_navy)
+    title = "NAVRANG JEWELLERS"
+    tw = c.stringWidth(title, 'Times-Bold', 22)
+    c.drawString(margin_left + (page_width - tw) / 2, y, title)
+    c.setFillColor(rl_colors.black)
+    y -= 14
+
+    # Address in italic
+    c.setFont('Helvetica-Oblique', 8)
+    c.setFillColor(rl_colors.gray)
+    addr_line = "Opp. Commercial Co-operative Bank, Choksi Bazar, Junagadh - 362001"
+    aw = c.stringWidth(addr_line, 'Helvetica-Oblique', 8)
+    c.drawString(margin_left + (page_width - aw) / 2, y, addr_line)
+    c.setFillColor(rl_colors.black)
+    y -= 10
+
+    # Horizontal line
+    c.setStrokeColor(border_color)
+    c.setLineWidth(0.8)
+    c.line(margin_left, y, margin_left + page_width, y)
+    y -= 14
+
+    # "GST INVOICE" centered
+    c.setFont('Helvetica-Bold', 12)
+    c.setFillColor(dark_navy)
+    gi = "GST INVOICE"
+    giw = c.stringWidth(gi, 'Helvetica-Bold', 12)
+    c.drawString(margin_left + (page_width - giw) / 2, y, gi)
+    c.setFillColor(rl_colors.black)
+    y -= 8
+
+    # Thin line below GST INVOICE
+    c.setLineWidth(0.5)
+    c.line(margin_left, y, margin_left + page_width, y)
+    y -= 4
+
+    # ============================================================
+    # SECTION 2 - SHOP + CUSTOMER (two columns with border)
+    # ============================================================
+    section2_top = y
+    col_mid = margin_left + page_width / 2
+    left_x = margin_left + 6
+    right_x = col_mid + 6
+    right_end = margin_left + page_width - 6
+    line_h = 11  # line height for this section
+
+    y -= line_h
+    # Left column: TAX INVOICE header
+    c.setFont('Helvetica-Bold', 9)
+    c.drawString(left_x, y, "TAX INVOICE")
+
+    # Right column: Invoice No
+    draw_text(right_x, y, f"Invoice No: {invoice_number}", 'Helvetica-Bold', 8.5,
+              'right', right_end - right_x)
+    y -= line_h
+
+    c.setFont('Helvetica-Bold', 8.5)
+    c.drawString(left_x, y, "Navrang Jewellers")
+    date_time_str = f"Date: {inv_date}  Time: {inv_time}"
+    draw_text(right_x, y, date_time_str, 'Helvetica', 8, 'right', right_end - right_x)
+    y -= line_h
+
+    c.setFont('Helvetica', 7.5)
+    c.drawString(left_x, y, "Opp. Commercial Co-operative Bank")
+    y -= line_h
+    c.drawString(left_x, y, "Choksi Bazar, Junagadh - 362001")
+
+    # Customer details start on right
+    cust_y = y
+    c.setFont('Helvetica-Bold', 8)
+    c.drawString(right_x, cust_y, "CUSTOMER DETAILS:")
+    cust_y -= line_h
+
+    y -= line_h
+    c.setFont('Helvetica', 7.5)
+    c.drawString(left_x, y, "Ph: +91-9429420243 / +91-9898235406")
+
+    c.setFont('Helvetica', 7.5)
+    c.drawString(right_x, cust_y, f"NAME    : {customer_name}")
+    cust_y -= line_h
+
+    y -= line_h
+    c.drawString(left_x, y, "GSTIN: 24AAKFN2459A1ZK")
+
+    # Address might be long, truncate for display
+    addr_display = customer_address if len(customer_address) <= 45 else customer_address[:42] + "..."
+    c.drawString(right_x, cust_y, f"ADDRESS : {addr_display}")
+    cust_y -= line_h
+
+    y -= line_h
+    c.drawString(left_x, y, "State Code: 24")
+
+    c.drawString(right_x, cust_y, f"Ph      : {customer_phone}")
+    cust_y -= line_h
+
+    if customer_aadhar:
+        c.drawString(right_x, cust_y, f"AADHAR  : {customer_aadhar}")
+        cust_y -= line_h
+
+    if customer_pan:
+        c.drawString(right_x, cust_y, f"PAN     : {customer_pan}")
+        cust_y -= line_h
+
+    # Use whichever column went lower
+    y = min(y, cust_y) - 6
+    section2_bottom = y
+
+    # Draw border box around section 2
+    c.setStrokeColor(border_color)
+    c.setLineWidth(0.5)
+    c.rect(margin_left, section2_bottom, page_width, section2_top - section2_bottom)
+    # Vertical divider
+    c.line(col_mid, section2_bottom, col_mid, section2_top)
+
+    y -= 4
+
+    # ============================================================
+    # SECTION 3 - ITEM TABLE
+    # ============================================================
+
+    # Column definitions (must fit ~539 pts)
+    # Columns: Detail | Purity | Qty | HSN | GrossWt | NetWt | Rate/g | GrossVal | Making | Stone | SGST | CGST | ProductVal
+    col_widths = [90, 28, 24, 28, 38, 38, 42, 52, 48, 42, 36, 36, 52]
+    total_table_w = sum(col_widths)
+    # Scale to fit page_width
+    scale = page_width / total_table_w
+    col_widths = [w * scale for w in col_widths]
+
+    headers = [
+        "Detail of Ornament\n/ HUID",
+        "Purity",
+        "Net\nQty",
+        "HSN",
+        "Gross\nWt (g)",
+        "Net\nWt (g)",
+        "Rate/g\n(Rs.)",
+        "Gross Value\n(Rs.)",
+        "Making\nCharges\n(Rs.)",
+        "Stone+\nOther\n(Rs.)",
+        "SGST\n1.50%",
+        "CGST\n1.50%",
+        "Product\nValue\n(Rs.)"
+    ]
+
+    # Header row background
+    table_top = y
+    header_h = 28
+    c.setFillColor(header_bg)
+    c.rect(margin_left, y - header_h, page_width, header_h, fill=1, stroke=1)
+    c.setFillColor(rl_colors.white)
+
+    # Draw header text
+    hx = margin_left
+    for i, hdr in enumerate(headers):
+        lines = hdr.split('\n')
+        hy = y - 7
+        for line in lines:
+            c.setFont('Helvetica-Bold', 6)
+            lw = c.stringWidth(line, 'Helvetica-Bold', 6)
+            # Center in column
+            c.drawString(hx + (col_widths[i] - lw) / 2, hy, line)
+            hy -= 7
+        hx += col_widths[i]
+
+    c.setFillColor(rl_colors.black)
+    y -= header_h
+
+    # Draw column vertical lines for header
+    c.setStrokeColor(border_color)
+    c.setLineWidth(0.3)
+    cx = margin_left
+    for w in col_widths:
+        c.line(cx, table_top, cx, y)
+        cx += w
+    c.line(cx, table_top, cx, y)  # right edge
+
+    # Data rows
+    row_h = 14
+    sub_row_h = 10
+    total_qty = 0
+    total_gross_wt = 0.0
+    total_net_wt = 0.0
+    total_metal_value = 0.0
+    total_making = 0.0
+    total_stone = 0.0
+    total_sgst = 0.0
+    total_cgst = 0.0
+    total_product_val = 0.0
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+
+        desc = safe_str(item.get('description', ''), 'description')
+        sub_desc = safe_str(item.get('sub_description', ''), 'description')
+        huid = safe_str(item.get('huid', ''), 'default')
+        qty = int(safe_num(item.get('qty', 1)))
+        hsn = safe_str(item.get('hsn', '7113'), 'default')
+        purity = safe_str(item.get('purity', ''), 'default')
+        gross_wt = safe_num(item.get('gross_weight'))
+        net_wt = safe_num(item.get('net_weight'))
+        metal_rate = safe_num(item.get('metal_rate'))
+        metal_value = safe_num(item.get('metal_value'))
+        making = safe_num(item.get('making_charge_amount'))
+        stone = safe_num(item.get('stone_charge')) + safe_num(item.get('other_charges'))
+        sgst_amt = safe_num(item.get('sgst_amount'))
+        cgst_amt = safe_num(item.get('cgst_amount'))
+        item_total = safe_num(item.get('total_value'))
+
+        total_qty += qty
+        total_gross_wt += gross_wt
+        total_net_wt += net_wt
+        total_metal_value += metal_value
+        total_making += making
+        total_stone += stone
+        total_sgst += sgst_amt
+        total_cgst += cgst_amt
+        total_product_val += item_total
+
+        # Alternating row background
+        if idx % 2 == 0:
+            c.setFillColor(light_gray)
+            c.rect(margin_left, y - row_h, page_width, row_h, fill=1, stroke=0)
+            c.setFillColor(rl_colors.black)
+
+        # Draw data row
+        data_cells = [
+            desc,
+            purity,
+            str(qty),
+            hsn,
+            f"{gross_wt:.3f}",
+            f"{net_wt:.3f}",
+            fmt_amount(metal_rate),
+            fmt_amount(metal_value),
+            fmt_amount(making),
+            fmt_amount(stone),
+            fmt_amount(sgst_amt),
+            fmt_amount(cgst_amt),
+            fmt_amount(item_total)
+        ]
+
+        dx = margin_left
+        for ci, cell in enumerate(data_cells):
+            c.setFont('Helvetica-Bold' if ci == 0 else 'Helvetica', 7.5)
+            if ci == 0:
+                # Left align description
+                c.drawString(dx + 3, y - 10, cell)
+            elif ci in (1, 2, 3):
+                # Center align purity, qty, hsn
+                cw = c.stringWidth(cell, 'Helvetica', 7.5)
+                c.drawString(dx + (col_widths[ci] - cw) / 2, y - 10, cell)
+            else:
+                # Right align numbers
+                cw = c.stringWidth(cell, 'Helvetica', 7.5)
+                c.drawString(dx + col_widths[ci] - cw - 3, y - 10, cell)
+            dx += col_widths[ci]
+
+        y -= row_h
+
+        # Sub-row: HUID / sub_description
+        has_sub = bool(huid or sub_desc)
+        if has_sub:
+            sub_text_parts = []
+            if sub_desc:
+                sub_text_parts.append(sub_desc)
+            if huid:
+                sub_text_parts.append(f"HUID: {huid}")
+            sub_text = " | ".join(sub_text_parts)
+            c.setFont('Helvetica', 6.5)
+            c.setFillColor(rl_colors.HexColor('#666666'))
+            c.drawString(margin_left + 3, y - 8, sub_text)
+            c.setFillColor(rl_colors.black)
+            y -= sub_row_h
+
+        # Vertical lines for this row
+        cx = margin_left
+        row_top = y + row_h + (sub_row_h if has_sub else 0)
+        for w in col_widths:
+            c.line(cx, row_top, cx, y)
+            cx += w
+        c.line(cx, row_top, cx, y)
+
+    # --- Grand Total Row ---
+    total_row_h = 16
+    c.setFillColor(header_bg)
+    c.rect(margin_left, y - total_row_h, page_width, total_row_h, fill=1, stroke=1)
+    c.setFillColor(rl_colors.white)
+    c.setFont('Helvetica-Bold', 7.5)
+
+    total_cells = [
+        "TOTAL",
+        "",
+        str(total_qty),
+        "",
+        f"{total_gross_wt:.3f}",
+        f"{total_net_wt:.3f}",
+        "",
+        fmt_amount(total_metal_value),
+        fmt_amount(total_making),
+        fmt_amount(total_stone),
+        fmt_amount(total_sgst),
+        fmt_amount(total_cgst),
+        fmt_amount(total_product_val)
+    ]
+
+    dx = margin_left
+    for ci, cell in enumerate(total_cells):
+        if not cell:
+            dx += col_widths[ci]
+            continue
+        if ci == 0:
+            c.drawString(dx + 3, y - 11, cell)
+        elif ci in (2, 3):
+            cw = c.stringWidth(cell, 'Helvetica-Bold', 7.5)
+            c.drawString(dx + (col_widths[ci] - cw) / 2, y - 11, cell)
+        else:
+            cw = c.stringWidth(cell, 'Helvetica-Bold', 7.5)
+            c.drawString(dx + col_widths[ci] - cw - 3, y - 11, cell)
+        dx += col_widths[ci]
+
+    # Total row vertical lines
+    cx = margin_left
+    for w in col_widths:
+        c.setStrokeColor(rl_colors.HexColor('#555555'))
+        c.line(cx, y, cx, y - total_row_h)
+        cx += w
+    c.line(cx, y, cx, y - total_row_h)
+
+    c.setFillColor(rl_colors.black)
+    c.setStrokeColor(border_color)
+    y -= total_row_h
+    y -= 6
+
+    # ============================================================
+    # SECTION 4 - BOTTOM (two columns: payment left, summary right)
+    # ============================================================
+    section4_top = y
+    left_x = margin_left + 6
+    right_col_start = col_mid + 4
+    right_end = margin_left + page_width - 6
+    right_col_w = right_end - right_col_start
+
+    # --- LEFT COLUMN: Payment details ---
+    ly = y - 12
+    c.setFont('Helvetica-Bold', 8.5)
+    c.drawString(left_x, ly, f"Total Qty Purchased: {total_qty}")
+    ly -= 16
+
+    c.setFont('Helvetica-Bold', 8.5)
+    c.drawString(left_x, ly, "PAYMENT DETAILS:")
+    ly -= 14
+
+    # Payment table header
+    pay_col1 = 80
+    pay_col2 = 70
+    pay_col3 = 80
+    c.setFont('Helvetica-Bold', 7)
+    c.drawString(left_x, ly, "Payment Mode")
+    c.drawString(left_x + pay_col1, ly, "Doc No")
+    draw_text(left_x + pay_col1 + pay_col2, ly, "Amount (Rs.)", 'Helvetica-Bold', 7,
+              'right', pay_col3)
+    ly -= 2
+    c.setLineWidth(0.3)
+    c.line(left_x, ly, left_x + pay_col1 + pay_col2 + pay_col3, ly)
+    ly -= 10
+
+    # Payment rows
+    c.setFont('Helvetica', 7.5)
+    total_paid_shown = 0.0
+    for pmt in payments:
+        if not isinstance(pmt, dict):
+            continue
+        mode = safe_str(pmt.get('mode', ''), 'default')
+        ref = safe_str(pmt.get('reference', ''), 'default')
+        amt = safe_num(pmt.get('amount'))
+        total_paid_shown += amt
+        c.drawString(left_x, ly, mode)
+        c.drawString(left_x + pay_col1, ly, ref)
+        draw_text(left_x + pay_col1 + pay_col2, ly, fmt_amount(amt), 'Helvetica', 7.5,
+                  'right', pay_col3)
+        ly -= 11
+
+    c.setLineWidth(0.3)
+    c.line(left_x, ly + 4, left_x + pay_col1 + pay_col2 + pay_col3, ly + 4)
+    ly -= 2
+
+    c.setFont('Helvetica-Bold', 7.5)
+    c.drawString(left_x, ly, f"Total Amount Paid:")
+    draw_text(left_x + pay_col1 + pay_col2, ly, fmt_amount(paid_amount), 'Helvetica-Bold', 7.5,
+              'right', pay_col3)
+    ly -= 16
+
+    # Payment received lines
+    for pmt in payments:
+        if not isinstance(pmt, dict):
+            continue
+        pmt_date = safe_str(pmt.get('date', ''), 'default')
+        mode = safe_str(pmt.get('mode', ''), 'default')
+        amt = safe_num(pmt.get('amount'))
+        c.setFont('Helvetica', 7)
+        c.drawString(left_x, ly, f"{pmt_date} / {mode} RECEIVED: {fmt_amount(amt)}")
+        ly -= 10
+
+    ly -= 6
+    c.setFont('Helvetica-Bold', 7.5)
+    c.drawString(left_x, ly, f"PAID AMOUNT: {amount_in_words}")
+    ly -= 4
+
+    # --- RIGHT COLUMN: Bill summary ---
+    ry = y - 12
+    label_w = right_col_w - 75
+    val_w = 75
+
+    def draw_summary_line(label, value, bold=False, color=None):
+        nonlocal ry
+        font = 'Helvetica-Bold' if bold else 'Helvetica'
+        size = 8 if bold else 7.5
+        c.setFont(font, size)
+        if color:
+            c.setFillColor(color)
+        c.drawString(right_col_start, ry, label)
+        draw_text(right_col_start + label_w, ry, value, font, size, 'right', val_w, color)
+        if color:
+            c.setFillColor(rl_colors.black)
+        ry -= 11
+
+    draw_summary_line("Product total value:", fmt_amount(subtotal))
+    draw_summary_line("Additional Other charges:", "0.00")
+    draw_summary_line("Other charges:", "0.00")
+    draw_summary_line("Total Other charges values:", "0.00")
+    draw_summary_line("Net invoice value:", fmt_amount(subtotal))
+
+    # Separator
+    c.setLineWidth(0.3)
+    c.line(right_col_start, ry + 4, right_end, ry + 4)
+    ry -= 2
+
+    draw_summary_line("BILL AMOUNT:", fmt_amount(subtotal), bold=True)
+    draw_summary_line(f"CGST (1.50%):", fmt_amount(cgst_total))
+    draw_summary_line(f"SGST (1.50%):", fmt_amount(sgst_total))
+
+    # Separator
+    c.setLineWidth(0.3)
+    c.line(right_col_start, ry + 4, right_end, ry + 4)
+    ry -= 2
+
+    draw_summary_line("FINAL AMOUNT:", fmt_amount(grand_total), bold=True)
+    draw_summary_line("ROUND OFF:", fmt_amount(round_off))
+    draw_summary_line("Total amount to be paid:", fmt_amount(grand_total), bold=True)
+
+    # Balance due - red if credit (negative)
+    balance_text = fmt_amount(abs(balance_due))
+    if balance_due < 0:
+        balance_text = f"{balance_text} CR"
+        draw_summary_line("BALANCE DUE:", balance_text, bold=True, color=red_color)
+    elif balance_due > 0:
+        draw_summary_line("BALANCE DUE:", balance_text, bold=True)
+    else:
+        draw_summary_line("BALANCE DUE:", "0.00", bold=True)
+
+    # Use whichever column went lower
+    y = min(ly, ry) - 4
+    section4_bottom = y
+
+    # Draw border box around section 4
+    c.setStrokeColor(border_color)
+    c.setLineWidth(0.5)
+    c.rect(margin_left, section4_bottom, page_width, section4_top - section4_bottom)
+    # Vertical divider
+    c.line(col_mid, section4_bottom, col_mid, section4_top)
+
+    y -= 6
+
+    # ============================================================
+    # SECTION 5 - FOOTNOTES
+    # ============================================================
+    footnotes = [
+        "Please note that the net amount includes Metal Value, Cost of Stones, Making Charges/Wastage Charges, GST and other taxes.",
+        "Weight verified and received product in good condition.",
+        "I hereby confirm the purity, weight and value of the jewellery.",
+        "NA - Not Applicable, since the product is sold by piece/number.",
+        "Cash payments of Rs. 2 Lakhs and above require PAN card copy with self-attestation.",
+        "Exchange within 7 days with original invoice in same condition.",
+        "Hallmarking charges Rs. 45.00/- per piece.",
+        "All disputes subject to Junagadh jurisdiction only."
+    ]
+
+    c.setFont('Helvetica', 6.5)
+    c.setFillColor(rl_colors.HexColor('#444444'))
+    for i, note in enumerate(footnotes, 1):
+        c.drawString(margin_left + 2, y, f"{i}. {note}")
+        y -= 9
+    c.setFillColor(rl_colors.black)
+
+    y -= 4
+
+    # ============================================================
+    # SECTION 6 - SIGNATURE BLOCK
+    # ============================================================
+    c.setLineWidth(0.3)
+    c.setStrokeColor(border_color)
+
+    sig_top = y
+    y -= 12
+    c.setFont('Helvetica', 7.5)
+    c.drawString(margin_left + 2, y, "Read/Understood and agreed to the terms and conditions:")
+    y -= 20
+
+    # Left: customer sig
+    c.setFont('Helvetica', 7.5)
+    c.drawString(margin_left + 2, y, f"Customer name: _________________________")
+    # Right: for Navrang
+    c.drawString(col_mid + 30, y, "For Navrang Jewellers")
+    y -= 16
+
+    c.drawString(margin_left + 2, y, "Customer signature: _____________________")
+    c.drawString(col_mid + 30, y, "Authorised Signatory: ___________________")
+
+    y -= 14
+    # E & OE + See overleaf
+    c.setFont('Helvetica', 6.5)
+    c.setFillColor(rl_colors.gray)
+    eoe_text = "E & OE"
+    see_text = "See overleaf"
+    c.drawString(col_mid + 30, y, eoe_text)
+    sw = c.stringWidth(see_text, 'Helvetica', 6.5)
+    c.drawString(margin_left + page_width - sw, y, see_text)
+
+    y -= 10
+    # Footer abbreviation line
+    footer_text = "*G/P/S \u2013 Gold/Platinum/Silver  *HM \u2013 Hallmark  HUID \u2013 Hallmark Unique ID"
+    fw = c.stringWidth(footer_text, 'Helvetica', 6)
+    c.setFont('Helvetica', 6)
+    c.drawString(margin_left + (page_width - fw) / 2, y, footer_text)
+    c.setFillColor(rl_colors.black)
+
+    # Border around signature section
+    c.setStrokeColor(border_color)
+    c.setLineWidth(0.5)
+    c.rect(margin_left, y - 4, page_width, sig_top - y + 4)
+
+    # ============================================================
+    # FINISH
+    # ============================================================
+    c.showPage()
+    c.save()
+
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    logging.info(f"GST Invoice PDF generated: {invoice_number} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes

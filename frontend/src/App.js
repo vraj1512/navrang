@@ -12,6 +12,7 @@ import ScrollToTop from "./components/ScrollToTop";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
+const POS = lazy(() => import("./pages/POS"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -74,6 +75,8 @@ const CashFlow = lazy(() => import("./pages/CashFlow"));
 
 // 🚚 Parcel Delivery Module
 const ParcelDelivery = lazy(() => import("./pages/ParcelDelivery"));
+
+import AIAssistantWidget from "./components/AIAssistantWidget";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -577,6 +580,16 @@ function App() {
               }
             />
 
+            {/* Billing & POS */}
+            <Route
+              path="/pos"
+              element={
+                <ProtectedRoute>
+                  <POS />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -623,6 +636,9 @@ function App() {
             localStorage.setItem('biometric_setup_prompted', 'true');
           }}
         />
+
+        {/* 🤖 AI Assistant Widget */}
+        <AIAssistantWidget />
       </AuthProvider>
       </ModalProvider>
     </div>
