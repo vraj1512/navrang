@@ -13,6 +13,7 @@ import ScrollToTop from "./components/ScrollToTop";
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
 const POS = lazy(() => import("./pages/POS"));
+const Trash = lazy(() => import("./pages/Trash"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -586,6 +587,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <POS />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Trash / Recycle Bin */}
+            <Route
+              path="/trash"
+              element={
+                <ProtectedRoute>
+                  <Trash />
                 </ProtectedRoute>
               }
             />
