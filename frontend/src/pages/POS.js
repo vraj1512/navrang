@@ -30,6 +30,7 @@ const EMPTY_ITEM = {
   making_charge_amount: 0,
   addons: [],
   addons_total: 0,
+  is_unstock: false, // off-book item, skip inventory
   cgst_amount: 0, sgst_amount: 0, total_value: 0,
 };
 
@@ -476,6 +477,7 @@ export default function POS() {
           cgst_amount: i.cgst_amount,
           sgst_amount: i.sgst_amount,
           total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount,
+          is_unstock: i.is_unstock || false,
         })),
         subtotal: itemsSubtotal,
         discount_percent: discountMode === 'percent' ? parseFloat(discountPercent) || 0 : null,
@@ -913,6 +915,20 @@ export default function POS() {
                       className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
                     />
                   </div>
+
+                  {/* Unstock toggle */}
+                  <label className="flex items-center gap-3 cursor-pointer py-1">
+                    <input
+                      type="checkbox"
+                      checked={editingItem.is_unstock}
+                      onChange={e => setEditingItem(p => ({ ...p, is_unstock: e.target.checked }))}
+                      className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div>
+                      <span className="text-sm font-semibold text-gray-700">Off-book / Unstock item</span>
+                      <p className="text-xs text-gray-400">Won't be tracked in inventory when sold</p>
+                    </div>
+                  </label>
 
                   {/* Preview total */}
                   {(() => {
