@@ -1,19 +1,37 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+"""
+Billing & POS Router
+Uses UUID string IDs consistent with the rest of the codebase.
+Customer search on /billing/customer-search to avoid route conflict with customers router.
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import List, Optional
-from datetime import datetime
 import re
 
 from app import database
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
-from app.models.billing import Invoice, InvoiceStatus
-from app.utils.datetime_utils import get_ist_now
+from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 router = APIRouter(tags=["Billing & POS"])
 
 
-@router.get("/customers/search")
+def sanitize_doc(doc):
+    """Convert MongoDB doc to JSON-safe dict (stringify _id, remove None keys)"""
+    if doc is None:
+        return None
+    d = dict(doc)
+    if "_id" in d:
+        d["_id"] = str(d["_id"])
+    return d
+
+
+# ── Customer Search (for POS lookup) ─────────────────────────────────────────
+# Path is /billing/customer-search to avoid conflict with
+# customers router's GET /customers/{customer_id} which would capture "search"
+
+@router.get("/billing/customer-search")
 async def search_customers_for_billing(
     q: str = Query(..., min_length=2, description="Search by name, phone, or WhatsApp"),
     current_user: dict = Depends(get_current_user)
@@ -25,7 +43,6 @@ async def search_customers_for_billing(
         "$or": [
             {"name": {"$regex": safe_q, "$options": "i"}},
             {"contact": {"$regex": safe_q, "$options": "i"}},
-            {"whatsapp": {"$regex": safe_q, "$options": "i"}},
         ]
     }
     cursor = database.db.customers.find(query).sort("name", 1).limit(10)
@@ -35,7 +52,6 @@ async def search_customers_for_billing(
             "id": str(doc.get("id", doc.get("_id", ""))),
             "name": doc.get("name", ""),
             "contact": doc.get("contact", ""),
-            "whatsapp": doc.get("whatsapp", ""),
             "address": doc.get("address", ""),
             "city": doc.get("city", ""),
             "state": doc.get("state", ""),
@@ -44,61 +60,60 @@ async def search_customers_for_billing(
         })
     return results
 
-@router.post("/invoices/draft", response_model=Invoice)
+
+# ── Create Draft Invoice ──────────────────────────────────────────────────────
+
+@router.post("/invoices/draft")
 async def create_draft_invoice(
-    invoice_data: Invoice,
+    invoice_data: InvoiceCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Create a new draft invoice (POS session started)"""
-    invoice_dict = invoice_data.dict(by_alias=True, exclude={"id"})
-    invoice_dict["status"] = InvoiceStatus.DRAFT.value
-    invoice_dict["created_by"] = str(current_user.get("_id", current_user.get("id", "")))
-    invoice_dict["created_at"] = get_ist_now()
-    invoice_dict["updated_at"] = get_ist_now()
-    
-    result = await database.db.invoices.insert_one(invoice_dict)
-    created_invoice = await database.db.invoices.find_one({"_id": result.inserted_id})
-    return created_invoice
+    """Create a new draft invoice"""
+    # Build the full invoice from the create payload
+    invoice = Invoice(
+        **invoice_data.model_dump(exclude_none=False),
+        status=InvoiceStatus.DRAFT.value,
+        created_by=str(current_user.get("_id", current_user.get("id", ""))),
+        created_at=get_ist_now_isoformat(),
+        updated_at=get_ist_now_isoformat(),
+    )
+    invoice_dict = invoice.model_dump()
 
-@router.get("/invoices/{invoice_id}", response_model=Invoice)
+    result = await database.db.invoices.insert_one(invoice_dict)
+    created = await database.db.invoices.find_one({"_id": result.inserted_id})
+    return sanitize_doc(created)
+
+
+# ── Get Invoice ───────────────────────────────────────────────────────────────
+
+@router.get("/invoices/{invoice_id}")
 async def get_invoice(
     invoice_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """Get a specific invoice by ID"""
-    from bson import ObjectId
-    try:
-        obj_id = ObjectId(invoice_id)
-    except:
-        raise HTTPException(status_code=400, detail="Invalid Invoice ID")
-        
-    invoice = await database.db.invoices.find_one({"_id": obj_id})
+    """Get a specific invoice by UUID"""
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    return invoice
+    return sanitize_doc(invoice)
 
-@router.put("/invoices/{invoice_id}/finalize", response_model=Invoice)
+
+# ── Finalize Invoice ──────────────────────────────────────────────────────────
+
+@router.put("/invoices/{invoice_id}/finalize")
 async def finalize_invoice(
     invoice_id: str,
-    invoice_update: Invoice,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Finalize an invoice and assign an invoice number"""
-    from bson import ObjectId
-    try:
-        obj_id = ObjectId(invoice_id)
-    except:
-        raise HTTPException(status_code=400, detail="Invalid Invoice ID")
-        
-    existing = await database.db.invoices.find_one({"_id": obj_id})
+    """Finalize an invoice and assign sequential invoice number"""
+    existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
-        
+
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
         raise HTTPException(status_code=400, detail="Invoice is already finalized")
-        
-    # Generate sequential invoice number NJ-INV-26-XXXXXX
-    # Fetch counter from db
+
+    # Generate sequential invoice number NJ/1/INV/XXXXXX
     counter = await database.db.counters.find_one_and_update(
         {"_id": "invoice_number"},
         {"$inc": {"sequence_value": 1}},
@@ -107,25 +122,28 @@ async def finalize_invoice(
     )
     seq = counter["sequence_value"]
     invoice_number = f"NJ/1/INV/{seq:06d}"
-    
-    update_data = invoice_update.dict(by_alias=True, exclude={"id", "created_at", "created_by"})
-    update_data["status"] = InvoiceStatus.FINALIZED.value
-    update_data["invoice_number"] = invoice_number
-    update_data["updated_at"] = get_ist_now()
-    
-    await database.db.invoices.update_one({"_id": obj_id}, {"$set": update_data})
-    
-    # Optional: Mark stock items as sold if they exist in the DB
-    for item in update_data.get("items", []):
+
+    update_data = {
+        "status": InvoiceStatus.FINALIZED.value,
+        "invoice_number": invoice_number,
+        "updated_at": get_ist_now_isoformat(),
+    }
+
+    await database.db.invoices.update_one({"id": invoice_id}, {"$set": update_data})
+
+    # Mark stock items as sold if they have barcodes
+    for item in existing.get("items", []):
         if item.get("barcode"):
             await database.db.stock.update_one(
                 {"barcode": item["barcode"]},
-                {"$set": {"status": "Sold", "sold_at": get_ist_now(), "invoice_id": str(obj_id)}}
+                {"$set": {"status": "Sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
             )
-            
-    updated_invoice = await database.db.invoices.find_one({"_id": obj_id})
-    return updated_invoice
 
+    updated = await database.db.invoices.find_one({"id": invoice_id})
+    return sanitize_doc(updated)
+
+
+# ── Invoice PDF ───────────────────────────────────────────────────────────────
 
 @router.get("/invoices/{invoice_id}/pdf")
 async def download_invoice_pdf(
@@ -133,19 +151,12 @@ async def download_invoice_pdf(
     current_user: dict = Depends(get_current_user)
 ):
     """Generate and download invoice PDF"""
-    from bson import ObjectId
     from app.services.pdf_generator import generate_invoice_pdf
 
-    try:
-        obj_id = ObjectId(invoice_id)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid Invoice ID")
-
-    invoice = await database.db.invoices.find_one({"_id": obj_id})
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
-    # Build the data dict expected by generate_invoice_pdf
     tax = invoice.get("tax_details", {})
     cgst_total = tax.get("cgst_amount", 0.0)
     sgst_total = tax.get("sgst_amount", 0.0)
@@ -158,10 +169,10 @@ async def download_invoice_pdf(
 
     invoice_data = {
         "invoice_number": invoice.get("invoice_number", "DRAFT"),
-        "created_at": invoice.get("created_at", "").isoformat() if hasattr(invoice.get("created_at"), "isoformat") else str(invoice.get("created_at", "")),
+        "created_at": str(invoice.get("created_at", "")),
         "customer_name": invoice.get("customer_name", ""),
         "customer_address": invoice.get("customer_address", ""),
-        "customer_phone": invoice.get("customer_phone", ""),
+        "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
         "customer_aadhar": invoice.get("customer_aadhar"),
         "customer_pan": invoice.get("customer_pan"),
         "items": [

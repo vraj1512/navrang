@@ -144,7 +144,7 @@ function CustomerSearchDropdown({ onSelect }) {
     if (q.length < 2) { setResults([]); return; }
     setLoading(true);
     try {
-      const data = await get(`/customers/search?q=${encodeURIComponent(q)}`);
+      const data = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
       setResults(data || []);
       setShow(true);
     } catch { setResults([]); }
@@ -498,7 +498,7 @@ export default function POS() {
       };
 
       const draft = await post('/invoices/draft', payload);
-      const finalized = await put(`/invoices/${draft._id}/finalize`, draft);
+      const finalized = await put(`/invoices/${draft.id}/finalize`);
       setFinalInvoice(finalized);
       setStep('done');
       toast.success(`Invoice ${finalized.invoice_number} created!`);
@@ -510,8 +510,8 @@ export default function POS() {
   };
 
   const openPDF = () => {
-    if (!finalInvoice?._id) return;
-    window.open(`/api/invoices/${finalInvoice._id}/pdf`, '_blank');
+    if (!finalInvoice?.id) return;
+    window.open(`/api/invoices/${finalInvoice.id}/pdf`, '_blank');
   };
 
   const resetPOS = () => {
