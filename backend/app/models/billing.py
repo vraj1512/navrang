@@ -61,6 +61,7 @@ class InvoiceLineItem(BaseModel):
     other_charges: float = 0.0
     total_value_before_tax: float = 0.0
     huid: Optional[str] = None
+    is_unstock: bool = False  # off-book item, don't track in inventory
 
 
 class TaxDetails(BaseModel):
@@ -162,6 +163,7 @@ class Invoice(BaseModel):
     created_by: Optional[str] = None
 
     notes: Optional[str] = None
+    connected_bills: List[str] = []  # list of linked invoice IDs (family splitting)
 
     class Config:
         extra = "ignore"

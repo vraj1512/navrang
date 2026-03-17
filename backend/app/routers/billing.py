@@ -174,9 +174,9 @@ async def finalize_invoice(
 
     await database.db.invoices.update_one({"id": invoice_id}, {"$set": update_data})
 
-    # Mark stock items as sold if they have barcodes
+    # Mark stock items as sold if they have barcodes (skip unstock/off-book items)
     for item in existing.get("items", []):
-        if item.get("barcode"):
+        if item.get("barcode") and not item.get("is_unstock", False):
             await database.db.stock.update_one(
                 {"barcode": item["barcode"]},
                 {"$set": {"status": "Sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
@@ -184,6 +184,164 @@ async def finalize_invoice(
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
+
+
+# ── Bill Connection ───────────────────────────────────────────────────────────
+
+@router.post("/invoices/{invoice_id}/connect/{target_id}")
+async def connect_bills(
+    invoice_id: str,
+    target_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Link two invoices together (family split billing)"""
+    if invoice_id == target_id:
+        raise HTTPException(status_code=400, detail="Cannot connect a bill to itself")
+
+    inv1 = await database.db.invoices.find_one({"id": invoice_id})
+    inv2 = await database.db.invoices.find_one({"id": target_id})
+    if not inv1 or not inv2:
+        raise HTTPException(status_code=404, detail="One or both invoices not found")
+
+    # Add connection both ways (bidirectional)
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {"$addToSet": {"connected_bills": target_id}}
+    )
+    await database.db.invoices.update_one(
+        {"id": target_id},
+        {"$addToSet": {"connected_bills": invoice_id}}
+    )
+    return {"message": f"Connected {inv1.get('invoice_number', invoice_id)} ↔ {inv2.get('invoice_number', target_id)}"}
+
+
+@router.delete("/invoices/{invoice_id}/connect/{target_id}")
+async def disconnect_bills(
+    invoice_id: str,
+    target_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Unlink two connected invoices"""
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {"$pull": {"connected_bills": target_id}}
+    )
+    await database.db.invoices.update_one(
+        {"id": target_id},
+        {"$pull": {"connected_bills": invoice_id}}
+    )
+    return {"message": "Bills disconnected"}
+
+
+@router.get("/invoices/{invoice_id}/connected")
+async def get_connected_bills(
+    invoice_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all bills connected to this invoice"""
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    connected_ids = invoice.get("connected_bills", [])
+    if not connected_ids:
+        return []
+
+    connected = []
+    async for doc in database.db.invoices.find({"id": {"$in": connected_ids}}):
+        connected.append({
+            "id": doc.get("id", ""),
+            "invoice_number": doc.get("invoice_number", ""),
+            "customer_name": doc.get("customer_name", ""),
+            "grand_total": doc.get("grand_total", 0),
+            "status": doc.get("status", ""),
+            "created_at": doc.get("created_at", ""),
+        })
+    return connected
+
+
+@router.get("/invoices/search")
+async def search_invoices(
+    q: str = Query(..., min_length=1, description="Search by invoice number or customer name"),
+    current_user: dict = Depends(get_current_user)
+):
+    """Search invoices for bill connection"""
+    safe_q = re.escape(q.strip())
+    query = {
+        "status": InvoiceStatus.FINALIZED.value,
+        "$or": [
+            {"invoice_number": {"$regex": safe_q, "$options": "i"}},
+            {"customer_name": {"$regex": safe_q, "$options": "i"}},
+        ]
+    }
+    cursor = database.db.invoices.find(query).sort("created_at", -1).limit(10)
+    results = []
+    async for doc in cursor:
+        results.append({
+            "id": doc.get("id", ""),
+            "invoice_number": doc.get("invoice_number", ""),
+            "customer_name": doc.get("customer_name", ""),
+            "grand_total": doc.get("grand_total", 0),
+            "created_at": doc.get("created_at", ""),
+        })
+    return results
+
+
+# ── GST Quotation Queue ──────────────────────────────────────────────────────
+
+@router.get("/invoices/queue")
+async def get_quotation_queue(
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get all Estimate invoices pending finalization, ordered by queue_order"""
+    cursor = database.db.invoices.find(
+        {"status": InvoiceStatus.ESTIMATE.value}
+    ).sort([("queue_order", 1), ("created_at", 1)])
+    results = []
+    async for doc in cursor:
+        results.append(sanitize_doc(doc))
+    return results
+
+
+@router.put("/invoices/{invoice_id}/to-estimate")
+async def convert_to_estimate(
+    invoice_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Convert a draft invoice to an Estimate (quotation queue)"""
+    existing = await database.db.invoices.find_one({"id": invoice_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
+        raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
+
+    # Get next queue position
+    last = await database.db.invoices.find_one(
+        {"status": InvoiceStatus.ESTIMATE.value},
+        sort=[("queue_order", -1)]
+    )
+    next_order = (last.get("queue_order", 0) + 1) if last else 1
+
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {"$set": {"status": InvoiceStatus.ESTIMATE.value, "queue_order": next_order, "updated_at": get_ist_now_isoformat()}}
+    )
+    updated = await database.db.invoices.find_one({"id": invoice_id})
+    return sanitize_doc(updated)
+
+
+@router.put("/invoices/queue/reorder")
+async def reorder_queue(
+    order: List[str],
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
+    for idx, inv_id in enumerate(order):
+        await database.db.invoices.update_one(
+            {"id": inv_id, "status": InvoiceStatus.ESTIMATE.value},
+            {"$set": {"queue_order": idx + 1}}
+        )
+    return {"message": f"Reordered {len(order)} invoices"}
 
 
 # ── Invoice PDF ───────────────────────────────────────────────────────────────
@@ -265,6 +423,149 @@ async def download_invoice_pdf(
     pdf_bytes = generate_invoice_pdf(invoice_data)
     inv_num = str(invoice_data.get("invoice_number", "invoice")).replace("/", "_")
     filename = f"{inv_num}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"inline; filename={filename}"}
+    )
+
+
+# ── Certificate of Authenticity ───────────────────────────────────────────────
+
+@router.get("/invoices/{invoice_id}/certificate/{item_index}")
+async def generate_certificate(
+    invoice_id: str,
+    item_index: int,
+    current_user: dict = Depends(get_current_user)
+):
+    """Generate a Certificate of Authenticity PDF for a specific item"""
+    import io as _io
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    items = invoice.get("items", [])
+    if item_index < 0 or item_index >= len(items):
+        raise HTTPException(status_code=400, detail="Invalid item index")
+
+    item = items[item_index]
+
+    # Build certificate using ReportLab
+    from reportlab.pdfgen import canvas as rl_canvas
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors as rl_colors
+
+    buffer = _io.BytesIO()
+    width, height = A4
+    c = rl_canvas.Canvas(buffer, pagesize=A4)
+    c.setTitle("Certificate of Authenticity - Navrang Jewellers")
+
+    margin = 50
+    pw = width - 2 * margin
+
+    # Border
+    c.setStrokeColor(rl_colors.HexColor('#D4A843'))
+    c.setLineWidth(3)
+    c.rect(margin - 10, margin - 10, pw + 20, height - 2 * margin + 20)
+    c.setLineWidth(1)
+    c.rect(margin - 5, margin - 5, pw + 10, height - 2 * margin + 10)
+
+    y = height - 80
+
+    # Header
+    c.setFont('Times-Bold', 28)
+    c.setFillColor(rl_colors.HexColor('#1a1a2e'))
+    title = "CERTIFICATE OF AUTHENTICITY"
+    tw = c.stringWidth(title, 'Times-Bold', 28)
+    c.drawString(margin + (pw - tw) / 2, y, title)
+    y -= 30
+
+    c.setFont('Times-Bold', 16)
+    c.setFillColor(rl_colors.HexColor('#D4A843'))
+    shop = "NAVRANG JEWELLERS"
+    sw = c.stringWidth(shop, 'Times-Bold', 16)
+    c.drawString(margin + (pw - sw) / 2, y, shop)
+    y -= 14
+
+    c.setFont('Helvetica-Oblique', 9)
+    c.setFillColor(rl_colors.gray)
+    addr = "Opp. Commercial Co-operative Bank, Choksi Bazar, Junagadh - 362001"
+    aw = c.stringWidth(addr, 'Helvetica-Oblique', 9)
+    c.drawString(margin + (pw - aw) / 2, y, addr)
+    y -= 30
+
+    # Divider
+    c.setStrokeColor(rl_colors.HexColor('#D4A843'))
+    c.setLineWidth(0.5)
+    c.line(margin + 40, y, margin + pw - 40, y)
+    y -= 30
+
+    # Certificate text
+    c.setFillColor(rl_colors.black)
+    c.setFont('Helvetica', 11)
+    cert_text = "This is to certify that the following jewellery item has been"
+    ctw = c.stringWidth(cert_text, 'Helvetica', 11)
+    c.drawString(margin + (pw - ctw) / 2, y, cert_text)
+    y -= 16
+    cert_text2 = "tested, verified and sold by Navrang Jewellers."
+    ctw2 = c.stringWidth(cert_text2, 'Helvetica', 11)
+    c.drawString(margin + (pw - ctw2) / 2, y, cert_text2)
+    y -= 40
+
+    # Item details table
+    details = [
+        ("Invoice Number", invoice.get("invoice_number", "")),
+        ("Date", str(invoice.get("created_at", ""))[:10]),
+        ("Item Description", item.get("description", "")),
+        ("Purity / Karatage", item.get("purity", "")),
+        ("Gross Weight", f"{item.get('gross_weight', 0):.3f} grams"),
+        ("Net Weight", f"{item.get('net_weight', 0):.3f} grams"),
+        ("HUID", item.get("huid", "") or "N/A"),
+        ("Customer Name", invoice.get("customer_name", "")),
+    ]
+
+    for label, value in details:
+        c.setFont('Helvetica-Bold', 11)
+        c.drawString(margin + 40, y, f"{label}:")
+        c.setFont('Helvetica', 11)
+        c.drawString(margin + 200, y, str(value))
+        y -= 22
+
+    y -= 30
+
+    # Divider
+    c.line(margin + 40, y, margin + pw - 40, y)
+    y -= 30
+
+    # Guarantee text
+    c.setFont('Helvetica', 10)
+    guarantee_lines = [
+        "We guarantee the purity and weight of this jewellery as stated above.",
+        "This certificate is valid as proof of purchase and quality assurance.",
+        "For any queries, contact: +91-9429420243 / +91-9898235406",
+    ]
+    for line in guarantee_lines:
+        lw = c.stringWidth(line, 'Helvetica', 10)
+        c.drawString(margin + (pw - lw) / 2, y, line)
+        y -= 16
+
+    y -= 50
+
+    # Signatures
+    c.setFont('Helvetica', 10)
+    c.drawString(margin + 40, y, "Customer Signature: ________________")
+    c.drawString(margin + pw - 240, y, "For Navrang Jewellers")
+    y -= 20
+    c.drawString(margin + pw - 240, y, "Authorised Signatory: ________________")
+
+    c.showPage()
+    c.save()
+    buffer.seek(0)
+    pdf_bytes = buffer.read()
+
+    inv_num = str(invoice.get("invoice_number", "cert")).replace("/", "_")
+    filename = f"Certificate_{inv_num}_item{item_index + 1}.pdf"
 
     return Response(
         content=pdf_bytes,
