@@ -128,26 +128,28 @@ const JewelleryCard = () => {
     return true;
   };
 
-  // Share to WhatsApp - Research-based implementation
+  // Share to WhatsApp - uses imageFile directly (avoids fetch() on data: URL which CSP blocks)
   const shareToWhatsApp = async (phoneNumber, centerName) => {
     if (!validateForm()) return;
 
     try {
       const message = generateCardMessage();
+      const safeName = formData.customerName.replace(/\s+/g, '-');
 
-      // Convert base64 to blob
-      const response = await fetch(capturedImage);
-      const blob = await response.blob();
-      const file = new File([blob], `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`, { type: 'image/jpeg' });
+      // Use imageFile directly — it's already a File/Blob, no fetch() needed
+      const fileToShare = new File(
+        [imageFile],
+        `jewellery-card-${safeName}.${imageFile.name.split('.').pop() || 'jpg'}`,
+        { type: imageFile.type || 'image/jpeg' }
+      );
 
       // BEST METHOD: Web Share API (works on mobile, includes image)
-      // When user selects WhatsApp, both image and text will be there
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [fileToShare] })) {
         try {
           await navigator.share({
             title: `${centerName} - ${formData.customerName}`,
             text: message,
-            files: [file]
+            files: [fileToShare]
           });
           toast.success(`Shared to ${centerName}! Image and text ready - just click send in WhatsApp!`);
           return;
@@ -159,33 +161,21 @@ const JewelleryCard = () => {
         }
       }
 
-      // ALTERNATIVE: If file sharing not supported, open WhatsApp with text + guide user
+      // ALTERNATIVE: open WhatsApp with text + trigger image download
       const encodedMessage = encodeURIComponent(message);
-
-      // Try to open WhatsApp with specific number
-      // Format: https://wa.me/917435019019?text=message
       const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
-
-      // Create a temporary URL for the image (for user to access)
-      const imageUrl = URL.createObjectURL(blob);
-
-      // Open WhatsApp
       const whatsappWindow = window.open(whatsappUrl, '_blank');
 
       if (whatsappWindow) {
-        // Show instruction to user
         toast.info(`WhatsApp opened for ${centerName}! Message is ready. Tap + button and select "Photo & Video" to attach the image from your recent photos.`, {
           duration: 8000
         });
 
-        // Also trigger download so image is in gallery
+        // Trigger download so image is in gallery
         const link = document.createElement('a');
         link.href = capturedImage;
-        link.download = `jewellery-card-${formData.customerName.replace(/\s+/g, '-')}.jpg`;
+        link.download = `jewellery-card-${safeName}.jpg`;
         link.click();
-
-        // Clean up
-        setTimeout(() => URL.revokeObjectURL(imageUrl), 10000);
       } else {
         toast.error('Please allow popups to open WhatsApp');
       }
