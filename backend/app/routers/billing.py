@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
-from typing import List
+from typing import List, Optional
 from datetime import datetime
+import re
 
 from app.database import db
 from app.dependencies import get_current_user, require_role
@@ -10,6 +11,38 @@ from app.models.billing import Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now
 
 router = APIRouter(tags=["Billing & POS"])
+
+
+@router.get("/customers/search")
+async def search_customers_for_billing(
+    q: str = Query(..., min_length=2, description="Search by name, phone, or WhatsApp"),
+    current_user: dict = Depends(get_current_user)
+):
+    """Search customers for POS billing — returns top 10 matches"""
+    safe_q = re.escape(q.strip())
+    query = {
+        "deleted_at": None,
+        "$or": [
+            {"name": {"$regex": safe_q, "$options": "i"}},
+            {"contact": {"$regex": safe_q, "$options": "i"}},
+            {"whatsapp": {"$regex": safe_q, "$options": "i"}},
+        ]
+    }
+    cursor = db.customers.find(query).sort("name", 1).limit(10)
+    results = []
+    async for doc in cursor:
+        results.append({
+            "id": str(doc.get("id", doc.get("_id", ""))),
+            "name": doc.get("name", ""),
+            "contact": doc.get("contact", ""),
+            "whatsapp": doc.get("whatsapp", ""),
+            "address": doc.get("address", ""),
+            "city": doc.get("city", ""),
+            "state": doc.get("state", ""),
+            "village": doc.get("village", ""),
+            "pincode": doc.get("pincode", ""),
+        })
+    return results
 
 @router.post("/invoices/draft", response_model=Invoice)
 async def create_draft_invoice(

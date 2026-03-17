@@ -38,8 +38,18 @@ class InvoiceStatus(str, Enum):
     CANCELLED = "Cancelled"
 
 
+class ItemAddon(BaseModel):
+    """Per-item addon charge (Diamond, Rhodium, Kundan, Hallmark, Other)"""
+    addon_type: str  # 'Diamond', 'Rhodium', 'Kundan', 'Hallmark', 'Other'
+    label: Optional[str] = None  # custom label for 'Other'
+    quantity: int = 1
+    weight: float = 0.0  # grams (optional — rhodium has no weight)
+    rate: float = 0.0  # per gram or per piece
+    amount: float = 0.0  # final amount (can be manually entered)
+
+
 class InvoiceLineItem(BaseModel):
-    item_id: Optional[str] = None # Can be a stock item ID or barcode
+    item_id: Optional[str] = None
     barcode: Optional[str] = None
     description: str
     sub_description: Optional[str] = None
@@ -48,18 +58,23 @@ class InvoiceLineItem(BaseModel):
     hsn: Optional[str] = "7113"
     purity: str = "22K"
     making_charge_type: Optional[str] = None  # 'Fixed', '/g', '%'
+    making_charge_rate: Optional[float] = None  # the input rate value
     cgst_amount: float = 0.0
     sgst_amount: float = 0.0
-    gross_weight: float
-    net_weight: float
-    metal_rate: float # per gram
-    metal_value: float
-    making_charge_code: Optional[str] = None # e.g., 'AJ9.5', 'NM500'
-    making_charge_amount: float
+    gross_weight: float = 0.0
+    less_weight: float = 0.0
+    net_weight: float = 0.0
+    metal_rate: float = 0.0  # per gram
+    metal_value: float = 0.0
+    making_charge_code: Optional[str] = None  # e.g., 'AJ9.5', 'NM500'
+    making_charge_amount: float = 0.0
+    # Addon charges (diamond, rhodium, kundan, hallmark, other)
+    addons: List[ItemAddon] = []
+    addons_total: float = 0.0  # computed sum of all addon amounts
+    # Legacy fields — kept for backward compat, computed from addons
     stone_charge: float = 0.0
     other_charges: float = 0.0
-    total_value_before_tax: float
-    
+    total_value_before_tax: float = 0.0
     # HUID for tracking and hallmarking
     huid: Optional[str] = None
 
@@ -77,13 +92,13 @@ class TaxDetails(BaseModel):
 class PaymentDetail(BaseModel):
     method: PaymentMethod
     amount: float
-    reference_number: Optional[str] = None # UTR or Card Auth code
+    reference_number: Optional[str] = None  # UTR or Card Auth code
     notes: Optional[str] = None
 
 
 class OldGoldExchange(BaseModel):
     gross_weight: float
-    net_weight: float # after melting/testing
+    net_weight: float  # after melting/testing
     purity_tested: str
     exchange_rate: float
     exchange_value: float
@@ -93,33 +108,40 @@ class OldGoldExchange(BaseModel):
 
 class Invoice(BaseModel):
     id: Optional[PyObjectId] = Field(default_factory=PyObjectId, alias="_id")
-    invoice_number: Optional[str] = None # Generated upon finalization e.g., NJ-INV-26-000001
+    invoice_number: Optional[str] = None
     status: InvoiceStatus = InvoiceStatus.DRAFT
-    
-    customer_id: Optional[str] = None
+
+    # Customer — linked or inline
+    customer_id: Optional[str] = None  # link to customers collection
     customer_name: str
-    customer_phone: Optional[str] = None
-    
+    customer_whatsapp: Optional[str] = None  # primary WhatsApp (mandatory in UI)
+    customer_phone: Optional[str] = None  # secondary phone (optional)
+    customer_address: Optional[str] = None
+    customer_city: Optional[str] = None
+    customer_state: Optional[str] = None
+    customer_village: Optional[str] = None
+    customer_pincode: Optional[str] = None
+    customer_aadhar: Optional[str] = None  # 12 digits
+    customer_pan: Optional[str] = None
+
     items: List[InvoiceLineItem] = []
-    
+
     subtotal: float = 0.0
+    discount_percent: Optional[float] = None
     discount_amount: float = 0.0
     tax_details: TaxDetails = Field(default_factory=TaxDetails)
-    
+
     old_gold_exchange: Optional[OldGoldExchange] = None
-    
+
     grand_total: float = 0.0
+    round_off: float = 0.0
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0
-    
-    customer_address: Optional[str] = None
-    customer_aadhar: Optional[str] = None
-    customer_pan: Optional[str] = None
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    created_by: Optional[str] = None  # set server-side
-    
+    created_by: Optional[str] = None
+
     notes: Optional[str] = None
 
     class Config:
