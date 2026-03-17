@@ -4,7 +4,7 @@ from typing import List, Optional
 from datetime import datetime
 import re
 
-from app.database import db
+from app import database
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.billing import Invoice, InvoiceStatus
@@ -28,7 +28,7 @@ async def search_customers_for_billing(
             {"whatsapp": {"$regex": safe_q, "$options": "i"}},
         ]
     }
-    cursor = db.customers.find(query).sort("name", 1).limit(10)
+    cursor = database.db.customers.find(query).sort("name", 1).limit(10)
     results = []
     async for doc in cursor:
         results.append({
@@ -56,8 +56,8 @@ async def create_draft_invoice(
     invoice_dict["created_at"] = get_ist_now()
     invoice_dict["updated_at"] = get_ist_now()
     
-    result = await db.invoices.insert_one(invoice_dict)
-    created_invoice = await db.invoices.find_one({"_id": result.inserted_id})
+    result = await database.db.invoices.insert_one(invoice_dict)
+    created_invoice = await database.db.invoices.find_one({"_id": result.inserted_id})
     return created_invoice
 
 @router.get("/invoices/{invoice_id}", response_model=Invoice)
@@ -72,7 +72,7 @@ async def get_invoice(
     except:
         raise HTTPException(status_code=400, detail="Invalid Invoice ID")
         
-    invoice = await db.invoices.find_one({"_id": obj_id})
+    invoice = await database.db.invoices.find_one({"_id": obj_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
     return invoice
@@ -90,7 +90,7 @@ async def finalize_invoice(
     except:
         raise HTTPException(status_code=400, detail="Invalid Invoice ID")
         
-    existing = await db.invoices.find_one({"_id": obj_id})
+    existing = await database.db.invoices.find_one({"_id": obj_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
         
@@ -99,7 +99,7 @@ async def finalize_invoice(
         
     # Generate sequential invoice number NJ-INV-26-XXXXXX
     # Fetch counter from db
-    counter = await db.counters.find_one_and_update(
+    counter = await database.db.counters.find_one_and_update(
         {"_id": "invoice_number"},
         {"$inc": {"sequence_value": 1}},
         upsert=True,
@@ -113,17 +113,17 @@ async def finalize_invoice(
     update_data["invoice_number"] = invoice_number
     update_data["updated_at"] = get_ist_now()
     
-    await db.invoices.update_one({"_id": obj_id}, {"$set": update_data})
+    await database.db.invoices.update_one({"_id": obj_id}, {"$set": update_data})
     
     # Optional: Mark stock items as sold if they exist in the DB
     for item in update_data.get("items", []):
         if item.get("barcode"):
-            await db.stock.update_one(
+            await database.db.stock.update_one(
                 {"barcode": item["barcode"]},
                 {"$set": {"status": "Sold", "sold_at": get_ist_now(), "invoice_id": str(obj_id)}}
             )
             
-    updated_invoice = await db.invoices.find_one({"_id": obj_id})
+    updated_invoice = await database.db.invoices.find_one({"_id": obj_id})
     return updated_invoice
 
 
@@ -141,7 +141,7 @@ async def download_invoice_pdf(
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid Invoice ID")
 
-    invoice = await db.invoices.find_one({"_id": obj_id})
+    invoice = await database.db.invoices.find_one({"_id": obj_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
