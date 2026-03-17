@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { api } from '../utils/api';
+import { get, post, put } from '../utils/api';
 import { ShoppingCart, Search, ScanLine, X, Printer, Plus, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -92,7 +92,7 @@ export default function POS() {
     e.preventDefault();
     if (!barcodeInput.trim()) return;
     try {
-      const stockItem = await api.get(`/api/stock/barcode/${barcodeInput.trim()}`);
+      const stockItem = await get(`/api/stock/barcode/${barcodeInput.trim()}`);
       const newItem = calcItem({
         ...EMPTY_ITEM,
         description: stockItem.product_name || '',
@@ -165,8 +165,8 @@ export default function POS() {
         status: 'Draft',
       };
 
-      const draft = await api.post('/api/invoices/draft', payload);
-      const finalized = await api.put(`/api/invoices/${draft._id}/finalize`, draft);
+      const draft = await post('/api/invoices/draft', payload);
+      const finalized = await put(`/api/invoices/${draft._id}/finalize`, draft);
       setFinalInvoice(finalized);
       setStep('done');
       toast.success(`Invoice ${finalized.invoice_number} created!`);
