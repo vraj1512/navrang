@@ -83,6 +83,46 @@ async def create_draft_invoice(
     invoice_dict = invoice.model_dump()
 
     result = await database.db.invoices.insert_one(invoice_dict)
+
+    # Save/update customer in customers collection for future lookup
+    if invoice_dict.get("customer_whatsapp") or invoice_dict.get("customer_name"):
+        import uuid as _uuid
+        contact = invoice_dict.get("customer_whatsapp") or ""
+        customer_doc = {
+            "name": invoice_dict.get("customer_name", ""),
+            "contact": contact,
+            "address": invoice_dict.get("customer_address", ""),
+            "city": invoice_dict.get("customer_city", ""),
+            "state": invoice_dict.get("customer_state", ""),
+            "village": invoice_dict.get("customer_village", ""),
+            "pincode": invoice_dict.get("customer_pincode", ""),
+        }
+        if contact:
+            # Upsert: update if phone exists, create if not
+            existing_cust = await database.db.customers.find_one(
+                {"contact": contact, "deleted_at": None}
+            )
+            if existing_cust:
+                # Update address fields (customer may have moved)
+                await database.db.customers.update_one(
+                    {"_id": existing_cust["_id"]},
+                    {"$set": customer_doc}
+                )
+                # Link customer id to invoice
+                await database.db.invoices.update_one(
+                    {"_id": result.inserted_id},
+                    {"$set": {"customer_id": str(existing_cust.get("id", existing_cust.get("_id", "")))}}
+                )
+            else:
+                customer_doc["id"] = str(_uuid.uuid4())
+                customer_doc["created_at"] = get_ist_now_isoformat()
+                customer_doc["deleted_at"] = None
+                await database.db.customers.insert_one(customer_doc)
+                await database.db.invoices.update_one(
+                    {"_id": result.inserted_id},
+                    {"$set": {"customer_id": customer_doc["id"]}}
+                )
+
     created = await database.db.invoices.find_one({"_id": result.inserted_id})
     return sanitize_doc(created)
 
@@ -187,6 +227,7 @@ async def download_invoice_pdf(
                 "hsn": item.get("hsn", "7113"),
                 "purity": item.get("purity", ""),
                 "gross_weight": item.get("gross_weight", 0.0),
+                "less_weight": item.get("less_weight", 0.0),
                 "net_weight": item.get("net_weight", 0.0),
                 "metal_rate": item.get("metal_rate", 0.0),
                 "metal_value": item.get("metal_value", 0.0),
@@ -194,6 +235,8 @@ async def download_invoice_pdf(
                 "making_charge_type": item.get("making_charge_type", "Fixed"),
                 "stone_charge": item.get("stone_charge", 0.0),
                 "other_charges": item.get("other_charges", 0.0),
+                "addons": item.get("addons", []),
+                "addons_total": item.get("addons_total", 0.0),
                 "cgst_amount": item.get("cgst_amount", 0.0),
                 "sgst_amount": item.get("sgst_amount", 0.0),
                 "total_value": item.get("total_value_before_tax", 0.0) + item.get("cgst_amount", 0.0) + item.get("sgst_amount", 0.0),
