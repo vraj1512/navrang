@@ -144,8 +144,8 @@ function CustomerSearchDropdown({ onSelect }) {
     if (q.length < 2) { setResults([]); return; }
     setLoading(true);
     try {
-      const data = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
-      setResults(data || []);
+      const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
+      setResults(res.data || []);
       setShow(true);
     } catch { setResults([]); }
     finally { setLoading(false); }
@@ -326,7 +326,8 @@ export default function POS() {
     e.preventDefault();
     if (!barcodeInput.trim()) return;
     try {
-      const stockItem = await get(`/stock/barcode/${barcodeInput.trim()}`);
+      const stockRes = await get(`/stock/barcode/${barcodeInput.trim()}`);
+      const stockItem = stockRes.data;
       const newItem = calcItem({
         ...EMPTY_ITEM,
         description: stockItem.product_name || '',
@@ -497,8 +498,10 @@ export default function POS() {
         status: 'Draft',
       };
 
-      const draft = await post('/invoices/draft', payload);
-      const finalized = await put(`/invoices/${draft.id}/finalize`);
+      const draftRes = await post('/invoices/draft', payload);
+      const draft = draftRes.data;
+      const finalRes = await put(`/invoices/${draft.id}/finalize`);
+      const finalized = finalRes.data;
       setFinalInvoice(finalized);
       setStep('done');
       toast.success(`Invoice ${finalized.invoice_number} created!`);
