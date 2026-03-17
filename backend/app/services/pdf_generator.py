@@ -2373,6 +2373,7 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
 
         # Sub-row: HUID / sub_description
         has_sub = bool(huid or sub_desc)
+        extra_sub_rows = 0
         if has_sub:
             sub_text_parts = []
             if sub_desc:
@@ -2385,10 +2386,50 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
             c.drawString(margin_left + 3, y - 8, sub_text)
             c.setFillColor(rl_colors.black)
             y -= sub_row_h
+            extra_sub_rows += 1
+
+        # Sub-rows: Addon charges breakdown (Diamond, Rhodium, HM, Kundan, Other)
+        item_addons = item.get('addons', [])
+        if isinstance(item_addons, list) and len(item_addons) > 0:
+            for addon in item_addons:
+                if not isinstance(addon, dict):
+                    continue
+                a_type = safe_str(addon.get('addon_type', ''))
+                a_label = safe_str(addon.get('label', ''))
+                a_qty = int(safe_num(addon.get('quantity', 1)))
+                a_weight = safe_num(addon.get('weight', 0))
+                a_rate = safe_num(addon.get('rate', 0))
+                a_amount = safe_num(addon.get('amount', 0))
+                if a_amount == 0 and a_type == '':
+                    continue
+
+                # Build addon description text
+                name = a_label if a_label else a_type
+                parts = [f"  + {name}:"]
+                if a_qty > 0:
+                    parts.append(f"{a_qty}pc")
+                if a_weight > 0:
+                    parts.append(f"x {a_weight:.3f}g")
+                if a_rate > 0:
+                    parts.append(f"@ Rs.{fmt_amount(a_rate)}")
+                addon_text = " ".join(parts)
+                addon_amt_text = f"Rs.{fmt_amount(a_amount)}"
+
+                c.setFont('Helvetica-Oblique', 6)
+                c.setFillColor(rl_colors.HexColor('#555555'))
+                c.drawString(margin_left + 8, y - 8, addon_text)
+                # Right-align the amount in the Stone+Other column area
+                stone_col_x = margin_left + sum(col_widths[:9])  # Stone+Other is column index 9
+                stone_col_w = col_widths[9]
+                amt_w = c.stringWidth(addon_amt_text, 'Helvetica-Oblique', 6)
+                c.drawString(stone_col_x + stone_col_w - amt_w - 3, y - 8, addon_amt_text)
+                c.setFillColor(rl_colors.black)
+                y -= sub_row_h
+                extra_sub_rows += 1
 
         # Vertical lines for this row
         cx = margin_left
-        row_top = y + row_h + (sub_row_h if has_sub else 0)
+        row_top = y + row_h + (sub_row_h * extra_sub_rows)
         for w in col_widths:
             c.line(cx, row_top, cx, y)
             cx += w
