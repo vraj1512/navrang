@@ -67,6 +67,10 @@ from app.routers import (
     stock_router,
     # 💰 CASH FLOW MODULE
     cash_flow_router,
+    # 🛒 BILLING & POS
+    billing_router,
+    # 🤖 AI AGENT (OpenClaw)
+    ai_agent_router,
 )
 
 # Validate configuration on startup
@@ -242,6 +246,12 @@ app.include_router(stock_router, prefix="/api")
 
 # 💰 CASH FLOW MODULE
 app.include_router(cash_flow_router, prefix="/api")
+
+# 🛒 BILLING & POS
+app.include_router(billing_router, prefix="/api")
+
+# 🤖 AI AGENT (OpenClaw)
+app.include_router(ai_agent_router, prefix="/api/ai-agent")
 
 logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
 

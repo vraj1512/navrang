@@ -50,6 +50,12 @@ from .stock import router as stock_router
 # 💰 CASH FLOW MODULE
 from .cash_flow import router as cash_flow_router
 
+# 🛒 BILLING & POS
+from .billing import router as billing_router
+
+# 🤖 AI AGENT (OpenClaw)
+from .ai_agent import router as ai_agent_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -91,4 +97,8 @@ __all__ = [
     "stock_router",
     # CASH FLOW
     "cash_flow_router",
+    # BILLING
+    "billing_router",
+    # AI AGENT
+    "ai_agent_router",
 ]
