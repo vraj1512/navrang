@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, validator, GetCoreSchemaHandler
+from pydantic import BaseModel, Field, GetCoreSchemaHandler
 from pydantic_core import core_schema as pydantic_core_schema
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -26,6 +26,7 @@ class PaymentMethod(str, Enum):
     CASH = "Cash"
     UPI = "UPI"
     CARD = "Card"
+    CHEQUE = "Cheque"
     BANK_TRANSFER = "Bank Transfer"
     OLD_GOLD_EXCHANGE = "Old Gold Exchange"
 
@@ -41,8 +42,14 @@ class InvoiceLineItem(BaseModel):
     item_id: Optional[str] = None # Can be a stock item ID or barcode
     barcode: Optional[str] = None
     description: str
-    category: str
-    purity: str # e.g., '18K', '22K'
+    sub_description: Optional[str] = None
+    category: Optional[str] = None
+    qty: int = 1
+    hsn: Optional[str] = "7113"
+    purity: str = "22K"
+    making_charge_type: Optional[str] = None  # 'Fixed', '/g', '%'
+    cgst_amount: float = 0.0
+    sgst_amount: float = 0.0
     gross_weight: float
     net_weight: float
     metal_rate: float # per gram
@@ -91,7 +98,7 @@ class Invoice(BaseModel):
     
     customer_id: Optional[str] = None
     customer_name: str
-    customer_phone: str
+    customer_phone: Optional[str] = None
     
     items: List[InvoiceLineItem] = []
     
@@ -116,6 +123,6 @@ class Invoice(BaseModel):
     notes: Optional[str] = None
 
     class Config:
-        allow_population_by_field_name = True
+        populate_by_name = True
         arbitrary_types_allowed = True
         json_encoders = {ObjectId: str}
