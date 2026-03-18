@@ -4,10 +4,12 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
   User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag, Link,
-  Percent, RotateCcw, Pencil, ArrowLeft, Home
+  Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import BillingPipeline from '../components/billing/BillingPipeline';
+import CustomerMini360 from '../components/billing/CustomerMini360';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
@@ -134,6 +136,7 @@ export default function POS() {
   const [connectResults, setConnectResults] = useState([]);
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(null);
 
   // Net weight auto-calc
   useEffect(() => {
@@ -187,6 +190,7 @@ export default function POS() {
 
   const selectCustomer = c => {
     setCustomer({ name: c.name || '', father_name: c.father_name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
+    setSelectedCustomerId(c.id);
     setErrors({}); toast.success(`Loaded ${c.name}`);
   };
 
@@ -278,7 +282,7 @@ export default function POS() {
 
   const openPDF = () => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); };
+  const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -325,8 +329,15 @@ export default function POS() {
           <p className="text-slate-500 text-sm mt-1">{customer.name}{customer.father_name ? ` · S/o ${customer.father_name}` : ''}</p>
           <p className="text-3xl font-extrabold text-slate-900 mt-2">₹{fmtINR(grandTotal)}</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 px-6 pb-2">
-          <button onClick={openPDF} className="flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print Invoice</button>
+        <div className="grid grid-cols-3 gap-2 px-6 pb-2">
+          <button onClick={openPDF} className="flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print</button>
+          <button onClick={() => {
+            const text = `Invoice: ${finalInvoice?.invoice_number}\nCustomer: ${customer.name}\nAmount: ₹${fmtINR(grandTotal)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n9429420243`;
+            if (navigator.share) navigator.share({ title: `Invoice ${finalInvoice?.invoice_number}`, text });
+            else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+          }} className="flex items-center justify-center gap-2 py-3 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 transition-colors">
+            <Share2 size={16} /> WhatsApp
+          </button>
           <button onClick={reset} className="flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 transition-colors shadow-md shadow-emerald-600/20"><Plus size={16} /> New Bill</button>
         </div>
         <div className="grid grid-cols-2 gap-2 px-6 pb-4">
@@ -363,23 +374,7 @@ export default function POS() {
   // ═══ MAIN LAYOUT ═══
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] bg-gradient-to-b from-slate-50 to-blue-50/30">
-      {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/')} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
-            <ArrowLeft size={18} />
-          </button>
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-500 flex items-center justify-center shadow-sm">
-            <span className="text-white text-xs font-bold">NJ</span>
-          </div>
-          <h1 className="text-base sm:text-lg font-bold text-slate-800">
-            {step === 'customer' ? 'New Invoice' : step === 'items' ? 'Add Items' : 'Payment'}
-          </h1>
-        </div>
-        <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
-          Step {['customer', 'items', 'payment'].indexOf(step) + 1} of 3
-        </span>
-      </div>
+      <BillingPipeline active="pos" collapsed={true} />
       <StepProgress current={step} />
 
       <div className="flex flex-1 overflow-hidden">
@@ -393,6 +388,12 @@ export default function POS() {
                 <div className="flex items-center gap-2 mb-3"><Search size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Find Customer</span></div>
                 <CustomerSearch onSelect={selectCustomer} />
               </div>
+              {selectedCustomerId && (
+                <CustomerMini360
+                  customerId={selectedCustomerId}
+                  onAdvanceFound={(amt) => setAdvanceAmount(amt.toString())}
+                />
+              )}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
                 <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Customer Details</span></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
