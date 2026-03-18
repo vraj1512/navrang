@@ -72,10 +72,14 @@ export default function GSTQueue() {
           <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-3 py-1 rounded-full">
             {queue.length} pending
           </span>
+          <button onClick={() => navigate('/pos')}
+            className="text-xs font-medium px-3 py-1.5 rounded-lg text-white"
+            style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+            + New Invoice
+          </button>
           {queue.length > 1 && (
             <button onClick={saveOrder}
-              className="text-xs font-medium px-3 py-1.5 rounded-lg text-white"
-              style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+              className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 ml-1">
               Save Order
             </button>
           )}
@@ -91,8 +95,19 @@ export default function GSTQueue() {
         ) : queue.length === 0 ? (
           <div className="bg-white rounded-xl shadow-sm p-12 text-center">
             <div className="text-4xl mb-3">#</div>
-            <p className="text-sm text-slate-500">No estimates in queue</p>
-            <p className="text-xs text-slate-400 mt-1">Create invoices and convert them to estimates to see them here.</p>
+            <p className="text-sm font-semibold text-slate-600">No estimates in queue</p>
+            <p className="text-xs text-slate-400 mt-2 max-w-xs mx-auto">
+              Go to POS, fill in customer + items, then click <b>"Save as Estimate"</b> instead of "Generate Invoice".
+              Estimates appear here for reordering before finalizing.
+            </p>
+            <div className="flex gap-2 justify-center mt-4">
+              <button onClick={() => navigate('/pos')} className="text-xs font-semibold text-white px-4 py-2 rounded-lg" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+                Go to POS
+              </button>
+              <button onClick={() => navigate('/invoices')} className="text-xs font-semibold text-slate-600 px-4 py-2 rounded-lg border border-slate-200">
+                All Invoices
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
@@ -139,11 +154,14 @@ export default function GSTQueue() {
           </div>
         )}
 
-        {/* Info */}
+        {/* Info + Links */}
         <div className="mt-6 space-y-1 text-xs text-slate-400 px-1">
           <p>Reorder estimates before finalizing to control the invoice number series.</p>
           <p>Finalize assigns a permanent NJ/1/INV/XXXXXX number.</p>
           <p>Finalized invoices cannot be reordered.</p>
+        </div>
+        <div className="flex gap-2 mt-4">
+          <button onClick={() => navigate('/invoices')} className="text-xs font-semibold text-emerald-600">View All Invoices →</button>
         </div>
       </div>
     </div>
