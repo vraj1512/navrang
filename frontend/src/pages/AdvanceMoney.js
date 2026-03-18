@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { get, post } from '../utils/api';
-import { Wallet, Plus, Search, ExternalLink, Loader2, X, User, Check } from 'lucide-react';
+import { Wallet, Plus, Search, ExternalLink, Loader2, X, User, Check, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 function fmtDate(d) { if (!d) return '—'; try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch { return d; } }
 
 export default function AdvanceMoney() {
+  const navigate = useNavigate();
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -70,7 +72,10 @@ export default function AdvanceMoney() {
   const totalActive = advances.filter(a => a.status === 'Active').reduce((s, a) => s + (a.remaining_amount || 0), 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-amber-50/30">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-amber-50/30 p-4">
+      <button onClick={() => navigate('/')} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-3">
+        <ArrowLeft size={16} /> Back to Dashboard
+      </button>
       {/* Header */}
       <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">

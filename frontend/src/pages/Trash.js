@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { get, del, post } from '../utils/api';
-import { Trash2, RotateCcw, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Trash2, RotateCcw, AlertTriangle, RefreshCw, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 const TYPE_TAGS = {
@@ -20,6 +21,7 @@ function fmtDate(dateStr) {
 }
 
 export default function Trash() {
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [byType, setByType] = useState({});
   const [loading, setLoading] = useState(true);
@@ -93,6 +95,9 @@ export default function Trash() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-red-50 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
+      <button onClick={() => navigate('/')} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-3">
+        <ArrowLeft size={16} /> Back to Dashboard
+      </button>
       {/* Header */}
       <div className="bg-white rounded-2xl shadow-sm px-4 py-3 flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
