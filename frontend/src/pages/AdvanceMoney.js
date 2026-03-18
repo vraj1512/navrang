@@ -127,7 +127,7 @@ export default function AdvanceMoney() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-lg font-bold text-amber-600">₹{fmtINR(adv.amount)}</span>
-                    <button onClick={() => window.open(`/api/advances/${adv.id}/receipt`, '_blank')}
+                    <button onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt`, '_blank')}
                       className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100">
                       <ExternalLink size={14} className="text-slate-400" />
                     </button>

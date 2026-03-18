@@ -3,7 +3,7 @@ import { get, post, put } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
-  User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag, Link,
+  User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag,
   Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -249,7 +249,7 @@ export default function POS() {
       const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
       const fr = await put(`/invoices/${d.id}/finalize`); const f = fr.data || fr;
       setFinalInvoice(f); setStep('done'); toast.success(`Invoice ${f.invoice_number} created!`);
-    } catch (err) { console.error(err); toast.error(err?.response?.data?.detail || 'Failed to create invoice'); }
+    } catch (err) { console.error(err); toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
     finally { setSubmitting(false); }
   };
 
@@ -278,12 +278,13 @@ export default function POS() {
       toast.success('Saved as Estimate — go to GST Queue to finalize');
       reset();
       navigate('/gst-queue');
-    } catch (err) { console.error(err); toast.error(err?.response?.data?.detail || 'Failed to save estimate'); }
+    } catch (err) { console.error(err); toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
     finally { setSubmitting(false); }
   };
 
-  const openPDF = () => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
-  const openCert = i => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
+  const API = process.env.REACT_APP_BACKEND_URL;
+  const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
+  const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
   const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
