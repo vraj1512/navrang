@@ -15,9 +15,9 @@ export default function BillingPipeline({ active, collapsed = false }) {
   const [stats, setStats] = useState(null);
 
   useEffect(() => {
-    const fetch = async () => { try { const r = await get('/billing/today-stats'); setStats(r.data || r); } catch {} };
-    fetch();
-    const iv = setInterval(fetch, 60000);
+    const fetchStats = async () => { try { const r = await get('/billing/today-stats'); setStats(r.data || r); } catch {} };
+    fetchStats();
+    const iv = setInterval(fetchStats, 60000);
     return () => clearInterval(iv);
   }, []);
 

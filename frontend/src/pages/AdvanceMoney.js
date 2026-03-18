@@ -28,11 +28,11 @@ export default function AdvanceMoney() {
   const fetchAdvances = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await get('/advances');
+      const res = await get(`/advances${filter !== 'All' ? `?status=${filter}` : ''}`);
       setAdvances(res.data || res || []);
     } catch { toast.error('Failed to load advances'); }
     finally { setLoading(false); }
-  }, []);
+  }, [filter]);
 
   useEffect(() => { fetchAdvances(); }, [fetchAdvances]);
 
@@ -67,7 +67,6 @@ export default function AdvanceMoney() {
     } finally { setSubmitting(false); }
   };
 
-  const filtered = filter === 'All' ? advances : advances.filter(a => a.status === filter);
   const totalActive = advances.filter(a => a.status === 'Active').reduce((s, a) => s + (a.remaining_amount || 0), 0);
 
   return (
@@ -90,21 +89,21 @@ export default function AdvanceMoney() {
             <button key={f} onClick={() => setFilter(f)}
               className={`px-4 py-2 rounded-full text-xs font-medium transition-colors flex-shrink-0 ${
                 filter === f ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200'
-              }`}>{f} ({f === 'All' ? advances.length : advances.filter(a => a.status === f).length})</button>
+              }`}>{f}{filter === f ? ` (${advances.length})` : ''}</button>
           ))}
         </div>
 
         {/* List */}
         {loading ? (
           <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin text-slate-400" size={24} /></div>
-        ) : filtered.length === 0 ? (
+        ) : advances.length === 0 ? (
           <div className="bg-white rounded-xl p-12 text-center shadow-sm">
             <Wallet size={40} className="mx-auto text-slate-300 mb-3" />
             <p className="text-sm text-slate-500">No {filter.toLowerCase()} advances</p>
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(adv => (
+            {advances.map(adv => (
               <div key={adv.id} className="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
                 <div className="flex items-center justify-between">
                   <div>
