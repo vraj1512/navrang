@@ -204,7 +204,7 @@ export default function POS() {
 
   // Addons
   const addAddon = t => { const c = ADDON_TYPES.find(a => a.type === t); setEditing(p => ({ ...p, addons: [...p.addons, { ...EMPTY_ADDON, addon_type: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }] })); };
-  const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c) { if (c.hasWeight && c.hasQty) u.amount = (parseFloat(u.weight) || 0) * (parseFloat(u.rate) || 0) * (parseInt(u.quantity) || 1); else if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
+  const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasWeight && c.hasQty) u.amount = (parseFloat(u.weight) || 0) * (parseFloat(u.rate) || 0) * (parseInt(u.quantity) || 1); else if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
   const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
 
   // Items
