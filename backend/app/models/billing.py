@@ -94,6 +94,7 @@ class OldGoldExchange(BaseModel):
 class InvoiceCreate(BaseModel):
     """What the frontend sends to create a draft invoice"""
     customer_name: str
+    customer_prefix: Optional[str] = None  # Mr/Mrs/Ms/Shri/Smt
     customer_whatsapp: Optional[str] = None
     customer_phone: Optional[str] = None
     customer_address: Optional[str] = None
@@ -136,6 +137,7 @@ class Invoice(BaseModel):
 
     customer_id: Optional[str] = None
     customer_name: str
+    customer_prefix: Optional[str] = None
     customer_whatsapp: Optional[str] = None
     customer_phone: Optional[str] = None
     customer_address: Optional[str] = None
