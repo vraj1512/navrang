@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { put, del } from '../../utils/api';
+import { get, put, del } from '../../utils/api';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User } from 'lucide-react';
 
@@ -16,6 +16,13 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [detail, setDetail] = useState(null);
+
+  useEffect(() => {
+    if (open && !detail) {
+      get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(() => {});
+    }
+  }, [open, invoice.id, detail]);
   const s = STATUS[invoice.status] || STATUS.Draft;
   const SI = s.icon;
 
@@ -86,6 +93,20 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
             {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
+          {detail?.items?.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              {detail.items.map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2 py-1 text-[10px]">
+                  {item.item_image && (
+                    <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-8 h-8 rounded object-cover border" />
+                  )}
+                  <span className="text-slate-600">{item.description}</span>
+                  <span className="text-slate-400">{item.purity} · {item.net_weight}g</span>
+                  {item.huid && <span className="text-slate-400 font-mono">{item.huid}</span>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { get, post, put } from '../utils/api';
+import { get, post, put, postFormData } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
   User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag,
-  Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2
+  Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2, Camera
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -26,7 +26,7 @@ const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '7113', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
-  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false,
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
   cgst_amount: 0, sgst_amount: 0, total_value: 0,
 };
 const EMPTY_CUSTOMER = {
@@ -208,6 +208,21 @@ export default function POS() {
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasWeight && c.hasQty) u.amount = (parseFloat(u.weight) || 0) * (parseFloat(u.rate) || 0) * (parseInt(u.quantity) || 1); else if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
   const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
 
+  // Item image upload
+  const uploadItemImage = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await postFormData('/upload', formData);
+      const data = res.data || res;
+      setEditing(p => ({ ...p, item_image: data.url || data.filename }));
+      toast.success('Image uploaded');
+    } catch { toast.error('Failed to upload image'); }
+  };
+
   // Items
   const saveItem = () => {
     const c = calcItem(editing);
@@ -239,7 +254,7 @@ export default function POS() {
         customer_state: customer.state || null, customer_village: customer.village || null,
         customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
-        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false })),
+        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false, item_image: i.item_image || null })),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
@@ -266,7 +281,7 @@ export default function POS() {
         customer_state: customer.state || null, customer_village: customer.village || null,
         customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
-        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false })),
+        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false, item_image: i.item_image || null })),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
@@ -548,6 +563,20 @@ export default function POS() {
                     onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
                     placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
                   {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
+                  {/* Item Image */}
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-all text-xs text-slate-500">
+                      <Camera size={14} />
+                      <span>{editing.item_image ? 'Change Photo' : 'Add Photo'}</span>
+                      <input type="file" accept="image/*" capture="environment" onChange={uploadItemImage} className="hidden" />
+                    </label>
+                    {editing.item_image && (
+                      <div className="relative">
+                        <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
+                        <button onClick={() => setEditing(p => ({ ...p, item_image: null }))} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full flex items-center justify-center text-[8px]">x</button>
+                      </div>
+                    )}
+                  </div>
                   {/* Unstock */}
                   <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><div><span className="text-xs text-slate-600 font-medium">Off-book / Unstock</span><p className="text-[10px] text-slate-400">This item is NOT from your stock. When sold, it won't be marked as "Sold" in inventory. Use for items you don't track (e.g. bought from another shop for this customer).</p></div></label>
                   {/* Preview */}
