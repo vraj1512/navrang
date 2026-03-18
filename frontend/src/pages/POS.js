@@ -440,7 +440,39 @@ export default function POS() {
                       <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">
                         <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
                       </select></div>
-                    <Input label="PIN Code" required value={customer.pincode} onChange={e => setCustomer(p => ({ ...p, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} error={errors.pincode} maxLength={6} inputMode="numeric" />
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">PIN Code <span className="text-emerald-600">*</span></label>
+                      <input
+                        value={customer.pincode}
+                        onChange={async e => {
+                          const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
+                          setCustomer(p => ({ ...p, pincode: pin }));
+                          // Auto-fetch location when 6 digits entered
+                          if (pin.length === 6) {
+                            try {
+                              const r = await get(`/billing/pincode/${pin}`);
+                              const locs = r.data || r;
+                              if (locs && locs.length > 0) {
+                                const loc = locs[0];
+                                setCustomer(p => ({
+                                  ...p,
+                                  pincode: pin,
+                                  city: p.city || loc.city || loc.district || '',
+                                  village: p.village || loc.village || '',
+                                  state: loc.state || p.state || 'Gujarat',
+                                }));
+                                toast.success(`Found: ${loc.village || loc.city}, ${loc.district}`);
+                              }
+                            } catch {}
+                          }
+                        }}
+                        maxLength={6}
+                        inputMode="numeric"
+                        placeholder="Enter 6-digit PIN to auto-fill"
+                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.pincode ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`}
+                      />
+                      {errors.pincode && <p className="text-[11px] text-red-500 mt-0.5">{errors.pincode}</p>}
+                    </div>
                   </div>
                 </div>
                 <div className="border-t border-slate-100 pt-3">

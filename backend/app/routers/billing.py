@@ -107,29 +107,90 @@ async def get_customer_mini360(
     }
 
 
-# ── Location Auto-complete (Gujarat cities/villages) ─────────────────────────
+# ── Location Auto-complete (PIN code → city/district/state) ───────────────────
+
+@router.get("/billing/pincode/{pincode}")
+async def lookup_pincode(
+    pincode: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lookup PIN code — first check our DB cache, then India Post API, cache result"""
+    import httpx
+
+    if not pincode or len(pincode) != 6 or not pincode.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid PIN code — must be 6 digits")
+
+    # 1. Check our cache first
+    cached = await database.db.locations.find({"pincode": pincode}).to_list(50)
+    if cached:
+        return [{
+            "pincode": doc.get("pincode", ""),
+            "city": doc.get("city", ""),
+            "village": doc.get("village", ""),
+            "district": doc.get("district", ""),
+            "state": doc.get("state", ""),
+            "taluk": doc.get("taluk", ""),
+        } for doc in cached]
+
+    # 2. Fetch from India Post API
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(f"https://api.postalpincode.in/pincode/{pincode}")
+            data = resp.json()
+
+        if not data or data[0].get("Status") != "Success":
+            return []
+
+        results = []
+        for po in data[0].get("PostOffice", []):
+            loc = {
+                "pincode": pincode,
+                "city": po.get("Block", po.get("Division", "")),
+                "village": po.get("Name", ""),
+                "district": po.get("District", ""),
+                "state": po.get("State", ""),
+                "taluk": po.get("Taluk", ""),
+            }
+            results.append(loc)
+            # Cache in DB for future lookups
+            await database.db.locations.update_one(
+                {"pincode": pincode, "village": loc["village"]},
+                {"$set": loc},
+                upsert=True
+            )
+        return results
+    except Exception:
+        return []
+
 
 @router.get("/billing/locations")
 async def get_saved_locations(
-    q: str = Query("", description="Search locations"),
+    q: str = Query("", description="Search locations by city, village, or pincode"),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get saved custom locations (cities/villages added by users)"""
+    """Search saved locations from our DB cache"""
     query = {}
     if q:
         safe_q = re.escape(q.strip())
-        query["$or"] = [
-            {"city": {"$regex": safe_q, "$options": "i"}},
-            {"village": {"$regex": safe_q, "$options": "i"}},
-        ]
+        # If query looks like a PIN code, search by pincode
+        if q.strip().isdigit() and len(q.strip()) >= 3:
+            query["pincode"] = {"$regex": f"^{safe_q}"}
+        else:
+            query["$or"] = [
+                {"city": {"$regex": safe_q, "$options": "i"}},
+                {"village": {"$regex": safe_q, "$options": "i"}},
+                {"district": {"$regex": safe_q, "$options": "i"}},
+            ]
     cursor = database.db.locations.find(query).sort("city", 1).limit(20)
     results = []
     async for doc in cursor:
         results.append({
+            "pincode": doc.get("pincode", ""),
             "city": doc.get("city", ""),
             "village": doc.get("village", ""),
             "district": doc.get("district", ""),
-            "pincode": doc.get("pincode", ""),
+            "state": doc.get("state", ""),
+            "taluk": doc.get("taluk", ""),
         })
     return results
 
@@ -145,7 +206,6 @@ async def save_location(
     if not city or not pincode:
         return {"message": "City and pincode required"}
 
-    # Upsert — update if city+pincode exists, create if not
     await database.db.locations.update_one(
         {"city": city, "pincode": pincode},
         {"$set": {
@@ -153,7 +213,8 @@ async def save_location(
             "village": location.get("village", "").strip(),
             "district": location.get("district", "").strip(),
             "pincode": pincode,
-            "state": "Gujarat",
+            "state": location.get("state", "Gujarat"),
+            "taluk": location.get("taluk", ""),
         }},
         upsert=True
     )
