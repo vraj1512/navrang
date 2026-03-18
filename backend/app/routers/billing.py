@@ -107,6 +107,59 @@ async def get_customer_mini360(
     }
 
 
+# ── Location Auto-complete (Gujarat cities/villages) ─────────────────────────
+
+@router.get("/billing/locations")
+async def get_saved_locations(
+    q: str = Query("", description="Search locations"),
+    current_user: dict = Depends(get_current_user)
+):
+    """Get saved custom locations (cities/villages added by users)"""
+    query = {}
+    if q:
+        safe_q = re.escape(q.strip())
+        query["$or"] = [
+            {"city": {"$regex": safe_q, "$options": "i"}},
+            {"village": {"$regex": safe_q, "$options": "i"}},
+        ]
+    cursor = database.db.locations.find(query).sort("city", 1).limit(20)
+    results = []
+    async for doc in cursor:
+        results.append({
+            "city": doc.get("city", ""),
+            "village": doc.get("village", ""),
+            "district": doc.get("district", ""),
+            "pincode": doc.get("pincode", ""),
+        })
+    return results
+
+
+@router.post("/billing/locations")
+async def save_location(
+    location: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Save a new city/village/pincode for future auto-complete"""
+    city = location.get("city", "").strip()
+    pincode = location.get("pincode", "").strip()
+    if not city or not pincode:
+        return {"message": "City and pincode required"}
+
+    # Upsert — update if city+pincode exists, create if not
+    await database.db.locations.update_one(
+        {"city": city, "pincode": pincode},
+        {"$set": {
+            "city": city,
+            "village": location.get("village", "").strip(),
+            "district": location.get("district", "").strip(),
+            "pincode": pincode,
+            "state": "Gujarat",
+        }},
+        upsert=True
+    )
+    return {"message": f"Location saved: {city} - {pincode}"}
+
+
 # ── Customer Search (for POS lookup) ─────────────────────────────────────────
 # Path is /billing/customer-search to avoid conflict with
 # customers router's GET /customers/{customer_id} which would capture "search"
@@ -210,6 +263,20 @@ async def create_draft_invoice(
                     {"_id": result.inserted_id},
                     {"$set": {"customer_id": customer_doc["id"]}}
                 )
+
+    # Save location for future auto-complete
+    if invoice_dict.get("customer_city") and invoice_dict.get("customer_pincode"):
+        await database.db.locations.update_one(
+            {"city": invoice_dict["customer_city"], "pincode": invoice_dict["customer_pincode"]},
+            {"$set": {
+                "city": invoice_dict.get("customer_city", ""),
+                "village": invoice_dict.get("customer_village", ""),
+                "district": "",
+                "pincode": invoice_dict.get("customer_pincode", ""),
+                "state": invoice_dict.get("customer_state", "Gujarat"),
+            }},
+            upsert=True
+        )
 
     created = await database.db.invoices.find_one({"_id": result.inserted_id})
     return sanitize_doc(created)
