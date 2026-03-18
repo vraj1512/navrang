@@ -18,7 +18,7 @@ const ADDON_TYPES = [
   { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
-  { type: 'Other', icon: Plus, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
+  { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const EMPTY_ITEM = {
@@ -29,7 +29,7 @@ const EMPTY_ITEM = {
   cgst_amount: 0, sgst_amount: 0, total_value: 0,
 };
 const EMPTY_CUSTOMER = {
-  name: '', father_name: '', whatsapp: '', phone: '', address: '',
+  prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
 };
 const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Puducherry','Chandigarh'];
@@ -211,8 +211,9 @@ export default function POS() {
   const saveItem = () => {
     const c = calcItem(editing);
     if (!c.description.trim()) { toast.error('Enter item name'); return; }
-    if (parseFloat(c.net_weight) <= 0) { toast.error('Enter weight'); return; }
-    if (parseFloat(c.metal_rate) <= 0) { toast.error('Enter rate'); return; }
+    if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
+    if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
+    if (parseFloat(c.net_weight) <= 0) { toast.error('Net weight must be > 0'); return; }
     if (editIdx !== null) { setItems(p => p.map((x, i) => i === editIdx ? c : x)); toast.success('Updated'); }
     else { setItems(p => [...p, c]); toast.success('Added'); }
     setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false);
@@ -397,7 +398,16 @@ export default function POS() {
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
                 <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Customer Details</span></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input label="Customer Name" required className="sm:col-span-2" value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} error={errors.name} />
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-slate-500 mb-1">Customer Name <span className="text-emerald-600">*</span></label>
+                    <div className="flex gap-2">
+                      <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white w-20">
+                        <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
+                      </select>
+                      <input value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.name ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
+                    </div>
+                    {errors.name && <p className="text-[11px] text-red-500 mt-0.5">{errors.name}</p>}
+                  </div>
                   <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />
                   <Input label="WhatsApp Number" required value={customer.whatsapp} onChange={e => setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.whatsapp} maxLength={10} inputMode="numeric" />
                   <Input label="Other Phone" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.phone} maxLength={10} inputMode="numeric" placeholder="Optional" />
@@ -485,7 +495,7 @@ export default function POS() {
                     placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
                   {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
                   {/* Unstock */}
-                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><span className="text-xs text-slate-500">Off-book / Unstock (won't track in inventory)</span></label>
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><div><span className="text-xs text-slate-600 font-medium">Off-book / Unstock</span><p className="text-[10px] text-slate-400">This item is NOT from your stock. When sold, it won't be marked as "Sold" in inventory. Use for items you don't track (e.g. bought from another shop for this customer).</p></div></label>
                   {/* Preview */}
                   {(() => { const p = calcItem(editing); return p.total_value > 0 ? (
                     <div className="bg-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
