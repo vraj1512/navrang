@@ -214,7 +214,7 @@ export default function POS() {
       const data = res.data || res;
       setEditing(p => ({ ...p, item_image: data.url || data.filename }));
       toast.success('Image uploaded');
-    } catch { toast.error('Failed to upload image'); }
+    } catch (err) { console.error('Image upload error:', err); toast.error(err?.sanitizedMessage || 'Failed to upload image'); }
   };
 
   // Items
