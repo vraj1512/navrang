@@ -407,7 +407,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         voucher_id = voucher_number  # Use human-readable voucher number
     else:
         voucher_id = full_voucher_id[-6:].upper() if len(full_voucher_id) > 6 else full_voucher_id.upper()
-    settlement_type = sanitize_pdf_text(settlement_data.get('settlement_type', 'Fine'), 'description')
+    settlement_type = sanitize_pdf_text(settlement_data.get('settlement_type', 'Fine'))
 
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
@@ -940,8 +940,8 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
 
     # ==================== DATA PREPARATION ====================
     # Sanitize all user input fields
-    receipt_number = validate_dict_field(payment_data, 'receipt_number', 'N/A', 'description')
-    order_number = validate_dict_field(payment_data, 'order_number', 'N/A', 'description')
+    receipt_number = validate_dict_field(payment_data, 'receipt_number', 'N/A')
+    order_number = validate_dict_field(payment_data, 'order_number', 'N/A')
     customer_name = validate_dict_field(payment_data, 'customer_name', 'N/A', 'name')
     customer_phone = validate_dict_field(payment_data, 'customer_phone', 'N/A', 'phone')
 
@@ -955,7 +955,7 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
 
     # Sanitize numeric values
     amount = sanitize_pdf_number(payment_data.get('amount'))
-    payment_method = sanitize_pdf_text(payment_data.get('payment_method', 'cash'), 'description').upper()
+    payment_method = sanitize_pdf_text(payment_data.get('payment_method', 'cash')).upper()
 
     order_total = sanitize_pdf_number(payment_data.get('order_total'))
     previous_paid = sanitize_pdf_number(payment_data.get('previous_paid'))
@@ -968,7 +968,7 @@ def generate_jama_chitti_pdf(payment_data: dict, order_data: dict) -> bytes:
     # Gold payment details - with sanitization
     is_gold_payment = payment_data.get('is_gold_payment', False)
     gold_weight = sanitize_pdf_number(payment_data.get('gold_weight_grams'))
-    gold_purity = sanitize_pdf_text(payment_data.get('gold_purity', ''), 'description')
+    gold_purity = sanitize_pdf_text(payment_data.get('gold_purity', ''))
     gold_rate = sanitize_pdf_number(payment_data.get('gold_rate_used'))
     gold_value = sanitize_pdf_number(payment_data.get('gold_value'))
 
@@ -1266,7 +1266,7 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
 
     # ==================== DATA PREPARATION ====================
     # Sanitize all user input fields
-    order_number = validate_dict_field(order_data, 'order_number', 'N/A', 'description')
+    order_number = validate_dict_field(order_data, 'order_number', 'N/A')
     customer_name = validate_dict_field(order_data, 'customer_name', 'N/A', 'name')
     customer_phone = validate_dict_field(order_data, 'customer_phone', 'N/A', 'phone')
     customer_address = validate_dict_field(order_data, 'customer_address', 'N/A', 'address')
@@ -1287,7 +1287,7 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
         logging.warning(f"Delivery date parsing failed for '{delivery_date}': {e}")
         formatted_delivery_date = delivery_date[:10] if delivery_date else 'N/A'
 
-    status = sanitize_pdf_text(order_data.get('status', 'booked'), 'description').upper()
+    status = sanitize_pdf_text(order_data.get('status', 'booked')).upper()
     items = order_data.get('items', [])
 
     # Sanitize numeric values
@@ -1384,11 +1384,11 @@ def generate_order_receipt_pdf(order_data: dict) -> bytes:
 
     for idx, item in enumerate(items, 1):
         # Sanitize item data
-        item_type = sanitize_pdf_text(item.get('item_type', 'Item'), 'description')
-        purity = sanitize_pdf_text(item.get('purity', '22K'), 'description')
+        item_type = sanitize_pdf_text(item.get('item_type', 'Item'))
+        purity = sanitize_pdf_text(item.get('purity', '22K'))
         item_desc = f"{item_type.upper()} ({purity})"
         if item.get('description'):
-            desc = sanitize_pdf_text(item['description'], 'description')
+            desc = sanitize_pdf_text(item['description'])
             item_desc += f"\n{desc[:50]}"
 
         # Sanitize numeric values
@@ -1640,7 +1640,7 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     supplier_address = ', '.join(address_parts) if address_parts else 'N/A'
 
     # Return details - sanitized
-    return_reason = sanitize_pdf_text(return_data.get('return_reason', 'faulty'), 'description').upper()
+    return_reason = sanitize_pdf_text(return_data.get('return_reason', 'faulty')).upper()
     insurance_amount = sanitize_pdf_number(return_data.get('insurance_value'))
     weight_grams = sanitize_pdf_number(return_data.get('fine_metal_returned'))
     courier_name = validate_dict_field(return_data, 'courier', 'N/A', 'courier')
@@ -1648,8 +1648,8 @@ def generate_supplier_return_pdf(return_data: dict, supplier_data: dict, entry_d
     remarks = validate_dict_field(return_data, 'return_notes', '', 'notes')
 
     # Item details - sanitized
-    item_description = validate_dict_field(return_data, 'item_description', 'Item description not available', 'description')
-    purity = sanitize_pdf_text(return_data.get('purity', ''), 'description')
+    item_description = validate_dict_field(return_data, 'item_description', 'Item description not available')
+    purity = sanitize_pdf_text(return_data.get('purity', ''))
     gross_weight = sanitize_pdf_number(return_data.get('gross_weight'))
     net_weight = sanitize_pdf_number(return_data.get('net_weight'))
 
@@ -1998,9 +1998,9 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         if val == 0:
             return "0.00"
         negative = val < 0
-        val = abs(val)
+        val = abs(round(val, 2))
         integer_part = int(val)
-        decimal_part = round((val - integer_part) * 100)
+        decimal_part = int(round(val * 100)) % 100
         s = str(integer_part)
         if len(s) > 3:
             last3 = s[-3:]
@@ -2054,10 +2054,10 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         inv_date = safe_str(created_at_raw)
         inv_time = ''
 
-    customer_name = safe_str(invoice_data.get('customer_name', ''), 'name')
+    customer_name = safe_str(invoice_data.get('customer_name', ''))
     customer_father_name = safe_str(invoice_data.get('customer_father_name', ''))
-    customer_address = safe_str(invoice_data.get('customer_address', ''), 'address')
-    customer_phone = safe_str(invoice_data.get('customer_phone', ''), 'phone')
+    customer_address = safe_str(invoice_data.get('customer_address', ''))
+    customer_phone = safe_str(invoice_data.get('customer_phone', ''))
     customer_aadhar = safe_str(invoice_data.get('customer_aadhar'))
     customer_pan = safe_str(invoice_data.get('customer_pan'))
 
@@ -2245,7 +2245,8 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     c.drawString(lx, y, "PAN: AAKFN2459A")
 
     if customer_aadhar:
-        c.drawString(rx, cy, f"Aadhar  : {customer_aadhar}")
+        masked_aadhar = f"XXXX XXXX {customer_aadhar[-4:]}" if len(customer_aadhar) >= 4 else customer_aadhar
+        c.drawString(rx, cy, f"Aadhar  : {masked_aadhar}")
         cy -= LH
 
     if customer_pan:
@@ -2338,12 +2339,12 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         if not isinstance(item, dict):
             continue
 
-        desc = safe_str(item.get('description', ''), 'description')
-        sub_desc = safe_str(item.get('sub_description', ''), 'description')
-        huid = safe_str(item.get('huid', ''), 'default')
+        desc = safe_str(item.get('description', ''))
+        sub_desc = safe_str(item.get('sub_description', ''))
+        huid = safe_str(item.get('huid', ''))
         qty = int(safe_num(item.get('qty', 1)))
-        hsn = safe_str(item.get('hsn', '7113'), 'default')
-        purity = safe_str(item.get('purity', ''), 'default')
+        hsn = safe_str(item.get('hsn', '7113'))
+        purity = safe_str(item.get('purity', ''))
         gross_wt = safe_num(item.get('gross_weight'))
         net_wt = safe_num(item.get('net_weight'))
         metal_rate = safe_num(item.get('metal_rate'))
@@ -2569,8 +2570,8 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     for pmt in payments:
         if not isinstance(pmt, dict):
             continue
-        mode = safe_str(pmt.get('mode', ''), 'default')
-        ref = safe_str(pmt.get('reference', ''), 'default')
+        mode = safe_str(pmt.get('mode', ''))
+        ref = safe_str(pmt.get('reference', ''))
         amt = safe_num(pmt.get('amount'))
         c.setFont('Helvetica', 7.5)
         c.drawString(lx, ly, mode)
@@ -2591,8 +2592,8 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     for pmt in payments:
         if not isinstance(pmt, dict):
             continue
-        pmt_date = safe_str(pmt.get('date', ''), 'default')
-        mode = safe_str(pmt.get('mode', ''), 'default')
+        pmt_date = safe_str(pmt.get('date', ''))
+        mode = safe_str(pmt.get('mode', ''))
         amt = safe_num(pmt.get('amount'))
         c.setFont('Helvetica', 6.5)
         c.drawString(lx, ly, f"{pmt_date} / {mode} RECEIVED: Rs.{fmt_ind(amt)}")
