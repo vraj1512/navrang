@@ -35,7 +35,8 @@ async def get_today_stats(
     current_user: dict = Depends(get_current_user)
 ):
     """Get today's billing summary for pipeline bar"""
-    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    from app.utils.datetime_utils import get_ist_now as _get_ist
+    today_start = _get_ist().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
     pipeline_result = await database.db.invoices.aggregate([
         {"$match": {"created_at": {"$gte": today_start}, "status": {"$ne": "Cancelled"}}},
@@ -417,8 +418,14 @@ async def list_invoices(
             {"items.description": {"$regex": safe_q, "$options": "i"}},
         ]
     if date_from:
+        # Ensure date_from starts at midnight
+        if "T" not in date_from:
+            date_from = date_from + "T00:00:00+05:30"
         query.setdefault("created_at", {})["$gte"] = date_from
     if date_to:
+        # Ensure date_to includes the full day
+        if "T" not in date_to:
+            date_to = date_to + "T23:59:59+05:30"
         query.setdefault("created_at", {})["$lte"] = date_to
     cursor = database.db.invoices.find(query).sort("created_at", -1).skip(skip).limit(limit)
     results = []
@@ -656,7 +663,7 @@ async def download_invoice_pdf(
     sgst_total = tax.get("sgst_amount", 0.0)
     grand_total = invoice.get("grand_total", 0.0)
     paid_amount = sum(p.get("amount", 0) for p in invoice.get("payments", []))
-    balance_due = paid_amount - grand_total
+    balance_due = grand_total - paid_amount
 
     def num_to_words(n: float) -> str:
         return f"Rs. {n:,.2f} Only/-"
@@ -670,6 +677,7 @@ async def download_invoice_pdf(
         "customer_aadhar": invoice.get("customer_aadhar"),
         "customer_pan": invoice.get("customer_pan"),
         "customer_father_name": invoice.get("customer_father_name"),
+        "customer_prefix": invoice.get("customer_prefix", ""),
         "items": [
             {
                 "description": item.get("description", ""),
@@ -699,6 +707,7 @@ async def download_invoice_pdf(
         "cgst_total": cgst_total,
         "sgst_total": sgst_total,
         "grand_total": grand_total,
+        "discount_amount": invoice.get("discount_amount", 0),
         "round_off": round(grand_total) - grand_total,
         "advance_amount": invoice.get("advance_amount", 0),
         "paid_amount": paid_amount,
