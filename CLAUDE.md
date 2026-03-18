@@ -254,9 +254,60 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ---
 
+### Mar 17-19 — MASSIVE Billing/POS System Build (48hr sprint)
+
+**POS / Billing System (complete):**
+- 3-step billing flow: Customer → Items → Payment → Invoice
+- Customer search from saved DB + auto-fill all fields
+- Mr/Mrs/Shri prefix, Father's name (S/o), WhatsApp, Aadhar (12-digit), PAN
+- Full address: street, village, city (Gujarat auto-complete), state, PIN (India Post API lookup)
+- Per-item addon charges: Diamond, Rhodium, Kundan, Hallmark (₹45/pc), Other (custom name)
+- Auto net weight calc (gross - less), making charge (fixed/per gram/%), HUID validation
+- Barcode scan from stock, item image upload (R2), unstock/off-book toggle
+- Discount (amount or %), advance money deduction, multiple payment modes
+- Save as Estimate (→ Pending Bills queue) or Generate Invoice (→ finalize with NJ/1/INV/XXXXXX)
+- Invoice PDF: Tanishq-style clone with addon breakdown, father name, advance deduction
+- Certificate of Authenticity PDF per item
+- Bill connection system (link related invoices)
+- WhatsApp share after invoice creation
+- Connected to Customer 360° and Advance Money modules
+
+**Billing Pipeline Navigation:**
+- `BillingPipeline` component: POS → Invoices → Pending Bills → Advance
+- Today's live stats (bills count, total amount)
+- `CustomerMini360` shows purchase history + advance balance when selecting customer
+- `InvoiceCard` with expand, PDF, certificate, edit date, delete, customer link, share
+
+**Supporting Modules (complete):**
+- **Customer 360°** — `/customer/:id` — full profile with invoices, advances, ledger tabs
+- **Advance Money** — `/advance-money` — create/list/use/refund advances, print receipts
+- **Trash / Recycle Bin** — `/trash` — view/restore/delete soft-deleted records across all collections
+- **Pending Bills** — `/gst-queue` — renamed from GST Queue, reorderable estimates + Udhar tab
+- **Updates / Changelog** — `/updates` — every commit explained in plain language
+- **Invoice List** — `/invoices` — search by HUID/name/date, pagination, status filters
+
+**Audit & Fixes (60+ issues found and fixed by 7 parallel AI agents):**
+- Fixed: PDF missing discount, balance_due calculation inverted, date filter bug
+- Fixed: advance amount validation (was accepting 0 and negative), used_in_invoice tracking
+- Fixed: dead links in dashboard (/stock, /sessions), dead imports across 4 files
+- Fixed: Aadhar/PAN not saving to customer DB, customer_prefix not in PDF
+- Fixed: India Post PIN code API integration with DB caching
+- Fixed: Gujarat districts data (Botad, Patan duplicates)
+- Added: num_to_words Indian system (Crore/Lakh/Thousand)
+- Added: invoice edit endpoint (PUT /invoices/{id}) for draft + finalized
+
+---
+
 ## Current Module Status
 
-### ✅ Working (Don't Touch)
+### ✅ Working (Production)
+- **Billing / POS** — complete 3-step billing at `/pos` ✅ (completed Mar 19)
+- **Invoice List** — search, filter, expand, PDF, cert, delete, edit date at `/invoices` ✅
+- **Pending Bills (GST Queue)** — estimates queue + Udhar tab at `/gst-queue` ✅
+- **Advance Money** — create/use/refund/receipt at `/advance-money` ✅
+- **Customer 360°** — full profile at `/customer/:id` ✅ (completed Mar 19)
+- **Trash / Recycle Bin** — at `/trash` ✅
+- **Updates / Changelog** — at `/updates` ✅
 - Jewellery Entry, Settlements, Ledger (with entry type filter)
 - Customer Installments, Customer Debits
 - Gold Rates, Approvals, Suppliers
@@ -264,19 +315,18 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - QR Delivery Tracking → unified ParcelDelivery at `/parcel-delivery`
 - Cash Flow (IN/OUT tracking + approval workflow)
 - Session Management
-- **Module Access Control** — all 27 modules wired in UserManagement.js ✅ (completed Mar 15)
-- **Device Lock Auto-Auth** — Google Pay-style biometric login, per-device enrollment ✅ (completed Mar 16)
+- Module Access Control — all 27+ modules wired in UserManagement.js
+- Device Lock Auto-Auth — Google Pay-style biometric login
 
 ### 🔨 In Progress
-- **Stock Module Rebuild** — backend CRUD complete, frontend being rebuilt from scratch (see `STOCK_MODULE_PLAN.md`)
+- **Stock Module Rebuild** — backend CRUD complete, frontend being rebuilt from scratch
 
 ### 🚧 Not Yet Built (from Master Plan)
-1. **Barcode Scan System** — Zebra ZD220 label printing, scan-to-bill
-2. **Billing/POS** — Invoice creation, scan items, GST, `NJ-INV-26-XXXXXX` series
-3. **Old Gold Exchange** — Hallmark testing, lab-tested exchange
-4. **Customer 360°** — Full customer profile, purchase history
-5. **Stock Tally & Theft Prevention** — Physical count vs DB
-6. **Online Munim Migration** — CSV import of existing 10kg stock
+1. **Barcode Scan System** — Zebra ZD220 label printing, scan-to-bill (stock module dependency)
+2. **Old Gold Exchange** — Hallmark testing, lab-tested exchange
+3. **Stock Tally & Theft Prevention** — Physical count vs DB
+4. **Online Munim Migration** — CSV import of existing 10kg stock
+5. **Panic Mode / IT Raid Protection** — Red button to hide sensitive data (planned, not built)
 
 ---
 
@@ -326,6 +376,14 @@ Label: 81mm × 12mm, Zebra ZD220 ZPL template ready in `Plans/STOCK_BARCODE_DESI
 ## TODO / Next Steps
 
 1. **Stock Module Rebuild** — 5 new pages (Dashboard, List, Entry, Import, Detail) per `STOCK_MODULE_PLAN.md`
-2. **Billing/POS System** — Scan barcode → add to bill → GST invoice → print `NJ-INV-26-XXXXXX`
+2. **Old Gold Exchange** — Hallmark testing, lab-tested exchange, exchange value calculation
 3. **Online Munim Migration** — CSV import script for existing 10kg stock data
-4. **UI/UX Overhaul** — See `Plans/snappy-shimmying-ladybug.md` and `Plans/calm-forging-micali.md` for full plan
+4. **Panic Mode** — IT raid protection red button (hide sensitive data, show only GST-compliant records)
+5. **Barcode Scan → Bill** — Zebra ZD220 label printing, scan from stock into POS
+
+## Changelog / Updates Convention
+
+**IMPORTANT**: When making commits, also add an entry to `frontend/src/pages/Updates.js` in the UPDATES array.
+Each entry needs: `{ type: 'feat'|'fix'|'infra', title: '...', desc: '...explained simply...', commit: 'abc1234' }`
+The description should be written so a non-technical shop owner can understand what changed and why it matters.
+This keeps the in-app changelog up to date automatically.
