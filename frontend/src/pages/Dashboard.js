@@ -120,7 +120,6 @@ const Dashboard = () => {
   // Quick Actions - For staff adding stock
   const quickActions = [
     { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'bg-emerald-600', desc: 'Create bill / POS' },
-    { title: 'Stock', icon: Box, path: '/stock', color: 'bg-amber-500', desc: 'Stock & Barcode' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
@@ -151,7 +150,6 @@ const Dashboard = () => {
     { label: 'Scan Entry', path: '/orders/scan', icon: ScanLine, color: 'text-indigo-600', category: 'Orders' },
     { label: 'Order Templates', path: '/orders/templates', icon: Copy, color: 'text-slate-600', category: 'Orders' },
     // Stock & Operations
-    { label: '📦 Stock', path: '/stock', icon: Box, color: 'text-amber-600', category: 'Operations' },
     { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles, color: 'text-pink-600', category: 'Operations' },
     { label: 'Settlement', path: '/settlement', icon: HandCoins, color: 'text-emerald-600', category: 'Operations' },
     { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'text-cyan-600', category: 'Operations' },
@@ -180,9 +178,7 @@ const Dashboard = () => {
     { label: 'Data Management', path: '/data-management', icon: Database, color: 'text-gray-600' },
     { label: 'Trash / Recycle Bin', path: '/trash', icon: Trash2, color: 'text-red-600' },
     { label: 'Purge Module', path: '/purge', icon: Trash2, color: 'text-red-700' },
-    { label: 'Sessions', path: '/sessions', icon: Activity, color: 'text-purple-600' },
-    { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' },
-    { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'text-emerald-600' }
+    { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' }
   ] : [];
 
   // Search modules - organized by category for GlobalSearch
@@ -196,7 +192,10 @@ const Dashboard = () => {
         { title: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
         { title: 'Settlement', path: '/settlement', icon: HandCoins },
         { title: 'New Order', path: '/orders/new', icon: PlusCircle },
+        { title: 'All Invoices', path: '/invoices', icon: Package },
         { title: 'Customers', path: '/customers', icon: Users },
+        { title: 'Cash Flow', path: '/cash-flow', icon: Wallet },
+        { title: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck },
         { title: 'Trash', path: '/trash', icon: Trash2 }
       ]
     },
