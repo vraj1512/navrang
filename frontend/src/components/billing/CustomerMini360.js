@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { get } from '../../utils/api';
 import { ShoppingBag, Wallet, TrendingUp, Loader2 } from 'lucide-react';
 
@@ -7,8 +7,8 @@ const fmt = n => (n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
 export default function CustomerMini360({ customerId, onAdvanceFound }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  const stableAdvCb = useCallback(onAdvanceFound, []);
+  const cbRef = useRef(onAdvanceFound);
+  cbRef.current = onAdvanceFound;
 
   useEffect(() => {
     if (!customerId) { setData(null); return; }
@@ -20,14 +20,14 @@ export default function CustomerMini360({ customerId, onAdvanceFound }) {
         const d = r.data || r;
         if (!cancelled) {
           setData(d);
-          if (d.advance_balance > 0 && stableAdvCb) stableAdvCb(d.advance_balance);
+          if (d.advance_balance > 0 && cbRef.current) cbRef.current(d.advance_balance);
         }
-      } catch { if (!cancelled) setData(null); }
+      } catch (err) { console.error('CustomerMini360 fetch error:', err); if (!cancelled) setData(null); }
       finally { if (!cancelled) setLoading(false); }
     };
     go();
     return () => { cancelled = true; };
-  }, [customerId, stableAdvCb]);
+  }, [customerId]);
 
   if (!customerId) return null;
   if (loading) return (
