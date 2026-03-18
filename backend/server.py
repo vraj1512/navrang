@@ -258,7 +258,7 @@ app.include_router(ai_agent_router, prefix="/api/ai-agent")
 # 💵 ADVANCE PAYMENTS
 app.include_router(advance_router, prefix="/api")
 
-logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
+logging.info("✅ All API endpoints loaded across 35 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions)")
 
 # P1 FIX: Add security headers middleware
 @app.middleware("http")
