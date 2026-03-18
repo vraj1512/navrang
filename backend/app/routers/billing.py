@@ -90,6 +90,7 @@ async def create_draft_invoice(
         contact = invoice_dict.get("customer_whatsapp") or ""
         customer_doc = {
             "name": invoice_dict.get("customer_name", ""),
+            "father_name": invoice_dict.get("customer_father_name", ""),
             "contact": contact,
             "address": invoice_dict.get("customer_address", ""),
             "city": invoice_dict.get("customer_city", ""),
@@ -384,6 +385,7 @@ async def download_invoice_pdf(
         "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
         "customer_aadhar": invoice.get("customer_aadhar"),
         "customer_pan": invoice.get("customer_pan"),
+        "customer_father_name": invoice.get("customer_father_name"),
         "items": [
             {
                 "description": item.get("description", ""),

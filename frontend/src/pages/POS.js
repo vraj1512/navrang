@@ -291,7 +291,7 @@ export default function POS() {
           </div>
           <h2 className="text-xl font-bold text-slate-900">Invoice Created!</h2>
           <span className="inline-block mt-2 px-4 py-1 bg-emerald-50 rounded-full text-emerald-700 text-sm font-bold">{finalInvoice?.invoice_number}</span>
-          <p className="text-slate-500 text-sm mt-1">{customer.name}</p>
+          <p className="text-slate-500 text-sm mt-1">{customer.name}{customer.father_name ? ` · S/o ${customer.father_name}` : ''}</p>
           <p className="text-3xl font-extrabold text-slate-900 mt-2">₹{fmtINR(grandTotal)}</p>
         </div>
         <div className="flex gap-2 px-6 pb-4">
@@ -543,6 +543,7 @@ export default function POS() {
           <div className="p-5 border-b border-slate-700">
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Customer</div>
             <div className="font-semibold text-white text-sm">{customer.name || '—'}</div>
+            {customer.father_name && <div className="text-xs text-slate-500 mt-0.5">S/o {customer.father_name}</div>}
             {customer.whatsapp && <div className="text-xs text-slate-400 mt-0.5">{customer.whatsapp}{customer.city ? ` · ${customer.city}` : ''}</div>}
           </div>
           <div className="flex-1 overflow-auto p-5"><Summary /></div>
