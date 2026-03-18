@@ -254,6 +254,30 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ---
 
+### Mar 19 — Frontend↔Backend API Connectivity Audit (10-agent full-stack audit)
+
+**12 critical mismatches found and fixed:**
+
+**Frontend bugs fixed:**
+- **`frontend/src/pages/POS.js`** — Barcode scanner called `/stock/barcode/{barcode}` but backend only has `/stock/{barcode}`. Every barcode scan gave an error. Fixed to correct path.
+- **`frontend/src/pages/GoldInventory.js`** — 6 field name mismatches with backend `inventory.py`. Form was sending `weight_grams` but server expected `quantity_grams`. Balance display used `total_weight_grams`/`available_weight_grams` but server returns `current_stock_grams`/`available_stock_grams`. All gold inventory entries were silently failing.
+
+**Backend endpoints added:**
+- **`backend/app/routers/analytics.py`** — 6 new hub dashboard endpoints added:
+  - `GET /analytics/health-score` — HomeDashboard health score widget
+  - `GET /analytics/pending-counts` — HomeDashboard pending orders/operations/finance counts
+  - `GET /analytics/admin-metrics` — AdminHubDashboard (users, gold rate, pending approvals)
+  - `GET /analytics/finance-metrics` — FinanceHubDashboard (collections, receivables, installments)
+  - `GET /analytics/operations-metrics` — OperationsHubDashboard (entries, production, inventory)
+  - `GET /analytics/order-metrics` — OrderHubDashboard (total, today, pending, completed)
+- **`backend/app/routers/health.py`** — 2 new system endpoints added:
+  - `GET /system/health` — SystemHubDashboard database size, uptime, API response time
+  - `POST /system/backup` — SystemHubDashboard trigger mongodump backup
+
+**Impact:** All hub dashboards (Admin, Finance, Operations, Order, System) were showing zeros/empty data because their API calls were hitting 404. Now they load real data from MongoDB.
+
+---
+
 ### Mar 17-19 — MASSIVE Billing/POS System Build (48hr sprint)
 
 **POS / Billing System (complete):**

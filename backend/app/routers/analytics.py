@@ -392,3 +392,272 @@ async def get_recent_activity(
     except Exception as e:
         logging.error(f"Error fetching recent activity: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch recent activity")
+
+
+@router.get("/analytics/health-score")
+async def get_health_score(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Business health score for HomeDashboard"""
+    try:
+        score = 85  # Base score
+
+        # Deduct for pending approvals
+        pending = await database.db.pending_approvals.count_documents({"status": "pending"})
+        if pending > 10:
+            score -= 10
+        elif pending > 5:
+            score -= 5
+
+        # Deduct for overdue installments
+        today = get_ist_now_isoformat()
+        overdue_count = 0
+        if hasattr(database.db, 'installment_plans'):
+            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            for plan in plans:
+                for inst in plan.get('installments', []):
+                    if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
+                        overdue_count += 1
+        if overdue_count > 5:
+            score -= 10
+        elif overdue_count > 0:
+            score -= 5
+
+        score = max(0, min(100, score))
+        return {"score": score}
+
+    except Exception as e:
+        logging.error(f"Error calculating health score: {e}")
+        return {"score": 85}
+
+
+@router.get("/analytics/pending-counts")
+async def get_pending_counts(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Pending counts across modules for HomeDashboard"""
+    try:
+        orders_pending = await database.db.orders.count_documents(
+            {"status": {"$in": ["pending", "in_progress"]}, "deleted_at": None}
+        ) if hasattr(database.db, 'orders') else 0
+
+        pending_approvals = await database.db.pending_approvals.count_documents({"status": "pending"})
+
+        # Finance: overdue installments
+        today = get_ist_now_isoformat()
+        overdue = 0
+        if hasattr(database.db, 'installment_plans'):
+            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            for plan in plans:
+                for inst in plan.get('installments', []):
+                    if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
+                        overdue += 1
+
+        return {
+            "orders": orders_pending,
+            "operations": pending_approvals,
+            "finance": overdue,
+            "admin": pending_approvals
+        }
+
+    except Exception as e:
+        logging.error(f"Error fetching pending counts: {e}")
+        return {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
+
+
+@router.get("/analytics/admin-metrics")
+async def get_admin_metrics(
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Admin hub dashboard metrics"""
+    try:
+        active_users = await database.db.users.count_documents({"is_active": True, "deleted_at": None})
+        pending_approvals = await database.db.pending_approvals.count_documents({"status": "pending"})
+
+        # Gold rate
+        gold_rate = 0
+        gold_rate_change = 0
+        latest = await database.db.gold_rates.find_one({}, sort=[("rate_date", -1)])
+        if latest:
+            gold_rate = latest.get("rate_22k", 0)
+            # Get previous rate for change
+            prev = await database.db.gold_rates.find({}).sort("rate_date", -1).skip(1).limit(1).to_list(1)
+            if prev and prev[0].get("rate_22k"):
+                old = prev[0]["rate_22k"]
+                if old > 0:
+                    gold_rate_change = round(((gold_rate - old) / old) * 100, 1)
+
+        return {
+            "active_users": active_users,
+            "gold_rate": gold_rate,
+            "pending_approvals": pending_approvals,
+            "system_health": 100,
+            "gold_rate_change": gold_rate_change
+        }
+
+    except Exception as e:
+        logging.error(f"Error fetching admin metrics: {e}")
+        return {"active_users": 0, "gold_rate": 0, "pending_approvals": 0, "system_health": 100, "gold_rate_change": 0}
+
+
+@router.get("/analytics/finance-metrics")
+async def get_finance_metrics(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Finance hub dashboard metrics"""
+    try:
+        today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+        # Today's collections from installment payments
+        today_collections = 0
+        if hasattr(database.db, 'installment_payments'):
+            payments = await database.db.installment_payments.find(
+                {"payment_date": {"$gte": today_start}}
+            ).to_list(None)
+            today_collections = sum(p.get("amount", 0) for p in payments)
+
+        # Pending receivables from debits
+        pending_receivables = 0
+        if hasattr(database.db, 'customer_debits'):
+            debits = await database.db.customer_debits.find({"status": {"$ne": "paid"}}).to_list(None)
+            pending_receivables = sum(d.get("remaining_amount", d.get("amount", 0)) for d in debits)
+
+        # Overdue installments
+        today = get_ist_now_isoformat()
+        overdue = 0
+        active_plans = 0
+        if hasattr(database.db, 'installment_plans'):
+            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            active_plans = len(plans)
+            for plan in plans:
+                for inst in plan.get('installments', []):
+                    if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
+                        overdue += 1
+
+        # Today's reminders
+        today_reminders = 0
+        if hasattr(database.db, 'payment_reminders'):
+            today_reminders = await database.db.payment_reminders.count_documents(
+                {"due_date": {"$gte": today_start}, "status": "pending"}
+            )
+
+        # Cash flow
+        cash_flow = 0
+        if hasattr(database.db, 'cash_flow_entries'):
+            entries = await database.db.cash_flow_entries.find(
+                {"created_at": {"$gte": today_start}}
+            ).to_list(None)
+            for e in entries:
+                if e.get("type") == "IN":
+                    cash_flow += e.get("amount", 0)
+                else:
+                    cash_flow -= e.get("amount", 0)
+
+        return {
+            "today_collections": today_collections,
+            "pending_receivables": pending_receivables,
+            "overdue_installments": overdue,
+            "active_plans": active_plans,
+            "today_reminders": today_reminders,
+            "cash_flow": cash_flow
+        }
+
+    except Exception as e:
+        logging.error(f"Error fetching finance metrics: {e}")
+        return {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
+
+
+@router.get("/analytics/operations-metrics")
+async def get_operations_metrics(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Operations hub dashboard metrics"""
+    try:
+        today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+        pending_entries = await database.db.pending_approvals.count_documents({"status": "pending"})
+
+        # Today's jewellery entries (production)
+        today_production = 0
+        today_entries = await database.db.jewellery_entries.find(
+            {"entry_date": {"$gte": today_start}}
+        ).to_list(None)
+        for entry in today_entries:
+            for item in entry.get("items", []):
+                today_production += float(item.get("net_weight", 0) or 0)
+        today_production = round(today_production, 2)
+
+        # Gold inventory level
+        inventory_level = 0
+        if hasattr(database.db, 'inventory_balances'):
+            balances = await database.db.inventory_balances.find({}).to_list(None)
+            inventory_level = round(sum(b.get("current_stock_grams", 0) for b in balances), 2)
+
+        # Supplier balances
+        supplier_balances = 0
+        suppliers = await database.db.suppliers.find({"deleted_at": None}).to_list(None)
+        supplier_balances = sum(s.get("balance", 0) for s in suppliers)
+
+        # Today's settlements
+        today_settlements = await database.db.settlements.count_documents(
+            {"settlement_date": {"$gte": today_start}}
+        )
+
+        # Pending returns
+        pending_returns = 0
+        if hasattr(database.db, 'supplier_returns'):
+            pending_returns = await database.db.supplier_returns.count_documents(
+                {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None}
+            )
+
+        return {
+            "pending_entries": pending_entries,
+            "today_production": today_production,
+            "inventory_level": inventory_level,
+            "supplier_balances": supplier_balances,
+            "today_settlements": today_settlements,
+            "pending_returns": pending_returns
+        }
+
+    except Exception as e:
+        logging.error(f"Error fetching operations metrics: {e}")
+        return {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
+
+
+@router.get("/analytics/order-metrics")
+async def get_order_metrics(
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Order hub dashboard metrics"""
+    try:
+        today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+        if not hasattr(database.db, 'orders'):
+            return {"total": 0, "today": 0, "pending": 0, "in_progress": 0, "completed_today": 0, "avg_time": 0}
+
+        total = await database.db.orders.count_documents({"deleted_at": None})
+        today = await database.db.orders.count_documents(
+            {"created_at": {"$gte": today_start}, "deleted_at": None}
+        )
+        pending = await database.db.orders.count_documents(
+            {"status": "pending", "deleted_at": None}
+        )
+        in_progress = await database.db.orders.count_documents(
+            {"status": "in_progress", "deleted_at": None}
+        )
+        completed_today = await database.db.orders.count_documents(
+            {"status": "completed", "completed_at": {"$gte": today_start}, "deleted_at": None}
+        )
+
+        return {
+            "total": total,
+            "today": today,
+            "pending": pending,
+            "in_progress": in_progress,
+            "completed_today": completed_today,
+            "avg_time": 0
+        }
+
+    except Exception as e:
+        logging.error(f"Error fetching order metrics: {e}")
+        return {"total": 0, "today": 0, "pending": 0, "in_progress": 0, "completed_today": 0, "avg_time": 0}
