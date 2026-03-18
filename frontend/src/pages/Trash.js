@@ -35,7 +35,7 @@ export default function Trash() {
   const fetchTrash = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await get('/api/trash');
+      const data = await get('/trash');
       setItems(data.items || []);
       setByType(data.by_type || {});
       setSelected(new Set());
@@ -70,7 +70,7 @@ export default function Trash() {
   const handleRestore = async (item) => {
     setActionLoading(`restore-${item.id}`);
     try {
-      await post(`/api/trash/${item.collection}/${item.id}/restore`, {});
+      await post(`/trash/${item.collection}/${item.id}/restore`, {});
       toast.success(`${item.label} restored`);
       await fetchTrash();
     } catch {
@@ -84,7 +84,7 @@ export default function Trash() {
     if (!window.confirm(`Permanently delete "${item.label}"? This cannot be undone.`)) return;
     setActionLoading(`delete-${item.id}`);
     try {
-      await del(`/api/trash/${item.collection}/${item.id}`);
+      await del(`/trash/${item.collection}/${item.id}`);
       toast.success(`${item.label} permanently deleted`);
       await fetchTrash();
     } catch {
@@ -100,7 +100,7 @@ export default function Trash() {
     let done = 0;
     for (const item of toRestore) {
       try {
-        await post(`/api/trash/${item.collection}/${item.id}/restore`, {});
+        await post(`/trash/${item.collection}/${item.id}/restore`, {});
         done++;
       } catch { /* continue */ }
     }
@@ -116,7 +116,7 @@ export default function Trash() {
     let done = 0;
     for (const item of toDelete) {
       try {
-        await del(`/api/trash/${item.collection}/${item.id}`);
+        await del(`/trash/${item.collection}/${item.id}`);
         done++;
       } catch { /* continue */ }
     }
@@ -128,7 +128,7 @@ export default function Trash() {
   const handleEmptyTrash = async () => {
     setActionLoading('empty');
     try {
-      await del('/api/trash/empty');
+      await del('/trash/empty');
       toast.success('Trash emptied — all soft-deleted records permanently removed');
       setConfirmEmptyOpen(false);
       await fetchTrash();
