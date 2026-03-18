@@ -487,20 +487,19 @@ async def update_draft_invoice(
     updates: dict,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Update a Draft or Estimate invoice"""
+    """Update any invoice — admin can edit finalized invoices too (including date)"""
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        raise HTTPException(status_code=400, detail="Cannot edit a finalized invoice")
 
-    # Only allow updating specific fields
+    # Allow updating specific fields + created_at for date editing
     allowed = {
         "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
         "customer_phone", "customer_address", "customer_city", "customer_state",
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
+        "created_at",
     }
     clean = {k: v for k, v in updates.items() if k in allowed}
     clean["updated_at"] = get_ist_now_isoformat()
