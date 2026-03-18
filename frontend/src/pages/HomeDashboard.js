@@ -115,9 +115,73 @@ const HomeDashboard = () => {
   const quickActions = [
     { id: 'new-invoice', label: 'New Invoice', icon: '🧾', route: '/pos' },
     { id: 'new-order', label: 'New Order', icon: '📦', route: '/orders/new' },
+    { id: 'advance', label: 'Advance', icon: '💰', route: '/advance-money' },
+    { id: 'customers', label: 'Customers', icon: '👥', route: '/customers' },
     { id: 'voice-entry', label: 'Voice Entry', icon: '🎤', route: '/orders/voice' },
     { id: 'scan-entry', label: 'Scan Entry', icon: '📸', route: '/orders/scan' },
-    { id: 'customer-search', label: 'Search', icon: '🔍', route: '/customers' }
+  ];
+
+  // ── Module Categories ──
+  const moduleCategories = [
+    {
+      title: '🧾 Billing & Sales',
+      description: 'Create invoices, manage quotes',
+      modules: [
+        { label: 'POS / New Invoice', icon: '🧾', route: '/pos', color: '#059669' },
+        { label: 'GST Queue', icon: '📋', route: '/gst-queue', color: '#D97706' },
+        { label: 'Advance Money', icon: '💰', route: '/advance-money', color: '#F59E0B' },
+      ]
+    },
+    {
+      title: '📦 Orders & Production',
+      description: 'Order lifecycle management',
+      modules: [
+        { label: 'New Order', icon: '📦', route: '/orders/new', color: '#3B82F6' },
+        { label: 'All Orders', icon: '📋', route: '/orders', color: '#6366F1' },
+        { label: 'Voice Entry', icon: '🎤', route: '/orders/voice', color: '#8B5CF6' },
+        { label: 'Scan Entry', icon: '📸', route: '/orders/scan', color: '#EC4899' },
+        { label: 'Approvals', icon: '✅', route: '/approvals', color: '#10B981' },
+      ]
+    },
+    {
+      title: '👥 Customers & Suppliers',
+      description: 'Manage relationships',
+      modules: [
+        { label: 'Customers', icon: '👥', route: '/customers', color: '#059669' },
+        { label: 'Suppliers', icon: '🏭', route: '/suppliers', color: '#D97706' },
+        { label: 'Installments', icon: '📅', route: '/installments', color: '#3B82F6' },
+        { label: 'Debits', icon: '📒', route: '/debits', color: '#EF4444' },
+      ]
+    },
+    {
+      title: '💰 Finance & Accounts',
+      description: 'Money tracking & ledger',
+      modules: [
+        { label: 'Cash Flow', icon: '💵', route: '/cash-flow', color: '#10B981' },
+        { label: 'Ledger', icon: '📖', route: '/ledger', color: '#6366F1' },
+        { label: 'Master Ledger', icon: '📊', route: '/master-ledger', color: '#8B5CF6' },
+        { label: 'Gold Rates', icon: '📈', route: '/gold-rates', color: '#F59E0B' },
+      ]
+    },
+    {
+      title: '⚙️ Operations',
+      description: 'Settlements, delivery, stock',
+      modules: [
+        { label: 'Settlements', icon: '🤝', route: '/settlements', color: '#059669' },
+        { label: 'Jewellery Entry', icon: '💎', route: '/jewellery-entry', color: '#D97706' },
+        { label: 'Parcel Delivery', icon: '📬', route: '/parcel-delivery', color: '#3B82F6' },
+      ]
+    },
+    {
+      title: '🔧 Admin & System',
+      description: 'Users, data, settings',
+      modules: [
+        { label: 'Users', icon: '👤', route: '/users', color: '#6366F1' },
+        { label: 'Sessions', icon: '🔐', route: '/sessions', color: '#8B5CF6' },
+        { label: 'Trash', icon: '🗑️', route: '/trash', color: '#EF4444' },
+        { label: 'Purge Data', icon: '⚠️', route: '/purge', color: '#DC2626' },
+      ]
+    },
   ];
 
   return (
@@ -306,18 +370,12 @@ const HomeDashboard = () => {
         </div>
 
         {/* ═══════════════════════════════════════════════════════════
-            6 HUB Buttons (Large)
+            Primary Action — POS
             ═══════════════════════════════════════════════════════════ */}
-        <div className="px-4 py-4">
-          <h2 className="text-white text-lg font-bold mb-4 flex items-center gap-2">
-            <span>🎯</span>
-            <span>Hubs</span>
-          </h2>
-
-          {/* POS / New Invoice - Prominent Button */}
+        <div className="px-4 pt-4">
           <button
             onClick={() => navigate('/pos')}
-            className="w-full mb-4 py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.97] transition-transform"
+            className="w-full py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.97] transition-transform"
             style={{
               background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
               boxShadow: '0 4px 20px rgba(16, 185, 129, 0.3)'
@@ -326,57 +384,33 @@ const HomeDashboard = () => {
             <span className="text-2xl">🧾</span>
             <span className="text-white text-lg font-bold">New Invoice / POS</span>
           </button>
-
-          <div className="hub-grid">
-            <HubButton
-              hubId="order"
-              icon="📦"
-              label="Order Hub"
-              description="Manage orders"
-              pendingCount={pendingCounts.orders}
-            />
-
-            <HubButton
-              hubId="operations"
-              icon="⚙️"
-              label="Operations"
-              description="Production & inventory"
-              pendingCount={pendingCounts.operations}
-            />
-
-            <HubButton
-              hubId="finance"
-              icon="💰"
-              label="Finance"
-              description="Payments & reminders"
-              pendingCount={pendingCounts.finance}
-            />
-
-            <HubButton
-              hubId="analytics"
-              icon="📊"
-              label="Analytics"
-              description="Reports & insights"
-              pendingCount={pendingCounts.analytics}
-            />
-
-            <HubButton
-              hubId="admin"
-              icon="🔧"
-              label="Admin"
-              description="Settings & users"
-              pendingCount={pendingCounts.admin}
-            />
-
-            <HubButton
-              hubId="system"
-              icon="🖥️"
-              label="System"
-              description="Data & backups"
-              pendingCount={pendingCounts.system}
-            />
-          </div>
         </div>
+
+        {/* ═══════════════════════════════════════════════════════════
+            All Modules — Categorized
+            ═══════════════════════════════════════════════════════════ */}
+        {moduleCategories.map((cat, ci) => (
+          <div key={ci} className="px-4 py-3">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-white text-sm font-bold">{cat.title}</h3>
+                <p className="text-white/30 text-xs">{cat.description}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {cat.modules.map((mod, mi) => (
+                <button
+                  key={mi}
+                  onClick={() => navigate(mod.route)}
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 active:scale-90 transition-transform hover:bg-white/10"
+                >
+                  <span className="text-xl">{mod.icon}</span>
+                  <span className="text-white text-[10px] font-medium text-center leading-tight">{mod.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {/* ═══════════════════════════════════════════════════════════
             Quick Actions (Horizontal Scroll)
