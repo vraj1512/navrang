@@ -2054,7 +2054,9 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         inv_date = safe_str(created_at_raw)
         inv_time = ''
 
-    customer_name = safe_str(invoice_data.get('customer_name', ''))
+    customer_prefix = safe_str(invoice_data.get('customer_prefix', ''))
+    customer_name_raw = safe_str(invoice_data.get('customer_name', ''))
+    customer_name = f"{customer_prefix} {customer_name_raw}".strip() if customer_prefix else customer_name_raw
     customer_father_name = safe_str(invoice_data.get('customer_father_name', ''))
     customer_address = safe_str(invoice_data.get('customer_address', ''))
     customer_phone = safe_str(invoice_data.get('customer_phone', ''))
