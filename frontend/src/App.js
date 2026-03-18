@@ -13,6 +13,7 @@ import ScrollToTop from "./components/ScrollToTop";
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
 const POS = lazy(() => import("./pages/POS"));
+const GSTQueue = lazy(() => import("./pages/GSTQueue"));
 const Trash = lazy(() => import("./pages/Trash"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
@@ -587,6 +588,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <POS />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* GST Quotation Queue */}
+            <Route
+              path="/gst-queue"
+              element={
+                <ProtectedRoute>
+                  <GSTQueue />
                 </ProtectedRoute>
               }
             />
