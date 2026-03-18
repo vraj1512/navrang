@@ -262,14 +262,30 @@ async def get_quotation_queue(
 @router.get("/invoices")
 async def list_invoices(
     status: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     limit: int = Query(50, le=200),
     skip: int = Query(0, ge=0),
     current_user: dict = Depends(get_current_user)
 ):
-    """List all invoices with optional status filter"""
+    """List all invoices with optional status, search, and date filters"""
     query = {}
     if status:
         query["status"] = status
+    if search:
+        safe_q = re.escape(search.strip())
+        query["$or"] = [
+            {"invoice_number": {"$regex": safe_q, "$options": "i"}},
+            {"customer_name": {"$regex": safe_q, "$options": "i"}},
+            {"customer_whatsapp": {"$regex": safe_q, "$options": "i"}},
+            {"items.huid": {"$regex": safe_q, "$options": "i"}},
+            {"items.description": {"$regex": safe_q, "$options": "i"}},
+        ]
+    if date_from:
+        query.setdefault("created_at", {})["$gte"] = date_from
+    if date_to:
+        query.setdefault("created_at", {})["$lte"] = date_to
     cursor = database.db.invoices.find(query).sort("created_at", -1).skip(skip).limit(limit)
     results = []
     async for doc in cursor:
@@ -279,6 +295,7 @@ async def list_invoices(
             "status": doc.get("status", ""),
             "customer_name": doc.get("customer_name", ""),
             "customer_whatsapp": doc.get("customer_whatsapp", ""),
+            "customer_id": doc.get("customer_id", ""),
             "grand_total": doc.get("grand_total", 0),
             "advance_amount": doc.get("advance_amount", 0),
             "balance_due": doc.get("balance_due", 0),

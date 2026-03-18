@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { put, del } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Pencil, Share2, Clock, CircleCheck, XCircle, FileText } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Pencil, Share2, Clock, CircleCheck, XCircle, FileText, User } from 'lucide-react';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -12,6 +13,7 @@ const STATUS = {
 const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
 export default function InvoiceCard({ invoice, onRefresh }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const s = STATUS[invoice.status] || STATUS.Draft;
@@ -67,14 +69,17 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Printer} label="PDF" onClick={()=>window.open(`/api/invoices/${invoice.id}/pdf`,'_blank')}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
+              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
             </>}
             {invoice.status==='Draft' && <>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
             </>}
             {invoice.status==='Estimate' && <>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
             </>}
           </div>
           {(invoice.discount_amount>0||invoice.advance_amount>0) && <div className="flex gap-3 mt-2 text-[10px]">

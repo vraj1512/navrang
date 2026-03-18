@@ -1,29 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { get, del, put } from '../utils/api';
+import { get } from '../utils/api';
 import {
-  ArrowLeft, FileText, Printer, Search, Link2, Award,
-  Loader2, ChevronLeft, ChevronRight, Clock, CheckCircle, XCircle,
-  ChevronDown, Trash2, Lock, Eye
+  FileText, Search,
+  Loader2, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
-
-function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
-function fmtDate(d) {
-  if (!d) return '—';
-  try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
-  catch { return String(d).slice(0, 16); }
-}
-
-const STATUS_COLORS = {
-  Draft: 'bg-slate-100 text-slate-600',
-  Estimate: 'bg-amber-100 text-amber-700',
-  Finalized: 'bg-emerald-100 text-emerald-700',
-  Cancelled: 'bg-red-100 text-red-600',
-};
-const STATUS_ICONS = { Draft: Clock, Estimate: Clock, Finalized: CheckCircle, Cancelled: XCircle };
 
 export default function InvoiceList() {
   const navigate = useNavigate();
@@ -33,8 +17,6 @@ export default function InvoiceList() {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [page, setPage] = useState(0);
-  const [expanded, setExpanded] = useState(null); // invoice id
-  const [expandedData, setExpandedData] = useState(null); // full invoice + connected bills
   const perPage = 20;
 
   const fetchInvoices = useCallback(async () => {
@@ -42,6 +24,7 @@ export default function InvoiceList() {
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
+      if (searchQ.trim()) params.set('search', searchQ.trim());
       params.set('limit', perPage);
       params.set('skip', page * perPage);
       const res = await get(`/invoices?${params.toString()}`);
@@ -50,55 +33,23 @@ export default function InvoiceList() {
       setTotal(data.total || 0);
     } catch { toast.error('Failed to load invoices'); }
     finally { setLoading(false); }
-  }, [statusFilter, page]);
+  }, [statusFilter, searchQ, page]);
+
+  // Debounce search: wait 400ms after user stops typing before fetching
+  const [searchInput, setSearchInput] = useState('');
+  const debounceRef = useRef(null);
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchQ(searchInput);
+      setPage(0);
+    }, 400);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [searchInput]);
 
   useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
 
-  const filtered = searchQ
-    ? invoices.filter(inv =>
-        (inv.invoice_number || '').toLowerCase().includes(searchQ.toLowerCase()) ||
-        (inv.customer_name || '').toLowerCase().includes(searchQ.toLowerCase())
-      )
-    : invoices;
-
   const totalPages = Math.ceil(total / perPage);
-
-  // Expand invoice — fetch full details + connected bills
-  const toggleExpand = async (invId) => {
-    if (expanded === invId) { setExpanded(null); setExpandedData(null); return; }
-    setExpanded(invId);
-    try {
-      const res = await get(`/invoices/${invId}`);
-      const inv = res.data || res;
-      let connectedDetails = [];
-      if (inv.connected_bills?.length > 0) {
-        const cRes = await get(`/invoices/${invId}/connected`);
-        connectedDetails = cRes.data || cRes || [];
-      }
-      setExpandedData({ ...inv, connectedDetails });
-    } catch { setExpandedData(null); }
-  };
-
-  // Delete draft
-  const deleteDraft = async (invId) => {
-    if (!window.confirm('Permanently delete this draft invoice?')) return;
-    try {
-      await del(`/invoices/${invId}`);
-      toast.success('Draft deleted');
-      fetchInvoices();
-      if (expanded === invId) { setExpanded(null); setExpandedData(null); }
-    } catch { toast.error('Failed to delete'); }
-  };
-
-  // Finalize estimate
-  const finalizeEstimate = async (invId) => {
-    try {
-      const res = await put(`/invoices/${invId}/finalize`);
-      const data = res.data || res;
-      toast.success(`Finalized: ${data.invoice_number}`);
-      fetchInvoices();
-    } catch (err) { toast.error(err?.response?.data?.detail || 'Failed to finalize'); }
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/30 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
@@ -119,8 +70,8 @@ export default function InvoiceList() {
       {/* Search */}
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-        <input value={searchQ} onChange={e => setSearchQ(e.target.value)}
-          placeholder="Search by invoice number or customer..."
+        <input value={searchInput} onChange={e => setSearchInput(e.target.value)}
+          placeholder="Search invoice, customer, HUID, description..."
           className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 shadow-sm" />
       </div>
 
@@ -130,13 +81,13 @@ export default function InvoiceList() {
           <div className="flex items-center justify-center py-20">
             <Loader2 className="animate-spin text-slate-400" size={24} />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : invoices.length === 0 ? (
           <div className="bg-white rounded-xl shadow-sm p-12 text-center">
             <FileText size={32} className="text-slate-300 mx-auto mb-3" />
             <p className="text-sm text-slate-500">No invoices found</p>
             <button onClick={() => navigate('/pos')} className="mt-3 text-xs font-semibold text-emerald-600">Create your first invoice</button>
           </div>
-        ) : filtered.map(inv => (
+        ) : invoices.map(inv => (
           <InvoiceCard key={inv.id} invoice={inv} onRefresh={fetchInvoices} />
         ))}
       </div>
