@@ -177,12 +177,6 @@ export default function POS() {
     setErrors(e); return !Object.keys(e).length;
   };
 
-  const canGo = id => {
-    if (id === 'customer') return true;
-    if (id === 'items') return customer.name.trim().length > 0;
-    if (id === 'payment') return items.length > 0;
-    return false;
-  };
   const goStep = ns => {
     if (step === 'customer' && ns !== 'customer') { if (!validate()) { toast.error('Fix customer details'); return; } }
     if (ns === 'payment' && !items.length) { toast.error('Add items first'); return; }

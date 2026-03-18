@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get, put, del } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus } from 'lucide-react';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -20,7 +20,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
 
   useEffect(() => {
     if (open && !detail) {
-      get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(() => {});
+      get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(err => { console.error('Failed to fetch invoice detail:', err); });
     }
   }, [open, invoice.id, detail]);
   const s = STATUS[invoice.status] || STATUS.Draft;
@@ -77,16 +77,19 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
+              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Draft' && <>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
+              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Estimate' && <>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
+              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
           </div>
           {(invoice.discount_amount>0||invoice.advance_amount>0) && <div className="flex gap-3 mt-2 text-[10px]">
@@ -105,6 +108,17 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                   {item.huid && <span className="text-slate-400 font-mono">{item.huid}</span>}
                 </div>
               ))}
+            </div>
+          )}
+          {invoice.connected_bills?.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Link2 size={10} className="text-blue-500" />
+                <span className="text-[10px] font-semibold text-blue-600">Linked:</span>
+                {invoice.connected_bills.map((billId, idx) => (
+                  <span key={idx} className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded font-mono">{billId.slice(0, 8)}</span>
+                ))}
+              </div>
             </div>
           )}
         </div>
