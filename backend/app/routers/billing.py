@@ -471,12 +471,10 @@ async def delete_invoice(
     invoice_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Delete a Draft or Estimate invoice. Finalized invoices cannot be deleted."""
+    """Delete any invoice. Admin can delete finalized invoices too."""
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        raise HTTPException(status_code=400, detail="Cannot delete a finalized invoice")
     await database.db.invoices.delete_one({"id": invoice_id})
     return {"message": "Invoice deleted"}
 
