@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, put } from '../utils/api';
 import { Loader2, ChevronUp, ChevronDown, Lock, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import BillingPipeline from '../components/billing/BillingPipeline';
 
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
@@ -57,21 +58,12 @@ export default function GSTQueue() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
-      {/* Back + Header */}
-      <button onClick={() => navigate('/')} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-3">
-        <ArrowLeft size={16} /> Back to Dashboard
-      </button>
-      <div className="bg-white rounded-2xl shadow-sm px-4 py-3 flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="bg-emerald-100 rounded-lg w-8 h-8 flex items-center justify-center">
-            <span className="text-emerald-600 font-bold text-sm">#</span>
-          </div>
-          <h1 className="text-lg font-semibold" style={{ fontFamily: "'Poppins', sans-serif" }}>GST Quotation Queue</h1>
-        </div>
+      <BillingPipeline active="gst" />
+      <div className="flex items-center justify-between px-4 py-2">
+        <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-3 py-1 rounded-full">
+          {queue.length} pending
+        </span>
         <div className="flex items-center gap-2">
-          <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-3 py-1 rounded-full">
-            {queue.length} pending
-          </span>
           <button onClick={() => navigate('/pos')}
             className="text-xs font-medium px-3 py-1.5 rounded-lg text-white"
             style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
