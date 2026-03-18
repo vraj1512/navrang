@@ -10,7 +10,7 @@ import io
 from app import database
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
-from app.models.advance import AdvanceEntry, AdvanceCreate
+from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 router = APIRouter(tags=["Advances"])
@@ -124,7 +124,7 @@ async def use_advance(
     if not advance:
         raise HTTPException(status_code=404, detail="Advance not found")
 
-    if advance.get("status") != "Active":
+    if advance.get("status") != AdvanceStatus.ACTIVE.value:
         raise HTTPException(status_code=400, detail="Advance is not active")
 
     remaining = advance.get("remaining_amount", 0)
@@ -136,17 +136,19 @@ async def use_advance(
 
     new_used = advance.get("used_amount", 0) + amount_used
     new_remaining = advance.get("amount", 0) - new_used
-    new_status = "Used" if new_remaining <= 0 else "Active"
+    new_status = AdvanceStatus.USED.value if new_remaining <= 0 else AdvanceStatus.ACTIVE.value
 
-    update = {
-        "used_in_invoice": invoice_id,
+    update_set = {
         "used_amount": new_used,
         "remaining_amount": max(new_remaining, 0),
         "status": new_status,
         "updated_at": get_ist_now_isoformat(),
     }
 
-    await database.db.advances.update_one({"id": advance_id}, {"$set": update})
+    await database.db.advances.update_one(
+        {"id": advance_id},
+        {"$set": update_set, "$addToSet": {"used_in_invoices": invoice_id}}
+    )
     updated = await database.db.advances.find_one({"id": advance_id})
     return sanitize_doc(updated)
 
