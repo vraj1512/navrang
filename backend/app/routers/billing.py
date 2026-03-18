@@ -3,6 +3,7 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import List, Optional
@@ -25,6 +26,85 @@ def sanitize_doc(doc):
     if "_id" in d:
         d["_id"] = str(d["_id"])
     return d
+
+
+# ── Today Stats (for pipeline navigation bar) ────────────────────────────────
+
+@router.get("/billing/today-stats")
+async def get_today_stats(
+    current_user: dict = Depends(get_current_user)
+):
+    """Get today's billing summary for pipeline bar"""
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+    pipeline_result = await database.db.invoices.aggregate([
+        {"$match": {"created_at": {"$gte": today_start}, "status": {"$ne": "Cancelled"}}},
+        {"$group": {
+            "_id": None,
+            "total_amount": {"$sum": "$grand_total"},
+            "invoice_count": {"$sum": 1},
+            "finalized_count": {"$sum": {"$cond": [{"$eq": ["$status", "Finalized"]}, 1, 0]}},
+        }}
+    ]).to_list(1)
+
+    stats = pipeline_result[0] if pipeline_result else {"total_amount": 0, "invoice_count": 0, "finalized_count": 0}
+    estimate_count = await database.db.invoices.count_documents({"status": "Estimate"})
+    draft_count = await database.db.invoices.count_documents({"status": "Draft"})
+    total_invoices = await database.db.invoices.count_documents({"status": {"$ne": "Cancelled"}})
+
+    return {
+        "today_amount": stats.get("total_amount", 0),
+        "today_count": stats.get("invoice_count", 0),
+        "today_finalized": stats.get("finalized_count", 0),
+        "pending_estimates": estimate_count,
+        "pending_drafts": draft_count,
+        "total_invoices": total_invoices,
+    }
+
+
+# ── Customer Mini 360 (quick POS context) ────────────────────────────────────
+
+@router.get("/billing/customer-mini360/{customer_id}")
+async def get_customer_mini360(
+    customer_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Quick customer context for POS — last purchase, advance balance"""
+    customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
+    if not customer:
+        return {"found": False}
+
+    recent_invoices = []
+    async for inv in database.db.invoices.find(
+        {"customer_id": customer_id, "status": "Finalized"}
+    ).sort("created_at", -1).limit(3):
+        recent_invoices.append({
+            "invoice_number": inv.get("invoice_number", ""),
+            "grand_total": inv.get("grand_total", 0),
+            "created_at": inv.get("created_at", ""),
+            "items_count": len(inv.get("items", [])),
+        })
+
+    total_pipeline = await database.db.invoices.aggregate([
+        {"$match": {"customer_id": customer_id, "status": "Finalized"}},
+        {"$group": {"_id": None, "total": {"$sum": "$grand_total"}, "count": {"$sum": 1}}}
+    ]).to_list(1)
+    total_purchases = total_pipeline[0] if total_pipeline else {"total": 0, "count": 0}
+
+    advance_balance = 0
+    async for adv in database.db.advance_money.find(
+        {"customer_id": customer_id, "status": "Active"}
+    ):
+        advance_balance += adv.get("remaining_amount", adv.get("amount", 0))
+
+    return {
+        "found": True,
+        "customer_name": customer.get("name", ""),
+        "total_purchases": total_purchases.get("total", 0),
+        "purchase_count": total_purchases.get("count", 0),
+        "advance_balance": advance_balance,
+        "recent_invoices": recent_invoices,
+    }
 
 
 # ── Customer Search (for POS lookup) ─────────────────────────────────────────
