@@ -4,8 +4,9 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
   User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag, Link,
-  Percent, RotateCcw, Pencil
+  Percent, RotateCcw, Pencil, ArrowLeft, Home
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -111,6 +112,7 @@ function CustomerSearch({ onSelect }) {
 
 // ═════════════════════════════════════════════════════════════════════════════
 export default function POS() {
+  const navigate = useNavigate();
   const [step, setStep] = useState('customer');
   const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
   const [errors, setErrors] = useState({});
@@ -269,6 +271,7 @@ export default function POS() {
       await put(`/invoices/${d.id}/to-estimate`);
       toast.success('Saved as Estimate — go to GST Queue to finalize');
       reset();
+      navigate('/gst-queue');
     } catch (err) { console.error(err); toast.error(err?.response?.data?.detail || 'Failed to save estimate'); }
     finally { setSubmitting(false); }
   };
@@ -322,9 +325,13 @@ export default function POS() {
           <p className="text-slate-500 text-sm mt-1">{customer.name}{customer.father_name ? ` · S/o ${customer.father_name}` : ''}</p>
           <p className="text-3xl font-extrabold text-slate-900 mt-2">₹{fmtINR(grandTotal)}</p>
         </div>
-        <div className="flex gap-2 px-6 pb-4">
-          <button onClick={openPDF} className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print</button>
-          <button onClick={reset} className="flex-1 flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 transition-colors shadow-md shadow-emerald-600/20"><Plus size={16} /> New Bill</button>
+        <div className="grid grid-cols-2 gap-2 px-6 pb-2">
+          <button onClick={openPDF} className="flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print Invoice</button>
+          <button onClick={reset} className="flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 transition-colors shadow-md shadow-emerald-600/20"><Plus size={16} /> New Bill</button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 px-6 pb-4">
+          <button onClick={() => navigate('/invoices')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-slate-200 text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50"><FileText size={14} /> All Invoices</button>
+          <button onClick={() => navigate('/')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-slate-200 text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50"><Home size={14} /> Dashboard</button>
         </div>
         {items.length > 0 && (
           <div className="px-6 pb-4 border-t border-slate-100 pt-4">
@@ -358,7 +365,10 @@ export default function POS() {
     <div className="flex flex-col h-[calc(100vh-64px)] bg-gradient-to-b from-slate-50 to-blue-50/30">
       {/* Header */}
       <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/')} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
+            <ArrowLeft size={18} />
+          </button>
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-500 flex items-center justify-center shadow-sm">
             <span className="text-white text-xs font-bold">NJ</span>
           </div>
