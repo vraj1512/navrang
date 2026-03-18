@@ -184,7 +184,7 @@ export default function POS() {
   };
 
   const selectCustomer = c => {
-    setCustomer({ name: c.name || '', father_name: '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
+    setCustomer({ name: c.name || '', father_name: c.father_name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
     setErrors({}); toast.success(`Loaded ${c.name}`);
   };
 

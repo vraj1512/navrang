@@ -2048,10 +2048,12 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         inv_time = ''
 
     customer_name = safe_str(invoice_data.get('customer_name', ''), 'name')
+    customer_father_name = safe_str(invoice_data.get('customer_father_name', ''))
     customer_address = safe_str(invoice_data.get('customer_address', ''), 'address')
     customer_phone = safe_str(invoice_data.get('customer_phone', ''), 'phone')
     customer_aadhar = safe_str(invoice_data.get('customer_aadhar'))
     customer_pan = safe_str(invoice_data.get('customer_pan'))
+    advance_amount = safe_num(invoice_data.get('advance_amount', 0))
 
     items = invoice_data.get('items', [])
     if not isinstance(items, list):
@@ -2189,7 +2191,10 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     c.drawString(left_x, y, "Ph: +91-9429420243 / +91-9898235406")
 
     c.setFont('Helvetica', 7.5)
-    c.drawString(right_x, cust_y, f"NAME    : {customer_name}")
+    name_display = customer_name
+    if customer_father_name:
+        name_display = f"{customer_name} S/o {customer_father_name}"
+    c.drawString(right_x, cust_y, f"NAME    : {name_display}")
     cust_y -= line_h
 
     y -= line_h
@@ -2601,7 +2606,12 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
 
     draw_summary_line("FINAL AMOUNT:", fmt_amount(grand_total), bold=True)
     draw_summary_line("ROUND OFF:", fmt_amount(round_off))
-    draw_summary_line("Total amount to be paid:", fmt_amount(grand_total), bold=True)
+    if advance_amount > 0:
+        draw_summary_line("ADVANCE PAID:", f"(-) {fmt_amount(advance_amount)}")
+        net_payable = grand_total - advance_amount
+        draw_summary_line("NET PAYABLE:", fmt_amount(max(0, net_payable)), bold=True)
+    else:
+        draw_summary_line("Total amount to be paid:", fmt_amount(grand_total), bold=True)
 
     # Balance due - red if credit (negative)
     balance_text = fmt_amount(abs(balance_due))
