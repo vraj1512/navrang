@@ -119,10 +119,12 @@ const Dashboard = () => {
 
   // Quick Actions - For staff adding stock
   const quickActions = [
+    { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'bg-emerald-600', desc: 'Create bill / POS' },
     { title: 'Stock', icon: Box, path: '/stock', color: 'bg-amber-500', desc: 'Stock & Barcode' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'bg-blue-600', desc: 'Create order' },
+    { title: 'Advance', icon: Wallet, path: '/advance-money', color: 'bg-amber-600', desc: 'Record advance payment' },
     { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'bg-cyan-600', desc: 'Track & manage deliveries' }
   ];
 
@@ -135,27 +137,37 @@ const Dashboard = () => {
     { label: 'Admin Hub', path: '/admin/hub-dashboard', icon: Bell, description: 'Settings, users, approvals', color: 'from-indigo-500 to-indigo-600' }
   ];
 
-  // All modules navigation
+  // All modules navigation — categorized
   const allModules = [
-    { label: '📦 Stock', path: '/stock', icon: Box, color: 'text-amber-600' },
-    { label: 'All Orders', path: '/orders', icon: Package, color: 'text-blue-600' },
-    { label: 'Suppliers', path: '/suppliers', icon: Users, color: 'text-purple-600' },
-    { label: 'Customers', path: '/customers', icon: Users, color: 'text-amber-600' },
-    { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles, color: 'text-pink-600' },
-    { label: 'Settlement', path: '/settlement', icon: HandCoins, color: 'text-emerald-600' },
-    { label: 'Customer Installments', path: '/customer-installments', icon: TrendingUp, color: 'text-green-600' },
-    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'text-orange-600' },
-    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'text-cyan-600' },
-    { label: 'Master Ledger Analytics', path: '/master-ledger-analytics', icon: BarChart3, color: 'text-indigo-600' },
-    { label: 'Reports', path: '/reports', icon: BarChart3, color: 'text-violet-600' },
-    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'text-pink-600' },
-    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'text-red-600' },
-    { label: 'Order Hub', path: '/orders/hub', icon: Package, color: 'text-blue-700' },
-    { label: 'Order Dashboard', path: '/orders/dashboard', icon: BarChart3, color: 'text-blue-800' },
-    { label: 'Voice Entry', path: '/orders/voice', icon: Mic, color: 'text-purple-700' },
-    { label: 'Scan Entry', path: '/orders/scan', icon: ScanLine, color: 'text-indigo-600' },
-    { label: 'Order Templates', path: '/orders/templates', icon: Copy, color: 'text-slate-600' },
-    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'text-amber-600' }
+    // Billing & Sales
+    { label: '🧾 POS / Billing', path: '/pos', icon: IndianRupee, color: 'text-emerald-600', category: 'Billing & Sales' },
+    { label: 'GST Queue', path: '/gst-queue', icon: Clock, color: 'text-amber-600', category: 'Billing & Sales' },
+    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'text-amber-600', category: 'Billing & Sales' },
+    // Orders
+    { label: 'All Orders', path: '/orders', icon: Package, color: 'text-blue-600', category: 'Orders' },
+    { label: 'New Order', path: '/orders/new', icon: PlusCircle, color: 'text-blue-600', category: 'Orders' },
+    { label: 'Voice Entry', path: '/orders/voice', icon: Mic, color: 'text-purple-700', category: 'Orders' },
+    { label: 'Scan Entry', path: '/orders/scan', icon: ScanLine, color: 'text-indigo-600', category: 'Orders' },
+    { label: 'Order Templates', path: '/orders/templates', icon: Copy, color: 'text-slate-600', category: 'Orders' },
+    // Stock & Operations
+    { label: '📦 Stock', path: '/stock', icon: Box, color: 'text-amber-600', category: 'Operations' },
+    { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles, color: 'text-pink-600', category: 'Operations' },
+    { label: 'Settlement', path: '/settlement', icon: HandCoins, color: 'text-emerald-600', category: 'Operations' },
+    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'text-cyan-600', category: 'Operations' },
+    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'text-amber-600', category: 'Operations' },
+    // Customers & Suppliers
+    { label: 'Customers', path: '/customers', icon: Users, color: 'text-amber-600', category: 'People' },
+    { label: 'Suppliers', path: '/suppliers', icon: Users, color: 'text-purple-600', category: 'People' },
+    { label: 'Customer Installments', path: '/customer-installments', icon: TrendingUp, color: 'text-green-600', category: 'People' },
+    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'text-red-600', category: 'People' },
+    // Finance
+    { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'text-emerald-600', category: 'Finance' },
+    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'text-cyan-600', category: 'Finance' },
+    { label: 'Master Ledger', path: '/master-ledger-analytics', icon: BarChart3, color: 'text-indigo-600', category: 'Finance' },
+    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'text-orange-600', category: 'Finance' },
+    { label: 'Reports', path: '/reports', icon: BarChart3, color: 'text-violet-600', category: 'Finance' },
+    // Others
+    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'text-pink-600', category: 'Other' },
   ];
 
   const adminModules = isAdmin() ? [
@@ -165,7 +177,9 @@ const Dashboard = () => {
     { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'text-rose-600' },
     { label: 'Export Center', path: '/export-center', icon: Download, color: 'text-cyan-600' },
     { label: 'Data Management', path: '/data-management', icon: Database, color: 'text-gray-600' },
+    { label: 'Trash / Recycle Bin', path: '/trash', icon: Trash2, color: 'text-red-600' },
     { label: 'Purge Module', path: '/purge', icon: Trash2, color: 'text-red-700' },
+    { label: 'Sessions', path: '/sessions', icon: Activity, color: 'text-purple-600' },
     { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' },
     { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'text-emerald-600' }
   ] : [];
@@ -175,10 +189,14 @@ const Dashboard = () => {
     {
       title: 'Quick Actions',
       modules: [
+        { title: 'New Invoice / POS', path: '/pos', icon: IndianRupee },
+        { title: 'Advance Money', path: '/advance-money', icon: Wallet },
+        { title: 'GST Queue', path: '/gst-queue', icon: Clock },
         { title: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
         { title: 'Settlement', path: '/settlement', icon: HandCoins },
         { title: 'New Order', path: '/orders/new', icon: PlusCircle },
-        { title: 'Customers', path: '/customers', icon: Users }
+        { title: 'Customers', path: '/customers', icon: Users },
+        { title: 'Trash', path: '/trash', icon: Trash2 }
       ]
     },
     {
