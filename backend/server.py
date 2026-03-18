@@ -71,6 +71,8 @@ from app.routers import (
     billing_router,
     # 🤖 AI AGENT (OpenClaw)
     ai_agent_router,
+    # 💵 ADVANCE PAYMENTS
+    advance_router,
 )
 
 # Validate configuration on startup
@@ -252,6 +254,9 @@ app.include_router(billing_router, prefix="/api")
 
 # 🤖 AI AGENT (OpenClaw)
 app.include_router(ai_agent_router, prefix="/api/ai-agent")
+
+# 💵 ADVANCE PAYMENTS
+app.include_router(advance_router, prefix="/api")
 
 logging.info("✅ All 140+ API endpoints loaded across 25 routers (including AI Services, WebAuthn, Delivery Tracking & Session Management)")
 
