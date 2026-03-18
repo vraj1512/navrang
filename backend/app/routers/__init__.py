@@ -56,6 +56,9 @@ from .billing import router as billing_router
 # 🤖 AI AGENT (OpenClaw)
 from .ai_agent import router as ai_agent_router
 
+# 💵 ADVANCE PAYMENTS
+from .advance import router as advance_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -101,4 +104,6 @@ __all__ = [
     "billing_router",
     # AI AGENT
     "ai_agent_router",
+    # ADVANCE PAYMENTS
+    "advance_router",
 ]

@@ -457,6 +457,81 @@ async def delete_sales_entry(
         raise HTTPException(status_code=404, detail="Sales entry not found")
     return {"message": "Sales entry deleted successfully"}
 
+@router.get("/customers/{customer_id}/360")
+async def get_customer_360(customer_id: str, current_user: dict = Depends(get_current_user)):
+    """Customer 360° view — all data in one call"""
+    customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    # Get all invoices for this customer
+    invoices = []
+    async for doc in database.db.invoices.find({"customer_id": customer_id}).sort("created_at", -1).limit(50):
+        invoices.append({
+            "id": doc.get("id", ""),
+            "invoice_number": doc.get("invoice_number", ""),
+            "grand_total": doc.get("grand_total", 0),
+            "status": doc.get("status", ""),
+            "created_at": doc.get("created_at", ""),
+            "items_count": len(doc.get("items", [])),
+        })
+
+    # Get advances
+    advances = []
+    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1):
+        advances.append({
+            "id": doc.get("id", ""),
+            "amount": doc.get("amount", 0),
+            "remaining_amount": doc.get("remaining_amount", 0),
+            "status": doc.get("status", ""),
+            "payment_method": doc.get("payment_method", ""),
+            "created_at": doc.get("created_at", ""),
+        })
+
+    # Get sales entries (udar/credit)
+    sales = []
+    async for doc in database.db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).limit(50):
+        sales.append({
+            "id": doc.get("id", ""),
+            "transaction_type": doc.get("transaction_type", ""),
+            "amount": doc.get("amount", 0),
+            "description": doc.get("description", ""),
+            "created_at": doc.get("created_at", ""),
+        })
+
+    # Totals
+    total_purchases = sum(inv.get("grand_total", 0) for inv in invoices if inv.get("status") == "Finalized")
+    total_advance_active = sum(a.get("remaining_amount", 0) for a in advances if a.get("status") == "Active")
+    total_credit = sum(s.get("amount", 0) for s in sales if s.get("transaction_type") == "credit")
+    total_debit = sum(s.get("amount", 0) for s in sales if s.get("transaction_type") == "debit")
+
+    return {
+        "customer": {
+            "id": str(customer.get("id", customer.get("_id", ""))),
+            "name": customer.get("name", ""),
+            "father_name": customer.get("father_name", ""),
+            "contact": customer.get("contact", ""),
+            "address": customer.get("address", ""),
+            "city": customer.get("city", ""),
+            "state": customer.get("state", ""),
+            "village": customer.get("village", ""),
+            "pincode": customer.get("pincode", ""),
+            "created_at": customer.get("created_at", ""),
+        },
+        "summary": {
+            "total_purchases": total_purchases,
+            "total_invoices": len(invoices),
+            "total_advance_active": total_advance_active,
+            "total_credit": total_credit,
+            "total_debit": total_debit,
+            "net_balance": total_debit - total_credit,
+        },
+        "invoices": invoices,
+        "advances": advances,
+        "sales": sales,
+    }
+
+
 @router.get("/customers/{customer_id}/balance")
 async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
     """Get customer balance from pending bills and installments only"""

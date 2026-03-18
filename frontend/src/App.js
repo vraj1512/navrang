@@ -14,6 +14,8 @@ import ScrollToTop from "./components/ScrollToTop";
 const Login = lazy(() => import("./auth/Login"));
 const POS = lazy(() => import("./pages/POS"));
 const GSTQueue = lazy(() => import("./pages/GSTQueue"));
+const Customer360 = lazy(() => import("./pages/Customer360"));
+const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
 const Trash = lazy(() => import("./pages/Trash"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
@@ -598,6 +600,26 @@ function App() {
               element={
                 <ProtectedRoute>
                   <GSTQueue />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Customer 360° Profile */}
+            <Route
+              path="/customer/:customerId"
+              element={
+                <ProtectedRoute>
+                  <Customer360 />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Advance Money */}
+            <Route
+              path="/advance-money"
+              element={
+                <ProtectedRoute>
+                  <AdvanceMoney />
                 </ProtectedRoute>
               }
             />
