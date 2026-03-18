@@ -62,6 +62,7 @@ class InvoiceLineItem(BaseModel):
     total_value_before_tax: float = 0.0
     huid: Optional[str] = None
     is_unstock: bool = False  # off-book item, don't track in inventory
+    item_image: Optional[str] = None  # URL to item image in R2
 
 
 class TaxDetails(BaseModel):
