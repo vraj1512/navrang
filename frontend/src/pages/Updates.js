@@ -1,0 +1,215 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, ChevronDown, ChevronUp } from 'lucide-react';
+
+// ─── Changelog Data (generated from git history) ─────────────────────────────
+// Each entry explained like a 5-year-old would understand
+
+const UPDATES = [
+  // ── March 19, 2026 ────────────────────────────────────────────────────────
+  {
+    date: '2026-03-19',
+    updates: [
+      { type: 'fix', title: 'Delete + Edit Date on finalized invoices', desc: 'Now you can delete any invoice — even finalized ones. You can also change the date on a finalized invoice if you made a mistake. Before this, once an invoice was finalized, you were stuck with it forever.', commit: 'd74b10a' },
+      { type: 'feat', title: 'Pending Bills + Udhar Tab', desc: 'GST Queue page is now called "Pending Bills" (makes more sense). Added an "Udhar" tab that shows all customers who owe you money (connected to Customer Installments). Think of it like a notebook page that shows everyone\'s pending payments in one place.', commit: '27442d4' },
+      { type: 'fix', title: 'Edit finalized invoices', desc: 'Before this, once you finalized an invoice, you couldn\'t change anything on it — not even fix a typo in the customer name. Now admins can edit any invoice, including changing the date.', commit: '02605e1' },
+      { type: 'fix', title: 'Admin can delete finalized invoices', desc: 'Previously, only draft invoices could be deleted. Now the admin (you) can delete any invoice. A confirmation popup appears so you don\'t accidentally delete something important.', commit: '97b00c3' },
+      { type: 'fix', title: 'Image upload error logging', desc: 'When you try to take a photo of an item in POS, if it fails, now the app tells you WHY it failed instead of just saying "error". This helps us fix the actual problem.', commit: 'b12c003' },
+      { type: 'fix', title: '15 backend audit issues resolved', desc: 'A team of 7 AI agents reviewed the entire backend code and found 15 issues — things like advance money not validating amounts (someone could enter -500 rupees!), wrong district data for Botad and Patan, and Gujarat location data fixes. All fixed now.', commit: '46da98a' },
+      { type: 'fix', title: 'Frontend audit issues resolved', desc: 'Cleaned up dead code (imports that weren\'t used), fixed server-side filtering for Advance Money page (was loading ALL entries then filtering — now the server does it faster), and added error logging so bugs are easier to find.', commit: '5fb972f' },
+      { type: 'feat', title: 'Item image upload in POS', desc: 'You can now take a photo of each jewellery item right from the billing screen! The photo gets uploaded to cloud storage (R2) and shows as a thumbnail in the invoice list. Great for keeping records of exactly what was sold.', commit: '63e335b' },
+      { type: 'fix', title: 'PDF URLs fixed for production', desc: 'Invoice PDF and Certificate downloads were broken on the live website because the URLs were pointing to the wrong server. Fixed to use the correct backend URL so PDFs open properly on nj.zexus.co.', commit: '56b69f2' },
+      { type: 'feat', title: 'PIN code auto-lookup', desc: 'Type a 6-digit PIN code and the app automatically fills in the city, district, and state! It uses the India Post database. The results are cached in our database so it works faster next time someone uses the same PIN code.', commit: 'fe1563b' },
+      { type: 'fix', title: 'Other addon — fixed amount overwrite bug', desc: 'When you added an "Other" charge (like engraving) and typed the amount manually, it would sometimes get overwritten to 0 because the rate was empty. Now it only auto-calculates when you actually enter a rate.', commit: 'a2090cb' },
+      { type: 'fix', title: 'Aadhar + PAN saving to customer database', desc: 'When you entered Aadhar/PAN in POS billing, they showed on the invoice but WEREN\'T being saved to the customer record. So next time you searched for that customer, the fields were empty. Now they save properly and auto-fill when you search.', commit: 'cafa162' },
+      { type: 'feat', title: 'Tanishq-style invoice PDF', desc: 'Completely redesigned the invoice PDF to look like a Tanishq invoice — navy header bar with GSTIN/PAN, "NAVRANG JEWELLERS" in large text, proper customer details box, 13-column items table with HUID rows, addon breakdowns (Diamond, Rhodium, HM), payment summary, 8 footnotes, and signature block. Looks premium and professional.', commit: '850fae5' },
+      { type: 'feat', title: 'Gujarat location auto-complete', desc: 'All 33 Gujarat districts and their major cities are pre-loaded. When you type a city name, it auto-suggests from the list and fills in the district. New cities get saved to the database so they appear in future lookups.', commit: '2adb294' },
+      { type: 'feat', title: 'Invoice search by HUID, name, date', desc: 'You can now search invoices by HUID number, customer name, phone number, item description, or date range. Before this, you could only scroll through the list. Now type "FHFJEN" and it finds the exact invoice with that HUID.', commit: '6edd9e6' },
+      { type: 'fix', title: 'POS validation — can\'t add empty items', desc: 'Before this fix, you could add an item with no weight or rate and it would go into the bill as ₹0. Now the app requires: item name, gross weight > 0, metal rate > 0, and net weight > 0 before allowing you to add.', commit: 'bc47383' },
+      { type: 'feat', title: 'Billing Pipeline navigation bar', desc: 'A navigation strip at the top of every billing page showing: POS → Invoices (12) → Pending Bills (2) → Advance. You can jump between any billing page without going back to dashboard. Also shows today\'s stats like "3 bills · ₹4.2L".', commit: 'ef44bf9' },
+      { type: 'feat', title: 'Customer Mini 360° in POS', desc: 'When you search and select a customer in POS, a small card appears showing their purchase history (total spent, number of invoices, recent purchases) and any pending advance money. If they have advance money, it auto-fills the advance field.', commit: '191922f' },
+      { type: 'feat', title: 'WhatsApp share after invoice', desc: 'After creating an invoice, there\'s a green "WhatsApp" button that lets you share the invoice details directly via WhatsApp — customer name, invoice number, amount, and shop details. One tap and it opens WhatsApp with the message ready.', commit: 'ef44bf9' },
+      { type: 'fix', title: 'GST Queue — New Invoice + All Invoices buttons', desc: 'GST Queue page had no way to create a new invoice or see all invoices. Added a "+ New Invoice" button and "View All Invoices" link. Also improved the empty state to explain how to use the queue.', commit: '827615f' },
+      { type: 'feat', title: 'POS back buttons + navigation', desc: 'Added "Back to Dashboard" and "All Invoices" buttons to the POS done screen. Also added proper back navigation throughout the POS flow so you\'re never stuck on a page with no way out.', commit: '3d25787' },
+      { type: 'feat', title: 'Dashboard reorganized with all modules', desc: 'Added POS, Advance Money, GST Queue, Trash to the main dashboard. All modules are now categorized: Billing & Sales, Orders, Operations, People, Finance. Nothing is hidden or hard to find anymore.', commit: '49a509e' },
+      { type: 'feat', title: 'Customer 360° profile page', desc: 'A complete view of any customer — their invoices, advance payments, ledger entries, all in one page. Click any customer name in an invoice to see their full history. Like a CRM dashboard for each customer.', commit: 'cafdfe7' },
+      { type: 'feat', title: 'Advance Money module', desc: 'Full module for tracking advance payments from customers. Record advances (Cash/UPI/Card), see active/used/refunded advances, print receipts, and the POS automatically deducts advance money when creating a bill for that customer.', commit: 'cafdfe7' },
+      { type: 'fix', title: 'Father name (S/o) on invoices', desc: 'Added "Father\'s Name" field in POS billing. It shows as "S/o [name]" on the printed invoice, just like Tanishq does. Also saved to the customer record for auto-fill next time.', commit: '1c09cb4' },
+    ]
+  },
+  // ── March 18, 2026 ────────────────────────────────────────────────────────
+  {
+    date: '2026-03-18',
+    updates: [
+      { type: 'feat', title: 'Complete POS / Billing System', desc: 'Built the entire billing system from scratch! 3-step flow: Customer → Items → Payment. Search saved customers, scan barcodes, add items manually with weights and making charges, add Diamond/Rhodium/Kundan/Hallmark charges, discount, multiple payment modes, and generate GST invoices.', commit: 'efa59cf' },
+      { type: 'feat', title: 'Addon charges system', desc: 'Per-item addon charges with + buttons: Diamond (qty + weight + rate), Rhodium (just amount), Kundan (qty + weight + rate), Hallmark (₹45/piece), and Other (custom name + amount). Each addon shows as a colored badge on the invoice.', commit: 'efa59cf' },
+      { type: 'feat', title: 'GST Quotation Queue', desc: 'Save invoices as "Estimates" instead of finalizing immediately. Estimates go into a queue where you can reorder them before finalizing. This controls the invoice number series (NJ/1/INV/000001, 000002...) so numbers are in the order you want for GST filing.', commit: '9bb19be' },
+      { type: 'feat', title: 'Bill Connection System', desc: 'Link related invoices together after creation. Example: husband and wife each buy a ring from a halfset — create two invoices, then connect them so you can see they\'re related. Shows "1 linked" badge on connected invoices.', commit: '9bb19be' },
+      { type: 'feat', title: 'Certificate of Authenticity', desc: 'Print a gold-bordered A4 certificate for any item — shows purity, weight, HUID, invoice number, and Navrang Jewellers guarantee. Like the certificate Tanishq gives with every purchase.', commit: '9bb19be' },
+      { type: 'feat', title: 'Unstock / Off-book items', desc: 'Toggle "Off-book" when adding an item to a bill. These items won\'t be tracked in inventory when sold. Use for items you don\'t own (bought from another shop for this customer) or items not in your stock system yet.', commit: '9bb19be' },
+      { type: 'feat', title: 'Trash / Recycle Bin module', desc: 'See everything that was soft-deleted across the entire database — customers, orders, invoices, users. Restore them with one click or permanently delete. Like the Recycle Bin on Windows but for your shop data.', commit: '64c57fc' },
+      { type: 'fix', title: 'Multiple billing crash fixes', desc: 'Fixed 6 crashes that happened when creating invoices: wrong database reference (NoneType), current_user being a dict not an object, duplicate status keyword, Pydantic v2 config issues, and double /api prefix. Each one would show "Failed to create invoice" error.', commit: 'multiple' },
+    ]
+  },
+  // ── March 17, 2026 ────────────────────────────────────────────────────────
+  {
+    date: '2026-03-17',
+    updates: [
+      { type: 'infra', title: 'MongoDB Replica Set enabled', desc: 'Turned on MongoDB replica set (rs0) on the Oracle VPS. This enables database transactions — meaning if something fails halfway through (like saving an invoice + updating stock), the whole thing rolls back instead of leaving your data in a broken state. Like having an "undo" for database operations.', commit: '0c3700e' },
+      { type: 'infra', title: 'Self-hosted Redis', desc: 'Added Redis to our Docker setup so the scheduler (background jobs like payment reminders) works properly. Before this, we were using a cloud Redis service that sometimes disconnected.', commit: 'a1a3322' },
+      { type: 'fix', title: 'Jewellery card share button fix', desc: 'The "Share" buttons on jewellery card photos were showing "Failed to share" error. Fixed to work properly on both mobile (native share) and desktop (copy to clipboard fallback).', commit: '3c17c18' },
+    ]
+  },
+  // ── March 15-16, 2026 ─────────────────────────────────────────────────────
+  {
+    date: '2026-03-15',
+    updates: [
+      { type: 'feat', title: 'Device Lock auto-login (Google Pay style)', desc: 'Like Google Pay — once you log in on a device with biometrics, that device is "locked" to your account. Next time you open the app, just use Face ID / fingerprint and you\'re in. No username/password needed. Each device can only be locked to one user.', commit: 'b202b3d' },
+      { type: 'fix', title: 'Security hardening — 10 pentest fixes', desc: 'Found and fixed 10 security issues: hidden nginx version, added request validation, sanitized error messages (was leaking internal details), added rate limiting, and more. Your app is now much harder to hack.', commit: '532f8ba' },
+      { type: 'fix', title: '3 core bugs fixed', desc: 'Fixed: (1) Draft orders being lost when navigating away, (2) Courier list was hardcoded instead of dynamic, (3) Debit payment field wasn\'t showing. All three were causing daily frustration.', commit: 'c75736e' },
+      { type: 'feat', title: 'Module Access Control', desc: 'Each staff user now has specific modules they can access. In User Management, you can check/uncheck which modules each person can see. 27 modules are wired up — so your karigar can only see what you want them to see.', commit: '0c190e9' },
+      { type: 'feat', title: 'Delivery Management System', desc: 'Full CRUD for managing deliveries — track settlements and supplier returns with QR codes, delivery status, and confirmation. Both admin and staff dashboards show pending deliveries.', commit: '2c7941a' },
+    ]
+  },
+  // ── March 14, 2026 ────────────────────────────────────────────────────────
+  {
+    date: '2026-03-14',
+    updates: [
+      { type: 'feat', title: 'Delivery tracking dashboard', desc: 'Admin and staff can now see all pending deliveries, recently delivered parcels, and delivery confirmation status in one dashboard view.', commit: 'e94af19' },
+      { type: 'fix', title: 'CORS fix for production', desc: 'The app was blocking API calls from the production website because the server didn\'t recognize nj.zexus.co as an allowed origin. Added all production domains.', commit: 'df1dd34' },
+    ]
+  },
+];
+
+const typeConfig = {
+  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
+  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  security: { icon: Shield, label: 'Security', color: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
+};
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.floor((today - d) / 86400000);
+  const formatted = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (diff === 0) return `Today — ${formatted}`;
+  if (diff === 1) return `Yesterday — ${formatted}`;
+  if (diff < 7) return `${diff} days ago — ${formatted}`;
+  return formatted;
+}
+
+export default function Updates() {
+  const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState({});
+
+  const toggleDay = (date) => setExpanded(p => ({ ...p, [date]: !p[date] }));
+
+  const allUpdates = UPDATES.map(day => ({
+    ...day,
+    updates: day.updates.filter(u => {
+      const matchSearch = !search || u.title.toLowerCase().includes(search.toLowerCase()) || u.desc.toLowerCase().includes(search.toLowerCase());
+      const matchFilter = filter === 'all' || u.type === filter;
+      return matchSearch && matchFilter;
+    })
+  })).filter(day => day.updates.length > 0);
+
+  const totalCount = allUpdates.reduce((s, d) => s + d.updates.length, 0);
+  const featCount = UPDATES.flatMap(d => d.updates).filter(u => u.type === 'feat').length;
+  const fixCount = UPDATES.flatMap(d => d.updates).filter(u => u.type === 'fix').length;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+      {/* Header */}
+      <div className="bg-white/80 backdrop-blur-xl border-b border-slate-200 sticky top-0 z-50">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/')} className="p-2 rounded-lg hover:bg-slate-100 transition-colors">
+              <ArrowLeft size={18} className="text-slate-600" />
+            </button>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900">Updates</h1>
+              <p className="text-[11px] text-slate-400">{totalCount} changes · {featCount} features · {fixCount} fixes</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Package size={18} className="text-emerald-600" />
+            <span className="text-xs font-bold text-emerald-600">v2.0</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {/* Search + Filter */}
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search updates..."
+              className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 transition-all" />
+          </div>
+          <div className="flex bg-white border-2 border-slate-200 rounded-xl overflow-hidden">
+            {[{ id: 'all', label: 'All' }, { id: 'feat', label: 'New' }, { id: 'fix', label: 'Fixes' }].map(f => (
+              <button key={f.id} onClick={() => setFilter(f.id)}
+                className={`px-3 py-2 text-xs font-semibold transition-all ${filter === f.id ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Timeline */}
+        {allUpdates.map(day => {
+          const isOpen = expanded[day.date] !== false; // default open
+          return (
+            <div key={day.date} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <button onClick={() => toggleDay(day.date)}
+                className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="text-sm font-bold text-slate-800">{formatDate(day.date)}</span>
+                  <span className="text-[10px] px-2 py-0.5 bg-slate-100 rounded-full text-slate-500 font-semibold">{day.updates.length} updates</span>
+                </div>
+                {isOpen ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+              </button>
+              {isOpen && (
+                <div className="border-t border-slate-100">
+                  {day.updates.map((u, i) => {
+                    const cfg = typeConfig[u.type] || typeConfig.feat;
+                    const Icon = cfg.icon;
+                    return (
+                      <div key={i} className="flex gap-3 px-4 py-3 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
+                        <div className="flex flex-col items-center pt-1">
+                          <div className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
+                          {i < day.updates.length - 1 && <div className="w-px flex-1 bg-slate-200 mt-1" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${cfg.color} flex items-center gap-1`}>
+                              <Icon size={10} /> {cfg.label}
+                            </span>
+                            <span className="text-sm font-semibold text-slate-800">{u.title}</span>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">{u.desc}</p>
+                          <span className="text-[10px] text-slate-300 mt-1 inline-block font-mono">{u.commit}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {allUpdates.length === 0 && (
+          <div className="text-center py-12">
+            <Zap size={32} className="text-slate-300 mx-auto mb-2" />
+            <p className="text-sm text-slate-400">No updates match your search</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -18,6 +18,7 @@ const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
 const Trash = lazy(() => import("./pages/Trash"));
 const InvoiceList = lazy(() => import("./pages/InvoiceList"));
+const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -641,6 +642,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Trash />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Updates / Changelog */}
+            <Route
+              path="/updates"
+              element={
+                <ProtectedRoute>
+                  <Updates />
                 </ProtectedRoute>
               }
             />
