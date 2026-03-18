@@ -17,6 +17,7 @@ const GSTQueue = lazy(() => import("./pages/GSTQueue"));
 const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
 const Trash = lazy(() => import("./pages/Trash"));
+const InvoiceList = lazy(() => import("./pages/InvoiceList"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -590,6 +591,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <POS />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Invoice List / History */}
+            <Route
+              path="/invoices"
+              element={
+                <ProtectedRoute>
+                  <InvoiceList />
                 </ProtectedRoute>
               }
             />

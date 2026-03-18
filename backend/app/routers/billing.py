@@ -176,6 +176,41 @@ async def get_quotation_queue(
     return results
 
 
+# ── List All Invoices ─────────────────────────────────────────────────────────
+# IMPORTANT: This MUST come BEFORE /invoices/{invoice_id} catch-all
+
+@router.get("/invoices")
+async def list_invoices(
+    status: Optional[str] = None,
+    limit: int = Query(50, le=200),
+    skip: int = Query(0, ge=0),
+    current_user: dict = Depends(get_current_user)
+):
+    """List all invoices with optional status filter"""
+    query = {}
+    if status:
+        query["status"] = status
+    cursor = database.db.invoices.find(query).sort("created_at", -1).skip(skip).limit(limit)
+    results = []
+    async for doc in cursor:
+        results.append({
+            "id": doc.get("id", ""),
+            "invoice_number": doc.get("invoice_number"),
+            "status": doc.get("status", ""),
+            "customer_name": doc.get("customer_name", ""),
+            "customer_whatsapp": doc.get("customer_whatsapp", ""),
+            "grand_total": doc.get("grand_total", 0),
+            "advance_amount": doc.get("advance_amount", 0),
+            "balance_due": doc.get("balance_due", 0),
+            "items_count": len(doc.get("items", [])),
+            "connected_bills": doc.get("connected_bills", []),
+            "created_at": doc.get("created_at", ""),
+            "discount_amount": doc.get("discount_amount", 0),
+        })
+    total = await database.db.invoices.count_documents(query)
+    return {"invoices": results, "total": total}
+
+
 # ── Get Invoice (catch-all — must be AFTER specific /invoices/xxx routes) ────
 
 @router.get("/invoices/{invoice_id}")

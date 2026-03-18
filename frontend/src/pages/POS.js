@@ -245,6 +245,34 @@ export default function POS() {
     finally { setSubmitting(false); }
   };
 
+  // Save as Estimate (for GST Queue — finalize later)
+  const saveEstimate = async () => {
+    if (!items.length) { toast.error('No items'); return; }
+    if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
+    setSubmitting(true);
+    try {
+      const payload = {
+        customer_name: customer.name, customer_father_name: customer.father_name || null,
+        customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
+        customer_address: customer.address || null, customer_city: customer.city || null,
+        customer_state: customer.state || null, customer_village: customer.village || null,
+        customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
+        customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false })),
+        subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
+        tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+        payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
+        balance_due: balanceDue, notes: notes || null, status: 'Draft',
+      };
+      const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
+      await put(`/invoices/${d.id}/to-estimate`);
+      toast.success('Saved as Estimate — go to GST Queue to finalize');
+      reset();
+    } catch (err) { console.error(err); toast.error(err?.response?.data?.detail || 'Failed to save estimate'); }
+    finally { setSubmitting(false); }
+  };
+
   const openPDF = () => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
   const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); };
@@ -529,7 +557,10 @@ export default function POS() {
               </div>
               <div className="lg:hidden"><Summary /></div>
               <div className="flex gap-2">
-                <button onClick={() => goStep('items')} className="flex-1 py-3 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={() => goStep('items')} className="py-3 px-4 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-amber-300 bg-amber-50 text-amber-700 rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
+                  Save as Estimate
+                </button>
                 <button onClick={checkout} disabled={submitting || !items.length} className="flex-[2] py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold disabled:opacity-40 flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
                   {submitting ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : <><FileText size={16} /> Generate Invoice</>}
                 </button>
