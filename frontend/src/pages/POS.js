@@ -189,7 +189,7 @@ export default function POS() {
   };
 
   const selectCustomer = c => {
-    setCustomer({ name: c.name || '', father_name: c.father_name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
+    setCustomer({ prefix: c.prefix || '', name: c.name || '', father_name: c.father_name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: c.aadhar || '', pan: c.pan || '' });
     setSelectedCustomerId(c.id);
     setErrors({}); toast.success(`Loaded ${c.name}`);
   };
@@ -232,7 +232,7 @@ export default function POS() {
     setSubmitting(true);
     try {
       const payload = {
-        customer_name: customer.name, customer_father_name: customer.father_name || null,
+        customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
         customer_state: customer.state || null, customer_village: customer.village || null,
@@ -259,7 +259,7 @@ export default function POS() {
     setSubmitting(true);
     try {
       const payload = {
-        customer_name: customer.name, customer_father_name: customer.father_name || null,
+        customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
         customer_state: customer.state || null, customer_village: customer.village || null,
@@ -477,12 +477,15 @@ export default function POS() {
                   <div className="border-t border-slate-100 pt-3">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Additional Charges</span>
                     {editing.addons.map((a, i) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type) || ADDON_TYPES[4]; return (
-                      <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-slate-50 rounded-lg">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${c.color}`}>{a.addon_type}</span>
+                      <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-slate-50 rounded-lg flex-wrap">
+                        {a.addon_type === 'Other' ? (
+                          <input value={a.label || ''} onChange={e => updateAddon(i, 'label', e.target.value)} className="w-28 border-2 border-emerald-300 bg-white rounded px-2 py-1 text-[10px] font-bold text-slate-800 focus:outline-none focus:border-emerald-500" placeholder="Charge name..." />
+                        ) : (
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${c.color}`}>{a.addon_type}</span>
+                        )}
                         {c.hasQty && <input value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-slate-200 rounded px-1 py-1 text-[10px] text-center" placeholder="qty" />}
-                        {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="wt" />}
+                        {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="wt(g)" />}
                         {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
-                        {a.addon_type === 'Other' && <input value={a.label || ''} onChange={e => updateAddon(i, 'label', e.target.value)} className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="name" />}
                         <span className="text-[10px] text-slate-400 ml-auto">₹</span>
                         <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px] font-semibold" />
                         <button onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>

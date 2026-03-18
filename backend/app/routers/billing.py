@@ -131,6 +131,7 @@ async def search_customers_for_billing(
         results.append({
             "id": str(doc.get("id", doc.get("_id", ""))),
             "name": doc.get("name", ""),
+            "prefix": doc.get("prefix", ""),
             "father_name": doc.get("father_name", ""),
             "contact": doc.get("contact", ""),
             "address": doc.get("address", ""),
@@ -138,6 +139,8 @@ async def search_customers_for_billing(
             "state": doc.get("state", ""),
             "village": doc.get("village", ""),
             "pincode": doc.get("pincode", ""),
+            "aadhar": doc.get("aadhar", ""),
+            "pan": doc.get("pan", ""),
         })
     return results
 
@@ -178,6 +181,9 @@ async def create_draft_invoice(
             "state": invoice_dict.get("customer_state", ""),
             "village": invoice_dict.get("customer_village", ""),
             "pincode": invoice_dict.get("customer_pincode", ""),
+            "aadhar": invoice_dict.get("customer_aadhar", ""),
+            "pan": invoice_dict.get("customer_pan", ""),
+            "prefix": invoice_dict.get("customer_prefix", ""),
         }
         if contact:
             # Upsert: update if phone exists, create if not
