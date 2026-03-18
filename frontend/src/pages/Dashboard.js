@@ -178,7 +178,8 @@ const Dashboard = () => {
     { label: 'Data Management', path: '/data-management', icon: Database, color: 'text-gray-600' },
     { label: 'Trash / Recycle Bin', path: '/trash', icon: Trash2, color: 'text-red-600' },
     { label: 'Purge Module', path: '/purge', icon: Trash2, color: 'text-red-700' },
-    { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' }
+    { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' },
+    { label: 'Updates / Changelog', path: '/updates', icon: Sparkles, color: 'text-emerald-600' }
   ] : [];
 
   // Search modules - organized by category for GlobalSearch
