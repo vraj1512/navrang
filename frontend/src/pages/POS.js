@@ -192,7 +192,7 @@ export default function POS() {
   // Barcode
   const scanBarcode = async e => {
     e.preventDefault(); if (!barcode.trim()) return;
-    try { const r = await get(`/stock/barcode/${barcode.trim()}`); const s = r.data || r;
+    try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
       setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight || '', less_weight: s.less_weight || '', net_weight: s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '' })]); toast.success('Added from stock');
     } catch { toast.error('Barcode not found'); } setBarcode(''); barcodeRef.current?.focus();
   };

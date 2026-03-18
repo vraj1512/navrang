@@ -223,3 +223,90 @@ async def run_voucher_cleanup(
         "dry_run": dry_run,
         "timestamp": get_ist_now_isoformat()
     }
+
+
+@router.get("/system/health")
+async def system_health_metrics(_: dict = Depends(require_role([UserRole.ADMIN]))):
+    """
+    System health metrics for SystemHubDashboard.
+    Returns database size, storage info, uptime, and API response time.
+    """
+    import time
+    import os
+
+    result = {
+        "database_size": 0,
+        "storage_used": 0,
+        "backup_status": "success",
+        "last_backup": None,
+        "uptime": 0,
+        "api_response_time": 0
+    }
+
+    try:
+        # Database stats
+        start = time.time()
+        db_stats = await database.db.command("dbStats")
+        api_response_time = int((time.time() - start) * 1000)
+
+        result["database_size"] = db_stats.get("dataSize", 0)
+        result["storage_used"] = db_stats.get("storageSize", 0)
+        result["api_response_time"] = api_response_time
+
+        # Uptime from MongoDB server status
+        try:
+            server_status = await database.db.command("serverStatus")
+            result["uptime"] = server_status.get("uptime", 0)
+        except Exception:
+            result["uptime"] = 0
+
+    except Exception as e:
+        logging.error(f"Error fetching system health: {e}")
+
+    return result
+
+
+@router.post("/system/backup")
+async def create_system_backup(
+    background_tasks: BackgroundTasks,
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Trigger a database backup (mongodump).
+    Runs in background to avoid blocking.
+    """
+    import subprocess
+    import os
+
+    backup_dir = os.path.join(os.path.dirname(__file__), "..", "..", "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+
+    timestamp = get_ist_now().strftime("%Y%m%d_%H%M%S")
+    backup_path = os.path.join(backup_dir, f"backup_{timestamp}")
+
+    def run_backup():
+        try:
+            from app.config import Config
+            mongo_url = Config.MONGO_URL
+            db_name = Config.DB_NAME
+
+            cmd = [
+                "mongodump",
+                f"--uri={mongo_url}",
+                f"--db={db_name}",
+                f"--out={backup_path}"
+            ]
+            subprocess.run(cmd, timeout=300, capture_output=True, check=True)
+            logging.info(f"Backup completed: {backup_path}")
+        except FileNotFoundError:
+            logging.warning("mongodump not found — backup skipped (install mongo-tools)")
+        except Exception as e:
+            logging.error(f"Backup failed: {e}")
+
+    background_tasks.add_task(run_backup)
+
+    return {
+        "message": "Backup started",
+        "backup_path": backup_path,
+        "timestamp": get_ist_now_isoformat()
+    }

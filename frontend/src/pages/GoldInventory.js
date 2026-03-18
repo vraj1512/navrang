@@ -30,7 +30,7 @@ const GoldInventory = () => {
   const [formData, setFormData] = useState({
     purity: '22K',
     transaction_type: 'purchase',
-    weight_grams: '',
+    quantity_grams: '',
     rate_per_gram: '',
     supplier_name: '',
     notes: ''
@@ -69,7 +69,7 @@ const GoldInventory = () => {
     try {
       await post('/inventory/transactions', {
         ...formData,
-        weight_grams: parseFloat(formData.weight_grams),
+        quantity_grams: parseFloat(formData.quantity_grams),
         rate_per_gram: parseFloat(formData.rate_per_gram)
       });
       toast.success('Transaction recorded successfully');
@@ -77,7 +77,7 @@ const GoldInventory = () => {
       setFormData({
         purity: '22K',
         transaction_type: 'purchase',
-        weight_grams: '',
+        quantity_grams: '',
         rate_per_gram: '',
         supplier_name: '',
         notes: ''
@@ -150,13 +150,13 @@ const GoldInventory = () => {
               <Card key={purity} className="p-6 bg-gradient-to-br from-yellow-500 to-orange-500 text-white">
                 <h3 className="text-lg font-bold mb-2">{purity} Gold</h3>
                 <p className="text-3xl font-bold mb-1">
-                  {balance?.total_weight_grams?.toFixed(2) || '0.00'}g
+                  {balance?.current_stock_grams?.toFixed(2) || '0.00'}g
                 </p>
                 <p className="text-sm text-white/80">
                   ₹{balance?.total_value?.toLocaleString('en-IN') || '0'}
                 </p>
                 <p className="text-xs text-white/70 mt-2">
-                  Available: {balance?.available_weight_grams?.toFixed(2) || '0.00'}g
+                  Available: {balance?.available_stock_grams?.toFixed(2) || '0.00'}g
                 </p>
               </Card>
             );
@@ -201,13 +201,13 @@ const GoldInventory = () => {
                   </select>
                 </div>
                 <div>
-                  <Label htmlFor="weight_grams">Weight (grams) *</Label>
+                  <Label htmlFor="quantity_grams">Weight (grams) *</Label>
                   <Input
-                    id="weight_grams"
+                    id="quantity_grams"
                     type="number"
                     step="0.01"
-                    value={formData.weight_grams}
-                    onChange={(e) => setFormData({ ...formData, weight_grams: e.target.value })}
+                    value={formData.quantity_grams}
+                    onChange={(e) => setFormData({ ...formData, quantity_grams: e.target.value })}
                     required
                     placeholder="100.00"
                   />
@@ -291,7 +291,7 @@ const GoldInventory = () => {
                         {txn.purity} - {txn.transaction_type}
                       </h3>
                       <Badge className="bg-yellow-600 text-white">
-                        {txn.weight_grams}g
+                        {txn.quantity_grams}g
                       </Badge>
                     </div>
                     <div className="text-sm text-gray-600 space-y-1">
