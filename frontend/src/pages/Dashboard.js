@@ -141,7 +141,7 @@ const Dashboard = () => {
     // Billing & Sales
     { label: '🧾 POS / Billing', path: '/pos', icon: IndianRupee, color: 'text-emerald-600', category: 'Billing & Sales' },
     { label: 'All Invoices', path: '/invoices', icon: Package, color: 'text-blue-600', category: 'Billing & Sales' },
-    { label: 'GST Queue', path: '/gst-queue', icon: Clock, color: 'text-amber-600', category: 'Billing & Sales' },
+    { label: 'Pending Bills', path: '/gst-queue', icon: Clock, color: 'text-amber-600', category: 'Billing & Sales' },
     { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'text-amber-600', category: 'Billing & Sales' },
     // Orders
     { label: 'All Orders', path: '/orders', icon: Package, color: 'text-blue-600', category: 'Orders' },
@@ -188,7 +188,7 @@ const Dashboard = () => {
       modules: [
         { title: 'New Invoice / POS', path: '/pos', icon: IndianRupee },
         { title: 'Advance Money', path: '/advance-money', icon: Wallet },
-        { title: 'GST Queue', path: '/gst-queue', icon: Clock },
+        { title: 'Pending Bills', path: '/gst-queue', icon: Clock },
         { title: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles },
         { title: 'Settlement', path: '/settlement', icon: HandCoins },
         { title: 'New Order', path: '/orders/new', icon: PlusCircle },

@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
-import { ArrowLeft, Receipt, FileText, ListOrdered, Wallet, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Receipt, FileText, ListOrdered, Wallet, CreditCard, ChevronRight } from 'lucide-react';
 
 const PAGES = [
   { id: 'pos', label: 'POS', icon: Receipt, path: '/pos' },
   { id: 'invoices', label: 'Invoices', icon: FileText, path: '/invoices' },
-  { id: 'gst', label: 'GST Queue', icon: ListOrdered, path: '/gst-queue' },
+  { id: 'gst', label: 'Pending', icon: ListOrdered, path: '/gst-queue' },
+  { id: 'udhar', label: 'Udhar', icon: CreditCard, path: '/customer-installments' },
   { id: 'advance', label: 'Advance', icon: Wallet, path: '/advance-money' },
 ];
 
