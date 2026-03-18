@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import CustomerMini360 from '../components/billing/CustomerMini360';
+import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
@@ -417,7 +418,24 @@ export default function POS() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Input label="Address" required className="sm:col-span-2" value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} error={errors.address} />
                     <Input label="Village / Town" value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} />
-                    <Input label="City" required value={customer.city} onChange={e => setCustomer(p => ({ ...p, city: e.target.value }))} error={errors.city} />
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">City <span className="text-emerald-600">*</span></label>
+                      <input
+                        list="city-list"
+                        value={customer.city}
+                        onChange={e => {
+                          const city = e.target.value;
+                          setCustomer(p => ({ ...p, city }));
+                          const district = getDistrictForCity(city);
+                          if (district) setCustomer(p => ({ ...p, city, village: district }));
+                        }}
+                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.city ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white focus:border-emerald-400'}`}
+                      />
+                      <datalist id="city-list">
+                        {ALL_CITIES.map(c => <option key={c} value={c} />)}
+                      </datalist>
+                      {errors.city && <p className="text-[11px] text-red-500 mt-0.5">{errors.city}</p>}
+                    </div>
                     <div><label className="block text-xs font-medium text-slate-500 mb-1">State <span className="text-emerald-600">*</span></label>
                       <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">
                         <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
