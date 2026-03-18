@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get, put, del } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil } from 'lucide-react';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -76,6 +76,15 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Printer} label="PDF" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/pdf`,'_blank')}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
+              <Btn icon={Pencil} label="Edit Date" onClick={() => {
+                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
+                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
+                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                    .catch(() => toast.error('Failed to update'));
+                }
+              }} />
+              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
