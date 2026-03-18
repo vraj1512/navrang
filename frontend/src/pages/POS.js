@@ -1,194 +1,106 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { get, post, put } from '../utils/api';
-import { X, Printer, Plus, Trash2, CheckCircle, Search, Loader2 } from 'lucide-react';
+import {
+  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
+  ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
+  User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag, Link,
+  Percent, RotateCcw, Pencil
+} from 'lucide-react';
 import { toast } from 'sonner';
 
-// ─── Terminal Design Constants ───────────────────────────────────────────────
-const TF = "'JetBrains Mono', monospace"; // terminal font
-const GREEN = '#00D084';
-const DARK = '#000000';
-const CARD_BG = '#FFFFFF';
-const PAGE_BG = '#F5F5F5';
-const BORDER = '#E0E0E0';
-const GRAY = '#777777';
-const LGRAY = '#888888';
-
+// ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
-
 const ADDON_TYPES = [
-  { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0 },
-  { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0 },
-  { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45 },
-  { type: 'Other', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Diamond', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
+  { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
+  { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
+  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
+  { type: 'Other', icon: Plus, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
-
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
-
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '7113', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
-  metal_rate: '', metal_value: 0,
-  making_charge_type: 'Fixed', making_charge_rate: '',
-  making_charge_amount: 0,
-  addons: [], addons_total: 0,
-  is_unstock: false,
+  metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false,
   cgst_amount: 0, sgst_amount: 0, total_value: 0,
 };
-
 const EMPTY_CUSTOMER = {
-  name: '', whatsapp: '', phone: '', address: '',
-  city: '', state: 'Gujarat', village: '', pincode: '',
-  aadhar: '', pan: '',
+  name: '', father_name: '', whatsapp: '', phone: '', address: '',
+  city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
 };
-
-const INDIAN_STATES = [
-  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana',
-  'Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur',
-  'Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana',
-  'Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh',
-  'Puducherry','Chandigarh','Dadra & Nagar Haveli','Daman & Diu','Lakshadweep','Andaman & Nicobar',
-];
+const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Puducherry','Chandigarh'];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function calcItem(item) {
-  const nw = parseFloat(item.net_weight) || 0;
-  const rate = parseFloat(item.metal_rate) || 0;
+  const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
   const metalValue = nw * rate;
-  let makingAmt = 0;
-  const makingRate = parseFloat(item.making_charge_rate) || 0;
-  if (item.making_charge_type === 'Fixed') makingAmt = makingRate;
-  else if (item.making_charge_type === '/g') makingAmt = makingRate * nw;
-  else if (item.making_charge_type === '%') makingAmt = (makingRate / 100) * metalValue;
+  let makingAmt = 0; const mr = parseFloat(item.making_charge_rate) || 0;
+  if (item.making_charge_type === 'Fixed') makingAmt = mr;
+  else if (item.making_charge_type === '/g') makingAmt = mr * nw;
+  else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
-  const subtotal = metalValue + makingAmt + addonsTotal;
-  const cgst = subtotal * 0.015;
-  const sgst = subtotal * 0.015;
-  return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, total_value: subtotal + cgst + sgst };
+  const sub = metalValue + makingAmt + addonsTotal;
+  const cgst = sub * 0.015, sgst = sub * 0.015;
+  return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, total_value: sub + cgst + sgst };
 }
-
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
-// ─── Terminal Input Component ────────────────────────────────────────────────
-function TInput({ label, required, error, className = '', ...props }) {
+// ─── Reusable Input ──────────────────────────────────────────────────────────
+function Input({ label, required, error, className = '', ...props }) {
   return (
     <div className={className}>
-      <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">
-        {label} {required && <span style={{ color: GREEN }}>*</span>}
-      </label>
-      <input {...props} style={{ fontFamily: TF }}
-        className={`w-full border px-3 py-2.5 text-sm focus:outline-none focus:ring-1 ${error ? 'border-red-400 focus:ring-red-400 bg-red-50' : 'border-gray-300 focus:ring-[#00D084] bg-white'}`}
-      />
-      {error && <p style={{ fontFamily: TF }} className="text-xs text-red-500 mt-1">! {error}</p>}
+      {label && <label className="block text-xs font-medium text-slate-500 mb-1">{label} {required && <span className="text-emerald-600">*</span>}</label>}
+      <input {...props} className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${error ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
+      {error && <p className="text-[11px] text-red-500 mt-0.5">{error}</p>}
     </div>
   );
 }
 
-// ─── Terminal Stepper ────────────────────────────────────────────────────────
-function TerminalStepper({ current, onStep, canGoTo }) {
-  const steps = [
-    { id: 'customer', num: '01', label: 'customer' },
-    { id: 'items', num: '02', label: 'items' },
-    { id: 'payment', num: '03', label: 'payment' },
-  ];
-  const currentIdx = steps.findIndex(s => s.id === current);
-
+// ─── Progress Bar ────────────────────────────────────────────────────────────
+function StepProgress({ current }) {
+  const idx = ['customer', 'items', 'payment'].indexOf(current);
+  const labels = ['Customer', 'Items', 'Payment'];
   return (
-    <>
-      {/* Desktop stepper */}
-      <div className="hidden sm:flex items-center justify-center gap-2 py-3 bg-white border-b" style={{ borderColor: BORDER, fontFamily: TF }}>
-        {steps.map((s, i) => {
-          const isDone = currentIdx > i;
-          const isActive = s.id === current;
-          return (
-            <React.Fragment key={s.id}>
-              {i > 0 && <div className="w-10 h-px" style={{ background: isDone ? GREEN : '#333' }} />}
-              <button onClick={() => canGoTo(s.id) && onStep(s.id)} disabled={!canGoTo(s.id)}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-medium transition-all"
-                style={{
-                  background: isActive ? GREEN : isDone ? '#1A1A1A' : '#1A1A1A',
-                  color: isActive ? DARK : isDone ? GREEN : '#666',
-                }}>
-                <span className="font-bold">{isDone ? '[✓]' : `[${s.num}]`}</span>
-                <span className={isActive ? 'font-bold' : ''}>{s.label}{isActive ? ' [ACTIVE]' : ''}</span>
-              </button>
-            </React.Fragment>
-          );
-        })}
+    <div className="bg-white px-4 sm:px-6 py-3">
+      <div className="flex gap-1.5 mb-2">
+        {[0, 1, 2].map(i => <div key={i} className={`h-1 flex-1 rounded-full transition-all duration-500 ${i <= idx ? 'bg-emerald-500' : 'bg-slate-200'}`} />)}
       </div>
-      {/* Mobile stepper */}
-      <div className="flex sm:hidden items-center justify-center gap-2 py-2 bg-white border-b" style={{ borderColor: BORDER, fontFamily: TF }}>
-        {steps.map((s, i) => {
-          const isDone = currentIdx > i;
-          const isActive = s.id === current;
-          return (
-            <React.Fragment key={s.id}>
-              {i > 0 && <span className="text-gray-300" style={{ fontFamily: TF }}>──</span>}
-              <button onClick={() => canGoTo(s.id) && onStep(s.id)} disabled={!canGoTo(s.id)}
-                className="flex items-center gap-1 px-2 py-1 text-[10px]"
-                style={{ color: isActive ? GREEN : isDone ? GREEN : LGRAY, fontWeight: isActive ? 700 : 400 }}>
-                <span>{isDone ? '✓' : `[${i + 1}]`}</span>
-                <span className="uppercase">{s.label}</span>
-              </button>
-            </React.Fragment>
-          );
-        })}
+      <div className="flex justify-between text-[10px] font-medium">
+        {labels.map((l, i) => <span key={l} className={i <= idx ? 'text-emerald-600' : 'text-slate-400'}>{l}</span>)}
       </div>
-    </>
+    </div>
   );
 }
 
 // ─── Customer Search ─────────────────────────────────────────────────────────
 function CustomerSearch({ onSelect }) {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
-  const [show, setShow] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const ref = useRef(null);
-  const timerRef = useRef(null);
-
-  useEffect(() => {
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setShow(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+  const [q, setQ] = useState(''), [results, setResults] = useState([]), [show, setShow] = useState(false), [loading, setLoading] = useState(false);
+  const ref = useRef(null), timer = useRef(null);
+  useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  const search = useCallback(async (v) => {
+    if (v.length < 2) { setResults([]); return; } setLoading(true);
+    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setResults(r.data || r || []); setShow(true); } catch { setResults([]); } finally { setLoading(false); }
   }, []);
-
-  const doSearch = useCallback(async (q) => {
-    if (q.length < 2) { setResults([]); return; }
-    setLoading(true);
-    try {
-      const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
-      setResults(res.data || res || []);
-      setShow(true);
-    } catch { setResults([]); }
-    finally { setLoading(false); }
-  }, []);
-
   return (
     <div ref={ref} className="relative">
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" style={{ fontFamily: TF, fontSize: 12 }}>$</span>
-          <input value={query} style={{ fontFamily: TF }}
-            onChange={e => { setQuery(e.target.value); clearTimeout(timerRef.current); timerRef.current = setTimeout(() => doSearch(e.target.value), 300); }}
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <input value={q} onChange={e => { setQ(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => search(e.target.value), 300); }}
             onFocus={() => results.length > 0 && setShow(true)}
-            placeholder="search..."
-            className="w-full pl-8 pr-3 py-2.5 border text-sm focus:outline-none focus:ring-1 focus:ring-[#00D084]"
-            style={{ fontFamily: TF, borderColor: BORDER }}
-          />
-          {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 animate-spin" size={14} />}
+            placeholder="Search by name or phone..."
+            className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400 focus:bg-white transition-all" />
+          {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" size={14} />}
         </div>
-        <button onClick={() => doSearch(query)} style={{ fontFamily: TF, background: DARK, color: '#fff' }}
-          className="px-4 py-2.5 text-xs font-bold tracking-wider">SEARCH</button>
       </div>
       {show && results.length > 0 && (
-        <div className="absolute z-20 w-full mt-1 bg-white border shadow-lg max-h-48 overflow-auto" style={{ borderColor: BORDER }}>
-          {results.map((c) => (
-            <button key={c.id} onClick={() => { onSelect(c); setQuery(''); setShow(false); }}
-              className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-0 text-xs" style={{ fontFamily: TF, borderColor: '#f0f0f0' }}>
-              <span className="font-bold">{c.name}</span>
-              {c.contact && <span className="text-gray-400 ml-2">{c.contact}</span>}
-              {c.city && <span className="text-gray-400 ml-2">:: {c.city}</span>}
+        <div className="absolute z-20 w-full mt-1 bg-white rounded-xl border border-slate-200 shadow-lg max-h-48 overflow-auto">
+          {results.map(c => (
+            <button key={c.id} onClick={() => { onSelect(c); setQ(''); setShow(false); }}
+              className="w-full text-left px-3 py-2.5 hover:bg-emerald-50 border-b border-slate-50 last:border-0 transition-colors">
+              <div className="font-semibold text-slate-800 text-sm">{c.name}</div>
+              <div className="text-[11px] text-slate-400">{c.contact}{c.city ? ` · ${c.city}` : ''}</div>
             </button>
           ))}
         </div>
@@ -198,605 +110,442 @@ function CustomerSearch({ onSelect }) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// MAIN POS COMPONENT
-// ═════════════════════════════════════════════════════════════════════════════
-
 export default function POS() {
   const [step, setStep] = useState('customer');
   const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
-  const [customerErrors, setCustomerErrors] = useState({});
+  const [errors, setErrors] = useState({});
   const [items, setItems] = useState([]);
-  const [showItemForm, setShowItemForm] = useState(false);
-  const [editingItem, setEditingItem] = useState({ ...EMPTY_ITEM });
-  const [editingIdx, setEditingIdx] = useState(null);
-  const [barcodeInput, setBarcodeInput] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState({ ...EMPTY_ITEM });
+  const [editIdx, setEditIdx] = useState(null);
+  const [barcode, setBarcode] = useState('');
   const barcodeRef = useRef(null);
   const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
-  const [discountPercent, setDiscountPercent] = useState('');
-  const [discountAmount, setDiscountAmount] = useState('');
   const [discountMode, setDiscountMode] = useState('amount');
-  const [finalInvoice, setFinalInvoice] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [discountAmt, setDiscountAmt] = useState('');
+  const [discountPct, setDiscountPct] = useState('');
+  const [advanceAmount, setAdvanceAmount] = useState('');
   const [notes, setNotes] = useState('');
-
-  // Bill connection state
-  const [connectQuery, setConnectQuery] = useState('');
+  const [finalInvoice, setFinalInvoice] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [connectQ, setConnectQ] = useState('');
   const [connectResults, setConnectResults] = useState([]);
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
 
   // Net weight auto-calc
   useEffect(() => {
-    const gross = parseFloat(editingItem.gross_weight) || 0;
-    const less = parseFloat(editingItem.less_weight) || 0;
-    const nw = Math.max(0, gross - less).toFixed(3);
-    if (nw !== editingItem.net_weight) setEditingItem(prev => ({ ...prev, net_weight: nw }));
-  }, [editingItem.gross_weight, editingItem.less_weight]);
+    const g = parseFloat(editing.gross_weight) || 0, l = parseFloat(editing.less_weight) || 0;
+    const nw = Math.max(0, g - l).toFixed(3);
+    if (nw !== editing.net_weight) setEditing(p => ({ ...p, net_weight: nw }));
+  }, [editing.gross_weight, editing.less_weight]);
 
   // Totals
-  const itemsSubtotal = items.reduce((s, i) => s + (i.total_value - i.cgst_amount - i.sgst_amount), 0);
-  const cgstTotal = items.reduce((s, i) => s + i.cgst_amount, 0);
-  const sgstTotal = items.reduce((s, i) => s + i.sgst_amount, 0);
-  const itemsGross = items.reduce((s, i) => s + i.total_value, 0);
-  let discount = discountMode === 'percent' ? ((parseFloat(discountPercent) || 0) / 100) * itemsGross : (parseFloat(discountAmount) || 0);
-  const grandTotal = Math.max(0, itemsGross - discount);
-  const roundOff = Math.round(grandTotal) - grandTotal;
-  const roundedTotal = Math.round(grandTotal);
+  const subtotal = items.reduce((s, i) => s + (i.total_value - i.cgst_amount - i.sgst_amount), 0);
+  const cgstT = items.reduce((s, i) => s + i.cgst_amount, 0);
+  const sgstT = items.reduce((s, i) => s + i.sgst_amount, 0);
+  const gross = items.reduce((s, i) => s + i.total_value, 0);
+  const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
+  const advance = parseFloat(advanceAmount) || 0;
+  const afterDiscount = Math.max(0, gross - discount);
+  const roundOff = Math.round(afterDiscount) - afterDiscount;
+  const grandTotal = Math.round(afterDiscount);
+  const netPayable = Math.max(0, grandTotal - advance);
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const balanceDue = roundedTotal - totalPaid;
+  const balanceDue = netPayable - totalPaid;
 
   // Validation
-  const validateCustomer = () => {
-    const errs = {};
-    if (!customer.name.trim()) errs.name = 'required';
-    if (!customer.whatsapp.trim()) errs.whatsapp = 'required';
-    else if (!/^\d{10}$/.test(customer.whatsapp.trim())) errs.whatsapp = '10 digits required';
-    if (customer.phone && !/^\d{10}$/.test(customer.phone.trim())) errs.phone = '10 digits required';
-    if (!customer.address.trim()) errs.address = 'required';
-    if (!customer.city.trim()) errs.city = 'required';
-    if (!customer.state.trim()) errs.state = 'required';
-    if (!customer.pincode.trim()) errs.pincode = 'required';
-    else if (!/^\d{6}$/.test(customer.pincode.trim())) errs.pincode = '6 digits required';
-    if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) errs.aadhar = '12 digits required';
-    if (customer.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(customer.pan.trim().toUpperCase())) errs.pan = 'format: ABCDE1234F';
-    setCustomerErrors(errs);
-    return Object.keys(errs).length === 0;
+  const validate = () => {
+    const e = {};
+    if (!customer.name.trim()) e.name = 'Required';
+    if (!customer.whatsapp.trim()) e.whatsapp = 'Required';
+    else if (!/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
+    if (customer.phone && !/^\d{10}$/.test(customer.phone)) e.phone = '10 digits';
+    if (!customer.address.trim()) e.address = 'Required';
+    if (!customer.city.trim()) e.city = 'Required';
+    if (!customer.state) e.state = 'Required';
+    if (!customer.pincode.trim()) e.pincode = 'Required';
+    else if (!/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
+    if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) e.aadhar = '12 digits';
+    if (customer.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(customer.pan.toUpperCase())) e.pan = 'ABCDE1234F';
+    setErrors(e); return !Object.keys(e).length;
   };
 
-  const canGoTo = (id) => {
+  const canGo = id => {
     if (id === 'customer') return true;
     if (id === 'items') return customer.name.trim().length > 0;
-    if (id === 'payment') return items.length > 0 && customer.name.trim().length > 0;
+    if (id === 'payment') return items.length > 0;
     return false;
   };
-
-  const handleStepChange = (newStep) => {
-    if (step === 'customer' && newStep === 'items') { if (!validateCustomer()) { toast.error('Fix customer details'); return; } }
-    if (newStep === 'payment' && items.length === 0) { toast.error('Add items first'); return; }
-    setStep(newStep);
+  const goStep = ns => {
+    if (step === 'customer' && ns !== 'customer') { if (!validate()) { toast.error('Fix customer details'); return; } }
+    if (ns === 'payment' && !items.length) { toast.error('Add items first'); return; }
+    setStep(ns);
   };
 
-  const handleCustomerSelect = (c) => {
-    setCustomer({ name: c.name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
-    setCustomerErrors({});
-    toast.success(`Loaded ${c.name}`);
+  const selectCustomer = c => {
+    setCustomer({ name: c.name || '', father_name: '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: '', pan: '' });
+    setErrors({}); toast.success(`Loaded ${c.name}`);
   };
 
   // Barcode
-  const handleBarcodeSubmit = async (e) => {
-    e.preventDefault();
-    if (!barcodeInput.trim()) return;
-    try {
-      const stockRes = await get(`/stock/barcode/${barcodeInput.trim()}`);
-      const stockItem = stockRes.data || stockRes;
-      const newItem = calcItem({ ...EMPTY_ITEM, description: stockItem.product_name || '', purity: stockItem.purity || '22K', gross_weight: stockItem.gross_weight || '', less_weight: stockItem.less_weight || '', net_weight: stockItem.net_weight || '', hsn: stockItem.hsn || '7113', huid: stockItem.huid || '' });
-      setItems(prev => [...prev, newItem]);
-      toast.success('Item added from stock');
-    } catch { toast.error('Barcode not found'); }
-    setBarcodeInput('');
-    barcodeRef.current?.focus();
+  const scanBarcode = async e => {
+    e.preventDefault(); if (!barcode.trim()) return;
+    try { const r = await get(`/stock/barcode/${barcode.trim()}`); const s = r.data || r;
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight || '', less_weight: s.less_weight || '', net_weight: s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '' })]); toast.success('Added from stock');
+    } catch { toast.error('Barcode not found'); } setBarcode(''); barcodeRef.current?.focus();
   };
 
   // Addons
-  const addAddon = (type) => {
-    const cfg = ADDON_TYPES.find(a => a.type === type);
-    setEditingItem(prev => ({ ...prev, addons: [...prev.addons, { ...EMPTY_ADDON, addon_type: type, quantity: cfg.hasQty ? 1 : 0, rate: cfg.defaultRate, amount: cfg.defaultRate || 0 }] }));
-  };
-  const updateAddon = (idx, field, val) => {
-    setEditingItem(prev => {
-      const addons = prev.addons.map((a, i) => {
-        if (i !== idx) return a;
-        const u = { ...a, [field]: val };
-        const cfg = ADDON_TYPES.find(t => t.type === u.addon_type);
-        if (field !== 'amount' && cfg) {
-          if (cfg.hasWeight && cfg.hasQty) u.amount = (parseFloat(u.weight) || 0) * (parseFloat(u.rate) || 0) * (parseInt(u.quantity) || 1);
-          else if (cfg.hasQty && !cfg.hasWeight) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0);
-        }
-        return u;
-      });
-      return { ...prev, addons };
-    });
-  };
-  const removeAddon = (idx) => setEditingItem(prev => ({ ...prev, addons: prev.addons.filter((_, i) => i !== idx) }));
+  const addAddon = t => { const c = ADDON_TYPES.find(a => a.type === t); setEditing(p => ({ ...p, addons: [...p.addons, { ...EMPTY_ADDON, addon_type: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }] })); };
+  const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c) { if (c.hasWeight && c.hasQty) u.amount = (parseFloat(u.weight) || 0) * (parseFloat(u.rate) || 0) * (parseInt(u.quantity) || 1); else if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
+  const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
 
   // Items
   const saveItem = () => {
-    const calc = calcItem(editingItem);
-    if (!calc.description.trim()) { toast.error('Enter item name'); return; }
-    if (!calc.net_weight || parseFloat(calc.net_weight) <= 0) { toast.error('Enter weight'); return; }
-    if (!calc.metal_rate || parseFloat(calc.metal_rate) <= 0) { toast.error('Enter rate'); return; }
-    if (editingIdx !== null) { setItems(prev => prev.map((it, i) => i === editingIdx ? calc : it)); toast.success('Item updated'); }
-    else { setItems(prev => [...prev, calc]); toast.success('Item added'); }
-    setEditingItem({ ...EMPTY_ITEM }); setEditingIdx(null); setShowItemForm(false);
+    const c = calcItem(editing);
+    if (!c.description.trim()) { toast.error('Enter item name'); return; }
+    if (parseFloat(c.net_weight) <= 0) { toast.error('Enter weight'); return; }
+    if (parseFloat(c.metal_rate) <= 0) { toast.error('Enter rate'); return; }
+    if (editIdx !== null) { setItems(p => p.map((x, i) => i === editIdx ? c : x)); toast.success('Updated'); }
+    else { setItems(p => [...p, c]); toast.success('Added'); }
+    setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false);
   };
-  const editItem = (idx) => { setEditingItem({ ...items[idx] }); setEditingIdx(idx); setShowItemForm(true); };
-  const removeItem = (idx) => setItems(items.filter((_, i) => i !== idx));
 
   // Payments
-  const addPaymentRow = () => setPayments(prev => [...prev, { mode: 'Cash', reference: '', amount: '' }]);
-  const removePaymentRow = (idx) => setPayments(payments.filter((_, i) => i !== idx));
-  const updatePayment = (idx, field, val) => setPayments(prev => prev.map((p, i) => i === idx ? { ...p, [field]: val } : p));
-  const fillRemaining = (idx) => {
-    const otherPaid = payments.reduce((s, p, i) => i === idx ? s : s + (parseFloat(p.amount) || 0), 0);
-    updatePayment(idx, 'amount', Math.max(0, roundedTotal - otherPaid).toString());
-  };
+  const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
+  const rmPay = i => setPayments(p => p.filter((_, j) => j !== i));
+  const setPay = (i, f, v) => setPayments(p => p.map((x, j) => j === i ? { ...x, [f]: v } : x));
+  const fillPay = i => { const other = payments.reduce((s, p, j) => j === i ? s : s + (parseFloat(p.amount) || 0), 0); setPay(i, 'amount', Math.max(0, netPayable - other).toString()); };
 
   // Checkout
-  const handleCheckout = async () => {
-    if (items.length === 0) { toast.error('No items'); return; }
-    if (!validateCustomer()) { toast.error('Fix customer details'); setStep('customer'); return; }
-    setIsSubmitting(true);
+  const checkout = async () => {
+    if (!items.length) { toast.error('No items'); return; }
+    if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
+    setSubmitting(true);
     try {
       const payload = {
-        customer_name: customer.name, customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
-        customer_address: customer.address || null, customer_city: customer.city || null, customer_state: customer.state || null,
-        customer_village: customer.village || null, customer_pincode: customer.pincode || null,
-        customer_aadhar: customer.aadhar || null, customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
-        items: items.map(i => ({
-          description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1,
-          hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0,
-          net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value,
-          making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0,
-          making_charge_amount: i.making_charge_amount,
-          addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })),
-          addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0,
-          cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount,
-          is_unstock: i.is_unstock || false,
-        })),
-        subtotal: itemsSubtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPercent) || 0 : null, discount_amount: discount,
-        tax_details: { cgst_percent: 1.5, cgst_amount: cgstTotal, sgst_percent: 1.5, sgst_amount: sgstTotal, igst_percent: 0, igst_amount: 0, total_tax: cgstTotal + sgstTotal },
-        grand_total: roundedTotal, round_off: roundOff,
+        customer_name: customer.name, customer_father_name: customer.father_name || null,
+        customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
+        customer_address: customer.address || null, customer_city: customer.city || null,
+        customer_state: customer.state || null, customer_village: customer.village || null,
+        customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
+        customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+        items: items.map(i => ({ description: i.description, sub_description: i.sub_description, huid: i.huid, qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity, gross_weight: parseFloat(i.gross_weight) || 0, less_weight: parseFloat(i.less_weight) || 0, net_weight: parseFloat(i.net_weight) || 0, metal_rate: parseFloat(i.metal_rate) || 0, metal_value: i.metal_value, making_charge_type: i.making_charge_type, making_charge_rate: parseFloat(i.making_charge_rate) || 0, making_charge_amount: i.making_charge_amount, addons: (i.addons || []).map(a => ({ addon_type: a.addon_type, label: a.label || null, quantity: parseInt(a.quantity) || 1, weight: parseFloat(a.weight) || 0, rate: parseFloat(a.rate) || 0, amount: parseFloat(a.amount) || 0 })), addons_total: i.addons_total, stone_charge: i.addons_total, other_charges: 0, cgst_amount: i.cgst_amount, sgst_amount: i.sgst_amount, total_value_before_tax: i.total_value - i.cgst_amount - i.sgst_amount, is_unstock: i.is_unstock || false })),
+        subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
+        tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
-      const draftRes = await post('/invoices/draft', payload);
-      const draft = draftRes.data || draftRes;
-      const finalRes = await put(`/invoices/${draft.id}/finalize`);
-      const finalized = finalRes.data || finalRes;
-      setFinalInvoice(finalized);
-      setStep('done');
-      toast.success(`Invoice ${finalized.invoice_number} created!`);
-    } catch (err) {
-      console.error('Invoice creation failed:', err?.response?.data || err?.message || err);
-      toast.error(err?.response?.data?.detail || 'Failed to create invoice');
-    } finally { setIsSubmitting(false); }
+      const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
+      const fr = await put(`/invoices/${d.id}/finalize`); const f = fr.data || fr;
+      setFinalInvoice(f); setStep('done'); toast.success(`Invoice ${f.invoice_number} created!`);
+    } catch (err) { console.error(err); toast.error(err?.response?.data?.detail || 'Failed to create invoice'); }
+    finally { setSubmitting(false); }
   };
 
   const openPDF = () => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
-  const openCertificate = (idx) => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/certificate/${idx}`, '_blank'); };
+  const openCert = i => { if (finalInvoice?.id) window.open(`/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
+  const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); };
 
-  const resetPOS = () => {
-    setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerErrors({}); setItems([]);
-    setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountPercent(''); setDiscountAmount('');
-    setDiscountMode('amount'); setFinalInvoice(null); setEditingItem({ ...EMPTY_ITEM }); setEditingIdx(null);
-    setShowItemForm(false); setNotes(''); setConnectQuery(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false);
-  };
+  const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
+  const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
 
-  const searchBillsForConnect = async (q) => {
-    if (q.length < 1) { setConnectResults([]); return; }
-    try { const res = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((res.data || res || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); }
-  };
-  const connectBill = async (targetId) => {
-    if (!finalInvoice?.id) return;
-    try {
-      await post(`/invoices/${finalInvoice.id}/connect/${targetId}`);
-      toast.success('Bill connected');
-      setConnectQuery(''); setConnectResults([]);
-      const res = await get(`/invoices/${finalInvoice.id}/connected`);
-      setConnectedBills(res.data || res || []);
-    } catch { toast.error('Failed to connect'); }
-  };
-
-  // ── BILL SUMMARY (shared between desktop sidebar & mobile card) ──
-  const BillSummary = ({ className = '' }) => (
-    <div className={className} style={{ background: '#0D0D0D', color: '#fff', fontFamily: TF }}>
-      {/* Customer */}
-      <div className="px-5 py-4 border-b" style={{ borderColor: '#222' }}>
-        <div className="text-[10px] font-bold tracking-widest" style={{ color: '#555' }}>// customer_info</div>
-        <div className="font-bold text-sm mt-1">{customer.name || '—'}</div>
-        {customer.whatsapp && <div className="text-xs" style={{ color: '#555' }}>{customer.whatsapp}{customer.city ? ` :: ${customer.city}` : ''}</div>}
+  // ─── Bill Summary Component ────────────────────────────────────────────────
+  const Summary = ({ className = '' }) => (
+    <div className={`bg-slate-800 rounded-2xl p-4 sm:p-5 ${className}`}>
+      <h3 className="text-xs font-semibold text-slate-400 mb-3 uppercase tracking-wider">Bill Summary</h3>
+      {items.length === 0 ? <p className="text-xs text-slate-500 text-center py-6">No items yet</p> : (
+        <div className="space-y-1.5 mb-3">{items.map((it, i) => (
+          <div key={i} className="flex justify-between text-xs"><span className="text-slate-400 truncate mr-2">{it.description} ×{it.qty}</span><span className="text-slate-300">₹{fmtINR(it.total_value)}</span></div>
+        ))}</div>
+      )}
+      <div className="border-t border-slate-700 pt-3 space-y-1">
+        <div className="flex justify-between text-xs text-slate-400"><span>Subtotal</span><span>₹{fmtINR(subtotal)}</span></div>
+        <div className="flex justify-between text-xs text-slate-500"><span>GST 3%</span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
+        {discount > 0 && <div className="flex justify-between text-xs text-red-400"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
+        {advance > 0 && <div className="flex justify-between text-xs text-amber-400"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
+        {roundOff !== 0 && <div className="flex justify-between text-xs text-slate-500"><span>Round off</span><span>{roundOff > 0 ? '+' : ''}₹{roundOff.toFixed(2)}</span></div>}
       </div>
-      {/* Items */}
-      <div className="px-5 py-4 flex-1">
-        <div className="text-[10px] font-bold tracking-widest mb-3" style={{ color: '#555' }}>// bill_summary</div>
-        {items.length === 0 ? <div className="text-xs text-center py-6" style={{ color: '#444' }}>no items</div> : (
-          <div className="space-y-2 mb-4">
-            {items.map((item, idx) => (
-              <div key={idx} className="flex justify-between text-xs">
-                <span style={{ color: '#999' }} className="truncate mr-2">{item.description} <span style={{ color: '#555' }}>×{item.qty}</span></span>
-                <span style={{ color: '#ccc' }}>₹{fmtINR(item.total_value)}</span>
+      <div className="flex justify-between items-end mt-3 pt-3 border-t border-slate-700">
+        <span className="text-xs font-semibold text-slate-400">Grand Total</span>
+        <span className="text-2xl font-bold text-emerald-400">₹{fmtINR(grandTotal)}</span>
+      </div>
+      {advance > 0 && <div className="flex justify-between text-xs mt-1 text-amber-400 font-semibold"><span>Net Payable</span><span>₹{fmtINR(netPayable)}</span></div>}
+      {step === 'payment' && totalPaid > 0 && balanceDue !== 0 && (
+        <div className={`flex justify-between text-xs mt-1 font-bold ${balanceDue > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+          <span>{balanceDue > 0 ? 'Balance Due' : 'Advance (CR)'}</span><span>₹{fmtINR(Math.abs(balanceDue))}</span>
+        </div>
+      )}
+    </div>
+  );
+
+  // ═══ DONE SCREEN ═══
+  if (step === 'done') return (
+    <div className="min-h-[calc(100vh-64px)] bg-gradient-to-b from-emerald-50 via-white to-white flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+        <div className="text-center p-8">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-400 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-500/30">
+            <CheckCircle size={32} className="text-white" />
+          </div>
+          <h2 className="text-xl font-bold text-slate-900">Invoice Created!</h2>
+          <span className="inline-block mt-2 px-4 py-1 bg-emerald-50 rounded-full text-emerald-700 text-sm font-bold">{finalInvoice?.invoice_number}</span>
+          <p className="text-slate-500 text-sm mt-1">{customer.name}</p>
+          <p className="text-3xl font-extrabold text-slate-900 mt-2">₹{fmtINR(grandTotal)}</p>
+        </div>
+        <div className="flex gap-2 px-6 pb-4">
+          <button onClick={openPDF} className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print</button>
+          <button onClick={reset} className="flex-1 flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 transition-colors shadow-md shadow-emerald-600/20"><Plus size={16} /> New Bill</button>
+        </div>
+        {items.length > 0 && (
+          <div className="px-6 pb-4 border-t border-slate-100 pt-4">
+            <h4 className="text-xs font-semibold text-slate-500 mb-2">Certificates</h4>
+            {items.map((it, i) => (
+              <div key={i} className="flex items-center justify-between py-1.5 border-b border-slate-50 last:border-0">
+                <span className="text-xs text-slate-700">{it.description} · {it.purity}{it.huid ? ` · ${it.huid}` : ''}</span>
+                <button onClick={() => openCert(i)} className="text-[10px] font-semibold text-emerald-600 border border-emerald-300 rounded-md px-2 py-0.5 hover:bg-emerald-50">Certificate</button>
               </div>
             ))}
           </div>
         )}
-        <div className="border-t pt-3 space-y-1.5" style={{ borderColor: '#222' }}>
-          <div className="flex justify-between text-xs" style={{ color: '#777' }}><span>item_subtotal</span><span>₹{fmtINR(itemsSubtotal)}</span></div>
-          <div className="flex justify-between text-xs" style={{ color: '#555' }}><span>tax_gst_3pct</span><span>₹{fmtINR(cgstTotal + sgstTotal)}</span></div>
-          {discount > 0 && <div className="flex justify-between text-xs text-red-400"><span>discount_applied</span><span>-₹{fmtINR(discount)}</span></div>}
-        </div>
-      </div>
-      {/* Total */}
-      <div className="px-5 py-4 border-t" style={{ borderColor: '#222' }}>
-        <div className="flex justify-between items-end">
-          <span className="text-[10px] font-bold tracking-widest" style={{ color: '#555' }}>$ grand_total</span>
-          <span className="text-2xl font-bold" style={{ color: GREEN }}>₹{fmtINR(roundedTotal)}</span>
-        </div>
-        {step === 'payment' && totalPaid > 0 && balanceDue !== 0 && (
-          <div className={`flex justify-between text-xs mt-2 font-bold ${balanceDue > 0 ? 'text-amber-400' : 'text-green-400'}`}>
-            <span>{balanceDue > 0 ? 'balance_due' : 'advance_cr'}</span>
-            <span>₹{fmtINR(Math.abs(balanceDue))}</span>
+        <div className="px-6 pb-6 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-xs font-semibold text-slate-500">Connected Bills</h4>
+            <button onClick={() => setShowConnect(!showConnect)} className="text-xs font-semibold text-emerald-600">{showConnect ? 'Close' : '+ Connect'}</button>
           </div>
-        )}
+          {showConnect && <div className="mb-2"><input value={connectQ} onChange={e => { setConnectQ(e.target.value); searchConnect(e.target.value); }} placeholder="Search invoice..." className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+            {connectResults.length > 0 && <div className="border border-slate-200 rounded-lg mt-1 overflow-hidden">{connectResults.map(b => (
+              <button key={b.id} onClick={() => connectBill(b.id)} className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-xs border-b last:border-0 flex justify-between"><span className="font-semibold">{b.invoice_number} <span className="text-slate-400">{b.customer_name}</span></span><span className="text-slate-500">₹{fmtINR(b.grand_total)}</span></button>
+            ))}</div>}
+          </div>}
+          {connectedBills.map(b => <div key={b.id} className="flex justify-between px-3 py-2 bg-emerald-50 rounded-lg mb-1 text-xs"><span className="font-semibold text-emerald-800">{b.invoice_number} · {b.customer_name}</span><span className="text-emerald-600">₹{fmtINR(b.grand_total)}</span></div>)}
+        </div>
       </div>
     </div>
   );
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // DONE SCREEN
-  // ═══════════════════════════════════════════════════════════════════════════
-  if (step === 'done') {
-    return (
-      <div className="min-h-[calc(100vh-64px)] flex items-center justify-center p-4 sm:p-8" style={{ background: PAGE_BG, fontFamily: TF }}>
-        <div className="bg-white border max-w-2xl w-full" style={{ borderColor: BORDER }}>
-          {/* Header */}
-          <div className="text-center p-8 border-b" style={{ borderColor: BORDER }}>
-            <div className="w-16 h-16 mx-auto mb-4 flex items-center justify-center" style={{ background: GREEN }}>
-              <CheckCircle size={32} color={DARK} />
-            </div>
-            <div className="text-xs mb-1" style={{ color: GRAY }}>// invoice_created_successfully</div>
-            <div className="text-xl font-bold mb-1" style={{ color: GREEN }}>{finalInvoice?.invoice_number}</div>
-            <div className="text-sm" style={{ color: LGRAY }}>{customer.name}</div>
-            <div className="text-3xl font-bold mt-2">₹{fmtINR(roundedTotal)}</div>
-          </div>
-          {/* Actions */}
-          <div className="flex gap-2 p-4 border-b" style={{ borderColor: BORDER }}>
-            <button onClick={openPDF} className="flex-1 flex items-center justify-center gap-2 py-3 text-xs font-bold" style={{ background: DARK, color: '#fff' }}>
-              <Printer size={16} /> $ print_invoice
-            </button>
-            <button onClick={resetPOS} className="flex-1 flex items-center justify-center gap-2 py-3 text-xs font-bold" style={{ background: GREEN, color: DARK }}>
-              <Plus size={16} /> $ new_bill
-            </button>
-          </div>
-          {/* Certificates */}
-          {items.length > 0 && (
-            <div className="p-4 border-b" style={{ borderColor: BORDER }}>
-              <div className="text-[10px] font-bold tracking-widest mb-3" style={{ color: GRAY }}>// certificates_of_authenticity</div>
-              {items.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between py-2 border-b last:border-0" style={{ borderColor: '#f0f0f0' }}>
-                  <div className="text-xs"><span className="font-bold">{item.description}</span> <span style={{ color: LGRAY }}>{item.purity}</span>{item.huid && <span style={{ color: LGRAY }}> :: HUID:{item.huid}</span>}</div>
-                  <button onClick={() => openCertificate(idx)} className="text-[10px] font-bold px-3 py-1 border" style={{ borderColor: GREEN, color: GREEN }}>CERT</button>
-                </div>
-              ))}
-            </div>
-          )}
-          {/* Bill Connection */}
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold tracking-widest" style={{ color: GRAY }}>// connected_bills</span>
-              <button onClick={() => setShowConnect(!showConnect)} className="text-[10px] font-bold" style={{ color: GREEN }}>{showConnect ? 'close' : '+ connect_bill'}</button>
-            </div>
-            {showConnect && (
-              <div className="mb-3">
-                <input value={connectQuery} onChange={e => { setConnectQuery(e.target.value); searchBillsForConnect(e.target.value); }}
-                  placeholder="$ search --invoice-number or --customer..." className="w-full border px-3 py-2 text-xs" style={{ borderColor: BORDER }} />
-                {connectResults.length > 0 && (
-                  <div className="border mt-1" style={{ borderColor: BORDER }}>
-                    {connectResults.map(b => (
-                      <button key={b.id} onClick={() => connectBill(b.id)} className="w-full text-left px-3 py-2 hover:bg-gray-50 text-xs flex justify-between border-b last:border-0" style={{ borderColor: '#f0f0f0' }}>
-                        <span><span className="font-bold">{b.invoice_number}</span> <span style={{ color: LGRAY }}>{b.customer_name}</span></span>
-                        <span style={{ color: LGRAY }}>₹{fmtINR(b.grand_total)}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {connectedBills.length > 0 && connectedBills.map(b => (
-              <div key={b.id} className="flex justify-between px-3 py-2 mb-1 text-xs" style={{ background: '#1A1A1A', color: GREEN }}>
-                <span>{b.invoice_number} :: {b.customer_name}</span>
-                <span>₹{fmtINR(b.grand_total)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // MAIN LAYOUT
-  // ═══════════════════════════════════════════════════════════════════════════
+  // ═══ MAIN LAYOUT ═══
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)]" style={{ background: PAGE_BG, fontFamily: TF }}>
-      {/* Terminal Header */}
-      <div className="flex items-center justify-between px-4 sm:px-10 h-12" style={{ background: DARK }}>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <span className="text-base font-bold" style={{ color: GREEN }}>&gt;</span>
-          <span className="text-sm font-medium text-white">pos_terminal</span>
+    <div className="flex flex-col h-[calc(100vh-64px)] bg-gradient-to-b from-slate-50 to-blue-50/30">
+      {/* Header */}
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-500 flex items-center justify-center shadow-sm">
+            <span className="text-white text-xs font-bold">NJ</span>
+          </div>
+          <h1 className="text-base sm:text-lg font-bold text-slate-800">
+            {step === 'customer' ? 'New Invoice' : step === 'items' ? 'Add Items' : 'Payment'}
+          </h1>
         </div>
-        <div className="hidden sm:flex items-center gap-8 text-xs">
-          <span style={{ color: GREEN }}>[POS]</span>
-          <span style={{ color: GRAY }}>CUSTOMERS</span>
-          <span style={{ color: GRAY }}>INVENTORY</span>
-          <span style={{ color: GRAY }}>REPORTS</span>
-        </div>
-        <span className="text-xs sm:hidden" style={{ color: GRAY }}>// {step}_step</span>
+        <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
+          Step {['customer', 'items', 'payment'].indexOf(step) + 1} of 3
+        </span>
       </div>
-
-      {/* Stepper */}
-      <TerminalStepper current={step} onStep={handleStepChange} canGoTo={canGoTo} />
+      <StepProgress current={step} />
 
       <div className="flex flex-1 overflow-hidden">
-        {/* ── LEFT CONTENT ── */}
+        {/* ── Content ── */}
         <div className="flex-1 overflow-auto">
 
-          {/* ═══ STEP 1: CUSTOMER ═══ */}
+          {/* ═══ CUSTOMER ═══ */}
           {step === 'customer' && (
-            <div className="max-w-[860px] mx-auto p-4 sm:p-10 space-y-6">
-              {/* Search */}
-              <div className="bg-white border p-4 sm:p-6" style={{ borderColor: BORDER }}>
-                <div className="text-xs mb-3" style={{ color: LGRAY }}>// find_saved_customer</div>
-                <CustomerSearch onSelect={handleCustomerSelect} />
+            <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <div className="flex items-center gap-2 mb-3"><Search size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Find Customer</span></div>
+                <CustomerSearch onSelect={selectCustomer} />
               </div>
-              {/* Form */}
-              <div className="bg-white border p-4 sm:p-6" style={{ borderColor: BORDER }}>
-                <div className="text-xs mb-4" style={{ color: LGRAY }}>// new_customer_details</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <TInput label="CUSTOMER_NAME" required value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} error={customerErrors.name} className="sm:col-span-2" />
-                  <TInput label="WHATSAPP_NUMBER" required value={customer.whatsapp} onChange={e => setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={customerErrors.whatsapp} maxLength={10} inputMode="numeric" />
-                  <TInput label="OTHER_PHONE (optional)" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={customerErrors.phone} maxLength={10} inputMode="numeric" />
-                  <TInput label="ADDRESS" required value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} error={customerErrors.address} className="sm:col-span-2" />
-                  <TInput label="CITY" required value={customer.city} onChange={e => setCustomer(p => ({ ...p, city: e.target.value }))} error={customerErrors.city} />
-                  <div>
-                    <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">STATE <span style={{ color: GREEN }}>*</span></label>
-                    <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} style={{ fontFamily: TF }}
-                      className="w-full border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#00D084] bg-white">
-                      <option value="">--select--</option>
-                      {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
+                <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Customer Details</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input label="Customer Name" required className="sm:col-span-2" value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} error={errors.name} />
+                  <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />
+                  <Input label="WhatsApp Number" required value={customer.whatsapp} onChange={e => setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.whatsapp} maxLength={10} inputMode="numeric" />
+                  <Input label="Other Phone" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.phone} maxLength={10} inputMode="numeric" placeholder="Optional" />
+                </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📍 Address</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input label="Address" required className="sm:col-span-2" value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} error={errors.address} />
+                    <Input label="Village / Town" value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} />
+                    <Input label="City" required value={customer.city} onChange={e => setCustomer(p => ({ ...p, city: e.target.value }))} error={errors.city} />
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">State <span className="text-emerald-600">*</span></label>
+                      <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">
+                        <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
+                      </select></div>
+                    <Input label="PIN Code" required value={customer.pincode} onChange={e => setCustomer(p => ({ ...p, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} error={errors.pincode} maxLength={6} inputMode="numeric" />
                   </div>
-                  <TInput label="VILLAGE_TOWN" value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} />
-                  <TInput label="PINCODE" required value={customer.pincode} onChange={e => setCustomer(p => ({ ...p, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} error={customerErrors.pincode} maxLength={6} inputMode="numeric" />
-                  <TInput label="AADHAR_NUMBER" value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value.replace(/\D/g, '').slice(0, 12) }))} error={customerErrors.aadhar} maxLength={12} inputMode="numeric" />
-                  <TInput label="PAN_CARD" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={customerErrors.pan} maxLength={10} />
+                </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📄 ID Documents (optional)</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input label="Aadhar Number" value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value.replace(/\D/g, '').slice(0, 12) }))} error={errors.aadhar} maxLength={12} inputMode="numeric" placeholder="12 digits" />
+                    <Input label="PAN Card" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" />
+                  </div>
                 </div>
               </div>
-              {/* Continue */}
-              <button onClick={() => handleStepChange('items')} className="w-full py-3 text-sm font-bold flex items-center justify-center gap-2" style={{ background: GREEN, color: DARK }}>
-                &gt; CONTINUE TO ITEMS
+              <button onClick={() => goStep('items')} className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 hover:from-emerald-700 transition-all">
+                Continue to Items <ArrowRight size={18} />
               </button>
             </div>
           )}
 
-          {/* ═══ STEP 2: ITEMS ═══ */}
+          {/* ═══ ITEMS ═══ */}
           {step === 'items' && (
-            <div className="max-w-[960px] mx-auto p-4 sm:p-6 space-y-4">
-              {/* Barcode */}
-              <div className="bg-white border p-3 sm:p-4" style={{ borderColor: BORDER }}>
-                <div className="text-[10px] mb-2" style={{ color: LGRAY }}>$ scan_item --barcode</div>
-                <form onSubmit={handleBarcodeSubmit} className="flex gap-2">
-                  <input ref={barcodeRef} value={barcodeInput} onChange={e => setBarcodeInput(e.target.value)} placeholder="scan_barcode or type item code..." style={{ fontFamily: TF, borderColor: BORDER }}
-                    className="flex-1 border px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#00D084]" />
-                  <button type="submit" className="px-4 py-2.5 text-xs font-bold" style={{ background: DARK, color: '#fff', fontFamily: TF }}>LOOKUP</button>
+            <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-3">
+                <form onSubmit={scanBarcode} className="flex gap-2">
+                  <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                    <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan barcode..." className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
+                  </div>
+                  <button type="submit" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center"><Search size={16} className="text-white" /></button>
                 </form>
               </div>
 
-              {/* Add item */}
-              {!showItemForm ? (
-                <button onClick={() => { setEditingItem({ ...EMPTY_ITEM }); setEditingIdx(null); setShowItemForm(true); }}
-                  className="w-full border py-3 text-xs font-medium flex items-center justify-center gap-2" style={{ borderColor: '#333', fontFamily: TF }}>
-                  + add_item_manually
+              {!showForm ? (
+                <button onClick={() => { setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(true); }}
+                  className="w-full border-2 border-emerald-300 border-dashed rounded-xl py-3 text-emerald-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors">
+                  <Plus size={16} /> Add Item Manually
                 </button>
               ) : (
-                <div className="bg-white border p-4" style={{ borderColor: BORDER }}>
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="text-xs" style={{ color: LGRAY }}>// {editingIdx !== null ? 'edit' : 'new'}_item</span>
-                    <button onClick={() => { setShowItemForm(false); setEditingIdx(null); }}><X size={16} color={LGRAY} /></button>
-                  </div>
+                <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-3">
+                  <div className="flex justify-between items-center"><span className="text-sm font-semibold text-slate-800 flex items-center gap-2"><ShoppingBag size={14} className="text-emerald-600" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-slate-400" /></button></div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <TInput label="ITEM_NAME" required value={editingItem.description} onChange={e => setEditingItem(p => ({ ...p, description: e.target.value }))} className="col-span-2" />
-                    <TInput label="SUB_DESC" value={editingItem.sub_description} onChange={e => setEditingItem(p => ({ ...p, sub_description: e.target.value }))} />
-                    <div>
-                      <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">PURITY</label>
-                      <select value={editingItem.purity} onChange={e => setEditingItem(p => ({ ...p, purity: e.target.value }))} style={{ fontFamily: TF }}
-                        className="w-full border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#00D084] bg-white">
-                        {PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}
-                      </select>
-                    </div>
-                    <TInput label="QTY" type="number" min="1" value={editingItem.qty} onChange={e => setEditingItem(p => ({ ...p, qty: e.target.value }))} />
-                    <TInput label="HSN" value={editingItem.hsn} onChange={e => setEditingItem(p => ({ ...p, hsn: e.target.value }))} />
-                    <TInput label="RATE_PER_GRAM" required type="number" value={editingItem.metal_rate} onChange={e => setEditingItem(p => ({ ...p, metal_rate: e.target.value }))} />
-                    <TInput label="GROSS_WT" required type="number" step="0.001" value={editingItem.gross_weight} onChange={e => setEditingItem(p => ({ ...p, gross_weight: e.target.value }))} />
-                    <TInput label="LESS_WT" type="number" step="0.001" value={editingItem.less_weight} onChange={e => setEditingItem(p => ({ ...p, less_weight: e.target.value }))} />
-                    <div>
-                      <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">NET_WT <span className="text-[10px]" style={{ color: GREEN }}>[auto]</span></label>
-                      <div className="border px-3 py-2.5 text-sm font-bold" style={{ background: '#f0fff0', borderColor: GREEN, fontFamily: TF }}>{editingItem.net_weight || '0.000'}</div>
-                    </div>
+                    <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
+                    <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity</label><select value={editing.purity} onChange={e => setEditing(p => ({ ...p, purity: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
+                    <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
+                    <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
+                    <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />
+                    <Input label="Gross Wt (g)" required type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} />
+                    <Input label="Less Wt (g)" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} />
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Net Wt <span className="text-emerald-500 text-[10px]">auto</span></label><div className="border-2 border-emerald-200 bg-emerald-50 rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-800">{editing.net_weight || '0.000'}</div></div>
                   </div>
                   {/* Making */}
-                  <div className="mt-3 flex gap-2">
-                    <select value={editingItem.making_charge_type} onChange={e => setEditingItem(p => ({ ...p, making_charge_type: e.target.value }))} style={{ fontFamily: TF }}
-                      className="border border-gray-300 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084] bg-white min-w-[120px]">
-                      <option value="Fixed">Fixed ₹</option><option value="/g">₹/gram NW</option><option value="%">% of metal</option>
-                    </select>
-                    <input value={editingItem.making_charge_rate} onChange={e => setEditingItem(p => ({ ...p, making_charge_rate: e.target.value }))} type="number" step="0.01"
-                      placeholder="making_charge" style={{ fontFamily: TF, borderColor: BORDER }} className="flex-1 border px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084]" />
-                  </div>
+                  <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-emerald-400 min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
+                    <input value={editing.making_charge_rate} onChange={e => setEditing(p => ({ ...p, making_charge_rate: e.target.value }))} type="number" step="0.01" placeholder="Amount" className="flex-1 border-2 border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" /></div>
                   {/* Addons */}
-                  <div className="mt-3 border-t pt-3" style={{ borderColor: '#f0f0f0' }}>
-                    <div className="text-[10px] mb-2" style={{ color: LGRAY }}>// additional_charges</div>
-                    {editingItem.addons.map((addon, idx) => (
-                      <div key={idx} className="flex items-center gap-2 mb-2 px-2 py-2" style={{ background: '#fafafa' }}>
-                        <span className="text-[10px] font-bold min-w-[70px]">[{addon.addon_type.toUpperCase()}]</span>
-                        {ADDON_TYPES.find(t => t.type === addon.addon_type)?.hasQty && <input value={addon.quantity} onChange={e => updateAddon(idx, 'quantity', e.target.value)} type="number" min="1" placeholder="qty" style={{ fontFamily: TF }} className="w-12 border px-1 py-1 text-[10px] text-center" />}
-                        {ADDON_TYPES.find(t => t.type === addon.addon_type)?.hasWeight && <input value={addon.weight} onChange={e => updateAddon(idx, 'weight', e.target.value)} type="number" step="0.001" placeholder="wt" style={{ fontFamily: TF }} className="w-16 border px-1 py-1 text-[10px]" />}
-                        {(ADDON_TYPES.find(t => t.type === addon.addon_type)?.hasWeight || ADDON_TYPES.find(t => t.type === addon.addon_type)?.hasQty) && <input value={addon.rate} onChange={e => updateAddon(idx, 'rate', e.target.value)} type="number" placeholder="rate" style={{ fontFamily: TF }} className="w-16 border px-1 py-1 text-[10px]" />}
-                        {addon.addon_type === 'Other' && <input value={addon.label || ''} onChange={e => updateAddon(idx, 'label', e.target.value)} placeholder="label" style={{ fontFamily: TF }} className="w-20 border px-1 py-1 text-[10px]" />}
-                        <span className="text-[10px]" style={{ color: LGRAY }}>₹</span>
-                        <input value={addon.amount} onChange={e => updateAddon(idx, 'amount', parseFloat(e.target.value) || 0)} type="number" style={{ fontFamily: TF }} className="w-20 border px-1 py-1 text-[10px] font-bold ml-auto" />
-                        <button onClick={() => removeAddon(idx)}><X size={12} color={LGRAY} /></button>
-                      </div>
-                    ))}
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {ADDON_TYPES.map(a => <button key={a.type} onClick={() => addAddon(a.type)} className="text-[10px] px-2 py-1 border" style={{ borderColor: '#ddd', fontFamily: TF }}>+ {a.type}</button>)}
-                    </div>
+                  <div className="border-t border-slate-100 pt-3">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Additional Charges</span>
+                    {editing.addons.map((a, i) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type) || ADDON_TYPES[4]; return (
+                      <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-slate-50 rounded-lg">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${c.color}`}>{a.addon_type}</span>
+                        {c.hasQty && <input value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-slate-200 rounded px-1 py-1 text-[10px] text-center" placeholder="qty" />}
+                        {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="wt" />}
+                        {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
+                        {a.addon_type === 'Other' && <input value={a.label || ''} onChange={e => updateAddon(i, 'label', e.target.value)} className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="name" />}
+                        <span className="text-[10px] text-slate-400 ml-auto">₹</span>
+                        <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px] font-semibold" />
+                        <button onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>
+                      </div>); })}
+                    <div className="flex flex-wrap gap-1.5 mt-2">{ADDON_TYPES.map(a => <button key={a.type} onClick={() => addAddon(a.type)} className="text-[10px] font-semibold px-2.5 py-1 rounded-md border border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all">+ {a.type}</button>)}</div>
                   </div>
                   {/* HUID */}
-                  <div className="mt-3">
-                    <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">HUID {(parseInt(editingItem.qty) || 1) > 1 && <span style={{ color: GREEN }}>({editingItem.qty} codes)</span>}</label>
-                    <input value={editingItem.huid} onChange={e => setEditingItem(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
-                      placeholder="e.g. Z11RHS" maxLength={(parseInt(editingItem.qty) || 1) > 1 ? undefined : 6}
-                      style={{ fontFamily: TF, borderColor: BORDER }} className="w-full border px-3 py-2.5 text-sm uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-[#00D084]" />
-                  </div>
+                  <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}
+                    onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
+                    placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
+                  {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
                   {/* Unstock */}
-                  <label className="flex items-center gap-2 mt-3 cursor-pointer">
-                    <input type="checkbox" checked={editingItem.is_unstock} onChange={e => setEditingItem(p => ({ ...p, is_unstock: e.target.checked }))} className="w-3.5 h-3.5" />
-                    <span className="text-[10px]" style={{ color: LGRAY }}>[UNSTOCK] off-book item, skip inventory</span>
-                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><span className="text-xs text-slate-500">Off-book / Unstock (won't track in inventory)</span></label>
                   {/* Preview */}
-                  {(() => { const p = calcItem(editingItem); return p.total_value > 0 ? (
-                    <div className="mt-3 px-3 py-2 text-xs flex justify-between" style={{ background: '#0D0D0D', color: GREEN, fontFamily: TF }}>
-                      <span>metal:{fmtINR(p.metal_value)} + making:{fmtINR(p.making_charge_amount)} + addons:{fmtINR(p.addons_total)} + gst:{fmtINR(p.cgst_amount + p.sgst_amount)}</span>
-                      <span className="font-bold">= ₹{fmtINR(p.total_value)}</span>
-                    </div>
-                  ) : null; })()}
-                  <button onClick={saveItem} className="w-full mt-3 py-3 text-xs font-bold" style={{ background: GREEN, color: DARK, fontFamily: TF }}>
-                    $ {editingIdx !== null ? 'update' : 'add'}_item --confirm
-                  </button>
+                  {(() => { const p = calcItem(editing); return p.total_value > 0 ? (
+                    <div className="bg-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+                      <div className="flex flex-wrap gap-x-3 text-[10px] text-slate-400">
+                        <span>Metal: ₹{fmtINR(p.metal_value)}</span>
+                        {p.making_charge_amount > 0 && <span>Making: ₹{fmtINR(p.making_charge_amount)}</span>}
+                        {p.addons_total > 0 && <span>Addons: ₹{fmtINR(p.addons_total)}</span>}
+                        <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>
+                      </div>
+                      <span className="text-sm font-bold text-emerald-400">₹{fmtINR(p.total_value)}</span>
+                    </div>) : null; })()}
+                  <button onClick={saveItem} className="w-full py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold text-sm shadow-md shadow-emerald-600/20">{editIdx !== null ? 'Update Item' : 'Add to Bill'}</button>
                 </div>
               )}
 
               {/* Items list */}
-              {items.length > 0 && (
-                <div className="bg-white border" style={{ borderColor: BORDER }}>
-                  <div className="flex items-center justify-between px-4 py-2 border-b" style={{ borderColor: BORDER }}>
-                    <span className="text-xs" style={{ color: LGRAY }}>// bill_items</span>
-                    <span className="text-xs" style={{ color: GRAY }}>{items.length} items</span>
-                  </div>
-                  {items.map((item, idx) => (
-                    <div key={idx} className="px-4 py-3 border-b last:border-0" style={{ borderColor: '#f0f0f0' }}>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold">{item.description}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 font-bold" style={{ background: '#f0f0f0', color: LGRAY }}>{item.purity}</span>
-                            {item.is_unstock && <span className="text-[10px] px-1.5 py-0.5 font-bold" style={{ background: '#fff3cd', color: '#856404' }}>[UNSTOCK]</span>}
-                          </div>
-                          <div className="text-[10px] mt-1" style={{ color: LGRAY }}>
-                            GW:{parseFloat(item.gross_weight || 0).toFixed(3)}g :: NW:{parseFloat(item.net_weight || 0).toFixed(3)}g :: Rate:₹{fmtINR(parseFloat(item.metal_rate))}/g
-                            {item.making_charge_amount > 0 && ` :: Making:₹${fmtINR(item.making_charge_amount)}`}
-                          </div>
-                          {item.addons && item.addons.length > 0 && (
-                            <div className="flex gap-1 mt-1">
-                              {item.addons.map((a, ai) => (
-                                <span key={ai} className="text-[10px] px-2 py-0.5 font-bold" style={{ background: GREEN + '15', color: GREEN }}>[{a.addon_type.toUpperCase()}] ₹{fmtINR(a.amount)}</span>
-                              ))}
-                            </div>
-                          )}
-                          {item.huid && <div className="text-[10px] mt-0.5" style={{ color: LGRAY }}>HUID: {item.huid}</div>}
-                        </div>
-                        <div className="flex items-center gap-3 ml-3">
-                          <span className="text-sm font-bold">₹{fmtINR(item.total_value)}</span>
-                          <button onClick={() => editItem(idx)} className="text-[10px] font-bold" style={{ color: LGRAY }}>[e]</button>
-                          <button onClick={() => removeItem(idx)} className="text-[10px] font-bold" style={{ color: LGRAY }}>[x]</button>
-                        </div>
-                      </div>
+              {items.length > 0 && items.map((it, i) => (
+                <div key={i} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className="text-[10px] px-1.5 py-0.5 bg-slate-100 rounded text-slate-500">{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
+                      <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g</div>
+                      {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
+                      {it.huid && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
-                  ))}
+                    <div className="flex items-center gap-2 ml-3">
+                      <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
+                      <button onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><Pencil size={12} className="text-slate-400" /></button>
+                      <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100"><Trash2 size={12} className="text-red-400" /></button>
+                    </div>
+                  </div>
                 </div>
-              )}
+              ))}
 
-              {/* Mobile bill summary */}
-              <div className="lg:hidden"><BillSummary className="w-full" /></div>
+              {/* Mobile summary */}
+              <div className="lg:hidden"><Summary /></div>
 
-              {/* Nav */}
               <div className="flex gap-2">
-                <button onClick={() => handleStepChange('customer')} className="flex-1 py-3 border text-xs font-medium" style={{ borderColor: DARK, fontFamily: TF }}>&lt; back</button>
-                <button onClick={() => handleStepChange('payment')} disabled={items.length === 0}
-                  className="flex-[2] py-3 text-xs font-bold disabled:opacity-30" style={{ background: DARK, color: GREEN, fontFamily: TF }}>$ continue --payment &gt;</button>
+                <button onClick={() => goStep('customer')} className="flex-1 py-3 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={() => goStep('payment')} disabled={!items.length} className="flex-[2] py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-1 shadow-md shadow-emerald-600/20">Payment <ChevronRight size={16} /></button>
               </div>
             </div>
           )}
 
-          {/* ═══ STEP 3: PAYMENT ═══ */}
+          {/* ═══ PAYMENT ═══ */}
           {step === 'payment' && (
-            <div className="max-w-[860px] mx-auto p-4 sm:p-6 space-y-4">
+            <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
               {/* Discount */}
-              <div className="bg-white border p-4" style={{ borderColor: BORDER }}>
-                <div className="text-[10px] mb-3" style={{ color: LGRAY }}>// discount</div>
-                <div className="flex gap-2 items-end">
-                  <div className="flex border" style={{ borderColor: BORDER }}>
-                    <button onClick={() => setDiscountMode('amount')} className="px-3 py-1.5 text-[10px] font-bold" style={{ background: discountMode === 'amount' ? DARK : '#fff', color: discountMode === 'amount' ? '#fff' : GRAY, fontFamily: TF }}>₹ AMT</button>
-                    <button onClick={() => setDiscountMode('percent')} className="px-3 py-1.5 text-[10px] font-bold" style={{ background: discountMode === 'percent' ? DARK : '#fff', color: discountMode === 'percent' ? '#fff' : GRAY, fontFamily: TF }}>% PCT</button>
-                  </div>
-                  {discountMode === 'amount'
-                    ? <TInput label="DISCOUNT_AMOUNT" type="number" className="flex-1" value={discountAmount} onChange={e => setDiscountAmount(e.target.value)} />
-                    : <TInput label="DISCOUNT_PERCENT" type="number" className="flex-1" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} />}
-                  {discount > 0 && <div className="text-xs font-bold text-red-500 pb-1" style={{ fontFamily: TF }}>-₹{fmtINR(discount)}</div>}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><Percent size={14} className="text-emerald-600" /> Discount</span>
+                <div className="flex gap-2 items-center">
+                  <div className="flex bg-slate-100 rounded-lg p-0.5"><button onClick={() => setDiscountMode('amount')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${discountMode === 'amount' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>₹ Amt</button><button onClick={() => setDiscountMode('percent')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${discountMode === 'percent' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>% Pct</button></div>
+                  {discountMode === 'amount' ? <Input className="flex-1" type="number" value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} placeholder="0" /> : <Input className="flex-1" type="number" value={discountPct} onChange={e => setDiscountPct(e.target.value)} placeholder="0" />}
+                  {discount > 0 && <span className="text-sm font-bold text-red-500 whitespace-nowrap">-₹{fmtINR(discount)}</span>}
                 </div>
               </div>
+              {/* Advance */}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-amber-500" /> Advance Paid Earlier</span>
+                <Input type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ Amount paid in advance" />
+                {advance > 0 && <p className="text-xs text-amber-600 mt-1">₹{fmtINR(advance)} will be deducted. Net payable: ₹{fmtINR(netPayable)}</p>}
+              </div>
               {/* Payments */}
-              <div className="bg-white border p-4" style={{ borderColor: BORDER }}>
-                <div className="text-[10px] mb-3" style={{ color: LGRAY }}>// payment_methods</div>
-                {payments.map((p, idx) => (
-                  <div key={idx} className="flex gap-2 items-center mb-2">
-                    <select value={p.mode} onChange={e => updatePayment(idx, 'mode', e.target.value)} style={{ fontFamily: TF, borderColor: BORDER }}
-                      className="border px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084] bg-white min-w-[110px]">
-                      {['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}
-                    </select>
-                    <input value={p.reference} onChange={e => updatePayment(idx, 'reference', e.target.value)} placeholder="ref/utr" style={{ fontFamily: TF, borderColor: BORDER }}
-                      className="flex-1 border px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084]" />
-                    <input value={p.amount} onChange={e => updatePayment(idx, 'amount', e.target.value)} type="number" placeholder="₹ amount" style={{ fontFamily: TF, borderColor: BORDER }}
-                      className="w-24 border px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084]" />
-                    <button onClick={() => fillRemaining(idx)} className="text-[10px] font-bold px-2 py-1 border" style={{ borderColor: GREEN, color: GREEN, fontFamily: TF }}>FULL</button>
-                    {payments.length > 1 && <button onClick={() => removePaymentRow(idx)}><X size={14} color={LGRAY} /></button>}
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><CreditCard size={14} className="text-emerald-600" /> Payment Methods</span>
+                {payments.map((p, i) => (
+                  <div key={i} className="flex gap-2 items-center mb-2">
+                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-emerald-400 min-w-[90px]">{['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}</select>
+                    <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref" className="flex-1 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400" />
+                    <input value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} type="number" placeholder="₹" className="w-24 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400 font-semibold" />
+                    <button onClick={() => fillPay(i)} className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1.5 rounded-lg">Full</button>
+                    {payments.length > 1 && <button onClick={() => rmPay(i)}><X size={14} className="text-slate-400" /></button>}
                   </div>
                 ))}
-                <button onClick={addPaymentRow} className="text-[10px] font-bold mt-1" style={{ color: GREEN, fontFamily: TF }}>+ add_payment_mode</button>
+                <button onClick={addPay} className="text-xs font-semibold text-emerald-600 mt-1">+ Add payment method</button>
               </div>
-              {/* Notes */}
-              <div className="bg-white border p-4" style={{ borderColor: BORDER }}>
-                <label style={{ fontFamily: TF }} className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">NOTES (optional)</label>
-                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} style={{ fontFamily: TF, borderColor: BORDER }}
-                  className="w-full border px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#00D084] resize-none" />
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <label className="block text-xs font-medium text-slate-500 mb-1">Notes (optional)</label>
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400 resize-none" />
               </div>
-              {/* Mobile summary */}
-              <div className="lg:hidden"><BillSummary className="w-full" /></div>
-              {/* Nav */}
+              <div className="lg:hidden"><Summary /></div>
               <div className="flex gap-2">
-                <button onClick={() => handleStepChange('items')} className="flex-1 py-3 border text-xs font-medium" style={{ borderColor: DARK, fontFamily: TF }}>&lt; back</button>
-                <button onClick={handleCheckout} disabled={isSubmitting || items.length === 0}
-                  className="flex-[2] py-4 text-sm font-bold disabled:opacity-30 flex items-center justify-center gap-2" style={{ background: GREEN, color: DARK, fontFamily: TF }}>
-                  {isSubmitting ? <><Loader2 size={16} className="animate-spin" /> processing...</> : <span>$ generate_invoice --finalize &gt;</span>}
+                <button onClick={() => goStep('items')} className="flex-1 py-3 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={checkout} disabled={submitting || !items.length} className="flex-[2] py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold disabled:opacity-40 flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+                  {submitting ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : <><FileText size={16} /> Generate Invoice</>}
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* ── RIGHT SIDEBAR (desktop only) ── */}
-        <div className="hidden lg:flex w-80 flex-col">
-          <BillSummary className="flex flex-col h-full" />
+        {/* ── Desktop Sidebar ── */}
+        <div className="hidden lg:flex w-80 flex-col bg-slate-800 border-l border-slate-700">
+          <div className="p-5 border-b border-slate-700">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Customer</div>
+            <div className="font-semibold text-white text-sm">{customer.name || '—'}</div>
+            {customer.whatsapp && <div className="text-xs text-slate-400 mt-0.5">{customer.whatsapp}{customer.city ? ` · ${customer.city}` : ''}</div>}
+          </div>
+          <div className="flex-1 overflow-auto p-5"><Summary /></div>
         </div>
       </div>
     </div>

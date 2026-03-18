@@ -113,6 +113,7 @@ const HomeDashboard = () => {
   };
 
   const quickActions = [
+    { id: 'new-invoice', label: 'New Invoice', icon: '🧾', route: '/pos' },
     { id: 'new-order', label: 'New Order', icon: '📦', route: '/orders/new' },
     { id: 'voice-entry', label: 'Voice Entry', icon: '🎤', route: '/orders/voice' },
     { id: 'scan-entry', label: 'Scan Entry', icon: '📸', route: '/orders/scan' },
@@ -312,6 +313,19 @@ const HomeDashboard = () => {
             <span>🎯</span>
             <span>Hubs</span>
           </h2>
+
+          {/* POS / New Invoice - Prominent Button */}
+          <button
+            onClick={() => navigate('/pos')}
+            className="w-full mb-4 py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.97] transition-transform"
+            style={{
+              background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              boxShadow: '0 4px 20px rgba(16, 185, 129, 0.3)'
+            }}
+          >
+            <span className="text-2xl">🧾</span>
+            <span className="text-white text-lg font-bold">New Invoice / POS</span>
+          </button>
 
           <div className="hub-grid">
             <HubButton

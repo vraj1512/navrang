@@ -103,6 +103,7 @@ class InvoiceCreate(BaseModel):
     customer_pincode: Optional[str] = None
     customer_aadhar: Optional[str] = None
     customer_pan: Optional[str] = None
+    customer_father_name: Optional[str] = None
     customer_id: Optional[str] = None
 
     items: List[InvoiceLineItem] = []
@@ -118,6 +119,7 @@ class InvoiceCreate(BaseModel):
     round_off: float = 0.0
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0
+    advance_amount: float = 0.0
 
     notes: Optional[str] = None
     status: Optional[str] = None
@@ -143,6 +145,7 @@ class Invoice(BaseModel):
     customer_pincode: Optional[str] = None
     customer_aadhar: Optional[str] = None
     customer_pan: Optional[str] = None
+    customer_father_name: Optional[str] = None
 
     items: List[InvoiceLineItem] = []
 
@@ -157,6 +160,7 @@ class Invoice(BaseModel):
     round_off: float = 0.0
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0
+    advance_amount: float = 0.0
 
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     updated_at: str = Field(default_factory=get_ist_now_isoformat)

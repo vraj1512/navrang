@@ -3,25 +3,18 @@ import { get, del, post } from '../utils/api';
 import { Trash2, RotateCcw, AlertTriangle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 
-const TF = "'JetBrains Mono', monospace";
-const GREEN = '#00D084';
-const DARK = '#000000';
-const BORDER = '#E0E0E0';
-const GRAY = '#777777';
-const LGRAY = '#888888';
-
 const TYPE_TAGS = {
-  User: { color: '#7C3AED', label: 'USER' },
-  Customer: { color: '#2563EB', label: 'CUSTOMER' },
-  Supplier: { color: '#D97706', label: 'SUPPLIER' },
-  Order: { color: '#059669', label: 'ORDER' },
-  'Cash Flow': { color: '#0891B2', label: 'CASH_FLOW' },
-  'Order Template': { color: '#DB2777', label: 'TEMPLATE' },
-  'Supplier Return': { color: '#EA580C', label: 'RETURN' },
+  User: { color: 'bg-purple-100 text-purple-700', label: 'User' },
+  Customer: { color: 'bg-blue-100 text-blue-700', label: 'Customer' },
+  Supplier: { color: 'bg-orange-100 text-orange-700', label: 'Supplier' },
+  Order: { color: 'bg-amber-100 text-amber-700', label: 'Order' },
+  'Cash Flow': { color: 'bg-cyan-100 text-cyan-700', label: 'Cash Flow' },
+  'Order Template': { color: 'bg-pink-100 text-pink-700', label: 'Template' },
+  'Supplier Return': { color: 'bg-orange-100 text-orange-700', label: 'Return' },
 };
 
 function fmtDate(dateStr) {
-  if (!dateStr) return '—';
+  if (!dateStr) return '--';
   try { return new Date(dateStr).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
   catch { return dateStr; }
 }
@@ -99,37 +92,38 @@ export default function Trash() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex flex-col" style={{ background: '#F5F5F5', fontFamily: TF }}>
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-red-50 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 sm:px-10 h-12" style={{ background: DARK }}>
+      <div className="bg-white rounded-2xl shadow-sm px-4 py-3 flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <span className="font-bold text-lg" style={{ color: GREEN }}>&gt;</span>
-          <span className="text-sm font-medium text-white">trash_bin</span>
+          <div className="bg-red-100 rounded-lg w-8 h-8 flex items-center justify-center">
+            <Trash2 size={16} className="text-red-600" />
+          </div>
+          <h1 className="text-lg font-semibold" style={{ fontFamily: "'Poppins', sans-serif" }}>Trash</h1>
         </div>
-        <div className="flex items-center gap-4">
-          <span className="text-xs hidden sm:inline" style={{ color: '#555' }}>// {items.length} soft-deleted records across DB</span>
+        <div className="flex items-center gap-2">
+          <span className="bg-red-100 text-red-600 text-xs font-medium px-3 py-1 rounded-full">
+            {items.length} items
+          </span>
           {items.length > 0 && (
-            <button onClick={() => setConfirmEmptyOpen(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold" style={{ background: '#DC2626', color: '#fff' }}>
-              <Trash2 size={12} /> EMPTY ALL
+            <button onClick={() => setConfirmEmptyOpen(true)} className="bg-red-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-red-700 transition-colors">
+              Empty All
             </button>
           )}
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex px-4 sm:px-10 bg-white" style={{ borderBottom: `1px solid ${BORDER}` }}>
+      <div className="flex gap-2 overflow-x-auto pb-3 mb-4 scrollbar-hide">
         {tabs.map(tab => {
           const isActive = activeTab === tab;
           const count = tab === 'All' ? items.length : (byType[tab] || 0);
           return (
             <button key={tab} onClick={() => { setActiveTab(tab); setSelected(new Set()); }}
-              className="px-4 py-3 text-xs font-medium transition-colors"
-              style={{
-                color: isActive ? GREEN : LGRAY,
-                fontWeight: isActive ? 700 : 400,
-                borderBottom: isActive ? `2px solid ${GREEN}` : '2px solid transparent',
-              }}>
-              {isActive ? `[${tab.toUpperCase()}]` : tab.toLowerCase()} {count}
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-medium transition-colors ${
+                isActive ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+              }`}>
+              {tab} ({count})
             </button>
           );
         })}
@@ -137,102 +131,126 @@ export default function Trash() {
 
       {/* Bulk actions */}
       {selected.size > 0 && (
-        <div className="flex items-center justify-between px-4 sm:px-10 py-2" style={{ background: '#1A1A1A' }}>
-          <span className="text-xs font-bold" style={{ color: GREEN }}>{selected.size} selected</span>
+        <div className="bg-white rounded-xl shadow-sm flex items-center justify-between px-4 py-2.5 mb-4">
+          <span className="text-xs font-semibold text-emerald-600">{selected.size} selected</span>
           <div className="flex gap-2">
-            <button onClick={handleBulkRestore} disabled={actionLoading === 'bulk'} className="px-3 py-1.5 text-[10px] font-bold flex items-center gap-1 disabled:opacity-40" style={{ background: GREEN, color: DARK }}>
-              <RotateCcw size={11} /> RESTORE
+            <button onClick={handleBulkRestore} disabled={actionLoading === 'bulk'}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg text-white disabled:opacity-40"
+              style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+              <span className="flex items-center gap-1"><RotateCcw size={12} /> Restore</span>
             </button>
-            <button onClick={handleBulkDelete} disabled={actionLoading === 'bulk'} className="px-3 py-1.5 text-[10px] font-bold flex items-center gap-1 disabled:opacity-40" style={{ background: '#DC2626', color: '#fff' }}>
-              <Trash2 size={11} /> DELETE
+            <button onClick={handleBulkDelete} disabled={actionLoading === 'bulk'}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-100 text-red-600 disabled:opacity-40">
+              <span className="flex items-center gap-1"><Trash2 size={12} /> Delete</span>
             </button>
           </div>
         </div>
       )}
 
       {/* Content */}
-      <div className="flex-1 px-4 sm:px-10 py-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <RefreshCw className="animate-spin" size={24} color={GRAY} />
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <RefreshCw className="animate-spin text-slate-400" size={24} />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-xl shadow-sm p-12 text-center">
+          <Trash2 size={40} className="mx-auto text-slate-300 mb-3" />
+          <p className="text-sm text-slate-500">
+            {activeTab === 'All' ? 'Trash is empty' : `No deleted ${activeTab.toLowerCase()} records`}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">Deleted records will appear here.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {/* Select all */}
+          <div className="flex items-center gap-3 px-2 py-1">
+            <button onClick={toggleAll}
+              className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
+                selected.size === filtered.length && filtered.length > 0
+                  ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'
+              }`}>
+              {selected.size === filtered.length && filtered.length > 0 && <span className="text-xs">&#10003;</span>}
+            </button>
+            <span className="text-xs text-slate-400">Select all ({filtered.length})</span>
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white border p-16 text-center" style={{ borderColor: BORDER }}>
-            <div className="text-xs" style={{ color: LGRAY }}>// {activeTab === 'All' ? 'trash_is_empty' : `no_deleted_${activeTab.toLowerCase()}_records`}</div>
-            <div className="text-sm mt-2" style={{ color: GRAY }}>Nothing here. Deleted records will appear in this bin.</div>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {/* Select all row */}
-            <div className="flex items-center gap-3 px-4 py-2 text-[10px]" style={{ color: LGRAY }}>
-              <button onClick={toggleAll} className="w-4 h-4 border flex items-center justify-center"
-                style={{ borderColor: selected.size === filtered.length ? GREEN : '#ccc', background: selected.size === filtered.length ? GREEN : 'transparent' }}>
-                {selected.size === filtered.length && filtered.length > 0 && <span style={{ color: DARK, fontSize: 10 }}>✓</span>}
-              </button>
-              <span>select_all ({filtered.length})</span>
-            </div>
 
-            {filtered.map(item => {
-              const tag = TYPE_TAGS[item.type] || { color: GRAY, label: item.type?.toUpperCase() || 'UNKNOWN' };
-              return (
-                <div key={`${item.collection}-${item.id}`} className="flex items-center bg-white border" style={{ borderColor: selected.has(item.id) ? GREEN : BORDER }}>
+          {filtered.map(item => {
+            const tag = TYPE_TAGS[item.type] || { color: 'bg-slate-100 text-slate-600', label: item.type || 'Unknown' };
+            return (
+              <div key={`${item.collection}-${item.id}`}
+                className={`bg-white rounded-xl shadow-sm p-4 transition-all ${selected.has(item.id) ? 'ring-2 ring-emerald-400' : ''}`}>
+                <div className="flex items-start gap-3">
                   {/* Checkbox */}
-                  <button onClick={() => toggleSelect(item.id)} className="w-11 h-11 flex items-center justify-center flex-shrink-0">
-                    <div className="w-4 h-4 border flex items-center justify-center"
-                      style={{ borderColor: selected.has(item.id) ? GREEN : '#ccc', background: selected.has(item.id) ? GREEN : 'transparent' }}>
-                      {selected.has(item.id) && <span style={{ color: DARK, fontSize: 10 }}>✓</span>}
-                    </div>
+                  <button onClick={() => toggleSelect(item.id)}
+                    className={`w-5 h-5 rounded border-2 flex-shrink-0 flex items-center justify-center mt-0.5 transition-colors ${
+                      selected.has(item.id) ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'
+                    }`}>
+                    {selected.has(item.id) && <span className="text-xs">&#10003;</span>}
                   </button>
 
                   {/* Content */}
-                  <div className="flex-1 py-2.5 pr-3 min-w-0">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5" style={{ color: tag.color, background: tag.color + '15' }}>[{tag.label}]</span>
-                      <span className="text-xs font-bold truncate">{item.label || '—'}</span>
+                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${tag.color}`}>{tag.label}</span>
+                      <span className="text-sm font-bold text-slate-800 truncate">{item.label || '--'}</span>
                     </div>
-                    <div className="text-[10px] mt-0.5" style={{ color: LGRAY }}>
-                      deleted_at: {fmtDate(item.deleted_at)} {item.sub_label && `:: ${item.sub_label}`}
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex gap-1 pr-3 flex-shrink-0">
-                    <button onClick={() => handleRestore(item)} disabled={!!actionLoading}
-                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9px] font-bold disabled:opacity-30" style={{ background: GREEN, color: DARK }}>
-                      <RotateCcw size={11} /> {actionLoading === `r-${item.id}` ? '...' : 'RESTORE'}
-                    </button>
-                    <button onClick={() => handleDelete(item)} disabled={!!actionLoading}
-                      className="flex items-center gap-1 px-2.5 py-1.5 text-[9px] font-bold disabled:opacity-30" style={{ background: '#DC2626', color: '#fff' }}>
-                      <Trash2 size={11} /> {actionLoading === `d-${item.id}` ? '...' : 'DELETE'}
-                    </button>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Deleted {fmtDate(item.deleted_at)}{item.sub_label ? ` \u00B7 ${item.sub_label}` : ''}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+
+                {/* Actions */}
+                <div className="flex gap-2 mt-3 ml-8">
+                  <button onClick={() => handleRestore(item)} disabled={!!actionLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-white disabled:opacity-30"
+                    style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+                    <RotateCcw size={12} /> {actionLoading === `r-${item.id}` ? '...' : 'Restore'}
+                  </button>
+                  <button onClick={() => handleDelete(item)} disabled={!!actionLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-100 text-red-600 disabled:opacity-30">
+                    <Trash2 size={12} /> {actionLoading === `d-${item.id}` ? '...' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Empty All Trash button at bottom */}
+      {!loading && items.length > 0 && (
+        <div className="mt-6">
+          <button onClick={() => setConfirmEmptyOpen(true)}
+            className="w-full py-3 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors">
+            Empty All Trash
+          </button>
+        </div>
+      )}
 
       {/* Empty Trash Modal */}
       {confirmEmptyOpen && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white border max-w-md w-full p-6" style={{ borderColor: BORDER, fontFamily: TF }}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 flex items-center justify-center" style={{ background: '#DC2626' }}>
-                <AlertTriangle size={20} color="#fff" />
+              <div className="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center">
+                <AlertTriangle size={20} className="text-red-600" />
               </div>
               <div>
-                <div className="text-sm font-bold">$ empty_trash --force</div>
-                <div className="text-[10px] mt-1" style={{ color: LGRAY }}>
-                  // permanently delete all {items.length} records. cannot be undone.
-                </div>
+                <h3 className="text-sm font-bold text-slate-800">Empty Trash</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Permanently delete all {items.length} records. This cannot be undone.
+                </p>
               </div>
             </div>
             <div className="flex gap-2 justify-end mt-6">
-              <button onClick={() => setConfirmEmptyOpen(false)} className="px-4 py-2 border text-xs font-bold" style={{ borderColor: DARK }}>cancel</button>
+              <button onClick={() => setConfirmEmptyOpen(false)}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
+                Cancel
+              </button>
               <button onClick={handleEmptyTrash} disabled={actionLoading === 'empty'}
-                className="px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: '#DC2626', color: '#fff' }}>
-                {actionLoading === 'empty' ? 'deleting...' : '$ confirm --empty-all'}
+                className="px-4 py-2 rounded-lg text-xs font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
+                {actionLoading === 'empty' ? 'Deleting...' : 'Confirm Empty All'}
               </button>
             </div>
           </div>
