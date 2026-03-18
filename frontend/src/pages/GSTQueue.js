@@ -1,14 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { get, put, post } from '../utils/api';
+import { get, put } from '../utils/api';
 import { Loader2, ChevronUp, ChevronDown, Lock } from 'lucide-react';
 import { toast } from 'sonner';
-
-const TF = "'JetBrains Mono', monospace";
-const GREEN = '#00D084';
-const DARK = '#000000';
-const BORDER = '#E0E0E0';
-const GRAY = '#777777';
-const LGRAY = '#888888';
 
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
@@ -61,89 +54,91 @@ export default function GSTQueue() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex flex-col" style={{ background: '#F5F5F5', fontFamily: TF }}>
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 sm:px-10 h-12" style={{ background: DARK }}>
+      <div className="bg-white rounded-2xl shadow-sm px-4 py-3 flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <span className="font-bold" style={{ color: GREEN }}>&gt;</span>
-          <span className="text-sm font-medium text-white">gst_quotation_queue</span>
-        </div>
-        <span className="text-xs" style={{ color: GRAY }}>// estimates pending finalization</span>
-      </div>
-
-      <div className="max-w-4xl mx-auto w-full p-4 sm:p-8 space-y-4">
-        {/* Stats bar */}
-        <div className="flex items-center justify-between">
-          <div className="text-xs" style={{ color: LGRAY }}>
-            {queue.length} estimate{queue.length !== 1 ? 's' : ''} in queue
+          <div className="bg-emerald-100 rounded-lg w-8 h-8 flex items-center justify-center">
+            <span className="text-emerald-600 font-bold text-sm">#</span>
           </div>
+          <h1 className="text-lg font-semibold" style={{ fontFamily: "'Poppins', sans-serif" }}>GST Queue</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-3 py-1 rounded-full">
+            {queue.length} pending
+          </span>
           {queue.length > 1 && (
-            <button onClick={saveOrder} className="text-xs font-bold px-4 py-2" style={{ background: DARK, color: GREEN }}>
-              $ save_order --confirm
+            <button onClick={saveOrder}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg text-white"
+              style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+              Save Order
             </button>
           )}
         </div>
+      </div>
 
+      {/* Content */}
+      <div className="max-w-2xl mx-auto">
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin" size={24} color={GRAY} />
+            <Loader2 className="animate-spin text-slate-400" size={24} />
           </div>
         ) : queue.length === 0 ? (
-          <div className="bg-white border p-12 text-center" style={{ borderColor: BORDER }}>
-            <div className="text-xs" style={{ color: LGRAY }}>// no estimates in queue</div>
-            <div className="text-sm mt-2" style={{ color: GRAY }}>Create invoices and convert them to estimates to see them here.</div>
-            <div className="text-xs mt-4 px-4 py-2 inline-block" style={{ background: '#f0f0f0', color: GRAY }}>
-              $ POST /invoices/{'<id>'}/to-estimate
-            </div>
+          <div className="bg-white rounded-xl shadow-sm p-12 text-center">
+            <div className="text-4xl mb-3">#</div>
+            <p className="text-sm text-slate-500">No estimates in queue</p>
+            <p className="text-xs text-slate-400 mt-1">Create invoices and convert them to estimates to see them here.</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {queue.map((inv, idx) => (
-              <div key={inv.id || inv._id} className="bg-white border flex items-stretch" style={{ borderColor: BORDER }}>
-                {/* Reorder controls */}
-                <div className="flex flex-col border-r px-2 justify-center" style={{ borderColor: BORDER }}>
-                  <button onClick={() => moveUp(idx)} disabled={idx === 0} className="p-1 disabled:opacity-20">
-                    <ChevronUp size={14} />
-                  </button>
-                  <span className="text-[10px] text-center font-bold" style={{ color: GREEN }}>#{idx + 1}</span>
-                  <button onClick={() => moveDown(idx)} disabled={idx >= queue.length - 1} className="p-1 disabled:opacity-20">
-                    <ChevronDown size={14} />
-                  </button>
-                </div>
-
-                {/* Invoice details */}
-                <div className="flex-1 px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] px-2 py-0.5 font-bold" style={{ background: '#fff3cd', color: '#856404' }}>[ESTIMATE]</span>
-                    <span className="text-xs font-bold">{inv.customer_name}</span>
+              <div key={inv.id || inv._id} className="bg-white rounded-xl shadow-sm p-4">
+                <div className="flex items-center gap-3">
+                  {/* Reorder controls */}
+                  <div className="flex flex-col items-center gap-0.5 flex-shrink-0">
+                    <button onClick={() => moveUp(idx)} disabled={idx === 0}
+                      className="p-1 rounded hover:bg-slate-100 disabled:opacity-20 transition-colors">
+                      <ChevronUp size={14} className="text-slate-500" />
+                    </button>
+                    <span className="text-xs font-bold text-emerald-600">#{idx + 1}</span>
+                    <button onClick={() => moveDown(idx)} disabled={idx >= queue.length - 1}
+                      className="p-1 rounded hover:bg-slate-100 disabled:opacity-20 transition-colors">
+                      <ChevronDown size={14} className="text-slate-500" />
+                    </button>
                   </div>
-                  <div className="text-[10px] mt-1" style={{ color: LGRAY }}>
-                    {inv.items?.length || 0} items :: created {String(inv.created_at || '').slice(0, 10)}
-                    {inv.customer_whatsapp && ` :: ph:${inv.customer_whatsapp}`}
+
+                  {/* Invoice details */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
+                      <span className="text-sm font-bold text-slate-800 truncate">{inv.customer_name}</span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {inv.items?.length || 0} items &middot; {String(inv.created_at || '').slice(0, 10)}
+                      {inv.customer_whatsapp && ` \u00B7 ${inv.customer_whatsapp}`}
+                    </p>
+                  </div>
+
+                  {/* Amount + Finalize */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-sm font-bold text-emerald-600">{'\u20B9'}{fmtINR(inv.grand_total)}</span>
+                    <button onClick={() => finalizeInvoice(inv.id || inv._id)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-white"
+                      style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+                      <Lock size={12} /> Finalize
+                    </button>
                   </div>
                 </div>
-
-                {/* Amount */}
-                <div className="flex items-center px-4 border-l" style={{ borderColor: BORDER }}>
-                  <span className="text-sm font-bold" style={{ color: GREEN }}>₹{fmtINR(inv.grand_total)}</span>
-                </div>
-
-                {/* Finalize button */}
-                <button onClick={() => finalizeInvoice(inv.id || inv._id)}
-                  className="flex items-center gap-2 px-4 border-l text-xs font-bold"
-                  style={{ borderColor: BORDER, background: GREEN, color: DARK }}>
-                  <Lock size={12} /> FINALIZE
-                </button>
               </div>
             ))}
           </div>
         )}
 
         {/* Info */}
-        <div className="text-[10px] space-y-1 pt-4" style={{ color: '#aaa' }}>
-          <div>// drag items to reorder the invoice series before filing</div>
-          <div>// finalize assigns permanent NJ/1/INV/XXXXXX number</div>
-          <div>// finalized invoices cannot be reordered</div>
+        <div className="mt-6 space-y-1 text-xs text-slate-400 px-1">
+          <p>Reorder estimates before finalizing to control the invoice number series.</p>
+          <p>Finalize assigns a permanent NJ/1/INV/XXXXXX number.</p>
+          <p>Finalized invoices cannot be reordered.</p>
         </div>
       </div>
     </div>
