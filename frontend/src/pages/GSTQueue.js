@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { get, put } from '../utils/api';
-import { Loader2, ChevronUp, ChevronDown, Lock } from 'lucide-react';
+import { get, put, del } from '../utils/api';
+import { Loader2, ChevronUp, ChevronDown, Lock, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 
@@ -53,6 +53,17 @@ export default function GSTQueue() {
       fetchQueue();
     } catch (err) {
       toast.error(err?.response?.data?.detail || 'Failed to finalize');
+    }
+  };
+
+  const deleteFromQueue = async (invoiceId) => {
+    if (!window.confirm('Delete this pending bill?')) return;
+    try {
+      await del(`/invoices/${invoiceId}`);
+      toast.success('Deleted');
+      fetchQueue();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Failed to delete');
     }
   };
 
@@ -131,13 +142,17 @@ export default function GSTQueue() {
                     </p>
                   </div>
 
-                  {/* Amount + Finalize */}
+                  {/* Amount + Actions */}
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <span className="text-sm font-bold text-emerald-600">{'\u20B9'}{fmtINR(inv.grand_total)}</span>
                     <button onClick={() => finalizeInvoice(inv.id || inv._id)}
                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-white"
                       style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
                       <Lock size={12} /> Finalize
+                    </button>
+                    <button onClick={() => deleteFromQueue(inv.id || inv._id)}
+                      className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
+                      <Trash2 size={13} className="text-red-500" />
                     </button>
                   </div>
                 </div>
@@ -148,9 +163,9 @@ export default function GSTQueue() {
 
         {/* Info + Links */}
         <div className="mt-6 space-y-1 text-xs text-slate-400 px-1">
-          <p>Reorder estimates before finalizing to control the invoice number series.</p>
-          <p>Finalize assigns a permanent NJ/1/INV/XXXXXX number.</p>
-          <p>Finalized invoices cannot be reordered.</p>
+          <p>Pending bills are saved estimates waiting to be finalized.</p>
+          <p>Reorder to control the invoice number series. Finalize assigns NJ/1/INV/XXXXXX.</p>
+          <p>You can delete pending bills or finalize them when ready.</p>
         </div>
         <div className="flex gap-2 mt-4">
           <button onClick={() => navigate('/invoices')} className="text-xs font-semibold text-emerald-600">View All Invoices →</button>
