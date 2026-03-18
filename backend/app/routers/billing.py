@@ -51,6 +51,7 @@ async def search_customers_for_billing(
         results.append({
             "id": str(doc.get("id", doc.get("_id", ""))),
             "name": doc.get("name", ""),
+            "father_name": doc.get("father_name", ""),
             "contact": doc.get("contact", ""),
             "address": doc.get("address", ""),
             "city": doc.get("city", ""),
@@ -416,6 +417,7 @@ async def download_invoice_pdf(
         "sgst_total": sgst_total,
         "grand_total": grand_total,
         "round_off": round(grand_total) - grand_total,
+        "advance_amount": invoice.get("advance_amount", 0),
         "paid_amount": paid_amount,
         "balance_due": balance_due,
         "payments": [
