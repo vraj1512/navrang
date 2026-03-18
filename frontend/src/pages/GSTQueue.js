@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get, put } from '../utils/api';
-import { Loader2, ChevronUp, ChevronDown, Lock, ArrowLeft } from 'lucide-react';
+import { Loader2, ChevronUp, ChevronDown, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { get, post } from '../utils/api';
-import { Wallet, Plus, Search, ExternalLink, Loader2, X, User, Check, ArrowLeft } from 'lucide-react';
+import { Wallet, Plus, Search, ExternalLink, Loader2, X, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 
@@ -9,7 +8,6 @@ function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDi
 function fmtDate(d) { if (!d) return '—'; try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch { return d; } }
 
 export default function AdvanceMoney() {
-  const navigate = useNavigate();
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
