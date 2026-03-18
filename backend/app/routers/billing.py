@@ -326,17 +326,18 @@ async def create_draft_invoice(
                     {"$set": {"customer_id": customer_doc["id"]}}
                 )
 
-    # Save location for future auto-complete
+    # Save location for future auto-complete (preserve existing district from PIN lookup)
     if invoice_dict.get("customer_city") and invoice_dict.get("customer_pincode"):
+        loc_filter = {"city": invoice_dict["customer_city"], "pincode": invoice_dict["customer_pincode"]}
+        loc_set = {
+            "city": invoice_dict.get("customer_city", ""),
+            "village": invoice_dict.get("customer_village", ""),
+            "pincode": invoice_dict.get("customer_pincode", ""),
+            "state": invoice_dict.get("customer_state", "Gujarat"),
+        }
         await database.db.locations.update_one(
-            {"city": invoice_dict["customer_city"], "pincode": invoice_dict["customer_pincode"]},
-            {"$set": {
-                "city": invoice_dict.get("customer_city", ""),
-                "village": invoice_dict.get("customer_village", ""),
-                "district": "",
-                "pincode": invoice_dict.get("customer_pincode", ""),
-                "state": invoice_dict.get("customer_state", "Gujarat"),
-            }},
+            loc_filter,
+            {"$set": loc_set, "$setOnInsert": {"district": ""}},
             upsert=True
         )
 
@@ -478,6 +479,37 @@ async def delete_invoice(
         raise HTTPException(status_code=400, detail="Cannot delete a finalized invoice")
     await database.db.invoices.delete_one({"id": invoice_id})
     return {"message": "Invoice deleted"}
+
+
+# ── Update Draft/Estimate Invoice ─────────────────────────────────────────────
+
+@router.put("/invoices/{invoice_id}")
+async def update_draft_invoice(
+    invoice_id: str,
+    updates: dict,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Update a Draft or Estimate invoice"""
+    existing = await database.db.invoices.find_one({"id": invoice_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if existing.get("status") == InvoiceStatus.FINALIZED.value:
+        raise HTTPException(status_code=400, detail="Cannot edit a finalized invoice")
+
+    # Only allow updating specific fields
+    allowed = {
+        "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
+        "customer_phone", "customer_address", "customer_city", "customer_state",
+        "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
+        "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
+    }
+    clean = {k: v for k, v in updates.items() if k in allowed}
+    clean["updated_at"] = get_ist_now_isoformat()
+
+    await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
+    updated = await database.db.invoices.find_one({"id": invoice_id})
+    return sanitize_doc(updated)
 
 
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
@@ -666,7 +698,40 @@ async def download_invoice_pdf(
     balance_due = grand_total - paid_amount
 
     def num_to_words(n: float) -> str:
-        return f"Rs. {n:,.2f} Only/-"
+        """Convert number to Indian English words for invoice"""
+        ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+                'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+                'Seventeen', 'Eighteen', 'Nineteen']
+        tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+
+        n = int(round(abs(n)))
+        if n == 0:
+            return "Rupees Zero Only"
+
+        def two_digits(num):
+            if num < 20:
+                return ones[num]
+            return tens[num // 10] + ('' if num % 10 == 0 else ' ' + ones[num % 10])
+
+        def three_digits(num):
+            if num >= 100:
+                return ones[num // 100] + ' Hundred' + ('' if num % 100 == 0 else ' and ' + two_digits(num % 100))
+            return two_digits(num)
+
+        parts = []
+        if n >= 10000000:  # Crore
+            parts.append(two_digits(n // 10000000) + ' Crore')
+            n %= 10000000
+        if n >= 100000:  # Lakh
+            parts.append(two_digits(n // 100000) + ' Lakh')
+            n %= 100000
+        if n >= 1000:  # Thousand
+            parts.append(two_digits(n // 1000) + ' Thousand')
+            n %= 1000
+        if n > 0:
+            parts.append(three_digits(n))
+
+        return 'Rupees ' + ' '.join(parts) + ' Only'
 
     invoice_data = {
         "invoice_number": invoice.get("invoice_number", "DRAFT"),
@@ -722,6 +787,7 @@ async def download_invoice_pdf(
             for p in invoice.get("payments", [])
         ],
         "amount_in_words": num_to_words(paid_amount or grand_total),
+        "old_gold_exchange": invoice.get("old_gold_exchange"),
     }
 
     pdf_bytes = generate_invoice_pdf(invoice_data)
