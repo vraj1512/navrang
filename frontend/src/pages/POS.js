@@ -537,31 +537,137 @@ export default function POS() {
     setNotes('');
   };
 
+  // ── Bill Connection state ──
+  const [connectQuery, setConnectQuery] = useState('');
+  const [connectResults, setConnectResults] = useState([]);
+  const [connectedBills, setConnectedBills] = useState([]);
+  const [showConnect, setShowConnect] = useState(false);
+
+  const searchBillsForConnect = async (q) => {
+    if (q.length < 1) { setConnectResults([]); return; }
+    try {
+      const res = await get(`/invoices/search?q=${encodeURIComponent(q)}`);
+      setConnectResults((res.data || res || []).filter(b => b.id !== finalInvoice?.id));
+    } catch { setConnectResults([]); }
+  };
+
+  const connectBill = async (targetId) => {
+    if (!finalInvoice?.id) return;
+    try {
+      await post(`/invoices/${finalInvoice.id}/connect/${targetId}`);
+      toast.success('Bill connected');
+      setConnectQuery('');
+      setConnectResults([]);
+      // Refresh connected list
+      const res = await get(`/invoices/${finalInvoice.id}/connected`);
+      setConnectedBills(res.data || res || []);
+    } catch { toast.error('Failed to connect bill'); }
+  };
+
+  const openCertificate = (itemIdx) => {
+    if (!finalInvoice?.id) return;
+    window.open(`/api/invoices/${finalInvoice.id}/certificate/${itemIdx}`, '_blank');
+  };
+
   // ── DONE SCREEN ──
   if (step === 'done') {
     return (
       <div className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-emerald-50 via-white to-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl shadow-2xl shadow-emerald-500/10 p-10 max-w-lg w-full text-center border border-emerald-100">
-          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle className="text-emerald-600" size={40} />
+        <div className="bg-white rounded-3xl shadow-2xl shadow-emerald-500/10 p-10 max-w-2xl w-full border border-emerald-100">
+          <div className="text-center mb-8">
+            <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <CheckCircle className="text-emerald-600" size={40} />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Invoice Created Successfully</h2>
+            <p className="text-xl font-mono font-bold text-emerald-700 mb-1">{finalInvoice?.invoice_number}</p>
+            <div className="flex items-center justify-center gap-2 text-gray-500 mb-2">
+              <User size={14} />
+              <span>{customer.name}</span>
+            </div>
+            <p className="text-3xl font-bold text-gray-900">₹{fmtINR(roundedTotal)}</p>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Invoice Created Successfully</h2>
-          <p className="text-xl font-mono font-bold text-emerald-700 mb-1">{finalInvoice?.invoice_number}</p>
-          <div className="flex items-center justify-center gap-2 text-gray-500 mb-2">
-            <User size={14} />
-            <span>{customer.name}</span>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 mb-8">
-            ₹{fmtINR(roundedTotal)}
-          </p>
 
-          <div className="flex gap-3 justify-center">
+          {/* Action Buttons */}
+          <div className="flex gap-3 justify-center mb-6">
             <button onClick={openPDF} className="flex items-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl font-semibold hover:bg-slate-800 transition-colors shadow-lg shadow-slate-900/20">
               <Printer size={18} /> Print Invoice
             </button>
             <button onClick={resetPOS} className="flex items-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-emerald-700 transition-colors">
               <Plus size={18} /> New Bill
             </button>
+          </div>
+
+          {/* Certificate of Authenticity — per item */}
+          {items.length > 0 && (
+            <div className="border-t border-gray-100 pt-4 mb-4">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Certificate of Authenticity</h3>
+              <div className="space-y-2">
+                {items.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg">
+                    <div className="text-sm">
+                      <span className="font-semibold text-gray-800">{item.description}</span>
+                      <span className="text-gray-400 ml-2">{item.purity}</span>
+                      {item.huid && <span className="text-gray-400 ml-2 font-mono text-xs">HUID: {item.huid}</span>}
+                    </div>
+                    <button onClick={() => openCertificate(idx)}
+                      className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-emerald-50 transition-colors">
+                      <FileText size={14} /> Certificate
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Bill Connection */}
+          <div className="border-t border-gray-100 pt-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wide">Connect Related Bills</h3>
+              <button onClick={() => setShowConnect(!showConnect)}
+                className="text-xs font-semibold text-emerald-600 hover:text-emerald-800">
+                {showConnect ? 'Close' : '+ Connect Bill'}
+              </button>
+            </div>
+
+            {showConnect && (
+              <div className="mb-3">
+                <div className="flex gap-2">
+                  <input value={connectQuery}
+                    onChange={e => { setConnectQuery(e.target.value); searchBillsForConnect(e.target.value); }}
+                    placeholder="Search by invoice number or customer name..."
+                    className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  />
+                </div>
+                {connectResults.length > 0 && (
+                  <div className="mt-2 border border-gray-200 rounded-lg overflow-hidden">
+                    {connectResults.map(b => (
+                      <button key={b.id} onClick={() => connectBill(b.id)}
+                        className="w-full text-left px-3 py-2 hover:bg-emerald-50 border-b border-gray-50 last:border-0 flex justify-between items-center text-sm">
+                        <div>
+                          <span className="font-semibold text-gray-800">{b.invoice_number}</span>
+                          <span className="text-gray-400 ml-2">{b.customer_name}</span>
+                        </div>
+                        <span className="text-gray-500 font-mono">₹{fmtINR(b.grand_total)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {connectedBills.length > 0 && (
+              <div className="space-y-1">
+                {connectedBills.map(b => (
+                  <div key={b.id} className="flex items-center justify-between px-3 py-2 bg-blue-50 rounded-lg text-sm">
+                    <div>
+                      <span className="font-semibold text-blue-800">{b.invoice_number}</span>
+                      <span className="text-blue-500 ml-2">{b.customer_name}</span>
+                    </div>
+                    <span className="text-blue-600 font-mono">₹{fmtINR(b.grand_total)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -905,15 +1011,28 @@ export default function POS() {
                     </div>
                   </div>
 
-                  {/* HUID */}
+                  {/* HUID — 6 chars uppercase alphanumeric per piece */}
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      HUID (optional) {(parseInt(editingItem.qty) || 1) > 1 && <span className="text-emerald-600">— enter {editingItem.qty} HUIDs comma-separated</span>}
+                      HUID (optional) {(parseInt(editingItem.qty) || 1) > 1 && <span className="text-emerald-600">— enter {editingItem.qty} HUIDs comma-separated (6 chars each)</span>}
                     </label>
-                    <input value={editingItem.huid} onChange={e => setEditingItem(p => ({ ...p, huid: e.target.value }))}
-                      placeholder={(parseInt(editingItem.qty) || 1) > 1 ? 'HUID1, HUID2, ...' : 'HUID number'}
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+                    <input value={editingItem.huid}
+                      onChange={e => {
+                        // Auto-uppercase, allow only alphanumeric + comma/space separators
+                        const val = e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '');
+                        setEditingItem(p => ({ ...p, huid: val }));
+                      }}
+                      placeholder={(parseInt(editingItem.qty) || 1) > 1 ? 'Z11RHS, AHBFJE, ...' : 'e.g. Z11RHS'}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm font-mono uppercase tracking-wider focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+                      maxLength={(parseInt(editingItem.qty) || 1) > 1 ? undefined : 6}
                     />
+                    {editingItem.huid && (() => {
+                      const huids = editingItem.huid.split(/[,\s]+/).filter(Boolean);
+                      const invalid = huids.filter(h => !/^[A-Z0-9]{6}$/.test(h));
+                      return invalid.length > 0 ? (
+                        <p className="text-xs text-amber-600 mt-1">Each HUID must be exactly 6 alphanumeric characters ({invalid.join(', ')} invalid)</p>
+                      ) : null;
+                    })()}
                   </div>
 
                   {/* Unstock toggle */}

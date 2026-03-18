@@ -127,7 +127,54 @@ async def create_draft_invoice(
     return sanitize_doc(created)
 
 
-# ── Get Invoice ───────────────────────────────────────────────────────────────
+# ── Invoice Search (for bill connection) ─────────────────────────────────────
+# IMPORTANT: This MUST come BEFORE /invoices/{invoice_id} to avoid route conflict
+
+@router.get("/invoices/search")
+async def search_invoices(
+    q: str = Query(..., min_length=1, description="Search by invoice number or customer name"),
+    current_user: dict = Depends(get_current_user)
+):
+    """Search invoices for bill connection"""
+    safe_q = re.escape(q.strip())
+    query = {
+        "status": InvoiceStatus.FINALIZED.value,
+        "$or": [
+            {"invoice_number": {"$regex": safe_q, "$options": "i"}},
+            {"customer_name": {"$regex": safe_q, "$options": "i"}},
+        ]
+    }
+    cursor = database.db.invoices.find(query).sort("created_at", -1).limit(10)
+    results = []
+    async for doc in cursor:
+        results.append({
+            "id": doc.get("id", ""),
+            "invoice_number": doc.get("invoice_number", ""),
+            "customer_name": doc.get("customer_name", ""),
+            "grand_total": doc.get("grand_total", 0),
+            "created_at": doc.get("created_at", ""),
+        })
+    return results
+
+
+# ── GST Quotation Queue ──────────────────────────────────────────────────────
+# IMPORTANT: This MUST come BEFORE /invoices/{invoice_id} to avoid route conflict
+
+@router.get("/invoices/queue")
+async def get_quotation_queue(
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Get all Estimate invoices pending finalization, ordered by queue_order"""
+    cursor = database.db.invoices.find(
+        {"status": InvoiceStatus.ESTIMATE.value}
+    ).sort([("queue_order", 1), ("created_at", 1)])
+    results = []
+    async for doc in cursor:
+        results.append(sanitize_doc(doc))
+    return results
+
+
+# ── Get Invoice (catch-all — must be AFTER specific /invoices/xxx routes) ────
 
 @router.get("/invoices/{invoice_id}")
 async def get_invoice(
@@ -184,6 +231,51 @@ async def finalize_invoice(
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
+
+
+# ── Convert Draft to Estimate ─────────────────────────────────────────────────
+
+@router.put("/invoices/{invoice_id}/to-estimate")
+async def convert_to_estimate(
+    invoice_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Convert a draft invoice to an Estimate (quotation queue)"""
+    existing = await database.db.invoices.find_one({"id": invoice_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
+        raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
+
+    # Get next queue position
+    last = await database.db.invoices.find_one(
+        {"status": InvoiceStatus.ESTIMATE.value},
+        sort=[("queue_order", -1)]
+    )
+    next_order = (last.get("queue_order", 0) + 1) if last else 1
+
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {"$set": {"status": InvoiceStatus.ESTIMATE.value, "queue_order": next_order, "updated_at": get_ist_now_isoformat()}}
+    )
+    updated = await database.db.invoices.find_one({"id": invoice_id})
+    return sanitize_doc(updated)
+
+
+# ── Reorder Quotation Queue ──────────────────────────────────────────────────
+
+@router.put("/invoices/queue/reorder")
+async def reorder_queue(
+    order: List[str],
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
+    for idx, inv_id in enumerate(order):
+        await database.db.invoices.update_one(
+            {"id": inv_id, "status": InvoiceStatus.ESTIMATE.value},
+            {"$set": {"queue_order": idx + 1}}
+        )
+    return {"message": f"Reordered {len(order)} invoices"}
 
 
 # ── Bill Connection ───────────────────────────────────────────────────────────
@@ -258,90 +350,6 @@ async def get_connected_bills(
             "created_at": doc.get("created_at", ""),
         })
     return connected
-
-
-@router.get("/invoices/search")
-async def search_invoices(
-    q: str = Query(..., min_length=1, description="Search by invoice number or customer name"),
-    current_user: dict = Depends(get_current_user)
-):
-    """Search invoices for bill connection"""
-    safe_q = re.escape(q.strip())
-    query = {
-        "status": InvoiceStatus.FINALIZED.value,
-        "$or": [
-            {"invoice_number": {"$regex": safe_q, "$options": "i"}},
-            {"customer_name": {"$regex": safe_q, "$options": "i"}},
-        ]
-    }
-    cursor = database.db.invoices.find(query).sort("created_at", -1).limit(10)
-    results = []
-    async for doc in cursor:
-        results.append({
-            "id": doc.get("id", ""),
-            "invoice_number": doc.get("invoice_number", ""),
-            "customer_name": doc.get("customer_name", ""),
-            "grand_total": doc.get("grand_total", 0),
-            "created_at": doc.get("created_at", ""),
-        })
-    return results
-
-
-# ── GST Quotation Queue ──────────────────────────────────────────────────────
-
-@router.get("/invoices/queue")
-async def get_quotation_queue(
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
-):
-    """Get all Estimate invoices pending finalization, ordered by queue_order"""
-    cursor = database.db.invoices.find(
-        {"status": InvoiceStatus.ESTIMATE.value}
-    ).sort([("queue_order", 1), ("created_at", 1)])
-    results = []
-    async for doc in cursor:
-        results.append(sanitize_doc(doc))
-    return results
-
-
-@router.put("/invoices/{invoice_id}/to-estimate")
-async def convert_to_estimate(
-    invoice_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
-):
-    """Convert a draft invoice to an Estimate (quotation queue)"""
-    existing = await database.db.invoices.find_one({"id": invoice_id})
-    if not existing:
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
-        raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
-
-    # Get next queue position
-    last = await database.db.invoices.find_one(
-        {"status": InvoiceStatus.ESTIMATE.value},
-        sort=[("queue_order", -1)]
-    )
-    next_order = (last.get("queue_order", 0) + 1) if last else 1
-
-    await database.db.invoices.update_one(
-        {"id": invoice_id},
-        {"$set": {"status": InvoiceStatus.ESTIMATE.value, "queue_order": next_order, "updated_at": get_ist_now_isoformat()}}
-    )
-    updated = await database.db.invoices.find_one({"id": invoice_id})
-    return sanitize_doc(updated)
-
-
-@router.put("/invoices/queue/reorder")
-async def reorder_queue(
-    order: List[str],
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
-):
-    """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
-    for idx, inv_id in enumerate(order):
-        await database.db.invoices.update_one(
-            {"id": inv_id, "status": InvoiceStatus.ESTIMATE.value},
-            {"$set": {"queue_order": idx + 1}}
-        )
-    return {"message": f"Reordered {len(order)} invoices"}
 
 
 # ── Invoice PDF ───────────────────────────────────────────────────────────────
