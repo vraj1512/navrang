@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ModalProvider } from "./components/ModalManager";
+import { PanicProvider } from "./contexts/PanicContext";
+import PanicBanner from "./components/PanicBanner";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
@@ -132,9 +134,11 @@ function App() {
   return (
     <ErrorBoundary>
       <div className="App">
+        <PanicProvider>
         <ModalProvider>
           <AuthProvider>
             <BrowserRouter>
+            <PanicBanner />
             <ScrollToTop />
             <Suspense fallback={<PageLoader />}>
             <Routes>
@@ -707,6 +711,7 @@ function App() {
         <AIAssistantWidget />
       </AuthProvider>
       </ModalProvider>
+      </PanicProvider>
     </div>
     </ErrorBoundary>
   );
