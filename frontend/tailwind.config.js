@@ -9,9 +9,9 @@ module.exports = {
   	extend: {
   		// 📝 Phase 1: Typography System
   		fontFamily: {
-  			sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-  			heading: ['Poppins', 'Inter', 'sans-serif'],
-  			display: ['Playfair Display', 'serif']
+  			sans: ['Space Grotesk', 'Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+  			heading: ['Space Grotesk', 'Poppins', 'Inter', 'sans-serif'],
+  			display: ['Space Grotesk', 'Playfair Display', 'serif']
   		},
   		fontSize: {
   			'xs': '0.75rem',    // 12px
@@ -28,7 +28,14 @@ module.exports = {
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			sm: 'calc(var(--radius) - 4px)',
+  			'card': '14px',
+  			'card-lg': '16px',
+  		},
+  		boxShadow: {
+  			'card': '0 1px 3px 0 rgba(0,0,0,0.07), 0 1px 2px -1px rgba(0,0,0,0.04)',
+  			'card-hover': '0 4px 12px 0 rgba(0,0,0,0.10), 0 2px 4px -1px rgba(0,0,0,0.06)',
+  			'card-lg': '0 8px 24px 0 rgba(0,0,0,0.10), 0 3px 8px -2px rgba(0,0,0,0.06)',
   		},
   		colors: {
   			background: 'hsl(var(--background))',
@@ -82,7 +89,18 @@ module.exports = {
   				'3': 'hsl(var(--chart-3))',
   				'4': 'hsl(var(--chart-4))',
   				'5': 'hsl(var(--chart-5))'
-  			}
+  			},
+  			// ─── Navrang Brand Tokens ───────────────────────────────────
+  			brand: {
+  				primary:  '#059669', // Green - POS header, CTAs
+  				primaryLight: '#d1fae5', // Emerald-100
+  				primaryDark: '#047857', // Emerald-700
+  				sidebar:  '#1E293B', // Slate-800 - Nav sidebar
+  				sidebarLight: '#334155', // Slate-700
+  				amber:    '#D97706', // Amber-600 - Gold screens
+  				amberLight: '#FEF3C7', // Amber-100
+  				appBg:    '#FAFBFC', // Page background
+  			},
   		},
   		keyframes: {
   			'accordion-down': {

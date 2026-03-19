@@ -1,111 +1,127 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { get } from '../utils/api';
-import {
-  FileText, Search,
-  Loader2, ChevronLeft, ChevronRight
-} from 'lucide-react';
-import { toast } from 'sonner';
-import BillingPipeline from '../components/billing/BillingPipeline';
-import InvoiceCard from '../components/billing/InvoiceCard';
+import { ChevronLeft, Search, Plus } from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
+
+const NAV_TABS = ['POS', 'Invoices', 'GST', 'Advances'];
+const STATUS_FILTERS = ['All  12', 'Draft  3', 'Finalized  8', 'Est.  1'];
+
+const INVOICES = [
+  { id: 'NJ/2025/000064', customer: 'Vraj Anandpara', date: '19 May 2025', summary: 'Gold Ring (1), Necklace Set (1) · 22K · 3 items', amount: 610046, status: 'Finalized', statusColor: 'bg-emerald-100 text-emerald-700' },
+  { id: 'NJ/2025/000063', customer: 'Meena Shah', date: '18 May 2025', summary: 'Diamond Ring (1) · 18K · 1 item', amount: 224500, status: 'Draft', statusColor: 'bg-amber-100 text-amber-700' },
+  { id: 'NJ/2025/000062', customer: 'Rajesh Patel', date: '17 May 2025', summary: 'Bridal Bangles Set (1) · 22K · 1 item', amount: 124500, status: 'Finalized', statusColor: 'bg-emerald-100 text-emerald-700' },
+  { id: 'NJ/2025/000061', customer: 'Anita Varma', date: '17 May 2025', summary: 'Silver Anklets (2) · 92.5% · 2 items', amount: 89500, status: 'Estimate', statusColor: 'bg-gray-100 text-gray-600' },
+  { id: 'NJ/2025/000060', customer: 'Priya Sharma', date: '16 May 2025', summary: 'Gold Necklace (1), Earrings (1) · 22K · 2 items', amount: 452000, status: 'Finalized', statusColor: 'bg-emerald-100 text-emerald-700' },
+];
+
+function fmtMoney(n) { return `₹${Number(n).toLocaleString('en-IN')}`; }
 
 export default function InvoiceList() {
   const navigate = useNavigate();
-  const [invoices, setInvoices] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('');
-  const [searchQ, setSearchQ] = useState('');
-  const [page, setPage] = useState(0);
-  const perPage = 20;
+  const [activeNav, setActiveNav] = useState(0);
+  const [activeFilter, setActiveFilter] = useState(0);
+  const [search, setSearch] = useState('');
 
-  const fetchInvoices = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (statusFilter) params.set('status', statusFilter);
-      if (searchQ.trim()) params.set('search', searchQ.trim());
-      params.set('limit', perPage);
-      params.set('skip', page * perPage);
-      const res = await get(`/invoices?${params.toString()}`);
-      const data = res.data || res;
-      setInvoices(data.invoices || []);
-      setTotal(data.total || 0);
-    } catch { toast.error('Failed to load invoices'); }
-    finally { setLoading(false); }
-  }, [statusFilter, searchQ, page]);
-
-  // Debounce search: wait 400ms after user stops typing before fetching
-  const [searchInput, setSearchInput] = useState('');
-  const debounceRef = useRef(null);
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setSearchQ(searchInput);
-      setPage(0);
-    }, 400);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [searchInput]);
-
-  useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
-
-  const totalPages = Math.ceil(total / perPage);
+  const filtered = INVOICES.filter(inv =>
+    inv.id.toLowerCase().includes(search.toLowerCase()) ||
+    inv.customer.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/30 p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
-      <BillingPipeline active="invoices" />
-
-      {/* Filters */}
-      <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
-        {['', 'Finalized', 'Draft', 'Estimate', 'Cancelled'].map(s => (
-          <button key={s} onClick={() => { setStatusFilter(s); setPage(0); }}
-            className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-medium transition-colors ${
-              statusFilter === s ? 'bg-emerald-500 text-white' : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-200'
-            }`}>
-            {s || 'All'}
+    <AppLayout>
+      {/* Mobile header */}
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-slate-700 flex items-center justify-center text-white font-bold text-xs">NJ</div>
+          <span className="font-bold text-gray-900 text-base">Invoice Pipeline</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
+            <Search size={15} className="text-gray-600" />
           </button>
-        ))}
-      </div>
-
-      {/* Search */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-        <input value={searchInput} onChange={e => setSearchInput(e.target.value)}
-          placeholder="Search invoice, customer, HUID, description..."
-          className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 shadow-sm" />
-      </div>
-
-      {/* Invoice List */}
-      <div className="space-y-2">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin text-slate-400" size={24} />
-          </div>
-        ) : invoices.length === 0 ? (
-          <div className="bg-white rounded-xl shadow-sm p-12 text-center">
-            <FileText size={32} className="text-slate-300 mx-auto mb-3" />
-            <p className="text-sm text-slate-500">No invoices found</p>
-            <button onClick={() => navigate('/pos')} className="mt-3 text-xs font-semibold text-emerald-600">Create your first invoice</button>
-          </div>
-        ) : invoices.map(inv => (
-          <InvoiceCard key={inv.id} invoice={inv} onRefresh={fetchInvoices} />
-        ))}
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 mt-6">
-          <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
-            className="p-2 rounded-lg bg-white border border-slate-200 disabled:opacity-30">
-            <ChevronLeft size={16} />
-          </button>
-          <span className="text-xs text-slate-500">Page {page + 1} of {totalPages}</span>
-          <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
-            className="p-2 rounded-lg bg-white border border-slate-200 disabled:opacity-30">
-            <ChevronRight size={16} />
+          <button
+            onClick={() => navigate('/pos')}
+            className="bg-emerald-600 text-white text-sm font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1"
+          >
+            <Plus size={14} /> New
           </button>
         </div>
-      )}
-    </div>
+      </div>
+
+      {/* Desktop header */}
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
+        <div>
+          <div className="font-bold text-gray-900 text-xl">Invoice Pipeline</div>
+          <div className="text-sm text-gray-500">All billing records</div>
+        </div>
+        <button onClick={() => navigate('/pos')} className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+          <Plus size={16} /> New Invoice
+        </button>
+      </div>
+
+      {/* Top nav tabs — matching the design with POS/Invoices/GST/Advances */}
+      <div className="flex border-b border-gray-100 bg-white px-4 md:px-8">
+        {NAV_TABS.map((tab, i) => (
+          <button
+            key={tab}
+            onClick={() => setActiveNav(i)}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeNav === i
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
+        {/* Status filter pills */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-4">
+          {STATUS_FILTERS.map((filter, i) => (
+            <button
+              key={filter}
+              onClick={() => setActiveFilter(i)}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                activeFilter === i
+                  ? 'bg-slate-800 text-white'
+                  : 'bg-white border border-gray-200 text-gray-600'
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+
+        {/* Invoice list */}
+        <div className="flex flex-col divide-y divide-gray-100 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          {filtered.map((inv) => (
+            <div
+              key={inv.id}
+              className="px-4 py-4 hover:bg-gray-50 cursor-pointer"
+              onClick={() => navigate(`/invoices/${inv.id}`)}
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-gray-900 text-sm">{inv.id}</div>
+                  <div className="text-xs text-gray-500">{inv.customer} · {inv.date}</div>
+                  <div className="text-xs text-gray-400 mt-0.5 truncate">{inv.summary}</div>
+                </div>
+                <div className="ml-3 text-right flex-shrink-0">
+                  <div className="font-bold text-emerald-600 text-sm">{fmtMoney(inv.amount)}</div>
+                  <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full mt-1 ${inv.statusColor}`}>
+                    {inv.status}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <BottomNavigation />
+    </AppLayout>
   );
 }
