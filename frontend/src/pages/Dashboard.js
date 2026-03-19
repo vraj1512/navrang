@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePanic, PANIC_BLOCKED_ROUTES } from '../contexts/PanicContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
@@ -14,7 +15,8 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle
+  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle,
+  ShieldAlert
 } from 'lucide-react';
 
 /**
@@ -25,6 +27,8 @@ import {
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
+  const { panicMode, activatePanic } = usePanic();
+  const [showPanicConfirm, setShowPanicConfirm] = useState(false);
 
   // Redirect to role-based dashboard
   useEffect(() => {
@@ -111,14 +115,29 @@ const Dashboard = () => {
     fetchDeliveryStatus();
   }, []);
 
+  // Keyboard shortcut: Ctrl+Shift+P to activate Inspection Mode
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key === 'P' && isAdmin() && !panicMode) {
+        e.preventDefault();
+        setShowPanicConfirm(true);
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isAdmin, panicMode]);
+
   const handleLogout = () => {
     logout();
     toast.success('Logged out successfully');
     navigate('/login');
   };
 
+  // Filter helper: hide blocked paths during inspection mode
+  const isVisible = (path) => !panicMode || !PANIC_BLOCKED_ROUTES.some(b => path === b || path.startsWith(b + '/'));
+
   // Quick Actions - For staff adding stock
-  const quickActions = [
+  const quickActionsAll = [
     { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'bg-emerald-600', desc: 'Create bill / POS' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'bg-purple-600', desc: 'Add new stock' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'bg-emerald-600', desc: 'Supplier settlements' },
@@ -126,18 +145,20 @@ const Dashboard = () => {
     { title: 'Advance', icon: Wallet, path: '/advance-money', color: 'bg-amber-600', desc: 'Record advance payment' },
     { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'bg-cyan-600', desc: 'Track & manage deliveries' }
   ];
+  const quickActions = quickActionsAll.filter(a => isVisible(a.path));
 
   // Hub Dashboards - Specialized views
-  const hubDashboards = [
+  const hubDashboardsAll = [
     { label: 'Order Hub', path: '/orders/hub-dashboard', icon: Package, description: 'Orders, deliveries, tracking', color: 'from-blue-500 to-blue-600' },
     { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins, description: 'Suppliers, inventory, settlements', color: 'from-purple-500 to-purple-600' },
     { label: 'Finance Hub', path: '/finance/hub-dashboard', icon: TrendingUp, description: 'Installments, debits, reminders', color: 'from-emerald-500 to-emerald-600' },
     { label: 'Analytics Hub', path: '/analytics/hub-dashboard', icon: BarChart3, description: 'Reports, insights, predictions', color: 'from-cyan-500 to-cyan-600' },
     { label: 'Admin Hub', path: '/admin/hub-dashboard', icon: Bell, description: 'Settings, users, approvals', color: 'from-indigo-500 to-indigo-600' }
   ];
+  const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path));
 
   // All modules navigation — categorized
-  const allModules = [
+  const allModulesAll = [
     // Billing & Sales
     { label: '🧾 POS / Billing', path: '/pos', icon: IndianRupee, color: 'text-emerald-600', category: 'Billing & Sales' },
     { label: 'All Invoices', path: '/invoices', icon: Package, color: 'text-blue-600', category: 'Billing & Sales' },
@@ -168,8 +189,9 @@ const Dashboard = () => {
     // Others
     { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'text-pink-600', category: 'Other' },
   ];
+  const allModules = allModulesAll.filter(m => isVisible(m.path));
 
-  const adminModules = isAdmin() ? [
+  const adminModulesAll = isAdmin() ? [
     { label: 'Notifications (Approvals)', path: '/notifications', icon: Bell, color: 'text-red-600' },
     { label: 'Users', path: '/users', icon: Users, color: 'text-indigo-600' },
     { label: 'Gold Rates', path: '/gold-rates', icon: IndianRupee, color: 'text-amber-600' },
@@ -181,6 +203,7 @@ const Dashboard = () => {
     { label: 'R2 Images', path: '/r2-images', icon: Image, color: 'text-violet-600' },
     { label: 'Updates / Changelog', path: '/updates', icon: Sparkles, color: 'text-emerald-600' }
   ] : [];
+  const adminModules = adminModulesAll.filter(m => isVisible(m.path));
 
   // Search modules - organized by category for GlobalSearch
   const searchModules = [
@@ -291,6 +314,17 @@ const Dashboard = () => {
                   </div>
                 )}
               </div>
+
+              {/* Inspection Mode Button - Admin only, not shown when already active */}
+              {isAdmin() && !panicMode && (
+                <button
+                  onClick={() => setShowPanicConfirm(true)}
+                  className="p-1.5 sm:p-2 rounded-lg hover:bg-red-100 text-red-500 transition-colors"
+                  title="Activate Inspection Mode (Ctrl+Shift+P)"
+                >
+                  <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              )}
 
               <button
                 onClick={toggleDarkMode}
@@ -529,6 +563,37 @@ const Dashboard = () => {
           toast.success('Passkey registered successfully! You can now login with Face ID / Touch ID.');
         }}
       />
+
+      {/* Inspection Mode Confirmation Dialog */}
+      {showPanicConfirm && (
+        <div className="fixed inset-0 z-[10000] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <ShieldAlert className="w-6 h-6 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Activate Inspection Mode?</h3>
+                <p className="text-sm text-gray-500">Sensitive modules will be hidden until you exit.</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowPanicConfirm(false)}
+                className="flex-1 border-2 border-gray-200 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { activatePanic(); setShowPanicConfirm(false); }}
+                className="flex-1 bg-amber-600 text-white py-3 rounded-xl font-semibold hover:bg-amber-700 transition-colors"
+              >
+                Activate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

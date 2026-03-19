@@ -1,9 +1,12 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePanic } from '../contexts/PanicContext';
 
 const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null }) => {
   const { isAuthenticated, user, isLoading, hasModuleAccess } = useAuth();
+  const { isRouteBlocked } = usePanic();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -80,6 +83,11 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
         </div>
       );
     }
+  }
+
+  // Inspection Mode: block sensitive routes and redirect to invoices
+  if (isRouteBlocked(location.pathname)) {
+    return <Navigate to="/invoices" replace />;
   }
 
   return children;
