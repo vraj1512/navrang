@@ -14,6 +14,7 @@ import ScrollToTop from "./components/ScrollToTop";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
+const PanicLock = lazy(() => import("./pages/PanicLock"));
 const POS = lazy(() => import("./pages/POS"));
 const GSTQueue = lazy(() => import("./pages/GSTQueue"));
 const Customer360 = lazy(() => import("./pages/Customer360"));
@@ -26,7 +27,7 @@ const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
 
 // 🏠 2026 Futuristic AI Hub Dashboards
-const HomeDashboard = lazy(() => import("./pages/HomeDashboard"));
+// HomeDashboard removed — was an orphaned route at /home, not linked from anywhere
 const OrderHubDashboard = lazy(() => import("./pages/hubs/OrderHubDashboard"));
 const OperationsHubDashboard = lazy(() => import("./pages/hubs/OperationsHubDashboard"));
 const FinanceHubDashboard = lazy(() => import("./pages/hubs/FinanceHubDashboard"));
@@ -145,6 +146,7 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
+            <Route path="/v" element={<PanicLock />} />  {/* Secret: inspection mode toggle */}
 
             {/* Main Dashboard - Homepage for authenticated users */}
             <Route
@@ -190,15 +192,7 @@ function App() {
                 🏠 2026 FUTURISTIC AI HUB DASHBOARDS
                 ═══════════════════════════════════════════════════════════════ */}
 
-            {/* Home Dashboard - Central Hub (Default Route) */}
-            <Route
-              path="/home"
-              element={
-                <ProtectedRoute>
-                  <HomeDashboard />
-                </ProtectedRoute>
-              }
-            />
+            {/* /home removed — orphaned route, not linked from anywhere */}
 
             {/* Order Hub Dashboard */}
             <Route
