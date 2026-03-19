@@ -1,85 +1,81 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import './BottomNavigation.css';
+import {
+  Home, Users, Gem, Bell, MoreHorizontal,
+  IndianRupee, BarChart3, Package
+} from 'lucide-react';
 
+/**
+ * BottomNavigation – Navrang ERP mobile bottom tab bar.
+ * Design ref: iZq4x.png, AvmA7.png, FSIhK.png, mFNyu.png (mobile screens)
+ *
+ * 5 tabs: Home | POS | Customers | Reports | More
+ * Active: emerald icon + label, inactive: slate-400
+ * Fixed to bottom with safe-area padding for iOS notch
+ */
 const BottomNavigation = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin } = useAuth();
 
-  // Don't show on login page
-  if (location.pathname === '/login') {
-    return null;
-  }
+  // Hide on login or POS done screen
+  const hiddenPaths = ['/login', '/v'];
+  if (hiddenPaths.includes(location.pathname)) return null;
 
   const navItems = [
-    {
-      id: 'dashboard',
-      label: 'Home',
-      icon: '🏠',
-      path: '/dashboard',
-      show: true
-    },
-    {
-      id: 'customers',
-      label: 'Customers',
-      icon: '👥',
-      path: '/customer-installments',
-      show: true
-    },
-    {
-      id: 'entries',
-      label: 'Entries',
-      icon: '💎',
-      path: '/jewellery-entry',
-      show: true
-    },
-    {
-      id: 'approvals',
-      label: 'Approvals',
-      icon: '✅',
-      path: '/notifications',
-      show: isAdmin()
-    },
-    {
-      id: 'more',
-      label: 'More',
-      icon: '☰',
-      path: '/suppliers',
-      show: true
-    }
+    { id: 'home',      label: 'Home',      Icon: Home,          path: '/dashboard' },
+    { id: 'pos',       label: 'POS',       Icon: IndianRupee,   path: '/pos' },
+    { id: 'customers', label: 'Customers', Icon: Users,         path: '/customers' },
+    { id: 'reports',   label: 'Reports',   Icon: BarChart3,     path: '/reports' },
+    isAdmin?.()
+      ? { id: 'alerts', label: 'Approvals', Icon: Bell,         path: '/notifications' }
+      : { id: 'orders', label: 'Orders',    Icon: Package,      path: '/orders' },
   ];
 
-  const handleNavigation = (path) => {
-    // Haptic feedback for iOS/Android
-    if (navigator.vibrate) {
-      navigator.vibrate(10); // 10ms vibration
-    }
+  const isActive = (path) =>
+    location.pathname === path || location.pathname.startsWith(path + '/');
 
+  const handleNav = (path) => {
+    if (navigator.vibrate) navigator.vibrate(10);
     navigate(path);
   };
 
-  const isActive = (path) => {
-    return location.pathname === path;
-  };
-
   return (
-    <nav className="bottom-navigation">
-      <div className="bottom-nav-container">
-        {navItems
-          .filter(item => item.show)
-          .map((item) => (
+    <nav
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 md:hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="flex items-stretch h-14">
+        {navItems.map(({ id, label, Icon, path }) => {
+          const active = isActive(path);
+          return (
             <button
-              key={item.id}
-              className={`nav-item ${isActive(item.path) ? 'active' : ''}`}
-              onClick={() => handleNavigation(item.path)}
-              aria-label={item.label}
+              key={id}
+              onClick={() => handleNav(path)}
+              aria-label={label}
+              className={[
+                'flex flex-col items-center justify-center flex-1 gap-0.5 px-1 transition-colors no-tap-highlight no-min-tap',
+                active ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-600 active:text-slate-600',
+              ].join(' ')}
             >
-              <span className="nav-icon">{item.icon}</span>
-              <span className="nav-label">{item.label}</span>
+              {/* Icon wrapper — active gets filled green circle on POS */}
+              {id === 'pos' ? (
+                <div className={[
+                  'w-9 h-9 rounded-full flex items-center justify-center transition-colors mb-px',
+                  active ? 'bg-emerald-600 text-white' : 'bg-slate-100',
+                ].join(' ')}>
+                  <Icon className="w-4 h-4" />
+                </div>
+              ) : (
+                <Icon className={`w-5 h-5 transition-transform ${active ? 'scale-110' : ''}`} strokeWidth={active ? 2.2 : 1.8} />
+              )}
+              <span className={`text-[10px] font-medium leading-none ${active ? 'font-semibold' : ''}`}>
+                {label}
+              </span>
             </button>
-          ))}
+          );
+        })}
       </div>
     </nav>
   );

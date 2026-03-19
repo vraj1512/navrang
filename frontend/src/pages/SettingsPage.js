@@ -1,0 +1,146 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle } from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
+
+const BILLING_SETTINGS = [
+  { label: 'GST Rate', value: '3%', path: '/settings/gst', amber: false },
+  { label: 'Invoice Prefix', value: 'NJ/1/', path: '/settings/prefix', amber: false },
+  { label: 'Print Settings', value: '', path: '/settings/print', amber: false },
+];
+
+const RATE_SETTINGS = [
+  { label: 'Gold Rate Today', value: '₹6,850/g', path: '/gold-rates', amber: true },
+  { label: 'Silver Rate', value: '₹82/g', path: '/gold-rates', amber: false },
+  { label: 'Making Charges', value: '', path: '/settings/making', amber: false },
+];
+
+const ACCOUNT_SETTINGS = [
+  { label: 'Staff Members', value: '2', path: '/users', amber: false },
+  { label: 'Backup Data', value: '', path: '/settings/backup', amber: false },
+  { label: 'Export All', value: '', path: '/export-center', amber: false },
+];
+
+function SettingsRow({ label, value, path, amber, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center justify-between px-4 py-3.5 bg-white hover:bg-gray-50 border-b border-gray-50 last:border-0 text-left"
+    >
+      <span className="text-sm font-medium text-gray-800">{label}</span>
+      <div className="flex items-center gap-1.5">
+        {value && (
+          <span className={`text-sm font-semibold ${amber ? 'text-emerald-600' : 'text-gray-500'}`}>
+            {value}
+            {amber && <Edit3 size={12} className="inline ml-1 text-emerald-500" />}
+          </span>
+        )}
+        <ChevronRight size={14} className="text-gray-400" />
+      </div>
+    </button>
+  );
+}
+
+function SettingsSection({ title, rows, navigate }) {
+  return (
+    <div className="mb-4">
+      <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">{title}</div>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {rows.map(row => (
+          <SettingsRow key={row.label} {...row} onClick={() => navigate(row.path)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const navigate = useNavigate();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    navigate('/login');
+  };
+
+  return (
+    <AppLayout>
+      {/* Mobile header */}
+      <div className="md:hidden flex items-center justify-center px-4 py-4 bg-white border-b border-gray-100">
+        <span className="font-bold text-gray-900">Settings</span>
+      </div>
+
+      {/* Desktop header */}
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
+        <div>
+          <div className="font-bold text-gray-900 text-xl">Settings</div>
+          <div className="text-sm text-gray-500">Manage your store configuration</div>
+        </div>
+      </div>
+
+      <div className="px-4 md:px-8 py-4 pb-24 md:pb-8 bg-[#FAFBFC] min-h-screen">
+        {/* Profile card */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4 text-center">
+          <div className="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">
+            NJ
+          </div>
+          <div className="font-bold text-gray-900 text-lg">NJ Jewellers</div>
+          <div className="text-sm text-gray-500">Junagadh, Gujarat</div>
+          <div className="text-xs text-gray-400">GSTIN: 24AABCN1234F1Z5</div>
+          <button
+            onClick={() => navigate('/settings/profile')}
+            className="mt-3 border border-emerald-300 text-emerald-700 text-sm font-semibold px-5 py-1.5 rounded-xl hover:bg-emerald-50"
+          >
+            Edit Profile
+          </button>
+        </div>
+
+        {/* Sections */}
+        <SettingsSection title="Billing" rows={BILLING_SETTINGS} navigate={navigate} />
+        <SettingsSection title="Rates" rows={RATE_SETTINGS} navigate={navigate} />
+        <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />
+
+        {/* Danger zone */}
+        <div className="mb-6">
+          <div className="px-4 py-2 text-xs font-bold text-red-500 tracking-wider uppercase">Danger Zone</div>
+          <div className="bg-white rounded-2xl shadow-sm border border-red-100 overflow-hidden">
+            <button
+              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 border-b border-red-50 text-left"
+              onClick={() => navigate('/data-management')}
+            >
+              <span className="text-sm font-semibold text-red-500">Clear All Data</span>
+              <ChevronRight size={14} className="text-red-400" />
+            </button>
+            <button
+              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 text-left"
+              onClick={() => setShowLogoutConfirm(true)}
+            >
+              <span className="text-sm font-semibold text-red-500">Logout</span>
+              <ChevronRight size={14} className="text-red-400" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Logout confirm modal */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
+          <div className="bg-white rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-sm">
+            <div className="flex items-center gap-2 mb-2">
+              <AlertTriangle className="text-amber-500" size={20} />
+              <div className="font-bold text-gray-900">Logout?</div>
+            </div>
+            <div className="text-sm text-gray-500 mb-5">You will need to sign in again to access the app.</div>
+            <div className="flex gap-3">
+              <button onClick={() => setShowLogoutConfirm(false)} className="flex-1 border border-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+              <button onClick={handleLogout} className="flex-1 bg-red-600 text-white font-semibold py-2.5 rounded-xl text-sm">Logout</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <BottomNavigation />
+    </AppLayout>
+  );
+}

@@ -76,7 +76,8 @@ const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 
 // 🔧 Admin Tools - NEW MODULES
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
-const GoldRatesPage = lazy(() => import("./pages/GoldRatesPage"));
+const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 
 // 💰 Cash Flow Module
@@ -649,6 +650,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Updates />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Settings */}
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
                 </ProtectedRoute>
               }
             />

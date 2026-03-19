@@ -1,179 +1,141 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { get } from '../utils/api';
-import {
-  User, Phone, MapPin, ArrowLeft, FileText, Wallet, CreditCard,
-  ShoppingBag, TrendingUp, TrendingDown, Calendar, Loader2, ExternalLink
-} from 'lucide-react';
-import { toast } from 'sonner';
+import React, { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, MoreVertical } from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
 
-function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
-function fmtDate(d) { if (!d) return '—'; try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch { return d; } }
+const DETAIL_TABS = ['Purchases', 'Advances', 'Ledger'];
+
+const PURCHASES = [
+  { id: 'INV-2025-001', date: '15 Mar 2026', items: 'Gold Ring, Necklace', amount: 124500, status: 'Finalized', color: 'text-emerald-600' },
+  { id: 'INV-2025-002', date: '08 Mar 2026', items: 'Diamond Earrings', amount: 85200, status: 'Finalized', color: 'text-emerald-600' },
+  { id: 'INV-2025-003', date: '22 Feb 2026', items: 'Silver Bangles x4', amount: 18750, status: 'Estimate', color: 'text-amber-600' },
+  { id: 'INV-2025-004', date: '10 Feb 2026', items: 'Gold Chain', amount: 34800, status: 'Finalized', color: 'text-emerald-600' },
+];
+
+function initials(name) {
+  return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
+function fmtMoney(n) {
+  return `₹${Number(n).toLocaleString('en-IN')}`;
+}
 
 export default function Customer360() {
-  const { customerId } = useParams();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('invoices');
+  const { customerId } = useParams();
+  const [activeTab, setActiveTab] = useState(0);
 
-  const fetch360 = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await get(`/customers/${customerId}/360`);
-      setData(res.data || res);
-    } catch { toast.error('Failed to load customer'); }
-    finally { setLoading(false); }
-  }, [customerId]);
-
-  useEffect(() => { fetch360(); }, [fetch360]);
-
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-50 to-blue-50/30">
-      <Loader2 className="animate-spin text-emerald-600" size={32} />
-    </div>
-  );
-
-  if (!data) return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-50 to-blue-50/30">
-      <p className="text-slate-500">Customer not found</p>
-    </div>
-  );
-
-  const { customer, summary, invoices, advances, sales } = data;
-  const tabs = [
-    { id: 'invoices', label: 'Invoices', count: invoices.length, icon: FileText },
-    { id: 'advances', label: 'Advances', count: advances.length, icon: Wallet },
-    { id: 'ledger', label: 'Ledger', count: sales.length, icon: CreditCard },
-  ];
+  const customer = {
+    name: 'Vraj Anandpara',
+    phone: '+91 98765 43210',
+    gstin: 'GSTIN: 24ABCDE1234F1Z5',
+    city: 'Junagarh, Gujarat',
+    totalPurchase: 1240339,
+    outstanding: 25000,
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/30">
-      {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto">
-          <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-3">
-            <ArrowLeft size={16} /> Back
-          </button>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-600/20">
-              <User size={24} className="text-white" />
-            </div>
-            <div className="flex-1">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{customer.name}</h1>
-              {customer.father_name && <p className="text-sm text-slate-500">S/o {customer.father_name}</p>}
-              <div className="flex flex-wrap gap-3 mt-1 text-xs text-slate-500">
-                {customer.contact && <span className="flex items-center gap-1"><Phone size={12} />{customer.contact}</span>}
-                {customer.city && <span className="flex items-center gap-1"><MapPin size={12} />{customer.city}{customer.state ? `, ${customer.state}` : ''}{customer.pincode ? ` - ${customer.pincode}` : ''}</span>}
-              </div>
-            </div>
-            <button onClick={() => navigate('/pos')} className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold shadow-md shadow-emerald-600/20">
-              <ShoppingBag size={16} /> New Invoice
-            </button>
-          </div>
+    <AppLayout>
+      {/* Mobile header */}
+      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-white border-b border-gray-100">
+        <button onClick={() => navigate(-1)} className="text-gray-700"><ChevronLeft size={22} /></button>
+        <span className="font-bold text-gray-900">{customer.name}</span>
+        <button className="text-gray-600"><MoreVertical size={20} /></button>
+      </div>
+
+      {/* Desktop header */}
+      <div className="hidden md:flex items-center gap-4 px-8 py-5 border-b border-gray-100 bg-white">
+        <button onClick={() => navigate('/customers')} className="text-gray-500 hover:text-gray-800 text-sm flex items-center gap-1">
+          <ChevronLeft size={16} /> Customers
+        </button>
+        <span className="text-gray-300">/</span>
+        <span className="font-bold text-gray-900">{customer.name}</span>
+        <div className="ml-auto flex gap-2">
+          <button className="border border-gray-200 text-sm text-gray-700 px-3 py-1.5 rounded-xl">Send WhatsApp</button>
+          <button className="bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-xl">New Bill</button>
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center gap-2 mb-2"><ShoppingBag size={14} className="text-emerald-600" /><span className="text-[10px] font-semibold text-slate-500 uppercase">Total Purchases</span></div>
-            <div className="text-lg sm:text-xl font-bold text-slate-900">₹{fmtINR(summary.total_purchases)}</div>
-            <div className="text-xs text-slate-400 mt-0.5">{summary.total_invoices} invoices</div>
+      <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
+        {/* Profile card */}
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-4">
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+              {initials(customer.name)}
+            </div>
+            <div>
+              <div className="font-bold text-gray-900 text-base">{customer.name}</div>
+              <div className="text-sm text-gray-500">{customer.phone}</div>
+              <div className="text-sm text-gray-500">{customer.gstin}</div>
+              <div className="text-sm text-emerald-600 font-medium">{customer.city}</div>
+            </div>
           </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center gap-2 mb-2"><Wallet size={14} className="text-amber-500" /><span className="text-[10px] font-semibold text-slate-500 uppercase">Active Advance</span></div>
-            <div className="text-lg sm:text-xl font-bold text-amber-600">₹{fmtINR(summary.total_advance_active)}</div>
-            <div className="text-xs text-slate-400 mt-0.5">Available for deduction</div>
+        </div>
+
+        {/* KPI row */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+            <div className="text-[10px] font-bold text-emerald-700 tracking-wide uppercase">Total Purchase</div>
+            <div className="text-2xl font-extrabold text-emerald-700 mt-1">{fmtMoney(customer.totalPurchase)}</div>
           </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center gap-2 mb-2"><TrendingDown size={14} className="text-red-500" /><span className="text-[10px] font-semibold text-slate-500 uppercase">Credit (Udar)</span></div>
-            <div className="text-lg sm:text-xl font-bold text-red-600">₹{fmtINR(summary.total_credit)}</div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center gap-2 mb-2"><TrendingUp size={14} className="text-emerald-600" /><span className="text-[10px] font-semibold text-slate-500 uppercase">Net Balance</span></div>
-            <div className={`text-lg sm:text-xl font-bold ${summary.net_balance >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>₹{fmtINR(Math.abs(summary.net_balance))}{summary.net_balance < 0 ? ' CR' : ''}</div>
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4">
+            <div className="text-[10px] font-bold text-amber-700 tracking-wide uppercase">Outstanding</div>
+            <div className="text-2xl font-extrabold text-amber-600 mt-1">{fmtMoney(customer.outstanding)}</div>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-colors flex-shrink-0 ${
-                tab === t.id ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'
-              }`}>
-              <t.icon size={14} /> {t.label} ({t.count})
+        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4">
+          {DETAIL_TABS.map((tab, i) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(i)}
+              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${
+                activeTab === i ? 'bg-white text-gray-900 shadow-sm font-semibold' : 'text-gray-500'
+              }`}
+            >
+              {tab}
             </button>
           ))}
         </div>
 
-        {/* Tab Content */}
-        {tab === 'invoices' && (
-          <div className="space-y-2">
-            {invoices.length === 0 ? <div className="bg-white rounded-xl p-12 text-center shadow-sm"><p className="text-sm text-slate-400">No invoices yet</p></div> : invoices.map(inv => (
-              <div key={inv.id} className="bg-white rounded-xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        {/* Tab content: Purchases */}
+        {activeTab === 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-50">
+            {PURCHASES.map(({ id, date, items, amount, status, color }) => (
+              <div key={id} className="flex items-center justify-between px-4 py-3.5">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800 text-sm">{inv.invoice_number || 'Draft'}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                      inv.status === 'Finalized' ? 'bg-emerald-100 text-emerald-700' :
-                      inv.status === 'Draft' ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-700'
-                    }`}>{inv.status}</span>
-                  </div>
-                  <div className="text-xs text-slate-400 mt-1">{fmtDate(inv.created_at)} · {inv.items_count} items</div>
+                  <div className="font-bold text-gray-900 text-sm">{id}</div>
+                  <div className="text-xs text-gray-400">{date} · {items}</div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-bold text-emerald-600">₹{fmtINR(inv.grand_total)}</span>
-                  {inv.invoice_number && <button onClick={() => window.open(`/api/invoices/${inv.id}/pdf`, '_blank')} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><ExternalLink size={14} className="text-slate-400" /></button>}
+                <div className="text-right">
+                  <div className="font-bold text-gray-900 text-sm">{fmtMoney(amount)}</div>
+                  <div className={`text-xs font-semibold ${color} flex items-center gap-0.5 justify-end`}>
+                    {status === 'Finalized' ? '● ' : ''}
+                    {status}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {tab === 'advances' && (
-          <div className="space-y-2">
-            {advances.length === 0 ? <div className="bg-white rounded-xl p-12 text-center shadow-sm"><p className="text-sm text-slate-400">No advances</p></div> : advances.map(adv => (
-              <div key={adv.id} className="bg-white rounded-xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800 text-sm">₹{fmtINR(adv.amount)}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                      adv.status === 'Active' ? 'bg-emerald-100 text-emerald-700' :
-                      adv.status === 'Used' ? 'bg-slate-100 text-slate-600' : 'bg-red-100 text-red-700'
-                    }`}>{adv.status}</span>
-                  </div>
-                  <div className="text-xs text-slate-400 mt-1">{fmtDate(adv.created_at)} · {adv.payment_method}{adv.remaining_amount > 0 ? ` · ₹${fmtINR(adv.remaining_amount)} remaining` : ''}</div>
-                </div>
-                <button onClick={() => window.open(`/api/advances/${adv.id}/receipt`, '_blank')} className="text-xs font-semibold text-emerald-600 border border-emerald-300 rounded-lg px-3 py-1.5 hover:bg-emerald-50">Receipt</button>
-              </div>
-            ))}
+        {/* Tab content: Advances */}
+        {activeTab === 1 && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center text-gray-400 text-sm">
+            No advances on record
           </div>
         )}
 
-        {tab === 'ledger' && (
-          <div className="space-y-2">
-            {sales.length === 0 ? <div className="bg-white rounded-xl p-12 text-center shadow-sm"><p className="text-sm text-slate-400">No ledger entries</p></div> : sales.map(s => (
-              <div key={s.id} className="bg-white rounded-xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                      s.transaction_type === 'debit' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
-                    }`}>{s.transaction_type === 'debit' ? 'Payment' : 'Credit (Udar)'}</span>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-1">{s.description}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">{fmtDate(s.created_at)}</div>
-                </div>
-                <span className={`text-sm font-bold ${s.transaction_type === 'debit' ? 'text-emerald-600' : 'text-red-600'}`}>
-                  {s.transaction_type === 'debit' ? '+' : '-'}₹{fmtINR(s.amount)}
-                </span>
-              </div>
-            ))}
+        {/* Tab content: Ledger */}
+        {activeTab === 2 && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center text-gray-400 text-sm">
+            Ledger coming soon
           </div>
         )}
       </div>
-    </div>
+
+      <BottomNavigation />
+    </AppLayout>
   );
 }
