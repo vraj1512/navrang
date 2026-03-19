@@ -254,6 +254,31 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ---
 
+### Mar 19 (Session 2) — Panic Mode + 3 Bug Fixes + Second Audit Wave
+
+**Panic Mode / IT Raid Protection (secret URL approach):**
+- `frontend/src/contexts/PanicContext.js` — created `PanicProvider`, `usePanic` hook, `PANIC_BLOCKED_ROUTES` (26 routes)
+- `frontend/src/components/PanicBanner.js` — fixed amber banner when inspection mode is active; shows "Exit" button with passcode dialog
+- `frontend/src/pages/PanicLock.js` — secret URL `/v` that looks like a blank system page; enter passcode → activates inspection mode → redirects to `/invoices`; wrong code → silent redirect to `/`
+- `frontend/src/auth/ProtectedRoute.js` — checks `isRouteBlocked()` and redirects blocked routes to `/invoices` during inspection mode
+- `frontend/src/pages/Dashboard.js` — filters all 4 module arrays in panic mode using `PANIC_BLOCKED_ROUTES`; removed the old shield button + Ctrl+Shift+P keyboard shortcut
+- Removed `/home` route (orphaned — nothing in the app linked to it)
+- Exit code: `REACT_APP_PANIC_CODE` env var, default `NAVRANG2026`
+- Commits: `a42ab75`, `7267164`, `879a7eb`
+
+**3 API mismatch bugs fixed:**
+- `frontend/src/hooks/useCustomerData.js:76` — installment plans called `/installment-plans?customer_id=X` (doesn't exist). Fixed to `/customers/{id}/installment-plans`. Commit: `6070653`
+- `frontend/src/pages/hubs/AnalyticsHubDashboard.js` — state shape used non-existent backend fields (`monthly_revenue`, `growth_rate`). Backend returns `total_cash_pending`, `total_fine_pending`, `month_entries_count` etc. Rewrote state + display cards. Commit: `17a5203`
+- `frontend/src/pages/SupplierReturnForm.js:95` — step 2 called `/suppliers/{id}/entries` (doesn't exist). Fixed to `/jewellery-entries?supplier_id={id}&page_size=200`. Commit: `00c10db`
+
+**Second audit wave (10 parallel agents) — verified endpoints:**
+- `GET /invoices/queue` — confirmed used in GSTQueue.js ✅
+- `PUT /invoices/queue/reorder` — confirmed used in GSTQueue.js ✅
+- `GET /advances/customer/{id}` — exists in backend, used internally by `/customers/{id}/360` ✅
+- `PUT /advances/{id}/use` — backend-only, not called from frontend (advance amount sent via invoice payload) ✅
+
+---
+
 ### Mar 19 — Frontend↔Backend API Connectivity Audit (10-agent full-stack audit)
 
 **12 critical mismatches found and fixed:**
