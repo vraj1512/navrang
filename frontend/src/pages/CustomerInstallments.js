@@ -58,6 +58,7 @@ const CustomerInstallments = () => {
   const [activeTab, setActiveTab] = useState('installments');
   const [viewMode, setViewMode] = useState('grid');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [showCustomerMenu, setShowCustomerMenu] = useState(false);
 
   // ============ INLINE MODAL STATES ============
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
@@ -386,6 +387,12 @@ const CustomerInstallments = () => {
         notes: paymentForm.notes || ''
       });
 
+      // Save form values BEFORE clearing (needed for voucher)
+      const savedAmount = parseFloat(paymentForm.amount);
+      const savedDate = paymentForm.payment_date;
+      const savedMethod = paymentForm.payment_method || 'cash';
+      const savedPlanId = selectedPlan?.id;
+
       toast.success('Payment recorded successfully!');
       setShowPaymentModal(false);
       setPaymentForm({
@@ -393,31 +400,38 @@ const CustomerInstallments = () => {
         payment_type: 'regular', payment_method: 'cash', notes: ''
       });
 
-      if (selectedPlan?.id) {
-        await fetchPlanDetails(selectedPlan.id);
-      }
-      if (selectedCustomer?.id) {
-        await fetchCustomerData(selectedCustomer.id);
-      }
-
-      // Generate voucher
+      // Refresh data — wrapped in try/catch so errors don't show "Failed to record"
       try {
-        const planResponse = await get(`/installment-plans/${selectedPlan.id}`);
-        const freshPlanData = planResponse.data;
+        if (savedPlanId) {
+          await fetchPlanDetails(savedPlanId);
+        }
+        if (selectedCustomer?.id) {
+          await fetchCustomerData(selectedCustomer.id);
+        }
+      } catch (refreshErr) {
+        console.error('Refresh error after payment:', refreshErr);
+      }
 
-        const voucherInfo = {
-          customerName: selectedCustomer?.name || 'Customer',
-          amountReceived: parseFloat(paymentForm.amount),
-          date: paymentForm.payment_date,
-          receiptNo: `NJ${Date.now()}`,
-          paymentMethod: paymentForm.payment_method || 'cash',
-          remainingBalance: freshPlanData.remaining_amount || 0
-        };
+      // Generate voucher — separate try/catch
+      try {
+        if (savedPlanId) {
+          const planResponse = await get(`/installment-plans/${savedPlanId}`);
+          const freshPlanData = planResponse.data;
 
-        const voucherImage = await generateVoucherImage(voucherInfo);
-        setGeneratedVoucher(voucherImage);
-        setVoucherData(voucherInfo);
-        setShowVoucherModal(true);
+          const voucherInfo = {
+            customerName: selectedCustomer?.name || 'Customer',
+            amountReceived: savedAmount,
+            date: savedDate,
+            receiptNo: `NJ${Date.now()}`,
+            paymentMethod: savedMethod,
+            remainingBalance: freshPlanData.remaining_amount || 0
+          };
+
+          const voucherImage = await generateVoucherImage(voucherInfo);
+          setGeneratedVoucher(voucherImage);
+          setVoucherData(voucherInfo);
+          setShowVoucherModal(true);
+        }
       } catch (voucherError) {
         console.error('Voucher generation error:', voucherError);
       }
@@ -674,7 +688,7 @@ const CustomerInstallments = () => {
       : 0;
 
     return (
-      <div className="min-h-screen bg-[#F8F6F2]">
+      <div className="min-h-screen bg-[#F8F6F2] pb-24">
         {/* Header */}
         <div className="bg-white border-b border-[#E5E1DB] px-4 py-3">
           <div className="flex items-center justify-between max-w-lg mx-auto">
@@ -803,13 +817,18 @@ const CustomerInstallments = () => {
         </div>
 
         {/* FAB - Record Payment */}
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#F8F6F2] via-[#F8F6F2] to-transparent pt-8">
+        <div className="fixed bottom-0 left-0 right-0 p-4 pb-6 bg-gradient-to-t from-[#F8F6F2] via-[#F8F6F2] to-transparent pt-8 z-50">
           <div className="max-w-lg mx-auto">
             <button
-              onClick={() => openPaymentModal(selectedPlan)}
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openPaymentModal(selectedPlan);
+              }}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
             >
-              Record Payment
+              ₹ Record Payment
             </button>
           </div>
         </div>
@@ -852,15 +871,27 @@ const CustomerInstallments = () => {
                 <p className="text-[13px] text-[#6B7280]">{selectedCustomer.contact || 'No contact'}</p>
               </div>
             </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleEditCustomer(selectedCustomer);
-              }}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
-            >
-              <MoreVertical className="w-5 h-5 text-[#6B7280]" />
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setShowCustomerMenu(!showCustomerMenu)}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+              >
+                <MoreVertical className="w-5 h-5 text-[#6B7280]" />
+              </button>
+              {showCustomerMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setShowCustomerMenu(false)} />
+                  <div className="absolute right-0 top-10 bg-white rounded-xl shadow-xl border border-[#E5E1DB] z-50 min-w-[160px] py-1 animate-slide-up">
+                    <button onClick={() => { handleEditCustomer(selectedCustomer); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#1A1A1A] hover:bg-[#F8F6F2] flex items-center gap-2">
+                      <Edit2 className="w-4 h-4 text-[#6B7280]" /> Edit Customer
+                    </button>
+                    <button onClick={() => { handleDeleteCustomer(selectedCustomer.id); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2">
+                      <Trash2 className="w-4 h-4" /> Delete Customer
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1158,7 +1189,14 @@ const CustomerInstallments = () => {
   // ============================================================
   //  SCREEN 1: CUSTOMER LIST (main view)
   // ============================================================
-  const filteredCustomers = customers; // Filter could be applied here based on filterStatus if data supported it
+  // Filter customers by status
+  const filteredCustomers = filterStatus === 'all' ? customers : customers.filter(c => {
+    // We don't have full status data in list, so use basic heuristics
+    if (filterStatus === 'cleared') return c.balance === 0 || c.total_outstanding === 0;
+    if (filterStatus === 'overdue') return c.has_overdue || c.overdue_count > 0;
+    if (filterStatus === 'active') return (c.active_plans_count || 0) > 0 || (c.balance && c.balance > 0);
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
