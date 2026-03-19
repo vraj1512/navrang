@@ -97,17 +97,11 @@ export const ViewProvider = ({ children }) => {
     return LIMITED_ROUTES.some(blocked => path === blocked || path.startsWith(blocked + '/'));
   };
 
-  // Legacy aliases for backward compat
   const value = {
     restricted,
     activateViewMode,
     deactivateViewMode,
     isRouteLimited,
-    // Legacy aliases so ProtectedRoute/Dashboard imports still work
-    panicMode: restricted,
-    activatePanicWithCode: activateViewMode,
-    deactivatePanic: deactivateViewMode,
-    isRouteBlocked: isRouteLimited,
   };
 
   return (
