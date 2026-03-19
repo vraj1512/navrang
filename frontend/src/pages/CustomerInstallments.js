@@ -339,6 +339,10 @@ const CustomerInstallments = () => {
       toast.error('Please fill all required fields');
       return;
     }
+    if (planForm.frequency === 'custom' && !planForm.custom_interval_days) {
+      toast.error('Please enter interval days for custom frequency');
+      return;
+    }
 
     try {
       const payload = {
@@ -433,7 +437,8 @@ const CustomerInstallments = () => {
         payment_date: paymentForm.payment_date,
         payment_type: paymentForm.payment_type || 'regular',
         payment_method: paymentForm.payment_method || 'cash',
-        notes: paymentForm.notes || ''
+        notes: paymentForm.notes || '',
+        idempotency_key: `${paymentForm.plan_id}-${paymentForm.amount}-${paymentForm.payment_date}-${Date.now()}`
       });
 
       // Save form values BEFORE clearing (needed for voucher)
