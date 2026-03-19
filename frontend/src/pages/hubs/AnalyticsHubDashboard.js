@@ -12,12 +12,15 @@ const AnalyticsHubDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
-    monthlyRevenue: 0,
-    growthRate: 0,
-    topCategory: '',
-    customerRetention: 0,
-    avgOrderValue: 0,
-    profitMargin: 0
+    totalCashPending: 0,
+    totalFinePending: 0,
+    todayEntries: 0,
+    monthEntries: 0,
+    entriesChangePercent: 0,
+    pendingApprovals: 0,
+    totalSuppliers: 0,
+    totalCustomers: 0,
+    overdueInstallments: 0
   });
 
   useEffect(() => {
@@ -30,12 +33,15 @@ const AnalyticsHubDashboard = () => {
       const metricsRes = await get('/analytics/dashboard-metrics').catch(() => ({ data: {} }));
       if (metricsRes.data) {
         setMetrics({
-          monthlyRevenue: metricsRes.data.monthly_revenue || 0,
-          growthRate: metricsRes.data.growth_rate || 0,
-          topCategory: metricsRes.data.top_category || 'N/A',
-          customerRetention: metricsRes.data.customer_retention || 0,
-          avgOrderValue: metricsRes.data.avg_order_value || 0,
-          profitMargin: metricsRes.data.profit_margin || 0
+          totalCashPending: metricsRes.data.total_cash_pending || 0,
+          totalFinePending: metricsRes.data.total_fine_pending || 0,
+          todayEntries: metricsRes.data.today_entries_count || 0,
+          monthEntries: metricsRes.data.month_entries_count || 0,
+          entriesChangePercent: metricsRes.data.entries_change_percent || 0,
+          pendingApprovals: metricsRes.data.pending_approvals_count || 0,
+          totalSuppliers: metricsRes.data.total_suppliers || 0,
+          totalCustomers: metricsRes.data.total_customers || 0,
+          overdueInstallments: metricsRes.data.overdue_installments || 0
         });
       }
     } catch (error) {
@@ -76,7 +82,7 @@ const AnalyticsHubDashboard = () => {
                 Analytics Hub
               </h1>
               <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
-                {metrics.growthRate >= 0 ? '+' : ''}{metrics.growthRate}% growth
+                {metrics.entriesChangePercent >= 0 ? '+' : ''}{metrics.entriesChangePercent}% vs last month
               </p>
             </div>
 
@@ -97,40 +103,41 @@ const AnalyticsHubDashboard = () => {
         {/* KPI Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sm:p-6 hover:shadow-lg transition-shadow">
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Monthly Revenue</p>
-            <p className="text-2xl sm:text-3xl font-bold text-blue-600 mt-2">{loading ? '...' : formatCurrency(metrics.monthlyRevenue)}</p>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Cash Pending</p>
+            <p className="text-2xl sm:text-3xl font-bold text-blue-600 mt-2">{loading ? '...' : formatCurrency(metrics.totalCashPending)}</p>
           </Card>
 
           <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sm:p-6 hover:shadow-lg transition-shadow">
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Growth</p>
-            <p className={`text-2xl sm:text-3xl font-bold mt-2 flex items-center gap-1 sm:gap-2 justify-center ${metrics.growthRate >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Entries This Month</p>
+            <p className={`text-2xl sm:text-3xl font-bold mt-2 flex items-center gap-1 sm:gap-2 ${metrics.entriesChangePercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>
               {loading ? '...' : (
                 <>
-                  {metrics.growthRate >= 0 ? <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" /> : <TrendingDown className="w-5 h-5 sm:w-6 sm:h-6" />}
-                  {metrics.growthRate >= 0 ? '+' : ''}{metrics.growthRate}%
+                  {metrics.entriesChangePercent >= 0 ? <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" /> : <TrendingDown className="w-5 h-5 sm:w-6 sm:h-6" />}
+                  {metrics.monthEntries}
                 </>
               )}
             </p>
           </Card>
 
           <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sm:p-6 hover:shadow-lg transition-shadow">
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Avg Order</p>
-            <p className="text-2xl sm:text-3xl font-bold text-cyan-600 mt-2">{loading ? '...' : formatCurrency(metrics.avgOrderValue)}</p>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Customers</p>
+            <p className="text-2xl sm:text-3xl font-bold text-cyan-600 mt-2">{loading ? '...' : metrics.totalCustomers}</p>
           </Card>
 
           <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sm:p-6 hover:shadow-lg transition-shadow">
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Profit Margin</p>
-            <p className="text-2xl sm:text-3xl font-bold text-indigo-600 mt-2">{loading ? '...' : `${metrics.profitMargin}%`}</p>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Pending Approvals</p>
+            <p className="text-2xl sm:text-3xl font-bold text-indigo-600 mt-2">{loading ? '...' : metrics.pendingApprovals}</p>
           </Card>
         </div>
 
-        {/* Top Category Card */}
+        {/* Fine Gold Pending Banner */}
         <div className="mb-6">
-          <Card className="bg-gradient-to-br from-blue-500 to-cyan-600 dark:from-blue-700 dark:to-cyan-800 p-4 sm:p-6 lg:p-8">
+          <Card className="bg-gradient-to-br from-amber-500 to-orange-600 dark:from-amber-700 dark:to-orange-800 p-4 sm:p-6 lg:p-8">
             <div className="flex items-center justify-between gap-4">
               <div className="flex-1">
-                <p className="text-blue-100 dark:text-blue-200 text-xs sm:text-sm uppercase mb-2">Top Performing Category</p>
-                <p className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold">{loading ? '...' : metrics.topCategory}</p>
+                <p className="text-amber-100 dark:text-amber-200 text-xs sm:text-sm uppercase mb-2">Fine Gold Pending (grams)</p>
+                <p className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold">{loading ? '...' : `${metrics.totalFinePending?.toFixed(3)}g`}</p>
+                <p className="text-amber-200 text-xs mt-1">Across all supplier accounts</p>
               </div>
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
                 <TrendingUp className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
