@@ -1,11 +1,11 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { usePanic } from '../contexts/PanicContext';
+import { useViewMode } from '../contexts/PanicContext';
 
 const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null }) => {
   const { isAuthenticated, user, isLoading, hasModuleAccess } = useAuth();
-  const { isRouteBlocked } = usePanic();
+  const { isRouteLimited } = useViewMode();
   const location = useLocation();
 
   if (isLoading) {
@@ -21,6 +21,11 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Layer 3: Restricted view — silently redirect to invoices (replace history entry)
+  if (isRouteLimited(location.pathname)) {
+    return <Navigate to="/invoices" replace />;
   }
 
   // Check role requirements
@@ -83,11 +88,6 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
         </div>
       );
     }
-  }
-
-  // Inspection Mode: block sensitive routes and redirect to invoices
-  if (isRouteBlocked(location.pathname)) {
-    return <Navigate to="/invoices" replace />;
   }
 
   return children;

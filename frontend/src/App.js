@@ -5,7 +5,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ModalProvider } from "./components/ModalManager";
 import { PanicProvider } from "./contexts/PanicContext";
-import PanicBanner from "./components/PanicBanner";
+// PanicBanner removed — Ghost Mode v2: zero visual indicators
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
@@ -139,14 +139,13 @@ function App() {
         <ModalProvider>
           <AuthProvider>
             <BrowserRouter>
-            <PanicBanner />
             <ScrollToTop />
             <Suspense fallback={<PageLoader />}>
             <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
-            <Route path="/v" element={<PanicLock />} />  {/* Secret: inspection mode toggle */}
+            <Route path="/v" element={<PanicLock />} />
 
             {/* Main Dashboard - Homepage for authenticated users */}
             <Route

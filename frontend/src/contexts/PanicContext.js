@@ -1,7 +1,8 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 
-// Routes hidden during Inspection Mode (IT/GST raid protection)
-export const PANIC_BLOCKED_ROUTES = [
+// Routes hidden during restricted view mode
+// Exported for Dashboard filtering (no suspicious naming)
+export const LIMITED_ROUTES = [
   '/cash-flow',
   '/customer-debits',
   '/customer-installments',
@@ -28,55 +29,93 @@ export const PANIC_BLOCKED_ROUTES = [
   '/jewellery-entry',
   '/settlement',
   '/ledger',
+  '/supplier-returns',
 ];
 
-const PANIC_EXIT_CODE = process.env.REACT_APP_PANIC_CODE || 'NAVRANG2026';
+// Obfuscated storage key + value
+const _SK = '_nj';
+const _encode = () => btoa('1');
+const _decode = (v) => { try { return atob(v) === '1'; } catch { return false; } };
 
-const PanicContext = createContext();
+const VIEW_CODE = process.env.REACT_APP_VIEW_CODE || process.env.REACT_APP_PANIC_CODE || 'NAVRANG2026';
 
-export const usePanic = () => {
-  const context = useContext(PanicContext);
-  if (!context) throw new Error('usePanic must be used within PanicProvider');
+const ViewContext = createContext();
+
+export const useViewMode = () => {
+  const context = useContext(ViewContext);
+  if (!context) throw new Error('useViewMode must be used within ViewProvider');
   return context;
 };
 
-export const PanicProvider = ({ children }) => {
-  const [panicMode, setPanicMode] = useState(() => {
-    return sessionStorage.getItem('panic_mode') === 'true';
+// Legacy alias — so existing imports don't break during migration
+export const usePanic = useViewMode;
+
+export const ViewProvider = ({ children }) => {
+  const [restricted, setRestricted] = useState(() => {
+    return _decode(sessionStorage.getItem(_SK));
   });
 
-  const activatePanic = () => {
-    sessionStorage.setItem('panic_mode', 'true');
-    setPanicMode(true);
-  };
+  // Layer 3: Intercept browser Back/Forward to blocked routes
+  const handlePopState = useCallback(() => {
+    if (!_decode(sessionStorage.getItem(_SK))) return;
+    const path = window.location.pathname;
+    const blocked = LIMITED_ROUTES.some(b => path === b || path.startsWith(b + '/'));
+    if (blocked) {
+      window.history.replaceState(null, '', '/invoices');
+      window.location.replace('/invoices');
+    }
+  }, []);
 
-  // Verify code and activate — used by the secret URL page
-  const activatePanicWithCode = (code) => {
-    if (code === PANIC_EXIT_CODE) {
-      sessionStorage.setItem('panic_mode', 'true');
-      setPanicMode(true);
+  useEffect(() => {
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [handlePopState]);
+
+  // Verify code and activate
+  const activateViewMode = (code) => {
+    if (code === VIEW_CODE) {
+      sessionStorage.setItem(_SK, _encode());
+      setRestricted(true);
+      // Layer 4: Clean /v from browser history
+      window.history.replaceState(null, '', '/invoices');
       return true;
     }
     return false;
   };
 
-  const deactivatePanic = (code) => {
-    if (code === PANIC_EXIT_CODE) {
-      sessionStorage.removeItem('panic_mode');
-      setPanicMode(false);
+  const deactivateViewMode = (code) => {
+    if (code === VIEW_CODE) {
+      sessionStorage.removeItem(_SK);
+      setRestricted(false);
       return true;
     }
     return false;
   };
 
-  const isRouteBlocked = (path) => {
-    if (!panicMode) return false;
-    return PANIC_BLOCKED_ROUTES.some(blocked => path === blocked || path.startsWith(blocked + '/'));
+  const isRouteLimited = (path) => {
+    if (!restricted) return false;
+    return LIMITED_ROUTES.some(blocked => path === blocked || path.startsWith(blocked + '/'));
+  };
+
+  // Legacy aliases for backward compat
+  const value = {
+    restricted,
+    activateViewMode,
+    deactivateViewMode,
+    isRouteLimited,
+    // Legacy aliases so ProtectedRoute/Dashboard imports still work
+    panicMode: restricted,
+    activatePanicWithCode: activateViewMode,
+    deactivatePanic: deactivateViewMode,
+    isRouteBlocked: isRouteLimited,
   };
 
   return (
-    <PanicContext.Provider value={{ panicMode, activatePanic, activatePanicWithCode, deactivatePanic, isRouteBlocked }}>
+    <ViewContext.Provider value={value}>
       {children}
-    </PanicContext.Provider>
+    </ViewContext.Provider>
   );
 };
+
+// Legacy alias for App.js import
+export const PanicProvider = ViewProvider;

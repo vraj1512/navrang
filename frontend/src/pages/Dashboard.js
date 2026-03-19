@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { usePanic, PANIC_BLOCKED_ROUTES } from '../contexts/PanicContext';
+import { useViewMode, LIMITED_ROUTES } from '../contexts/PanicContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
@@ -26,7 +26,47 @@ import {
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
-  const { panicMode } = usePanic();
+  const { restricted, deactivateViewMode } = useViewMode();
+
+  // Layer 6: Hidden tap-5x exit gesture on shop name
+  const tapCountRef = useRef(0);
+  const tapTimerRef = useRef(null);
+  const [showHiddenInput, setShowHiddenInput] = useState(false);
+  const [hiddenCode, setHiddenCode] = useState('');
+  const hiddenInputRef = useRef(null);
+  const hiddenTimeoutRef = useRef(null);
+
+  const handleShopNameTap = () => {
+    if (!restricted) return; // Only works in restricted mode
+    tapCountRef.current++;
+    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = setTimeout(() => { tapCountRef.current = 0; }, 3000);
+    if (tapCountRef.current >= 5) {
+      tapCountRef.current = 0;
+      setShowHiddenInput(true);
+      // Auto-hide after 10 seconds
+      if (hiddenTimeoutRef.current) clearTimeout(hiddenTimeoutRef.current);
+      hiddenTimeoutRef.current = setTimeout(() => {
+        setShowHiddenInput(false);
+        setHiddenCode('');
+      }, 10000);
+      setTimeout(() => hiddenInputRef.current?.focus(), 100);
+    }
+  };
+
+  const handleHiddenExit = (e) => {
+    e.preventDefault();
+    if (!hiddenCode) return;
+    const ok = deactivateViewMode(hiddenCode);
+    if (ok) {
+      setShowHiddenInput(false);
+      setHiddenCode('');
+      window.location.reload();
+    } else {
+      setShowHiddenInput(false);
+      setHiddenCode('');
+    }
+  };
 
   // Redirect to role-based dashboard
   useEffect(() => {
@@ -119,8 +159,8 @@ const Dashboard = () => {
     navigate('/login');
   };
 
-  // Filter helper: hide blocked paths during inspection mode
-  const isVisible = (path) => !panicMode || !PANIC_BLOCKED_ROUTES.some(b => path === b || path.startsWith(b + '/'));
+  // Filter helper: hide limited paths in restricted view
+  const isVisible = (path) => !restricted || !LIMITED_ROUTES.some(b => path === b || path.startsWith(b + '/'));
 
   // Quick Actions - For staff adding stock
   const quickActionsAll = [
@@ -192,10 +232,12 @@ const Dashboard = () => {
   const adminModules = adminModulesAll.filter(m => isVisible(m.path));
 
   // Search modules - organized by category for GlobalSearch
+  // Filter by visibility so restricted view hides them from search too
+  const filterMods = (mods) => mods.filter(m => isVisible(m.path));
   const searchModules = [
     {
       title: 'Quick Actions',
-      modules: [
+      modules: filterMods([
         { title: 'New Invoice / POS', path: '/pos', icon: IndianRupee },
         { title: 'Advance Money', path: '/advance-money', icon: Wallet },
         { title: 'Pending Bills', path: '/gst-queue', icon: Clock },
@@ -207,7 +249,7 @@ const Dashboard = () => {
         { title: 'Cash Flow', path: '/cash-flow', icon: Wallet },
         { title: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck },
         { title: 'Trash', path: '/trash', icon: Trash2 }
-      ]
+      ])
     },
     {
       title: 'Hubs',
@@ -215,7 +257,7 @@ const Dashboard = () => {
     },
     {
       title: 'Modules',
-      modules: [
+      modules: filterMods([
         { title: 'All Orders', path: '/orders', icon: Package },
         { title: 'Suppliers', path: '/suppliers', icon: Users },
         { title: 'Customers', path: '/customers', icon: Users },
@@ -234,11 +276,11 @@ const Dashboard = () => {
         { title: 'Scan Entry', path: '/orders/scan', icon: ScanLine },
         { title: 'Order Templates', path: '/orders/templates', icon: Copy },
         { title: 'Gold Inventory', path: '/inventory', icon: Coins }
-      ]
+      ])
     },
     ...(isAdmin() ? [{
       title: 'Admin',
-      modules: [
+      modules: filterMods([
         { title: 'Notifications (Approvals)', path: '/notifications', icon: Bell },
         { title: 'Users', path: '/users', icon: Users },
         { title: 'Gold Rates', path: '/gold-rates', icon: IndianRupee },
@@ -247,9 +289,9 @@ const Dashboard = () => {
         { title: 'Data Management', path: '/data-management', icon: Database },
         { title: 'Purge Module', path: '/purge', icon: Trash2 },
         { title: 'R2 Images', path: '/r2-images', icon: Image }
-      ]
+      ])
     }] : [])
-  ];
+  ].filter(g => g.modules.length > 0);
 
   // Role checker for search
   const hasSearchRole = (roles) => !roles || roles.length === 0 || isAdmin();
@@ -260,10 +302,10 @@ const Dashboard = () => {
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
         <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <img src="/logo96.png" alt="Navrang" className="w-10 h-10 sm:w-12 sm:h-12" />
-              <div className="hidden sm:block">
-                <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white">Navrang Jewellers</h1>
+            <div className="flex items-center gap-2" onClick={handleShopNameTap}>
+              <img src="/logo96.png" alt="Navrang" className="w-10 h-10 sm:w-12 sm:h-12 select-none" />
+              <div className="hidden sm:block" onClick={handleShopNameTap}>
+                <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white select-none cursor-default">Navrang Jewellers</h1>
               </div>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
@@ -529,6 +571,25 @@ const Dashboard = () => {
           </div>
         </div>
       </main>
+
+      {/* Layer 6: Hidden exit input — appears briefly after 5x tap on shop name */}
+      {showHiddenInput && (
+        <form
+          onSubmit={handleHiddenExit}
+          className="fixed bottom-4 right-4 z-[9999] transition-opacity"
+          style={{ opacity: showHiddenInput ? 1 : 0 }}
+        >
+          <input
+            ref={hiddenInputRef}
+            type="password"
+            value={hiddenCode}
+            onChange={e => setHiddenCode(e.target.value)}
+            autoComplete="off"
+            className="w-32 bg-transparent border-b border-gray-200 text-xs text-gray-400 py-1 px-2 focus:outline-none tracking-widest"
+            placeholder="..."
+          />
+        </form>
+      )}
 
       {/* Biometric Setup Modal */}
       <BiometricSetupModal
