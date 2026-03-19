@@ -77,7 +77,8 @@ const CustomerInstallments = () => {
 
   const [planForm, setPlanForm] = useState({
     customer_id: '', total_amount: '', installment_amount: '',
-    frequency: 'monthly', due_day: '', start_date: ''
+    frequency: 'monthly', due_day: '', start_date: '',
+    custom_interval_days: ''
   });
 
   const [paymentForm, setPaymentForm] = useState({
@@ -340,17 +341,23 @@ const CustomerInstallments = () => {
     }
 
     try {
-      await post('/installment-plans', {
+      const payload = {
         ...planForm,
         total_amount: parseFloat(planForm.total_amount),
         installment_amount: parseFloat(planForm.installment_amount),
         due_day: parseInt(planForm.due_day)
-      });
+      };
+      if (planForm.frequency === 'custom' && planForm.custom_interval_days) {
+        payload.custom_interval_days = parseInt(planForm.custom_interval_days);
+      } else {
+        delete payload.custom_interval_days;
+      }
+      await post('/installment-plans', payload);
 
       setPlanForm({
         customer_id: selectedCustomer?.id || '',
         total_amount: '', installment_amount: '', frequency: 'monthly',
-        due_day: '', start_date: ''
+        due_day: '', start_date: '', custom_interval_days: ''
       });
       setShowAddPlanModal(false);
       toast.success('Installment plan created successfully');
@@ -366,6 +373,48 @@ const CustomerInstallments = () => {
   const handlePlanSelect = async (plan) => {
     setSelectedPlan(plan);
     await fetchPlanDetails(plan.id);
+  };
+
+  // Delete Plan
+  const handleDeletePlan = (plan) => {
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Installment Plan',
+      description: `Delete "${plan.customer_name || 'this'}" plan of ${formatCurrency(plan.total_amount)}? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`/installment-plans/${plan.id}`);
+          toast.success('Plan deleted');
+          setSelectedPlan(null);
+          if (selectedCustomer) await fetchCustomerData(selectedCustomer.id);
+        } catch (error) {
+          toast.error(error.response?.data?.detail || 'Failed to delete plan');
+        }
+      }
+    });
+  };
+
+  // Delete Payment
+  const handleDeletePayment = (payment) => {
+    setConfirmDialog({
+      open: true,
+      title: 'Delete Payment',
+      description: `Delete payment of ${formatCurrency(payment.amount)} from ${new Date(payment.payment_date).toLocaleDateString('en-IN')}? The plan balance will be recalculated.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+      onConfirm: async () => {
+        try {
+          await del(`/installment-payments/${payment.id}`);
+          toast.success('Payment deleted');
+          if (selectedPlan) await fetchPlanDetails(selectedPlan.id);
+          if (selectedCustomer) await fetchCustomerData(selectedCustomer.id);
+        } catch (error) {
+          toast.error(error.response?.data?.detail || 'Failed to delete payment');
+        }
+      }
+    });
   };
 
   // Payment Operations
@@ -635,7 +684,8 @@ const CustomerInstallments = () => {
 
   // Plan computed info
   const getPlanFrequencyLabel = (plan) => {
-    const freq = plan.frequency === 'monthly' ? 'Monthly' : plan.frequency === 'weekly' ? 'Weekly' : 'Custom';
+    const freqMap = { monthly: 'Monthly', weekly: 'Weekly', yearly: 'Yearly', custom: `Every ${plan.custom_interval_days || 30}d` };
+    const freq = freqMap[plan.frequency] || 'Monthly';
     return `${freq} . ${formatCurrency(plan.installment_amount, false)} . Due ${plan.due_day || '--'}th`;
   };
 
@@ -652,6 +702,10 @@ const CustomerInstallments = () => {
       endDate.setMonth(endDate.getMonth() + numInstallments);
     } else if (planForm.frequency === 'weekly') {
       endDate.setDate(endDate.getDate() + numInstallments * 7);
+    } else if (planForm.frequency === 'custom' && planForm.custom_interval_days) {
+      endDate.setDate(endDate.getDate() + numInstallments * parseInt(planForm.custom_interval_days));
+    } else if (planForm.frequency === 'yearly') {
+      endDate.setFullYear(endDate.getFullYear() + numInstallments);
     } else {
       endDate.setMonth(endDate.getMonth() + numInstallments);
     }
@@ -812,6 +866,13 @@ const CustomerInstallments = () => {
                     <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#D1FAE5] text-[#059669]">
                       Paid
                     </span>
+                    <button
+                      onClick={() => handleDeletePayment(payment)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#FEE2E2] transition-colors flex-shrink-0"
+                      title="Delete payment"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
+                    </button>
                   </div>
                 ))}
 
@@ -1051,6 +1112,12 @@ const CustomerInstallments = () => {
                               className="flex-1 py-2.5 rounded-xl border border-[#E5E1DB] text-[#1A1A1A] text-[13px] font-semibold hover:bg-[#F8F6F2] transition-colors"
                             >
                               View Details
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleDeletePlan(plan); }}
+                              className="w-10 py-2.5 rounded-xl border border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2] transition-colors flex items-center justify-center"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </div>
@@ -1528,7 +1595,7 @@ const CustomerInstallments = () => {
               <div>
                 <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Frequency</label>
                 <div className="flex gap-2">
-                  {['monthly', 'weekly', 'custom'].map((freq) => (
+                  {['monthly', 'weekly', 'yearly', 'custom'].map((freq) => (
                     <button
                       key={freq}
                       type="button"
@@ -1544,6 +1611,23 @@ const CustomerInstallments = () => {
                   ))}
                 </div>
               </div>
+
+              {/* Custom interval input */}
+              {planForm.frequency === 'custom' && (
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Interval (days)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={planForm.custom_interval_days}
+                    onChange={(e) => setPlanForm({ ...planForm, custom_interval_days: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[15px] focus:border-[#D4A843] focus:ring-1 focus:ring-[#D4A843] outline-none"
+                    placeholder="E.g. 15 for every 15 days"
+                    required
+                  />
+                </div>
+              )}
 
               {/* Info banner */}
               {computePlanInfo() && (

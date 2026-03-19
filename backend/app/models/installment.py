@@ -3,7 +3,7 @@
 import uuid
 import logging
 import calendar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from dateutil.relativedelta import relativedelta
 from typing import Optional
 from pydantic import BaseModel, Field, validator
@@ -17,8 +17,9 @@ class InstallmentPlan(BaseModel):
     customer_name: str
     total_amount: float
     installment_amount: float
-    frequency: str  # "monthly", "weekly", "yearly"
+    frequency: str  # "monthly", "weekly", "yearly", "custom"
     due_day: int  # Day of month (1-31) or week (1-7)
+    custom_interval_days: Optional[int] = None  # For custom frequency
     start_date: str
     end_date: Optional[str] = None
     total_installments: Optional[int] = None
@@ -42,6 +43,7 @@ class InstallmentPlanCreate(BaseModel):
     installment_amount: float = Field(..., gt=0, le=100_000_000)
     frequency: str
     due_day: int = Field(..., ge=1, le=31)
+    custom_interval_days: Optional[int] = Field(None, ge=1, le=365)
     start_date: str
     end_date: Optional[str] = None
     # SECURITY: Version for optimistic locking
@@ -49,7 +51,7 @@ class InstallmentPlanCreate(BaseModel):
 
     @validator('frequency')
     def validate_frequency(cls, v):
-        valid_frequencies = ['monthly', 'weekly', 'yearly']
+        valid_frequencies = ['monthly', 'weekly', 'yearly', 'custom']
         if v not in valid_frequencies:
             raise ValueError(f'Frequency must be one of: {", ".join(valid_frequencies)}')
         return v
@@ -157,9 +159,12 @@ def generate_installment_schedule(plan_data):
                 # If first installment due date is before start date, move to next month
                 due_date = (due_date.replace(day=1) + relativedelta(months=1)).replace(day=min(plan_data["due_day"], calendar.monthrange(due_date.year, due_date.month)[1]))
         else:
-            # For weekly/yearly, add the interval
+            # For weekly/yearly/custom, add the interval
             if plan_data["frequency"] == "weekly":
                 due_date = current_date + relativedelta(weeks=i)
+            elif plan_data["frequency"] == "custom":
+                interval_days = plan_data.get("custom_interval_days", 30)
+                due_date = current_date + timedelta(days=interval_days * i)
             else:  # yearly
                 due_date = current_date + relativedelta(years=i)
 
@@ -185,6 +190,9 @@ def generate_installment_schedule(plan_data):
             current_date = (current_date.replace(day=1) + relativedelta(months=1))
         elif plan_data["frequency"] == "weekly":
             current_date = current_date + relativedelta(weeks=1)
+        elif plan_data["frequency"] == "custom":
+            interval_days = plan_data.get("custom_interval_days", 30)
+            current_date = current_date + timedelta(days=interval_days)
         else:  # yearly
             current_date = current_date + relativedelta(years=1)
 
