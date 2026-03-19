@@ -23,6 +23,11 @@ export const PANIC_BLOCKED_ROUTES = [
   '/notifications',
   '/master-ledger-analytics',
   '/jewellery-card',
+  '/suppliers',
+  '/supplier-master',
+  '/jewellery-entry',
+  '/settlement',
+  '/ledger',
 ];
 
 const PANIC_EXIT_CODE = process.env.REACT_APP_PANIC_CODE || 'NAVRANG2026';
