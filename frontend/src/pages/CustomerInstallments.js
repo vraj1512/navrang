@@ -2,12 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import Header from '../components/Header';
-import BillingPipeline from '../components/billing/BillingPipeline';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Card } from '../components/ui/card';
 import {
   get, post, put, del,
   createCustomerDebit, getCustomerDebits, updateCustomerDebit, deleteCustomerDebit,
@@ -16,8 +10,24 @@ import {
 import { formatCurrency } from '../utils/numberToWords';
 import { generateVoucherImage } from '../utils/voucherGenerator';
 import Pagination from '../components/Pagination';
-import { Search, X, Plus, Edit2, Trash2, Calendar, Bell, DollarSign, CheckCircle, AlertCircle } from 'lucide-react';
+import {
+  Search, X, Plus, Edit2, Trash2, Calendar, Bell, DollarSign, CheckCircle,
+  AlertCircle, ChevronLeft, MoreVertical, Clock, CreditCard, Banknote,
+  Smartphone, Building2, Eye, Download
+} from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
+
+// Avatar gradient pairs based on first letter
+const getAvatarGradient = (name) => {
+  if (!name) return ['#D4A843', '#B8860B'];
+  const ch = name.charAt(0).toUpperCase();
+  if (ch >= 'A' && ch <= 'D') return ['#D4A843', '#B8860B'];
+  if (ch >= 'E' && ch <= 'H') return ['#6366F1', '#4F46E5'];
+  if (ch >= 'I' && ch <= 'L') return ['#059669', '#047857'];
+  if (ch >= 'M' && ch <= 'P') return ['#EC4899', '#DB2777'];
+  if (ch >= 'Q' && ch <= 'T') return ['#F59E0B', '#D97706'];
+  return ['#8B5CF6', '#7C3AED'];
+};
 
 const CustomerInstallments = () => {
   const navigate = useNavigate();
@@ -47,6 +57,7 @@ const CustomerInstallments = () => {
   // UI state
   const [activeTab, setActiveTab] = useState('installments');
   const [viewMode, setViewMode] = useState('grid');
+  const [filterStatus, setFilterStatus] = useState('all');
 
   // ============ INLINE MODAL STATES ============
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
@@ -591,427 +602,768 @@ const CustomerInstallments = () => {
     return Math.min((paid / total) * 100, 100);
   };
 
-  // Loading state
+  // Compute summary stats for customer list
+  const computeCustomerStats = () => {
+    let totalDue = 0;
+    let overdueCount = 0;
+    let activePlans = 0;
+    // These are rough estimates from customer list - real data comes from detail view
+    return { totalDue, overdueCount, activePlans };
+  };
+
+  // Determine debit status
+  const getDebitStatus = (debit) => {
+    const remaining = debit.remaining_amount !== undefined ? debit.remaining_amount : debit.debit_amount;
+    if (remaining <= 0 || debit.status === 'cleared' || debit.status === 'paid') return 'cleared';
+    if (debit.due_date && new Date(debit.due_date) < new Date()) return 'overdue';
+    return 'pending';
+  };
+
+  // Plan computed info
+  const getPlanFrequencyLabel = (plan) => {
+    const freq = plan.frequency === 'monthly' ? 'Monthly' : plan.frequency === 'weekly' ? 'Weekly' : 'Custom';
+    return `${freq} . ${formatCurrency(plan.installment_amount, false)} . Due ${plan.due_day || '--'}th`;
+  };
+
+  // Compute plan info for create plan modal
+  const computePlanInfo = () => {
+    if (!planForm.total_amount || !planForm.installment_amount) return null;
+    const total = parseFloat(planForm.total_amount);
+    const inst = parseFloat(planForm.installment_amount);
+    if (!total || !inst || inst <= 0) return null;
+    const numInstallments = Math.ceil(total / inst);
+    const startDate = planForm.start_date ? new Date(planForm.start_date) : new Date();
+    const endDate = new Date(startDate);
+    if (planForm.frequency === 'monthly') {
+      endDate.setMonth(endDate.getMonth() + numInstallments);
+    } else if (planForm.frequency === 'weekly') {
+      endDate.setDate(endDate.getDate() + numInstallments * 7);
+    } else {
+      endDate.setMonth(endDate.getMonth() + numInstallments);
+    }
+    return {
+      numInstallments,
+      endDate: endDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+    };
+  };
+
+  // ============================================================
+  //  LOADING STATE
+  // ============================================================
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8F6F2] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600 mx-auto"></div>
-          <p className="mt-4 text-amber-700 dark:text-amber-400 font-medium">Loading customer data...</p>
+          <div className="w-12 h-12 rounded-full border-4 border-[#E5E1DB] border-t-[#D4A843] animate-spin mx-auto" />
+          <p className="mt-4 text-[#6B7280] font-medium text-sm">Loading customer data...</p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      <BillingPipeline active="udhar" />
-      <Header
-        title="Udhar / Customer Installments"
-        subtitle="Pending payments, installments, and credit records"
-      />
+  // ============================================================
+  //  SCREEN 3: PLAN DETAIL VIEW
+  // ============================================================
+  if (selectedCustomer && selectedPlan) {
+    const progress = calculateProgress(selectedPlan.paid_amount, selectedPlan.total_amount);
+    const circumference = 2 * Math.PI * 56; // radius 56 for 140x140 viewBox
+    const strokeDashoffset = circumference - (progress / 100) * circumference;
+    const paidCount = installmentPayments.length;
+    const totalInstallments = selectedPlan.total_amount && selectedPlan.installment_amount
+      ? Math.ceil(selectedPlan.total_amount / selectedPlan.installment_amount)
+      : 0;
 
-      <div className="container mx-auto px-4 py-6 space-y-6">
-
-        {/* Customer Selection Section */}
-        <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Customers</h2>
-            <Button
-              onClick={() => setShowAddCustomerModal(true)}
-              className="bg-amber-600 hover:bg-amber-700 text-white"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Customer
-            </Button>
-          </div>
-
-          {/* Search */}
-          <form onSubmit={handleSearch} className="flex gap-2 mb-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
-              <Input
-                type="text"
-                placeholder="Search customers by name or contact..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-10 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-              />
+    return (
+      <div className="min-h-screen bg-[#F8F6F2]">
+        {/* Header */}
+        <div className="bg-white border-b border-[#E5E1DB] px-4 py-3">
+          <div className="flex items-center justify-between max-w-lg mx-auto">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setSelectedPlan(null)}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+              </button>
+              <div>
+                <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">
+                  {selectedPlan.description || 'Installment Plan'}
+                </h1>
+                <p className="text-[13px] text-[#6B7280]">{selectedCustomer.name}</p>
+              </div>
             </div>
-            <Button type="submit" className="bg-amber-600 hover:bg-amber-700">
-              Search
-            </Button>
-            {searchInput && (
-              <Button type="button" variant="outline" onClick={handleClearSearch}>
-                Clear
-              </Button>
-            )}
-          </form>
+            <button
+              onClick={() => openReminderModal('plan', selectedPlan)}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+            >
+              <Bell className="w-5 h-5 text-[#6B7280]" />
+            </button>
+          </div>
+        </div>
 
-          {/* Customer List */}
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {loading ? (
-              <div className="text-center py-8 text-gray-600 dark:text-gray-400">Loading...</div>
-            ) : customers.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 dark:text-gray-400">No customers found</div>
-            ) : (
-              customers.map((customer) => (
-                <div
-                  key={customer.id}
-                  className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                    selectedCustomer?.id === customer.id
-                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                      : 'border-gray-200 hover:border-amber-300 bg-white dark:bg-gray-800'
-                  }`}
-                  onClick={() => handleCustomerSelect(customer)}
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-white">{customer.name}</h3>
-                      {customer.contact && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400">{customer.contact}</p>
-                      )}
-                      {customer.address && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400">{customer.address}</p>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditCustomer(customer);
-                        }}
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteCustomer(customer.id);
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
+        <div className="max-w-lg mx-auto px-4 py-5 space-y-5 pb-28">
+          {/* Ring Chart */}
+          <div className="flex justify-center">
+            <div className="relative w-[140px] h-[140px]">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128">
+                <circle cx="64" cy="64" r="56" fill="none" stroke="#E5E1DB" strokeWidth="8" />
+                <circle
+                  cx="64" cy="64" r="56" fill="none"
+                  stroke={progress >= 100 ? '#059669' : '#D4A843'}
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className="transition-all duration-700"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-bold text-[#1A1A1A]">{Math.round(progress)}%</span>
+                <span className="text-xs text-[#6B7280]">complete</span>
+              </div>
+            </div>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex justify-center mt-4">
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-              />
+          {/* Stats Row */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
+              <p className="text-[15px] font-bold text-[#1A1A1A]">
+                {formatCurrency(selectedPlan.installment_amount, false)}
+              </p>
+              <p className="text-[11px] text-[#6B7280] mt-0.5">Per {selectedPlan.frequency === 'weekly' ? 'Week' : 'Month'}</p>
+            </div>
+            <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
+              <p className="text-[15px] font-bold text-[#D4A843]">
+                {paidCount}/{totalInstallments}
+              </p>
+              <p className="text-[11px] text-[#6B7280] mt-0.5">Installments</p>
+            </div>
+            <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
+              <p className="text-[15px] font-bold text-[#DC2626]">
+                {formatCurrency(selectedPlan.remaining_amount || 0, false)}
+              </p>
+              <p className="text-[11px] text-[#6B7280] mt-0.5">Remaining</p>
+            </div>
+          </div>
+
+          {/* Payment History */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Payment History</h3>
+              <span className="text-[13px] text-[#6B7280]">{installmentPayments.length} payments</span>
+            </div>
+
+            <div className="space-y-2">
+              {installmentPayments.length === 0 && installmentSchedule.length === 0 && (
+                <div className="text-center py-8">
+                  <p className="text-[#9CA3AF] text-sm">No payments recorded yet</p>
+                </div>
+              )}
+
+              {/* Paid payments */}
+              {installmentPayments.map((payment) => (
+                <div key={payment.id} className="bg-white rounded-xl border border-[#E5E1DB] p-3.5 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-[#D1FAE5] flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="w-4.5 h-4.5 text-[#059669]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-semibold text-[#1A1A1A]">
+                      {formatCurrency(payment.amount, false)} — {(payment.payment_method || 'Cash').charAt(0).toUpperCase() + (payment.payment_method || 'cash').slice(1)}
+                    </p>
+                    <p className="text-[12px] text-[#9CA3AF]">{formatDate(payment.payment_date)}</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#D1FAE5] text-[#059669]">
+                    Paid
+                  </span>
+                </div>
+              ))}
+
+              {/* Due schedule entries */}
+              {installmentSchedule
+                .filter(s => s.status !== 'paid')
+                .slice(0, 3)
+                .map((entry, idx) => (
+                <div key={`schedule-${idx}`} className="bg-[#FEF2F2] rounded-xl border border-[#FECACA] p-3.5 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-[#FEE2E2] flex items-center justify-center flex-shrink-0">
+                    <Clock className="w-4.5 h-4.5 text-[#DC2626]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-semibold text-[#DC2626]">
+                      {formatCurrency(entry.amount || selectedPlan.installment_amount, false)} — Due
+                    </p>
+                    <p className="text-[12px] text-[#DC2626]/60">{formatDate(entry.due_date)}</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FEE2E2] text-[#DC2626]">
+                    Due
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* FAB - Record Payment */}
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#F8F6F2] via-[#F8F6F2] to-transparent pt-8">
+          <div className="max-w-lg mx-auto">
+            <button
+              onClick={() => openPaymentModal(selectedPlan)}
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+            >
+              Record Payment
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================
+  //  SCREEN 2: CUSTOMER DETAIL (Installments + Udhar tabs)
+  // ============================================================
+  if (selectedCustomer) {
+    const totalDue = customerBalance?.total_balance || 0;
+    const totalPaid = installmentPlans.reduce((sum, p) => sum + (p.paid_amount || 0), 0);
+    const udharDue = customerDebits.reduce((sum, d) => {
+      const rem = d.remaining_amount !== undefined ? d.remaining_amount : d.debit_amount;
+      return sum + (rem || 0);
+    }, 0);
+    const udharCleared = customerDebits.reduce((sum, d) => sum + (d.paid_amount || 0), 0);
+
+    return (
+      <div className="min-h-screen bg-[#F8F6F2]">
+        {/* Header */}
+        <div className="bg-white border-b border-[#E5E1DB] px-4 py-3">
+          <div className="flex items-center justify-between max-w-lg mx-auto">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  setSelectedCustomer(null);
+                  setInstallmentPlans([]);
+                  setCustomerDebits([]);
+                  setSelectedPlan(null);
+                  setActiveTab('installments');
+                }}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+              </button>
+              <div>
+                <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">{selectedCustomer.name}</h1>
+                <p className="text-[13px] text-[#6B7280]">{selectedCustomer.contact || 'No contact'}</p>
+              </div>
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEditCustomer(selectedCustomer);
+              }}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+            >
+              <MoreVertical className="w-5 h-5 text-[#6B7280]" />
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-lg mx-auto px-4 py-5 space-y-5">
+          {/* Summary Cards */}
+          {activeTab === 'installments' ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A] p-4">
+                <p className="text-[11px] font-medium text-[#92400E]/70 uppercase tracking-wide">Total Due</p>
+                <p className="text-xl font-bold text-[#92400E] mt-1">{formatCurrency(totalDue, false)}</p>
+              </div>
+              <div className="rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#A7F3D0] p-4">
+                <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Paid</p>
+                <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(totalPaid, false)}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-gradient-to-br from-[#FEE2E2] to-[#FECACA] p-4">
+                <p className="text-[11px] font-medium text-[#991B1B]/70 uppercase tracking-wide">Udhar Due</p>
+                <p className="text-xl font-bold text-[#991B1B] mt-1">{formatCurrency(udharDue, false)}</p>
+              </div>
+              <div className="rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#A7F3D0] p-4">
+                <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Cleared</p>
+                <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(udharCleared, false)}</p>
+              </div>
             </div>
           )}
-        </Card>
 
-        {/* Selected Customer Details */}
-        {selectedCustomer && (
-          <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{selectedCustomer.name}</h2>
-                {customerBalance && (
-                  <div className="mt-2 flex gap-4">
-                    <div className="text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">Total Balance: </span>
-                      <span className="font-semibold text-amber-600 dark:text-amber-400">
-                        ₹{customerBalance.total_balance?.toLocaleString('en-IN') || '0'}
-                      </span>
-                    </div>
+          {/* Tab Bar */}
+          <div className="flex border-b border-[#E5E1DB]">
+            <button
+              onClick={() => setActiveTab('installments')}
+              className={`flex-1 pb-3 text-[14px] font-semibold text-center relative transition-colors ${
+                activeTab === 'installments' ? 'text-[#D4A843]' : 'text-[#9CA3AF]'
+              }`}
+            >
+              Installments
+              {activeTab === 'installments' && (
+                <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#D4A843]" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('debits')}
+              className={`flex-1 pb-3 text-[14px] font-semibold text-center relative transition-colors ${
+                activeTab === 'debits' ? 'text-[#DC2626]' : 'text-[#9CA3AF]'
+              }`}
+            >
+              Udhar (Bills)
+              {activeTab === 'debits' && (
+                <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#DC2626]" />
+              )}
+            </button>
+          </div>
+
+          {/* ===== INSTALLMENTS TAB ===== */}
+          {activeTab === 'installments' && (
+            <div className="space-y-4">
+              {/* Section header */}
+              <div className="flex items-center gap-2">
+                <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Plans</h3>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF3C7] text-[#D97706]">
+                  {installmentPlans.length} plan{installmentPlans.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+
+              {installmentPlans.length === 0 ? (
+                <div className="text-center py-10">
+                  <div className="w-14 h-14 rounded-full bg-[#F8F6F2] flex items-center justify-center mx-auto mb-3">
+                    <DollarSign className="w-6 h-6 text-[#9CA3AF]" />
                   </div>
-                )}
-              </div>
-
-              {/* Tabs */}
-              <div className="flex gap-2">
-                <Button
-                  variant={activeTab === 'installments' ? 'default' : 'outline'}
-                  onClick={() => setActiveTab('installments')}
-                  className={activeTab === 'installments' ? 'bg-amber-600 hover:bg-amber-700' : ''}
-                >
-                  Installments ({installmentPlans.length})
-                </Button>
-                <Button
-                  variant={activeTab === 'debits' ? 'default' : 'outline'}
-                  onClick={() => setActiveTab('debits')}
-                  className={activeTab === 'debits' ? 'bg-amber-600 hover:bg-amber-700' : ''}
-                >
-                  Pending Bills ({customerDebits.length})
-                </Button>
-              </div>
-            </div>
-
-            {/* Installments Tab */}
-            {activeTab === 'installments' && (
-              <div className="space-y-4">
-                <div className="flex justify-end">
-                  <Button
-                    onClick={() => setShowAddPlanModal(true)}
-                    className="bg-amber-600 hover:bg-amber-700 text-white"
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Installment Plan
-                  </Button>
+                  <p className="text-[#6B7280] text-sm">No installment plans yet</p>
+                  <p className="text-[#9CA3AF] text-xs mt-1">Create one to get started</p>
                 </div>
+              ) : (
+                <div className="space-y-3">
+                  {installmentPlans.map((plan) => {
+                    const planProgress = calculateProgress(plan.paid_amount, plan.total_amount);
+                    const isCompleted = plan.status === 'completed' || planProgress >= 100;
+                    const isActive = plan.status === 'active' || (!isCompleted && plan.status !== 'overdue');
 
-                {installmentPlans.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                    No installment plans found. Add one to get started.
-                  </div>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {installmentPlans.map((plan) => (
-                      <Card
+                    return (
+                      <div
                         key={plan.id}
-                        className={`p-4 cursor-pointer transition-all ${
-                          selectedPlan?.id === plan.id
-                            ? 'ring-2 ring-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                            : 'hover:shadow-lg bg-white dark:bg-gray-800'
-                        }`}
-                        onClick={() => handlePlanSelect(plan)}
+                        className="rounded-2xl border border-[#E5E1DB] bg-white p-4 space-y-3"
                       >
-                        <div className="space-y-2">
-                          <div className="flex justify-between items-start">
-                            <h3 className="font-semibold text-gray-900 dark:text-white">Plan</h3>
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(plan.status)}`}>
-                              {plan.status || 'active'}
-                            </span>
+                        {/* Plan header */}
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[14px] font-semibold text-[#1A1A1A]">
+                              {plan.description || 'Installment Plan'}
+                            </p>
+                            <p className="text-[12px] text-[#9CA3AF] mt-0.5">
+                              {getPlanFrequencyLabel(plan)}
+                            </p>
                           </div>
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium flex-shrink-0 ml-2 ${
+                            isCompleted
+                              ? 'bg-[#D1FAE5] text-[#059669]'
+                              : plan.status === 'overdue'
+                                ? 'bg-[#FEE2E2] text-[#DC2626]'
+                                : 'bg-[#FEF3C7] text-[#D97706]'
+                          }`}>
+                            {isCompleted ? 'Completed' : plan.status === 'overdue' ? 'Overdue' : 'Active'}
+                          </span>
+                        </div>
 
-                          <div className="text-sm space-y-1">
-                            <p className="text-gray-600 dark:text-gray-400">
-                              Total: <span className="font-semibold">₹{plan.total_amount?.toLocaleString('en-IN')}</span>
+                        {/* Progress */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <p className="text-[13px]">
+                              <span className={`font-semibold ${isCompleted ? 'text-[#059669]' : 'text-[#059669]'}`}>
+                                {formatCurrency(plan.paid_amount || 0, false)} paid
+                              </span>
+                              <span className="text-[#9CA3AF]"> of {formatCurrency(plan.total_amount, false)}</span>
                             </p>
-                            <p className="text-gray-600 dark:text-gray-400">
-                              Installment: <span className="font-semibold">₹{plan.installment_amount?.toLocaleString('en-IN')}</span>
-                            </p>
-                            <p className="text-gray-600 dark:text-gray-400">
-                              Paid: <span className="font-semibold">₹{plan.paid_amount?.toLocaleString('en-IN') || '0'}</span>
-                            </p>
-                            {plan.remaining_amount !== undefined && (
-                              <p className="text-gray-600 dark:text-gray-400">
-                                Remaining: <span className="font-semibold text-amber-600">₹{plan.remaining_amount.toLocaleString('en-IN')}</span>
-                              </p>
-                            )}
+                            <span className="text-[12px] font-medium text-[#6B7280]">{Math.round(planProgress)}%</span>
                           </div>
+                          <div className="w-full h-2 rounded-full bg-[#E5E1DB]">
+                            <div
+                              className={`h-2 rounded-full transition-all duration-500 ${
+                                isCompleted ? 'bg-[#059669]' : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B]'
+                              }`}
+                              style={{ width: `${planProgress}%` }}
+                            />
+                          </div>
+                        </div>
 
-                          {/* Progress bar */}
-                          {plan.total_amount && (
-                            <div className="mt-2">
-                              <div className="w-full bg-gray-200 rounded-full h-2 dark:bg-gray-700">
-                                <div
-                                  className="bg-amber-600 h-2 rounded-full transition-all"
-                                  style={{ width: `${calculateProgress(plan.paid_amount, plan.total_amount)}%` }}
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="flex gap-2 pt-2">
-                            <Button
-                              size="sm"
+                        {/* Buttons */}
+                        <div className="flex gap-2 pt-1">
+                          {!isCompleted && (
+                            <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openPaymentModal(plan);
                               }}
-                              className="bg-green-600 hover:bg-green-700 text-white"
+                              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
                             >
-                              <DollarSign className="w-4 h-4 mr-1" />
-                              Pay
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openReminderModal('plan', plan);
-                              }}
-                            >
-                              <Bell className="w-4 h-4 mr-1" />
-                              Reminder
-                            </Button>
-                          </div>
+                              Record Payment
+                            </button>
+                          )}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePlanSelect(plan);
+                            }}
+                            className="flex-1 py-2.5 rounded-xl border border-[#E5E1DB] text-[#1A1A1A] text-[13px] font-semibold hover:bg-[#F8F6F2] transition-colors"
+                          >
+                            View Details
+                          </button>
                         </div>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-
-                {/* Payment History */}
-                {selectedPlan && installmentPayments.length > 0 && (
-                  <div className="mt-6">
-                    <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">Payment History</h3>
-                    <div className="space-y-2">
-                      {installmentPayments.map((payment) => (
-                        <div key={payment.id} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <p className="font-medium text-gray-900 dark:text-white">
-                                ₹{payment.amount?.toLocaleString('en-IN')}
-                              </p>
-                              <p className="text-sm text-gray-600 dark:text-gray-400">
-                                {formatDate(payment.payment_date)} • {payment.payment_method}
-                              </p>
-                            </div>
-                            <span className={`px-2 py-1 rounded text-xs ${getStatusColor('paid')}`}>
-                              Paid
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Debits Tab */}
-            {activeTab === 'debits' && (
-              <div className="space-y-4">
-                <div className="flex justify-end">
-                  <Button
-                    onClick={() => setShowDebitModal(true)}
-                    className="bg-amber-600 hover:bg-amber-700 text-white"
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Pending Bill
-                  </Button>
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
 
-                {customerDebits.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                    No pending bills found.
+              {/* Create New Plan */}
+              <button
+                onClick={() => setShowAddPlanModal(true)}
+                className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[#D4A843]/40 text-[#D4A843] text-[14px] font-semibold hover:bg-[#FFF8ED] transition-colors"
+              >
+                + Create New Plan
+              </button>
+            </div>
+          )}
+
+          {/* ===== UDHAR (DEBITS) TAB ===== */}
+          {activeTab === 'debits' && (
+            <div className="space-y-4">
+              {customerDebits.length === 0 ? (
+                <div className="text-center py-10">
+                  <div className="w-14 h-14 rounded-full bg-[#F8F6F2] flex items-center justify-center mx-auto mb-3">
+                    <AlertCircle className="w-6 h-6 text-[#9CA3AF]" />
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    {customerDebits.map((debit) => (
-                      <Card key={debit.id} className="p-4 bg-white dark:bg-gray-800">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-gray-900 dark:text-white">
+                  <p className="text-[#6B7280] text-sm">No pending bills</p>
+                  <p className="text-[#9CA3AF] text-xs mt-1">Add a bill to track udhar</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {customerDebits.map((debit) => {
+                    const status = getDebitStatus(debit);
+                    const remaining = debit.remaining_amount !== undefined ? debit.remaining_amount : debit.debit_amount;
+                    const isOverdue = status === 'overdue';
+                    const isCleared = status === 'cleared';
+
+                    return (
+                      <div
+                        key={debit.id}
+                        className={`rounded-2xl border bg-white p-4 space-y-3 ${
+                          isOverdue ? 'border-[#FECACA]' : isCleared ? 'border-[#A7F3D0]' : 'border-[#E5E1DB]'
+                        }`}
+                      >
+                        {/* Header */}
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[14px] font-semibold text-[#1A1A1A]">
                               {debit.description || 'Pending Bill'}
-                            </h4>
-                            <div className="mt-2 text-sm space-y-1">
-                              <p className="text-gray-600 dark:text-gray-400">
-                                Total: <span className="font-semibold">₹{debit.debit_amount?.toLocaleString('en-IN')}</span>
-                              </p>
-                              <p className="text-gray-600 dark:text-gray-400">
-                                Paid: <span className="font-semibold">₹{(debit.paid_amount || 0).toLocaleString('en-IN')}</span>
-                              </p>
-                              <p className="text-gray-600 dark:text-gray-400">
-                                Remaining: <span className="font-semibold text-amber-600">
-                                  ₹{(debit.remaining_amount !== undefined ? debit.remaining_amount : debit.debit_amount).toLocaleString('en-IN')}
-                                </span>
-                              </p>
-                              <p className="text-gray-600 dark:text-gray-400">
-                                Due: {formatDate(debit.due_date)}
-                              </p>
-                            </div>
+                            </p>
+                            <p className={`text-[12px] mt-0.5 ${isOverdue ? 'text-[#DC2626]' : 'text-[#9CA3AF]'}`}>
+                              Due: {formatDate(debit.due_date)}
+                            </p>
                           </div>
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              onClick={() => openDebitPaymentModal(debit)}
-                              className="bg-green-600 hover:bg-green-700 text-white"
-                            >
-                              <DollarSign className="w-4 h-4 mr-1" />
-                              Pay
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openReminderModal('debit', debit)}
-                            >
-                              <Bell className="w-4 h-4 mr-1" />
-                              Reminder
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => handleDeleteDebit(debit.id)}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                          <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
+                              isCleared
+                                ? 'bg-[#D1FAE5] text-[#059669]'
+                                : isOverdue
+                                  ? 'bg-[#FEE2E2] text-[#DC2626]'
+                                  : 'bg-[#FEF3C7] text-[#D97706]'
+                            }`}>
+                              {isCleared ? 'Cleared' : isOverdue ? 'Overdue' : 'Pending'}
+                            </span>
+                            {!isCleared && (
+                              <button
+                                onClick={() => handleDeleteDebit(debit.id)}
+                                className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#FEE2E2] transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
+                              </button>
+                            )}
                           </div>
                         </div>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </div>
+
+                        {/* Amount row */}
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="rounded-lg bg-[#FFF1F1] p-2 text-center">
+                            <p className="text-[10px] text-[#DC2626]/60 uppercase">Total</p>
+                            <p className="text-[13px] font-bold text-[#DC2626]">
+                              {formatCurrency(debit.debit_amount, false)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-[#F0FDF4] p-2 text-center">
+                            <p className="text-[10px] text-[#059669]/60 uppercase">Paid</p>
+                            <p className="text-[13px] font-bold text-[#059669]">
+                              {formatCurrency(debit.paid_amount || 0, false)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-[#FFF1F1] p-2 text-center">
+                            <p className="text-[10px] text-[#DC2626]/60 uppercase">Remaining</p>
+                            <p className="text-[13px] font-bold text-[#DC2626]">
+                              {formatCurrency(remaining, false)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Action buttons */}
+                        {!isCleared && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => openDebitPaymentModal(debit)}
+                              className={`flex-1 py-2.5 rounded-xl text-white text-[13px] font-semibold active:scale-[0.98] transition-transform ${
+                                isOverdue
+                                  ? 'bg-[#DC2626]'
+                                  : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B]'
+                              }`}
+                            >
+                              Record Payment
+                            </button>
+                            <button
+                              onClick={() => openReminderModal('debit', debit)}
+                              className="w-11 h-11 flex items-center justify-center rounded-xl border border-[#E5E1DB] hover:bg-[#F8F6F2] transition-colors"
+                            >
+                              <Bell className="w-4 h-4 text-[#6B7280]" />
+                            </button>
+                          </div>
+                        )}
+
+                        {isCleared && (
+                          <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#F0FDF4]">
+                            <CheckCircle className="w-4 h-4 text-[#059669]" />
+                            <span className="text-[13px] font-medium text-[#059669]">Fully Cleared</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Add New Bill */}
+              <button
+                onClick={() => setShowDebitModal(true)}
+                className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[#DC2626]/30 text-[#DC2626] text-[14px] font-semibold hover:bg-[#FFF1F1] transition-colors"
+              >
+                + Add New Bill (Udhar)
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================
+  //  SCREEN 1: CUSTOMER LIST (main view)
+  // ============================================================
+  const filteredCustomers = customers; // Filter could be applied here based on filterStatus if data supported it
+
+  return (
+    <div className="min-h-screen bg-[#F8F6F2]">
+      {/* Header */}
+      <div className="bg-white border-b border-[#E5E1DB] px-4 py-3">
+        <div className="flex items-center justify-between max-w-lg mx-auto">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+            </button>
+            <div>
+              <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">Installments & Udhar</h1>
+              <p className="text-[13px] text-[#6B7280]">{totalItems} customers</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setShowAddCustomerModal(true)}
+            className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D4A843] to-[#B8860B] flex items-center justify-center shadow-md shadow-[#D4A843]/20"
+          >
+            <Plus className="w-5 h-5 text-white" />
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
+        {/* Search Bar */}
+        <form onSubmit={handleSearch}>
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#9CA3AF]" />
+            <input
+              type="text"
+              placeholder="Search customers..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full pl-11 pr-10 py-3 rounded-xl bg-white border border-[#E5E1DB] text-[14px] text-[#1A1A1A] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] transition-all"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#E5E1DB] flex items-center justify-center"
+              >
+                <X className="w-3.5 h-3.5 text-[#6B7280]" />
+              </button>
             )}
-          </Card>
+          </div>
+        </form>
+
+        {/* Filter Chips */}
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'overdue', label: 'Overdue' },
+            { key: 'active', label: 'Active' },
+            { key: 'cleared', label: 'Cleared' },
+          ].map((filter) => (
+            <button
+              key={filter.key}
+              onClick={() => setFilterStatus(filter.key)}
+              className={`px-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-all ${
+                filterStatus === filter.key
+                  ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-sm'
+                  : 'bg-white border border-[#E5E1DB] text-[#6B7280] hover:border-[#D4A843]/40'
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Customer List */}
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="w-8 h-8 rounded-full border-3 border-[#E5E1DB] border-t-[#D4A843] animate-spin" />
+          </div>
+        ) : filteredCustomers.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center mx-auto mb-3 border border-[#E5E1DB]">
+              <Search className="w-7 h-7 text-[#9CA3AF]" />
+            </div>
+            <p className="text-[#6B7280] font-medium text-[15px]">No customers found</p>
+            <p className="text-[#9CA3AF] text-[13px] mt-1">Try a different search or add a new customer</p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredCustomers.map((customer) => {
+              const [gradFrom, gradTo] = getAvatarGradient(customer.name);
+              const initial = customer.name?.charAt(0)?.toUpperCase() || '?';
+
+              return (
+                <button
+                  key={customer.id}
+                  onClick={() => handleCustomerSelect(customer)}
+                  className="w-full rounded-[14px] border border-[#E5E1DB] bg-white p-4 flex items-center gap-3.5 text-left hover:border-[#D4A843]/40 active:scale-[0.99] transition-all"
+                >
+                  {/* Avatar */}
+                  <div
+                    className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0"
+                    style={{ background: `linear-gradient(135deg, ${gradFrom}, ${gradTo})` }}
+                  >
+                    <span className="text-white text-[17px] font-bold">{initial}</span>
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-semibold text-[#1A1A1A] truncate">{customer.name}</p>
+                    <p className="text-[12px] text-[#9CA3AF] truncate">
+                      {customer.contact || customer.address || 'No details'}
+                    </p>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditCustomer(customer);
+                      }}
+                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F8F6F2] transition-colors"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-[#9CA3AF]" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteCustomer(customer.id);
+                      }}
+                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#FEE2E2] transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#DC2626]/60" />
+                    </button>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex justify-center pt-2 pb-4">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          </div>
         )}
       </div>
 
-      {/* ============ INLINE MODALS ============ */}
+      {/* ============ BOTTOM SHEET MODALS ============ */}
 
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowAddCustomerModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Add Customer</h3>
-              <button
-                onClick={() => setShowAddCustomerModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddCustomerModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            {/* Handle bar */}
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleAddCustomer} className="p-6 space-y-4">
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Add Customer</h3>
+            </div>
+            <form onSubmit={handleAddCustomer} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="name" className="text-gray-900 dark:text-gray-100">Name *</Label>
-                <Input
-                  id="name"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
+                <input
+                  type="text"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                   required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  placeholder="Customer name"
                 />
               </div>
               <div>
-                <Label htmlFor="contact" className="text-gray-900 dark:text-gray-100">Contact</Label>
-                <Input
-                  id="contact"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
+                <input
+                  type="text"
                   value={customerForm.contact}
                   onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  placeholder="Phone number"
                 />
               </div>
               <div>
-                <Label htmlFor="address" className="text-gray-900 dark:text-gray-100">Address</Label>
-                <Input
-                  id="address"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
+                <input
+                  type="text"
                   value={customerForm.address}
                   onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  placeholder="Address"
                 />
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
-                  Add Customer
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowAddCustomerModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+              >
+                Add Customer
+              </button>
             </form>
           </div>
         </div>
@@ -1019,214 +1371,257 @@ const CustomerInstallments = () => {
 
       {/* Edit Customer Modal */}
       {showEditCustomerModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowEditCustomerModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Edit Customer</h3>
-              <button
-                onClick={() => setShowEditCustomerModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowEditCustomerModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleUpdateCustomer} className="p-6 space-y-4">
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Edit Customer</h3>
+            </div>
+            <form onSubmit={handleUpdateCustomer} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="edit-name" className="text-gray-900 dark:text-gray-100">Name *</Label>
-                <Input
-                  id="edit-name"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
+                <input
+                  type="text"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                   required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
               <div>
-                <Label htmlFor="edit-contact" className="text-gray-900 dark:text-gray-100">Contact</Label>
-                <Input
-                  id="edit-contact"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
+                <input
+                  type="text"
                   value={customerForm.contact}
                   onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
               <div>
-                <Label htmlFor="edit-address" className="text-gray-900 dark:text-gray-100">Address</Label>
-                <Input
-                  id="edit-address"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
+                <input
+                  type="text"
                   value={customerForm.address}
                   onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
-                  Update Customer
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowEditCustomerModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+              >
+                Update Customer
+              </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Add Installment Plan Modal */}
+      {/* Create Installment Plan Modal */}
       {showAddPlanModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowAddPlanModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Add Installment Plan</h3>
-              <button
-                onClick={() => setShowAddPlanModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddPlanModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleAddPlan} className="p-6 space-y-4">
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Create Installment Plan</h3>
+              <p className="text-[13px] text-[#9CA3AF] mt-0.5">for {selectedCustomer?.name}</p>
+            </div>
+            <form onSubmit={handleAddPlan} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="total_amount" className="text-gray-900 dark:text-gray-100">Total Amount *</Label>
-                <Input
-                  id="total_amount"
-                  type="number"
-                  value={planForm.total_amount}
-                  onChange={(e) => setPlanForm({ ...planForm, total_amount: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
-              </div>
-              <div>
-                <Label htmlFor="installment_amount" className="text-gray-900 dark:text-gray-100">Installment Amount *</Label>
-                <Input
-                  id="installment_amount"
-                  type="number"
-                  value={planForm.installment_amount}
-                  onChange={(e) => setPlanForm({ ...planForm, installment_amount: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Total Amount *</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold">&#8377;</span>
+                  <input
+                    type="number"
+                    value={planForm.total_amount}
+                    onChange={(e) => setPlanForm({ ...planForm, total_amount: e.target.value })}
+                    required
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="0"
+                  />
+                </div>
               </div>
               <div>
-                <Label htmlFor="due_day" className="text-gray-900 dark:text-gray-100">Due Day (1-31) *</Label>
-                <Input
-                  id="due_day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={planForm.due_day}
-                  onChange={(e) => setPlanForm({ ...planForm, due_day: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Installment Amount *</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold">&#8377;</span>
+                  <input
+                    type="number"
+                    value={planForm.installment_amount}
+                    onChange={(e) => setPlanForm({ ...planForm, installment_amount: e.target.value })}
+                    required
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="0"
+                  />
+                </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Day (1-31) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={planForm.due_day}
+                    onChange={(e) => setPlanForm({ ...planForm, due_day: e.target.value })}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="15"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Start Date *</label>
+                  <input
+                    type="date"
+                    value={planForm.start_date}
+                    onChange={(e) => setPlanForm({ ...planForm, start_date: e.target.value })}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  />
+                </div>
+              </div>
+
+              {/* Frequency chips */}
               <div>
-                <Label htmlFor="start_date" className="text-gray-900 dark:text-gray-100">Start Date *</Label>
-                <Input
-                  id="start_date"
-                  type="date"
-                  value={planForm.start_date}
-                  onChange={(e) => setPlanForm({ ...planForm, start_date: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Frequency</label>
+                <div className="flex gap-2">
+                  {['monthly', 'weekly', 'custom'].map((freq) => (
+                    <button
+                      key={freq}
+                      type="button"
+                      onClick={() => setPlanForm({ ...planForm, frequency: freq })}
+                      className={`px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                        planForm.frequency === freq
+                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                      }`}
+                    >
+                      {freq.charAt(0).toUpperCase() + freq.slice(1)}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
-                  Create Plan
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowAddPlanModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+
+              {/* Info banner */}
+              {computePlanInfo() && (
+                <div className="rounded-xl bg-[#FEF3C7] p-3 text-center">
+                  <p className="text-[13px] font-medium text-[#92400E]">
+                    {computePlanInfo().numInstallments} installments · Ends {computePlanInfo().endDate}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+              >
+                Create Plan
+              </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Payment Modal */}
+      {/* Record Payment Modal (Installment) */}
       {showPaymentModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowPaymentModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-green-600 to-green-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Record Payment</h3>
-              <button
-                onClick={() => setShowPaymentModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowPaymentModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
-              <div>
-                <Label htmlFor="payment-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
-                <Input
-                  id="payment-amount"
-                  type="number"
-                  value={paymentForm.amount}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Record Payment</h3>
+            </div>
+
+            {/* Context banner */}
+            {selectedPlan && (
+              <div className="mx-5 mb-3 rounded-xl bg-[#F8F6F2] p-3">
+                <p className="text-[13px] font-medium text-[#6B7280]">
+                  {selectedPlan.description || 'Installment Plan'} · {formatCurrency(selectedPlan.remaining_amount || 0, false)} remaining
+                </p>
               </div>
+            )}
+
+            <form onSubmit={handleRecordPayment} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="payment-date" className="text-gray-900 dark:text-gray-100">Payment Date *</Label>
-                <Input
-                  id="payment-date"
-                  type="date"
-                  value={paymentForm.payment_date}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold text-lg">&#8377;</span>
+                  <input
+                    type="number"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                    required
+                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E5E1DB] text-[18px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="0"
+                  />
+                </div>
               </div>
+
               <div>
-                <Label htmlFor="payment-method" className="text-gray-900 dark:text-gray-100">Payment Method</Label>
-                <select
-                  id="payment-method"
-                  value={paymentForm.payment_method}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="card">Card</option>
-                </select>
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Date *</label>
+                <div className="relative">
+                  <input
+                    type="date"
+                    value={paymentForm.payment_date}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  />
+                </div>
               </div>
+
+              {/* Payment method chips */}
               <div>
-                <Label htmlFor="payment-notes" className="text-gray-900 dark:text-gray-100">Notes</Label>
-                <Input
-                  id="payment-notes"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Payment Method</label>
+                <div className="flex gap-2 flex-wrap">
+                  {[
+                    { key: 'cash', label: 'Cash', icon: Banknote },
+                    { key: 'upi', label: 'UPI', icon: Smartphone },
+                    { key: 'card', label: 'Card', icon: CreditCard },
+                    { key: 'bank_transfer', label: 'Bank', icon: Building2 },
+                  ].map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setPaymentForm({ ...paymentForm, payment_method: key })}
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                        paymentForm.payment_method === key
+                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Notes (optional)</label>
+                <textarea
                   value={paymentForm.notes}
                   onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  rows={2}
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] resize-none"
+                  placeholder="Add a note..."
                 />
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700">
-                  Record Payment
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowPaymentModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+              >
+                Confirm Payment
+              </button>
             </form>
           </div>
         </div>
@@ -1234,62 +1629,57 @@ const CustomerInstallments = () => {
 
       {/* Add Debit Modal */}
       {showDebitModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowDebitModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-amber-600 to-amber-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Add Pending Bill</h3>
-              <button
-                onClick={() => setShowDebitModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleAddDebit} className="p-6 space-y-4">
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Add Pending Bill (Udhar)</h3>
+              <p className="text-[13px] text-[#9CA3AF] mt-0.5">for {selectedCustomer?.name}</p>
+            </div>
+            <form onSubmit={handleAddDebit} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="debit-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
-                <Input
-                  id="debit-amount"
-                  type="number"
-                  value={debitForm.total_amount}
-                  onChange={(e) => setDebitForm({ ...debitForm, total_amount: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#DC2626] font-semibold">&#8377;</span>
+                  <input
+                    type="number"
+                    value={debitForm.total_amount}
+                    onChange={(e) => setDebitForm({ ...debitForm, total_amount: e.target.value })}
+                    required
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#DC2626]/20 focus:border-[#DC2626]"
+                    placeholder="0"
+                  />
+                </div>
               </div>
               <div>
-                <Label htmlFor="debit-description" className="text-gray-900 dark:text-gray-100">Description</Label>
-                <Input
-                  id="debit-description"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Description</label>
+                <input
+                  type="text"
                   value={debitForm.description}
                   onChange={(e) => setDebitForm({ ...debitForm, description: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  placeholder="Jewelry purchase, repairs, etc."
                 />
               </div>
               <div>
-                <Label htmlFor="debit-due-date" className="text-gray-900 dark:text-gray-100">Due Date *</Label>
-                <Input
-                  id="debit-due-date"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Date *</label>
+                <input
                   type="date"
                   value={debitForm.due_date}
                   onChange={(e) => setDebitForm({ ...debitForm, due_date: e.target.value })}
                   required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-amber-600 hover:bg-amber-700">
-                  Add Bill
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowDebitModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-[#DC2626] text-white font-semibold text-[15px] shadow-lg shadow-[#DC2626]/25 active:scale-[0.98] transition-transform"
+              >
+                Add Bill
+              </button>
             </form>
           </div>
         </div>
@@ -1297,76 +1687,99 @@ const CustomerInstallments = () => {
 
       {/* Debit Payment Modal */}
       {showDebitPaymentModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowDebitPaymentModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-green-600 to-green-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Record Payment</h3>
-              <button
-                onClick={() => setShowDebitPaymentModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitPaymentModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <form onSubmit={handleRecordDebitPayment} className="p-6 space-y-4">
-              <div>
-                <Label htmlFor="debit-payment-amount" className="text-gray-900 dark:text-gray-100">Amount *</Label>
-                <Input
-                  id="debit-payment-amount"
-                  type="number"
-                  value={debitPaymentForm.payment_amount}
-                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_amount: e.target.value })}
-                  required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                />
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Record Payment</h3>
+            </div>
+
+            {/* Context banner */}
+            {selectedDebit && (
+              <div className="mx-5 mb-3 rounded-xl bg-[#FEF2F2] p-3">
+                <p className="text-[13px] font-medium text-[#DC2626]">
+                  {selectedDebit.description || 'Pending Bill'} · {formatCurrency(
+                    selectedDebit.remaining_amount !== undefined ? selectedDebit.remaining_amount : selectedDebit.debit_amount,
+                    false
+                  )} remaining
+                </p>
               </div>
+            )}
+
+            <form onSubmit={handleRecordDebitPayment} className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="debit-payment-date" className="text-gray-900 dark:text-gray-100">Payment Date *</Label>
-                <Input
-                  id="debit-payment-date"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold text-lg">&#8377;</span>
+                  <input
+                    type="number"
+                    value={debitPaymentForm.payment_amount}
+                    onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_amount: e.target.value })}
+                    required
+                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E5E1DB] text-[18px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Date *</label>
+                <input
                   type="date"
                   value={debitPaymentForm.payment_date}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_date: e.target.value })}
                   required
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
+
+              {/* Payment method chips */}
               <div>
-                <Label htmlFor="debit-payment-method" className="text-gray-900 dark:text-gray-100">Payment Method</Label>
-                <select
-                  id="debit-payment-method"
-                  value={debitPaymentForm.payment_method}
-                  onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="card">Card</option>
-                </select>
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Payment Method</label>
+                <div className="flex gap-2 flex-wrap">
+                  {[
+                    { key: 'cash', label: 'Cash', icon: Banknote },
+                    { key: 'upi', label: 'UPI', icon: Smartphone },
+                    { key: 'card', label: 'Card', icon: CreditCard },
+                    { key: 'bank_transfer', label: 'Bank', icon: Building2 },
+                  ].map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setDebitPaymentForm({ ...debitPaymentForm, payment_method: key })}
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                        debitPaymentForm.payment_method === key
+                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
               <div>
-                <Label htmlFor="debit-payment-notes" className="text-gray-900 dark:text-gray-100">Notes</Label>
-                <Input
-                  id="debit-payment-notes"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Notes (optional)</label>
+                <textarea
                   value={debitPaymentForm.notes}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, notes: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  rows={2}
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] resize-none"
+                  placeholder="Add a note..."
                 />
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700">
-                  Record Payment
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowDebitPaymentModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+              >
+                Confirm Payment
+              </button>
             </form>
           </div>
         </div>
@@ -1374,48 +1787,40 @@ const CustomerInstallments = () => {
 
       {/* Reminder Modal */}
       {showReminderModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowReminderModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Set Reminder</h3>
-              <button
-                onClick={() => setShowReminderModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowReminderModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <div className="p-6 space-y-4">
-              <p className="text-gray-600 dark:text-gray-400">
-                Set a follow-up reminder for {followUpTarget?.type === 'debit' ? 'this pending bill' : 'this installment plan'}
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Set Reminder</h3>
+              <p className="text-[13px] text-[#9CA3AF] mt-0.5">
+                {followUpTarget?.type === 'debit' ? 'Pending bill reminder' : 'Installment plan reminder'}
               </p>
+            </div>
+            <div className="px-5 pb-8 space-y-4">
               <div>
-                <Label htmlFor="reminder-date" className="text-gray-900 dark:text-gray-100">Follow-up Date *</Label>
-                <Input
-                  id="reminder-date"
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Follow-up Date *</label>
+                <input
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
                   min={new Date().toISOString().split('T')[0]}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
                 />
               </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={handleSaveReminder}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700"
-                  disabled={!followUpDate}
-                >
-                  Set Reminder
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setShowReminderModal(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
+              <button
+                onClick={handleSaveReminder}
+                disabled={!followUpDate}
+                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all active:scale-[0.98] ${
+                  followUpDate
+                    ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-lg shadow-[#D4A843]/25'
+                    : 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
+                }`}
+              >
+                Set Reminder
+              </button>
             </div>
           </div>
         </div>
@@ -1423,37 +1828,43 @@ const CustomerInstallments = () => {
 
       {/* Voucher Modal */}
       {showVoucherModal && generatedVoucher && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowVoucherModal(false)} />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-purple-700 p-4 flex justify-between items-center rounded-t-lg">
-              <h3 className="text-lg font-bold text-white">Payment Voucher</h3>
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowVoucherModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+            </div>
+            <div className="px-5 pb-2 pt-2 flex items-center justify-between">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Payment Voucher</h3>
               <button
                 onClick={() => setShowVoucherModal(false)}
-                className="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F8F6F2]"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4 text-[#6B7280]" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
-              <img
-                src={generatedVoucher}
-                alt="Payment Voucher"
-                className="w-full h-auto border rounded-lg"
-              />
-              <div className="flex gap-2">
-                <Button
+            <div className="px-5 pb-8 space-y-4">
+              <div className="rounded-2xl overflow-hidden border border-[#E5E1DB]">
+                <img
+                  src={generatedVoucher}
+                  alt="Payment Voucher"
+                  className="w-full h-auto"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button
                   onClick={downloadVoucher}
-                  className="flex-1 bg-purple-600 hover:bg-purple-700"
+                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
                 >
-                  Download Voucher
-                </Button>
-                <Button
-                  variant="outline"
+                  <Download className="w-4 h-4" />
+                  Download
+                </button>
+                <button
                   onClick={() => setShowVoucherModal(false)}
+                  className="flex-1 py-3.5 rounded-2xl border border-[#E5E1DB] text-[#6B7280] font-semibold text-[15px] hover:bg-[#F8F6F2] transition-colors"
                 >
                   Close
-                </Button>
+                </button>
               </div>
             </div>
           </div>
@@ -1475,6 +1886,24 @@ const CustomerInstallments = () => {
           }
         }}
       />
+
+      {/* CSS for slide-up animation */}
+      <style>{`
+        @keyframes slide-up {
+          from { transform: translateY(100%); }
+          to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+          animation: slide-up 0.3s ease-out;
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
     </div>
   );
 };
