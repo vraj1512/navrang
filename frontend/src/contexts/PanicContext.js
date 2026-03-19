@@ -50,6 +50,16 @@ export const PanicProvider = ({ children }) => {
     setPanicMode(true);
   };
 
+  // Verify code and activate — used by the secret URL page
+  const activatePanicWithCode = (code) => {
+    if (code === PANIC_EXIT_CODE) {
+      sessionStorage.setItem('panic_mode', 'true');
+      setPanicMode(true);
+      return true;
+    }
+    return false;
+  };
+
   const deactivatePanic = (code) => {
     if (code === PANIC_EXIT_CODE) {
       sessionStorage.removeItem('panic_mode');
@@ -65,7 +75,7 @@ export const PanicProvider = ({ children }) => {
   };
 
   return (
-    <PanicContext.Provider value={{ panicMode, activatePanic, deactivatePanic, isRouteBlocked }}>
+    <PanicContext.Provider value={{ panicMode, activatePanic, activatePanicWithCode, deactivatePanic, isRouteBlocked }}>
       {children}
     </PanicContext.Provider>
   );

@@ -15,8 +15,7 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle,
-  ShieldAlert
+  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle
 } from 'lucide-react';
 
 /**
@@ -27,8 +26,7 @@ import {
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
-  const { panicMode, activatePanic } = usePanic();
-  const [showPanicConfirm, setShowPanicConfirm] = useState(false);
+  const { panicMode } = usePanic();
 
   // Redirect to role-based dashboard
   useEffect(() => {
@@ -114,18 +112,6 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDeliveryStatus();
   }, []);
-
-  // Keyboard shortcut: Ctrl+Shift+P to activate Inspection Mode
-  useEffect(() => {
-    const handleKey = (e) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'P' && isAdmin() && !panicMode) {
-        e.preventDefault();
-        setShowPanicConfirm(true);
-      }
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [isAdmin, panicMode]);
 
   const handleLogout = () => {
     logout();
@@ -314,17 +300,6 @@ const Dashboard = () => {
                   </div>
                 )}
               </div>
-
-              {/* Inspection Mode Button - Admin only, not shown when already active */}
-              {isAdmin() && !panicMode && (
-                <button
-                  onClick={() => setShowPanicConfirm(true)}
-                  className="p-1.5 sm:p-2 rounded-lg hover:bg-red-100 text-red-500 transition-colors"
-                  title="Activate Inspection Mode (Ctrl+Shift+P)"
-                >
-                  <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-              )}
 
               <button
                 onClick={toggleDarkMode}
@@ -564,36 +539,6 @@ const Dashboard = () => {
         }}
       />
 
-      {/* Inspection Mode Confirmation Dialog */}
-      {showPanicConfirm && (
-        <div className="fixed inset-0 z-[10000] bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <ShieldAlert className="w-6 h-6 text-amber-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Activate Inspection Mode?</h3>
-                <p className="text-sm text-gray-500">Sensitive modules will be hidden until you exit.</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowPanicConfirm(false)}
-                className="flex-1 border-2 border-gray-200 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => { activatePanic(); setShowPanicConfirm(false); }}
-                className="flex-1 bg-amber-600 text-white py-3 rounded-xl font-semibold hover:bg-amber-700 transition-colors"
-              >
-                Activate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
