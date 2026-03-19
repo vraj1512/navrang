@@ -304,7 +304,7 @@ const Dashboard = () => {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2" onClick={handleShopNameTap}>
               <img src="/logo96.png" alt="Navrang" className="w-10 h-10 sm:w-12 sm:h-12 select-none" />
-              <div className="hidden sm:block" onClick={handleShopNameTap}>
+              <div className="hidden sm:block">
                 <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white select-none cursor-default">Navrang Jewellers</h1>
               </div>
             </div>
