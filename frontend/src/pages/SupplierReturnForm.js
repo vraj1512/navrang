@@ -92,7 +92,7 @@ const SupplierReturnForm = () => {
   const fetchSupplierEntries = async (supplierId) => {
     try {
       setLoading(true);
-      const response = await get(`/suppliers/${supplierId}/entries`);
+      const response = await get(`/jewellery-entries?supplier_id=${supplierId}&page_size=200`);
       setEntries(response.data.entries || []);
 
       if (response.data.entries.length === 0) {
