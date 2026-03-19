@@ -350,7 +350,7 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 2. **Old Gold Exchange** — Hallmark testing, lab-tested exchange
 3. **Stock Tally & Theft Prevention** — Physical count vs DB
 4. **Online Munim Migration** — CSV import of existing 10kg stock
-5. **Panic Mode / IT Raid Protection** — Red button to hide sensitive data (planned, not built)
+5. ~~**Panic Mode / IT Raid Protection**~~ — ✅ Built Mar 19 (commit: a42ab75)
 
 ---
 
@@ -402,7 +402,7 @@ Label: 81mm × 12mm, Zebra ZD220 ZPL template ready in `Plans/STOCK_BARCODE_DESI
 1. **Stock Module Rebuild** — 5 new pages (Dashboard, List, Entry, Import, Detail) per `STOCK_MODULE_PLAN.md`
 2. **Old Gold Exchange** — Hallmark testing, lab-tested exchange, exchange value calculation
 3. **Online Munim Migration** — CSV import script for existing 10kg stock data
-4. **Panic Mode** — IT raid protection red button (hide sensitive data, show only GST-compliant records)
+4. ~~**Panic Mode**~~ — ✅ Done (commit: a42ab75) — Inspection Mode, 21 hidden routes, NAVRANG2026 exit code
 5. **Barcode Scan → Bill** — Zebra ZD220 label printing, scan from stock into POS
 
 ## Changelog / Updates Convention
