@@ -41,6 +41,7 @@ async def create_installment_plan(
         installment_amount=plan.installment_amount,
         frequency=plan.frequency,
         due_day=plan.due_day,
+        custom_interval_days=plan.custom_interval_days,
         start_date=plan.start_date,
         end_date=plan.end_date,
         remaining_amount=plan.total_amount,
