@@ -73,7 +73,7 @@ export const useCustomerData = () => {
   // Fetch installment plans
   const fetchInstallmentPlans = async (customerId) => {
     try {
-      const response = await get(`/installment-plans?customer_id=${customerId}`);
+      const response = await get(`/customers/${customerId}/installment-plans`);
       setInstallmentPlans(response.data);
     } catch (error) {
       const errorMsg = error.response?.data?.detail || 'Failed to load plans';
