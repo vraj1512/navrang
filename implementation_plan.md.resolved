@@ -1,0 +1,141 @@
+# Navrang ERP – UI/Code Conversion Plan
+
+Convert 26 exported POS screen designs to production-ready code, aligned with the existing React + Tailwind codebase.
+
+---
+
+## Background
+
+**Existing codebase** (`/frontend`):
+- React 19 (JavaScript `.js`), Tailwind CSS v3, react-router-dom v7
+- shadcn/radix-ui component library, Zustand state, Recharts
+- Font currently: **Inter/Poppins** (tailwind.config.js)
+- 36+ pages already implemented — this is NOT a from-scratch app
+
+**Design exports**: 26 PNGs — 15 desktop (2880×1800px), 11 mobile (780×1688px)
+
+**Goal**: Align code to match the design screenshots precisely + apply TypeScript + Space Grotesk font across the board.
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **TypeScript Migration Scope** — The user asked for TypeScript output, but the codebase is 100% JavaScript. Migrating everything at once is risky. The plan below adopts a **pragmatic hybrid approach**: new files are `.tsx`, existing files keep `.js` until later. Please confirm if you want full migration now or only new files in TS.
+
+> [!NOTE]
+> **No new pages are needed** — all 26 screens already exist as pages in the codebase. The work is: (1) design polish, (2) font + token fixes, (3) shared component extraction, (4) TypeScript for new code.
+
+---
+
+## Proposed Changes
+
+### Phase 1 — Design System Foundation
+
+#### [MODIFY] [tailwind.config.js](file:///Users/vrajanandpara/Downloads/navrang/frontend/tailwind.config.js)
+- Add `Space Grotesk` as the primary `sans` font (replacing Inter/Poppins)
+- Add design token colors: `brand.primary: #059669`, `brand.sidebar: #1E293B`, `brand.amber: #D97706`, `bg.app: #FAFBFC`
+- Extend `boxShadow` with `card` shadow to match 14-16px corner radius cards
+
+#### [MODIFY] [index.css](file:///Users/vrajanandpara/Downloads/navrang/frontend/src/index.css)
+- Add Google Fonts import for Space Grotesk
+- Define CSS variables for card styles, sidebar bg, primary color
+- Fix existing `--radius` CSS variable to `14px`
+
+---
+
+### Phase 2 — Shared Components
+
+#### [NEW] `src/components/ui/PageShell.tsx`
+Reusable page layout wrapper: sidebar nav + top header + main content area.  
+Currently each page re-implements the header. Extract into a shared `PageShell`.
+
+#### [NEW] `src/components/ui/StatCard.tsx`
+Reusable KPI stat card (white bg, shadow, 14-16px radius, icon slot + label + value + trend).
+Used across Dashboard, Reports, GoldRates screens.
+
+#### [NEW] `src/components/ui/DataTable.tsx`
+Wrapper around `@tanstack/react-table` with Navrang styling (sticky header, zebra rows, action column).
+Used across CustomerList, Inventory, Pipeline, GSTQueue, Trash.
+
+#### [MODIFY] [Header.js](file:///Users/vrajanandpara/Downloads/navrang/frontend/src/components/Header.js)
+- Update to use Space Grotesk
+- Match the green gradient top bar from the POS Customer/Items screens
+
+---
+
+### Phase 3 — POS Flow (4 Screens)
+
+Maps to: `EstTd.png` (Customer), `kqFBu.png` (Items), `Xd3jz.png` (Payment), `dirKd.png` (Done)
+
+#### [MODIFY] [POS.js](file:///Users/vrajanandpara/Downloads/navrang/frontend/src/pages/POS.js)
+Primary changes based on screenshot comparison:
+- **Customer step**: Two-column grid on desktop (form left, customer summary card right)
+- **Items step**: Left panel = item list + add form, Right panel = live bill summary (already has desktop sidebar) — align padding, typography to design
+- **Payment step**: Match the payment method card design with icons per payment type (Cash, UPI, Card etc.)
+- **Done step**: Center-align success screen; match the green hero + invoice number badge + action buttons grid exactly
+
+---
+
+### Phase 4 — Dashboard & Navigation
+
+Maps to: `SMydA.png` (Desktop Dashboard), `iZq4x.png` (Mobile Dashboard)
+
+#### [MODIFY] [Dashboard.js](file:///Users/vrajanandpara/Downloads/navrang/frontend/src/pages/Dashboard.js)
+- Add KPI stat row at top (Today's Sales, Active Orders, Pending GST, Gold Rate)
+- Match quick action card grid (2×3 on mobile, 3×2 on desktop) with colored icon backgrounds
+- Add right activity sidebar on desktop using existing `ActivityFeed`
+
+---
+
+### Phase 5 — Module Pages
+
+| File | Screen | Key Change |
+|---|---|---|
+| `CustomersPage.js` | `7DmV3.png` | DataTable with search + filter bar |
+| `Customer360.js` | `PoIJL.png` | 3-tab layout: Overview / Transactions / Installments |
+| `GoldInventory.js` | `oet3v.png` | Inventory grid with category pills + search |
+| `InvoiceList.js` | `9LhHk.png` | Pipeline kanban bar + invoice table |
+| `GSTQueue.js` | `ia9ry.png` | Status queue cards with action buttons |
+| `AdvanceMoney.js` | `Px1oa.png` | Split-view: form + history list |
+| `ReportsPage.js` | `VicfS.png` | Tab layout + Recharts graphs |
+| `GoldRatesPage.js` | `08iRs.png` | Amber accent throughout, rate input grid |
+| `UserManagement.js` (Settings) | `YH0KQ.png` | Settings tabs with section cards |
+| `Trash.js` | `zEjML.png` | Trash list with restore/delete actions |
+
+---
+
+### Phase 6 — Mobile Responsive
+
+Maps to: 11 mobile PNGs in `njerp-exports/mobile/`
+
+#### [MODIFY] [BottomNavigation.js](file:///Users/vrajanandpara/Downloads/navrang/frontend/src/components/BottomNavigation.js)
+- Match exact 5-icon bottom nav bar from mobile screenshots
+- Active state: green icon + label, inactive: gray
+
+For all mobile screens, use `lg:hidden` / `md:block` responsive classes already in Tailwind config.
+
+---
+
+## Verification Plan
+
+### Automated
+```bash
+# From /frontend directory:
+npm start
+```
+Verify no build or compilation errors on startup.
+
+### Manual Verification (Screenshot Comparison)
+After each phase, open the app in browser at `http://localhost:3000` and compare:
+
+1. **Design Token Check** — Open DevTools → Computed → verify `font-family` shows `Space Grotesk` on any text element
+2. **POS Flow** — Navigate to `/pos`, go through all 3 steps, verify layout matches `EstTd.png`, `kqFBu.png`, `Xd3jz.png`
+3. **Dashboard** — Navigate to `/` (after login), verify KPI cards match `SMydA.png`
+4. **Mobile** — Open DevTools, set device to iPhone 14 Pro (390×844), navigate to `/pos` — verify matches `iZq4x.png` mobile layout + bottom nav
+
+### TypeScript Lint Check
+```bash
+# From /frontend directory, after adding .tsx files:
+npx tsc --noEmit
+```
