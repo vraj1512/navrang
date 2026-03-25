@@ -15,7 +15,7 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle
+  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle, AlertCircle
 } from 'lucide-react';
 
 /**
@@ -388,66 +388,80 @@ const Dashboard = () => {
 
       {/* Main Content - Responsive Grid Layout */}
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
-        {/* Welcome Section */}
-        <div className="mb-6 sm:mb-8">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-            Welcome, {user?.full_name || user?.username}
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">
-            {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
+
+        {/* 1. QUICK ACTIONS — First thing visible */}
+        <div className="mb-5">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+            {quickActions.map((action) => (
+              <button
+                key={action.path}
+                onClick={() => navigate(action.path)}
+                className="group flex flex-col items-center justify-center p-3 sm:p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-slate-200 dark:border-gray-700 hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.97] transition-all"
+              >
+                <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl ${action.color} flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform`}>
+                  <action.icon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                </div>
+                <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white text-center leading-tight">{action.title}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Today's Summary KPI - Admin + permitted users only */}
-        {showSummary && todaySummary && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <div className="bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl p-4">
-              <div className="text-[10px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Bills Today</div>
-              <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{todaySummary.todayCount}</div>
+        {/* 2. WELCOME + TODAY'S KPI — Combined compact row */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
+              Welcome, {user?.full_name || user?.username}
+            </h2>
+            <p className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm">
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </p>
+          </div>
+          {showSummary && todaySummary && (
+            <div className="flex gap-2 sm:gap-3">
+              <div className="bg-emerald-50 dark:bg-emerald-900/30 rounded-xl px-3 py-2 text-center">
+                <div className="text-[9px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Bills</div>
+                <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{todaySummary.todayCount}</div>
+              </div>
+              <div className="bg-blue-50 dark:bg-blue-900/30 rounded-xl px-3 py-2 text-center">
+                <div className="text-[9px] font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">Amount</div>
+                <div className="text-lg font-bold text-blue-700 dark:text-blue-300">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+              </div>
+              <div className="bg-amber-50 dark:bg-amber-900/30 rounded-xl px-3 py-2 text-center">
+                <div className="text-[9px] font-bold tracking-wider text-amber-600 dark:text-amber-400 uppercase">Cash Due</div>
+                <div className="text-lg font-bold text-amber-700 dark:text-amber-300">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+              </div>
+              <div className="bg-purple-50 dark:bg-purple-900/30 rounded-xl px-3 py-2 text-center">
+                <div className="text-[9px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">Fine Due</div>
+                <div className="text-lg font-bold text-purple-700 dark:text-purple-300">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
+              </div>
             </div>
-            <div className="bg-blue-50 dark:bg-blue-900/30 rounded-2xl p-4">
-              <div className="text-[10px] font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">Today's Amount</div>
-              <div className="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
-            </div>
-            <div className="bg-amber-50 dark:bg-amber-900/30 rounded-2xl p-4">
-              <div className="text-[10px] font-bold tracking-wider text-amber-600 dark:text-amber-400 uppercase">Cash Pending</div>
-              <div className="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
-            </div>
-            <div className="bg-purple-50 dark:bg-purple-900/30 rounded-2xl p-4">
-              <div className="text-[10px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">Fine Pending</div>
-              <div className="text-2xl font-bold text-purple-700 dark:text-purple-300 mt-1">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
-            </div>
+          )}
+        </div>
+
+        {/* 3. PENDING ALERTS BAR — Only shows if there are pending items */}
+        {todaySummary && (todaySummary.pendingEstimates > 0 || (deliveryStatus.pending.total > 0)) && (
+          <div className="flex flex-wrap items-center gap-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-2.5 mb-5 text-sm">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            {todaySummary.pendingEstimates > 0 && (
+              <button onClick={() => navigate('/gst-queue')} className="text-amber-700 dark:text-amber-300 hover:underline font-medium">
+                {todaySummary.pendingEstimates} pending estimates
+              </button>
+            )}
+            {todaySummary.pendingEstimates > 0 && deliveryStatus.pending.total > 0 && <span className="text-amber-400">·</span>}
+            {deliveryStatus.pending.total > 0 && (
+              <button onClick={() => navigate('/parcel-delivery')} className="text-amber-700 dark:text-amber-300 hover:underline font-medium">
+                {deliveryStatus.pending.total} undelivered parcels
+              </button>
+            )}
           </div>
         )}
 
-        {/* Responsive Grid Layout */}
+        {/* 4. MAIN GRID — Left (content) + Right (activity) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-          {/* Left Column - Quick Actions & Hub Dashboards (2/3 width on desktop) */}
+          {/* Left Column (2/3 width on desktop) */}
           <div className="lg:col-span-2 space-y-6">
-
-            {/* Quick Actions - Staff priorities */}
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <LayoutGrid className="w-5 h-5" />
-                Quick Actions
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {quickActions.map((action) => (
-                  <button
-                    key={action.path}
-                    onClick={() => navigate(action.path)}
-                    className="group flex flex-col items-center justify-center p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.98] transition-all"
-                  >
-                    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${action.color} flex items-center justify-center mb-2 group-hover:scale-110 transition-transform`}>
-                      <action.icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
-                    </div>
-                    <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white text-center">{action.title}</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400 text-center hidden sm:block">{action.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
 
             {/* Delivery Status Section */}
             {(deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
@@ -557,27 +571,39 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* All Modules - Grid on desktop, list on mobile */}
+            {/* All Modules — Categorized with section headers */}
             <div>
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <LayoutGrid className="w-5 h-5" />
                 All Modules
               </h3>
-              {/* Mobile: List view | Desktop: Grid view */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                {allModules.map((module) => (
-                  <button
-                    key={module.path}
-                    onClick={() => navigate(module.path)}
-                    className="group flex flex-col items-center justify-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.98] transition-all"
-                  >
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                      <module.icon className={`w-5 h-5 ${module.color}`} />
+              {(() => {
+                const categories = {};
+                allModules.forEach(m => {
+                  const cat = m.category || 'Other';
+                  if (!categories[cat]) categories[cat] = [];
+                  categories[cat].push(m);
+                });
+                return Object.entries(categories).map(([cat, mods]) => (
+                  <div key={cat} className="mb-4">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2 px-1">{cat}</p>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2">
+                      {mods.map((module) => (
+                        <button
+                          key={module.path}
+                          onClick={() => navigate(module.path)}
+                          className="group flex flex-col items-center justify-center p-3 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-slate-200 dark:border-gray-700 hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 active:scale-[0.97] transition-all"
+                        >
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-gray-700 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
+                            <module.icon className={`w-4 h-4 ${module.color}`} />
+                          </div>
+                          <span className="text-[11px] font-medium text-gray-900 dark:text-white text-center leading-tight">{module.label}</span>
+                        </button>
+                      ))}
                     </div>
-                    <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white text-center">{module.label}</span>
-                  </button>
-                ))}
-              </div>
+                  </div>
+                ));
+              })()}
             </div>
 
             {/* Admin Section - Grid on desktop */}
