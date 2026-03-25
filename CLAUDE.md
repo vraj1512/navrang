@@ -216,6 +216,28 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - **`frontend/src/pages/CustomersPage.js`** — Removed `MOCK_CUSTOMERS` array, loads real data from API
 - **`frontend/src/pages/Trash.js`** — Removed hardcoded `TRASH_ITEMS`, loads from `GET /trash` API with restore/delete
 
+### Session 3 — 3 Critical Business Logic Fixes + Code Cleanup
+
+**Advance money double-spend fix (CRITICAL):**
+- **`backend/app/routers/billing.py`** (finalize endpoint) — When invoice is finalized with advance_amount > 0, now automatically finds the customer's active advances and deducts the amount. Marks advances as "Used" when fully consumed. Adds invoice_id to `used_in_invoices` array. Previously advance was only deducted in the invoice but NEVER marked as used in the advances collection — allowing unlimited reuse of the same advance.
+
+**Invoice delete with full cleanup (CRITICAL):**
+- **`backend/app/routers/billing.py`** (delete endpoint) — Previously a bare `delete_one()` with no cleanup. Now:
+  - Un-marks stock items from "sold" → "in_stock" (restores inventory)
+  - Restores advance money (increments remaining_amount, removes from used_in_invoices)
+  - Removes orphan references from connected_bills in linked invoices
+  - Logs deletion with username for audit trail
+
+**Gold rate auto-fill in POS (NEW FEATURE):**
+- **`frontend/src/pages/POS.js`** — Fetches today's gold rate from `GET /gold-rates/today` on page load. Shows amber banner with 24K/22K/18K rates + trend arrow. When staff selects a purity (22K, 18K etc.), metal rate auto-fills from today's rate. No more manual typing of rate for every item.
+
+**Code cleanup (5 dead files deleted, 3 duplicate functions consolidated):**
+- Deleted: `DashboardNotifications.js`, `SplashScreen.js`, `ZoomableImageModal.js`, `useCustomerData.js`, `ModalContext.js`
+- Created `app/utils/doc_utils.py` with shared `sanitize_doc()` — replaced 3 duplicate definitions in billing.py, advance.py, cash_flow.py
+- Removed duplicate `require_role()` from order_templates.py (now imports from dependencies.py)
+- Removed unused imports: `Response` (sessions.py), `timezone` (notifications.py, reminders.py, ledger.py), `Optional`+`get_ist_now_isoformat` (notifications.py), `Edit2` (GoldRatesPage.js)
+- Added `logging` import + warning in PIN code lookup bare except block
+
 ---
 
 ## Recent Changes (Session 2026-02-17)
@@ -473,6 +495,27 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 **Bug Fixes:**
 - GoldRatesPage: Replaced raw `fetch()` with `get()`/`post()` from api.js (was bypassing auth cookies)
 - UserManagement.js: Added `today_summary` module to available modules list
+
+### Mar 26 (Session 4) — Dashboard Reorganization
+
+**Admin Dashboard (`Dashboard.js`):**
+- Quick Actions moved to TOP (first thing visible, before welcome text)
+- Welcome + Today's KPI combined into single compact row (name left, KPI numbers right)
+- Added pending alerts bar (amber) — shows pending estimates + undelivered parcels with click-to-navigate
+- All Modules section reorganized with category headers (Billing, Orders, Operations, People, Finance)
+- Added `AlertCircle` import for pending alerts
+- Admin, Hub Dashboards, Delivery Status, Activity Feed sections unchanged
+
+**Staff Dashboard (`StaffDashboard.js`):**
+- Added GlobalSearch (Ctrl+K) + NotificationSystem to header
+- Added prominent "New Invoice / POS" CTA button at very top (big emerald button)
+- Quick Actions reordered: POS first, then Entry, Customers, Settlement, Order, Delivery
+- Quick Actions filtered by `allowed_modules` (+ global modules always visible)
+- Added Today's KPI section (visible if user has `today_summary` in allowed_modules)
+- Added POS/Billing, Invoices, Advance Money to staff module list
+- Global modules (always visible): billing, orders, jewellery, settlements, ledger, customers
+- Permission-gated modules: cash_flow, inventory, installments, etc.
+- Stats cards made more compact, moved below Quick Actions
 
 ---
 

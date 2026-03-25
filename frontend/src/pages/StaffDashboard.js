@@ -4,8 +4,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
+import GlobalSearch from '../components/GlobalSearch';
+import NotificationSystem from '../components/NotificationSystem';
 import {
-  Package, Users, HandCoins, BarChart3, Bell, LogOut,
+  Package, Users, HandCoins, BarChart3, Bell, LogOut, IndianRupee,
   PlusCircle, Sparkles, Moon, Sun, ChevronRight, Camera,
   LayoutGrid, Activity, ShoppingCart, Truck, FileText,
   Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins, Wallet
@@ -102,6 +104,24 @@ const StaffDashboard = () => {
       } catch (e) {
       }
 
+      // Fetch today's KPI (if user has permission)
+      if (showKPI) {
+        try {
+          const [statsRes, metricsRes] = await Promise.all([
+            get('/billing/today-stats').catch(() => ({ data: {} })),
+            get('/analytics/dashboard-metrics').catch(() => ({ data: {} })),
+          ]);
+          const s2 = statsRes.data || statsRes || {};
+          const m2 = metricsRes.data || metricsRes || {};
+          setTodaySummary({
+            todayCount: s2.today_count || 0,
+            todayAmount: s2.today_amount || 0,
+            cashPending: m2.total_cash_pending || 0,
+            finePending: m2.total_fine_pending || 0,
+          });
+        } catch {} // eslint-disable-line
+      }
+
       // Fetch delivery status
       try {
         setLoadingDelivery(true);
@@ -123,17 +143,43 @@ const StaffDashboard = () => {
     }
   };
 
-  // Staff quick actions - things staff do daily
-  const quickActions = [
-    { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'from-purple-500 to-purple-600', desc: 'Add new stock from supplier' },
-    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'from-blue-500 to-blue-600', desc: 'Create customer order' },
-    { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'from-emerald-500 to-emerald-600', desc: 'Record supplier payment' },
-    { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Manage customer list' },
-    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries' }
+  // Today's KPI — shown if user has today_summary module access
+  const [todaySummary, setTodaySummary] = useState(null);
+  const showKPI = user?.allowed_modules?.includes('today_summary');
+
+  // Search modules for GlobalSearch
+  const searchModules = [
+    { title: 'Quick Actions', modules: [
+      { title: 'New Invoice', path: '/pos' },
+      { title: 'Jewellery Entry', path: '/jewellery-entry' },
+      { title: 'Customers', path: '/customers' },
+      { title: 'Settlement', path: '/settlement' },
+    ]},
+    { title: 'Modules', modules: staffModules.map(m => ({ title: m.label, path: m.path })) },
   ];
+
+  // Staff quick actions - POS first (most used daily task)
+  const allQuickActions = [
+    { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'from-emerald-500 to-emerald-600', desc: 'Create bill / POS', module: null },
+    { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'from-purple-500 to-purple-600', desc: 'Add new stock', module: 'jewellery' },
+    { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Customer lookup', module: 'customers' },
+    { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'from-emerald-500 to-emerald-600', desc: 'Supplier payment', module: 'settlements' },
+    { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'from-blue-500 to-blue-600', desc: 'Create order', module: 'orders' },
+    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'from-cyan-500 to-cyan-600', desc: 'Track deliveries', module: 'orders' }
+  ];
+
+  // Filter quick actions by allowed_modules (null = always visible)
+  const quickActions = allQuickActions.filter(a =>
+    a.module === null || ['jewellery', 'settlements', 'customers'].includes(a.module) || user?.allowed_modules?.includes(a.module)
+  );
 
   // Staff navigation modules - all available modules (filtered by permission below)
   const allStaffModules = [
+    // Billing (global — always visible)
+    { label: 'POS / Billing', path: '/pos', icon: IndianRupee, color: 'from-emerald-500 to-emerald-600', desc: 'Create invoices', module: 'billing' },
+    { label: 'Invoices', path: '/invoices', icon: FileText, color: 'from-slate-500 to-slate-600', desc: 'View all invoices', module: 'billing' },
+    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'billing' },
+    // Core modules
     { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
     { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history', module: 'jewellery' },
     { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
@@ -151,7 +197,7 @@ const StaffDashboard = () => {
   // Filter modules based on user's allowed_modules
   const staffModules = allStaffModules.filter(mod => {
     // Always show these core modules for staff
-    const alwaysAllowed = ['orders', 'jewellery', 'settlements', 'ledger'];
+    const alwaysAllowed = ['billing', 'orders', 'jewellery', 'settlements', 'ledger', 'customers'];
     if (alwaysAllowed.includes(mod.module)) return true;
     // Check if user has this module in their allowed_modules
     return user?.allowed_modules?.includes(mod.module);
@@ -185,33 +231,34 @@ const StaffDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
-      {/* Header */}
+      {/* Header — with GlobalSearch + Notifications */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                <LayoutGrid className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                <LayoutGrid className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">Staff Dashboard</h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Welcome, {user?.full_name || user?.username}</p>
+                <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">{user?.full_name || 'Staff'}</h1>
+                <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">
+                  {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 sm:gap-2">
-              <button
-                onClick={toggleDarkMode}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
-                title="Toggle theme"
-              >
-                {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            <div className="flex-1 mx-3 hidden sm:block max-w-md">
+              <GlobalSearch modules={searchModules} />
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="sm:hidden">
+                <GlobalSearch modules={searchModules} />
+              </div>
+              <NotificationSystem />
+              <button onClick={toggleDarkMode} className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors" title="Toggle theme">
+                {darkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
-              <button
-                onClick={handleLogout}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
-                title="Logout"
-              >
-                <LogOut className="w-5 h-5" />
+              <button onClick={handleLogout} className="p-1.5 sm:p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors" title="Logout">
+                <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             </div>
           </div>
@@ -221,34 +268,74 @@ const StaffDashboard = () => {
       {/* Main Content */}
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Pending Approvals</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.pendingApprovals}</p>
-            <p className="text-xs opacity-70 mt-1">Awaiting admin review</p>
-          </Card>
+        {/* 1. PRIMARY CTA — New Invoice (POS) */}
+        <button
+          onClick={() => handleNavigate('/pos')}
+          className="w-full mb-4 py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-transform shadow-lg shadow-emerald-600/20"
+        >
+          <IndianRupee className="w-6 h-6 text-white" />
+          <span className="text-white text-lg font-bold">New Invoice / POS</span>
+        </button>
 
-          <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Today's Entries</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.todayEntries}</p>
-            <p className="text-xs opacity-70 mt-1">Jewellery stock added</p>
-          </Card>
+        {/* 2. QUICK ACTIONS — Most-used buttons */}
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5">
+          {quickActions.filter(a => a.path !== '/pos').map((action) => (
+            <button
+              key={action.path}
+              onClick={() => handleNavigate(action.path)}
+              className="group flex flex-col items-center justify-center p-3 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-slate-200 dark:border-gray-700 hover:shadow-md active:scale-[0.97] transition-all"
+            >
+              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform`}>
+                <action.icon className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-xs font-medium text-gray-900 dark:text-white text-center leading-tight">{action.title}</span>
+            </button>
+          ))}
+        </div>
 
-          <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Today's Orders</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.todayOrders}</p>
-            <p className="text-xs opacity-70 mt-1">New orders created</p>
-          </Card>
+        {/* 3. TODAY'S KPI — If permitted */}
+        {showKPI && todaySummary && (
+          <div className="flex gap-2 mb-5 overflow-x-auto no-scrollbar">
+            <div className="flex-1 bg-emerald-50 dark:bg-emerald-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+              <div className="text-[9px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Bills</div>
+              <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{todaySummary.todayCount}</div>
+            </div>
+            <div className="flex-1 bg-blue-50 dark:bg-blue-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+              <div className="text-[9px] font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">Amount</div>
+              <div className="text-lg font-bold text-blue-700 dark:text-blue-300">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            </div>
+            <div className="flex-1 bg-amber-50 dark:bg-amber-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+              <div className="text-[9px] font-bold tracking-wider text-amber-600 dark:text-amber-400 uppercase">Cash Due</div>
+              <div className="text-lg font-bold text-amber-700 dark:text-amber-300">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            </div>
+            <div className="flex-1 bg-purple-50 dark:bg-purple-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+              <div className="text-[9px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">Fine Due</div>
+              <div className="text-lg font-bold text-purple-700 dark:text-purple-300">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
+            </div>
+          </div>
+        )}
 
-          <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Pending Settlements</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.pendingSettlements}</p>
-            <p className="text-xs opacity-70 mt-1">Awaiting approval</p>
+        {/* 4. STATS CARDS */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5">
+          <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-3 sm:p-4 text-white">
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Approvals</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingApprovals}</p>
+          </Card>
+          <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-4 text-white">
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Entries</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayEntries}</p>
+          </Card>
+          <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-4 text-white">
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Orders</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayOrders}</p>
+          </Card>
+          <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Settlements</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingSettlements}</p>
           </Card>
         </div>
 
-        {/* Delivery Status Section */}
+        {/* 5. DELIVERY STATUS */}
         {(deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">

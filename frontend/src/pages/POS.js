@@ -144,6 +144,22 @@ export default function POS() {
 
   const { user } = useAuth();
 
+  // Fetch today's gold rate on mount
+  const [goldRates, setGoldRates] = useState(null);
+  useEffect(() => {
+    get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
+  }, []);
+
+  // Auto-fill metal rate when purity changes (if gold rates available)
+  useEffect(() => {
+    if (!goldRates || !editing.purity) return;
+    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const rate = purityMap[editing.purity];
+    if (rate && !editing.metal_rate) {
+      setEditing(p => ({ ...p, metal_rate: String(rate) }));
+    }
+  }, [editing.purity, goldRates]); // eslint-disable-line
+
   // Auto-draft save — saves form state every 10 seconds, restores on page reload
   const { clearDraft } = useAutoDraft(
     'pos',
@@ -527,6 +543,15 @@ export default function POS() {
           {/* ═══ ITEMS ═══ */}
           {step === 'items' && (
             <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
+              {goldRates && (
+                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs">
+                  <span className="font-bold text-amber-700">Today's Rate:</span>
+                  <span className="text-amber-600">24K: ₹{goldRates.rate_24k?.toLocaleString('en-IN')}</span>
+                  <span className="text-amber-600 font-semibold">22K: ₹{goldRates.rate_22k?.toLocaleString('en-IN')}</span>
+                  <span className="text-amber-600">18K: ₹{goldRates.rate_18k?.toLocaleString('en-IN')}</span>
+                  {goldRates.trend && <span className={`ml-auto font-semibold ${goldRates.trend === 'up' ? 'text-red-600' : goldRates.trend === 'down' ? 'text-emerald-600' : 'text-slate-500'}`}>{goldRates.trend === 'up' ? '▲' : goldRates.trend === 'down' ? '▼' : '—'} {goldRates.change_from_yesterday ? `₹${Math.abs(goldRates.change_from_yesterday)}` : ''}</span>}
+                </div>
+              )}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-3">
                 <form onSubmit={scanBarcode} className="flex gap-2">
                   <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
