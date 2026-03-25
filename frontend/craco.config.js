@@ -7,6 +7,13 @@ const config = {
 };
 
 module.exports = {
+  devServer: (devServerConfig) => {
+    // Fix webpack-dev-server v5 compatibility — remove deprecated/invalid options
+    delete devServerConfig.onAfterSetupMiddleware;
+    delete devServerConfig.onBeforeSetupMiddleware;
+    delete devServerConfig.https;
+    return devServerConfig;
+  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
