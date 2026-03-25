@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { ChevronLeft, TrendingUp, TrendingDown, Edit2 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -61,7 +62,7 @@ export default function GoldRatesPage() {
     fetch('/api/gold-rates')
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data) setCurrentRate(data.rate22k || 6850); })
-      .catch(() => {});
+      .catch(() => toast.error('Failed to load gold rates'));
   }, []);
 
   const handleUpdate = async () => {

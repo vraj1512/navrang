@@ -6,6 +6,28 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── March 26, 2026 (Session 2) ─────────────────────────────────────────────
+  {
+    date: '2026-03-26',
+    updates: [
+      { type: 'feat', title: 'Invoices page — now shows real data', desc: 'The Invoices page was showing fake demo data. Now it loads your actual invoices from the database with search (by HUID, name, invoice number), status filters (All/Draft/Finalized/Estimate), and pagination. Each invoice shows as an expandable card with PDF, share, certificate, finalize, and delete buttons.', commit: 'invoices-real' },
+      { type: 'feat', title: 'Pending Estimates (GST Queue) — now real', desc: 'The pending estimates queue was showing demo data. Now it loads actual estimates from the database. You can reorder them (order is saved to server), finalize (assigns permanent NJ/1/INV/XXXXXX number), and delete. Shows live total value and GST amount.', commit: 'gst-queue-real' },
+      { type: 'feat', title: 'Advance Money — fully functional', desc: 'The advance money page was a demo with fake entries. Now it loads real advances, shows real KPIs (Active/Used/Total), and you can create new advances with customer search, payment method, and reference. You can also use advances against invoices and print receipts.', commit: 'advance-real' },
+      { type: 'fix', title: 'Invoice PDF — full customer address now shown', desc: 'The invoice PDF was only showing the street address. Now it shows the complete address — street, village, city, state, and pincode — all on the PDF. Long addresses wrap to 2 lines instead of being cut off.', commit: 'pdf-addr-fix' },
+      { type: 'fix', title: 'Invoice PDF — balance due calculation fixed', desc: 'When a customer paid with advance money, the balance due on the PDF was wrong — it did not subtract the advance. Now the balance due correctly accounts for advance deductions.', commit: 'pdf-balance-fix' },
+      { type: 'fix', title: 'Database performance — 30+ new indexes', desc: 'Added missing database indexes for invoices, advances, cash flow, stock items, sessions, locations, and module settings. This makes searching and loading these pages much faster, especially as your data grows. Without indexes, every search was scanning ALL records — like reading an entire phone book to find one number.', commit: 'db-indexes' },
+      { type: 'fix', title: 'API input validation hardened', desc: 'Two API endpoints (save location and use advance) were accepting any data without checking it. Now they validate the data properly — city/pincode must be provided, advance amount must be positive. This prevents bad data from getting into the database.', commit: 'pydantic-models' },
+      { type: 'fix', title: 'Silent failures now show error messages', desc: 'Five pages (Gold Rates, Trash, Advance Money, Customers) had a hidden bug — when the server call failed, nothing happened. No error, no message, just silence. Now you see a red toast message telling you exactly what went wrong so you know to retry.', commit: 'catch-fixes' },
+      { type: 'fix', title: 'POS accessibility improvements', desc: 'Added labels to all icon-only buttons in the billing screen (search, edit, delete, remove addon, etc.). Screen readers and accessibility tools can now understand what each button does. Also fixed a missing image alt text.', commit: 'a11y-pos' },
+      { type: 'infra', title: 'Code cleanup — removed dead files + fixed unsafe error handling', desc: 'Removed an orphaned dashboard page that was no longer used. Fixed 2 places in security code where errors were silently swallowed — now they log properly. Keeps the codebase clean and debuggable.', commit: 'cleanup' },
+      { type: 'fix', title: 'CRITICAL: Advance money double-spend protection', desc: 'Fixed a race condition where two people using the same advance at the same time could spend more than the remaining balance. Now the database checks the balance atomically — only one request succeeds. Like a lock on the cash register drawer.', commit: 'race-fix' },
+      { type: 'fix', title: 'CRITICAL: Stock item double-sell protection', desc: 'Fixed a bug where the same barcode item could appear in two invoices if two bills were finalized at the same moment. Now the database checks if the item is already sold before marking it.', commit: 'race-fix' },
+      { type: 'fix', title: 'Location save crash fixed', desc: 'The save location feature in billing was crashing every time because of a typo in the code. Fixed so auto-complete locations save properly.', commit: 'loc-fix' },
+      { type: 'feat', title: 'Auto-logout after 30 min idle', desc: 'If nobody touches the computer for 30 minutes, the app automatically logs out. Protects your data on shared computers.', commit: 'idle-timeout' },
+      { type: 'feat', title: 'Login brute-force protection', desc: 'After 3 wrong password attempts, the login locks for increasing periods (5s to 2min). Stops hackers from guessing passwords. Admin password reset also now has rate limiting.', commit: 'login-backoff' },
+      { type: 'fix', title: 'Security: user enumeration prevented', desc: 'An attacker could figure out which user accounts exist by checking error messages. Now the system returns the same not found message regardless.', commit: 'idor-fix' },
+    ]
+  },
   // ── March 19, 2026 ────────────────────────────────────────────────────────
   {
     date: '2026-03-19',

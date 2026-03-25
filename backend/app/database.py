@@ -287,6 +287,47 @@ async def create_database_indexes():
         await safe_create_index(db.supplier_returns, "deleted_at", name="idx_supplier_returns_deleted_at")
         await safe_create_index(db.supplier_returns, [("supplier_id", 1), ("deleted_at", 1)], name="idx_supplier_returns_supplier_deleted")
 
+        # Invoices collection
+        await safe_create_index(db.invoices, "id", unique=True, name="idx_invoices_id")
+        await safe_create_index(db.invoices, "customer_id", name="idx_invoices_customer_id")
+        await safe_create_index(db.invoices, "status", name="idx_invoices_status")
+        await safe_create_index(db.invoices, "created_at", name="idx_invoices_created_at")
+        await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
+        await safe_create_index(db.invoices, "invoice_number", unique=True, sparse=True, name="idx_invoices_number")
+
+        # Advances collection
+        await safe_create_index(db.advances, "id", unique=True, name="idx_advances_id")
+        await safe_create_index(db.advances, "customer_id", name="idx_advances_customer_id")
+        await safe_create_index(db.advances, "status", name="idx_advances_status")
+        await safe_create_index(db.advances, "created_at", name="idx_advances_created_at")
+
+        # Cash flow users collection
+        await safe_create_index(db.cash_flow_users, "id", unique=True, name="idx_cash_flow_users_id")
+        await safe_create_index(db.cash_flow_users, "created_at", name="idx_cash_flow_users_created_at")
+
+        # Cash flow entries collection
+        await safe_create_index(db.cash_flow_entries, "id", unique=True, name="idx_cash_flow_entries_id")
+        await safe_create_index(db.cash_flow_entries, "user_id", name="idx_cash_flow_entries_user_id")
+        await safe_create_index(db.cash_flow_entries, "status", name="idx_cash_flow_entries_status")
+        await safe_create_index(db.cash_flow_entries, "deleted_at", name="idx_cash_flow_entries_deleted_at")
+        await safe_create_index(db.cash_flow_entries, [("user_id", 1), ("status", 1), ("deleted_at", 1)], name="idx_cash_flow_entries_user_status_deleted")
+
+        # Stock items collection
+        await safe_create_index(db.stock_items, "id", unique=True, name="idx_stock_items_id")
+        await safe_create_index(db.stock_items, "barcode", unique=True, sparse=True, name="idx_stock_items_barcode")
+        await safe_create_index(db.stock_items, "status", name="idx_stock_items_status")
+
+        # Sessions collection
+        await safe_create_index(db.sessions, "user_id", name="idx_sessions_user_id")
+        await safe_create_index(db.sessions, "created_at", name="idx_sessions_created_at")
+        await safe_create_index(db.sessions, "status", name="idx_sessions_status")
+
+        # Locations collection
+        await safe_create_index(db.locations, [("city", 1), ("pincode", 1)], name="idx_locations_city_pincode")
+
+        # Module settings collection
+        await safe_create_index(db.module_settings, "user_id", name="idx_module_settings_user_id")
+
         # 🚨 CRITICAL: Orders customer_id index (for "My Orders" queries)
         await safe_create_index(db.orders, "customer_id", name="idx_orders_customer_id")
 

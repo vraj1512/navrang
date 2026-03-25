@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Search, Plus, ChevronLeft, MapPin, Phone } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -48,7 +49,7 @@ export default function CustomersPage() {
     fetch('/api/customers')
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.customers) setCustomers(data.customers); })
-      .catch(() => {});
+      .catch(() => toast.error('Failed to load customers'));
   }, []);
 
   const filtered = customers.filter(c =>

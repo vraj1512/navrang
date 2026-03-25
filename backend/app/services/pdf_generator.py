@@ -2058,7 +2058,24 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     customer_name_raw = safe_str(invoice_data.get('customer_name', ''))
     customer_name = f"{customer_prefix} {customer_name_raw}".strip() if customer_prefix else customer_name_raw
     customer_father_name = safe_str(invoice_data.get('customer_father_name', ''))
-    customer_address = safe_str(invoice_data.get('customer_address', ''))
+    # Build full address from parts
+    addr_parts = []
+    raw_addr = safe_str(invoice_data.get('customer_address', ''))
+    if raw_addr:
+        addr_parts.append(raw_addr)
+    village = safe_str(invoice_data.get('customer_village', ''))
+    city = safe_str(invoice_data.get('customer_city', ''))
+    if village and village.lower() != city.lower():
+        addr_parts.append(village)
+    if city:
+        addr_parts.append(city)
+    state = safe_str(invoice_data.get('customer_state', ''))
+    if state:
+        addr_parts.append(state)
+    pincode = safe_str(invoice_data.get('customer_pincode', ''))
+    if pincode:
+        addr_parts.append(f"- {pincode}")
+    customer_address = ', '.join(addr_parts) if addr_parts else ''
     customer_phone = safe_str(invoice_data.get('customer_phone', ''))
     customer_aadhar = safe_str(invoice_data.get('customer_aadhar'))
     customer_pan = safe_str(invoice_data.get('customer_pan'))
@@ -2232,10 +2249,28 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     y -= LH
     c.drawString(lx, y, "GSTIN: 24AAKFN2459A1ZK")
 
-    # Customer address (truncate if long)
-    addr_d = customer_address if len(customer_address) <= 42 else customer_address[:39] + "..."
-    c.drawString(rx, cy, f"Address : {addr_d}")
-    cy -= LH
+    # Customer address — wrap to multiple lines if long
+    max_addr_w = ML + PW - 6 - rx - c.stringWidth("Address : ", 'Helvetica', 7.5)
+    full_addr = customer_address
+    addr_prefix = "Address : "
+    if c.stringWidth(full_addr, 'Helvetica', 7.5) <= max_addr_w:
+        c.drawString(rx, cy, f"{addr_prefix}{full_addr}")
+        cy -= LH
+    else:
+        # Split into 2 lines
+        line1 = full_addr
+        while len(line1) > 0 and c.stringWidth(line1, 'Helvetica', 7.5) > max_addr_w:
+            line1 = line1[:-1]
+        # Break at last comma or space
+        brk = max(line1.rfind(','), line1.rfind(' '))
+        if brk > 10:
+            line1 = full_addr[:brk + 1].strip()
+        c.drawString(rx, cy, f"{addr_prefix}{line1}")
+        cy -= LH
+        line2 = full_addr[len(line1):].strip().lstrip(',').strip()
+        if line2:
+            c.drawString(rx + c.stringWidth(addr_prefix, 'Helvetica', 7.5), cy, line2)
+            cy -= LH
 
     y -= LH
     c.drawString(lx, y, "State Code: 24")

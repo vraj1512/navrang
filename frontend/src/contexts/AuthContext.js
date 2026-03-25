@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 
 const AuthContext = createContext();
@@ -51,6 +51,30 @@ export const AuthProvider = ({ children }) => {
 
     checkAuth();
   }, [API_BASE_URL]);
+
+  // Idle session timeout — auto-logout after 30 minutes of inactivity
+  const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+  const idleTimerRef = useRef(null);
+
+  const resetIdleTimer = useCallback(() => {
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    if (!user) return;
+    idleTimerRef.current = setTimeout(() => {
+      logout();
+      window.location.href = '/login?reason=idle';
+    }, IDLE_TIMEOUT_MS);
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!user) return;
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach(e => window.addEventListener(e, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+    return () => {
+      events.forEach(e => window.removeEventListener(e, resetIdleTimer));
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    };
+  }, [user, resetIdleTimer]);
 
   const login = async (username, password, rememberMe = false) => {
     try {

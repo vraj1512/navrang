@@ -1,79 +1,172 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
+import { get, post, put } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import BillingPipeline from '../components/billing/BillingPipeline';
 
-const ADVANCES = [
-  { id: 1, name: 'Vraj Anandpara', amount: 25000, status: 'Active', category: 'Gold', date: 'Jan 15, 2026', note: 'Ring purchase deposit' },
-  { id: 2, name: 'Meena Shah', amount: 50000, status: 'Active', category: 'Gold', date: 'Feb 03, 2026', note: 'Wedding set advance' },
-  { id: 3, name: 'Rajesh Patel', amount: 30000, status: 'Active', category: 'Gold', date: 'Mar 10, 2026', note: 'Gold necklace order' },
-];
-
-const KPIS = [
-  { label: 'ACTIVE', value: '₹75,000', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { label: 'USED', value: '₹1,25,000', color: 'text-blue-600', bg: 'bg-blue-50' },
-  { label: 'TOTAL', value: '₹2,00,000', color: 'text-amber-600', bg: 'bg-amber-50' },
-];
-
+const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const STATUS_TABS = ['Active', 'Used', 'All'];
+const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 
 export default function AdvanceMoney() {
   const navigate = useNavigate();
+  const [advances, setAdvances] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [advances, setAdvances] = useState(ADVANCES);
+  const [search, setSearch] = useState('');
 
-  const filtered = advances.filter(a => {
-    if (activeTab === 0) return a.status === 'Active';
-    if (activeTab === 1) return a.status === 'Used';
-    return true;
-  });
+  // Add form state
+  const [form, setForm] = useState({ customer_name: '', customer_id: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+  const [customerResults, setCustomerResults] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleReceive = (id) => {
-    setAdvances(prev => prev.map(a => a.id === id ? { ...a, status: 'Used' } : a));
-    fetch(`/api/advance-money/${id}/receive`, { method: 'POST' }).catch(() => {});
+  const statusFilter = activeTab === 0 ? 'Active' : activeTab === 1 ? 'Used' : '';
+
+  const fetchAdvances = useCallback(async () => {
+    try {
+      setLoading(true);
+      let url = '/advances';
+      if (statusFilter) url += `?status=${statusFilter}`;
+      const res = await get(url);
+      const data = res.data || res;
+      setAdvances(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error('Failed to load advances');
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => { fetchAdvances(); }, [fetchAdvances]);
+
+  // Customer search for add form
+  const searchCustomers = async (q) => {
+    if (q.length < 2) { setCustomerResults([]); return; }
+    try {
+      const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
+      setCustomerResults(res.data || res || []);
+    } catch { setCustomerResults([]); }
   };
+
+  const handleSubmit = async () => {
+    if (!form.customer_name.trim()) return toast.error('Customer name required');
+    if (!form.amount || parseFloat(form.amount) <= 0) return toast.error('Amount must be > 0');
+
+    setSubmitting(true);
+    try {
+      await post('/advances', {
+        customer_id: form.customer_id || undefined,
+        customer_name: form.customer_name.trim(),
+        amount: parseFloat(form.amount),
+        payment_method: form.payment_method,
+        reference_number: form.reference_number || undefined,
+        notes: form.notes || undefined,
+      });
+      toast.success('Advance saved!');
+      setShowAddModal(false);
+      setForm({ customer_name: '', customer_id: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+      fetchAdvances();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to save advance');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUse = async (adv) => {
+    const invoiceId = prompt('Enter Invoice ID to use this advance against (or leave blank to skip):');
+    if (invoiceId === null) return; // cancelled
+    const amountStr = prompt(`Amount to use (max ${fmt(adv.remaining_amount)}):`, adv.remaining_amount);
+    if (!amountStr) return;
+    const amount = parseFloat(amountStr);
+    if (isNaN(amount) || amount <= 0 || amount > adv.remaining_amount) return toast.error('Invalid amount');
+
+    try {
+      await put(`/advances/${adv.id}/use`, {
+        invoice_id: invoiceId || 'manual',
+        amount_used: amount,
+      });
+      toast.success('Advance used!');
+      fetchAdvances();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to use advance');
+    }
+  };
+
+  const openReceipt = (adv) => {
+    window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt`, '_blank');
+  };
+
+  // KPIs
+  const activeTotal = advances.filter(a => a.status === 'Active').reduce((s, a) => s + (a.remaining_amount || a.amount || 0), 0);
+  const usedTotal = advances.filter(a => a.status === 'Used').reduce((s, a) => s + (a.amount || 0), 0);
+  const allTotal = advances.reduce((s, a) => s + (a.amount || 0), 0);
+
+  // Filter by search
+  const filtered = advances.filter(a => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (a.customer_name || '').toLowerCase().includes(q) || (a.notes || '').toLowerCase().includes(q);
+  });
 
   return (
     <AppLayout>
-      {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-white border-b border-gray-100">
-        <button onClick={() => navigate(-1)} className="text-gray-700">
-          <ChevronLeft size={22} />
-        </button>
-        <span className="font-bold text-gray-900">Advance Money</span>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center"
-        >
-          <Plus size={16} />
-        </button>
-      </div>
+      <BillingPipeline active="advance" />
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
         <div>
-          <div className="font-bold text-gray-900 text-xl">Advance Money</div>
-          <div className="text-sm text-gray-500">Track customer advance deposits</div>
+          <h1 className="font-bold text-gray-900 text-xl">Advance Money</h1>
+          <p className="text-sm text-gray-500">Track customer advance deposits</p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold"
-        >
-          <Plus size={16} /> New Advance
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search customer..."
+              className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            />
+          </div>
+          <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+            <Plus size={16} /> New Advance
+          </button>
+        </div>
       </div>
 
-      <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
+      {/* Mobile header */}
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
+        <span className="font-bold text-gray-900 text-base">Advance Money</span>
+        <div className="flex items-center gap-2">
+          <button onClick={fetchAdvances} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
+            <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button onClick={() => setShowAddModal(true)} className="w-9 h-9 bg-emerald-600 text-white rounded-full flex items-center justify-center">
+            <Plus size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div className="px-4 md:px-6 py-3 pb-24 md:pb-8">
         {/* KPI row */}
         <div className="grid grid-cols-3 gap-2 mb-4">
-          {KPIS.map(({ label, value, color, bg }) => (
-            <div key={label} className={`${bg} rounded-2xl px-3 py-3`}>
-              <div className={`text-[10px] font-bold tracking-wide ${color}`}>{label}</div>
-              <div className={`font-bold text-base mt-0.5 ${color}`}>{value}</div>
-            </div>
-          ))}
+          <div className="bg-emerald-50 rounded-2xl px-3 py-3">
+            <div className="text-[10px] font-bold tracking-wide text-emerald-600">ACTIVE</div>
+            <div className="font-bold text-base mt-0.5 text-emerald-600">{fmt(activeTotal)}</div>
+          </div>
+          <div className="bg-blue-50 rounded-2xl px-3 py-3">
+            <div className="text-[10px] font-bold tracking-wide text-blue-600">USED</div>
+            <div className="font-bold text-base mt-0.5 text-blue-600">{fmt(usedTotal)}</div>
+          </div>
+          <div className="bg-amber-50 rounded-2xl px-3 py-3">
+            <div className="text-[10px] font-bold tracking-wide text-amber-600">TOTAL</div>
+            <div className="font-bold text-base mt-0.5 text-amber-600">{fmt(allTotal)}</div>
+          </div>
         </div>
 
         {/* Status tabs */}
@@ -85,7 +178,7 @@ export default function AdvanceMoney() {
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                 activeTab === i
                   ? 'bg-emerald-600 text-white'
-                  : 'bg-white border border-gray-200 text-gray-600'
+                  : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >
               {tab}
@@ -93,42 +186,182 @@ export default function AdvanceMoney() {
           ))}
         </div>
 
-        {/* Cards */}
+        {/* Loading */}
+        {loading && filtered.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+            <RefreshCw size={24} className="animate-spin mb-3" />
+            <span className="text-sm">Loading...</span>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!loading && filtered.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+            <Wallet size={32} className="mb-3 opacity-50" />
+            <span className="text-sm font-medium">No advances found</span>
+            <span className="text-xs mt-1">{statusFilter ? `No ${statusFilter.toLowerCase()} advances` : 'Create your first advance'}</span>
+          </div>
+        )}
+
+        {/* Advance cards */}
         <div className="flex flex-col gap-3">
-          {filtered.map((item) => (
-            <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+          {filtered.map(adv => (
+            <div key={adv.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
               <div className="flex items-start justify-between mb-2">
-                <div className="font-bold text-gray-900">{item.name}</div>
-                <div className="font-bold text-emerald-600 text-lg">₹{item.amount.toLocaleString('en-IN')}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-gray-900 truncate">{adv.customer_name}</div>
+                  <div className="text-xs text-gray-400 mt-0.5">
+                    {new Date(adv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {adv.payment_method && ` · ${adv.payment_method}`}
+                    {adv.reference_number && ` · Ref: ${adv.reference_number}`}
+                  </div>
+                </div>
+                <div className="text-right ml-3">
+                  <div className="font-bold text-emerald-600 text-lg">{fmt(adv.amount)}</div>
+                  {adv.status === 'Active' && adv.used_amount > 0 && (
+                    <div className="text-[10px] text-amber-600">Remaining: {fmt(adv.remaining_amount)}</div>
+                  )}
+                </div>
               </div>
-              <div className="flex gap-2 mb-2">
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">{item.status}</span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">{item.category}</span>
+
+              <div className="flex items-center gap-2 mb-2">
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  adv.status === 'Active' ? 'bg-emerald-100 text-emerald-700' :
+                  adv.status === 'Used' ? 'bg-blue-100 text-blue-600' :
+                  'bg-gray-100 text-gray-600'
+                }`}>{adv.status}</span>
+                {adv.used_in_invoices?.length > 0 && (
+                  <span className="text-[10px] text-gray-400">Used in {adv.used_in_invoices.length} invoice{adv.used_in_invoices.length !== 1 ? 's' : ''}</span>
+                )}
               </div>
-              <div className="text-xs text-gray-500 mb-3">{item.date} · {item.note}</div>
-              <div className="flex justify-end">
-                <button
-                  onClick={() => handleReceive(item.id)}
-                  className="border border-emerald-400 text-emerald-700 font-semibold text-sm px-4 py-1.5 rounded-xl hover:bg-emerald-50"
-                >
-                  Receive
+
+              {adv.notes && <div className="text-xs text-gray-500 mb-3">{adv.notes}</div>}
+
+              <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+                {adv.status === 'Active' && (
+                  <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-amber-400 text-amber-700 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-amber-50">
+                    <ArrowDownCircle size={12} /> Use
+                  </button>
+                )}
+                <button onClick={() => openReceipt(adv)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-slate-200">
+                  <Receipt size={12} /> Receipt
                 </button>
+                {adv.customer_id && (
+                  <button onClick={() => navigate(`/customer/${adv.customer_id}`)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-slate-200">
+                    <CheckCircle size={12} /> Customer
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
       </div>
 
+      {/* Add Advance Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
-          <div className="bg-white rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-md">
-            <div className="font-bold text-gray-900 mb-4">Add Advance</div>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={() => setShowAddModal(false)}>
+          <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-bold text-gray-900 text-lg">New Advance</h2>
+              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg hover:bg-gray-100">
+                <X size={18} className="text-gray-400" />
+              </button>
+            </div>
+
             <div className="space-y-3">
-              <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="Customer name" />
-              <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="Amount (₹)" type="number" />
-              <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="Note / purpose" />
-              <button className="w-full bg-emerald-600 text-white font-semibold py-2.5 rounded-xl text-sm">Save Advance</button>
-              <button onClick={() => setShowAddModal(false)} className="w-full text-gray-500 text-sm py-1">Cancel</button>
+              {/* Customer search */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Customer Name *</label>
+                <input
+                  value={form.customer_name}
+                  onChange={e => {
+                    setForm({ ...form, customer_name: e.target.value, customer_id: '' });
+                    searchCustomers(e.target.value);
+                  }}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="Type customer name..."
+                />
+                {customerResults.length > 0 && !form.customer_id && (
+                  <div className="mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-32 overflow-y-auto">
+                    {customerResults.map(c => (
+                      <button
+                        key={c.id}
+                        onClick={() => {
+                          setForm({ ...form, customer_name: c.name, customer_id: c.id });
+                          setCustomerResults([]);
+                        }}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0"
+                      >
+                        <span className="font-medium">{c.name}</span>
+                        {c.contact && <span className="text-gray-400 ml-2">{c.contact}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Amount */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Amount (₹) *</label>
+                <input
+                  type="number"
+                  value={form.amount}
+                  onChange={e => setForm({ ...form, amount: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="25000"
+                  min="1"
+                />
+              </div>
+
+              {/* Payment method */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Payment Method</label>
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHODS.map(m => (
+                    <button
+                      key={m}
+                      onClick={() => setForm({ ...form, payment_method: m })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        form.payment_method === m
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Reference */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Reference / Receipt #</label>
+                <input
+                  value={form.reference_number}
+                  onChange={e => setForm({ ...form, reference_number: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="Optional"
+                />
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Note / Purpose</label>
+                <input
+                  value={form.notes}
+                  onChange={e => setForm({ ...form, notes: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="Ring purchase deposit"
+                />
+              </div>
+
+              <button
+                onClick={handleSubmit}
+                disabled={submitting}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-50 transition-colors"
+              >
+                {submitting ? 'Saving...' : 'Save Advance'}
+              </button>
             </div>
           </div>
         </div>

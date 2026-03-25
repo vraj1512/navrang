@@ -4,6 +4,7 @@ Track advance payments from customers, usage against invoices, and receipt gener
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from typing import Optional
 import io
 
@@ -12,6 +13,11 @@ from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
+
+
+class UseAdvanceRequest(BaseModel):
+    invoice_id: str = Field(..., min_length=1)
+    amount_used: float = Field(..., gt=0)
 
 router = APIRouter(tags=["Advances"])
 
@@ -106,51 +112,58 @@ async def get_advance(
 @router.put("/advances/{advance_id}/use")
 async def use_advance(
     advance_id: str,
-    body: dict,
+    body: UseAdvanceRequest,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """Mark advance as used against an invoice.
-    Body: { "invoice_id": "...", "amount_used": 1234.0 }
+
+    Uses atomic MongoDB conditional update to prevent double-spend race condition.
+    The update only succeeds if remaining_amount >= amount_used at DB level.
     """
-    invoice_id = body.get("invoice_id")
-    amount_used = body.get("amount_used", 0)
+    invoice_id = body.invoice_id
+    amount_used = body.amount_used
 
-    if not invoice_id:
-        raise HTTPException(status_code=400, detail="invoice_id is required")
-    if amount_used <= 0:
-        raise HTTPException(status_code=400, detail="amount_used must be positive")
+    # Atomic conditional update: only succeeds if advance is active AND has enough remaining
+    # This prevents TOCTOU race condition where two requests double-spend the same advance
+    result = await database.db.advances.find_one_and_update(
+        {
+            "id": advance_id,
+            "status": AdvanceStatus.ACTIVE.value,
+            "remaining_amount": {"$gte": amount_used},
+        },
+        {
+            "$inc": {
+                "used_amount": amount_used,
+                "remaining_amount": -amount_used,
+            },
+            "$set": {"updated_at": get_ist_now_isoformat()},
+            "$addToSet": {"used_in_invoices": invoice_id},
+        },
+        return_document=True,  # return the updated document
+    )
 
-    advance = await database.db.advances.find_one({"id": advance_id})
-    if not advance:
-        raise HTTPException(status_code=404, detail="Advance not found")
-
-    if advance.get("status") != AdvanceStatus.ACTIVE.value:
-        raise HTTPException(status_code=400, detail="Advance is not active")
-
-    remaining = advance.get("remaining_amount", 0)
-    if amount_used > remaining:
+    if not result:
+        # Distinguish between not found, not active, and insufficient funds
+        advance = await database.db.advances.find_one({"id": advance_id})
+        if not advance:
+            raise HTTPException(status_code=404, detail="Advance not found")
+        if advance.get("status") != AdvanceStatus.ACTIVE.value:
+            raise HTTPException(status_code=400, detail="Advance is not active")
+        remaining = advance.get("remaining_amount", 0)
         raise HTTPException(
             status_code=400,
             detail=f"Cannot use {amount_used}, only {remaining} remaining"
         )
 
-    new_used = advance.get("used_amount", 0) + amount_used
-    new_remaining = advance.get("amount", 0) - new_used
-    new_status = AdvanceStatus.USED.value if new_remaining <= 0 else AdvanceStatus.ACTIVE.value
+    # If remaining hit 0, mark as Used
+    if result.get("remaining_amount", 0) <= 0:
+        await database.db.advances.update_one(
+            {"id": advance_id, "remaining_amount": {"$lte": 0}},
+            {"$set": {"status": AdvanceStatus.USED.value}}
+        )
+        result["status"] = AdvanceStatus.USED.value
 
-    update_set = {
-        "used_amount": new_used,
-        "remaining_amount": max(new_remaining, 0),
-        "status": new_status,
-        "updated_at": get_ist_now_isoformat(),
-    }
-
-    await database.db.advances.update_one(
-        {"id": advance_id},
-        {"$set": update_set, "$addToSet": {"used_in_invoices": invoice_id}}
-    )
-    updated = await database.db.advances.find_one({"id": advance_id})
-    return sanitize_doc(updated)
+    return sanitize_doc(result)
 
 
 # ── Receipt PDF ──────────────────────────────────────────────────────────────

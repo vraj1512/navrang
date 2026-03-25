@@ -65,7 +65,7 @@ async def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None
                 ttl_seconds = max(0, exp - int(datetime.now(timezone.utc).timestamp()))
             else:
                 ttl_seconds = 86400  # Default 1 day if no expiration
-        except:
+        except (JWTError, Exception):
             ttl_seconds = 86400
 
     if redis_client:
@@ -119,7 +119,7 @@ async def _cleanup_expired_tokens() -> None:
             exp = payload.get("exp")
             if exp and datetime.fromtimestamp(exp, tz=timezone.utc) > now:
                 valid_tokens.add(token)
-        except:
+        except (JWTError, Exception):
             pass
 
     removed = len(_token_blacklist) - len(valid_tokens)

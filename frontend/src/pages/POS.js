@@ -507,7 +507,7 @@ export default function POS() {
                   <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                     <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan barcode..." className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
                   </div>
-                  <button type="submit" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center"><Search size={16} className="text-white" /></button>
+                  <button type="submit" aria-label="Search barcode" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center"><Search size={16} className="text-white" /></button>
                 </form>
               </div>
 
@@ -518,7 +518,7 @@ export default function POS() {
                 </button>
               ) : (
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-3">
-                  <div className="flex justify-between items-center"><span className="text-sm font-semibold text-slate-800 flex items-center gap-2"><ShoppingBag size={14} className="text-emerald-600" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-slate-400" /></button></div>
+                  <div className="flex justify-between items-center"><span className="text-sm font-semibold text-slate-800 flex items-center gap-2"><ShoppingBag size={14} className="text-emerald-600" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button aria-label="Close item form" onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-slate-400" /></button></div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
                     <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
@@ -548,7 +548,7 @@ export default function POS() {
                         {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
                         <span className="text-[10px] text-slate-400 ml-auto">₹</span>
                         <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px] font-semibold" />
-                        <button onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>
+                        <button aria-label="Remove addon" onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>
                       </div>); })}
                     <div className="flex flex-wrap gap-1.5 mt-2">{ADDON_TYPES.map(a => <button key={a.type} onClick={() => addAddon(a.type)} className="text-[10px] font-semibold px-2.5 py-1 rounded-md border border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all">+ {a.type}</button>)}</div>
                   </div>
@@ -566,8 +566,8 @@ export default function POS() {
                     </label>
                     {editing.item_image && (
                       <div className="relative">
-                        <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
-                        <button onClick={() => setEditing(p => ({ ...p, item_image: null }))} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full flex items-center justify-center text-[8px]">x</button>
+                        <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="Item image" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
+                        <button aria-label="Remove item image" onClick={() => setEditing(p => ({ ...p, item_image: null }))} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full flex items-center justify-center text-[8px]">x</button>
                       </div>
                     )}
                   </div>
@@ -600,8 +600,8 @@ export default function POS() {
                     </div>
                     <div className="flex items-center gap-2 ml-3">
                       <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
-                      <button onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><Pencil size={12} className="text-slate-400" /></button>
-                      <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100"><Trash2 size={12} className="text-red-400" /></button>
+                      <button aria-label="Edit item" onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><Pencil size={12} className="text-slate-400" /></button>
+                      <button aria-label="Remove item" onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100"><Trash2 size={12} className="text-red-400" /></button>
                     </div>
                   </div>
                 </div>
@@ -644,7 +644,7 @@ export default function POS() {
                     <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref" className="flex-1 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400" />
                     <input value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} type="number" placeholder="₹" className="w-24 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400 font-semibold" />
                     <button onClick={() => fillPay(i)} className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1.5 rounded-lg">Full</button>
-                    {payments.length > 1 && <button onClick={() => rmPay(i)}><X size={14} className="text-slate-400" /></button>}
+                    {payments.length > 1 && <button aria-label="Remove payment method" onClick={() => rmPay(i)}><X size={14} className="text-slate-400" /></button>}
                   </div>
                 ))}
                 <button onClick={addPay} className="text-xs font-semibold text-emerald-600 mt-1">+ Add payment method</button>
