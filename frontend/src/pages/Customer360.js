@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Receipt, Wallet, CreditCard } from 'lucide-react';
+import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Receipt, Wallet, CreditCard, Send } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -79,6 +79,15 @@ export default function Customer360() {
           {c.contact && (
             <a href={`https://wa.me/91${c.contact}`} target="_blank" rel="noreferrer" className="border border-gray-200 text-sm text-gray-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <Phone size={14} /> WhatsApp
+            </a>
+          )}
+          {c.contact && s.net_balance > 0 && (
+            <a
+              href={`https://wa.me/91${c.contact}?text=${encodeURIComponent(`Navrang Jewellers: Dear ${c.name}, your pending balance is ${fmt(s.net_balance)}. Kindly clear at your earliest convenience. Thank you!`)}`}
+              target="_blank" rel="noreferrer"
+              className="border border-amber-300 text-amber-700 text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-amber-50"
+            >
+              <Send size={14} /> Reminder
             </a>
           )}
           <button onClick={() => navigate('/pos')} className="bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5">

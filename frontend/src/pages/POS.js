@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import CustomerMini360 from '../components/billing/CustomerMini360';
 import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
+import useAutoDraft from '../hooks/useAutoDraft';
+import { useAuth } from '../contexts/AuthContext';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
@@ -22,6 +24,7 @@ const ADDON_TYPES = [
   { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
+const PURITY_HSN_MAP = { '24K': '7113', '22K': '7113', '20K': '7113', '18K': '7113', '14K': '7113', 'Silver': '7114', 'Platinum': '7115' };
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '7113', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
@@ -138,6 +141,28 @@ export default function POS() {
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+
+  const { user } = useAuth();
+
+  // Auto-draft save — saves form state every 10 seconds, restores on page reload
+  const { clearDraft } = useAutoDraft(
+    'pos',
+    user?.id,
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, notes, step, selectedCustomerId },
+    (saved) => {
+      if (saved.customer) setCustomer(saved.customer);
+      if (saved.items) setItems(saved.items);
+      if (saved.payments) setPayments(saved.payments);
+      if (saved.discountMode) setDiscountMode(saved.discountMode);
+      if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
+      if (saved.discountPct !== undefined) setDiscountPct(saved.discountPct);
+      if (saved.advanceAmount !== undefined) setAdvanceAmount(saved.advanceAmount);
+      if (saved.notes !== undefined) setNotes(saved.notes);
+      if (saved.step && saved.step !== 'done') setStep(saved.step);
+      if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
+    },
+    { enabled: step !== 'done' }
+  );
 
   // Net weight auto-calc
   useEffect(() => {
@@ -257,7 +282,7 @@ export default function POS() {
       };
       const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
       const fr = await put(`/invoices/${d.id}/finalize`); const f = fr.data || fr;
-      setFinalInvoice(f); setStep('done'); toast.success(`Invoice ${f.invoice_number} created!`);
+      setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
     } catch (err) { console.error(err); toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
     finally { setSubmitting(false); }
   };
@@ -294,7 +319,7 @@ export default function POS() {
   const API = process.env.REACT_APP_BACKEND_URL;
   const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -391,7 +416,7 @@ export default function POS() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* ── Content ── */}
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto pb-24 md:pb-0">
 
           {/* ═══ CUSTOMER ═══ */}
           {step === 'customer' && (
@@ -522,7 +547,7 @@ export default function POS() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
                     <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity</label><select value={editing.purity} onChange={e => setEditing(p => ({ ...p, purity: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: PURITY_HSN_MAP[v] || p.hsn })); }} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
                     <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
                     <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
                     <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />

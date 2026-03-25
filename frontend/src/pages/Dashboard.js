@@ -148,10 +148,34 @@ const Dashboard = () => {
     }
   };
 
-  // Fetch delivery status on mount
+  // Today's Summary KPI state (admin + permitted users)
+  const [todaySummary, setTodaySummary] = useState(null);
+  const showSummary = isAdmin() || (user?.allowed_modules || []).includes('today_summary');
+
+  const fetchTodaySummary = async () => {
+    if (!showSummary) return;
+    try {
+      const [statsRes, metricsRes] = await Promise.all([
+        get('/billing/today-stats').catch(() => ({ data: {} })),
+        get('/analytics/dashboard-metrics').catch(() => ({ data: {} })),
+      ]);
+      const s = statsRes.data || statsRes || {};
+      const m = metricsRes.data || metricsRes || {};
+      setTodaySummary({
+        todayCount: s.today_count || 0,
+        todayAmount: s.today_amount || 0,
+        cashPending: m.total_cash_pending || 0,
+        finePending: m.total_fine_pending || 0,
+        pendingEstimates: s.pending_estimates || 0,
+      });
+    } catch { /* silent */ }
+  };
+
+  // Fetch delivery status + today summary on mount
   useEffect(() => {
     fetchDeliveryStatus();
-  }, []);
+    fetchTodaySummary();
+  }, []); // eslint-disable-line
 
   const handleLogout = () => {
     logout();
@@ -373,6 +397,28 @@ const Dashboard = () => {
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           </p>
         </div>
+
+        {/* Today's Summary KPI - Admin + permitted users only */}
+        {showSummary && todaySummary && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl p-4">
+              <div className="text-[10px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Bills Today</div>
+              <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{todaySummary.todayCount}</div>
+            </div>
+            <div className="bg-blue-50 dark:bg-blue-900/30 rounded-2xl p-4">
+              <div className="text-[10px] font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">Today's Amount</div>
+              <div className="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            </div>
+            <div className="bg-amber-50 dark:bg-amber-900/30 rounded-2xl p-4">
+              <div className="text-[10px] font-bold tracking-wider text-amber-600 dark:text-amber-400 uppercase">Cash Pending</div>
+              <div className="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            </div>
+            <div className="bg-purple-50 dark:bg-purple-900/30 rounded-2xl p-4">
+              <div className="text-[10px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">Fine Pending</div>
+              <div className="text-2xl font-bold text-purple-700 dark:text-purple-300 mt-1">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
+            </div>
+          </div>
+        )}
 
         {/* Responsive Grid Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

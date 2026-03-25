@@ -1,12 +1,31 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Filter, RefreshCw, ChevronDown } from 'lucide-react';
+import { Search, Plus, Filter, RefreshCw, ChevronDown, Calendar } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
+
+const DATE_FILTERS = [
+  { label: 'All Time', value: '' },
+  { label: 'Today', value: 'today' },
+  { label: 'This Week', value: 'week' },
+  { label: 'This Month', value: 'month' },
+  { label: 'Custom', value: 'custom' },
+];
+
+function getDateRange(filter) {
+  const now = new Date();
+  const fmt = d => d.toISOString().split('T')[0];
+  switch (filter) {
+    case 'today': return { from: fmt(now), to: fmt(now) };
+    case 'week': { const d = new Date(now); d.setDate(d.getDate() - 7); return { from: fmt(d), to: fmt(now) }; }
+    case 'month': { const d = new Date(now.getFullYear(), now.getMonth(), 1); return { from: fmt(d), to: fmt(now) }; }
+    default: return { from: '', to: '' };
+  }
+}
 
 const STATUS_FILTERS = [
   { label: 'All', value: '' },
@@ -26,6 +45,9 @@ export default function InvoiceList() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [showSearch, setShowSearch] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const PAGE_SIZE = 30;
 
   const fetchInvoices = useCallback(async (reset = false) => {
@@ -35,6 +57,10 @@ export default function InvoiceList() {
       let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}`;
       if (statusFilter) url += `&status=${statusFilter}`;
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
+      // Date range filter
+      const range = dateFilter === 'custom' ? { from: customFrom, to: customTo } : getDateRange(dateFilter);
+      if (range.from) url += `&date_from=${range.from}`;
+      if (range.to) url += `&date_to=${range.to}`;
       const res = await get(url);
       const data = res.data || res;
       setInvoices(data.invoices || []);
@@ -45,9 +71,9 @@ export default function InvoiceList() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, search]);
+  }, [page, statusFilter, search, dateFilter, customFrom, customTo]);
 
-  useEffect(() => { fetchInvoices(true); }, [statusFilter]); // eslint-disable-line
+  useEffect(() => { fetchInvoices(true); }, [statusFilter, dateFilter, customFrom, customTo]); // eslint-disable-line
   useEffect(() => { fetchInvoices(); }, [page]); // eslint-disable-line
 
   // Debounced search
@@ -140,6 +166,33 @@ export default function InvoiceList() {
             </button>
           ))}
         </div>
+
+        {/* Date filter pills */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 items-center">
+          <Calendar size={14} className="text-gray-400 flex-shrink-0" />
+          {DATE_FILTERS.map(f => (
+            <button
+              key={f.value}
+              onClick={() => setDateFilter(f.value)}
+              className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                dateFilter === f.value
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {dateFilter === 'custom' && (
+          <div className="flex gap-2 mb-3 items-center">
+            <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
+              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+            <span className="text-xs text-gray-400">to</span>
+            <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
+              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+          </div>
+        )}
 
         {/* Loading */}
         {loading && invoices.length === 0 && (

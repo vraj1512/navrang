@@ -237,7 +237,7 @@ const SupplierReturnForm = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24 md:pb-0">
       {/* Header */}
       <div className="bg-gradient-to-r from-red-600 to-red-700 shadow-lg sticky top-0 z-10">
         <div className="p-4">

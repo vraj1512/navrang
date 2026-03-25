@@ -433,6 +433,47 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - Fixed 5 silent `.catch(() => {})` → `toast.error()` in GoldRatesPage, Trash, AdvanceMoney, CustomersPage
 - Added `aria-label` to 7 icon-only buttons in POS.js + fixed missing `alt` on item image
 
+### Mar 26 (Session 3) — 8 UX Features + Bug Fixes
+
+**Feature 1: Today's Summary KPI Card**
+- Dashboard.js: Added KPI card showing Bills Today, Today's Amount, Cash Pending, Fine Pending
+- Admin-only by default; admin can enable per-user via `today_summary` module in UserManagement
+- Uses existing `/billing/today-stats` + `/analytics/dashboard-metrics` endpoints
+
+**Feature 2: HSN Auto-fill by Purity**
+- POS.js: Added `PURITY_HSN_MAP` constant. When purity changes (22K→7113, Silver→7114), HSN auto-fills
+- HSN remains editable for overrides
+
+**Feature 3: Use Advance Modal (replaced browser prompt)**
+- AdvanceMoney.js: Replaced `prompt()` with proper modal
+- Invoice search with dropdown, amount pre-filled with remaining balance, confirm button
+- Uses `GET /invoices/search?q=...` for invoice lookup
+
+**Feature 4: Date Range Filter on Invoices**
+- InvoiceList.js: Added date filter pills (Today, This Week, This Month, Custom)
+- Custom shows date range pickers. Backend already supported `date_from`/`date_to` params
+
+**Feature 5: Bottom Navigation Overlap Fix**
+- Added `pb-24 md:pb-0` to 7 pages: POS.js, OrderForm.js, OrderDetail.js, ScanOrderEntry.js, VoiceOrderEntry.js, OrderList.js, SupplierReturnForm.js
+
+**Feature 6: Auto-Draft Save**
+- New hook: `frontend/src/hooks/useAutoDraft.js` — reusable draft save with per-user keying, 10s interval, 24hr TTL, unmount save
+- Integrated into POS.js: saves customer, items, payments, discount, advance, notes, step
+- Restore prompt on page load; cleared on successful checkout/estimate save
+
+**Feature 7: Customer 360 Enhancement**
+- Already working with real data. Added "Send Reminder" WhatsApp button (visible when balance > 0)
+
+**Feature 8: Global Data Search**
+- GlobalSearch.js: Extended Ctrl+K search to include invoices + customers
+- Debounced API search (300ms) when query >= 2 chars
+- Shows 3 sections: Modules, Invoices (with amount), Customers (with phone)
+- Type "00231" to find invoice NJ/1/INV/000231 (backend regex matches partial)
+
+**Bug Fixes:**
+- GoldRatesPage: Replaced raw `fetch()` with `get()`/`post()` from api.js (was bypassing auth cookies)
+- UserManagement.js: Added `today_summary` module to available modules list
+
 ---
 
 ## Current Module Status
