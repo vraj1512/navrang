@@ -63,7 +63,7 @@ export const AuthProvider = ({ children }) => {
       logout();
       window.location.href = '/login?reason=idle';
     }, IDLE_TIMEOUT_MS);
-  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user]); // eslint-disable-line
 
   useEffect(() => {
     if (!user) return;

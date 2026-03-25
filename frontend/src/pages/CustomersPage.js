@@ -5,21 +5,7 @@ import { Search, Plus, ChevronLeft, MapPin, Phone } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
-const MOCK_CUSTOMERS = [
-  {
-    id: '1', name: 'Vraj Anandpara', father: 'S/o Jayantibhai',
-    phone: '9429159819', city: 'Junagadh, Gujarat',
-    tags: ['VIP', 'Gold Member'], totalPurchase: 1240339, lastVisit: '18 Mar 2026',
-  },
-  {
-    id: '2', name: 'Meena Shah', phone: '9876543210', city: 'Rajkot, Gujarat',
-    tags: ['Regular'], totalPurchase: 50000, lastVisit: '15 Mar 2026',
-  },
-  {
-    id: '3', name: 'Rajesh Patel', phone: '9988776655', city: 'Surat, Gujarat',
-    tags: ['New'], totalPurchase: 124500,
-  },
-];
+// No mock data — customers loaded from real API
 
 const TAG_COLORS = {
   VIP: 'bg-purple-100 text-purple-700',
@@ -28,7 +14,7 @@ const TAG_COLORS = {
   New: 'bg-emerald-100 text-emerald-700',
 };
 
-const FILTER_TABS = ['All (12)', 'VIP (3)', 'Regular (7)', 'New (2)'];
+const FILTER_TABS = ['All'];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -43,13 +29,23 @@ export default function CustomersPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState(0);
-  const [customers, setCustomers] = useState(MOCK_CUSTOMERS);
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/customers')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.customers) setCustomers(data.customers); })
-      .catch(() => toast.error('Failed to load customers'));
+    const fetchCustomers = async () => {
+      try {
+        setLoading(true);
+        const res = await (await import('../utils/api')).get('/customers');
+        const data = res.data || res;
+        setCustomers(data.customers || (Array.isArray(data) ? data : []));
+      } catch {
+        toast.error('Failed to load customers');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCustomers();
   }, []);
 
   const filtered = customers.filter(c =>
