@@ -856,7 +856,7 @@ async def download_invoice_pdf(
                 "mode": p.get("method", ""),
                 "reference": p.get("reference_number", ""),
                 "amount": p.get("amount", 0.0),
-                "date": "",
+                "date": str(invoice.get("created_at", ""))[:10],
             }
             for p in invoice.get("payments", [])
         ],

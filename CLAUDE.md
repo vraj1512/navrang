@@ -238,6 +238,16 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - Removed unused imports: `Response` (sessions.py), `timezone` (notifications.py, reminders.py, ledger.py), `Optional`+`get_ist_now_isoformat` (notifications.py), `Edit2` (GoldRatesPage.js)
 - Added `logging` import + warning in PIN code lookup bare except block
 
+### Session 4 — Full-Stack Connectivity Audit (6 agents) + Remaining Fixes
+
+**6-agent audit findings fixed:**
+- **`backend/app/models/advance.py`** — `customer_id` was required `str` but frontend sends `undefined` when creating advance without customer lookup. Made `Optional[str] = None`. Prevents 422 validation error.
+- **`frontend/src/components/dashboard/DashboardKPIs.js`** — Called `/dashboard/summary` but backend route is `/orders/dashboard/summary`. Fixed path.
+- **`backend/app/database.py`** — Added missing indexes for `counters` and `customer_debit_payments` collections.
+- **`backend/app/routers/billing.py`** — Payment date in PDF was always empty. Now uses invoice's `created_at` date.
+- **`frontend/craco.config.js`** — Fixed `onAfterSetupMiddleware` and `https` errors for webpack-dev-server v5 compatibility. Dev server now starts.
+- **`frontend/.env`** — Created local dev environment file with `REACT_APP_BACKEND_URL=http://localhost:8000`.
+
 ---
 
 ## Recent Changes (Session 2026-02-17)

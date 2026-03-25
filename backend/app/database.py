@@ -340,6 +340,14 @@ async def create_database_indexes():
             partialFilterExpression={"deleted_at": None}
         )
 
+        # Counters collection (invoice number generation)
+        await safe_create_index(db.counters, "_id", unique=True, name="idx_counters_id")
+
+        # Customer debit payments collection
+        await safe_create_index(db.customer_debit_payments, "id", unique=True, name="idx_debit_payments_id")
+        await safe_create_index(db.customer_debit_payments, "debit_id", name="idx_debit_payments_debit_id")
+        await safe_create_index(db.customer_debit_payments, "created_at", name="idx_debit_payments_created_at")
+
         logging.info("Database indexes created successfully")
 
     except Exception as e:

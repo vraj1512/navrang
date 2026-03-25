@@ -15,7 +15,7 @@ const DashboardKPIs = () => {
     const fetchKPIs = async () => {
       try {
         // Try the dashboard summary endpoint – fallback gracefully if not available
-        const res = await get('/dashboard/summary');
+        const res = await get('/orders/dashboard/summary');
         setKpis(res.data || res);
       } catch {
         // Silently fail – KPIs are enhancement-only
