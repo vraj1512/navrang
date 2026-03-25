@@ -19,7 +19,7 @@ Endpoints:
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
 from app.database import db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.order_template import (
     OrderTemplate,
@@ -34,14 +34,6 @@ import re
 
 router = APIRouter(tags=["Order Templates"])
 
-
-def require_role(allowed_roles: List[UserRole]):
-    """Dependency to check user role"""
-    async def role_checker(current_user: dict = Depends(get_current_user)):
-        if current_user["role"] not in allowed_roles:
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
-        return current_user
-    return role_checker
 
 
 @router.post("/order-templates", status_code=201)

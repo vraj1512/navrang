@@ -2,7 +2,7 @@
 Session Management API Routes
 Track and manage user sessions for security monitoring
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from typing import List, Optional
 import json
 from datetime import datetime, timedelta

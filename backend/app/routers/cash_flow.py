@@ -42,27 +42,7 @@ from bson import ObjectId
 router = APIRouter()
 
 
-def sanitize_doc(doc):
-    """Convert MongoDB document to JSON-serializable dict"""
-    if doc is None:
-        return None
-    if isinstance(doc, list):
-        return [sanitize_doc(d) for d in doc]
-    if isinstance(doc, dict):
-        result = {}
-        for k, v in doc.items():
-            if isinstance(v, ObjectId):
-                result[k] = str(v)
-            elif isinstance(v, dict):
-                result[k] = sanitize_doc(v)
-            elif isinstance(v, list):
-                result[k] = sanitize_doc(v)
-            else:
-                result[k] = v
-        return result
-    if isinstance(doc, ObjectId):
-        return str(doc)
-    return doc
+from app.utils.doc_utils import sanitize_doc
 
 
 # ==================== HELPER FUNCTIONS ====================
