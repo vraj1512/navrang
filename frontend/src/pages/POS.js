@@ -193,7 +193,7 @@ export default function POS() {
   const scanBarcode = async e => {
     e.preventDefault(); if (!barcode.trim()) return;
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight || '', less_weight: s.less_weight || '', net_weight: s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '' })]); toast.success('Added from stock');
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.metal_rate || '' })]); toast.success('Added from stock');
     } catch { toast.error('Barcode not found'); } setBarcode(''); barcodeRef.current?.focus();
   };
 

@@ -104,7 +104,7 @@ async def get_customer_mini360(
     total_purchases = total_pipeline[0] if total_pipeline else {"total": 0, "count": 0}
 
     advance_balance = 0
-    async for adv in database.db.advance_money.find(
+    async for adv in database.db.advances.find(
         {"customer_id": customer_id, "status": "Active"}
     ):
         advance_balance += adv.get("remaining_amount", adv.get("amount", 0))
@@ -306,11 +306,11 @@ async def create_draft_invoice(
             "pan": invoice_dict.get("customer_pan", ""),
             "prefix": invoice_dict.get("customer_prefix", ""),
         }
-        if contact:
+        customer_name = invoice_dict.get("customer_name", "").strip()
+        if contact or customer_name:
             # Upsert: update if phone exists, create if not
-            existing_cust = await database.db.customers.find_one(
-                {"contact": contact, "deleted_at": None}
-            )
+            search_filter = {"contact": contact, "deleted_at": None} if contact else {"name": customer_name, "deleted_at": None}
+            existing_cust = await database.db.customers.find_one(search_filter)
             if existing_cust:
                 # Update address fields (customer may have moved)
                 await database.db.customers.update_one(
@@ -553,9 +553,9 @@ async def finalize_invoice(
     # only marks as Sold if status is NOT already "Sold"
     for item in existing.get("items", []):
         if item.get("barcode") and not item.get("is_unstock", False):
-            result = await database.db.stock.update_one(
-                {"barcode": item["barcode"], "status": {"$ne": "Sold"}},
-                {"$set": {"status": "Sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
+            result = await database.db.stock_items.update_one(
+                {"barcode": item["barcode"], "status": {"$ne": "sold"}},
+                {"$set": {"status": "sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
             )
             if result.modified_count == 0:
                 # Stock already sold by another invoice — log but don't block finalization
