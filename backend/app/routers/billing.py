@@ -9,11 +9,22 @@ from fastapi.responses import Response
 from typing import List, Optional
 import re
 
+from pydantic import BaseModel, Field
+
 from app import database
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+
+
+class LocationCreate(BaseModel):
+    city: str = Field(..., min_length=1, max_length=100)
+    pincode: str = Field(..., min_length=1, max_length=10)
+    village: str = Field(default="", max_length=100)
+    district: str = Field(default="", max_length=100)
+    state: str = Field(default="Gujarat", max_length=100)
+    taluk: str = Field(default="", max_length=100)
 
 router = APIRouter(tags=["Billing & POS"])
 
@@ -198,28 +209,23 @@ async def get_saved_locations(
 
 @router.post("/billing/locations")
 async def save_location(
-    location: dict,
+    location: LocationCreate,
     current_user: dict = Depends(get_current_user)
 ):
     """Save a new city/village/pincode for future auto-complete"""
-    city = location.get("city", "").strip()
-    pincode = location.get("pincode", "").strip()
-    if not city or not pincode:
-        return {"message": "City and pincode required"}
-
     await database.db.locations.update_one(
-        {"city": city, "pincode": pincode},
+        {"city": location.city, "pincode": location.pincode},
         {"$set": {
-            "city": city,
-            "village": location.get("village", "").strip(),
-            "district": location.get("district", "").strip(),
-            "pincode": pincode,
-            "state": location.get("state", "Gujarat"),
-            "taluk": location.get("taluk", ""),
+            "city": location.city,
+            "village": location.village,
+            "district": location.district,
+            "pincode": location.pincode,
+            "state": location.state,
+            "taluk": location.taluk,
         }},
         upsert=True
     )
-    return {"message": f"Location saved: {city} - {pincode}"}
+    return {"message": f"Location saved: {location.city} - {location.pincode}"}
 
 
 # ── Customer Search (for POS lookup) ─────────────────────────────────────────
@@ -543,12 +549,18 @@ async def finalize_invoice(
     await database.db.invoices.update_one({"id": invoice_id}, {"$set": update_data})
 
     # Mark stock items as sold if they have barcodes (skip unstock/off-book items)
+    # Uses conditional update to prevent double-sell race condition:
+    # only marks as Sold if status is NOT already "Sold"
     for item in existing.get("items", []):
         if item.get("barcode") and not item.get("is_unstock", False):
-            await database.db.stock.update_one(
-                {"barcode": item["barcode"]},
+            result = await database.db.stock.update_one(
+                {"barcode": item["barcode"], "status": {"$ne": "Sold"}},
                 {"$set": {"status": "Sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
             )
+            if result.modified_count == 0:
+                # Stock already sold by another invoice — log but don't block finalization
+                import logging
+                logging.warning(f"Stock item {item['barcode']} already sold, skipped for invoice {invoice_id}")
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
@@ -691,8 +703,9 @@ async def download_invoice_pdf(
     cgst_total = tax.get("cgst_amount", 0.0)
     sgst_total = tax.get("sgst_amount", 0.0)
     grand_total = invoice.get("grand_total", 0.0)
+    advance_amount = invoice.get("advance_amount", 0) or 0
     paid_amount = sum(p.get("amount", 0) for p in invoice.get("payments", []))
-    balance_due = grand_total - paid_amount
+    balance_due = invoice.get("balance_due", grand_total - paid_amount - advance_amount)
 
     def num_to_words(n: float) -> str:
         """Convert number to Indian English words for invoice"""
@@ -735,6 +748,10 @@ async def download_invoice_pdf(
         "created_at": str(invoice.get("created_at", "")),
         "customer_name": invoice.get("customer_name", ""),
         "customer_address": invoice.get("customer_address", ""),
+        "customer_city": invoice.get("customer_city", ""),
+        "customer_village": invoice.get("customer_village", ""),
+        "customer_state": invoice.get("customer_state", ""),
+        "customer_pincode": invoice.get("customer_pincode", ""),
         "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
         "customer_aadhar": invoice.get("customer_aadhar"),
         "customer_pan": invoice.get("customer_pan"),

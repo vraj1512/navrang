@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -17,6 +17,10 @@ const Login = () => {
   const [formData, setFormData] = useState({ username: '', password: '', rememberMe: false });
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Login rate limiting — exponential backoff after failed attempts
+  const failedAttemptsRef = useRef(0);
+  const [lockoutUntil, setLockoutUntil] = useState(null);
 
   // Device lock auto-auth state
   const [phase, setPhase] = useState('checking'); // 'checking' | 'form'
@@ -82,10 +86,19 @@ const Login = () => {
       return;
     }
 
+    // Enforce exponential backoff lockout
+    if (lockoutUntil && Date.now() < lockoutUntil) {
+      const secsLeft = Math.ceil((lockoutUntil - Date.now()) / 1000);
+      toast.error(`Too many failed attempts. Try again in ${secsLeft}s`);
+      return;
+    }
+
     setIsLoading(true);
     const result = await login(formData.username.trim(), formData.password, formData.rememberMe);
 
     if (result.success) {
+      failedAttemptsRef.current = 0;
+      setLockoutUntil(null);
       const user = result.user;
       setLoggedInUser(user);
 
@@ -100,7 +113,16 @@ const Login = () => {
         toast.success(`Welcome back, ${user.full_name}!`);
       }
     } else {
-      toast.error(result.error || 'Login failed');
+      failedAttemptsRef.current += 1;
+      const attempts = failedAttemptsRef.current;
+      // Backoff: 0s, 0s, 5s, 15s, 30s, 60s, 120s...
+      if (attempts >= 3) {
+        const delaySec = Math.min(5 * Math.pow(2, attempts - 3), 120);
+        setLockoutUntil(Date.now() + delaySec * 1000);
+        toast.error(`Wrong credentials. Locked for ${delaySec}s`);
+      } else {
+        toast.error(result.error || 'Login failed');
+      }
     }
 
     setIsLoading(false);

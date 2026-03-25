@@ -443,6 +443,7 @@ async def change_own_password(
     return {"message": "Password changed successfully"}
 
 @router.post("/users/{user_id}/reset-password")
+@limiter.limit("5/hour")  # Rate limit admin password resets to prevent brute force
 async def admin_reset_user_password(
     user_id: str,
     password_data: AdminPasswordChange,

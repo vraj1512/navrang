@@ -157,6 +157,42 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ---
 
+## Recent Changes (Session 2026-03-26)
+
+### POS Billing System — Production Ready
+
+**3 mockup pages replaced with real API integration:**
+
+1. **`frontend/src/pages/InvoiceList.js`** — Complete rewrite (203 lines)
+   - Wired to `GET /invoices` with search, status filters (All/Draft/Finalized/Estimate), pagination
+   - Uses `InvoiceCard` component for expandable cards with PDF/Share/Cert/Finalize/Delete
+   - `BillingPipeline` navigation bar with live today stats
+   - Mobile search toggle, pull-to-refresh, empty states
+
+2. **`frontend/src/pages/GSTQueue.js`** — Complete rewrite (231 lines)
+   - Wired to `GET /invoices/queue` for real estimate data
+   - Reorder persists to server via `PUT /invoices/queue/reorder`
+   - Finalize button calls `PUT /invoices/{id}/finalize` with confirmation
+   - Delete button, customer link, live GST total calculation
+   - `BillingPipeline` navigation
+
+3. **`frontend/src/pages/AdvanceMoney.js`** — Complete rewrite (374 lines)
+   - Wired to `GET /advances` with status filters (Active/Used/All)
+   - Create advance: `POST /advances` with customer search, payment method, reference
+   - Use advance: `PUT /advances/{id}/use` with invoice linking
+   - Receipt PDF: `GET /advances/{id}/receipt`
+   - Real KPIs: Active/Used/Total calculated from live data
+   - `BillingPipeline` navigation
+
+**Invoice PDF fixes:**
+- **`backend/app/routers/billing.py`** — Added `customer_city`, `customer_village`, `customer_state`, `customer_pincode` to PDF data dict
+- **`backend/app/routers/billing.py`** — Fixed `balance_due` calculation to account for `advance_amount`
+- **`backend/app/services/pdf_generator.py`** — Builds full address from parts (street, village, city, state, pincode), wraps long addresses to 2 lines
+
+**Impact:** All billing pages now use real data. No more demo/mock data anywhere in the billing pipeline. POS → Invoices → Pending Estimates → Advance Money flow is fully functional end-to-end.
+
+---
+
 ## Recent Changes (Session 2026-02-17)
 
 ### 1. PDF Address Fix
@@ -347,13 +383,40 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ---
 
+### Mar 26 — Security Penetration Audit + Code Quality Fixes
+
+**Full-stack security audit (3 parallel pentest agents):**
+
+**CRITICAL fixes:**
+- **Advance money double-spend** — TOCTOU race condition in `advance.py`. Two concurrent requests could spend more than remaining balance. Fixed with atomic `find_one_and_update` with `$gte` condition on `remaining_amount`.
+- **Stock double-sell** — Race condition in `billing.py` finalize endpoint. Same barcode could appear in two invoices. Fixed with `{"status": {"$ne": "Sold"}}` conditional update.
+- **Location save NameError** — `billing.py:228` used undefined variables. Endpoint crashed every call. Fixed.
+
+**HIGH fixes:**
+- **Admin password reset rate limiting** — `users.py:445` had NO rate limiter. Added `@limiter.limit("5/hour")`.
+- **IDOR in sessions endpoint** — `sessions.py:143` returned `403` leaking user existence. Changed to `404`.
+
+**MEDIUM fixes:**
+- **Idle session timeout** — 30-minute idle auto-logout in `AuthContext.js`. Resets on mouse/keyboard/scroll/touch.
+- **Login brute-force protection** — Exponential backoff in `Login.js`. After 3 fails: 5s→15s→30s→60s→120s lockout.
+
+**Code quality fixes:**
+- Fixed bare `except:` → `except (JWTError, Exception):` in `security.py` (2 places)
+- Deleted orphaned `HomeDashboard.js`
+- Added 30+ database indexes for invoices, advances, cash_flow, stock, sessions, locations, module_settings
+- Replaced untyped `dict` params with Pydantic models: `LocationCreate`, `UseAdvanceRequest`
+- Fixed 5 silent `.catch(() => {})` → `toast.error()` in GoldRatesPage, Trash, AdvanceMoney, CustomersPage
+- Added `aria-label` to 7 icon-only buttons in POS.js + fixed missing `alt` on item image
+
+---
+
 ## Current Module Status
 
 ### ✅ Working (Production)
 - **Billing / POS** — complete 3-step billing at `/pos` ✅ (completed Mar 19)
-- **Invoice List** — search, filter, expand, PDF, cert, delete, edit date at `/invoices` ✅
-- **Pending Bills (GST Queue)** — estimates queue + Udhar tab at `/gst-queue` ✅
-- **Advance Money** — create/use/refund/receipt at `/advance-money` ✅
+- **Invoice List** — real API, search, filter, expand, PDF, cert, delete, edit date at `/invoices` ✅ (wired to real API Mar 26)
+- **Pending Bills (GST Queue)** — real API, reorderable estimates + finalize at `/gst-queue` ✅ (wired to real API Mar 26)
+- **Advance Money** — real API, create/use/receipt at `/advance-money` ✅ (wired to real API Mar 26)
 - **Customer 360°** — full profile at `/customer/:id` ✅ (completed Mar 19)
 - **Trash / Recycle Bin** — at `/trash` ✅
 - **Updates / Changelog** — at `/updates` ✅

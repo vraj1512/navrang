@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -26,12 +27,12 @@ export default function Trash() {
 
   const handleRestore = (id) => {
     setItems(prev => prev.filter(i => i.id !== id));
-    fetch(`/api/trash/${id}/restore`, { method: 'POST' }).catch(() => {});
+    fetch(`/api/trash/${id}/restore`, { method: 'POST' }).catch(() => toast.error('Failed to restore item'));
   };
 
   const handleDelete = (id) => {
     setItems(prev => prev.filter(i => i.id !== id));
-    fetch(`/api/trash/${id}`, { method: 'DELETE' }).catch(() => {});
+    fetch(`/api/trash/${id}`, { method: 'DELETE' }).catch(() => toast.error('Failed to delete item'));
   };
 
   return (

@@ -140,7 +140,7 @@ async def get_user_sessions(
 
     # Authorization: admin or own user
     if not is_admin and current_user.get("id") != user_id:
-        raise HTTPException(status_code=403, detail="Not authorized to view these sessions")
+        raise HTTPException(status_code=404, detail="Sessions not found")
 
     query = {"user_id": user_id}
     if active_only:
