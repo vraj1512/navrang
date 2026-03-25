@@ -191,6 +191,31 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 **Impact:** All billing pages now use real data. No more demo/mock data anywhere in the billing pipeline. POS → Invoices → Pending Estimates → Advance Money flow is fully functional end-to-end.
 
+### Session 2 — 6-Agent Audit + 15 Critical Bug Fixes
+
+**Docker/Build blockers fixed:**
+- **`frontend/tailwind.config.js`** — Typo `not` at start of file caused "ReferenceError: not is not defined" build crash. Docker builds now succeed.
+- **`frontend/src/contexts/AuthContext.js`** — ESLint rule `react-hooks/exhaustive-deps` not found. Fixed disable comment.
+- **`backend/app/routers/users.py`** — `admin_reset_user_password` missing `request: Request` parameter (required by `@limiter.limit`). Backend crashed on startup.
+
+**POS barcode scan (3 field name mismatches):**
+- **`frontend/src/pages/POS.js:196`** — `product_name` → `item_name`, `gross_weight` → `gross_weight_grams`, `less_weight` → `stone_weight_grams`, `net_weight` → `net_weight_grams`
+- **`frontend/src/pages/POS.js:196`** — Added `barcode` and `metal_rate` capture from stock scan
+- **`frontend/src/pages/POS.js:251,278`** — Added `barcode` field to invoice item payload (was missing, so stock items couldn't be marked as sold)
+
+**Stock/Inventory (2 collection/status bugs):**
+- **`backend/app/routers/billing.py:556`** — `db.stock` → `db.stock_items` (wrong collection name, stock never marked as sold)
+- **`backend/app/routers/billing.py:557`** — `"Sold"` → `"sold"` (wrong case, StockStatus enum uses lowercase)
+
+**Advance Money:**
+- **`backend/app/routers/billing.py:107`** — `db.advance_money` → `db.advances` (customer advance balance always showed ₹0 in POS)
+
+**Customer data:**
+- **`backend/app/routers/billing.py:309`** — Customers without WhatsApp were never saved to DB. Now saves by name too.
+- **`frontend/src/pages/Customer360.js`** — Complete rewrite from hardcoded mockup to real API (`GET /customers/{id}/360`)
+- **`frontend/src/pages/CustomersPage.js`** — Removed `MOCK_CUSTOMERS` array, loads real data from API
+- **`frontend/src/pages/Trash.js`** — Removed hardcoded `TRASH_ITEMS`, loads from `GET /trash` API with restore/delete
+
 ---
 
 ## Recent Changes (Session 2026-02-17)

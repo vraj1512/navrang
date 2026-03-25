@@ -445,6 +445,7 @@ async def change_own_password(
 @router.post("/users/{user_id}/reset-password")
 @limiter.limit("5/hour")  # Rate limit admin password resets to prevent brute force
 async def admin_reset_user_password(
+    request: Request,
     user_id: str,
     password_data: AdminPasswordChange,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
