@@ -88,7 +88,9 @@ const UserManagement = () => {
     { id: 'payment_reminders', name: 'Payment Reminders', description: 'Automated payment scheduling' },
     // Exports
     { id: 'export_center', name: 'Export Center', description: 'Data export & reports' },
-    { id: 'voucher_generator', name: 'Voucher Generator', description: 'Payment receipt generation' }
+    { id: 'voucher_generator', name: 'Voucher Generator', description: 'Payment receipt generation' },
+    // Dashboard Features
+    { id: 'today_summary', name: "Today's Summary KPI", description: 'Show daily sales, pending amounts on dashboard' },
   ];
 
   const validatePasswordStrength = (password) => {

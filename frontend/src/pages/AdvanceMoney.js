@@ -24,6 +24,15 @@ export default function AdvanceMoney() {
   const [customerResults, setCustomerResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
+  // Use Advance modal state
+  const [showUseModal, setShowUseModal] = useState(false);
+  const [useTarget, setUseTarget] = useState(null);
+  const [useInvoiceQ, setUseInvoiceQ] = useState('');
+  const [useInvoiceResults, setUseInvoiceResults] = useState([]);
+  const [useSelectedInvoice, setUseSelectedInvoice] = useState(null);
+  const [useAmount, setUseAmount] = useState('');
+  const [useSubmitting, setUseSubmitting] = useState(false);
+
   const statusFilter = activeTab === 0 ? 'Active' : activeTab === 1 ? 'Used' : '';
 
   const fetchAdvances = useCallback(async () => {
@@ -77,23 +86,41 @@ export default function AdvanceMoney() {
     }
   };
 
-  const handleUse = async (adv) => {
-    const invoiceId = prompt('Enter Invoice ID to use this advance against (or leave blank to skip):');
-    if (invoiceId === null) return; // cancelled
-    const amountStr = prompt(`Amount to use (max ${fmt(adv.remaining_amount)}):`, adv.remaining_amount);
-    if (!amountStr) return;
-    const amount = parseFloat(amountStr);
-    if (isNaN(amount) || amount <= 0 || amount > adv.remaining_amount) return toast.error('Invalid amount');
+  const handleUse = (adv) => {
+    setUseTarget(adv);
+    setUseAmount(String(adv.remaining_amount || ''));
+    setUseSelectedInvoice(null);
+    setUseInvoiceQ('');
+    setUseInvoiceResults([]);
+    setShowUseModal(true);
+  };
 
+  const searchInvoicesForUse = async (q) => {
+    if (q.length < 2) { setUseInvoiceResults([]); return; }
     try {
-      await put(`/advances/${adv.id}/use`, {
-        invoice_id: invoiceId || 'manual',
+      const res = await get(`/invoices/search?q=${encodeURIComponent(q)}`);
+      setUseInvoiceResults(res.data || res || []);
+    } catch { setUseInvoiceResults([]); }
+  };
+
+  const confirmUseAdvance = async () => {
+    const amount = parseFloat(useAmount);
+    if (isNaN(amount) || amount <= 0) return toast.error('Enter a valid amount');
+    if (amount > (useTarget?.remaining_amount || 0)) return toast.error('Amount exceeds remaining balance');
+
+    setUseSubmitting(true);
+    try {
+      await put(`/advances/${useTarget.id}/use`, {
+        invoice_id: useSelectedInvoice?.id || useSelectedInvoice?.invoice_number || 'manual',
         amount_used: amount,
       });
-      toast.success('Advance used!');
+      toast.success('Advance used successfully!');
+      setShowUseModal(false);
       fetchAdvances();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to use advance');
+    } finally {
+      setUseSubmitting(false);
     }
   };
 
@@ -256,6 +283,83 @@ export default function AdvanceMoney() {
           ))}
         </div>
       </div>
+
+      {/* Use Advance Modal */}
+      {showUseModal && useTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={() => setShowUseModal(false)}>
+          <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-bold text-gray-900 text-lg">Use Advance</h2>
+              <button onClick={() => setShowUseModal(false)} className="p-1 rounded-lg hover:bg-gray-100">
+                <X size={18} className="text-gray-400" />
+              </button>
+            </div>
+
+            <div className="bg-emerald-50 rounded-xl p-3 mb-4">
+              <div className="text-xs text-emerald-600 font-medium">{useTarget.customer_name}</div>
+              <div className="text-lg font-bold text-emerald-700">{fmt(useTarget.remaining_amount)} remaining</div>
+              <div className="text-xs text-emerald-500">of {fmt(useTarget.amount)} total advance</div>
+            </div>
+
+            <div className="space-y-3">
+              {/* Invoice search */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Link to Invoice (optional)</label>
+                <input
+                  value={useInvoiceQ}
+                  onChange={e => { setUseInvoiceQ(e.target.value); searchInvoicesForUse(e.target.value); }}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="Search invoice number or customer..."
+                />
+                {useInvoiceResults.length > 0 && !useSelectedInvoice && (
+                  <div className="mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-32 overflow-y-auto">
+                    {useInvoiceResults.map(inv => (
+                      <button
+                        key={inv.id}
+                        onClick={() => { setUseSelectedInvoice(inv); setUseInvoiceQ(inv.invoice_number); setUseInvoiceResults([]); }}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0"
+                      >
+                        <span className="font-semibold text-emerald-700">{inv.invoice_number}</span>
+                        <span className="text-gray-400 ml-2">{inv.customer_name}</span>
+                        <span className="text-gray-500 ml-2 float-right">{fmt(inv.grand_total)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {useSelectedInvoice && (
+                  <div className="mt-1 flex items-center justify-between bg-emerald-50 rounded-lg px-3 py-2">
+                    <span className="text-sm font-medium text-emerald-700">{useSelectedInvoice.invoice_number} — {useSelectedInvoice.customer_name}</span>
+                    <button onClick={() => { setUseSelectedInvoice(null); setUseInvoiceQ(''); }} className="text-xs text-gray-400 hover:text-red-500">Clear</button>
+                  </div>
+                )}
+              </div>
+
+              {/* Amount */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Amount to Use (₹) *</label>
+                <input
+                  type="number"
+                  value={useAmount}
+                  onChange={e => setUseAmount(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="Enter amount"
+                  max={useTarget.remaining_amount}
+                  min="1"
+                />
+                <p className="text-xs text-gray-400 mt-1">Max: {fmt(useTarget.remaining_amount)}</p>
+              </div>
+
+              <button
+                onClick={confirmUseAdvance}
+                disabled={useSubmitting}
+                className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-50 transition-colors"
+              >
+                {useSubmitting ? 'Processing...' : `Use ${useAmount ? fmt(parseFloat(useAmount)) : '₹0'}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add Advance Modal */}
       {showAddModal && (

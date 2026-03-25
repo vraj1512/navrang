@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronLeft, TrendingUp, TrendingDown, Edit2 } from 'lucide-react';
+import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
@@ -59,9 +60,8 @@ export default function GoldRatesPage() {
   const [metals, setMetals] = useState(METAL_RATES);
 
   useEffect(() => {
-    fetch('/api/gold-rates')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setCurrentRate(data.rate22k || 6850); })
+    get('/gold-rates')
+      .then(res => { const data = res.data || res; if (data) setCurrentRate(data.rate22k || 6850); })
       .catch(() => toast.error('Failed to load gold rates'));
   }, []);
 
@@ -69,11 +69,7 @@ export default function GoldRatesPage() {
     if (!rateInput) return;
     setSaving(true);
     try {
-      await fetch('/api/gold-rates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rate22k: parseFloat(rateInput) }),
-      });
+      await post('/gold-rates', { rate22k: parseFloat(rateInput) });
       setCurrentRate(parseFloat(rateInput));
       setRateInput('');
     } catch (_) {}

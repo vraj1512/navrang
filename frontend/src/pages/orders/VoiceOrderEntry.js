@@ -188,7 +188,7 @@ const VoiceOrderEntry = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-20">
+    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-24 md:pb-0">
       {/* Header */}
       <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
         <div className="p-3 md:p-4">

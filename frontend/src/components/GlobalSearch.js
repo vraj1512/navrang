@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Search, X, ArrowRight } from 'lucide-react';
+import { Search, X, ArrowRight, Receipt, Users } from 'lucide-react';
+import { get } from '../utils/api';
 
 /**
  * 🔍 GLOBAL SEARCH COMPONENT
@@ -25,9 +26,13 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
+  const [invoiceResults, setInvoiceResults] = useState([]);
+  const [customerResults, setCustomerResults] = useState([]);
+  const [apiLoading, setApiLoading] = useState(false);
   const searchRef = useRef(null);
   const resultsRef = useRef(null);
   const inputRef = useRef(null);
+  const apiTimerRef = useRef(null);
 
   // Filter modules based on search query with null/undefined safety
   const filteredModules = searchQuery.trim() && Array.isArray(modules)
@@ -112,6 +117,35 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
     setSelectedIndex(0);
   }, [searchQuery]);
 
+  // Search invoices + customers from API (debounced 300ms)
+  useEffect(() => {
+    if (apiTimerRef.current) clearTimeout(apiTimerRef.current);
+    if (!searchQuery || searchQuery.trim().length < 2) {
+      setInvoiceResults([]);
+      setCustomerResults([]);
+      return;
+    }
+    apiTimerRef.current = setTimeout(async () => {
+      setApiLoading(true);
+      try {
+        const q = encodeURIComponent(searchQuery.trim());
+        const [invRes, custRes] = await Promise.all([
+          get(`/invoices/search?q=${q}`).catch(() => []),
+          get(`/customers?search=${q}&page_size=5`).catch(() => ({ customers: [] })),
+        ]);
+        setInvoiceResults((Array.isArray(invRes) ? invRes : invRes?.data || []).slice(0, 5));
+        const custs = custRes?.customers || custRes?.data?.customers || [];
+        setCustomerResults(Array.isArray(custs) ? custs.slice(0, 5) : []);
+      } catch {
+        setInvoiceResults([]);
+        setCustomerResults([]);
+      } finally {
+        setApiLoading(false);
+      }
+    }, 300);
+    return () => { if (apiTimerRef.current) clearTimeout(apiTimerRef.current); };
+  }, [searchQuery]);
+
   // Calculate dropdown position based on input position
   const updateDropdownPosition = () => {
     if (inputRef.current) {
@@ -182,7 +216,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             ref={inputRef}
             id="global-search"
             type="text"
-            placeholder="Search modules, orders, suppliers... (Ctrl+K)"
+            placeholder="Search invoices, customers, modules... (Ctrl+K)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => {
@@ -221,7 +255,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 <input
                   ref={inputRef}
                   type="text"
-                  placeholder="Search modules..."
+                  placeholder="Search invoices, customers, modules..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-12 pr-10 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base"
@@ -249,43 +283,97 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
 
             {/* Mobile Search Results */}
             <div className="flex-1 overflow-y-auto">
-              {filteredModules.length > 0 ? (
+              {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
                 <div className="space-y-2">
-                  <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
-                    Modules ({filteredModules.length})
-                  </div>
-                  {filteredModules.map((module, index) => {
-                    const Icon = module.icon;
-                    return (
-                      <button
-                        key={`${module.category}-${module.title}`}
-                        onClick={() => {
-                          handleModuleClick(module);
-                          setIsMobileSearchOpen(false);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all"
-                      >
-                        <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl">
-                          <Icon className="h-5 w-5 text-white" />
-                        </div>
-                        <div className="flex-1 text-left">
-                          <p className="text-base font-semibold text-slate-800 dark:text-white">
-                            {module.title}
-                          </p>
-                          <p className="text-sm text-slate-500 dark:text-gray-400">
-                            {module.category}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
+                  {filteredModules.length > 0 && (
+                    <>
+                      <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
+                        Modules ({filteredModules.length})
+                      </div>
+                      {filteredModules.map((module, index) => {
+                        const Icon = module.icon;
+                        return (
+                          <button
+                            key={`${module.category}-${module.title}`}
+                            onClick={() => {
+                              handleModuleClick(module);
+                              setIsMobileSearchOpen(false);
+                            }}
+                            className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all"
+                          >
+                            <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl">
+                              <Icon className="h-5 w-5 text-white" />
+                            </div>
+                            <div className="flex-1 text-left">
+                              <p className="text-base font-semibold text-slate-800 dark:text-white">
+                                {module.title}
+                              </p>
+                              <p className="text-sm text-slate-500 dark:text-gray-400">
+                                {module.category}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {/* Invoice Results (Mobile) */}
+                  {invoiceResults.length > 0 && (
+                    <div className="px-2 pt-2">
+                      <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Invoices</div>
+                      {invoiceResults.map((inv) => (
+                        <button
+                          key={inv.id}
+                          onClick={() => { navigate('/invoices'); setSearchQuery(''); setShowResults(false); setIsMobileSearchOpen(false); }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-colors"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                            <Receipt size={14} className="text-emerald-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-semibold text-gray-800 truncate">{inv.invoice_number || 'Draft'}</div>
+                            <div className="text-xs text-gray-400 truncate">{inv.customer_name} · ₹{(inv.grand_total || 0).toLocaleString('en-IN')}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Customer Results (Mobile) */}
+                  {customerResults.length > 0 && (
+                    <div className="px-2 pt-2">
+                      <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Customers</div>
+                      {customerResults.map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => { navigate(`/customer/${c.id}`); setSearchQuery(''); setShowResults(false); setIsMobileSearchOpen(false); }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-colors"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                            <Users size={14} className="text-blue-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-semibold text-gray-800 truncate">{c.name}</div>
+                            <div className="text-xs text-gray-400 truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : searchQuery.trim() ? (
-                <div className="flex flex-col items-center justify-center h-full text-center">
-                  <div className="text-6xl mb-4">🔍</div>
-                  <p className="text-lg font-semibold text-slate-800 dark:text-white">No results found</p>
-                  <p className="text-sm text-slate-500 dark:text-gray-400 mt-2">Try a different search term</p>
-                </div>
+                apiLoading ? (
+                  <div className="flex flex-col items-center justify-center h-full text-center">
+                    <p className="text-sm text-slate-500 dark:text-gray-400">Searching...</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-center">
+                    <div className="text-6xl mb-4">🔍</div>
+                    <p className="text-lg font-semibold text-slate-800 dark:text-white">No results found</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400 mt-2">Try a different search term</p>
+                  </div>
+                )
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center">
                   <div className="text-6xl mb-4">🔍</div>
@@ -311,63 +399,107 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
           }}
           className="bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto"
         >
-          {filteredModules.length > 0 ? (
+          {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
             <div className="p-2">
-              {/* Results Header */}
-              <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
-                Modules ({filteredModules.length})
-              </div>
+              {/* Module Results */}
+              {filteredModules.length > 0 && (
+                <>
+                  <div className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">
+                    Modules ({filteredModules.length})
+                  </div>
 
-              {/* Results List */}
-              {filteredModules.map((module, index) => {
-                const Icon = module.icon;
-                const isSelected = index === selectedIndex;
-                return (
-                  <button
-                    key={`${module.category}-${module.title}`}
-                    onClick={() => handleModuleClick(module)}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all ${
-                      isSelected
-                        ? 'bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-400 dark:border-emerald-600'
-                        : 'hover:bg-slate-50 dark:hover:bg-gray-700/50 border-2 border-transparent'
-                    }`}
-                  >
-                    {/* Icon */}
-                    <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-2 rounded-lg">
-                      <Icon className="h-4 w-4 text-white" />
-                    </div>
+                  {filteredModules.map((module, index) => {
+                    const Icon = module.icon;
+                    const isSelected = index === selectedIndex;
+                    return (
+                      <button
+                        key={`${module.category}-${module.title}`}
+                        onClick={() => handleModuleClick(module)}
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all ${
+                          isSelected
+                            ? 'bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-400 dark:border-emerald-600'
+                            : 'hover:bg-slate-50 dark:hover:bg-gray-700/50 border-2 border-transparent'
+                        }`}
+                      >
+                        <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-2 rounded-lg">
+                          <Icon className="h-4 w-4 text-white" />
+                        </div>
+                        <div className="flex-1 text-left">
+                          <p className="text-sm font-semibold text-slate-800 dark:text-white">
+                            {module.title}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-gray-400">
+                            {module.category}
+                          </p>
+                        </div>
+                        {module.badge && (
+                          <span className="text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full">
+                            {module.badge}
+                          </span>
+                        )}
+                        {isSelected && (
+                          <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
 
-                    {/* Title & Category */}
-                    <div className="flex-1 text-left">
-                      <p className="text-sm font-semibold text-slate-800 dark:text-white">
-                        {module.title}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-gray-400">
-                        {module.category}
-                      </p>
-                    </div>
+              {/* Invoice Results (Desktop) */}
+              {invoiceResults.length > 0 && (
+                <div className="px-2 pt-2">
+                  <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Invoices</div>
+                  {invoiceResults.map((inv) => (
+                    <button
+                      key={inv.id}
+                      onClick={() => { navigate('/invoices'); setShowResults(false); setSearchQuery(''); }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                        <Receipt size={14} className="text-emerald-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-gray-800 truncate">{inv.invoice_number || 'Draft'}</div>
+                        <div className="text-xs text-gray-400 truncate">{inv.customer_name} · ₹{(inv.grand_total || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
 
-                    {/* Badge */}
-                    {module.badge && (
-                      <span className="text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-2 py-0.5 rounded-full">
-                        {module.badge}
-                      </span>
-                    )}
-
-                    {/* Arrow */}
-                    {isSelected && (
-                      <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    )}
-                  </button>
-                );
-              })}
+              {/* Customer Results (Desktop) */}
+              {customerResults.length > 0 && (
+                <div className="px-2 pt-2">
+                  <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Customers</div>
+                  {customerResults.map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => { navigate(`/customer/${c.id}`); setShowResults(false); setSearchQuery(''); }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <Users size={14} className="text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-gray-800 truncate">{c.name}</div>
+                        <div className="text-xs text-gray-400 truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Search Tip */}
               <div className="px-3 py-2 mt-2 border-t border-slate-200 dark:border-gray-700">
                 <p className="text-[10px] md:text-xs text-slate-400 dark:text-gray-500">
-                  💡 Tip: Use arrow keys to navigate, Enter to select, Esc to close
+                  Use arrow keys to navigate, Enter to select, Esc to close
                 </p>
               </div>
+            </div>
+          ) : apiLoading ? (
+            <div className="p-8 text-center text-slate-500 dark:text-gray-400">
+              <p className="text-sm font-semibold">Searching...</p>
             </div>
           ) : (
             <div className="p-8 text-center text-slate-500 dark:text-gray-400">
