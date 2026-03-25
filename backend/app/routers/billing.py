@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import List, Optional
 import re
+import logging
 
 from pydantic import BaseModel, Field
 
@@ -29,14 +30,7 @@ class LocationCreate(BaseModel):
 router = APIRouter(tags=["Billing & POS"])
 
 
-def sanitize_doc(doc):
-    """Convert MongoDB doc to JSON-safe dict (stringify _id, remove None keys)"""
-    if doc is None:
-        return None
-    d = dict(doc)
-    if "_id" in d:
-        d["_id"] = str(d["_id"])
-    return d
+from app.utils.doc_utils import sanitize_doc
 
 
 # ── Today Stats (for pipeline navigation bar) ────────────────────────────────
@@ -171,7 +165,8 @@ async def lookup_pincode(
                 upsert=True
             )
         return results
-    except Exception:
+    except Exception as e:
+        logging.warning(f"PIN code lookup failed for {pincode}: {e}")
         return []
 
 

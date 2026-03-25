@@ -63,7 +63,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
     } catch {
       localStorage.removeItem(storageKey);
     }
-  }, [storageKey, ttlHours, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [storageKey, ttlHours, enabled]); // eslint-disable-line
 
   // Auto-save interval
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
         } catch {}
       }
     };
-  }, [pageKey, userId, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pageKey, userId, enabled]); // eslint-disable-line
 
   return { clearDraft, saveDraft };
 }

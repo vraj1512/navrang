@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronLeft, TrendingUp, TrendingDown, Edit2 } from 'lucide-react';
+import { ChevronLeft, TrendingUp, TrendingDown } from 'lucide-react';
 import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';

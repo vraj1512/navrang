@@ -3,7 +3,7 @@ Payment Reminders API Routes
 Customer payment reminder scheduling and tracking
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone
+from datetime import datetime
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 

@@ -22,14 +22,7 @@ class UseAdvanceRequest(BaseModel):
 router = APIRouter(tags=["Advances"])
 
 
-def sanitize_doc(doc):
-    """Convert MongoDB doc to JSON-safe dict (stringify _id)"""
-    if doc is None:
-        return None
-    d = dict(doc)
-    if "_id" in d:
-        d["_id"] = str(d["_id"])
-    return d
+from app.utils.doc_utils import sanitize_doc
 
 
 # ── Create Advance Entry ─────────────────────────────────────────────────────
