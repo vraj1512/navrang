@@ -1,79 +1,126 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search, Plus, Filter } from 'lucide-react';
+import { ChevronLeft, Search, Plus, Filter, RefreshCw, TrendingUp, TrendingDown, Package } from 'lucide-react';
+import { get } from '../utils/api';
+import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
-const CATEGORY_TABS = ['All 24', 'Gold 12', 'Silver 5', 'Diamond 4', 'Other 3'];
-
-const ITEMS = [
-  {
-    id: 1, name: 'Gold Ring 22K', sku: 'GR_001', gw: '5.0g', nw: '4.6g',
-    stock: 3, mrp: 90263, tags: ['Hallmarked', 'Ladies'],
-    tagColors: ['bg-amber-100 text-amber-700', 'bg-purple-100 text-purple-700'],
-  },
-  {
-    id: 2, name: 'Ladies Necklace+Earring Set 22K', sku: 'NS_042', gw: '45.2g', nw: null,
-    stock: 1, mrp: 533610, tags: ['Custom Order', 'Premium'],
-    tagColors: ['bg-rose-100 text-rose-600', 'bg-indigo-100 text-indigo-700'],
-  },
-  {
-    id: 3, name: 'Diamond Ring 18K', sku: 'DR_007', gw: '3.2g', stone: '0.5ct',
-    stock: 2, mrp: 185000, tags: ['Certified'],
-    tagColors: ['bg-blue-100 text-blue-700'],
-  },
-  {
-    id: 4, name: 'Silver Anklet Set 92.5%', sku: 'SA_015', gw: '22.0g', nw: '21.5g',
-    stock: 4, mrp: 4380, tags: ['Sterling'],
-    tagColors: ['bg-gray-100 text-gray-600'],
-  },
-];
+const PURITY_TABS = ['All', '24K', '22K', '18K', 'Silver'];
 
 function fmtMoney(n) {
+  if (!n && n !== 0) return '—';
   return `₹${Number(n).toLocaleString('en-IN')}`;
+}
+
+function fmtWeight(g) {
+  if (!g && g !== 0) return '—';
+  return `${Number(g).toFixed(2)}g`;
 }
 
 export default function GoldInventory() {
   const navigate = useNavigate();
-  const [activeCat, setActiveCat] = useState(1);
+  const [activePurity, setActivePurity] = useState('All');
   const [search, setSearch] = useState('');
+  const [balances, setBalances] = useState([]);
+  const [totals, setTotals] = useState({});
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = ITEMS.filter(item =>
-    item.name.toLowerCase().includes(search.toLowerCase()) ||
-    item.sku.toLowerCase().includes(search.toLowerCase())
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const purityParam = activePurity !== 'All' ? `?purity=${activePurity}` : '';
+      const [balanceData, txData] = await Promise.all([
+        get(`/inventory/balance${purityParam}`),
+        get(`/inventory/transactions?limit=50${activePurity !== 'All' ? `&purity=${activePurity}` : ''}`),
+      ]);
+
+      if (balanceData.success) {
+        if (balanceData.balance) {
+          setBalances([balanceData.balance]);
+          setTotals({
+            total_stock_grams: balanceData.balance.current_stock_grams || 0,
+            total_available_grams: balanceData.balance.available_stock_grams || 0,
+            total_value: balanceData.balance.total_value || 0,
+          });
+        } else {
+          setBalances(balanceData.balances || []);
+          setTotals(balanceData.totals || {});
+        }
+      }
+
+      if (txData.success) {
+        setTransactions(txData.transactions || []);
+      }
+    } catch (error) {
+      console.error('Inventory fetch error:', error);
+      toast.error('Failed to load inventory');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line
+  }, [activePurity]);
+
+  const filteredTx = transactions.filter(tx =>
+    (tx.notes || '').toLowerCase().includes(search.toLowerCase()) ||
+    (tx.purity || '').toLowerCase().includes(search.toLowerCase()) ||
+    (tx.transaction_type || '').toLowerCase().includes(search.toLowerCase())
   );
+
+  const totalItems = balances.length;
 
   return (
     <AppLayout>
       {/* Mobile header */}
       <div className="md:hidden flex items-center justify-between px-4 py-4 bg-white border-b border-gray-100">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-gray-700 text-sm"><ChevronLeft size={18} /> Back</button>
-        <span className="font-bold text-gray-900">Inventory</span>
-        <button className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
-          <Filter size={16} className="text-gray-600" />
+        <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-gray-700 text-sm" aria-label="Go back"><ChevronLeft size={18} /> Back</button>
+        <span className="font-bold text-gray-900">Gold Inventory</span>
+        <button onClick={fetchData} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center" aria-label="Refresh">
+          <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {/* Desktop header */}
       <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
         <div>
-          <div className="font-bold text-gray-900 text-xl">Inventory</div>
-          <div className="text-sm text-gray-500">24 items in stock</div>
+          <div className="font-bold text-gray-900 text-xl">Gold Inventory</div>
+          <div className="text-sm text-gray-500">{totalItems} purity categor{totalItems === 1 ? 'y' : 'ies'} tracked</div>
         </div>
-        <button className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
-          <Plus size={16} /> Add Item
+        <button onClick={fetchData} className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 
       <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
-        {/* Category tabs */}
+        {/* KPI cards */}
+        <div className="grid grid-cols-3 gap-3 mb-4">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <div className="text-xs text-gray-500 mb-1">Total Stock</div>
+            <div className="font-bold text-gray-900 text-sm">{fmtWeight(totals.total_stock_grams)}</div>
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <div className="text-xs text-gray-500 mb-1">Available</div>
+            <div className="font-bold text-emerald-600 text-sm">{fmtWeight(totals.total_available_grams)}</div>
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <div className="text-xs text-gray-500 mb-1">Total Value</div>
+            <div className="font-bold text-gray-900 text-sm">{fmtMoney(totals.total_value)}</div>
+          </div>
+        </div>
+
+        {/* Purity tabs */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar mb-4 pb-1">
-          {CATEGORY_TABS.map((tab, i) => (
+          {PURITY_TABS.map((tab) => (
             <button
               key={tab}
-              onClick={() => setActiveCat(i)}
+              onClick={() => setActivePurity(tab)}
               className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                activeCat === i ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-200 text-gray-600'
+                activePurity === tab ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-200 text-gray-600'
               }`}
             >
               {tab}
@@ -81,57 +128,86 @@ export default function GoldInventory() {
           ))}
         </div>
 
-        {/* Search */}
+        {/* Balance cards per purity */}
+        {balances.length > 0 && (
+          <div className="flex flex-col gap-3 mb-4">
+            {balances.map((b) => (
+              <div key={b.purity || b._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="font-bold text-gray-900 text-sm">{b.purity || 'Unknown'}</div>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                    {fmtMoney(b.rate_per_gram)}/g
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs text-gray-600">
+                  <div>
+                    <div className="text-gray-400">Stock</div>
+                    <div className="font-semibold text-gray-900">{fmtWeight(b.current_stock_grams)}</div>
+                  </div>
+                  <div>
+                    <div className="text-gray-400">Allocated</div>
+                    <div className="font-semibold text-orange-600">{fmtWeight(b.allocated_stock_grams)}</div>
+                  </div>
+                  <div>
+                    <div className="text-gray-400">Available</div>
+                    <div className="font-semibold text-emerald-600">{fmtWeight(b.available_stock_grams)}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Search transactions */}
         <div className="relative mb-4">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search items..."
+            placeholder="Search transactions..."
             className="w-full pl-9 pr-4 py-2.5 bg-white rounded-2xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
           />
         </div>
 
-        {/* Item cards */}
-        <div className="flex flex-col gap-3">
-          {filtered.map((item) => (
-            <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <div className="font-bold text-gray-900 text-sm">{item.name}</div>
-                  <div className="text-xs text-gray-400 mt-0.5">
-                    SKU: {item.sku}
-                    {item.gw ? ` · GW: ${item.gw}` : ''}
-                    {item.nw ? ` · NW: ${item.nw}` : ''}
-                    {item.stone ? ` · Stone: ${item.stone}` : ''}
+        {/* Recent transactions */}
+        <div className="text-xs font-bold text-gray-400 tracking-wider uppercase px-1 mb-2">Recent Transactions</div>
+        {loading ? (
+          <div className="text-center py-8 text-gray-400 text-sm">Loading...</div>
+        ) : filteredTx.length === 0 ? (
+          <div className="text-center py-8">
+            <Package size={36} className="mx-auto text-gray-300 mb-2" />
+            <div className="text-gray-500 text-sm">No transactions found</div>
+            <div className="text-gray-400 text-xs mt-1">Inventory transactions will appear here</div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {filteredTx.map((tx) => (
+              <div key={tx.id || tx._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    {tx.transaction_type === 'IN' ? (
+                      <TrendingUp size={14} className="text-emerald-500" />
+                    ) : (
+                      <TrendingDown size={14} className="text-red-500" />
+                    )}
+                    <span className={`text-xs font-bold ${tx.transaction_type === 'IN' ? 'text-emerald-600' : 'text-red-600'}`}>
+                      {tx.transaction_type}
+                    </span>
+                    <span className="text-xs text-gray-400">{tx.purity}</span>
+                  </div>
+                  <div className="font-semibold text-gray-900 text-sm">
+                    {tx.transaction_type === 'IN' ? '+' : '-'}{fmtWeight(tx.quantity_grams)}
                   </div>
                 </div>
-                <button className="text-xs border border-emerald-300 text-emerald-700 font-semibold px-3 py-1 rounded-xl hover:bg-emerald-50">
-                  Edit
-                </button>
-              </div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1 text-xs text-gray-600">
-                  📦 Stock: <span className="font-semibold">{item.stock} unit{item.stock !== 1 ? 's' : ''}</span>
+                {tx.notes && <div className="text-xs text-gray-500 truncate">{tx.notes}</div>}
+                <div className="text-xs text-gray-400 mt-1">
+                  {tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : ''}
                 </div>
-                <div className="text-emerald-600 font-bold text-sm">MRP {fmtMoney(item.mrp)}</div>
               </div>
-              <div className="flex gap-1.5 flex-wrap">
-                {item.tags.map((tag, i) => (
-                  <span key={tag} className={`text-xs font-semibold px-2 py-0.5 rounded-full ${item.tagColors[i] || 'bg-gray-100 text-gray-600'}`}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
-
-      {/* Mobile FAB */}
-      <button className="md:hidden fixed right-4 bottom-20 w-12 h-12 bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-lg z-30">
-        <Plus size={22} />
-      </button>
 
       <BottomNavigation />
     </AppLayout>

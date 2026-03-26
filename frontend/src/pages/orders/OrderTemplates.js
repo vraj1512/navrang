@@ -100,7 +100,7 @@ const OrderTemplates = () => {
       await post(`/order-templates/${template.id}/use`, {});
 
       // Navigate to create order page with template pre-filled
-      navigate('/orders/create', {
+      navigate('/orders/new', {
         state: { template }
       });
     } catch (error) {

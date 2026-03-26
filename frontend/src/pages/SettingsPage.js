@@ -1,28 +1,29 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle, Info } from 'lucide-react';
+import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
 const BILLING_SETTINGS = [
-  { label: 'GST Rate', value: '3%', path: '/settings/gst', amber: false },
-  { label: 'Invoice Prefix', value: 'NJ/1/', path: '/settings/prefix', amber: false },
-  { label: 'Print Settings', value: '', path: '/settings/print', amber: false },
+  { label: 'GST Rate', value: '3%', path: null, amber: false, info: 'GST is fixed at 3% for gold jewellery (HSN 7113). CGST 1.5% + SGST 1.5%.' },
+  { label: 'Invoice Prefix', value: 'NJ/1/', path: null, amber: false, info: 'Invoice numbers follow format NJ/1/INV/000001. Auto-increments with each bill.' },
+  { label: 'Print Settings', value: 'A4 PDF', path: null, amber: false, info: 'Invoices are generated as A4 PDF. Use browser print (Ctrl+P) to print.' },
 ];
 
 const RATE_SETTINGS = [
-  { label: 'Gold Rate Today', value: '₹6,850/g', path: '/gold-rates', amber: true },
-  { label: 'Silver Rate', value: '₹82/g', path: '/gold-rates', amber: false },
-  { label: 'Making Charges', value: '', path: '/settings/making', amber: false },
+  { label: 'Gold Rate Today', value: '', path: '/gold-rates', amber: true },
+  { label: 'Silver Rate', value: '', path: '/gold-rates', amber: false },
+  { label: 'Making Charges', value: '', path: null, amber: false, info: 'Making charges are set per-item in POS. Use codes like AJ9.5, SK800.' },
 ];
 
 const ACCOUNT_SETTINGS = [
-  { label: 'Staff Members', value: '2', path: '/users', amber: false },
-  { label: 'Backup Data', value: '', path: '/settings/backup', amber: false },
+  { label: 'Staff Members', value: '', path: '/users', amber: false },
+  { label: 'Backup Data', value: '', path: '/system-hub', amber: false },
   { label: 'Export All', value: '', path: '/export-center', amber: false },
 ];
 
-function SettingsRow({ label, value, path, amber, onClick }) {
+function SettingsRow({ label, value, amber, onClick, hasInfo }) {
   return (
     <button
       onClick={onClick}
@@ -36,7 +37,11 @@ function SettingsRow({ label, value, path, amber, onClick }) {
             {amber && <Edit3 size={12} className="inline ml-1 text-emerald-500" />}
           </span>
         )}
-        <ChevronRight size={14} className="text-gray-400" />
+        {hasInfo ? (
+          <Info size={14} className="text-blue-400" />
+        ) : (
+          <ChevronRight size={14} className="text-gray-400" />
+        )}
       </div>
     </button>
   );
@@ -48,7 +53,18 @@ function SettingsSection({ title, rows, navigate }) {
       <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">{title}</div>
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {rows.map(row => (
-          <SettingsRow key={row.label} {...row} onClick={() => navigate(row.path)} />
+          <SettingsRow
+            key={row.label}
+            {...row}
+            hasInfo={!!row.info}
+            onClick={() => {
+              if (row.path) {
+                navigate(row.path);
+              } else if (row.info) {
+                toast.info(row.info);
+              }
+            }}
+          />
         ))}
       </div>
     </div>
@@ -85,15 +101,8 @@ export default function SettingsPage() {
           <div className="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">
             NJ
           </div>
-          <div className="font-bold text-gray-900 text-lg">NJ Jewellers</div>
+          <div className="font-bold text-gray-900 text-lg">Navrang Jewellers</div>
           <div className="text-sm text-gray-500">Junagadh, Gujarat</div>
-          <div className="text-xs text-gray-400">GSTIN: 24AABCN1234F1Z5</div>
-          <button
-            onClick={() => navigate('/settings/profile')}
-            className="mt-3 border border-emerald-300 text-emerald-700 text-sm font-semibold px-5 py-1.5 rounded-xl hover:bg-emerald-50"
-          >
-            Edit Profile
-          </button>
         </div>
 
         {/* Sections */}

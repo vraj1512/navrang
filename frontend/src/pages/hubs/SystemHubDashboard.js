@@ -83,7 +83,7 @@ const SystemHubDashboard = () => {
   const quickActions = [
     { label: 'Data Management', icon: Settings, route: '/data-management', color: 'bg-blue-600', desc: 'Manage data' },
     { label: 'R2 Images', icon: HardDrive, route: '/r2-images', color: 'bg-purple-600', desc: 'Image storage' },
-    { label: 'API Health', icon: Activity, route: '/system/api-health', color: 'bg-emerald-600', desc: 'API status' }
+    { label: 'User Sessions', icon: Activity, route: '/session-management', color: 'bg-emerald-600', desc: 'Active sessions' }
   ];
 
   return (
