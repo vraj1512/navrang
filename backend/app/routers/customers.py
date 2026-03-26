@@ -509,6 +509,7 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
         "customer": {
             "id": str(customer.get("id", customer.get("_id", ""))),
             "name": customer.get("name", ""),
+            "prefix": customer.get("prefix", ""),
             "father_name": customer.get("father_name", ""),
             "contact": customer.get("contact", ""),
             "address": customer.get("address", ""),
@@ -516,6 +517,8 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
             "state": customer.get("state", ""),
             "village": customer.get("village", ""),
             "pincode": customer.get("pincode", ""),
+            "aadhar": customer.get("aadhar", ""),
+            "pan": customer.get("pan", ""),
             "created_at": customer.get("created_at", ""),
         },
         "summary": {

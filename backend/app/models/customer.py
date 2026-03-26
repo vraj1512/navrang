@@ -8,11 +8,19 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class Customer(BaseModel):
-    """Customer model"""
+    """Customer model — extended with billing fields"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str = Field(..., min_length=1, max_length=200)
+    prefix: Optional[str] = Field(None, max_length=10)
+    father_name: Optional[str] = Field(None, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
     address: Optional[str] = Field(None, max_length=500)
+    city: Optional[str] = Field(None, max_length=100)
+    state: Optional[str] = Field(None, max_length=100)
+    village: Optional[str] = Field(None, max_length=100)
+    pincode: Optional[str] = Field(None, max_length=10)
+    aadhar: Optional[str] = Field(None, max_length=12)
+    pan: Optional[str] = Field(None, max_length=10)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -25,6 +33,14 @@ class CustomerCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
     address: Optional[str] = Field(None, max_length=500)
+    prefix: Optional[str] = Field(None, max_length=10)
+    father_name: Optional[str] = Field(None, max_length=200)
+    city: Optional[str] = Field(None, max_length=100)
+    state: Optional[str] = Field(None, max_length=100)
+    village: Optional[str] = Field(None, max_length=100)
+    pincode: Optional[str] = Field(None, max_length=10)
+    aadhar: Optional[str] = Field(None, max_length=12)
+    pan: Optional[str] = Field(None, max_length=10)
 
     @validator('contact')
     def validate_contact(cls, v):
