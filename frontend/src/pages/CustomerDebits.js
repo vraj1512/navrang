@@ -33,7 +33,7 @@ const CustomerDebits = () => {
     customer_id: '',
     customer_name: '',
     debit_amount: '',
-    reason: '',
+    description: '',
     due_date: '',
     notes: ''
   });
@@ -75,7 +75,7 @@ const CustomerDebits = () => {
         customer_id: '',
         customer_name: '',
         debit_amount: '',
-        reason: '',
+        description: '',
         due_date: '',
         notes: ''
       });
@@ -117,7 +117,7 @@ const CustomerDebits = () => {
     return (
       debit.customer_name?.toLowerCase().includes(searchLower) ||
       debit.customer_id?.toLowerCase().includes(searchLower) ||
-      debit.reason?.toLowerCase().includes(searchLower)
+      debit.description?.toLowerCase().includes(searchLower)
     );
   });
 
@@ -200,11 +200,11 @@ const CustomerDebits = () => {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <Label htmlFor="reason">Reason *</Label>
+                  <Label htmlFor="description">Reason *</Label>
                   <Input
-                    id="reason"
-                    value={formData.reason}
-                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                    id="description"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     required
                     placeholder="e.g., Pending order payment, Advance taken"
                   />
@@ -321,7 +321,7 @@ const CustomerDebits = () => {
                       )}
                     </div>
                     <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
-                      <p><strong>Reason:</strong> {debit.reason}</p>
+                      <p><strong>Reason:</strong> {debit.description}</p>
                       <p>
                         <strong>Amount:</strong> ₹{parseFloat(debit.debit_amount).toLocaleString('en-IN')}
                       </p>

@@ -486,22 +486,34 @@ async def delete_invoice(
                     {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}}
                 )
 
-    # 2. Restore advance money if used
-    advance_amount = existing.get("advance_amount", 0) or 0
-    if advance_amount > 0:
+    # 2. Restore advance money if used (uses per-advance breakdown for accuracy)
+    advance_breakdown = existing.get("advance_breakdown", [])
+    if advance_breakdown:
+        # Accurate restore using exact per-advance deduction amounts
+        for entry in advance_breakdown:
+            adv_id = entry.get("advance_id")
+            restore_amount = entry.get("amount", 0)
+            if adv_id and restore_amount > 0:
+                await database.db.advances.update_one(
+                    {"id": adv_id},
+                    {
+                        "$pull": {"used_in_invoices": invoice_id},
+                        "$inc": {"remaining_amount": restore_amount, "used_amount": -restore_amount},
+                        "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
+                    }
+                )
+                logging.info(f"Restored advance {adv_id} (+{restore_amount}) after invoice {invoice_id} deleted")
+    elif (existing.get("advance_amount", 0) or 0) > 0:
+        # Fallback for invoices finalized before breakdown tracking was added
         async for adv in database.db.advances.find({"used_in_invoices": invoice_id}):
-            # Calculate how much was deducted for this invoice (approximate: split evenly if multiple)
-            used_invoices = adv.get("used_in_invoices", [])
-            # Restore the advance amount
             await database.db.advances.update_one(
                 {"id": adv["id"]},
                 {
                     "$pull": {"used_in_invoices": invoice_id},
-                    "$inc": {"remaining_amount": advance_amount, "used_amount": -advance_amount},
                     "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
                 }
             )
-            logging.info(f"Restored advance {adv['id']} (+{advance_amount}) after invoice {invoice_id} deleted")
+            logging.warning(f"Fallback restore advance {adv['id']} (no breakdown) for invoice {invoice_id}")
 
     # 3. Remove from connected bills
     connected = existing.get("connected_bills", [])
@@ -592,35 +604,59 @@ async def finalize_invoice(
             if result.modified_count == 0:
                 logging.warning(f"Stock item {item['barcode']} already sold, skipped for invoice {invoice_id}")
 
-    # Auto-deduct advance money if used in this invoice
+    # Auto-deduct advance money if used in this invoice (ATOMIC to prevent race conditions)
     advance_amount = existing.get("advance_amount", 0) or 0
     customer_id = existing.get("customer_id", "")
+    advance_breakdown = []  # Track per-advance deductions for accurate restore on delete
     if advance_amount > 0 and customer_id:
-        # Find active advances for this customer, oldest first
         remaining_to_deduct = advance_amount
-        async for adv in database.db.advances.find(
+        # Get active advances sorted oldest first
+        active_advances = await database.db.advances.find(
             {"customer_id": customer_id, "status": "Active"}
-        ).sort("created_at", 1):
+        ).sort("created_at", 1).to_list(100)
+
+        for adv in active_advances:
             if remaining_to_deduct <= 0:
                 break
             adv_remaining = adv.get("remaining_amount", adv.get("amount", 0))
             deduct = min(remaining_to_deduct, adv_remaining)
             if deduct <= 0:
                 continue
-            new_remaining = adv_remaining - deduct
-            new_used = (adv.get("used_amount", 0) or 0) + deduct
-            new_status = "Used" if new_remaining <= 0 else "Active"
-            await database.db.advances.update_one(
-                {"id": adv["id"]},
-                {"$set": {
-                    "remaining_amount": max(0, new_remaining),
-                    "used_amount": new_used,
-                    "status": new_status,
-                    "updated_at": get_ist_now_isoformat(),
-                }, "$addToSet": {"used_in_invoices": invoice_id}}
+            # Atomic conditional update — only deducts if remaining_amount >= deduct
+            result = await database.db.advances.find_one_and_update(
+                {
+                    "id": adv["id"],
+                    "status": "Active",
+                    "remaining_amount": {"$gte": deduct},
+                },
+                {
+                    "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
+                    "$addToSet": {"used_in_invoices": invoice_id},
+                    "$set": {"updated_at": get_ist_now_isoformat()},
+                },
+                return_document=True,
             )
-            remaining_to_deduct -= deduct
-            logging.info(f"Advance {adv['id']}: deducted {deduct}, remaining {new_remaining} for invoice {invoice_id}")
+            if result:
+                # Mark as Used if fully consumed
+                if result.get("remaining_amount", 0) <= 0:
+                    await database.db.advances.update_one(
+                        {"id": adv["id"]}, {"$set": {"status": "Used"}}
+                    )
+                advance_breakdown.append({"advance_id": adv["id"], "amount": deduct})
+                remaining_to_deduct -= deduct
+                logging.info(f"Advance {adv['id']}: deducted {deduct} for invoice {invoice_id}")
+            else:
+                logging.warning(f"Advance {adv['id']}: atomic deduct failed (insufficient balance) for invoice {invoice_id}")
+
+        if remaining_to_deduct > 0:
+            logging.warning(f"Invoice {invoice_id}: {remaining_to_deduct} advance could not be deducted (insufficient active advances)")
+
+        # Store breakdown on invoice for accurate restoration on delete
+        if advance_breakdown:
+            await database.db.invoices.update_one(
+                {"id": invoice_id},
+                {"$set": {"advance_breakdown": advance_breakdown}}
+            )
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)

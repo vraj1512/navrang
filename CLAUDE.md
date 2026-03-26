@@ -248,6 +248,23 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 - **`frontend/craco.config.js`** — Fixed `onAfterSetupMiddleware` and `https` errors for webpack-dev-server v5 compatibility. Dev server now starts.
 - **`frontend/.env`** — Created local dev environment file with `REACT_APP_BACKEND_URL=http://localhost:8000`.
 
+### Session 5 — 12-Agent Full-Stack Audit + Critical Fixes
+
+**12-agent deep audit covered:** POS→Invoice flow, Customer data flow, Stock lifecycle, Advance lifecycle, Installments+Debits, Settlements+Ledger, Cash Flow, Jewellery+Inventory, Orders, Hub Dashboards, Delivery/QR, User Management+Sessions.
+
+**Critical fixes applied:**
+- **`frontend/src/pages/CustomerDebits.js`** — Field mismatch: frontend sent `reason` but backend expected `description`. Every debit creation was returning 422 error. Fixed by renaming field.
+- **`backend/app/models/customer.py`** — Customer model was missing 10 fields (prefix, father_name, aadhar, pan, city, state, village, pincode). These were saved to MongoDB by billing but lost when retrieved via customer APIs. Added all fields to model.
+- **`backend/app/routers/customers.py`** — 360 endpoint was missing `prefix`, `aadhar`, `pan` from response. Added.
+- **`backend/app/routers/billing.py`** (finalize) — Advance deduction replaced with **atomic `find_one_and_update`** with `$gte` condition on `remaining_amount`. Prevents race condition double-spend. Now stores `advance_breakdown` array on invoice for accurate per-advance-per-invoice tracking.
+- **`backend/app/routers/billing.py`** (delete) — Advance restoration now uses `advance_breakdown` to restore exact amounts per advance. Prevents over-restoration when multiple advances were used. Has fallback for old invoices without breakdown.
+
+**Known issues identified but not fixed (planned):**
+- GoldInventory.js is 100% mock (planned Stock Module Rebuild)
+- Jewellery entries don't auto-update inventory balance (design decision — manual inventory tracking)
+- Cache key inconsistency (`ledger:*` vs `ledger:all`) in settlements/supplier_returns
+- No idempotency_key sent from installment/debit payment forms
+
 ---
 
 ## Recent Changes (Session 2026-02-17)
