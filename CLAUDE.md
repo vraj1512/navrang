@@ -159,6 +159,26 @@ All services hosted on Oracle Cloud Ubuntu VPS (Always Free tier) using Docker:
 
 ## Recent Changes (Session 2026-03-26)
 
+### Session 6 — Full-Stack Cleanup + 6 Broken Features Fixed
+
+**Broken routes fixed:**
+- **`frontend/src/pages/orders/OrderTemplates.js`** — "Use Template" navigated to `/orders/create` (doesn't exist). Fixed to `/orders/new`.
+- **`frontend/src/pages/hubs/SystemHubDashboard.js`** — "API Health" button linked to `/system/api-health` (never built). Replaced with "User Sessions" (`/session-management`).
+
+**Settings page fixed:**
+- **`frontend/src/pages/SettingsPage.js`** — 6 rows navigated to non-existent sub-routes (`/settings/gst`, `/settings/prefix`, etc.). Rewritten: informational rows show toast with explanation, navigable rows go to correct existing pages (`/gold-rates`, `/users`, `/export-center`, `/system-hub`).
+
+**Cache key mismatch fixed:**
+- **`backend/app/routers/supplier_returns.py`** — Used `ledger:all` for cache invalidation (3 places) while every other router uses `ledger:*` wildcard. Changed all 3 to `ledger:*` for consistent invalidation.
+
+**Notifications refactored:**
+- **`frontend/src/utils/notifications.js`** — 3 raw `fetch()` calls replaced with `get()` from `api.js`. Now uses same authenticated client as rest of app.
+
+**GoldInventory.js rewritten from mock to real API:**
+- **`frontend/src/pages/GoldInventory.js`** — Complete rewrite. Removed 4 hardcoded fake items. Now calls `GET /inventory/balance` and `GET /inventory/transactions`. Shows KPI cards (total stock, available, value), per-purity balance cards, purity filter tabs, and recent transaction list with IN/OUT indicators.
+
+---
+
 ### POS Billing System — Production Ready
 
 **3 mockup pages replaced with real API integration:**

@@ -1,3 +1,5 @@
+import { get } from './api';
+
 // PWA Push Notifications Manager
 class NotificationManager {
   constructor() {
@@ -81,17 +83,10 @@ class NotificationManager {
     }
   }
 
-  // Fetch current user from API (replacing localStorage)
+  // Fetch current user from API using api.js helper
   async fetchCurrentUser() {
     try {
-      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/me`, {
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' }
-      });
-      if (response.ok) {
-        this.currentUser = await response.json();
-        // 🔒 SECURITY FIX: Auth uses httpOnly cookies only - no localStorage PII cleanup needed
-      }
+      this.currentUser = await get('/auth/me');
     } catch (error) {
       console.warn('Failed to fetch user for notifications:', error);
     }
@@ -131,29 +126,19 @@ class NotificationManager {
   // Check for new approvals
   async checkApprovals() {
     try {
-      // CRITICAL FIX #60: Use httpOnly cookie for authentication (credentials: 'include')
-      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/approvals/count`, {
-        credentials: 'include', // Send httpOnly cookie
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+      const data = await get('/approvals/count');
+      const currentCount = localStorage.getItem('lastApprovalCount') || '0';
 
-      if (response.ok) {
-        const data = await response.json();
-        const currentCount = localStorage.getItem('lastApprovalCount') || '0';
-        
-        if (data.count > parseInt(currentCount)) {
-          await this.showNotification(
-            'New Approval Required',
-            {
-              body: `${data.count} pending approval${data.count > 1 ? 's' : ''} need your attention`,
-              tag: 'approval-notification',
-              data: { url: '/notifications' }
-            }
-          );
-          localStorage.setItem('lastApprovalCount', data.count.toString());
-        }
+      if (data.count > parseInt(currentCount)) {
+        await this.showNotification(
+          'New Approval Required',
+          {
+            body: `${data.count} pending approval${data.count > 1 ? 's' : ''} need your attention`,
+            tag: 'approval-notification',
+            data: { url: '/notifications' }
+          }
+        );
+        localStorage.setItem('lastApprovalCount', data.count.toString());
       }
     } catch (error) {
       console.warn('Failed to check approvals:', error);
@@ -163,34 +148,24 @@ class NotificationManager {
   // Check for payment reminders
   async checkPaymentReminders() {
     try {
-      // CRITICAL FIX #60: Use httpOnly cookie for authentication (credentials: 'include')
-      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment-reminders/due-today`, {
-        credentials: 'include', // Send httpOnly cookie
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+      const data = await get('/payment-reminders/due-today');
+      const reminders = data.data || [];
 
-      if (response.ok) {
-        const data = await response.json();
-        const reminders = data.data || [];
-        
-        if (reminders.length > 0) {
-          const lastCheck = localStorage.getItem('lastPaymentReminderCheck');
-          const now = new Date().getTime();
-          
-          // Send reminder every 2 hours maximum
-          if (!lastCheck || (now - parseInt(lastCheck)) > 2 * 60 * 60 * 1000) {
-            await this.showNotification(
-              'Payment Reminders',
-              {
-                body: `${reminders.length} payment${reminders.length > 1 ? 's' : ''} due today`,
-                tag: 'payment-reminder',
-                data: { url: '/customer-installments' }
-              }
-            );
-            localStorage.setItem('lastPaymentReminderCheck', now.toString());
-          }
+      if (reminders.length > 0) {
+        const lastCheck = localStorage.getItem('lastPaymentReminderCheck');
+        const now = new Date().getTime();
+
+        // Send reminder every 2 hours maximum
+        if (!lastCheck || (now - parseInt(lastCheck)) > 2 * 60 * 60 * 1000) {
+          await this.showNotification(
+            'Payment Reminders',
+            {
+              body: `${reminders.length} payment${reminders.length > 1 ? 's' : ''} due today`,
+              tag: 'payment-reminder',
+              data: { url: '/customer-installments' }
+            }
+          );
+          localStorage.setItem('lastPaymentReminderCheck', now.toString());
         }
       }
     } catch (error) {

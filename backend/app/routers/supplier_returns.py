@@ -120,7 +120,7 @@ async def create_supplier_return(
 
         # 🚨 CRITICAL FIX: Invalidate BOTH supplier-specific AND global ledger cache
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
-        await invalidate_cache("ledger:all")  # ✅ FIX: Invalidate global ledger too
+        await invalidate_cache("ledger:*")  # ✅ FIX: Invalidate global ledger too
 
         return return_obj
 
@@ -295,7 +295,7 @@ async def delete_supplier_return(
 
         # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
         await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
-        await invalidate_cache("ledger:all")
+        await invalidate_cache("ledger:*")
 
         return {"message": "Supplier return deleted successfully (soft delete)"}
     except HTTPException:
@@ -369,7 +369,7 @@ async def bulk_delete_duplicate_returns(
 
         # Invalidate cache
         await invalidate_cache(f"ledger:supplier:{supplier_id}")
-        await invalidate_cache("ledger:all")
+        await invalidate_cache("ledger:*")
 
         return {
             "message": "Duplicate returns deleted successfully",
