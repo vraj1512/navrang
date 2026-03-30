@@ -45,6 +45,38 @@ const StaffDashboard = () => {
   });
   const [loadingDelivery, setLoadingDelivery] = useState(false);
 
+  // Today's KPI — shown if user has today_summary module access
+  const [todaySummary, setTodaySummary] = useState(null);
+  const showKPI = user?.allowed_modules?.includes('today_summary');
+
+  // Staff navigation modules - all available modules (filtered by permission below)
+  const allStaffModules = [
+    // Billing (global — always visible)
+    { label: 'POS / Billing', path: '/pos', icon: IndianRupee, color: 'from-emerald-500 to-emerald-600', desc: 'Create invoices', module: 'billing' },
+    { label: 'Invoices', path: '/invoices', icon: FileText, color: 'from-slate-500 to-slate-600', desc: 'View all invoices', module: 'billing' },
+    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'billing' },
+    // Core modules
+    { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
+    { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history', module: 'jewellery' },
+    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
+    { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
+    { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database', module: 'customers' },
+    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries', module: 'orders' },
+    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger', module: 'ledger' },
+    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers', module: 'settlements' },
+    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders', module: 'installments' },
+    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits', module: 'customers' },
+    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management', module: 'inventory' },
+    { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'from-green-500 to-teal-600', desc: 'Track money across accounts', module: 'cash_flow' }
+  ];
+
+  // Filter modules based on user's allowed_modules
+  const staffModules = allStaffModules.filter(mod => {
+    const alwaysAllowed = ['billing', 'orders', 'jewellery', 'settlements', 'ledger', 'customers'];
+    if (alwaysAllowed.includes(mod.module)) return true;
+    return user?.allowed_modules?.includes(mod.module);
+  });
+
   useEffect(() => {
     if (darkMode) {
       document.documentElement.classList.add('dark');
@@ -143,10 +175,6 @@ const StaffDashboard = () => {
     }
   };
 
-  // Today's KPI — shown if user has today_summary module access
-  const [todaySummary, setTodaySummary] = useState(null);
-  const showKPI = user?.allowed_modules?.includes('today_summary');
-
   // Search modules for GlobalSearch
   const searchModules = [
     { title: 'Quick Actions', modules: [
@@ -172,36 +200,6 @@ const StaffDashboard = () => {
   const quickActions = allQuickActions.filter(a =>
     a.module === null || ['jewellery', 'settlements', 'customers'].includes(a.module) || user?.allowed_modules?.includes(a.module)
   );
-
-  // Staff navigation modules - all available modules (filtered by permission below)
-  const allStaffModules = [
-    // Billing (global — always visible)
-    { label: 'POS / Billing', path: '/pos', icon: IndianRupee, color: 'from-emerald-500 to-emerald-600', desc: 'Create invoices', module: 'billing' },
-    { label: 'Invoices', path: '/invoices', icon: FileText, color: 'from-slate-500 to-slate-600', desc: 'View all invoices', module: 'billing' },
-    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'billing' },
-    // Core modules
-    { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
-    { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history', module: 'jewellery' },
-    { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
-    { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
-    { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database', module: 'customers' },
-    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries', module: 'orders' },
-    { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger', module: 'ledger' },
-    { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers', module: 'settlements' },
-    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders', module: 'installments' },
-    { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits', module: 'customers' },
-    { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management', module: 'inventory' },
-    { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'from-green-500 to-teal-600', desc: 'Track money across accounts', module: 'cash_flow' }
-  ];
-
-  // Filter modules based on user's allowed_modules
-  const staffModules = allStaffModules.filter(mod => {
-    // Always show these core modules for staff
-    const alwaysAllowed = ['billing', 'orders', 'jewellery', 'settlements', 'ledger', 'customers'];
-    if (alwaysAllowed.includes(mod.module)) return true;
-    // Check if user has this module in their allowed_modules
-    return user?.allowed_modules?.includes(mod.module);
-  });
 
   // Format activity item for display
   const formatActivity = (item) => {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { post } from '../utils/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -42,21 +43,12 @@ const TrackOrder = () => {
     setSearching(true);
 
     try {
-      const response = await fetch('/api/customer-portal/track', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          order_number: orderNumber,
-          customer_phone: customerPhone
-        })
+      const data = await post('/customer-portal/track', {
+        order_number: orderNumber,
+        customer_phone: customerPhone
       });
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        // Got summary, now fetch full details
+      if (data.success) {
         setAccessToken(data.access_token);
         await fetchOrderDetails(data.access_token);
       } else {
@@ -64,7 +56,6 @@ const TrackOrder = () => {
         setOrder(null);
       }
     } catch (error) {
-      console.error('Track error:', error);
       toast.error('Failed to track order');
     } finally {
       setSearching(false);
@@ -73,29 +64,19 @@ const TrackOrder = () => {
 
   const fetchOrderDetails = async (token) => {
     try {
-      // P0 FIX: Use POST to avoid exposing token in URL
-      const response = await fetch('/api/customer-portal/order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          order_number: orderNumber,
-          token: token,
-          customer_phone: customerPhone
-        })
+      const data = await post('/customer-portal/order', {
+        order_number: orderNumber,
+        token: token,
+        customer_phone: customerPhone
       });
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      if (data.success) {
         setOrder(data.order);
         toast.success('Order found!');
       } else {
         toast.error('Failed to load order details');
       }
     } catch (error) {
-      console.error('Fetch details error:', error);
       toast.error('Failed to load order details');
     }
   };

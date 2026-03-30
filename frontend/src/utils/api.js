@@ -113,6 +113,9 @@ export const apiCall = async (method, url, data = null) => {
 };
 
 // Convenience methods
+// Helper for file downloads that need raw fetch (blob responses)
+export const getApiBase = () => `${API_BASE_URL}/api`;
+
 export const get = (url) => apiCall('GET', url);
 export const post = (url, data) => apiCall('POST', url, data);
 export const put = (url, data) => apiCall('PUT', url, data);
