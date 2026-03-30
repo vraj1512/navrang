@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { get } from '../utils/api';
 import NotificationSystem from './NotificationSystem';
 
 const Header = ({ title, subtitle }) => {
@@ -21,15 +22,14 @@ const Header = ({ title, subtitle }) => {
   // Fetch version info (admin only)
   useEffect(() => {
     if (isAdmin && isAdmin()) {
-      // Frontend version from public/VERSION file
+      // Frontend version from public/VERSION file (static file, not API)
       fetch('/VERSION')
         .then(res => res.text())
         .then(version => setVersions(prev => ({ ...prev, frontend: version.trim() })))
         .catch(() => setVersions(prev => ({ ...prev, frontend: 'unknown' })));
 
-      // Backend version from PUBLIC /health/version endpoint (no auth required)
-      fetch(`${process.env.REACT_APP_BACKEND_URL}/api/health/version`)
-        .then(res => res.json())
+      // Backend version
+      get('/health/version')
         .then(data => setVersions(prev => ({ ...prev, backend: data.version })))
         .catch(() => setVersions(prev => ({ ...prev, backend: 'unknown' })));
     }
