@@ -110,9 +110,11 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 },
                 ip_address=client_ip
             )
+            # BUG 2 FIX: Do NOT reveal allowed hours in error message.
+            # Leaking schedule info lets attackers know when staff aren't present.
             raise HTTPException(
                 status_code=403,
-                detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST. Current time: {current_time_str} IST."
+                detail="Login not available at this time. Please contact admin."
             )
 
     if not user or not verify_password(user_data.password, user.get("password_hash", "$2b$12$fakehash.to.prevent.timing.attacks") if user else "$2b$12$fakehash.to.prevent.timing.attacks"):

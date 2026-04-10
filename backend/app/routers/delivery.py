@@ -838,6 +838,9 @@ async def get_all_deliveries_with_tracking(
     if current_user.get('role') not in [UserRole.ADMIN, UserRole.STAFF]:
         raise HTTPException(status_code=403, detail="Admin/Staff access required")
 
+    # Auto-cleanup: remove delivered entries older than 72 hours (lazy cleanup)
+    await cleanup_old_delivered_entries()
+
     # Get all settlements (excluding deleted)
     all_settlements = await database.db.settlements.find(
         {"deleted_at": None, "delivery_token": {"$ne": None}},
@@ -910,3 +913,89 @@ async def update_delivery_details(
         "success": True,
         "message": "Delivery updated successfully"
     }
+
+
+# ── Admin: Mark delivery as delivered (when supplier forgot to scan QR) ──────
+
+@router.put("/api/delivery/{voucher_type}/{delivery_id}/mark-delivered")
+async def admin_mark_delivered(
+    voucher_type: str,
+    delivery_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Admin-only: Manually mark a pending delivery as delivered.
+    Used when the supplier delivered the parcel but forgot to scan the QR code.
+    Records the admin's username as the confirming person.
+    """
+    from app.models.user import UserRole
+    if current_user.get('role') != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Admin access required to manually mark deliveries")
+
+    if voucher_type not in ['settlement', 'supplier_return']:
+        raise HTTPException(status_code=400, detail="Invalid voucher type")
+
+    collection = database.db.settlements if voucher_type == 'settlement' else database.db.supplier_returns
+
+    existing = await collection.find_one({"id": delivery_id, "deleted_at": None})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+
+    if existing.get("delivery_status") == "delivered":
+        raise HTTPException(status_code=400, detail="Already marked as delivered")
+
+    now = get_ist_now_isoformat()
+    admin_name = current_user.get("full_name") or current_user.get("username", "Admin")
+
+    result = await collection.update_one(
+        {"id": delivery_id, "delivery_status": {"$ne": "delivered"}},
+        {"$set": {
+            "delivery_status": "delivered",
+            "delivered_at": now,
+            "delivery_confirmed_by": f"Admin override: {admin_name}",
+            "admin_marked": True,
+            "delivery_tracking": {
+                "server_ip": "admin_override",
+                "captured_at": now,
+                "device": f"Manual mark by admin {admin_name}",
+            }
+        }}
+    )
+
+    if result.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Could not update — delivery may already be confirmed")
+
+    logging.info(f"Admin {admin_name} manually marked delivery {delivery_id} ({voucher_type}) as delivered")
+    return {"success": True, "message": f"Delivery marked as delivered by {admin_name}", "delivered_at": now}
+
+
+# ── Cleanup: Delete delivered entries older than 72 hours ────────────────────
+
+async def cleanup_old_delivered_entries():
+    """
+    Delete delivery entries that were marked as delivered more than 72 hours ago.
+    Called automatically on every GET /delivery/all fetch (lazy cleanup).
+    Also called by the scheduler job for background cleanup.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
+
+    deleted_s = await database.db.settlements.delete_many({
+        "delivery_status": "delivered",
+        "delivered_at": {"$lte": cutoff},
+        "delivery_token": {"$ne": None},  # Only delivery-tracked entries, not core settlement records
+        "is_manual_delivery": True,       # Only delete manually created delivery records
+    })
+
+    deleted_r = await database.db.supplier_returns.delete_many({
+        "delivery_status": "delivered",
+        "delivered_at": {"$lte": cutoff},
+        "delivery_token": {"$ne": None},
+        "is_manual_delivery": True,
+    })
+
+    total = deleted_s.deleted_count + deleted_r.deleted_count
+    if total > 0:
+        logging.info(f"72hr cleanup: deleted {deleted_s.deleted_count} settlement + {deleted_r.deleted_count} return delivery entries")
