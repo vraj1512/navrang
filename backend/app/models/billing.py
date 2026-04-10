@@ -29,10 +29,10 @@ class ItemAddon(BaseModel):
     """Per-item addon charge (Diamond, Rhodium, Kundan, Hallmark, Other)"""
     addon_type: str  # 'Diamond', 'Rhodium', 'Kundan', 'Hallmark', 'Other'
     label: Optional[str] = None
-    quantity: int = 1
-    weight: float = 0.0
-    rate: float = 0.0
-    amount: float = 0.0
+    quantity: int = Field(default=1, ge=0)
+    weight: float = Field(default=0.0, ge=0)
+    rate: float = Field(default=0.0, ge=0)
+    amount: float = Field(default=0.0, ge=0)
 
 
 class InvoiceLineItem(BaseModel):
@@ -41,25 +41,26 @@ class InvoiceLineItem(BaseModel):
     description: str
     sub_description: Optional[str] = None
     category: Optional[str] = None
-    qty: int = 1
+    qty: int = Field(default=1, ge=1)
     hsn: Optional[str] = "7113"
     purity: str = "22K"
     making_charge_type: Optional[str] = None
-    making_charge_rate: Optional[float] = None
-    cgst_amount: float = 0.0
-    sgst_amount: float = 0.0
-    gross_weight: float = 0.0
-    less_weight: float = 0.0
-    net_weight: float = 0.0
-    metal_rate: float = 0.0
-    metal_value: float = 0.0
+    making_charge_rate: Optional[float] = Field(default=None, ge=0)
+    # BUG 5 FIX: All financial amounts must be >= 0 to prevent negative totals
+    cgst_amount: float = Field(default=0.0, ge=0)
+    sgst_amount: float = Field(default=0.0, ge=0)
+    gross_weight: float = Field(default=0.0, ge=0)
+    less_weight: float = Field(default=0.0, ge=0)
+    net_weight: float = Field(default=0.0, ge=0)
+    metal_rate: float = Field(default=0.0, ge=0)
+    metal_value: float = Field(default=0.0, ge=0)
     making_charge_code: Optional[str] = None
-    making_charge_amount: float = 0.0
+    making_charge_amount: float = Field(default=0.0, ge=0)
     addons: List[ItemAddon] = []
-    addons_total: float = 0.0
-    stone_charge: float = 0.0
-    other_charges: float = 0.0
-    total_value_before_tax: float = 0.0
+    addons_total: float = Field(default=0.0, ge=0)
+    stone_charge: float = Field(default=0.0, ge=0)
+    other_charges: float = Field(default=0.0, ge=0)
+    total_value_before_tax: float = Field(default=0.0, ge=0)
     huid: Optional[str] = None
     is_unstock: bool = False  # off-book item, don't track in inventory
     item_image: Optional[str] = None  # URL to item image in R2
@@ -77,7 +78,7 @@ class TaxDetails(BaseModel):
 
 class PaymentDetail(BaseModel):
     method: PaymentMethod
-    amount: float
+    amount: float = Field(..., gt=0)  # BUG 5 FIX: payment amount must be positive
     reference_number: Optional[str] = None
     notes: Optional[str] = None
 
@@ -110,18 +111,19 @@ class InvoiceCreate(BaseModel):
 
     items: List[InvoiceLineItem] = []
 
-    subtotal: float = 0.0
-    discount_percent: Optional[float] = None
-    discount_amount: float = 0.0
+    subtotal: float = Field(default=0.0, ge=0)
+    # BUG 5 FIX: discount_percent and discount_amount must be >= 0
+    discount_percent: Optional[float] = Field(default=None, ge=0, le=100)
+    discount_amount: float = Field(default=0.0, ge=0)
     tax_details: TaxDetails = Field(default_factory=TaxDetails)
 
     old_gold_exchange: Optional[OldGoldExchange] = None
 
-    grand_total: float = 0.0
+    grand_total: float = Field(default=0.0, ge=0)
     round_off: float = 0.0
     payments: List[PaymentDetail] = []
-    balance_due: float = 0.0
-    advance_amount: float = 0.0
+    balance_due: float = 0.0  # Can be negative only if advance > grand_total (handled in finalize)
+    advance_amount: float = Field(default=0.0, ge=0)  # BUG 5 FIX: must be >= 0
 
     notes: Optional[str] = None
     status: Optional[str] = None

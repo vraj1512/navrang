@@ -16,6 +16,7 @@ from app.scheduler.jobs import (
     send_pending_notifications,
     process_order_reminders,
     cleanup_old_cache,
+    cleanup_delivered_entries,
 )
 from app.services.scheduled_reminders import (
     send_delivery_reminders,
@@ -114,6 +115,14 @@ async def setup_scheduler() -> AsyncIOScheduler:
         send_delivery_reminders,
         CronTrigger(hour=10, minute=0, timezone='Asia/Kolkata'),
         id="whatsapp_delivery_reminders",
+        replace_existing=True
+    )
+
+    # Run every hour: delete delivery entries delivered more than 72 hours ago
+    scheduler.add_job(
+        cleanup_delivered_entries,
+        CronTrigger(hour="*", minute=0),
+        id="cleanup_delivered_entries",
         replace_existing=True
     )
 

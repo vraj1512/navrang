@@ -9,7 +9,7 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import {
   Truck, Plus, Search, MapPin, Smartphone, User, Clock, Edit, Filter,
-  CheckCircle, XCircle, ArrowLeft, RefreshCw, Package
+  CheckCircle, XCircle, ArrowLeft, RefreshCw, Package, AlertTriangle, Timer
 } from 'lucide-react';
 
 /**
@@ -130,6 +130,33 @@ const ParcelDelivery = () => {
     } catch (err) {
       toast.error('Failed to update delivery: ' + (err.response?.data?.detail || err.message));
     }
+  };
+
+  // Handle admin "Mark as Delivered" — for when supplier delivered but forgot QR scan
+  const handleMarkDelivered = async (delivery) => {
+    if (!window.confirm(
+      `Mark "${delivery.supplier_name}" as DELIVERED?\n\nThis is for when the supplier delivered the parcel but forgot to scan the QR code.\nThis entry will be automatically deleted 72 hours after marking delivered.`
+    )) return;
+    try {
+      await put(`/delivery/${delivery.type}/${delivery.id}/mark-delivered`);
+      toast.success(`Marked as delivered. Will auto-delete in 72 hours.`);
+      fetchDeliveries();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Failed to mark as delivered');
+    }
+  };
+
+  // Show how many hours remain before auto-delete (72hr countdown from delivered_at)
+  const get72hrStatus = (deliveredAt) => {
+    if (!deliveredAt) return null;
+    const delivered = new Date(deliveredAt);
+    const deleteAt = new Date(delivered.getTime() + 72 * 60 * 60 * 1000);
+    const now = new Date();
+    const hoursLeft = Math.max(0, Math.round((deleteAt - now) / (1000 * 60 * 60)));
+    if (hoursLeft <= 0) return { label: 'Deleting soon', color: 'text-red-600' };
+    if (hoursLeft <= 12) return { label: `~${hoursLeft}h left`, color: 'text-red-500' };
+    if (hoursLeft <= 24) return { label: `~${hoursLeft}h left`, color: 'text-orange-500' };
+    return { label: `~${hoursLeft}h left`, color: 'text-slate-400' };
   };
 
   // Render GPS tracking info
@@ -357,9 +384,23 @@ const ParcelDelivery = () => {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {delivery.delivery_status === 'delivered' ? (
-                          <span className="inline-flex items-center gap-1 text-green-600 text-sm">
-                            <CheckCircle className="w-4 h-4" /> Delivered
-                          </span>
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 text-green-600 text-sm">
+                              <CheckCircle className="w-4 h-4" /> Delivered
+                              {delivery.admin_marked && (
+                                <span className="ml-1 text-[10px] bg-amber-100 text-amber-700 px-1 rounded font-medium">Admin</span>
+                              )}
+                            </span>
+                            {/* 72hr auto-delete countdown clock */}
+                            {(() => {
+                              const s = get72hrStatus(delivery.delivered_at);
+                              return s ? (
+                                <div className={`inline-flex items-center gap-1 text-[10px] font-medium ${s.color}`}>
+                                  <Timer className="w-3 h-3" /> {s.label} auto-delete
+                                </div>
+                              ) : null;
+                            })()}
+                          </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-orange-600 text-sm">
                             <Clock className="w-4 h-4" /> Pending
@@ -375,16 +416,30 @@ const ParcelDelivery = () => {
                       {isAdmin && (
                         <td className="px-4 py-3 whitespace-nowrap">
                           {delivery.delivery_status === 'pending' && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedDelivery(delivery);
-                                setShowEditModal(true);
-                              }}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {/* Edit courier/notes */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Edit courier / notes"
+                                onClick={() => {
+                                  setSelectedDelivery(delivery);
+                                  setShowEditModal(true);
+                                }}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              {/* Mark as Delivered — when supplier forgot to scan */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Mark as Delivered (supplier forgot to scan QR)"
+                                className="text-green-600 hover:text-green-800 hover:bg-green-50"
+                                onClick={() => handleMarkDelivered(delivery)}
+                              >
+                                <CheckCircle className="w-4 h-4" />
+                              </Button>
+                            </div>
                           )}
                         </td>
                       )}
@@ -493,13 +548,16 @@ const ParcelDelivery = () => {
       {showEditModal && selectedDelivery && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md p-6">
-            <h2 className="text-xl font-bold mb-4">Edit Delivery</h2>
-            <form onSubmit={handleEditDelivery} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Supplier</label>
-                <Input value={selectedDelivery.supplier_name} disabled />
-              </div>
+            <h2 className="text-xl font-bold mb-1">Edit Delivery</h2>
+            <p className="text-xs text-slate-500 mb-4">{selectedDelivery.supplier_name} · {selectedDelivery.type === 'settlement' ? 'Settlement' : 'Return'}</p>
 
+            {/* Info box about auto-delete */}
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4 text-xs text-amber-800">
+              <Timer className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+              <span>Once marked as delivered, this entry auto-deletes from the system after <strong>72 hours</strong>. No manual cleanup needed.</span>
+            </div>
+
+            <form onSubmit={handleEditDelivery} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Courier</label>
                 <Input
@@ -531,6 +589,25 @@ const ParcelDelivery = () => {
                 </Button>
                 <Button type="submit" className="flex-1 bg-red-800 hover:bg-red-700">
                   Save Changes
+                </Button>
+              </div>
+
+              {/* Divider + Mark Delivered section */}
+              <div className="border-t border-slate-100 pt-3">
+                <p className="text-xs text-slate-500 mb-2 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 text-amber-500" />
+                  Supplier delivered but forgot to scan QR?
+                </p>
+                <Button
+                  type="button"
+                  className="w-full bg-green-600 hover:bg-green-700 text-white text-sm"
+                  onClick={() => {
+                    setShowEditModal(false);
+                    handleMarkDelivered(selectedDelivery);
+                  }}
+                >
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Mark as Delivered (Admin Override)
                 </Button>
               </div>
             </form>

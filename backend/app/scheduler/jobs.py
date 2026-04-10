@@ -167,6 +167,41 @@ async def update_overdue_statuses():
         logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
 
 
+@with_job_lock("cleanup_delivered_entries", ttl=120)
+async def cleanup_delivered_entries():
+    """
+    Delete delivery tracking entries that were delivered more than 72 hours ago.
+    Only deletes manual delivery records (is_manual_delivery=True) to avoid
+    touching core settlement/supplier_return business records.
+    Runs every hour via scheduler.
+    """
+    job_name = "cleanup_delivered_entries"
+    logging.info("[AUDIT:START] Job=%s", job_name)
+    try:
+        from datetime import timezone
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
+
+        deleted_s = await db.settlements.delete_many({
+            "delivery_status": "delivered",
+            "delivered_at": {"$lte": cutoff},
+            "delivery_token": {"$ne": None},
+            "is_manual_delivery": True,
+        })
+        deleted_r = await db.supplier_returns.delete_many({
+            "delivery_status": "delivered",
+            "delivered_at": {"$lte": cutoff},
+            "delivery_token": {"$ne": None},
+            "is_manual_delivery": True,
+        })
+        total = deleted_s.deleted_count + deleted_r.deleted_count
+        logging.info(
+            "[AUDIT:END] Job=%s deleted settlements=%s returns=%s total=%s",
+            job_name, deleted_s.deleted_count, deleted_r.deleted_count, total
+        )
+    except Exception as exc:
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
+
+
 @with_job_lock("create_payment_reminders", ttl=300)
 async def create_payment_reminders():
     """Create payment reminders for upcoming dues."""

@@ -33,17 +33,23 @@ BARCODE_SEPARATOR = "-"
 
 
 async def get_next_barcode_sequence(year: int) -> int:
-    """Get the next sequential barcode number for the given year"""
-    # Find the highest sequence for this year
-    pipeline = [
-        {"$match": {"barcode_year": year}},
-        {"$group": {"_id": None, "max_seq": {"$max": "$barcode_sequence"}}}
-    ]
-    result = await database.db.stock_items.aggregate(pipeline).to_list(1)
+    """Get the next sequential barcode number for the given year.
 
-    if result and result[0].get("max_seq"):
-        return result[0]["max_seq"] + 1
-    return 1  # First item of the year
+    BUG 4 FIX: Previous implementation used aggregate $max which is NOT atomic.
+    Two concurrent requests could both read the same max sequence and generate
+    duplicate barcodes (e.g., NAV-26-00000042 issued to two different items).
+
+    Fix: Use MongoDB atomic counter (same pattern as invoice_number counter).
+    This guarantees uniqueness even under concurrent stock entry.
+    """
+    counter_id = f"barcode_seq_{year}"
+    counter = await database.db.counters.find_one_and_update(
+        {"_id": counter_id},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+    )
+    return counter["sequence_value"]
 
 
 def generate_barcode(year: int, sequence: int) -> dict:

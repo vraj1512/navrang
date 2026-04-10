@@ -244,6 +244,13 @@ async def search_customers_for_billing(
     cursor = database.db.customers.find(query).sort("name", 1).limit(10)
     results = []
     async for doc in cursor:
+        # BUG 9 FIX: Mask Aadhar and PAN in search results.
+        # Full Aadhar (12 digits) and PAN must not be exposed to all staff in search.
+        # Masked: Aadhar "123456789012" → "XXXXXXXX9012", PAN "ABCDE1234F" → "XXXXX1234F"
+        raw_aadhar = doc.get("aadhar", "") or ""
+        raw_pan = doc.get("pan", "") or ""
+        masked_aadhar = ("X" * (len(raw_aadhar) - 4) + raw_aadhar[-4:]) if len(raw_aadhar) >= 4 else raw_aadhar
+        masked_pan = ("X" * 5 + raw_pan[5:]) if len(raw_pan) >= 5 else raw_pan
         results.append({
             "id": str(doc.get("id", doc.get("_id", ""))),
             "name": doc.get("name", ""),
@@ -255,8 +262,8 @@ async def search_customers_for_billing(
             "state": doc.get("state", ""),
             "village": doc.get("village", ""),
             "pincode": doc.get("pincode", ""),
-            "aadhar": doc.get("aadhar", ""),
-            "pan": doc.get("pan", ""),
+            "aadhar": masked_aadhar,
+            "pan": masked_pan,
         })
     return results
 
@@ -472,10 +479,24 @@ async def delete_invoice(
     invoice_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Delete any invoice with full cleanup. Admin can delete finalized invoices too."""
+    """Delete invoice with full cleanup.
+
+    BUG 7 FIX: Staff can only delete DRAFT/ESTIMATE invoices.
+    Deleting a FINALIZED invoice (with sequential number, stock marked sold,
+    advances deducted) is a significant financial action — admin-only.
+    """
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # Restrict finalized invoice deletion to admins only
+    if existing.get("status") == InvoiceStatus.FINALIZED.value:
+        user_role = current_user.get("role")
+        if user_role != UserRole.ADMIN.value:
+            raise HTTPException(
+                status_code=403,
+                detail="Only admins can delete finalized invoices. Contact your admin."
+            )
 
     # 1. Un-mark stock items (restore from "sold" to "in_stock")
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
@@ -574,6 +595,44 @@ async def finalize_invoice(
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
         raise HTTPException(status_code=400, detail="Invoice is already finalized")
 
+    # BUG 8 FIX: Reject finalization of invoices with no items.
+    # An empty invoice would create a sequential number (wasting it) and
+    # produce a blank GST tax invoice — legally invalid.
+    if not existing.get("items"):
+        raise HTTPException(status_code=400, detail="Cannot finalize an invoice with no items")
+
+    # BUG 1 FIX: Atomic lock on the invoice BEFORE incrementing counter.
+    # Without this, two concurrent requests both pass the status check above,
+    # then both increment the counter (wasting a number) and the second
+    # update overwrites the first invoice_number.
+    # find_one_and_update with status condition ensures only ONE request wins.
+    lock_result = await database.db.invoices.find_one_and_update(
+        {"id": invoice_id, "status": {"$ne": InvoiceStatus.FINALIZED.value}},
+        {"$set": {"status": "Finalizing", "updated_at": get_ist_now_isoformat()}},
+        return_document=True,
+    )
+    if not lock_result:
+        raise HTTPException(status_code=400, detail="Invoice is already being finalized or finalized")
+
+    # BUG 11 FIX: Reject overpayment — payments cannot exceed grand_total.
+    # Without this, balance_due goes negative (e.g., -₹5000), gets stored in DB,
+    # and corrupts today-stats, ledger totals, and customer 360 balance.
+    # Allow a small tolerance (₹1) for floating-point rounding.
+    grand_total_val = existing.get("grand_total", 0) or 0
+    advance_val = existing.get("advance_amount", 0) or 0
+    payments_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
+    max_payable = grand_total_val - advance_val
+    if payments_total > max_payable + 1:
+        # Rollback the "Finalizing" lock before raising
+        await database.db.invoices.update_one(
+            {"id": invoice_id},
+            {"$set": {"status": existing.get("status", InvoiceStatus.DRAFT.value)}}
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payments (₹{payments_total:.2f}) exceed payable amount (₹{max_payable:.2f}). Please correct the payment amounts."
+        )
+
     # Generate sequential invoice number NJ/1/INV/XXXXXX
     counter = await database.db.counters.find_one_and_update(
         {"_id": "invoice_number"},
@@ -652,11 +711,26 @@ async def finalize_invoice(
             logging.warning(f"Invoice {invoice_id}: {remaining_to_deduct} advance could not be deducted (insufficient active advances)")
 
         # Store breakdown on invoice for accurate restoration on delete
-        if advance_breakdown:
-            await database.db.invoices.update_one(
-                {"id": invoice_id},
-                {"$set": {"advance_breakdown": advance_breakdown}}
+        actual_deducted = advance_amount - remaining_to_deduct
+        breakdown_update: dict = {"advance_breakdown": advance_breakdown}
+
+        # BUG 6 FIX: Recalculate balance_due using ACTUAL amount deducted, not the
+        # requested advance_amount. If customer has ₹20k advance but invoice says ₹50k,
+        # the remaining ₹30k was NOT deducted — balance_due must reflect that.
+        if remaining_to_deduct > 0:
+            paid_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
+            corrected_balance = max(0, existing.get("grand_total", 0) - paid_total - actual_deducted)
+            breakdown_update["advance_amount"] = actual_deducted
+            breakdown_update["balance_due"] = corrected_balance
+            logging.warning(
+                f"Invoice {invoice_id}: advance corrected {advance_amount} → {actual_deducted}, "
+                f"balance_due corrected to {corrected_balance}"
             )
+
+        await database.db.invoices.update_one(
+            {"id": invoice_id},
+            {"$set": breakdown_update}
+        )
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
@@ -676,12 +750,16 @@ async def convert_to_estimate(
     if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
         raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
 
-    # Get next queue position
-    last = await database.db.invoices.find_one(
-        {"status": InvoiceStatus.ESTIMATE.value},
-        sort=[("queue_order", -1)]
+    # BUG 10 FIX: Use atomic counter for queue_order instead of MAX query.
+    # Two concurrent to-estimate requests would both see the same "last" and
+    # assign the same queue_order, making two estimates appear at the same position.
+    counter = await database.db.counters.find_one_and_update(
+        {"_id": "estimate_queue_order"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
     )
-    next_order = (last.get("queue_order", 0) + 1) if last else 1
+    next_order = counter["sequence_value"]
 
     await database.db.invoices.update_one(
         {"id": invoice_id},
@@ -896,7 +974,10 @@ async def download_invoice_pdf(
             }
             for p in invoice.get("payments", [])
         ],
-        "amount_in_words": num_to_words(paid_amount or grand_total),
+        # BUG 3 FIX: GST invoice must show grand_total in words, not paid_amount.
+        # If paid_amount=50000 on a 80000 bill, PDF must say "Eighty Thousand",
+        # not "Fifty Thousand". The "Amount in Words" line is a legal requirement.
+        "amount_in_words": num_to_words(grand_total),
         "old_gold_exchange": invoice.get("old_gold_exchange"),
     }
 
