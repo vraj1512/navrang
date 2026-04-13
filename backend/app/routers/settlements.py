@@ -278,8 +278,8 @@ async def update_settlement(
         update_data['updated_at'] = new_updated_at
 
         # SECURITY FIX #63: Detect significant amount changes
-        old_amount = float(result.get("total_amount", 0))
-        new_amount = float(settlement_obj.total_amount)
+        old_amount = float(result.get("amount", 0))
+        new_amount = float(settlement_obj.amount)
         amount_changed = abs(new_amount - old_amount) > 0.01  # More than 1 paisa difference
         amount_change_percent = 0
         if amount_changed and old_amount != 0:
