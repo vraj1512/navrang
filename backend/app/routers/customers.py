@@ -122,8 +122,60 @@ async def get_customers(
         sort_order=1  # Ascending for names
     )
 
-    # Transform to Customer models and rename "items" to "customers" for frontend compatibility
-    result["customers"] = [Customer(**c).dict() for c in result["items"]]
+    customers_out = [Customer(**c).dict() for c in result["items"]]
+
+    # Batch-enrich with totals (single aggregation pass each — no N+1)
+    cust_ids = [c.get("id") for c in result["items"] if c.get("id")]
+    cust_names = [c.get("name") for c in result["items"] if c.get("name")]
+    cust_phones = [c.get("contact") for c in result["items"] if c.get("contact")]
+
+    # Invoice totals: match by customer_id OR by name/phone (older invoices)
+    inv_pipeline = [
+        {"$match": {"status": "Finalized", "$or": [
+            {"customer_id": {"$in": cust_ids}},
+            {"customer_name": {"$in": cust_names}},
+            {"customer_whatsapp": {"$in": cust_phones}},
+        ]}},
+        {"$group": {"_id": {"cid": "$customer_id", "name": "$customer_name", "phone": "$customer_whatsapp"},
+                    "total": {"$sum": "$grand_total"}, "count": {"$sum": 1}}}
+    ]
+    inv_by_id, inv_by_name, inv_by_phone = {}, {}, {}
+    async for doc in database.db.invoices.aggregate(inv_pipeline):
+        k = doc["_id"]
+        v = {"total": doc["total"], "count": doc["count"]}
+        if k.get("cid"): inv_by_id[k["cid"]] = v
+        if k.get("name"): inv_by_name.setdefault(k["name"], v)
+        if k.get("phone"): inv_by_phone.setdefault(k["phone"], v)
+
+    # Active advance balances
+    adv_pipeline = [
+        {"$match": {"status": "Active", "customer_id": {"$in": cust_ids}}},
+        {"$group": {"_id": "$customer_id", "balance": {"$sum": "$remaining_amount"}}}
+    ]
+    adv_by_id = {}
+    async for doc in database.db.advances.aggregate(adv_pipeline):
+        adv_by_id[doc["_id"]] = doc["balance"]
+
+    # Active udhar (debit) balances
+    debit_pipeline = [
+        {"$match": {"status": {"$in": ["active", "Active"]}, "customer_id": {"$in": cust_ids}}},
+        {"$group": {"_id": "$customer_id", "balance": {"$sum": "$remaining_amount"}}}
+    ]
+    debit_by_id = {}
+    async for doc in database.db.customer_debits.aggregate(debit_pipeline):
+        debit_by_id[doc["_id"]] = doc["balance"]
+
+    for c in customers_out:
+        cid = c.get("id")
+        name = c.get("name")
+        phone = c.get("contact")
+        inv = inv_by_id.get(cid) or inv_by_name.get(name) or inv_by_phone.get(phone) or {}
+        c["total_purchases"] = round(inv.get("total", 0), 2)
+        c["total_invoices"] = inv.get("count", 0)
+        c["advance_balance"] = round(adv_by_id.get(cid, 0), 2)
+        c["udhar_balance"] = round(debit_by_id.get(cid, 0), 2)
+
+    result["customers"] = customers_out
     del result["items"]
     return result
 

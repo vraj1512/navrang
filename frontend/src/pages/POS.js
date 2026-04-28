@@ -149,6 +149,8 @@ export default function POS() {
   const [discountAmt, setDiscountAmt] = useState('');
   const [discountPct, setDiscountPct] = useState('');
   const [advanceAmount, setAdvanceAmount] = useState('');
+  const [advanceMode, setAdvanceMode] = useState('Cash');
+  const [advanceRef, setAdvanceRef] = useState('');
   const [notes, setNotes] = useState('');
   const [finalInvoice, setFinalInvoice] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -212,7 +214,7 @@ export default function POS() {
   const { clearDraft } = useAutoDraft(
     'pos',
     user?.id,
-    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, notes, step, selectedCustomerId, editing, showForm },
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, editing, showForm },
     (saved) => {
       if (saved.customer) setCustomer(saved.customer);
       if (saved.items?.length) setItems(saved.items);
@@ -221,6 +223,8 @@ export default function POS() {
       if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
       if (saved.discountPct !== undefined) setDiscountPct(saved.discountPct);
       if (saved.advanceAmount !== undefined) setAdvanceAmount(saved.advanceAmount);
+      if (saved.advanceMode) setAdvanceMode(saved.advanceMode);
+      if (saved.advanceRef !== undefined) setAdvanceRef(saved.advanceRef);
       if (saved.notes !== undefined) setNotes(saved.notes);
       if (saved.step && saved.step !== 'done') setStep(saved.step);
       if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
@@ -317,7 +321,7 @@ export default function POS() {
   };
 
   // Addons
-  const addAddon = t => { const c = ADDON_TYPES.find(a => a.type === t); setEditing(p => ({ ...p, addons: [...p.addons, { ...EMPTY_ADDON, addon_type: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }] })); };
+  const addAddon = t => { const c = ADDON_TYPES.find(a => a.type === t); setEditing(p => ({ ...p, addons: [...p.addons, { ...EMPTY_ADDON, addon_type: t, label: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }] })); };
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
   const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
 
@@ -404,6 +408,8 @@ export default function POS() {
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+        advance_payment_method: advance > 0 ? advanceMode : null,
+        advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
@@ -437,6 +443,8 @@ export default function POS() {
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+        advance_payment_method: advance > 0 ? advanceMode : null,
+        advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
@@ -458,7 +466,7 @@ export default function POS() {
   const API = process.env.REACT_APP_BACKEND_URL;
   const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -727,11 +735,13 @@ export default function POS() {
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Additional Charges</span>
                     {editing.addons.map((a, i) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type) || ADDON_TYPES[4]; return (
                       <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-slate-50 rounded-lg flex-wrap">
-                        {a.addon_type === 'Other' ? (
-                          <input value={a.label || ''} onChange={e => updateAddon(i, 'label', e.target.value)} className="w-28 border-2 border-emerald-300 bg-white rounded px-2 py-1 text-[10px] font-bold text-slate-800 focus:outline-none focus:border-emerald-500" placeholder="Charge name..." />
-                        ) : (
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${c.color}`}>{a.addon_type}</span>
-                        )}
+                        <input
+                          value={a.label ?? a.addon_type}
+                          onChange={e => updateAddon(i, 'label', e.target.value)}
+                          className={`border rounded px-2 py-0.5 text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-offset-0 ${c.color}`}
+                          style={{ width: `${Math.max(6, (a.label ?? a.addon_type).length + 1)}ch` }}
+                          title="Click to rename (prints on invoice)"
+                        />
                         {c.hasQty && <input value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-slate-200 rounded px-1 py-1 text-[10px] text-center" placeholder="qty" />}
                         {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="wt(g)" />}
                         {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
@@ -784,7 +794,7 @@ export default function POS() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-slate-100 text-slate-600 border border-slate-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
                       <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g</div>
-                      {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
+                      {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
                       {it.huid && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
                     <div className="flex items-center gap-2 ml-3">
@@ -826,8 +836,23 @@ export default function POS() {
               {/* Advance */}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
                 <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-amber-500" /> Advance Paid Earlier</span>
-                <Input type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ Amount paid in advance" />
-                {advance > 0 && <p className="text-xs text-amber-600 mt-1">₹{fmtINR(advance)} will be deducted. Net payable: ₹{fmtINR(netPayable)}</p>}
+                <div className="flex gap-2 items-center mb-2">
+                  <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ Advance amount" />
+                  <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}
+                    className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-amber-400 min-w-[90px]">
+                    {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+                {advance > 0 && (
+                  <input value={advanceRef} onChange={e => setAdvanceRef(e.target.value)}
+                    placeholder={advanceMode === 'Cash' ? 'Receipt no. (optional)' : 'UTR / Transaction ID'}
+                    className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-amber-400 mb-2" />
+                )}
+                {advance > 0 && (
+                  <p className="text-xs text-amber-600">
+                    ₹{fmtINR(advance)} via {advanceMode}{advanceRef ? ` · ${advanceRef}` : ''} — Net payable: ₹{fmtINR(netPayable)}
+                  </p>
+                )}
               </div>
               {/* Payments */}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">

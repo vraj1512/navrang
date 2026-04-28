@@ -1,57 +1,143 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Search, Plus, ChevronLeft, MapPin, Phone } from 'lucide-react';
+import { Search, Plus, ChevronLeft, MapPin, Phone, Pencil, Check, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { get, put } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
-// No mock data — customers loaded from real API
-
-const TAG_COLORS = {
-  VIP: 'bg-purple-100 text-purple-700',
-  'Gold Member': 'bg-amber-100 text-amber-700',
-  Regular: 'bg-blue-100 text-blue-700',
-  New: 'bg-emerald-100 text-emerald-700',
-};
-
-const FILTER_TABS = ['All'];
+const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
+const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
+const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 }
 function fmtMoney(n) {
-  return `₹${Number(n).toLocaleString('en-IN')}`;
+  return `₹${Number(n || 0).toLocaleString('en-IN')}`;
 }
 
-const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
+function EditForm({ customer, onSave, onCancel, saving }) {
+  const [form, setForm] = useState({
+    prefix: customer.prefix || '',
+    name: customer.name || '',
+    father_name: customer.father_name || '',
+    contact: customer.contact || '',
+    address: customer.address || '',
+    village: customer.village || '',
+    city: customer.city || '',
+    state: customer.state || 'Gujarat',
+    pincode: customer.pincode || '',
+    aadhar: customer.aadhar || '',
+    pan: customer.pan || '',
+  });
+
+  const f = (field, val) => setForm(p => ({ ...p, [field]: val }));
+
+  return (
+    <div className="mt-3 pt-3 border-t border-gray-100 space-y-3">
+      {/* Name row */}
+      <div className="flex gap-2">
+        <select value={form.prefix} onChange={e => f('prefix', e.target.value)}
+          className="border border-gray-200 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400 w-20">
+          {PREFIXES.map(p => <option key={p} value={p}>{p || '--'}</option>)}
+        </select>
+        <input value={form.name} onChange={e => f('name', e.target.value)}
+          placeholder="Full name *" className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      {/* Father name */}
+      <input value={form.father_name} onChange={e => f('father_name', e.target.value)}
+        placeholder="Father's name (S/o)" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+
+      {/* Phone */}
+      <input value={form.contact} onChange={e => f('contact', e.target.value.replace(/\D/g, '').slice(0, 10))}
+        placeholder="WhatsApp / Phone" inputMode="numeric" maxLength={10}
+        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+
+      {/* Address */}
+      <input value={form.address} onChange={e => f('address', e.target.value)}
+        placeholder="Street address" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+
+      <div className="grid grid-cols-2 gap-2">
+        <input value={form.village} onChange={e => f('village', e.target.value)}
+          placeholder="Village / Town" className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+        <input value={form.city} onChange={e => f('city', e.target.value)}
+          placeholder="City / District" className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+        <select value={form.state} onChange={e => f('state', e.target.value)}
+          className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400">
+          {STATES.map(s => <option key={s}>{s}</option>)}
+        </select>
+        <input value={form.pincode} onChange={e => f('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+          placeholder="PIN code" inputMode="numeric" maxLength={6}
+          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <input value={form.aadhar} onChange={e => f('aadhar', e.target.value.replace(/\D/g, '').slice(0, 12))}
+          placeholder="Aadhar (12 digits)" inputMode="numeric" maxLength={12}
+          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+        <input value={form.pan} onChange={e => f('pan', e.target.value.toUpperCase().slice(0, 10))}
+          placeholder="PAN card"
+          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      <div className="flex gap-2 pt-1">
+        <button onClick={() => onSave(form)} disabled={saving || !form.name.trim()}
+          className="flex items-center gap-1.5 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50">
+          <Check size={14} /> {saving ? 'Saving...' : 'Save Changes'}
+        </button>
+        <button onClick={onCancel} className="flex items-center gap-1.5 border border-gray-200 text-gray-600 px-3 py-2 rounded-xl text-sm font-medium">
+          <X size={14} /> Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function CustomersPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState(0);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const fetchCustomers = async () => {
-      try {
-        setLoading(true);
-        const res = await (await import('../utils/api')).get('/customers');
-        const data = res.data || res;
-        setCustomers(data.customers || (Array.isArray(data) ? data : []));
-      } catch {
-        toast.error('Failed to load customers');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchCustomers();
-  }, []);
+  const fetchCustomers = async () => {
+    try {
+      setLoading(true);
+      const res = await get('/customers');
+      const data = res.data || res;
+      setCustomers(data.customers || (Array.isArray(data) ? data : []));
+    } catch {
+      toast.error('Failed to load customers');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchCustomers(); }, []);
 
   const filtered = customers.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
+    (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
     (c.contact || '').includes(search)
   );
+
+  const saveCustomer = async (id, form) => {
+    if (!form.name.trim()) { toast.error('Name is required'); return; }
+    setSaving(true);
+    try {
+      await put(`/customers/${id}`, form);
+      toast.success('Customer updated');
+      setEditingId(null);
+      // Update local state immediately without full refetch
+      setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...form } : c));
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to update');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <AppLayout>
@@ -61,20 +147,15 @@ export default function CustomersPage() {
           <ChevronLeft size={18} /> Back
         </button>
         <span className="font-bold text-gray-900">Customers</span>
-        <button onClick={() => {}} className="bg-emerald-600 text-white text-sm font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1">
-          <Plus size={14} /> Add
-        </button>
+        <div className="w-16" />
       </div>
 
       {/* ── DESKTOP HEADER ── */}
       <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
         <div>
           <div className="font-bold text-gray-900 text-xl">Customers</div>
-          <div className="text-sm text-gray-500">Manage your customer base</div>
+          <div className="text-sm text-gray-500">{customers.length} customers · tap Edit to update details</div>
         </div>
-        <button className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
-          <Plus size={16} /> Add Customer
-        </button>
       </div>
 
       <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
@@ -89,78 +170,108 @@ export default function CustomersPage() {
           />
         </div>
 
-        {/* Filter tabs */}
-        <div className="flex gap-2 mb-5 overflow-x-auto no-scrollbar">
-          {FILTER_TABS.map((tab, i) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(i)}
-              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                activeTab === i
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white border border-gray-200 text-gray-600'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        {loading && (
+          <div className="flex justify-center py-16 text-gray-400 text-sm">Loading customers...</div>
+        )}
 
-        {/* Customer cards (mobile & desktop) */}
         <div className="flex flex-col gap-3">
-          {filtered.map((c, idx) => (
-            <div key={c.id || c._id || idx} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-              {/* Top row */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-full ${AVATAR_COLORS[idx % AVATAR_COLORS.length]} flex items-center justify-center text-white font-bold text-sm flex-shrink-0`}>
-                    {initials(c.name)}
-                  </div>
-                  <div>
-                    <div className="font-bold text-gray-900">{c.name}</div>
-                    {c.father_name && <div className="text-xs text-gray-500">{c.father_name}</div>}
-                    <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
-                      <Phone size={10} /> {c.contact}
+          {filtered.map((c, idx) => {
+            const id = c.id || c._id;
+            const isEditing = editingId === id;
+            return (
+              <div key={id || idx} className={`bg-white rounded-2xl border shadow-sm p-4 transition-all ${isEditing ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-gray-100'}`}>
+                {/* Top row */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-11 h-11 rounded-full ${AVATAR_COLORS[idx % AVATAR_COLORS.length]} flex items-center justify-center text-white font-bold text-sm flex-shrink-0`}>
+                      {initials(c.name)}
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-gray-500">
-                      <MapPin size={10} /> {c.city || c.address}
+                    <div>
+                      <div className="font-bold text-gray-900">
+                        {c.prefix && <span className="text-gray-500 font-normal">{c.prefix} </span>}
+                        {c.name}
+                      </div>
+                      {c.father_name && <div className="text-xs text-gray-500">S/o {c.father_name}</div>}
+                      {c.contact && (
+                        <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                          <Phone size={10} /> {c.contact}
+                        </div>
+                      )}
+                      {(c.city || c.address) && (
+                        <div className="flex items-center gap-1 text-xs text-gray-400">
+                          <MapPin size={10} /> {[c.village, c.city].filter(Boolean).join(', ') || c.address}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-                <Link
-                  to={`/customer/${c.id || c._id}`}
-                  className="flex-shrink-0 border border-emerald-200 text-emerald-700 text-xs font-semibold px-3 py-1.5 rounded-xl hover:bg-emerald-50"
-                >
-                  → View
-                </Link>
-              </div>
 
-              {/* Tags */}
-              {c.tags?.length > 0 && (
-                <div className="flex gap-2 mt-3">
-                  {c.tags.map(tag => (
-                    <span key={tag} className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${TAG_COLORS[tag] || 'bg-gray-100 text-gray-600'}`}>
-                      {tag}
-                    </span>
-                  ))}
+                  {/* Action buttons */}
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      onClick={() => setEditingId(isEditing ? null : id)}
+                      className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${
+                        isEditing
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                          : 'bg-white border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600'
+                      }`}
+                    >
+                      {isEditing ? <ChevronUp size={12} /> : <Pencil size={12} />}
+                      {isEditing ? 'Close' : 'Edit'}
+                    </button>
+                    <Link
+                      to={`/customer/${id}`}
+                      className="flex-shrink-0 border border-emerald-200 text-emerald-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-emerald-50"
+                    >
+                      360°
+                    </Link>
+                  </div>
                 </div>
-              )}
 
-              {/* Stats */}
-              <div className="flex gap-6 mt-3 pt-3 border-t border-gray-50">
-                <div>
-                  <div className="text-xs text-gray-400">Total Purchases</div>
-                  <div className="text-sm font-bold text-emerald-600">{fmtMoney(c.totalPurchase || c.total_purchase || 0)}</div>
-                </div>
-                {c.lastVisit && (
-                  <div>
-                    <div className="text-xs text-gray-400">Last Visit</div>
-                    <div className="text-sm font-semibold text-gray-700">{c.lastVisit}</div>
+                {/* Stats */}
+                {!isEditing && (
+                  <div className="flex gap-4 mt-3 pt-3 border-t border-gray-50 flex-wrap">
+                    <div>
+                      <div className="text-xs text-gray-400">Purchases</div>
+                      <div className="text-sm font-bold text-emerald-600">
+                        {fmtMoney(c.total_purchases ?? c.totalPurchase ?? c.total_purchase ?? 0)}
+                        {c.total_invoices > 0 && <span className="text-[10px] font-normal text-gray-400 ml-1">({c.total_invoices} bills)</span>}
+                      </div>
+                    </div>
+                    {(c.advance_balance > 0) && (
+                      <div>
+                        <div className="text-xs text-gray-400">Advance (CR)</div>
+                        <div className="text-sm font-bold text-blue-600">{fmtMoney(c.advance_balance)}</div>
+                      </div>
+                    )}
+                    {(c.udhar_balance > 0) && (
+                      <div>
+                        <div className="text-xs text-gray-400">Udhar Due</div>
+                        <div className="text-sm font-bold text-red-600">{fmtMoney(c.udhar_balance)}</div>
+                      </div>
+                    )}
                   </div>
                 )}
+
+                {/* Inline edit form */}
+                {isEditing && (
+                  <EditForm
+                    customer={c}
+                    saving={saving}
+                    onSave={form => saveCustomer(id, form)}
+                    onCancel={() => setEditingId(null)}
+                  />
+                )}
               </div>
+            );
+          })}
+
+          {!loading && filtered.length === 0 && (
+            <div className="text-center py-16 text-gray-400">
+              <div className="text-3xl mb-2">👤</div>
+              <div className="text-sm font-medium">No customers found</div>
+              <div className="text-xs mt-1">Customers are created automatically when you bill someone in POS</div>
             </div>
-          ))}
+          )}
         </div>
       </div>
 
