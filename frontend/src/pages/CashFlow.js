@@ -6,8 +6,8 @@ import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
 import {
   Wallet, Plus, ArrowDownCircle, ArrowUpCircle, Users, RefreshCw,
-  CheckCircle, XCircle, Clock, Trash2, Edit, IndianRupee, Filter,
-  TrendingUp, TrendingDown, AlertCircle, ChevronDown, X, Eye, ArrowLeft
+  CheckCircle, XCircle, Clock, Trash2, Edit,
+  TrendingUp, TrendingDown, AlertCircle, X, ArrowLeft
 } from 'lucide-react';
 
 /**

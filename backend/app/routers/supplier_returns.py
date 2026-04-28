@@ -3,11 +3,9 @@ Supplier Returns API Routes
 Handle returns of faulty/damaged items to suppliers
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union, Optional
 import logging
-import os
 
 from app import database
 from app.models.supplier_return import SupplierReturn, SupplierReturnCreate, SupplierReturnUpdate, ReturnReason

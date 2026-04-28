@@ -30,7 +30,6 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const [customerResults, setCustomerResults] = useState([]);
   const [apiLoading, setApiLoading] = useState(false);
   const searchRef = useRef(null);
-  const resultsRef = useRef(null);
   const inputRef = useRef(null);
   const apiTimerRef = useRef(null);
 
@@ -392,7 +391,6 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
       {/* Search Results Dropdown - Rendered via Portal */}
       {showResults && ReactDOM.createPortal(
         <div
-          ref={resultsRef}
           style={{
             position: 'fixed',
             top: `${dropdownPosition.top}px`,

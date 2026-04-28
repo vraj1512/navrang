@@ -96,7 +96,6 @@ export const API = `${BACKEND_URL}/api`;
 const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 
 function App() {
-  const [oneSignalInitialized, setOneSignalInitialized] = useState(false);
   const [showBiometricModal, setShowBiometricModal] = useState(false);
 
   // Listen for biometric prompt needed event
@@ -123,8 +122,6 @@ function App() {
             serviceWorkerParam: { scope: '/' },
             serviceWorkerPath: 'OneSignalSDKWorker.js',
           });
-
-          setOneSignalInitialized(true);
 
         } catch (error) {
           // Silently fail - OneSignal errors are usually service worker issues

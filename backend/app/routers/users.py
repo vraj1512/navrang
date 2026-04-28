@@ -5,8 +5,7 @@ User CRUD operations, permissions, password management
 from fastapi import APIRouter, Depends, HTTPException, Request
 from bson import ObjectId
 from bson.errors import InvalidId
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
-from typing import List, Union
+from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
 import re
 

@@ -275,7 +275,7 @@ export default function POS() {
       const data = res.data || res;
       setEditing(p => ({ ...p, item_image: data.url || data.filename }));
       toast.success('Image uploaded');
-    } catch (err) { console.error('Image upload error:', err); toast.error(err?.sanitizedMessage || 'Failed to upload image'); }
+    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to upload image'); }
   };
 
   // Items
@@ -319,7 +319,7 @@ export default function POS() {
       const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
       const fr = await put(`/invoices/${d.id}/finalize`); const f = fr.data || fr;
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
-    } catch (err) { console.error(err); toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
+    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
     finally { setSubmitting(false); }
   };
 
@@ -348,7 +348,7 @@ export default function POS() {
       toast.success('Saved as Estimate — go to GST Queue to finalize');
       reset();
       navigate('/gst-queue');
-    } catch (err) { console.error(err); toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
+    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
     finally { setSubmitting(false); }
   };
 

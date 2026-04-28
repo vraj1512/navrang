@@ -3,7 +3,6 @@ Notifications API Routes
 Unified notifications for approvals and payment reminders
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from datetime import datetime
 from app.utils.datetime_utils import get_ist_now
 import logging
 

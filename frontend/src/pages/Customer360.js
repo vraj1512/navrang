@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Receipt, Wallet, CreditCard, Send } from 'lucide-react';
+import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Send } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';

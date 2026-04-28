@@ -7,7 +7,6 @@ Supports biometric login (Face ID, Touch ID, Windows Hello, etc.)
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from datetime import timedelta
-from typing import Optional
 import logging
 import secrets
 import base64
@@ -32,10 +31,9 @@ from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 from app import database
-from app.models.user import User, Token, LoginResponse
+from app.models.user import User, LoginResponse
 from app.models.webauthn import (
     UserCredential,
-    UserCredentialCreate,
     UserCredentialResponse,
     RegistrationVerification,
     AuthenticationVerification

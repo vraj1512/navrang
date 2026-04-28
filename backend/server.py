@@ -6,17 +6,13 @@ All 74 API endpoints are now organized into 15 router modules.
 """
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-import redis.asyncio as redis
 import os
 import logging
-from pathlib import Path
-from datetime import datetime, timezone, date
 
 # Import configuration and core modules
 from app.config import Config

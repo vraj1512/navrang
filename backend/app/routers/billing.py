@@ -3,7 +3,6 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import List, Optional
@@ -16,7 +15,7 @@ from app import database
 from app.dependencies import get_current_user, require_role, require_admin_or_staff
 from app.models.user import UserRole
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
-from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 class LocationCreate(BaseModel):

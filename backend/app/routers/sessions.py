@@ -4,16 +4,14 @@ Track and manage user sessions for security monitoring
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from typing import List, Optional
-import json
 from datetime import datetime, timedelta
 
 from app import database
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.models.session import UserSession, SessionCreate, SessionInfo
-from app.models.user import User
 from app.dependencies import get_current_user
 from app.utils.audit import create_audit_log
-from app.utils.security import hash_string, add_token_to_blacklist, parse_user_agent, get_location_from_ip
+from app.utils.security import hash_string, parse_user_agent, get_location_from_ip
 
 router = APIRouter()
 

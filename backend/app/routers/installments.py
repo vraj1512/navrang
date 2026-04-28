@@ -3,9 +3,8 @@ Installment Plans API Routes
 Customer installment plans, schedules, and payment tracking
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone, date
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
-from typing import List, Union
+from datetime import datetime, date
+from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
 import uuid
 
