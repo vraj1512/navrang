@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, put, del } from '../../utils/api';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -14,6 +15,7 @@ const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
 export default function InvoiceCard({ invoice, onRefresh }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -73,10 +75,53 @@ export default function InvoiceCard({ invoice, onRefresh }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="PDF" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/pdf`,'_blank')}/>
+              <Btn icon={Printer} label="Print" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/pdf`,'_blank')}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
-              <Btn icon={Pencil} label="Edit Date" onClick={() => {
+              <Btn icon={Pencil} label="Date" onClick={() => {
+                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
+                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
+                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                    .catch(() => toast.error('Failed to update'));
+                }
+              }} />
+              {user?.role === 'admin' && (
+                <Btn icon={Pencil} label="Edit #" onClick={() => {
+                  const n = prompt('New invoice number:', invoice.invoice_number || '');
+                  if (n && n.trim()) {
+                    put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
+                      .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
+                      .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
+                  }
+                }} />
+              )}
+              {user?.role === 'admin' && (
+                <Btn icon={Link2} label="Swap #" color="blue" onClick={async () => {
+                  const targetNum = prompt('Enter invoice number to swap with (e.g. NJ/1/INV/000012):');
+                  if (!targetNum) return;
+                  try {
+                    const searchRes = await get(`/invoices/search?q=${encodeURIComponent(targetNum.trim())}`);
+                    const results = searchRes.data || searchRes || [];
+                    const target = results.find(inv => inv.invoice_number === targetNum.trim());
+                    if (!target) { toast.error(`Invoice ${targetNum} not found`); return; }
+                    if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
+                    const { post } = await import('../../utils/api');
+                    await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
+                    toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
+                    onRefresh?.();
+                  } catch(e) {
+                    toast.error(e?.response?.data?.detail || 'Swap failed');
+                  }
+                }} />
+              )}
+              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
+              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
+            </>}
+            {invoice.status==='Draft' && <>
+              <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
+              <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
@@ -88,14 +133,16 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
-            {invoice.status==='Draft' && <>
-              <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
-              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
-              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
-            </>}
             {invoice.status==='Estimate' && <>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
+              <Btn icon={Pencil} label="Date" onClick={() => {
+                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
+                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
+                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                    .catch(() => toast.error('Failed to update'));
+                }
+              }} />
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
@@ -137,6 +184,6 @@ export default function InvoiceCard({ invoice, onRefresh }) {
 }
 
 function Btn({icon:I,label,onClick,color='slate',loading}){
-  const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600'};
+  const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700'};
   return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
 }

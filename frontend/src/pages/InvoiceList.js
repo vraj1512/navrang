@@ -7,6 +7,7 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
+import { useAuth } from '../contexts/AuthContext';
 
 const DATE_FILTERS = [
   { label: 'All Time', value: '' },
@@ -38,6 +39,7 @@ const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits:
 
 export default function InvoiceList() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -119,6 +121,36 @@ export default function InvoiceList() {
           <button onClick={() => navigate('/pos')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors">
             <Plus size={16} /> New Invoice
           </button>
+          {user?.role === 'admin' && (
+            <button
+              onClick={async () => {
+                const startNum = prompt('Reset invoice counter. Next invoice will be #:', '1');
+                if (!startNum || isNaN(parseInt(startNum))) return;
+                const n = parseInt(startNum);
+                try {
+                  const { post: apiPost } = await import('../utils/api');
+                  await apiPost(`/invoices/reset-counter?new_start=${n}`);
+                  toast.success(`Counter reset. Next invoice: NJ/1/INV/${String(n).padStart(6,'0')}`);
+                  fetchInvoices();
+                } catch(e) {
+                  const msg = e?.response?.data?.detail || 'Reset failed';
+                  if (msg.includes('Cannot reset')) {
+                    if (window.confirm(`${msg}\n\nForce reset anyway? (DANGEROUS)`)) {
+                      const { post: apiPost } = await import('../utils/api');
+                      await apiPost(`/invoices/reset-counter?new_start=${n}&force=true`);
+                      toast.success('Counter force-reset');
+                      fetchInvoices();
+                    }
+                  } else {
+                    toast.error(msg);
+                  }
+                }
+              }}
+              className="text-xs px-2.5 py-1.5 bg-slate-100 text-slate-500 rounded-lg hover:bg-slate-200 border border-slate-200 font-medium"
+            >
+              Reset #
+            </button>
+          )}
         </div>
       </div>
 

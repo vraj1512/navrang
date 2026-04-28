@@ -587,7 +587,7 @@ async def update_draft_invoice(
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
-        "created_at",
+        "created_at", "invoice_number",
     }
 
     # Staff cannot modify financial fields on finalized invoices
@@ -603,6 +603,21 @@ async def update_draft_invoice(
 
     clean = {k: v for k, v in updates.items() if k in allowed}
 
+    # Only admin can change invoice_number directly (with duplicate check)
+    if "invoice_number" in clean:
+        user_role = current_user.get("role")
+        if user_role != UserRole.ADMIN.value:
+            clean.pop("invoice_number", None)
+        else:
+            # Check for duplicate
+            new_num = clean["invoice_number"]
+            if new_num:
+                dup = await database.db.invoices.find_one(
+                    {"invoice_number": new_num, "id": {"$ne": invoice_id}}
+                )
+                if dup:
+                    raise HTTPException(status_code=400, detail=f"Invoice number {new_num} is already used")
+
     # Validate discount does not exceed invoice total
     disc = clean.get("discount_amount")
     sub = clean.get("subtotal", existing.get("subtotal", 0)) or 0
@@ -614,6 +629,79 @@ async def update_draft_invoice(
     await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
+
+
+# ── Reset Invoice Counter ─────────────────────────────────────────────────────
+
+@router.post("/invoices/reset-counter")
+async def reset_invoice_counter(
+    new_start: int = 0,
+    force: bool = False,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reset invoice sequential counter. Only allowed when no finalized invoices exist (or force=true)."""
+    if not force:
+        count = await database.db.invoices.count_documents({"status": InvoiceStatus.FINALIZED.value})
+        if count > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot reset: {count} finalized invoice(s) exist. Use force=true to override (dangerous)."
+            )
+    # Set counter to new_start - 1 so first invoice generated gets new_start
+    await database.db.counters.update_one(
+        {"_id": "invoice_number"},
+        {"$set": {"sequence_value": max(0, new_start - 1)}},
+        upsert=True
+    )
+    await create_audit_log(
+        action="reset_invoice_counter",
+        resource_type="counter",
+        resource_id="invoice_number",
+        user=current_user,
+        details={"new_start": new_start, "force": force},
+    )
+    return {"message": f"Counter reset. Next invoice will be NJ/1/INV/{new_start:06d}"}
+
+
+# ── Swap Invoice Numbers ───────────────────────────────────────────────────────
+
+@router.post("/invoices/swap-numbers")
+async def swap_invoice_numbers(
+    invoice_id_a: str,
+    invoice_id_b: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Swap invoice numbers between two finalized invoices. e.g. swap NJ/1/INV/000006 ↔ NJ/1/INV/000012"""
+    if invoice_id_a == invoice_id_b:
+        raise HTTPException(status_code=400, detail="Cannot swap an invoice with itself")
+
+    inv_a = await database.db.invoices.find_one({"id": invoice_id_a})
+    inv_b = await database.db.invoices.find_one({"id": invoice_id_b})
+
+    if not inv_a or not inv_b:
+        raise HTTPException(status_code=404, detail="One or both invoices not found")
+    if inv_a.get("status") != InvoiceStatus.FINALIZED.value or inv_b.get("status") != InvoiceStatus.FINALIZED.value:
+        raise HTTPException(status_code=400, detail="Both invoices must be Finalized to swap numbers")
+
+    num_a = inv_a.get("invoice_number")
+    num_b = inv_b.get("invoice_number")
+    if not num_a or not num_b:
+        raise HTTPException(status_code=400, detail="Both invoices must have assigned invoice numbers")
+
+    # Atomic swap: assign a temporary number first to avoid unique constraint conflict
+    temp_num = f"SWAP_TEMP_{invoice_id_a[:8]}"
+    await database.db.invoices.update_one({"id": invoice_id_a}, {"$set": {"invoice_number": temp_num}})
+    await database.db.invoices.update_one({"id": invoice_id_b}, {"$set": {"invoice_number": num_a}})
+    await database.db.invoices.update_one({"id": invoice_id_a}, {"$set": {"invoice_number": num_b}})
+
+    await create_audit_log(
+        action="swap_invoice_numbers",
+        resource_type="invoice",
+        resource_id=invoice_id_a,
+        user=current_user,
+        details={"invoice_a": invoice_id_a, "invoice_b": invoice_id_b, "num_a": num_a, "num_b": num_b},
+    )
+    return {"message": f"Swapped: {num_a} ↔ {num_b}", "invoice_a_new_number": num_b, "invoice_b_new_number": num_a}
 
 
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
@@ -1042,7 +1130,7 @@ async def download_invoice_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        headers={"Content-Disposition": f"inline; filename={filename}"}
     )
 
 
