@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -203,13 +203,18 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               )}
               {user?.role === 'admin' && (
                 <Btn icon={Link2} label="Swap #" color="blue" onClick={async () => {
-                  const targetNum = prompt('Enter invoice number to swap with (e.g. NJ/1/INV/000012):');
-                  if (!targetNum) return;
+                  const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
+                  if (!raw) return;
+                  // Resolve short input: "5" → "NJ/1/INV/0005", "0012" → "NJ/1/INV/0012"
+                  const trimmed = raw.trim();
+                  const candidates = /^\d+$/.test(trimmed)
+                    ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
+                    : [trimmed];
                   try {
-                    const searchRes = await get(`/invoices/search?q=${encodeURIComponent(targetNum.trim())}`);
+                    const searchRes = await get(`/invoices/search?q=${encodeURIComponent(candidates[0])}`);
                     const results = searchRes.data || searchRes || [];
-                    const target = results.find(inv => inv.invoice_number === targetNum.trim());
-                    if (!target) { toast.error(`Invoice ${targetNum} not found`); return; }
+                    const target = results.find(inv => candidates.includes(inv.invoice_number));
+                    if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
                     if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
                     const { post } = await import('../../utils/api');
                     await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
@@ -225,6 +230,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Draft' && <>
+              <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
@@ -239,6 +245,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Estimate' && <>
+              <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));

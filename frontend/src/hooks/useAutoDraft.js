@@ -18,10 +18,8 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
   const restoredRef = useRef(false);
   const mountedRef = useRef(true);
 
-  // Keep ref in sync with latest state
-  useEffect(() => {
-    stateRef.current = stateObj;
-  }, [stateObj]);
+  // Sync ref on every render (synchronous — guarantees unmount save sees latest state)
+  stateRef.current = stateObj;
 
   // Save draft to localStorage
   const saveDraft = useCallback(() => {

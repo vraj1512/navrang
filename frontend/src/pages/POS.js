@@ -7,7 +7,7 @@ import {
   User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag,
   Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2, Camera
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import CustomerMini360 from '../components/billing/CustomerMini360';
@@ -19,7 +19,11 @@ import { useAuth } from '../contexts/AuthContext';
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
 const ADDON_TYPES = [
   { type: 'Diamond', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
+  { type: 'Swaroski', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
+  { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
+  { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
   { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
+  { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
   { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
@@ -120,6 +124,8 @@ function CustomerSearch({ onSelect }) {
 // ═════════════════════════════════════════════════════════════════════════════
 export default function POS() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [resumeId, setResumeId] = useState(null);
   const [step, setStep] = useState('customer');
   const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
   const [errors, setErrors] = useState({});
@@ -151,6 +157,38 @@ export default function POS() {
     get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
   }, []);
 
+  // Resume an existing Draft/Estimate — load it into the form
+  useEffect(() => {
+    const rid = searchParams.get('resume');
+    if (!rid) return;
+    get(`/invoices/${rid}`).then(r => {
+      const inv = r.data || r;
+      setResumeId(inv.id);
+      setCustomer({
+        prefix: inv.customer_prefix || '', name: inv.customer_name || '',
+        father_name: inv.customer_father_name || '', whatsapp: inv.customer_whatsapp || '',
+        phone: inv.customer_phone || '', address: inv.customer_address || '',
+        city: inv.customer_city || '', state: inv.customer_state || 'Gujarat',
+        village: inv.customer_village || '', pincode: inv.customer_pincode || '',
+        aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
+      });
+      if (inv.items?.length) {
+        setItems(inv.items.map(i => ({
+          ...EMPTY_ITEM, ...i,
+          gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
+          net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
+          making_charge_rate: String(i.making_charge_rate || ''),
+        })));
+      }
+      if (inv.discount_amount) setDiscountAmt(String(inv.discount_amount));
+      if (inv.discount_percent) { setDiscountMode('percent'); setDiscountPct(String(inv.discount_percent)); }
+      if (inv.advance_amount) setAdvanceAmount(String(inv.advance_amount));
+      if (inv.notes) setNotes(inv.notes);
+      setStep('items');
+      toast.success(`Resuming ${inv.status} — add more items then save`);
+    }).catch(() => toast.error('Could not load invoice to resume'));
+  }, []); // eslint-disable-line
+
   // Auto-fill metal rate when purity changes (if gold rates available)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
@@ -165,11 +203,11 @@ export default function POS() {
   const { clearDraft } = useAutoDraft(
     'pos',
     user?.id,
-    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, notes, step, selectedCustomerId },
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, notes, step, selectedCustomerId, editing, showForm },
     (saved) => {
       if (saved.customer) setCustomer(saved.customer);
-      if (saved.items) setItems(saved.items);
-      if (saved.payments) setPayments(saved.payments);
+      if (saved.items?.length) setItems(saved.items);
+      if (saved.payments?.length) setPayments(saved.payments);
       if (saved.discountMode) setDiscountMode(saved.discountMode);
       if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
       if (saved.discountPct !== undefined) setDiscountPct(saved.discountPct);
@@ -177,6 +215,8 @@ export default function POS() {
       if (saved.notes !== undefined) setNotes(saved.notes);
       if (saved.step && saved.step !== 'done') setStep(saved.step);
       if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
+      if (saved.editing) setEditing(saved.editing);
+      if (saved.showForm) setShowForm(true);
     },
     { enabled: step !== 'done' }
   );
@@ -320,8 +360,13 @@ export default function POS() {
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
-      const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
-      const fr = await put(`/invoices/${d.id}/finalize`); const f = fr.data || fr;
+      let invoiceId = resumeId;
+      if (resumeId) {
+        await put(`/invoices/${resumeId}`, payload);
+      } else {
+        const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id;
+      }
+      const fr = await put(`/invoices/${invoiceId}/finalize`); const f = fr.data || fr;
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
     } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
     finally { setSubmitting(false); }
@@ -347,9 +392,15 @@ export default function POS() {
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
-      const dr = await post('/invoices/draft', payload); const d = dr.data || dr;
-      await put(`/invoices/${d.id}/to-estimate`);
-      toast.success('Saved as Estimate — go to GST Queue to finalize');
+      let invoiceId = resumeId;
+      if (resumeId) {
+        await put(`/invoices/${resumeId}`, payload);
+        await put(`/invoices/${resumeId}/to-estimate`);
+      } else {
+        const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id;
+        await put(`/invoices/${invoiceId}/to-estimate`);
+      }
+      toast.success('Estimate updated — go to Pending Bills to finalize');
       reset();
       navigate('/gst-queue');
     } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
@@ -587,9 +638,11 @@ export default function POS() {
 
               {!showForm ? (
                 <button onClick={() => {
+                  const lastPurity = items.length > 0 ? items[items.length - 1].purity : EMPTY_ITEM.purity;
+                  const lastRate = items.length > 0 ? String(items[items.length - 1].metal_rate || '') : '';
                   const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
-                  const defaultRate = purityMap[EMPTY_ITEM.purity];
-                  setEditing({ ...EMPTY_ITEM, metal_rate: defaultRate ? String(defaultRate) : '' });
+                  const defaultRate = purityMap[lastPurity] ? String(purityMap[lastPurity]) : lastRate;
+                  setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate });
                   setEditIdx(null); setShowForm(true);
                 }}
                   className="w-full border-2 border-emerald-300 border-dashed rounded-xl py-3 text-emerald-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors">

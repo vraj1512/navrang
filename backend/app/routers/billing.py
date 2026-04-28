@@ -436,7 +436,7 @@ async def list_invoices(
         if "T" not in date_to:
             date_to = date_to + "T23:59:59+05:30"
         query.setdefault("created_at", {})["$lte"] = date_to
-    cursor = database.db.invoices.find(query).sort("created_at", -1).skip(skip).limit(limit)
+    cursor = database.db.invoices.find(query).sort("invoice_number", -1).skip(skip).limit(limit)
     results = []
     async for doc in cursor:
         results.append({
@@ -674,7 +674,7 @@ async def reset_invoice_counter(
         user=current_user,
         details={"new_start": new_start, "force": force},
     )
-    return {"message": f"Counter reset. Next invoice will be NJ/1/INV/{new_start:06d}"}
+    return {"message": f"Counter reset. Next invoice will be NJ/1/INV/{new_start:04d}"}
 
 
 # ── Swap Invoice Numbers ───────────────────────────────────────────────────────
@@ -779,7 +779,7 @@ async def finalize_invoice(
         return_document=True
     )
     seq = counter["sequence_value"]
-    invoice_number = f"NJ/1/INV/{seq:06d}"
+    invoice_number = f"NJ/1/INV/{seq:04d}"
 
     update_data = {
         "status": InvoiceStatus.FINALIZED.value,
