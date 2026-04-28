@@ -130,7 +130,7 @@ export default function InvoiceList() {
                 try {
                   const { post: apiPost } = await import('../utils/api');
                   await apiPost(`/invoices/reset-counter?new_start=${n}`);
-                  toast.success(`Counter reset. Next invoice: NJ/1/INV/${String(n).padStart(6,'0')}`);
+                  toast.success(`Counter reset. Next invoice: NJ/1/INV/${String(n).padStart(4,'0')}`);
                   fetchInvoices();
                 } catch(e) {
                   const msg = e?.response?.data?.detail || 'Reset failed';
