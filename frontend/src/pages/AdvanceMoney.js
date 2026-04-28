@@ -20,7 +20,7 @@ export default function AdvanceMoney() {
   const [search, setSearch] = useState('');
 
   // Add form state
-  const [form, setForm] = useState({ customer_name: '', customer_id: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+  const [form, setForm] = useState({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
   const [customerResults, setCustomerResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,6 +71,7 @@ export default function AdvanceMoney() {
       await post('/advances', {
         customer_id: form.customer_id || undefined,
         customer_name: form.customer_name.trim(),
+        customer_phone: form.customer_phone.trim() || undefined,
         amount: parseFloat(form.amount),
         payment_method: form.payment_method,
         reference_number: form.reference_number || undefined,
@@ -78,7 +79,7 @@ export default function AdvanceMoney() {
       });
       toast.success('Advance saved!');
       setShowAddModal(false);
-      setForm({ customer_name: '', customer_id: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+      setForm({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
       fetchAdvances();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to save advance');
@@ -387,22 +388,42 @@ export default function AdvanceMoney() {
                   placeholder="Type customer name..."
                 />
                 {customerResults.length > 0 && !form.customer_id && (
-                  <div className="mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-32 overflow-y-auto">
+                  <div className="mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">
                     {customerResults.map(c => (
                       <button
                         key={c.id}
                         onClick={() => {
-                          setForm({ ...form, customer_name: c.name, customer_id: c.id });
+                          setForm({ ...form, customer_name: c.name, customer_id: c.id, customer_phone: c.contact || '' });
                           setCustomerResults([]);
                         }}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0"
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-emerald-50 border-b border-gray-100 last:border-0 flex items-center justify-between"
                       >
-                        <span className="font-medium">{c.name}</span>
-                        {c.contact && <span className="text-gray-400 ml-2">{c.contact}</span>}
+                        <span className="font-medium text-gray-900">{c.name}</span>
+                        {c.contact && <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{c.contact}</span>}
                       </button>
                     ))}
                   </div>
                 )}
+                {form.customer_id && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-xs text-emerald-600 font-semibold">✓ Existing customer linked</span>
+                    <button onClick={() => setForm({ ...form, customer_id: '', customer_phone: '' })} className="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                  </div>
+                )}
+              </div>
+
+              {/* Phone — auto-filled when existing customer selected, or enter manually for new */}
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">WhatsApp / Phone (optional)</label>
+                <input
+                  value={form.customer_phone}
+                  onChange={e => setForm({ ...form, customer_phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  placeholder="10-digit number"
+                  inputMode="numeric"
+                  maxLength={10}
+                  readOnly={!!form.customer_id}
+                />
               </div>
 
               {/* Amount */}

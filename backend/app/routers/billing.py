@@ -409,6 +409,7 @@ async def list_invoices(
     search: Optional[str] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
+    has_balance: bool = Query(False, description="Only return invoices with outstanding balance_due > 0"),
     limit: int = Query(50, le=200),
     skip: int = Query(0, ge=0),
     current_user: dict = Depends(get_current_user)
@@ -436,6 +437,8 @@ async def list_invoices(
         if "T" not in date_to:
             date_to = date_to + "T23:59:59+05:30"
         query.setdefault("created_at", {})["$lte"] = date_to
+    if has_balance:
+        query["balance_due"] = {"$gt": 0.5}  # 0.5 threshold avoids floating-point noise
     cursor = database.db.invoices.find(query).sort("invoice_number", -1).skip(skip).limit(limit)
     results = []
     async for doc in cursor:
