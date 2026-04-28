@@ -127,6 +127,9 @@ class InvoiceCreate(BaseModel):
 
     notes: Optional[str] = None
     status: Optional[str] = None
+    payment_due_date: Optional[str] = None  # ISO date e.g. "2026-05-15" — reminder date for outstanding balance
+    advance_payment_method: Optional[str] = None
+    advance_reference: Optional[str] = None
 
     class Config:
         extra = "ignore"

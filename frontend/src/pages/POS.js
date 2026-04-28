@@ -151,6 +151,7 @@ export default function POS() {
   const [advanceAmount, setAdvanceAmount] = useState('');
   const [advanceMode, setAdvanceMode] = useState('Cash');
   const [advanceRef, setAdvanceRef] = useState('');
+  const [paymentDueDate, setPaymentDueDate] = useState('');
   const [notes, setNotes] = useState('');
   const [finalInvoice, setFinalInvoice] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -410,6 +411,7 @@ export default function POS() {
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
         advance_payment_method: advance > 0 ? advanceMode : null,
         advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
+        payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
@@ -445,6 +447,7 @@ export default function POS() {
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
         advance_payment_method: advance > 0 ? advanceMode : null,
         advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
+        payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
       };
@@ -466,7 +469,7 @@ export default function POS() {
   const API = process.env.REACT_APP_BACKEND_URL;
   const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -868,6 +871,29 @@ export default function POS() {
                 ))}
                 <button onClick={addPay} className="text-xs font-semibold text-emerald-600 mt-1">+ Add payment method</button>
               </div>
+              {/* Payment Due Date — shown when balance will remain after payments */}
+              {balanceDue > 0.5 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm font-semibold text-amber-800">⏰ Set Reminder — ₹{fmtINR(balanceDue)} still due</span>
+                  </div>
+                  <p className="text-xs text-amber-600 mb-3">When should this customer pay the remaining balance? Set a date and the system will highlight it as overdue after that date.</p>
+                  <div className="flex items-center gap-3">
+                    <input type="date" value={paymentDueDate} onChange={e => setPaymentDueDate(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      className="flex-1 border-2 border-amber-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-amber-500" />
+                    {paymentDueDate && (
+                      <button onClick={() => setPaymentDueDate('')} className="text-xs text-amber-600 underline">Clear</button>
+                    )}
+                  </div>
+                  {paymentDueDate && (
+                    <p className="text-xs text-amber-700 font-medium mt-2">
+                      Reminder set for {new Date(paymentDueDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
                 <label className="block text-xs font-medium text-slate-500 mb-1">Notes (optional)</label>
                 <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400 resize-none" />

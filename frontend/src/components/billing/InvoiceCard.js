@@ -153,7 +153,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+    <div className={`bg-white rounded-xl shadow-sm overflow-hidden border ${(invoice.balance_due || 0) > 0.5 && invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date() ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-100'}`}>
       <div className="p-3.5 cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex justify-between items-start">
           <div className="flex-1 min-w-0">
@@ -170,6 +170,15 @@ export default function InvoiceCard({ invoice, onRefresh }) {
           <div className="text-right ml-3">
             <span className={`text-base font-bold ${invoice.status==='Finalized'?'text-emerald-600':'text-slate-800'}`}>₹{fmt(invoice.grand_total)}</span>
             {invoice.advance_amount > 0 && <p className="text-[10px] text-amber-600 font-medium">Adv: ₹{fmt(invoice.advance_amount)}</p>}
+            {(invoice.balance_due || 0) > 0.5 && (() => {
+              const overdue = invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date();
+              return (
+                <p className={`text-[10px] font-bold ${overdue ? 'text-red-600' : 'text-amber-600'}`}>
+                  {overdue ? '⚠️ ' : ''}Due: ₹{fmt(invoice.balance_due)}
+                  {invoice.payment_due_date && <span className="ml-1 font-normal opacity-80">({new Date(invoice.payment_due_date).toLocaleDateString('en-IN',{day:'numeric',month:'short'})})</span>}
+                </p>
+              );
+            })()}
             <ChevronDown size={14} className={`text-slate-400 ml-auto mt-1 transition-transform ${open?'rotate-180':''}`}/>
           </div>
         </div>

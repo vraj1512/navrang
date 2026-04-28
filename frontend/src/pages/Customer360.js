@@ -81,9 +81,9 @@ export default function Customer360() {
               <Phone size={14} /> WhatsApp
             </a>
           )}
-          {c.contact && s.net_balance > 0 && (
+          {c.contact && (s.total_invoice_outstanding > 0 || s.net_balance > 0) && (
             <a
-              href={`https://wa.me/91${c.contact}?text=${encodeURIComponent(`Navrang Jewellers: Dear ${c.name}, your pending balance is ${fmt(s.net_balance)}. Kindly clear at your earliest convenience. Thank you!`)}`}
+              href={`https://wa.me/91${c.contact}?text=${encodeURIComponent(`Navrang Jewellers: Dear ${c.name}, your pending balance is ${fmt(s.total_invoice_outstanding || s.net_balance)}. Kindly clear at your earliest convenience. Thank you!`)}`}
               target="_blank" rel="noreferrer"
               className="border border-amber-300 text-amber-700 text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-amber-50"
             >
@@ -129,9 +129,12 @@ export default function Customer360() {
             <div className="text-[10px] font-bold tracking-wide text-blue-600">ADVANCE</div>
             <div className="font-bold text-base mt-0.5 text-blue-600">{fmt(s.total_advance_active)}</div>
           </div>
-          <div className="bg-amber-50 rounded-2xl px-3 py-3">
-            <div className="text-[10px] font-bold tracking-wide text-amber-600">BALANCE</div>
-            <div className="font-bold text-base mt-0.5 text-amber-600">{fmt(s.net_balance)}</div>
+          <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-red-50 border border-red-200' : 'bg-amber-50'}`}>
+            <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>BALANCE DUE</div>
+            <div className={`font-bold text-base mt-0.5 ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>
+              {fmt(s.total_invoice_outstanding || s.net_balance)}
+            </div>
+            {s.total_invoice_outstanding > 0 && <div className="text-[9px] text-red-400 mt-0.5">from invoices</div>}
           </div>
         </div>
 
@@ -155,6 +158,35 @@ export default function Customer360() {
         {/* Invoices tab */}
         {activeTab === 0 && (
           <div className="flex flex-col gap-2.5">
+            {/* Outstanding invoices banner */}
+            {invoices.filter(inv => inv.status === 'Finalized' && (inv.balance_due || 0) > 0.5).length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-3">
+                <div className="text-xs font-bold text-red-700 mb-2 flex items-center gap-1.5">
+                  ⚠️ Outstanding Balances
+                </div>
+                {invoices.filter(inv => inv.status === 'Finalized' && (inv.balance_due || 0) > 0.5).map(inv => (
+                  <div key={inv.id} className="flex items-center justify-between py-1.5 border-b border-red-100 last:border-0">
+                    <div>
+                      <span className="text-xs font-semibold text-gray-800">{inv.invoice_number}</span>
+                      <span className="text-[10px] text-gray-400 ml-2">
+                        {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      </span>
+                      {inv.payment_due_date && (
+                        <span className={`text-[10px] ml-2 font-medium ${new Date(inv.payment_due_date) < new Date() ? 'text-red-600' : 'text-amber-600'}`}>
+                          Due: {new Date(inv.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          {new Date(inv.payment_due_date) < new Date() ? ' ⚠️ Overdue' : ''}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-sm font-bold text-red-600">{fmt(inv.balance_due)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-red-200">
+                  <span className="text-xs font-bold text-red-700">Total Due</span>
+                  <span className="text-sm font-bold text-red-700">{fmt(invoices.filter(inv => inv.status === 'Finalized').reduce((s, i) => s + Math.max(0, i.balance_due || 0), 0))}</span>
+                </div>
+              </div>
+            )}
             {invoices.length === 0 && (
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center text-gray-400 text-sm">
                 No invoices yet
