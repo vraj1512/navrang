@@ -74,7 +74,16 @@ async def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None
         await redis_client.setex(key, ttl_seconds, "1")
         logging.info(f"Token blacklisted in Redis (TTL: {ttl_seconds}s)")
     else:
-        # Fallback to in-memory (single instance only)
+        # WARNING: Redis unavailable — using in-memory blacklist.
+        # This is per-process only. With multiple Gunicorn workers, a logout
+        # on one worker will NOT revoke the token on other workers.
+        # Tokens will still expire normally via JWT expiry, but immediate
+        # revocation is not guaranteed. Ensure Redis is running for full security.
+        logging.warning(
+            "SECURITY: Token blacklisted in-memory only (Redis unavailable). "
+            "With multiple workers, this token may still be accepted by other processes "
+            "until JWT expiry. Fix: ensure REDIS_URL is configured and Redis is running."
+        )
         global _token_blacklist, _blacklist_cleanup_time
         _token_blacklist.add(token)
         now = datetime.now(timezone.utc)
@@ -98,7 +107,10 @@ async def is_token_blacklisted(token: str) -> bool:
         if result:
             return True
 
-    # Fallback to in-memory check
+    # Fallback to in-memory check (per-process only — may miss logouts from other workers)
+    logging.debug(
+        "Redis unavailable — checking in-memory token blacklist (per-process only)"
+    )
     return token in _token_blacklist
 
 

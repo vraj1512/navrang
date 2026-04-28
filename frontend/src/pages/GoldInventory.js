@@ -26,6 +26,7 @@ export default function GoldInventory() {
   const [totals, setTotals] = useState({});
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -55,7 +56,12 @@ export default function GoldInventory() {
       }
     } catch (error) {
       console.error('Inventory fetch error:', error);
-      toast.error('Failed to load inventory');
+      if (error?.response?.status === 403) {
+        setAccessDenied(true);
+        toast.error('Access denied — ask admin to enable Inventory access for your account', { duration: 6000 });
+      } else {
+        toast.error('Failed to load inventory data');
+      }
     } finally {
       setLoading(false);
     }
@@ -73,6 +79,22 @@ export default function GoldInventory() {
   );
 
   const totalItems = balances.length;
+
+  if (accessDenied) {
+    return (
+      <AppLayout>
+        <div className="flex flex-col items-center justify-center min-h-64 text-center p-8">
+          <div className="text-4xl mb-4">🔒</div>
+          <h2 className="text-xl font-semibold text-slate-700 mb-2">Inventory Access Required</h2>
+          <p className="text-slate-500 text-sm max-w-sm">
+            You don't have permission to view gold inventory. Ask your admin to enable
+            "Inventory" module access for your account in User Management.
+          </p>
+        </div>
+        <BottomNavigation />
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>

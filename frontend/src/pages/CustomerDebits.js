@@ -29,6 +29,10 @@ const CustomerDebits = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerResults, setCustomerResults] = useState([]);
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+
   const [formData, setFormData] = useState({
     customer_id: '',
     customer_name: '',
@@ -63,6 +67,11 @@ const CustomerDebits = () => {
   const handleCreateDebit = async (e) => {
     e.preventDefault();
 
+    if (!formData.customer_id) {
+      toast.error('Please select a customer from the search results');
+      return;
+    }
+
     try {
       await post('/customer-debits', {
         ...formData,
@@ -79,6 +88,9 @@ const CustomerDebits = () => {
         due_date: '',
         notes: ''
       });
+      setCustomerSearch('');
+      setCustomerResults([]);
+      setShowCustomerDropdown(false);
       fetchDebits();
     } catch (error) {
       console.error('Create debit error:', error);
@@ -159,24 +171,54 @@ const CustomerDebits = () => {
             <h2 className="text-xl font-bold mb-4 dark:text-white">Create New Debit Entry</h2>
             <form onSubmit={handleCreateDebit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div>
+                <div className="md:col-span-2 relative">
                   <Label htmlFor="customer_name">Customer Name *</Label>
                   <Input
                     id="customer_name"
-                    value={formData.customer_name}
-                    onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
+                    value={customerSearch || formData.customer_name}
+                    onChange={async (e) => {
+                      const q = e.target.value;
+                      setCustomerSearch(q);
+                      setFormData(prev => ({ ...prev, customer_name: q, customer_id: '' }));
+                      if (q.length >= 2) {
+                        try {
+                          const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
+                          setCustomerResults(res.data || []);
+                          setShowCustomerDropdown(true);
+                        } catch {
+                          setCustomerResults([]);
+                        }
+                      } else {
+                        setShowCustomerDropdown(false);
+                        setCustomerResults([]);
+                      }
+                    }}
+                    onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 150)}
+                    placeholder="Search customer by name or phone..."
                     required
-                    placeholder="Enter customer name"
                   />
-                </div>
-                <div>
-                  <Label htmlFor="customer_id">Customer ID</Label>
-                  <Input
-                    id="customer_id"
-                    value={formData.customer_id}
-                    onChange={(e) => setFormData({ ...formData, customer_id: e.target.value })}
-                    placeholder="Optional customer ID"
-                  />
+                  {showCustomerDropdown && customerResults.length > 0 && (
+                    <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg mt-1 max-h-40 overflow-auto">
+                      {customerResults.map(c => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-sm border-b last:border-0"
+                          onClick={() => {
+                            setFormData(prev => ({ ...prev, customer_id: c.id, customer_name: c.name }));
+                            setCustomerSearch(c.name);
+                            setShowCustomerDropdown(false);
+                          }}
+                        >
+                          <div className="font-medium">{c.name}</div>
+                          <div className="text-xs text-gray-500">{c.contact}{c.city ? ` · ${c.city}` : ''}</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {formData.customer_id && (
+                    <p className="text-xs text-emerald-600 mt-1">Customer linked: {formData.customer_id.slice(0, 8)}...</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="debit_amount">Debit Amount (₹) *</Label>

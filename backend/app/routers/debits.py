@@ -52,13 +52,38 @@ async def create_customer_debit(
     await database.db.customer_debits.insert_one(debit_data)
     return CustomerDebit(**debit_data)
 
+async def _update_overdue_debits(query: dict):
+    """Helper: bulk-mark debits as overdue. Called from the dedicated admin endpoint only."""
+    today = date.today().isoformat()
+    overdue_query = {
+        **query,
+        "status": {"$in": ["pending", "partial"]},
+        "due_date": {"$ne": None, "$lt": today}
+    }
+    result = await database.db.customer_debits.update_many(
+        overdue_query,
+        {"$set": {"status": "overdue"}}
+    )
+    return result.modified_count
+
+
+@router.post("/customer-debits/update-overdue")
+async def update_overdue_debits(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Manually trigger overdue status update. Run from admin panel or scheduler."""
+    updated = await _update_overdue_debits({})
+    logging.info(f"Admin {current_user['username']} triggered overdue update: {updated} debits marked overdue")
+    return {"updated": updated}
+
+
 @router.get("/customer-debits")
 async def get_customer_debits(
     page: int = 1,
     page_size: int = 50,
     customer_id: Optional[str] = None,
     status: Optional[str] = None,
-    _: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get customer debits with pagination and optional filters"""
 
@@ -68,31 +93,7 @@ async def get_customer_debits(
     if status:
         query["status"] = status
 
-    # 🚨 P0 CRITICAL FIX: Bulk update overdue debits BEFORE pagination
-    # PERFORMANCE FIX: Only update overdue debits for the FILTERED query, not entire collection
-    # Previous code updated ALL debits in database on every request (causing timeouts!)
-    # Now: Only update debits matching the current query filter (much faster for single customer queries)
-    today = date.today().isoformat()
-
-    try:
-        # Build overdue update query - combine with existing filters
-        overdue_query = {
-            **query,  # Include customer_id and status filters from main query
-            "status": {"$in": ["pending", "partial"]},
-            "due_date": {"$ne": None, "$lt": today}
-        }
-
-        overdue_result = await database.db.customer_debits.update_many(
-            overdue_query,
-            {"$set": {"status": "overdue"}}
-        )
-        if overdue_result.modified_count > 0:
-            logging.info(f"✅ Bulk updated {overdue_result.modified_count} overdue customer debits (filtered by query)")
-    except Exception as e:
-        logging.error(f"Failed to bulk update overdue debits: {e}")
-        # Continue - don't fail the request if overdue update fails
-
-    # Now fetch paginated results (with updated overdue status)
+    # Fetch paginated results
     result = await paginate_results(
         collection=database.db.customer_debits,
         query=query,

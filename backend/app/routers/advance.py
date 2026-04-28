@@ -13,6 +13,7 @@ from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.audit import create_audit_log
 
 
 class UseAdvanceRequest(BaseModel):
@@ -56,7 +57,9 @@ async def create_advance(
 async def list_advances(
     customer_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    current_user: dict = Depends(get_current_user),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """List all advances, optionally filtered by customer_id or status"""
     query = {}
@@ -65,10 +68,12 @@ async def list_advances(
     if status:
         query["status"] = status
 
+    skip = (page - 1) * page_size
     results = []
-    async for doc in database.db.advances.find(query).sort("created_at", -1).limit(500):
+    async for doc in database.db.advances.find(query).sort("created_at", -1).skip(skip).limit(page_size):
         results.append(sanitize_doc(doc))
-    return results
+    total = await database.db.advances.count_documents(query)
+    return {"items": results, "total": total, "page": page, "page_size": page_size}
 
 
 # ── Get Advances for a Customer ──────────────────────────────────────────────
@@ -81,7 +86,7 @@ async def get_customer_advances(
 ):
     """Get all advance entries for a specific customer"""
     results = []
-    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1):
+    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1).limit(200):
         results.append(sanitize_doc(doc))
     return results
 
@@ -156,6 +161,13 @@ async def use_advance(
         )
         result["status"] = AdvanceStatus.USED.value
 
+    await create_audit_log(
+        action="use",
+        resource_type="advance",
+        resource_id=advance_id,
+        user=current_user,
+        details={"invoice_id": invoice_id, "amount_used": amount_used, "remaining": result.get("remaining_amount", 0)},
+    )
     return sanitize_doc(result)
 
 
@@ -249,5 +261,5 @@ async def advance_receipt_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename={filename}"},
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )

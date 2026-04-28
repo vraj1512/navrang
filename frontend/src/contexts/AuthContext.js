@@ -52,8 +52,10 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, [API_BASE_URL]);
 
-  // Idle session timeout — auto-logout after 30 minutes of inactivity
-  const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+  // Idle session timeout — 30 min normally, 8 hours if "Remember me" was checked
+  const IDLE_TIMEOUT_MS = localStorage.getItem('nj_extended_session') === '1'
+    ? 8 * 60 * 60 * 1000   // 8 hours when Remember Me was checked
+    : 30 * 60 * 1000;       // 30 minutes default
   const idleTimerRef = useRef(null);
 
   const resetIdleTimer = useCallback(() => {
@@ -93,6 +95,13 @@ export const AuthProvider = ({ children }) => {
 
 
       setUser(userData);
+
+      // Persist remember-me choice so idle timer honours it on page reload
+      if (rememberMe) {
+        localStorage.setItem('nj_extended_session', '1');
+      } else {
+        localStorage.removeItem('nj_extended_session');
+      }
 
       // NOTE: Do NOT set device_lock_registered here based on biometric_enabled.
       // biometric_enabled reflects the user has enrolled on SOME device, not THIS device.
@@ -152,7 +161,8 @@ export const AuthProvider = ({ children }) => {
       'lastApprovalCount',
       'lastPaymentReminderCheck',
       'biometric_setup_prompted',
-      'dismissedNotifications'
+      'dismissedNotifications',
+      'nj_extended_session'
     ];
     uiKeys.forEach(key => localStorage.removeItem(key));
     sessionStorage.clear();

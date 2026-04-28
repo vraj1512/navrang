@@ -6,6 +6,27 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── April 28, 2026 — UX, Security & Logic Fixes ──────────────────────────────
+  {
+    date: '2026-04-28',
+    updates: [
+      { type: 'fix', title: 'Gold Inventory Access: Clear Permission Message', desc: 'Staff without inventory access now see a helpful "Ask admin to enable Inventory access" message instead of a confusing error.', commit: 'pending' },
+      { type: 'fix', title: 'CSRF Security Protection Added', desc: 'Added protection against cross-site request forgery attacks. All API calls now include a security token that prevents malicious websites from making requests on behalf of logged-in staff.', commit: 'pending' },
+      { type: 'fix', title: 'Invoice & Certificate PDFs Now Download as Files', desc: 'Invoice and certificate PDFs now download to your device instead of opening in the browser tab. Advance receipts also download directly. Makes it easier to save and share.', commit: 'pending' },
+      { type: 'fix', title: 'Audit Trail for Invoice Finalize & Delete', desc: 'Every invoice finalization and deletion is now recorded with the staff member\'s name and timestamp in the audit log. Helps track who did what in case of disputes.', commit: 'pending' },
+      { type: 'fix', title: 'Advance Money Audit Trail', desc: 'Every time advance money is used against an invoice, it is now recorded in the audit log with the amount used and invoice linked.', commit: 'pending' },
+      { type: 'fix', title: 'Installment Plan Limit: Max 500 Schedules', desc: 'Creating a daily installment plan over many years could freeze the app. Now limited to 500 installments per plan — shows a clear error if exceeded.', commit: 'pending' },
+      { type: 'fix', title: 'Customer Debits: Customer Search Added', desc: 'The Create Debit form now has a proper customer search (same as POS). Staff can search by name or phone to link the debit to the right customer — previously customer ID was always blank.', commit: 'pending' },
+      { type: 'fix', title: 'Invoice List: No More Double Loading', desc: 'Fixed a bug where invoice list was loading twice every time a filter was changed, causing a flash of old data on mobile.', commit: 'pending' },
+      { type: 'fix', title: 'Draft Restore Works on Mobile', desc: 'The POS auto-save draft restore prompt now appears correctly on Android phones. Previously Chrome Android would silently discard the draft without asking.', commit: 'pending' },
+      { type: 'fix', title: 'Advance Balance Restored Correctly on Invoice Delete', desc: 'Deleting an invoice now properly restores the customer\'s advance balance to what it was before. Previously the advance would show as Active but with ₹0 remaining.', commit: 'pending' },
+      { type: 'fix', title: 'POS: Correct Error for Missing vs Server Barcodes', desc: 'Scanning a barcode now shows "Barcode not found in stock" for missing items vs "Error scanning" for server issues — staff know whether to re-scan or call support.', commit: 'pending' },
+      { type: 'fix', title: 'POS Rate Auto-fills When Purity Changes', desc: 'Changing purity (e.g. 22K to 18K) on a POS item now always updates the metal rate to today\'s rate for that purity. Previously it would keep the old rate if you had already typed one.', commit: 'pending' },
+      { type: 'fix', title: 'Role Restrictions: Karigar Cannot See Financial Data', desc: 'Karigar users are now blocked from viewing the Ledger, Advance Money list, and Customer Debts. These pages contain sensitive supplier and customer financial information.', commit: 'pending' },
+      { type: 'fix', title: 'Staff Cannot Edit Finalized Invoice Amounts', desc: 'Staff members can no longer change grand total, payments, or balance due on finalized invoices. Only admins can make financial corrections to finalized bills.', commit: 'pending' },
+      { type: 'fix', title: 'Invoice PDF Generation No Longer Freezes App', desc: 'Generating invoice PDFs now runs in a background thread instead of freezing all other users while the PDF is being created.', commit: 'pending' },
+    ],
+  },
   // ── April 10, 2026 — 11 Critical Security & Logic Bugs Fixed ────────────────
   {
     date: '2026-04-10',

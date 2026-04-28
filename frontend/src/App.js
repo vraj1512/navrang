@@ -86,7 +86,8 @@ const CashFlow = lazy(() => import("./pages/CashFlow"));
 // 🚚 Parcel Delivery Module
 const ParcelDelivery = lazy(() => import("./pages/ParcelDelivery"));
 
-import AIAssistantWidget from "./components/AIAssistantWidget";
+// AIAssistantWidget hidden — will be integrated in future
+// import AIAssistantWidget from "./components/AIAssistantWidget";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -711,8 +712,8 @@ function App() {
           }}
         />
 
-        {/* 🤖 AI Assistant Widget */}
-        <AIAssistantWidget />
+        {/* 🤖 AI Assistant Widget — hidden, will be integrated in future */}
+        {/* <AIAssistantWidget /> */}
       </AuthProvider>
       </ModalProvider>
       </PanicProvider>

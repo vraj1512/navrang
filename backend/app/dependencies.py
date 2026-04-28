@@ -249,7 +249,7 @@ def require_mfa_verified():
         token_payload = getattr(request.state, 'token_payload', {})
         
         mfa_required = token_payload.get("mfa_required", False)
-        mfa_verified = token_payload.get("mfa_verified", True)  # Default True for backward compat
+        mfa_verified = token_payload.get("mfa_verified", False)
         
         if mfa_required and not mfa_verified:
             raise HTTPException(

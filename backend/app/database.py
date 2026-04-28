@@ -300,6 +300,8 @@ async def create_database_indexes():
         await safe_create_index(db.advances, "customer_id", name="idx_advances_customer_id")
         await safe_create_index(db.advances, "status", name="idx_advances_status")
         await safe_create_index(db.advances, "created_at", name="idx_advances_created_at")
+        await safe_create_index(db.advances, [("customer_id", 1), ("status", 1)], name="advances_customer_status_idx")
+        await safe_create_index(db.advances, [("created_at", -1)], name="advances_created_at_idx")
 
         # Cash flow users collection
         await safe_create_index(db.cash_flow_users, "id", unique=True, name="idx_cash_flow_users_id")

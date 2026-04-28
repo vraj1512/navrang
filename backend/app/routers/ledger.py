@@ -11,7 +11,7 @@ import logging
 from app import database
 from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
-from app.dependencies import get_current_user
+from app.dependencies import require_ledger_access
 from app.services.cache_service import get_cached, set_cached
 from app.utils.audit import create_audit_log
 
@@ -21,7 +21,7 @@ router = APIRouter()
 @router.get("/ledger", response_model=List[LedgerSummary])
 async def get_ledger(
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_ledger_access)
 ):
     """
     OPTIMIZED: Uses MongoDB aggregation pipeline for efficient calculation
@@ -205,7 +205,7 @@ async def get_ledger(
 @router.get("/ledger/supplier/{supplier_id}")
 async def get_supplier_ledger(
     supplier_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_ledger_access)
 ):
     """
     OPTIMIZED: Uses aggregation to efficiently get supplier-specific ledger
