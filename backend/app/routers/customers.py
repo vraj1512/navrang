@@ -573,6 +573,8 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
     total_advance_active = sum(a.get("remaining_amount", 0) for a in advances if a.get("status") == "Active")
     total_credit = sum(s.get("amount", 0) for s in sales if s.get("transaction_type") == "credit")
     total_debit = sum(s.get("amount", 0) for s in sales if s.get("transaction_type") == "debit")
+    # Outstanding = sum of balance_due on finalized invoices (unpaid portion)
+    total_invoice_outstanding = sum(max(0, inv.get("balance_due", 0)) for inv in invoices if inv.get("status") == "Finalized")
 
     return {
         "customer": {
@@ -597,6 +599,7 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
             "total_credit": total_credit,
             "total_debit": total_debit,
             "net_balance": total_debit - total_credit,
+            "total_invoice_outstanding": total_invoice_outstanding,
         },
         "invoices": invoices,
         "advances": advances,
