@@ -2061,11 +2061,9 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     created_at_raw = invoice_data.get('created_at', '')
     try:
         dt = datetime.fromisoformat(str(created_at_raw))
-        inv_date = dt.strftime('%d/%m/%Y')
-        inv_time = dt.strftime('%I:%M %p').lower()
+        inv_date = dt.strftime('%d %B %Y')
     except Exception:
         inv_date = safe_str(created_at_raw)
-        inv_time = ''
 
     customer_prefix = safe_str(invoice_data.get('customer_prefix', ''))
     customer_name_raw = safe_str(invoice_data.get('customer_name', ''))
@@ -2314,7 +2312,7 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     c.setFillColor(DARK_TEXT)
     c.drawString(lx, y, "Navrang Jewellers")
     # Date/Time right-aligned
-    dt_str = f"Date: {inv_date}    Time: {inv_time}"
+    dt_str = f"Date: {inv_date}"
     draw_text(rx, y, dt_str, 'Helvetica', 8.5, 'right', re_x - rx, DARK_TEXT)
     y -= LH
 
