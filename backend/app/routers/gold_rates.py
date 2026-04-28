@@ -152,8 +152,8 @@ async def create_gold_rate(
     """
     rate_date = rate_data.rate_date
 
-    # Check if rate already exists for this date
-    existing = await database.db.gold_rates.find_one({"rate_date": rate_date})
+    # Check if rate already exists for this date (ignore soft-deleted records)
+    existing = await database.db.gold_rates.find_one({"rate_date": rate_date, "deleted_at": None})
     if existing:
         raise HTTPException(
             status_code=400,

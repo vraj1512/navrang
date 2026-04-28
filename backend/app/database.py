@@ -263,10 +263,10 @@ async def create_database_indexes():
         # WebAuthn challenges collection with TTL (auto-expire after 120 seconds)
         await safe_create_index(db.webauthn_challenges, "challenge", unique=True, name="idx_webauthn_challenges_challenge")
         await safe_create_index(db.webauthn_challenges, "user_id", name="idx_webauthn_challenges_user_id")
-        # TTL index - documents expire 120 seconds after created_at
+        # TTL index - documents expire 600 seconds after created_at
         await db.webauthn_challenges.create_index(
             "created_at",
-            expireAfterSeconds=120,
+            expireAfterSeconds=600,
             name="idx_webauthn_challenges_ttl"
         )
 
@@ -395,19 +395,24 @@ async def init_default_users():
 
         await db.users.insert_one(user_dict)
 
-        # SECURITY: Print to stdout ONLY (not to log files) to avoid password exposure in logs
-        # This will only be visible in the deployment console during initial startup
-        print("\n" + "=" * 80)
-        print("🔐 INITIAL ADMIN ACCOUNT CREATED")
-        print(f"📧 Username: admin")
-        print(f"🔑 Temporary Password: {temp_password}")
-        print("⚠️  SAVE THIS PASSWORD IMMEDIATELY - IT WILL NOT BE SHOWN AGAIN!")
-        print("⚠️  You MUST change this password on first login!")
-        print("⚠️  This password is NOT stored in logs for security reasons.")
-        print("=" * 80 + "\n")
+        # SECURITY: Write temporary password to a restricted file instead of stdout/logs
+        try:
+            setup_file = "/tmp/navrang_setup.txt"
+            with open(setup_file, "w") as f:
+                f.write(f"Navrang ERP — Initial Admin Setup\n")
+                f.write(f"Username: admin\n")
+                f.write(f"Temporary Password: {temp_password}\n")
+                f.write(f"ACTION REQUIRED: Change this password immediately via /api/auth/change-password\n")
+            import os as _os
+            _os.chmod(setup_file, 0o600)
+        except Exception as _e:
+            logging.error(f"Could not write setup file: {_e}")
 
-        # Log that admin was created without exposing password
-        logging.warning("Initial admin account created. Temporary password displayed on console (not logged).")
+        logging.warning(
+            "⚠️ First-run admin account created. "
+            "Temporary password written to /tmp/navrang_setup.txt (chmod 600). "
+            "Please change it immediately via /api/auth/change-password"
+        )
 
 
 async def save_challenge(challenge: str, user_id: str, challenge_type: str = "authentication") -> bool:

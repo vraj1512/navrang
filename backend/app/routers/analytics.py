@@ -89,6 +89,13 @@ async def get_dashboard_metrics(
             total_fine_from_entries = 0
             total_cash_from_entries = 0
 
+        # Fetch live gold rate for rate_cut conversions
+        today_rate_doc = await database.db.gold_rates.find_one(
+            {"deleted_at": None},
+            sort=[("rate_date", -1)]
+        )
+        live_rate_24k = today_rate_doc.get("rate_24k", 7000) if today_rate_doc else 7000
+
         # Subtract settlements
         settlements_cursor = database.db.settlements.find({})
         settlements = await settlements_cursor.to_list(length=None)
@@ -97,18 +104,31 @@ async def get_dashboard_metrics(
         total_cash_pending = total_cash_from_entries
 
         for settlement in settlements:
-            if settlement['settlement_type'] == 'fine_metal':
-                total_fine_pending -= settlement['amount']
-            elif settlement['settlement_type'] == 'rate_cut':
-                total_fine_pending -= settlement['amount']
-                rate = settlement.get('rate_per_gram', 11150)
-                cash_equivalent = settlement['amount'] * rate
+            # Guard against missing or non-numeric fields
+            amount = settlement.get('amount') or 0
+            if not isinstance(amount, (int, float)):
+                amount = 0
+
+            s_type = settlement.get('settlement_type', '')
+            if s_type == 'fine_metal':
+                total_fine_pending -= amount
+            elif s_type == 'rate_cut':
+                total_fine_pending -= amount
+                # Use stored rate_per_gram; fall back to live 24K rate (never hardcoded)
+                rate = settlement.get('rate_per_gram') or live_rate_24k
+                if not isinstance(rate, (int, float)):
+                    rate = live_rate_24k
+                cash_equivalent = amount * rate
                 total_cash_pending += cash_equivalent
                 cash_paid = settlement.get('cash_paid') or 0
+                if not isinstance(cash_paid, (int, float)):
+                    cash_paid = 0
                 if cash_paid > 0:
                     total_cash_pending -= cash_paid
-            elif settlement['settlement_type'] == 'money':
+            elif s_type == 'money':
                 cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
+                if not isinstance(cash_paid, (int, float)):
+                    cash_paid = 0
                 total_cash_pending -= cash_paid
 
         # 2. Today's entries count
@@ -307,27 +327,96 @@ async def get_top_suppliers(
         return cached_result
 
     try:
-        # Get all supplier balances (reuse ledger logic)
-        from app.routers.ledger import get_ledger
-        ledger_data = await get_ledger(_=None)
+        # Fetch live gold rate for ranking (24K rate used as valuation base)
+        today_rate_doc = await database.db.gold_rates.find_one(
+            {"deleted_at": None},
+            sort=[("rate_date", -1)]
+        )
+        live_rate_24k = today_rate_doc.get("rate_24k", 7000) if today_rate_doc else 7000
 
-        # Sort by total pending (fine * avg_rate + cash)
-        avg_gold_rate = 7000  # Average rate for comparison purposes
-
-        suppliers_with_total = [
-            {
-                **supplier.dict(),
-                "total_pending_value": (supplier.total_fine_pending * avg_gold_rate) + supplier.total_cash_pending
-            }
-            for supplier in ledger_data
+        # Direct aggregation instead of calling get_ledger with a fake user
+        # Step 1: Sum fine_payable and extra_charges per supplier from entries
+        entry_agg = [
+            {"$match": {"items": {"$exists": True, "$ne": []}}},
+            {"$unwind": "$items"},
+            {"$group": {
+                "_id": "$items.supplier_id",
+                "total_fine": {
+                    "$sum": {
+                        "$cond": [
+                            {"$ifNull": ["$items.fine_payable", False]},
+                            {"$toDouble": "$items.fine_payable"},
+                            0
+                        ]
+                    }
+                },
+                "total_cash": {
+                    "$sum": {
+                        "$cond": [
+                            {"$ifNull": ["$items.extra_charges", False]},
+                            {"$toDouble": "$items.extra_charges"},
+                            0
+                        ]
+                    }
+                }
+            }}
         ]
+        entry_totals_list = await database.db.jewellery_entries.aggregate(entry_agg).to_list(length=None)
+        entry_totals = {
+            item["_id"]: {"fine": item["total_fine"], "cash": item["total_cash"]}
+            for item in entry_totals_list
+        }
+
+        # Step 2: Sum settlements per supplier
+        settlement_agg = [
+            {"$group": {"_id": "$supplier_id", "settlements": {"$push": "$$ROOT"}}}
+        ]
+        settlement_groups_list = await database.db.settlements.aggregate(settlement_agg).to_list(length=None)
+        settlement_groups = {g["_id"]: g["settlements"] for g in settlement_groups_list}
+
+        # Step 3: Build per-supplier pending values using live rate
+        suppliers = await database.db.suppliers.find({"deleted_at": None}).to_list(length=None)
+        suppliers_with_total = []
+        for supplier in suppliers:
+            sid = supplier["id"]
+            totals = entry_totals.get(sid, {"fine": 0, "cash": 0})
+            fine_pending = totals["fine"]
+            cash_pending = totals["cash"]
+
+            for settlement in settlement_groups.get(sid, []):
+                s_type = settlement.get("settlement_type", "")
+                amount = settlement.get("amount") or 0
+                if not isinstance(amount, (int, float)):
+                    amount = 0
+                if s_type == "fine_metal":
+                    fine_pending -= amount
+                elif s_type == "rate_cut":
+                    fine_pending -= amount
+                    rate = settlement.get("rate_per_gram") or live_rate_24k
+                    cash_pending += amount * rate
+                    cash_paid = settlement.get("cash_paid") or 0
+                    cash_pending -= cash_paid
+                elif s_type == "money":
+                    cash_paid = settlement.get("cash_paid") or settlement.get("amount", 0)
+                    if not isinstance(cash_paid, (int, float)):
+                        cash_paid = 0
+                    cash_pending -= cash_paid
+
+            total_pending_value = (fine_pending * live_rate_24k) + cash_pending
+            suppliers_with_total.append({
+                "supplier_id": sid,
+                "supplier_name": supplier.get("name", "Unknown"),
+                "total_fine_pending": round(fine_pending, 3),
+                "total_cash_pending": round(cash_pending, 2),
+                "total_pending_value": round(total_pending_value, 2)
+            })
 
         # Sort and limit
-        top_suppliers = sorted(suppliers_with_total, key=lambda x: x['total_pending_value'], reverse=True)[:limit]
+        top_suppliers = sorted(suppliers_with_total, key=lambda x: x["total_pending_value"], reverse=True)[:limit]
 
         result = {
             "suppliers": top_suppliers,
-            "avg_gold_rate_used": avg_gold_rate
+            "avg_gold_rate_used": live_rate_24k
         }
 
         # Cache for 5 minutes

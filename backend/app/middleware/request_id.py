@@ -22,8 +22,13 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         request_id = str(uuid.uuid4())
         request.state.request_id = request_id
         
-        safe_path = request.url.path
-        
+        safe_path = (
+            request.url.path
+            .replace('\n', ' ')
+            .replace('\r', ' ')
+            .replace('\t', ' ')
+        )
+
         logging.info(f"[{request_id}] {request.method} {safe_path}")
         
         # SECURITY FIX #17: Check Content-Length to prevent JSON flood DoS

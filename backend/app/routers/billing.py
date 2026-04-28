@@ -603,6 +603,13 @@ async def update_draft_invoice(
                 allowed.discard(f)
 
     clean = {k: v for k, v in updates.items() if k in allowed}
+
+    # Validate discount does not exceed invoice total
+    disc = clean.get("discount_amount")
+    sub = clean.get("subtotal", existing.get("subtotal", 0)) or 0
+    if disc is not None and sub > 0 and disc > sub:
+        raise HTTPException(status_code=400, detail=f"Discount (₹{disc:,.2f}) cannot exceed subtotal (₹{sub:,.2f})")
+
     clean["updated_at"] = get_ist_now_isoformat()
 
     await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
@@ -717,6 +724,7 @@ async def finalize_invoice(
                     "id": adv["id"],
                     "status": "Active",
                     "remaining_amount": {"$gte": deduct},
+                    "used_in_invoices": {"$ne": invoice_id},  # prevent double-deduction if finalize called twice
                 },
                 {
                     "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
@@ -744,14 +752,14 @@ async def finalize_invoice(
         actual_deducted = advance_amount - remaining_to_deduct
         breakdown_update: dict = {"advance_breakdown": advance_breakdown}
 
-        # BUG 6 FIX: Recalculate balance_due using ACTUAL amount deducted, not the
+        # Always recalculate balance_due using ACTUAL amount deducted, not the
         # requested advance_amount. If customer has ₹20k advance but invoice says ₹50k,
         # the remaining ₹30k was NOT deducted — balance_due must reflect that.
+        paid_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
+        corrected_balance = max(0, existing.get("grand_total", 0) - paid_total - actual_deducted)
+        breakdown_update["advance_amount"] = actual_deducted
+        breakdown_update["balance_due"] = corrected_balance
         if remaining_to_deduct > 0:
-            paid_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
-            corrected_balance = max(0, existing.get("grand_total", 0) - paid_total - actual_deducted)
-            breakdown_update["advance_amount"] = actual_deducted
-            breakdown_update["balance_due"] = corrected_balance
             logging.warning(
                 f"Invoice {invoice_id}: advance corrected {advance_amount} → {actual_deducted}, "
                 f"balance_due corrected to {corrected_balance}"
@@ -818,6 +826,8 @@ async def reorder_queue(
     """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
     if len(order) > 200:
         raise HTTPException(status_code=400, detail="Cannot reorder more than 200 invoices at once")
+    if len(order) != len(set(order)):
+        raise HTTPException(status_code=400, detail="Duplicate invoice IDs in reorder request")
     updated_count = 0
     for idx, inv_id in enumerate(order):
         result = await database.db.invoices.update_one(

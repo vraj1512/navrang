@@ -20,6 +20,11 @@ from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user, require_role
 
+# Import rate limiter from main server
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
 router = APIRouter()
 
 
@@ -272,7 +277,9 @@ async def delete_installment_plan(
     return {"message": "Installment plan deleted successfully"}
 
 @router.post("/installment-payments", response_model=InstallmentPayment)
+@limiter.limit("30/minute")
 async def record_installment_payment(
+    request: Request,
     payment: InstallmentPaymentCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -305,6 +312,14 @@ async def record_installment_payment(
         raise HTTPException(
             status_code=400,
             detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{current_remaining:.2f}. Cannot overpay installment plan."
+        )
+
+    # Validate payment_method enum
+    VALID_PAYMENT_METHODS = {"cash", "card", "bank_transfer", "upi", "cheque", "online"}
+    if payment.payment_method and payment.payment_method.lower() not in VALID_PAYMENT_METHODS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid payment method. Must be one of: {', '.join(VALID_PAYMENT_METHODS)}"
         )
 
     # Create payment object
@@ -397,7 +412,7 @@ async def record_installment_payment(
         # Use updated_plan data (not stale plan data) to prevent inconsistency
         total_paid = updated_plan.get("paid_amount", 0)
         total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
-        remaining = total_amount - total_paid
+        remaining = max(0.0, round(total_amount - total_paid, 2))
 
         await database.db.installment_plans.update_one(
             {"id": payment.plan_id},

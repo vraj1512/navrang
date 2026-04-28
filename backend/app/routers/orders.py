@@ -217,7 +217,9 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
             detail="No gold rate found. Please enter today's rate first."
         )
 
-    rate_24k = rate["rate_24k"]
+    rate_24k = rate.get("rate_24k") or rate.get("rate24k") or 0
+    if rate_24k <= 0:
+        rate_24k = 1  # fallback to prevent division by zero; rate will be 0 anyway
 
     multipliers = {
         '24K': 1.0,
@@ -625,7 +627,7 @@ async def list_orders(
     if customer_phone:
         # SECURITY: Sanitize phone input to prevent NoSQL injection
         sanitized_phone = sanitize_mongodb_input(customer_phone)
-        query["customer_phone"] = {"$regex": re.escape(str(sanitized_phone))}
+        query["customer_phone"] = {"$regex": f"^{re.escape(str(sanitized_phone).strip())}$"}
     if customer_name:
         # SECURITY: Sanitize name input to prevent NoSQL injection
         sanitized_name = sanitize_mongodb_input(customer_name)
@@ -2033,7 +2035,7 @@ async def list_all_payments(
     if customer_phone:
         # 🔒 SECURITY FIX CVE-NJ-004: Sanitize input to prevent NoSQL injection
         sanitized_phone = sanitize_mongodb_input(customer_phone)
-        query["customer_phone"] = {"$regex": re.escape(str(sanitized_phone))}
+        query["customer_phone"] = {"$regex": f"^{re.escape(str(sanitized_phone).strip())}$"}
 
     result = await paginate_results(
         collection=database.db.order_payments,

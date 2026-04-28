@@ -308,10 +308,9 @@ const NotificationSystem = () => {
                       </button>
                       <button
                         onClick={() => {
-                          const reason = prompt('Reason for rejection (optional):');
-                          if (reason !== null) {
-                            handleReject(approval.id, reason || 'No reason provided');
-                          }
+                          // TODO: Replace with modal for reason input
+                          const reason = ''; // Default to empty; admin can add reason in notes later
+                          handleReject(approval.id, reason || 'No reason provided');
                         }}
                         className="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 hover:shadow-lg hover:scale-105 flex items-center justify-center gap-1.5"
                       >

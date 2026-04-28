@@ -10,6 +10,7 @@ from app.dependencies import require_role
 from app.services.r2_service import get_r2_client
 from app.services.cache_service import invalidate_cache
 from app.utils.image_utils import extract_r2_key_from_url
+from app.utils.audit import create_audit_log
 import logging
 import os
 
@@ -310,6 +311,20 @@ async def purge_supplier(
             f"Successfully purged supplier {supplier_id} ({supplier['name']}): "
             f"{deleted_entries} entries, {deleted_settlements} settlements, "
             f"{deleted_approvals} pending approvals, {deleted_images} images"
+        )
+
+        await create_audit_log(
+            action="supplier_purged",
+            resource_type="supplier",
+            resource_id=supplier_id,
+            user=current_user,
+            details={
+                "supplier_name": supplier.get("name", ""),
+                "entries_deleted": deleted_entries,
+                "settlements_deleted": deleted_settlements,
+                "approvals_deleted": deleted_approvals,
+                "images_deleted": deleted_images,
+            }
         )
 
         return {

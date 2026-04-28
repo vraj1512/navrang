@@ -60,7 +60,7 @@ def generate_barcode(year: int, sequence: int) -> dict:
 
     return {
         "barcode": barcode,
-        "barcode_short": sequence_padded,
+        "barcode_short": f"{year_short:02d}{sequence_padded}",  # e.g. "2600000001" — year prefix prevents cross-year collisions
         "barcode_year": year_short,
         "barcode_sequence": sequence,
         "id": barcode  # ID same as barcode

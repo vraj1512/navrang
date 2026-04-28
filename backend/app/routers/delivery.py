@@ -755,7 +755,8 @@ async def create_manual_settlement_delivery(
         "notes": notes,
         "created_at": now,
         "deleted_at": None,
-        "is_manual_delivery": True  # Flag to identify manual deliveries
+        "is_manual_delivery": True,  # Flag to identify manual deliveries
+        "auto_cleanup": True         # Eligible for 72hr cleanup after delivery
     }
 
     await database.db.settlements.insert_one(settlement_data)
@@ -813,7 +814,8 @@ async def create_manual_return_delivery(
         "notes": notes,
         "created_at": now,
         "deleted_at": None,
-        "is_manual_delivery": True  # Flag to identify manual deliveries
+        "is_manual_delivery": True,  # Flag to identify manual deliveries
+        "auto_cleanup": True         # Eligible for 72hr cleanup after delivery
     }
 
     await database.db.supplier_returns.insert_one(return_data)
@@ -986,14 +988,14 @@ async def cleanup_old_delivered_entries():
         "delivery_status": "delivered",
         "delivered_at": {"$lte": cutoff},
         "delivery_token": {"$ne": None},  # Only delivery-tracked entries, not core settlement records
-        "is_manual_delivery": True,       # Only delete manually created delivery records
+        "auto_cleanup": True,             # Only delete entries explicitly marked for auto-cleanup
     })
 
     deleted_r = await database.db.supplier_returns.delete_many({
         "delivery_status": "delivered",
         "delivered_at": {"$lte": cutoff},
         "delivery_token": {"$ne": None},
-        "is_manual_delivery": True,
+        "auto_cleanup": True,
     })
 
     total = deleted_s.deleted_count + deleted_r.deleted_count

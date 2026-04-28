@@ -8,6 +8,7 @@ import json
 from datetime import datetime, timedelta
 
 from app import database
+from app.utils.datetime_utils import get_ist_now_isoformat
 from app.models.session import UserSession, SessionCreate, SessionInfo
 from app.models.user import User
 from app.dependencies import get_current_user
@@ -36,7 +37,7 @@ async def create_session(request: Request, session_data: SessionCreate, current_
         user_id=session_data.user_id,
         username=session_data.username,
         full_name=session_data.full_name,
-        session_token=hash_string(session_data.session_token)[:16],  # Store hash, not full token
+        session_token=hash_string(session_data.session_token),  # Store full hash, not full token
         user_agent=session_data.user_agent,
         device_type=device_info["device_type"],
         browser=device_info["browser"],
@@ -101,7 +102,7 @@ async def get_all_sessions(
     current_token_hash = None
     if auth_header.startswith("Bearer "):
         token = auth_header[7:]
-        current_token_hash = hash_string(token)[:16]
+        current_token_hash = hash_string(token)
 
     # Convert to SessionInfo and mark current session
     result = []
@@ -154,7 +155,7 @@ async def get_user_sessions(
     current_token_hash = None
     if auth_header.startswith("Bearer "):
         token = auth_header[7:]
-        current_token_hash = hash_string(token)[:16]
+        current_token_hash = hash_string(token)
 
     result = []
     for s in sessions:
@@ -295,7 +296,7 @@ async def update_session_activity(
         return {"message": "No token found"}
 
     token = auth_header[7:]
-    token_hash = hash_string(token)[:16]
+    token_hash = hash_string(token)
 
     # Update last activity
     await database.db.sessions.update_one(
@@ -304,7 +305,7 @@ async def update_session_activity(
             "user_id": current_user.get("id"),
             "is_active": True
         },
-        {"$set": {"last_activity": datetime.utcnow().isoformat()}}
+        {"$set": {"last_activity": get_ist_now_isoformat()}}
     )
 
     return {"message": "Activity updated"}

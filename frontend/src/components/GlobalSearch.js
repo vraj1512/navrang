@@ -133,9 +133,12 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
           get(`/invoices/search?q=${q}`).catch(() => []),
           get(`/customers?search=${q}&page_size=5`).catch(() => ({ customers: [] })),
         ]);
-        setInvoiceResults((Array.isArray(invRes) ? invRes : invRes?.data || []).slice(0, 5));
+        const rawInvoices = (Array.isArray(invRes) ? invRes : invRes?.data || []);
+        const safeInvoices = rawInvoices.filter(inv => inv && inv.id);
+        setInvoiceResults(safeInvoices.slice(0, 5));
         const custs = custRes?.customers || custRes?.data?.customers || [];
-        setCustomerResults(Array.isArray(custs) ? custs.slice(0, 5) : []);
+        const safeCustomers = (Array.isArray(custs) ? custs : []).filter(c => c && c.id);
+        setCustomerResults(safeCustomers.slice(0, 5));
       } catch {
         setInvoiceResults([]);
         setCustomerResults([]);
@@ -332,8 +335,8 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                             <Receipt size={14} className="text-emerald-600" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-semibold text-gray-800 truncate">{inv.invoice_number || 'Draft'}</div>
-                            <div className="text-xs text-gray-400 truncate">{inv.customer_name} · ₹{(inv.grand_total || 0).toLocaleString('en-IN')}</div>
+                            <div className="text-sm font-semibold text-gray-800 truncate">{inv?.invoice_number || 'Draft'}</div>
+                            <div className="text-xs text-gray-400 truncate">{inv?.customer_name || 'Unknown'} · ₹{(inv?.grand_total || 0).toLocaleString('en-IN')}</div>
                           </div>
                         </button>
                       ))}

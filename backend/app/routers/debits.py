@@ -121,7 +121,9 @@ async def get_customer_debits(
     return result
 
 @router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
+@limiter.limit("30/minute")
 async def record_debit_payment(
+    request: Request,
     debit_id: str,
     payment: CustomerDebitPaymentCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))

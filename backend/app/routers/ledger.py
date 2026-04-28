@@ -15,10 +15,16 @@ from app.dependencies import require_ledger_access
 from app.services.cache_service import get_cached, set_cached
 from app.utils.audit import create_audit_log
 
+# Rate limiter (same pattern as settlements.py)
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+limiter = Limiter(key_func=get_remote_address)
+
 router = APIRouter()
 
 
 @router.get("/ledger", response_model=List[LedgerSummary])
+@limiter.limit("30/minute")
 async def get_ledger(
     request: Request,
     current_user: dict = Depends(require_ledger_access)
@@ -81,7 +87,7 @@ async def get_ledger(
 
         # Execute aggregation (processes ALL entries in one efficient query)
         entry_totals_cursor = database.db.jewellery_entries.aggregate(entry_aggregation)
-        entry_totals_list = await entry_totals_cursor.to_list(length=None)
+        entry_totals_list = await entry_totals_cursor.to_list(50000)
 
         # Convert to dict for fast lookup
         entry_totals = {
@@ -101,7 +107,7 @@ async def get_ledger(
         ]
 
         settlement_groups_cursor = database.db.settlements.aggregate(settlement_aggregation)
-        settlement_groups_list = await settlement_groups_cursor.to_list(length=None)
+        settlement_groups_list = await settlement_groups_cursor.to_list(50000)
 
         # Convert to dict for fast lookup
         settlement_groups = {
@@ -130,7 +136,7 @@ async def get_ledger(
         ]
 
         returns_cursor = database.db.supplier_returns.aggregate(return_aggregation)
-        returns_list = await returns_cursor.to_list(length=None)
+        returns_list = await returns_cursor.to_list(50000)
 
         # Convert to dict for fast lookup
         supplier_returns = {
@@ -141,7 +147,7 @@ async def get_ledger(
         # Get all suppliers (removed 1000 limit - fetch all)
         # Soft delete: Only include non-deleted suppliers in ledger
         suppliers_cursor = database.db.suppliers.find({"deleted_at": None})
-        suppliers = await suppliers_cursor.to_list(length=None)
+        suppliers = await suppliers_cursor.to_list(5000)
 
         # Build ledger summary
         ledger = []
@@ -191,10 +197,12 @@ async def get_ledger(
                 total_cash_pending=round(total_cash, 2)
             ))
 
-        # CRITICAL FIX #34: Cache the result for 120 seconds (2 minutes)
+        # Cache the global ledger for 30 minutes — entries and settlements change at most
+        # 10-50 times per day, so 30 min TTL dramatically reduces DB load.
+        # Cache is invalidated immediately on any write (create/update/delete settlement or entry).
         # FIX: Convert Pydantic models to dicts before caching to prevent serialization issues
         ledger_dicts = [item.dict() for item in ledger]
-        await set_cached(cache_key, ledger_dicts, ttl=120)
+        await set_cached(cache_key, ledger_dicts, ttl=1800)
 
         return ledger
 
@@ -231,7 +239,7 @@ async def get_supplier_ledger(
         all_entries = await database.db.jewellery_entries.find({
             "items.supplier_id": supplier_id,
             "status": {"$ne": "deleted"}
-        }).sort("entry_date", -1).to_list(None)
+        }).sort("entry_date", -1).to_list(50000)
 
         # Process entries and calculate totals
         entry_details = []
@@ -289,7 +297,7 @@ async def get_supplier_ledger(
 
         # Get settlements (removed 1000 limit - fetch all)
         settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
-        settlements = await settlements_cursor.to_list(length=None)
+        settlements = await settlements_cursor.to_list(50000)
         settlement_details = []
 
         for settlement in settlements:
@@ -372,7 +380,7 @@ async def get_supplier_ledger(
             "supplier_id": supplier_id,
             "deleted_at": None  # Exclude soft-deleted returns
         }).sort("return_date", -1)
-        returns = await returns_cursor.to_list(length=None)
+        returns = await returns_cursor.to_list(50000)
         return_details = []
 
         for return_doc in returns:
@@ -457,8 +465,9 @@ async def get_supplier_ledger(
             }
         }
 
-        # Cache result for 5 minutes
-        await set_cached(cache_key, result, ttl=300)
+        # Cache per-supplier ledger for 1 hour — supplier-specific view changes
+        # even less frequently than the global view. Invalidated on any write.
+        await set_cached(cache_key, result, ttl=3600)
 
         return result
 
