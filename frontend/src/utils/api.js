@@ -124,24 +124,31 @@ export const patch = (url, data) => apiCall('PATCH', url, data);
 export const del = (url) => apiCall('DELETE', url);
 
 // File upload with FormData (multipart/form-data)
+// Uses native fetch instead of axios — axios mangles the Content-Type boundary
+// when default headers are present. fetch lets the browser set it correctly.
 export const postFormData = async (url, formData) => {
   try {
-    // Do NOT set Content-Type manually — browser must auto-set it with the
-    // multipart boundary (e.g. "multipart/form-data; boundary=----XYZ").
-    // Explicitly overriding it strips the boundary and breaks server parsing.
-    const response = await apiClient.post(url, formData, {
-      headers: { 'Content-Type': undefined },
-      transformRequest: (data, headers) => {
-        delete headers['Content-Type'];
-        return data;
-      },
+    const response = await fetch(`${API_BASE_URL}/api${url}`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+      // Do NOT set Content-Type — browser auto-sets "multipart/form-data; boundary=..."
     });
-    return response;
-  } catch (error) {
-    if (error.response?.status === 401) {
+    if (response.status === 401) {
       window.location.href = '/login';
     }
-    error.sanitizedMessage = sanitizeErrorMessage(error);
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      const error = new Error(errData.detail || 'Upload failed');
+      error.response = { status: response.status, data: errData };
+      error.sanitizedMessage = sanitizeErrorMessage(error);
+      throw error;
+    }
+    return await response.json();
+  } catch (error) {
+    if (!error.sanitizedMessage) {
+      error.sanitizedMessage = sanitizeErrorMessage(error);
+    }
     throw error;
   }
 };
