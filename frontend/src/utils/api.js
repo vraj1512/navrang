@@ -126,10 +126,15 @@ export const del = (url) => apiCall('DELETE', url);
 // File upload with FormData (multipart/form-data)
 export const postFormData = async (url, formData) => {
   try {
+    // Do NOT set Content-Type manually — browser must auto-set it with the
+    // multipart boundary (e.g. "multipart/form-data; boundary=----XYZ").
+    // Explicitly overriding it strips the boundary and breaks server parsing.
     const response = await apiClient.post(url, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
+      headers: { 'Content-Type': undefined },
+      transformRequest: (data, headers) => {
+        delete headers['Content-Type'];
+        return data;
+      },
     });
     return response;
   } catch (error) {

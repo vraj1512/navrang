@@ -208,11 +208,7 @@ export default function POS() {
     if (!customer.whatsapp.trim()) e.whatsapp = 'Required';
     else if (!/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
     if (customer.phone && !/^\d{10}$/.test(customer.phone)) e.phone = '10 digits';
-    if (!customer.address.trim()) e.address = 'Required';
-    if (!customer.city.trim()) e.city = 'Required';
-    if (!customer.state) e.state = 'Required';
-    if (!customer.pincode.trim()) e.pincode = 'Required';
-    else if (!/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
+    if (customer.pincode.trim() && !/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
     if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) e.aadhar = '12 digits';
     if (customer.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(customer.pan.toUpperCase())) e.pan = 'ABCDE1234F';
     setErrors(e); return !Object.keys(e).length;
@@ -487,10 +483,10 @@ export default function POS() {
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📍 Address</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Input label="Address" required className="sm:col-span-2" value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} error={errors.address} />
+                    <Input label="Address" className="sm:col-span-2" value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} />
                     <Input label="Village / Town" value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} />
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">City <span className="text-emerald-600">*</span></label>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">City</label>
                       <input
                         list="city-list"
                         value={customer.city}
@@ -507,12 +503,12 @@ export default function POS() {
                       </datalist>
                       {errors.city && <p className="text-[11px] text-red-500 mt-0.5">{errors.city}</p>}
                     </div>
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">State <span className="text-emerald-600">*</span></label>
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">State</label>
                       <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">
                         <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
                       </select></div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">PIN Code <span className="text-emerald-600">*</span></label>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">PIN Code</label>
                       <input
                         value={customer.pincode}
                         onChange={async e => {
@@ -582,7 +578,12 @@ export default function POS() {
               </div>
 
               {!showForm ? (
-                <button onClick={() => { setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(true); }}
+                <button onClick={() => {
+                  const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
+                  const defaultRate = purityMap[EMPTY_ITEM.purity];
+                  setEditing({ ...EMPTY_ITEM, metal_rate: defaultRate ? String(defaultRate) : '' });
+                  setEditIdx(null); setShowForm(true);
+                }}
                   className="w-full border-2 border-emerald-300 border-dashed rounded-xl py-3 text-emerald-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors">
                   <Plus size={16} /> Add Item Manually
                 </button>
