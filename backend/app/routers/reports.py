@@ -4,13 +4,12 @@ Advanced Reporting API Routes
 PHASE 6: Business intelligence and analytics reports
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now, IST
 from typing import Optional
 import logging
 
 from app import database
-from app.models.user import UserRole
 from app.dependencies import require_report_access
 
 from slowapi import Limiter

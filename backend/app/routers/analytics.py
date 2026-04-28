@@ -3,9 +3,8 @@ Analytics & Dashboard Metrics API Routes
 Business intelligence and dashboard statistics
 """
 from fastapi import APIRouter, Depends, HTTPException
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
-from typing import Dict, List, Any
 import logging
 
 # Import dependencies from app/

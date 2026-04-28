@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Filter, RefreshCw, ChevronDown, Calendar } from 'lucide-react';
+import { Search, Plus, Filter, RefreshCw, Calendar } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';

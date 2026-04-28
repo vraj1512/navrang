@@ -5,12 +5,10 @@ No authentication required - accessed by suppliers/customers scanning QR codes
 """
 from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.responses import HTMLResponse
-from datetime import datetime
 from app.utils.datetime_utils import get_ist_now_isoformat
 from html import escape as html_escape
 import logging
 import secrets
-import io
 import re
 
 # 🔒 SECURITY FIX: Import Limiter for rate limiting public delivery endpoints
@@ -134,8 +132,6 @@ async def lookup_voucher_by_suffix(voucher_input: str):
     - New format: NJ/200226/001 (voucher_number)
     - Old format: C78A0C (last 6 chars of UUID)
     """
-    import re
-
     voucher_input = voucher_input.strip()
 
     if len(voucher_input) < 4:

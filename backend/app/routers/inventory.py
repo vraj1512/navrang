@@ -17,7 +17,7 @@ Endpoints:
 """
 
 from fastapi import APIRouter, HTTPException, Depends
-from typing import List, Optional
+from typing import Optional
 from pymongo import ReturnDocument
 from app import database
 from app.database import db
@@ -28,7 +28,6 @@ from app.models.inventory import (
     GoldInventoryBalance,
     InventoryTransaction,
     CreateInventoryTransactionRequest,
-    InventoryBalanceSnapshot,
     TransactionType
 )
 from app.utils.datetime_utils import get_ist_now_isoformat

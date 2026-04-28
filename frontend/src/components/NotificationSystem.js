@@ -88,7 +88,7 @@ const NotificationSystem = () => {
   // Approve/Reject functions
   const handleApprove = async (approvalId) => {
     try {
-      const response = await apiClient.post(`/approvals/${approvalId}/approve`, {});
+      await apiClient.post(`/approvals/${approvalId}/approve`, {});
       toast.success('Entry approved successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();
@@ -108,7 +108,7 @@ const NotificationSystem = () => {
 
   const handleReject = async (approvalId, reason) => {
     try {
-      const response = await apiClient.post(`/approvals/${approvalId}/reject`, { reason });
+      await apiClient.post(`/approvals/${approvalId}/reject`, { reason });
       toast.success('Entry rejected successfully!');
       fetchPendingApprovals();
       fetchNotificationCount();

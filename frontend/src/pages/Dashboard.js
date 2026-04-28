@@ -13,9 +13,9 @@ import { get } from '../utils/api';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
-  TrendingUp, ChevronRight, IndianRupee, LayoutGrid, Activity,
+  TrendingUp, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronDown, CheckCircle2, Box, Wallet, Truck, Clock, CheckCircle, AlertCircle
+  Fingerprint, Trash2, ChevronDown, Wallet, Truck, Clock, CheckCircle, AlertCircle
 } from 'lucide-react';
 
 /**
@@ -25,7 +25,7 @@ import {
  */
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, logout, isAdmin, isStaff, isKarigar, authReady } = useAuth();
+  const { user, logout, isAdmin, isKarigar, authReady } = useAuth();
   const { restricted, deactivateViewMode } = useViewMode();
 
   // Layer 6: Hidden tap-5x exit gesture on shop name
@@ -91,7 +91,7 @@ const Dashboard = () => {
       return;
     }
     // Admin stays on main dashboard
-  }, [navigate, user, isAdmin, isStaff, isKarigar, authReady]); // 🔧 FIX: Added authReady and user to dependencies so redirect logic re-runs when auth/user changes
+  }, [navigate, user, isAdmin, isKarigar, authReady]); // 🔧 FIX: Added authReady and user to dependencies so redirect logic re-runs when auth/user changes
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
     if (saved !== null) return saved === 'true';

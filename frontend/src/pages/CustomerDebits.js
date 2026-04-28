@@ -7,7 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import {
   ArrowLeft, CreditCard, Plus, DollarSign, Calendar,
-  CheckCircle2, AlertCircle, Search, IndianRupee
+  CheckCircle2, AlertCircle, Search
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../utils/api';
@@ -57,7 +57,6 @@ const CustomerDebits = () => {
       const data = await get(url);
       setDebits(data.items || []);
     } catch (error) {
-      console.error('Fetch debits error:', error);
       toast.error('Failed to load debits');
     } finally {
       setLoading(false);
@@ -93,7 +92,6 @@ const CustomerDebits = () => {
       setShowCustomerDropdown(false);
       fetchDebits();
     } catch (error) {
-      console.error('Create debit error:', error);
       toast.error('Failed to create debit');
     }
   };
@@ -119,7 +117,6 @@ const CustomerDebits = () => {
       toast.success('Payment recorded successfully');
       fetchDebits();
     } catch (error) {
-      console.error('Record payment error:', error);
       toast.error('Failed to record payment');
     }
   };

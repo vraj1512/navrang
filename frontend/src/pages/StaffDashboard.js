@@ -8,7 +8,7 @@ import GlobalSearch from '../components/GlobalSearch';
 import NotificationSystem from '../components/NotificationSystem';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut, IndianRupee,
-  PlusCircle, Sparkles, Moon, Sun, ChevronRight, Camera,
+  PlusCircle, Sparkles, Moon, Sun, Camera,
   LayoutGrid, Activity, ShoppingCart, Truck, FileText,
   Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins, Wallet
 } from 'lucide-react';

@@ -3,8 +3,7 @@ Customer Management API Routes
 Customer CRUD, sales entries, and balance tracking
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone, date
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
 import logging
 import re

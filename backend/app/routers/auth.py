@@ -3,17 +3,15 @@ Authentication API Routes
 Login, logout, and user authentication endpoints
 """
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie
-from datetime import datetime, timezone, timedelta
-from typing import List, Union, Optional
+from datetime import datetime, timedelta
+from typing import Optional
 import logging
-import os
 
 # Import dependencies from app/
 from app import database
-from app.models.user import User, UserLogin, Token, LoginResponse
+from app.models.user import User, UserLogin, LoginResponse
 from app.utils.security import (
     verify_password,
-    validate_password_complexity,
     create_access_token
 )
 from app.utils.audit import create_audit_log
@@ -88,7 +86,6 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     # NEW: Check login time restrictions (if set)
     if user and user.get("allowed_login_start") and user.get("allowed_login_end"):
         from app.utils.datetime_utils import get_ist_now
-        from datetime import datetime
 
         current_ist = get_ist_now()
         current_time_str = current_ist.strftime('%H:%M')

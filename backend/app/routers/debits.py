@@ -3,8 +3,8 @@ Customer Debits API Routes
 Customer debt tracking and payment management
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone, date
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from datetime import date
+from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
 import logging
 import uuid

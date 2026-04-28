@@ -3,8 +3,7 @@ Jewellery Entries API Routes
 Jewellery entry management with supplier validation
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from datetime import datetime, timezone
-from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union
 import logging
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper URL parsing for security
@@ -18,7 +17,6 @@ from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role, require_jewellery_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
-from app.config import Config
 import os
 
 # Import rate limiter from main server
