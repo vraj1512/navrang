@@ -59,6 +59,9 @@ from .ai_agent import router as ai_agent_router
 # 💵 ADVANCE PAYMENTS
 from .advance import router as advance_router
 
+# ⚙️ APP SETTINGS
+from .settings import router as settings_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -106,4 +109,6 @@ __all__ = [
     "ai_agent_router",
     # ADVANCE PAYMENTS
     "advance_router",
+    # APP SETTINGS
+    "settings_router",
 ]
