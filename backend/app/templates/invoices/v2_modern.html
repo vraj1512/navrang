@@ -181,7 +181,7 @@
   <!-- ITEMS -->
   <div class="items-hd">
     <h3>Particulars of Jewellery</h3>
-    <div class="badge">{{ inv.items|length }} Items · HSN 7113</div>
+    <div class="badge">{{ inv.line_items|length }} Items · HSN 7113</div>
   </div>
   <table class="items">
     <colgroup><col style="width:6mm"/><col/><col style="width:13mm"/><col style="width:10mm"/><col style="width:14mm"/><col style="width:14mm"/><col style="width:18mm"/><col style="width:16mm"/><col style="width:22mm"/></colgroup>
@@ -196,7 +196,7 @@
       </tr>
     </thead>
     <tbody>
-      {% for item in inv.items %}
+      {% for item in inv.line_items %}
       <tr>
         <td class="idx">{{ loop.index }}</td>
         <td>
