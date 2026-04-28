@@ -310,11 +310,13 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {(() => {
                 const paidTotal = draftPays.reduce((s, p) => s + (p.amount || 0), 0);
                 const invoiceTotal = detail?.grand_total || invoice.grand_total || 0;
-                const diff = invoiceTotal - paidTotal;
+                const advanceUsed = detail?.advance_amount || invoice.advance_amount || 0;
+                const diff = invoiceTotal - paidTotal - advanceUsed;
                 return (
                   <div className={`mt-1.5 text-[9px] font-semibold ${Math.abs(diff) < 1 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    Paid: ₹{fmt(paidTotal)} / Total: ₹{fmt(invoiceTotal)}
+                    Paid: ₹{fmt(paidTotal)}{advanceUsed > 0 && ` + Advance: ₹${fmt(advanceUsed)}`} / Total: ₹{fmt(invoiceTotal)}
                     {Math.abs(diff) >= 1 && <span className="ml-1">({diff > 0 ? `₹${fmt(diff)} still due` : `₹${fmt(-diff)} overpaid`})</span>}
+                    {Math.abs(diff) < 1 && <span className="ml-1">✓ Fully paid</span>}
                   </div>
                 );
               })()}
