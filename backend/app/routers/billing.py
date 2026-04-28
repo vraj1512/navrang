@@ -4,7 +4,7 @@ Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
 import logging
@@ -1132,6 +1132,236 @@ async def download_invoice_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"inline; filename={filename}"}
     )
+
+
+# ── HTML Invoice (browser-printable, themeable) ───────────────────────────────
+
+@router.get("/invoices/{invoice_id}/html", response_class=HTMLResponse)
+async def get_invoice_html(
+    invoice_id: str,
+    theme: int = Query(default=1, ge=1, le=3),
+    current_user: dict = Depends(get_current_user)
+):
+    """Render invoice as HTML using the selected theme template. Open in browser and print."""
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    import os
+
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # Load theme from DB setting if theme param is default (1)
+    if theme == 1:
+        setting = await database.db.settings.find_one({"key": "invoice_theme"})
+        if setting:
+            theme = setting.get("value", 1)
+
+    # ── Helper: format Indian currency ──
+    def fmt_inr(n):
+        if n is None:
+            return "0.00"
+        return f"{float(n):,.2f}"
+
+    # ── Helper: number to words (Indian) ──
+    def num_to_words(n: float) -> str:
+        ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+                'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+                'Seventeen', 'Eighteen', 'Nineteen']
+        tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+        n = int(round(abs(float(n or 0))))
+        if n == 0:
+            return "Zero"
+
+        def two_digits(num):
+            if num < 20:
+                return ones[num]
+            return tens[num // 10] + ('' if num % 10 == 0 else ' ' + ones[num % 10])
+
+        def three_digits(num):
+            if num >= 100:
+                return ones[num // 100] + ' Hundred' + ('' if num % 100 == 0 else ' and ' + two_digits(num % 100))
+            return two_digits(num)
+
+        parts = []
+        if n >= 10000000:
+            parts.append(two_digits(n // 10000000) + ' Crore')
+            n %= 10000000
+        if n >= 100000:
+            parts.append(two_digits(n // 100000) + ' Lakh')
+            n %= 100000
+        if n >= 1000:
+            parts.append(two_digits(n // 1000) + ' Thousand')
+            n %= 1000
+        if n > 0:
+            parts.append(three_digits(n))
+        return 'Rupees ' + ' '.join(parts) + ' Only'
+
+    # ── Format invoice date ──
+    from datetime import datetime as _dt
+    raw_date = invoice.get("created_at", "")
+    try:
+        date_obj = _dt.fromisoformat(str(raw_date).replace('Z', '+00:00'))
+        invoice_date = date_obj.strftime('%d %B %Y')
+    except Exception:
+        invoice_date = str(raw_date)[:10] if raw_date else "—"
+
+    # ── Customer display name ──
+    prefix = invoice.get("customer_prefix", "")
+    name = invoice.get("customer_name", "")
+    customer_display_name = f"{prefix} {name}".strip() if prefix else name
+
+    # ── Father name ──
+    father_name = invoice.get("customer_father_name", "")
+    if father_name:
+        father_name = f"w/o or s/o {father_name}"
+
+    # ── Full address ──
+    addr_parts = [
+        invoice.get("customer_address", ""),
+        invoice.get("customer_village", ""),
+        invoice.get("customer_city", ""),
+        invoice.get("customer_state", ""),
+        invoice.get("customer_pincode", ""),
+    ]
+    customer_address_full = ", ".join(p for p in addr_parts if p)
+
+    # ── Items ──
+    items_data = []
+    total_qty = 0
+    total_gross = 0.0
+    total_net = 0.0
+    total_making = 0.0
+    subtotal_raw = 0.0
+
+    for item in invoice.get("items", []):
+        qty = item.get("qty", 1) or 1
+        gross = float(item.get("gross_weight", 0) or 0)
+        net = float(item.get("net_weight", 0) or 0)
+        rate = float(item.get("metal_rate", 0) or 0)
+        making = float(item.get("making_charge_amount", 0) or 0)
+        metal_val = float(item.get("metal_value", 0) or 0)
+        addons_total = float(item.get("addons_total", 0) or 0)
+
+        # Subtotal = metal + making + addons (before tax)
+        pre_tax = metal_val + making + addons_total
+
+        addons_formatted = []
+        for addon in item.get("addons", []):
+            amt = float(addon.get("amount", 0) or 0)
+            label = addon.get("label") or addon.get("addon_type", "")
+            qty_a = addon.get("quantity", "")
+            rate_a = addon.get("rate", "")
+            calc_text = f"{qty_a} × ₹ {rate_a}" if qty_a and rate_a else "flat charge"
+            addons_formatted.append({
+                "label": label,
+                "addon_type": addon.get("addon_type", ""),
+                "calc_text": calc_text,
+                "amount_formatted": fmt_inr(amt),
+            })
+
+        total_qty += qty
+        total_gross += gross
+        total_net += net
+        total_making += making
+        subtotal_raw += pre_tax
+
+        items_data.append({
+            "description": item.get("description", ""),
+            "sub_description": item.get("sub_description", ""),
+            "huid": item.get("huid", ""),
+            "qty": qty,
+            "purity": item.get("purity", "22K"),
+            "gross_weight": f"{gross:.3f}",
+            "net_weight": f"{net:.3f}",
+            "rate_per_10g": fmt_inr(rate * 10),
+            "making_formatted": fmt_inr(making),
+            "amount_formatted": fmt_inr(pre_tax),
+            "addons": addons_formatted,
+        })
+
+    # ── Totals ──
+    grand_total = float(invoice.get("grand_total", 0) or 0)
+    discount = float(invoice.get("discount_amount", 0) or 0)
+    advance = float(invoice.get("advance_amount", 0) or 0)
+    balance_due = float(invoice.get("balance_due", 0) or 0)
+    round_off = float(invoice.get("round_off", 0) or 0)
+
+    tax = invoice.get("tax_details", {}) or {}
+    cgst_total = float(tax.get("cgst_amount", 0) or 0)
+    sgst_total = float(tax.get("sgst_amount", 0) or 0)
+    if cgst_total == 0 and sgst_total == 0:
+        for item in invoice.get("items", []):
+            cgst_total += float(item.get("cgst_amount", 0) or 0)
+            sgst_total += float(item.get("sgst_amount", 0) or 0)
+
+    taxable = subtotal_raw - discount
+    total_paid = sum(float(p.get("amount", 0) or 0) for p in invoice.get("payments", []))
+
+    payments_data = []
+    for p in invoice.get("payments", []):
+        payments_data.append({
+            "mode": p.get("mode", ""),
+            "reference": p.get("reference", ""),
+            "amount_formatted": fmt_inr(float(p.get("amount", 0) or 0)),
+        })
+
+    # ── Mask PII for non-admin ──
+    aadhar = invoice.get("customer_aadhar", "") or ""
+    pan = invoice.get("customer_pan", "") or ""
+    if current_user.get("role") != "admin":
+        if len(aadhar) >= 4:
+            aadhar = "X" * (len(aadhar) - 4) + aadhar[-4:]
+        if len(pan) >= 5:
+            pan = "X" * 5 + pan[5:]
+
+    # ── Template context ──
+    ctx = {
+        "inv": {
+            "invoice_number": invoice.get("invoice_number") or "DRAFT",
+            "invoice_date": invoice_date,
+            "customer_display_name": customer_display_name,
+            "customer_father_name": father_name,
+            "customer_address_full": customer_address_full,
+            "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
+            "customer_aadhar": aadhar,
+            "customer_pan": pan,
+            "items": items_data,
+            "total_qty": total_qty,
+            "total_gross": f"{total_gross:.3f}",
+            "total_net": f"{total_net:.3f}",
+            "total_making": fmt_inr(total_making),
+            "subtotal_formatted": fmt_inr(subtotal_raw),
+            "discount_amount": discount,
+            "discount_formatted": fmt_inr(discount),
+            "taxable_formatted": fmt_inr(taxable),
+            "cgst_formatted": fmt_inr(cgst_total),
+            "sgst_formatted": fmt_inr(sgst_total),
+            "round_off": round_off,
+            "round_off_formatted": (f"+{fmt_inr(round_off)}" if round_off >= 0 else fmt_inr(round_off)),
+            "grand_total_formatted": fmt_inr(grand_total),
+            "advance_amount": advance,
+            "advance_formatted": fmt_inr(advance),
+            "total_paid": total_paid,
+            "total_paid_formatted": fmt_inr(total_paid),
+            "balance_due_formatted": fmt_inr(balance_due),
+            "is_paid": balance_due <= 0.5,
+            "payments": payments_data,
+            "amount_in_words": num_to_words(grand_total),
+            "notes": invoice.get("notes", ""),
+        }
+    }
+
+    # ── Render template ──
+    template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
+    template_dir = os.path.abspath(template_dir)
+    template_names = {1: "v1_editorial.html", 2: "v2_modern.html", 3: "v3_heritage.html"}
+    template_file = template_names.get(theme, "v1_editorial.html")
+
+    env = Environment(loader=FileSystemLoader(template_dir))
+    template = env.get_template(template_file)
+    html_content = template.render(**ctx)
+
+    return HTMLResponse(content=html_content, status_code=200)
 
 
 # ── Certificate of Authenticity ───────────────────────────────────────────────

@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { get, put } from '../utils/api';
+import { useAuth } from '../contexts/AuthContext';
 
 const BILLING_SETTINGS = [
   { label: 'GST Rate', value: '3%', path: null, amber: false, info: 'GST is fixed at 3% for gold jewellery (HSN 7113). CGST 1.5% + SGST 1.5%.' },
@@ -73,7 +75,29 @@ function SettingsSection({ title, rows, navigate }) {
 
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [invoiceTheme, setInvoiceTheme] = useState(1);
+  const [themeLoading, setThemeLoading] = useState(false);
+
+  useEffect(() => {
+    get('/settings/invoice-theme').then(r => {
+      const data = r.data || r;
+      setInvoiceTheme(data.theme || 1);
+    }).catch(() => {});
+  }, []);
+
+  const handleThemeChange = async (themeNum) => {
+    if (user?.role !== 'admin') { toast.error('Only admins can change invoice theme'); return; }
+    setThemeLoading(true);
+    try {
+      await put(`/settings/invoice-theme?theme=${themeNum}`);
+      setInvoiceTheme(themeNum);
+      toast.success(`Invoice theme set to ${['', 'Editorial Luxury', 'Modern Minimal', 'Heritage Ledger'][themeNum]}`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to update theme');
+    } finally { setThemeLoading(false); }
+  };
 
   const handleLogout = () => {
     localStorage.clear();
@@ -103,6 +127,61 @@ export default function SettingsPage() {
           </div>
           <div className="font-bold text-gray-900 text-lg">Navrang Jewellers</div>
           <div className="text-sm text-gray-500">Junagadh, Gujarat</div>
+        </div>
+
+        {/* Invoice Theme Section */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-4">
+          <div className="px-5 py-4 border-b border-slate-100">
+            <h2 className="text-sm font-semibold text-slate-800">Invoice Theme</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Choose the visual style for your invoices and tax bills</p>
+          </div>
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {[
+              {
+                num: 1, name: 'Editorial Luxury', emoji: '🏛️',
+                desc: 'Cream paper, maroon & gold. Cormorant Garamond. Refined jewellery-house style.',
+                colors: ['#FDFAF3', '#5C0E1B', '#B58A3A'],
+              },
+              {
+                num: 2, name: 'Modern Minimal', emoji: '◼',
+                desc: 'Pure white, emerald accent. Fraunces + Inter Tight. Swiss grid, no ornaments.',
+                colors: ['#FFFFFF', '#047857', '#0E1614'],
+              },
+              {
+                num: 3, name: 'Heritage Ledger', emoji: '📜',
+                desc: 'Khata paper, double maroon frame, Tinos serif. ॥ श्री ॥ ribbon. Traditional feel.',
+                colors: ['#FBF6EA', '#6B0F1A', '#C9A24A'],
+              },
+            ].map(t => (
+              <button
+                key={t.num}
+                onClick={() => handleThemeChange(t.num)}
+                disabled={themeLoading || user?.role !== 'admin'}
+                className={`text-left p-3.5 rounded-xl border-2 transition-all ${
+                  invoiceTheme === t.num
+                    ? 'border-emerald-500 bg-emerald-50 shadow-sm'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                } ${user?.role !== 'admin' ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-lg">{t.emoji}</span>
+                  <span className="text-sm font-semibold text-slate-800">{t.name}</span>
+                  {invoiceTheme === t.num && (
+                    <span className="ml-auto text-[10px] font-bold px-2 py-0.5 bg-emerald-500 text-white rounded-full">ACTIVE</span>
+                  )}
+                </div>
+                <div className="flex gap-1.5 mb-2">
+                  {t.colors.map((c, i) => (
+                    <div key={i} className="w-5 h-5 rounded border border-slate-200" style={{backgroundColor: c}} />
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">{t.desc}</p>
+              </button>
+            ))}
+          </div>
+          {user?.role !== 'admin' && (
+            <div className="px-5 pb-3 text-xs text-slate-400">Only admins can change the invoice theme</div>
+          )}
         </div>
 
         {/* Sections */}

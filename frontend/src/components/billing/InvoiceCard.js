@@ -75,7 +75,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="Print" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/pdf`,'_blank')}/>
+              <Btn icon={Printer} label="Print" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html`,'_blank')}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               <Btn icon={Pencil} label="Date" onClick={() => {

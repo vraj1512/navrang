@@ -70,6 +70,8 @@ from app.routers import (
     ai_agent_router,
     # 💵 ADVANCE PAYMENTS
     advance_router,
+    # ⚙️ APP SETTINGS
+    settings_router,
 )
 
 # Validate configuration on startup
@@ -282,6 +284,9 @@ app.include_router(ai_agent_router, prefix="/api/ai-agent")
 
 # 💵 ADVANCE PAYMENTS
 app.include_router(advance_router, prefix="/api")
+
+# ⚙️ APP SETTINGS
+app.include_router(settings_router, prefix="/api")
 
 logging.info("✅ All API endpoints loaded across 35 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions)")
 
