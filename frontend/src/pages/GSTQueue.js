@@ -1,47 +1,161 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronUp, ChevronDown, Lock, RefreshCw, FileText, Trash2, User, Plus } from 'lucide-react';
-import { get, put, del } from '../utils/api';
+import { ChevronUp, ChevronDown, Lock, RefreshCw, FileText, Trash2, User, Plus,
+  AlertCircle, Phone, CheckCircle, X } from 'lucide-react';
+import { get, put, del, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
+// ── Outstanding tab helpers ───────────────────────────────────────────────────
+function groupByCustomer(invoices, debits) {
+  const map = {};
+  invoices.forEach(inv => {
+    const key = inv.customer_whatsapp || inv.customer_name || inv.id;
+    if (!map[key]) map[key] = { name: inv.customer_name, phone: inv.customer_whatsapp, invoices: [], debits: [], customerId: inv.customer_id };
+    map[key].invoices.push(inv);
+  });
+  debits.forEach(d => {
+    const key = d.customer_phone || d.customer_name || d.id;
+    if (!map[key]) map[key] = { name: d.customer_name, phone: d.customer_phone, invoices: [], debits: [], customerId: d.customer_id };
+    map[key].debits.push(d);
+  });
+  return Object.values(map).map(g => ({
+    ...g,
+    totalInvoice: g.invoices.reduce((s, i) => s + Math.max(0, i.balance_due || 0), 0),
+    totalDebit: g.debits.reduce((s, d) => s + (d.remaining_amount || 0), 0),
+  })).sort((a, b) => (b.totalInvoice + b.totalDebit) - (a.totalInvoice + a.totalDebit));
+}
+
+function CollectModal({ invoice, onClose, onDone }) {
+  const [amount, setAmount] = useState(String(Math.round(invoice.balance_due || 0)));
+  const [mode, setMode] = useState('Cash');
+  const [ref, setRef] = useState('');
+  const [saving, setSaving] = useState(false);
+  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
+
+  const save = async () => {
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0) { toast.error('Enter a valid amount'); return; }
+    if (amt > (invoice.balance_due || 0) + 1) { toast.error(`Cannot collect more than due (${fmt(invoice.balance_due)})`); return; }
+    setSaving(true);
+    try {
+      const detail = await get(`/invoices/${invoice.id}`).then(r => r.data || r);
+      const existingPays = detail.payments || [];
+      await put(`/invoices/${invoice.id}`, {
+        payments: [...existingPays, { method: mode, reference_number: ref || null, amount: amt }],
+        balance_due: Math.max(0, (invoice.balance_due || 0) - amt),
+      });
+      toast.success(`Collected ${fmt(amt)} from ${invoice.customer_name}`);
+      onDone();
+    } catch (e) {
+      toast.error(e?.sanitizedMessage || 'Failed to record payment');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="font-bold text-gray-900">Collect Payment</div>
+            <div className="text-xs text-gray-500">{invoice.invoice_number} · {invoice.customer_name}</div>
+          </div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+        <div className="text-center mb-4 py-3 bg-amber-50 rounded-xl">
+          <div className="text-xs text-amber-600 font-medium">Outstanding</div>
+          <div className="text-2xl font-bold text-amber-700">{fmt(invoice.balance_due)}</div>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Amount Collecting (₹)</label>
+            <input type="number" value={amount} onChange={e => setAmount(e.target.value)}
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Payment Mode</label>
+            <select value={mode} onChange={e => setMode(e.target.value)}
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-emerald-400">
+              {PAY_MODES.map(m => <option key={m}>{m}</option>)}
+            </select>
+          </div>
+          {mode !== 'Cash' && (
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Reference / UTR</label>
+              <input value={ref} onChange={e => setRef(e.target.value)} placeholder="Transaction ID"
+                className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+            </div>
+          )}
+          <button onClick={save} disabled={saving}
+            className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            <CheckCircle size={16} /> {saving ? 'Saving...' : `Collect ${fmt(parseFloat(amount) || 0)}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
 export default function GSTQueue() {
   const navigate = useNavigate();
+  const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
+  const [outstanding, setOutstanding] = useState([]);
+  const [debits, setDebits] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(null); // track which item is being finalized
+  const [busy, setBusy] = useState(null);
+  const [collectInv, setCollectInv] = useState(null); // invoice being collected
 
   const fetchQueue = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const res = await get('/invoices/queue');
       const data = res.data || res;
       setQueue(Array.isArray(data) ? data : []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load pending estimates');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchQueue(); }, [fetchQueue]);
+  const fetchOutstanding = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [invRes, debitRes] = await Promise.allSettled([
+        get('/invoices?status=Finalized&has_balance=true&limit=200'),
+        get('/customer-debits?status=active&limit=200'),
+      ]);
+      const invs = invRes.status === 'fulfilled' ? (invRes.value.data || invRes.value).invoices || [] : [];
+      const dbs = debitRes.status === 'fulfilled' ? (debitRes.value.data || debitRes.value).debits || [] : [];
+      setOutstanding(invs);
+      setDebits(dbs);
+    } catch {
+      toast.error('Failed to load outstanding');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'estimates') fetchQueue();
+    else fetchOutstanding();
+  }, [tab, fetchQueue, fetchOutstanding]);
 
   const moveUp = async (idx) => {
     if (idx <= 0) return;
     const arr = [...queue];
     [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
     setQueue(arr);
-    // Persist new order
-    try {
-      await put('/invoices/queue/reorder', arr.map(q => q.id));
-    } catch {
-      toast.error('Failed to save order');
-      fetchQueue();
-    }
+    try { await put('/invoices/queue/reorder', arr.map(q => q.id)); }
+    catch { toast.error('Failed to save order'); fetchQueue(); }
   };
 
   const moveDown = async (idx) => {
@@ -49,12 +163,8 @@ export default function GSTQueue() {
     const arr = [...queue];
     [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
     setQueue(arr);
-    try {
-      await put('/invoices/queue/reorder', arr.map(q => q.id));
-    } catch {
-      toast.error('Failed to save order');
-      fetchQueue();
-    }
+    try { await put('/invoices/queue/reorder', arr.map(q => q.id)); }
+    catch { toast.error('Failed to save order'); fetchQueue(); }
   };
 
   const finalize = async (item) => {
@@ -67,20 +177,19 @@ export default function GSTQueue() {
       fetchQueue();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to finalize');
-    } finally {
-      setBusy(null);
-    }
+    } finally { setBusy(null); }
   };
 
   const remove = async (item) => {
     if (!window.confirm(`Delete estimate for "${item.customer_name}"? Cannot undo.`)) return;
-    try {
-      await del(`/invoices/${item.id}`);
-      toast.success('Deleted');
-      fetchQueue();
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Failed to delete');
-    }
+    try { await del(`/invoices/${item.id}`); toast.success('Deleted'); fetchQueue(); }
+    catch (e) { toast.error(e?.response?.data?.detail || 'Failed to delete'); }
+  };
+
+  const whatsapp = (phone, name, amount) => {
+    if (!phone) { toast.error('No WhatsApp number for this customer'); return; }
+    const msg = `Namaskar ${name},\n\nNavrang Jewellers thi yaad dilavaie che ke tamaro ₹${Math.round(amount).toLocaleString('en-IN')} baki chhe.\n\nMaherbani kari jaldi aavi ne payment karo.\n\nNavrang Jewellers\n+91-9429420243`;
+    window.open(`https://wa.me/91${phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   const totalValue = queue.reduce((s, q) => s + (q.grand_total || 0), 0);
@@ -89,140 +198,258 @@ export default function GSTQueue() {
     return s + (tax.cgst_amount || 0) + (tax.sgst_amount || 0);
   }, 0);
 
+  const grouped = groupByCustomer(outstanding, debits);
+  const totalOutstanding = grouped.reduce((s, g) => s + g.totalInvoice + g.totalDebit, 0);
+
   return (
     <AppLayout>
       <BillingPipeline active="gst" />
 
-      {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-sm font-bold">{queue.length}</div>
-          <div>
-            <h1 className="font-bold text-gray-900 text-xl">Pending Estimates</h1>
-            <p className="text-sm text-gray-500">Reorder before finalizing to control invoice number series</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button onClick={fetchQueue} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
-            <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button onClick={() => navigate('/pos')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
-            <Plus size={16} /> New Invoice
-          </button>
-        </div>
+      {/* Tabs */}
+      <div className="flex border-b border-gray-200 bg-white">
+        <button onClick={() => setTab('estimates')}
+          className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-gray-500 hover:text-gray-700'}`}>
+          Pending Estimates {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
+        </button>
+        <button onClick={() => setTab('outstanding')}
+          className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-red-500 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}>
+          <AlertCircle size={14} /> Udhaar / Outstanding
+          {grouped.length > 0 && <span className="bg-red-100 text-red-700 text-xs px-1.5 py-0.5 rounded-full">{grouped.length}</span>}
+        </button>
       </div>
 
-      {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-        <span className="font-bold text-gray-900 text-base">Pending Estimates</span>
-        <div className="flex items-center gap-2">
-          <button onClick={fetchQueue} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
-            <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* Stats banner */}
-      {queue.length > 0 && (
-        <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-4 md:px-6 py-2.5">
-          <div className="flex items-center justify-between text-white">
-            <span className="text-sm font-semibold">{queue.length} pending</span>
-            <span className="text-sm font-medium">{fmt(totalValue)} value · {fmt(totalGST)} GST</span>
+      {/* ═══ ESTIMATES TAB ═══ */}
+      {tab === 'estimates' && (
+        <>
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-sm font-bold">{queue.length}</div>
+              <div>
+                <h1 className="font-bold text-gray-900 text-xl">Pending Estimates</h1>
+                <p className="text-sm text-gray-500">Reorder before finalizing to control invoice number series</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={fetchQueue} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
+                <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+              <button onClick={() => navigate('/pos')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+                <Plus size={16} /> New Invoice
+              </button>
+            </div>
           </div>
-        </div>
+          <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
+            <span className="font-bold text-gray-900 text-base">Pending Estimates</span>
+            <button onClick={fetchQueue} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
+              <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          {queue.length > 0 && (
+            <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-4 md:px-6 py-2.5">
+              <div className="flex items-center justify-between text-white">
+                <span className="text-sm font-semibold">{queue.length} pending</span>
+                <span className="text-sm font-medium">{fmt(totalValue)} value · {fmt(totalGST)} GST</span>
+              </div>
+            </div>
+          )}
+          <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
+            {loading && queue.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <RefreshCw size={24} className="animate-spin mb-3" />
+                <span className="text-sm">Loading queue...</span>
+              </div>
+            )}
+            {!loading && queue.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <FileText size={32} className="mb-3 opacity-50" />
+                <span className="text-sm font-medium">No pending estimates</span>
+                <span className="text-xs mt-1">Save an invoice as "Estimate" from POS to see it here</span>
+              </div>
+            )}
+            <div className="flex flex-col gap-3">
+              {queue.map((item, idx) => (
+                <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                  <div className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex flex-col items-center gap-0.5 flex-shrink-0 pt-1">
+                        <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronUp size={16} /></button>
+                        <span className="text-xs font-bold text-gray-400 w-6 text-center">#{idx + 1}</span>
+                        <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
+                          <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {(item.items || []).length} item{(item.items || []).length !== 1 ? 's' : ''}
+                          {' · '}{new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          {item.customer_whatsapp && ` · ${item.customer_whatsapp}`}
+                        </div>
+                        {item.notes && <div className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</div>}
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="font-bold text-emerald-600 text-base">{fmt(item.grand_total)}</div>
+                        {(item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0) > 0 && (
+                          <div className="text-[10px] text-gray-400">GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}</div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-100">
+                      <button onClick={() => finalize(item)} disabled={busy === item.id}
+                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50">
+                        <Lock size={11} /> {busy === item.id ? 'Finalizing...' : 'Finalize'}
+                      </button>
+                      <button onClick={() => navigate(`/pos?resume=${item.id}`)}
+                        className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <Plus size={11} /> Continue
+                      </button>
+                      <button onClick={() => remove(item)} className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <Trash2 size={11} /> Delete
+                      </button>
+                      {item.customer_id && (
+                        <button onClick={() => navigate(`/customer/${item.customer_id}`)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                          <User size={11} /> Customer
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {queue.length > 0 && (
+              <div className="mt-4 text-xs text-gray-400 text-center">
+                Reorder estimates before finalizing to control invoice number series.<br />
+                Finalize assigns a permanent NJ/1/INV/XXXX number.
+              </div>
+            )}
+          </div>
+        </>
       )}
 
-      <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
-        {/* Loading */}
-        {loading && queue.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-            <RefreshCw size={24} className="animate-spin mb-3" />
-            <span className="text-sm">Loading queue...</span>
+      {/* ═══ OUTSTANDING TAB ═══ */}
+      {tab === 'outstanding' && (
+        <>
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-red-600 text-sm font-bold">{grouped.length}</div>
+              <div>
+                <h1 className="font-bold text-gray-900 text-xl">Udhaar / Outstanding</h1>
+                <p className="text-sm text-gray-500">Finalized invoices with pending balance + customer debits</p>
+              </div>
+            </div>
+            <button onClick={fetchOutstanding} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
+              <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
-        )}
 
-        {/* Empty state */}
-        {!loading && queue.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-            <FileText size={32} className="mb-3 opacity-50" />
-            <span className="text-sm font-medium">No pending estimates</span>
-            <span className="text-xs mt-1">Save an invoice as "Estimate" from POS to see it here</span>
-          </div>
-        )}
+          {grouped.length > 0 && (
+            <div className="bg-gradient-to-r from-red-500 to-red-600 px-4 md:px-6 py-2.5">
+              <div className="flex items-center justify-between text-white">
+                <span className="text-sm font-semibold">{grouped.length} customers owe money</span>
+                <span className="text-sm font-bold">{fmt(totalOutstanding)} total due</span>
+              </div>
+            </div>
+          )}
 
-        {/* Queue items */}
-        <div className="flex flex-col gap-3">
-          {queue.map((item, idx) => (
-            <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="p-4">
-                <div className="flex items-start gap-3">
-                  {/* Rank + reorder */}
-                  <div className="flex flex-col items-center gap-0.5 flex-shrink-0 pt-1">
-                    <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5">
-                      <ChevronUp size={16} />
-                    </button>
-                    <span className="text-xs font-bold text-gray-400 w-6 text-center">#{idx + 1}</span>
-                    <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5">
-                      <ChevronDown size={16} />
-                    </button>
+          <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
+            {loading && (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <RefreshCw size={24} className="animate-spin mb-3" />
+                <span className="text-sm">Loading outstanding...</span>
+              </div>
+            )}
+            {!loading && grouped.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <CheckCircle size={32} className="mb-3 text-emerald-400" />
+                <span className="text-sm font-medium text-emerald-600">All clear! No outstanding balances</span>
+                <span className="text-xs mt-1 text-gray-400">All customers are fully paid up</span>
+              </div>
+            )}
+            <div className="flex flex-col gap-3">
+              {grouped.map((group, gi) => (
+                <div key={gi} className="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden">
+                  {/* Customer header */}
+                  <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-100">
+                    <div>
+                      <div className="font-bold text-gray-900 text-sm">{group.name || 'Unknown Customer'}</div>
+                      {group.phone && <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5"><Phone size={10} />{group.phone}</div>}
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-bold text-red-600">{fmt(group.totalInvoice + group.totalDebit)}</div>
+                      <div className="text-[10px] text-gray-400">total outstanding</div>
+                    </div>
                   </div>
 
-                  {/* Details */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
-                      <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {(item.items || []).length} item{(item.items || []).length !== 1 ? 's' : ''}
-                      {' · '}
-                      {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                      {item.customer_whatsapp && ` · ${item.customer_whatsapp}`}
-                    </div>
-                    {item.notes && <div className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</div>}
-                  </div>
-
-                  {/* Amount */}
-                  <div className="text-right flex-shrink-0">
-                    <div className="font-bold text-emerald-600 text-base">{fmt(item.grand_total)}</div>
-                    {(item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0) > 0 && (
-                      <div className="text-[10px] text-gray-400">
-                        GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}
+                  {/* Invoice rows */}
+                  {group.invoices.map((inv, ii) => (
+                    <div key={ii} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50">
+                      <div>
+                        <div className="text-xs font-semibold text-gray-800">{inv.invoice_number}</div>
+                        <div className="text-[10px] text-gray-400">
+                          {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
+                          {' · '}Bill: {fmt(inv.grand_total)}
+                        </div>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <div className="text-sm font-bold text-amber-600">{fmt(inv.balance_due)} due</div>
+                          <div className="text-[10px] text-gray-400">invoice balance</div>
+                        </div>
+                        <button onClick={() => setCollectInv(inv)}
+                          className="flex items-center gap-1 bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
+                          <CheckCircle size={11} /> Collect
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Debit rows */}
+                  {group.debits.map((d, di) => (
+                    <div key={di} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50 bg-orange-50/30">
+                      <div>
+                        <div className="text-xs font-semibold text-gray-800">Udhar · {d.description || 'Credit'}</div>
+                        <div className="text-[10px] text-gray-400">
+                          {new Date(d.created_at || d.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-bold text-orange-600">{fmt(d.remaining_amount)} due</div>
+                        <div className="text-[10px] text-gray-400">udhar balance</div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Actions */}
+                  <div className="flex gap-2 px-4 py-2.5">
+                    {group.phone && (
+                      <button onClick={() => whatsapp(group.phone, group.name, group.totalInvoice + group.totalDebit)}
+                        className="flex items-center gap-1.5 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-semibold border border-green-200">
+                        <Phone size={11} /> WhatsApp Reminder
+                      </button>
+                    )}
+                    {group.customerId && (
+                      <button onClick={() => navigate(`/customer/${group.customerId}`)}
+                        className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <User size={11} /> View Profile
+                      </button>
                     )}
                   </div>
                 </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-100">
-                  <button
-                    onClick={() => finalize(item)}
-                    disabled={busy === item.id}
-                    className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50"
-                  >
-                    <Lock size={11} /> {busy === item.id ? 'Finalizing...' : 'Finalize'}
-                  </button>
-                  <button onClick={() => remove(item)} className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
-                    <Trash2 size={11} /> Delete
-                  </button>
-                  {item.customer_id && (
-                    <button onClick={() => navigate(`/customer/${item.customer_id}`)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
-                      <User size={11} /> Customer
-                    </button>
-                  )}
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
-
-        {queue.length > 0 && (
-          <div className="mt-4 text-xs text-gray-400 text-center">
-            Reorder estimates before finalizing to control invoice number series.
-            <br />Finalize assigns a permanent NJ/1/INV/XXXXXX number.
           </div>
-        )}
-      </div>
+        </>
+      )}
+
+      {/* Collect payment modal */}
+      {collectInv && (
+        <CollectModal
+          invoice={collectInv}
+          onClose={() => setCollectInv(null)}
+          onDone={() => { setCollectInv(null); fetchOutstanding(); }}
+        />
+      )}
 
       <BottomNavigation />
     </AppLayout>

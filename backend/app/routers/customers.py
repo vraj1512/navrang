@@ -466,17 +466,32 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    # Get all invoices for this customer
-    invoices = []
-    async for doc in database.db.invoices.find({"customer_id": customer_id}).sort("created_at", -1).limit(50):
-        invoices.append({
+    # Get all invoices for this customer — first by customer_id, then fallback by phone/name
+    def _inv_doc(doc):
+        return {
             "id": doc.get("id", ""),
             "invoice_number": doc.get("invoice_number", ""),
             "grand_total": doc.get("grand_total", 0),
+            "balance_due": doc.get("balance_due", 0),
             "status": doc.get("status", ""),
             "created_at": doc.get("created_at", ""),
             "items_count": len(doc.get("items", [])),
-        })
+        }
+    invoices = []
+    async for doc in database.db.invoices.find({"customer_id": customer_id}).sort("created_at", -1).limit(50):
+        invoices.append(_inv_doc(doc))
+    # Fallback: older invoices have no customer_id — match by phone or name
+    if not invoices:
+        phone = customer.get("contact", "")
+        name = customer.get("name", "")
+        fb_or = []
+        if phone:
+            fb_or += [{"customer_whatsapp": phone}, {"customer_phone": phone}]
+        if name:
+            fb_or.append({"customer_name": name})
+        if fb_or:
+            async for doc in database.db.invoices.find({"$or": fb_or}).sort("created_at", -1).limit(50):
+                invoices.append(_inv_doc(doc))
 
     # Get advances
     advances = []

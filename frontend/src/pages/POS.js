@@ -23,6 +23,7 @@ const ADDON_TYPES = [
   { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
   { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
   { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
+  { type: 'Oxidise', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
   { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
@@ -242,12 +243,24 @@ export default function POS() {
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
   const balanceDue = netPayable - totalPaid;
 
+  // Duplicate WhatsApp check — warn if number already exists for a different customer
+  const [dupCustomer, setDupCustomer] = useState(null);
+  useEffect(() => {
+    const w = customer.whatsapp;
+    if (!/^\d{10}$/.test(w)) { setDupCustomer(null); return; }
+    get(`/billing/customer-search?q=${w}`).then(r => {
+      const results = r.data || r;
+      const match = Array.isArray(results) ? results.find(c => c.contact === w && c.id !== selectedCustomerId) : null;
+      setDupCustomer(match || null);
+    }).catch(() => {});
+  }, [customer.whatsapp, selectedCustomerId]); // eslint-disable-line
+
   // Validation
   const validate = () => {
     const e = {};
     if (!customer.name.trim()) e.name = 'Required';
-    if (!customer.whatsapp.trim()) e.whatsapp = 'Required';
-    else if (!/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
+    // WhatsApp is optional — but if entered must be 10 digits
+    if (customer.whatsapp.trim() && !/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
     if (customer.phone && !/^\d{10}$/.test(customer.phone)) e.phone = '10 digits';
     if (customer.pincode.trim() && !/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
     if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) e.aadhar = '12 digits';
@@ -372,6 +385,7 @@ export default function POS() {
     setSubmitting(true);
     try {
       const payload = {
+        customer_id: selectedCustomerId || null,
         customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
@@ -404,6 +418,7 @@ export default function POS() {
     setSubmitting(true);
     try {
       const payload = {
+        customer_id: selectedCustomerId || null,
         customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
@@ -561,7 +576,16 @@ export default function POS() {
                     {errors.name && <p className="text-[11px] text-red-500 mt-0.5">{errors.name}</p>}
                   </div>
                   <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />
-                  <Input label="WhatsApp Number" required value={customer.whatsapp} onChange={e => setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.whatsapp} maxLength={10} inputMode="numeric" />
+                  <div>
+                    <Input label="WhatsApp Number" value={customer.whatsapp} onChange={e => { setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) })); }} error={errors.whatsapp} maxLength={10} inputMode="numeric" placeholder="Optional" />
+                    {dupCustomer && (
+                      <div className="mt-1.5 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        <span className="text-xs text-amber-700 flex-1">⚠️ <strong>{dupCustomer.name}</strong> already has this number</span>
+                        <button onClick={() => { selectCustomer(dupCustomer); setDupCustomer(null); toast.success(`Loaded ${dupCustomer.name}`); }}
+                          className="text-[11px] font-semibold bg-amber-600 text-white px-2 py-1 rounded-md whitespace-nowrap">Use Existing</button>
+                      </div>
+                    )}
+                  </div>
                   <Input label="Other Phone" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.phone} maxLength={10} inputMode="numeric" placeholder="Optional" />
                 </div>
                 <div className="border-t border-slate-100 pt-3">

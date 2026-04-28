@@ -43,6 +43,7 @@ class AdvanceEntry(BaseModel):
 class AdvanceCreate(BaseModel):
     customer_id: Optional[str] = None
     customer_name: str
+    customer_phone: Optional[str] = None
     amount: float = Field(..., gt=0, description="Advance amount must be positive")
     payment_method: PaymentMethod = PaymentMethod.CASH
     reference_number: Optional[str] = None
