@@ -780,7 +780,12 @@ export default function POS() {
                       {it.huid && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
                     <div className="flex items-center gap-2 ml-3">
-                      <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
+                      <div className="text-right">
+                        <div className="text-[10px] text-slate-400 font-medium leading-none mb-0.5">
+                          ₹{fmtINR(it.total_value - it.cgst_amount - it.sgst_amount)} <span className="text-slate-300">+GST</span>
+                        </div>
+                        <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
+                      </div>
                       <button aria-label="Edit item" onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><Pencil size={12} className="text-slate-400" /></button>
                       <button aria-label="Remove item" onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100"><Trash2 size={12} className="text-red-400" /></button>
                     </div>
