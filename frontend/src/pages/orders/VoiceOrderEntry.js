@@ -142,7 +142,7 @@ const VoiceOrderEntry = () => {
       formData.append('audio_file', audioBlob, 'voice_order.webm');
 
       const response = await postFormData('/ai/voice/extract-order', formData);
-      const data = response.data;
+      const data = response.data || response;
 
       if (data.success) {
         setExtractedData(data);

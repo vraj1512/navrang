@@ -67,7 +67,7 @@ export default function GoldRatesPage() {
         const data = res.data || res;
         if (data) {
           setTodayRate(data);
-          setCurrentRate(data.rate22k || 6850);
+          setCurrentRate(data.rate_22k || 6850);
         }
       })
       .catch(() => toast.error('Failed to load gold rates'));
@@ -77,7 +77,7 @@ export default function GoldRatesPage() {
     if (!rateInput) return;
     setSaving(true);
     try {
-      await post('/gold-rates', { rate22k: parseFloat(rateInput) });
+      await post('/gold-rates', { rate_22k: parseFloat(rateInput) });
       setCurrentRate(parseFloat(rateInput));
       setRateInput('');
     } catch (_) {}

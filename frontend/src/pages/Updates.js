@@ -6,6 +6,16 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── April 28, 2026 (Session 2) — Image Upload Fixes ─────────────────────────
+  {
+    date: '2026-04-28',
+    updates: [
+      { type: 'fix', title: 'Invoice Photo Upload Fixed (No More Network Error)', desc: 'Adding a photo to an invoice item was giving "Network Error" every time. Root cause: missing security header (X-Requested-With) in file uploads. Fixed — photos now upload correctly from POS and from finalized invoices.', commit: 'pending' },
+      { type: 'feat', title: 'Invoice Photos: Compress Before Upload', desc: 'Just like Jewellery Entry, invoice item photos are now compressed before uploading. Large phone photos (5–10MB) are automatically reduced to under 1MB. Shows "Compressing..." → "Uploading..." → "Done" status.', commit: 'pending' },
+      { type: 'feat', title: 'Choose Photo From Gallery (Not Just Camera)', desc: 'The photo button in POS item form now lets you pick from your camera roll/gallery, not just take a new photo. Works for all devices.', commit: 'pending' },
+      { type: 'fix', title: 'Server Startup Error Fixed (Index Conflict)', desc: 'Every time the server started, it was printing 4 error lines about a database index conflict (WebAuthn TTL). Fixed — now auto-updates the old index to the new one silently.', commit: 'pending' },
+    ]
+  },
   // ── April 28, 2026 — 95 Fixes + Dead Code Cleanup ────────────────────────────
   {
     date: '2026-04-28',

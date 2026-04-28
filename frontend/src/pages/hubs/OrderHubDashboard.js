@@ -46,9 +46,15 @@ const OrderHubDashboard = () => {
         setActiveOrders(activeRes.data.items);
       }
 
-      const deliveryRes = await get('/orders?delivery_date=today&page_size=10').catch(() => ({ data: { items: [] } }));
+      // Filter completed orders for today's deliveries client-side
+      const deliveryRes = await get('/orders?status=completed&page_size=50').catch(() => ({ data: { items: [] } }));
       if (deliveryRes.data?.items) {
-        setTodaysDeliveries(deliveryRes.data.items);
+        const today = new Date().toISOString().slice(0, 10);
+        const todayItems = deliveryRes.data.items.filter(o => {
+          const d = o.delivery_date || o.expected_delivery || o.created_at || '';
+          return d.slice(0, 10) === today;
+        });
+        setTodaysDeliveries(todayItems.length > 0 ? todayItems : deliveryRes.data.items.slice(0, 10));
       }
     } catch (error) {
       console.error('Order hub data error:', error);
@@ -190,7 +196,7 @@ const OrderHubDashboard = () => {
                 Today's Deliveries
               </h2>
               <button
-                onClick={() => navigate('/orders?delivery_date=today')}
+                onClick={() => navigate('/orders?status=completed')}
                 className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline"
               >
                 View All →

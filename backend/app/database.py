@@ -260,15 +260,30 @@ async def create_database_indexes():
         await safe_create_index(db.webauthn_credentials, "user_id", name="idx_webauthn_credentials_user_id")
         await safe_create_index(db.webauthn_credentials, "credential_id", unique=True, name="idx_webauthn_credentials_credential_id")
 
-        # WebAuthn challenges collection with TTL (auto-expire after 120 seconds)
+        # WebAuthn challenges collection with TTL (auto-expire after 600 seconds)
         await safe_create_index(db.webauthn_challenges, "challenge", unique=True, name="idx_webauthn_challenges_challenge")
         await safe_create_index(db.webauthn_challenges, "user_id", name="idx_webauthn_challenges_user_id")
-        # TTL index - documents expire 600 seconds after created_at
-        await db.webauthn_challenges.create_index(
-            "created_at",
-            expireAfterSeconds=600,
-            name="idx_webauthn_challenges_ttl"
-        )
+        # TTL index - drop-and-recreate to handle expireAfterSeconds changes across deployments
+        try:
+            await db.webauthn_challenges.create_index(
+                "created_at",
+                expireAfterSeconds=600,
+                name="idx_webauthn_challenges_ttl"
+            )
+        except Exception as ttl_err:
+            ttl_err_str = str(ttl_err)
+            if "IndexOptionsConflict" in ttl_err_str or "already exists" in ttl_err_str.lower():
+                # Drop the old TTL index and recreate with new expiry
+                try:
+                    await db.webauthn_challenges.drop_index("idx_webauthn_challenges_ttl")
+                    await db.webauthn_challenges.create_index(
+                        "created_at",
+                        expireAfterSeconds=600,
+                        name="idx_webauthn_challenges_ttl"
+                    )
+                    logging.info("✅ Recreated idx_webauthn_challenges_ttl with expireAfterSeconds=600")
+                except Exception as drop_err:
+                    logging.warning(f"⚠️  Could not update TTL index: {drop_err}")
 
         # 📦 Phase 17: Inventory collection indexes
         await safe_create_index(db.inventory_balances, "purity", unique=True, name="idx_inventory_balances_purity")

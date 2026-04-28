@@ -555,6 +555,20 @@ async def delete_invoice(
                 {"$pull": {"connected_bills": invoice_id}}
             )
 
+    # 4. Delete item images from R2 (prevents orphaned files accumulating)
+    try:
+        from app.services.r2_service import delete_file_from_r2
+        for item in existing.get("items", []):
+            img = item.get("item_image")
+            if img:
+                # Extract filename from "/api/images/filename.jpg" or plain key
+                key = img.split("/")[-1]
+                if key and "/" not in key and ".." not in key:
+                    delete_file_from_r2(key)
+                    await database.db.file_uploads.delete_one({"key": key})
+    except Exception as img_err:
+        logging.warning(f"Could not delete invoice images for {invoice_id}: {img_err}")
+
     await database.db.invoices.delete_one({"id": invoice_id})
     logging.info(f"Invoice {invoice_id} deleted by {current_user.get('username', 'unknown')}")
     await create_audit_log(

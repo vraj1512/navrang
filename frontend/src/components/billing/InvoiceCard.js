@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X } from 'lucide-react';
@@ -69,17 +70,24 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const uploadItemImage = async (idx, file) => {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
+    const toastId = toast.loading('Compressing image...');
     try {
+      const compressed = await imageCompression(file, {
+        maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false,
+      });
+      toast.loading('Uploading invoice photo...', { id: toastId });
       const fd = new FormData();
-      fd.append('file', file);
+      fd.append('file', new File([compressed], file.name, { type: file.type }));
       const res = await postFormData('/upload', fd);
       const url = res.url || res.filename;
       if (!url) throw new Error('No URL returned');
       const newItems = detail.items.map((it, i) => i === idx ? { ...it, item_image: url } : it);
       await put(`/invoices/${invoice.id}`, { items: newItems });
       setDetail(prev => ({ ...prev, items: newItems }));
-      toast.success('Photo saved');
-    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to upload photo'); }
+      toast.success('Invoice photo saved', { id: toastId });
+    } catch (e) {
+      toast.error(e?.sanitizedMessage || e?.response?.data?.detail || 'Failed to upload photo', { id: toastId });
+    }
   };
 
   const share = () => {
