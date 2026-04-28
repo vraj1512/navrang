@@ -1204,19 +1204,34 @@ async def get_invoice_html(
     customer_display_name = f"{prefix} {name}".strip() if prefix else name
 
     # ── Father name ──
-    father_name = invoice.get("customer_father_name", "")
-    if father_name:
-        father_name = f"w/o or s/o {father_name}"
+    # Use prefix-aware relationship: Smt/Mrs → w/o, Mr/Shri → S/o, else just name
+    father_name_raw = invoice.get("customer_father_name", "")
+    father_name = ""
+    if father_name_raw:
+        prefix_lower = (invoice.get("customer_prefix", "") or "").lower().strip().rstrip(".")
+        if prefix_lower in ("smt", "mrs", "shrimati", "श्रीमती"):
+            father_name = f"W/o {father_name_raw}"
+        elif prefix_lower in ("mr", "shri", "श्री", "kumar"):
+            father_name = f"S/o {father_name_raw}"
+        else:
+            father_name = father_name_raw
 
-    # ── Full address ──
-    addr_parts = [
+    # ── Full address — dedupe consecutive identical parts (e.g. village = city) ──
+    raw_parts = [
         invoice.get("customer_address", ""),
         invoice.get("customer_village", ""),
         invoice.get("customer_city", ""),
         invoice.get("customer_state", ""),
         invoice.get("customer_pincode", ""),
     ]
-    customer_address_full = ", ".join(p for p in addr_parts if p)
+    seen = set()
+    addr_parts = []
+    for p in raw_parts:
+        p = (p or "").strip()
+        if p and p.lower() not in seen:
+            addr_parts.append(p)
+            seen.add(p.lower())
+    customer_address_full = ", ".join(addr_parts)
 
     # ── Items ──
     items_data = []
