@@ -193,7 +193,7 @@
   <section class="items-wrap">
     <div class="items-title">
       <h3>Particulars of Jewellery</h3>
-      <div class="stats"><b>{{ inv.items|length }}</b> Items · HSN 7113</div>
+      <div class="stats"><b>{{ inv.line_items|length }}</b> Items · HSN 7113</div>
     </div>
     <table class="items">
       <colgroup><col style="width:7mm"/><col/><col style="width:14mm"/><col style="width:13mm"/><col style="width:14mm"/><col style="width:14mm"/><col style="width:18mm"/><col style="width:16mm"/><col style="width:22mm"/></colgroup>
@@ -208,7 +208,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for item in inv.items %}
+        {% for item in inv.line_items %}
         <tr class="item-row">
           <td class="idx">{{ loop.index }}</td>
           <td class="desc">

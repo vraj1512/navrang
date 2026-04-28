@@ -1325,7 +1325,7 @@ async def get_invoice_html(
             "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
             "customer_aadhar": aadhar,
             "customer_pan": pan,
-            "items": items_data,
+            "line_items": items_data,
             "total_qty": total_qty,
             "total_gross": f"{total_gross:.3f}",
             "total_net": f"{total_net:.3f}",
