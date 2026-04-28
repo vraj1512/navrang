@@ -16,7 +16,23 @@ import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
-const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', 'Silver', 'Platinum'];
+const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
+
+// Decorative addons that change HSN to 71131940 (jewellery with stones/embellishments)
+const DECORATIVE_ADDONS = ['Diamond', 'Kundan', 'Swaroski', 'Poto', 'Moti'];
+
+// Compute HSN code from purity + addons
+function computeHSN(purity, addons = []) {
+  if (purity === '24K Bar') return '71081200';
+  if (purity === '24K Coin') return '7118';
+  if (purity === '999 Silver Bar') return '71069220';
+  if (purity === '98 Silver Chorsa') return '71069210';
+  if (purity === 'Silver') return '7114';
+  if (purity === 'Platinum') return '7115';
+  // Gold jewellery (22K, 20K, 18K, 14K, 9K, 24K jewellery)
+  const hasDecorative = (addons || []).some(a => DECORATIVE_ADDONS.includes(a.addon_type));
+  return hasDecorative ? '71131940' : '71131910';
+}
 const ADDON_TYPES = [
   { type: 'Diamond', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
   { type: 'Swaroski', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
@@ -32,15 +48,21 @@ const ADDON_TYPES = [
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const PURITY_COLORS = {
   '24K': 'bg-yellow-100 text-yellow-800 border border-yellow-300',
+  '24K Bar': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
+  '24K Coin': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
   '22K': 'bg-amber-100 text-amber-800 border border-amber-400',
   '20K': 'bg-orange-100 text-orange-700 border border-orange-300',
   '18K': 'bg-purple-100 text-purple-700 border border-purple-300',
   '14K': 'bg-blue-100 text-blue-700 border border-blue-300',
+  '9K': 'bg-pink-100 text-pink-700 border border-pink-300',
   'Silver': 'bg-slate-200 text-slate-700 border border-slate-400',
+  '999 Silver Bar': 'bg-slate-300 text-slate-800 border border-slate-500',
+  '98 Silver Chorsa': 'bg-slate-200 text-slate-800 border border-slate-400',
+  'Platinum': 'bg-gray-200 text-gray-700 border border-gray-400',
 };
-const PURITY_HSN_MAP = { '24K': '7113', '22K': '7113', '20K': '7113', '18K': '7113', '14K': '7113', 'Silver': '7114', 'Platinum': '7115' };
+// PURITY_HSN_MAP removed — now computed dynamically via computeHSN(purity, addons)
 const EMPTY_ITEM = {
-  description: '', sub_description: '', huid: '', qty: 1, hsn: '7113', purity: '22K',
+  description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
@@ -322,9 +344,18 @@ export default function POS() {
   };
 
   // Addons
-  const addAddon = t => { const c = ADDON_TYPES.find(a => a.type === t); setEditing(p => ({ ...p, addons: [...p.addons, { ...EMPTY_ADDON, addon_type: t, label: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }] })); };
+  const addAddon = t => {
+    const c = ADDON_TYPES.find(a => a.type === t);
+    setEditing(p => {
+      const addons = [...p.addons, { ...EMPTY_ADDON, addon_type: t, label: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }];
+      return { ...p, addons, hsn: computeHSN(p.purity, addons) };
+    });
+  };
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
-  const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
+  const rmAddon = i => setEditing(p => {
+    const addons = p.addons.filter((_, j) => j !== i);
+    return { ...p, addons, hsn: computeHSN(p.purity, addons) };
+  });
 
   // Item image upload (matches JewelleryEntry UX: compress → upload → success)
   const uploadItemImage = async (e) => {
@@ -722,7 +753,7 @@ export default function POS() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
                     <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: PURITY_HSN_MAP[v] || p.hsn })); }} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
                     <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
                     <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
                     <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />

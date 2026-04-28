@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -24,6 +24,8 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [draftPays, setDraftPays] = useState([]);
   const [editItems, setEditItems] = useState(false);
   const [draftItems, setDraftItems] = useState([]);
+  const [editAdvance, setEditAdvance] = useState(false);
+  const [advDraft, setAdvDraft] = useState({ amount: '', method: 'Cash', reference: '' });
   const fileInputRefs = useRef({});
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
@@ -191,6 +193,16 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
+              {user?.role === 'admin' && (
+                <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
+                  setEditAdvance(true);
+                  setAdvDraft({
+                    amount: String(detail?.advance_amount || invoice.advance_amount || 0),
+                    method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
+                    reference: detail?.advance_reference || invoice.advance_reference || '',
+                  });
+                }}/>
+              )}
               {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
@@ -273,6 +285,54 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
             {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
+          {editAdvance && (
+            <div className="mt-2 pt-2 border-t border-amber-200 bg-amber-50/40 -mx-3.5 px-3.5 py-2.5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Edit Advance — fixes broken historical advance</span>
+                <div className="flex gap-1">
+                  <button onClick={async () => {
+                    const amount = parseFloat(advDraft.amount) || 0;
+                    if (amount < 0) { toast.error('Amount cannot be negative'); return; }
+                    try {
+                      await put(`/invoices/${invoice.id}`, {
+                        advance_amount: amount,
+                        advance_payment_method: amount > 0 ? advDraft.method : null,
+                        advance_reference: amount > 0 && advDraft.reference.trim() ? advDraft.reference.trim() : null,
+                      });
+                      toast.success('Advance updated · balance recalculated');
+                      setEditAdvance(false);
+                      setDetail(null); // force refetch
+                      onRefresh?.();
+                    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to save'); }
+                  }} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-amber-600 text-white rounded-lg"><Check size={10}/> Save</button>
+                  <button onClick={() => setEditAdvance(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label className="text-[9px] text-slate-500 uppercase">Advance Amount ₹</label>
+                  <input type="number" value={advDraft.amount} onChange={e => setAdvDraft(p => ({ ...p, amount: e.target.value }))}
+                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-amber-500 bg-white" />
+                </div>
+                <div>
+                  <label className="text-[9px] text-slate-500 uppercase">Mode</label>
+                  <select value={advDraft.method} onChange={e => setAdvDraft(p => ({ ...p, method: e.target.value }))}
+                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] bg-white focus:outline-none focus:border-amber-500">
+                    {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[9px] text-slate-500 uppercase">Ref / UTR</label>
+                  <input value={advDraft.reference} onChange={e => setAdvDraft(p => ({ ...p, reference: e.target.value }))}
+                    placeholder={advDraft.method === 'Cash' ? 'Receipt' : 'UTR'}
+                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-amber-500 bg-white" />
+                </div>
+              </div>
+              <p className="text-[9px] text-amber-700 mt-1.5">
+                Saving will recalculate balance_due. Current: Total ₹{fmt(invoice.grand_total)} − Paid ₹{fmt((detail?.payments || invoice.payments || []).reduce((s, p) => s + (p.amount || 0), 0))} − Advance ₹{fmt(parseFloat(advDraft.amount) || 0)} = Due ₹{fmt(Math.max(0, (invoice.grand_total || 0) - (detail?.payments || invoice.payments || []).reduce((s, p) => s + (p.amount || 0), 0) - (parseFloat(advDraft.amount) || 0)))}
+              </p>
+            </div>
+          )}
           {editPay && (
             <div className="mt-2 pt-2 border-t border-slate-100">
               <div className="flex items-center justify-between mb-2">
