@@ -16,7 +16,16 @@
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{background:#E8E2D2;font-family:'Inter Tight',system-ui,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-feature-settings:"ss01","cv02","tnum";}
-  .sheet{width:210mm;min-height:297mm;margin:18px auto;background:var(--paper);position:relative;padding:14mm 14mm 12mm 14mm;box-shadow:0 2px 6px rgba(0,0,0,.08),0 22px 60px rgba(50,30,10,.18);background-image:radial-gradient(rgba(120,80,30,0.025) 1px,transparent 1px),radial-gradient(rgba(120,80,30,0.018) 1px,transparent 1px);background-size:3px 3px,7px 7px;background-position:0 0,1px 2px;}
+  .sheet{width:210mm;min-height:297mm;margin:18px auto;background:var(--paper);position:relative;padding:14mm 14mm 12mm 14mm;box-shadow:0 2px 6px rgba(0,0,0,.08),0 22px 60px rgba(50,30,10,.18);background-image:radial-gradient(rgba(120,80,30,0.025) 1px,transparent 1px),radial-gradient(rgba(120,80,30,0.018) 1px,transparent 1px);background-size:3px 3px,7px 7px;background-position:0 0,1px 2px;overflow:hidden;}
+  .sheet>*{position:relative;z-index:2;}
+  /* Watermark */
+  .watermark{position:absolute;inset:0;z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .watermark .wm-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-22deg);opacity:0.07;}
+  .watermark .wm-logo{width:130mm;height:130mm;object-fit:contain;filter:grayscale(0.2) sepia(0.4) saturate(1.1) brightness(0.85);}
+  .watermark .wm-name{margin-top:-8mm;font-family:'Cormorant Garamond';font-weight:600;font-size:64pt;color:var(--maroon);letter-spacing:0.04em;line-height:1;white-space:nowrap;}
+  .watermark .wm-name em{font-style:italic;font-weight:500;color:var(--ink);}
+  .watermark .wm-tag{margin-top:4mm;font-family:'Inter Tight';font-weight:500;font-size:9pt;letter-spacing:0.6em;text-transform:uppercase;color:var(--gold);}
+  .watermark-tile{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:repeating-linear-gradient(-22deg,transparent 0,transparent 38mm,rgba(181,138,58,0.05) 38mm,rgba(181,138,58,0.05) 39mm,transparent 39mm,transparent 76mm);}
   .corner{position:absolute;width:22mm;height:22mm;pointer-events:none;}
   .corner svg{width:100%;height:100%;display:block;}
   .corner.tl{top:6mm;left:6mm;} .corner.tr{top:6mm;right:6mm;transform:scaleX(-1);} .corner.bl{bottom:6mm;left:6mm;transform:scaleY(-1);} .corner.br{bottom:6mm;right:6mm;transform:scale(-1,-1);}
@@ -116,7 +125,8 @@
   .trust .item .lbl{font-size:6.6pt;letter-spacing:0.24em;text-transform:uppercase;color:var(--gold);font-weight:600;}
   .trust .item .v{font-family:'Cormorant Garamond';font-weight:600;font-size:11.5pt;color:var(--ink);line-height:1.1;}
   .trust .item .v small{font-family:'Inter Tight';font-weight:400;font-size:7.4pt;color:var(--ink-mute);display:block;margin-top:0.5mm;letter-spacing:0;}
-  .hallmark-badge{width:11mm;height:11mm;border-radius:50%;border:1.2px solid var(--gold);display:flex;align-items:center;justify-content:center;color:var(--maroon);font-family:'Cormorant Garamond';font-weight:700;font-size:11pt;background:radial-gradient(circle at 30% 30%,#fff5dc 0%,#f4e2b3 60%,#d9b97a 100%);box-shadow:inset 0 0 0 1px #e9cf95;}
+  .hallmark-badge{width:16mm;height:16mm;display:flex;align-items:center;justify-content:center;flex:none;}
+  .hallmark-badge img{width:100%;height:100%;object-fit:contain;display:block;}
   .signoff{margin-top:8mm;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8mm;align-items:end;}
   .signoff .thanks{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;color:var(--maroon);font-size:13pt;line-height:1.25;}
   .signoff .thanks small{display:block;margin-top:1mm;font-family:'Inter Tight';font-weight:400;font-size:7.4pt;color:var(--ink-mute);letter-spacing:0.18em;text-transform:uppercase;font-style:normal;}
@@ -142,6 +152,16 @@
 
 <div class="sheet">
 
+  <!-- Diagonal watermark -->
+  <div class="watermark-tile"></div>
+  <div class="watermark" aria-hidden="true">
+    <div class="wm-stack">
+      {% if navrang_logo_b64 %}<img class="wm-logo" src="{{ navrang_logo_b64 }}" alt="">{% endif %}
+      <div class="wm-name">Navrang<em> Jewellers</em></div>
+      <div class="wm-tag">Junagadh · Est. 1992</div>
+    </div>
+  </div>
+
   <div class="corner tl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/><path d="M22,4 L22,8 M26,4 L26,8 M4,22 L8,22 M4,26 L8,26"/></g></svg></div>
   <div class="corner tr"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
   <div class="corner bl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
@@ -150,17 +170,22 @@
   <header class="masthead">
     <div>
       <div class="brand-eyebrow">
-        <span>Saurashtra · Junagadh</span>
+        <span>JUNAGADH · GUJARAT</span>
         <span style="color:var(--rule);">|</span>
-        <span class="est">Est. MCMXCII</span>
+        <span class="est">Est. 1992</span>
       </div>
-      <div class="brand-name">Navrang<span style="font-style:italic;font-weight:500;color:var(--ink);"> Jewellers</span></div>
-      <div class="brand-tag">— Three generations of 22 Karat trust, since 1992 —</div>
+      <div class="brand-lockup" style="display:flex;align-items:center;gap:5mm;margin-top:6px;">
+        {% if navrang_logo_b64 %}<img src="{{ navrang_logo_b64 }}" alt="Navrang Jewellers" style="width:120px;height:120px;object-fit:cover;flex:none;margin-left:-3mm;">{% endif %}
+        <div>
+          <div class="brand-name" style="margin:0;">Navrang<span style="font-style:italic;font-weight:500;color:var(--ink);"> Jewellers</span></div>
+          <div class="brand-tag" style="margin-top:1mm;">— Three generations of 22 Karat trust, since 1992 —</div>
+        </div>
+      </div>
       <div class="brand-meta">
         <div class="row"><span class="lbl">Showroom</span><span>Opp. COCO Bank, Choksi Bazar,<br/>Junagadh — 362 001, Gujarat, India</span></div>
-        <div class="row" style="margin-top:1.5mm;"><span class="lbl">Telephone</span><span>+91 94294 20243 · +91 285 262 0243</span></div>
-        <div class="row" style="margin-top:1.5mm;"><span class="lbl">GSTIN</span><span><strong>24AAAFN1992A1Z9</strong> · State Code 24</span></div>
-        <div class="row" style="margin-top:1.5mm;"><span class="lbl">PAN / BIS</span><span>AAAFN1992A · BIS Hallmark Reg. HM/JR/3142</span></div>
+        <div class="row" style="margin-top:1.5mm;"><span class="lbl">Telephone</span><span>+91 94294 20243 &nbsp;·&nbsp; +91 98982 35406</span></div>
+        <div class="row" style="margin-top:1.5mm;"><span class="lbl">GSTIN</span><span><strong>24AAKFN2459A1ZK</strong> &nbsp;·&nbsp; State Code 24</span></div>
+        <div class="row" style="margin-top:1.5mm;"><span class="lbl">PAN / BIS</span><span>AAKFN2459A &nbsp;·&nbsp; BIS Hallmark Reg. <strong>7817084</strong></span></div>
       </div>
     </div>
     <div class="doc-meta">
@@ -268,8 +293,8 @@
       {% endif %}
       <div class="terms">
         <ol>
-          <li><b>Hallmark guarantee</b> — Every piece is BIS 916 hallmarked with HUID. Purity guaranteed at point of sale.</li>
-          <li><b>Buy-back &amp; exchange</b> — Sold pieces accepted at prevailing 22K rate less melting/wastage charges (max 8%). Stones not refundable.</li>
+          <li><b>Hallmark guarantee</b> — Every piece is BIS hallmarked with HUID. Purity guaranteed at point of sale.</li>
+          <li><b>Buy-back &amp; exchange</b> — Sold pieces accepted at prevailing Market rate less melting/wastage charges (max 8%). Stones not refundable.</li>
           <li><b>Repairs</b> — Free polishing &amp; minor repairs for life of jewellery, on production of this invoice.</li>
           <li><b>Jurisdiction</b> — All disputes subject to Junagadh jurisdiction only. E. &amp; O.E.</li>
         </ol>
@@ -292,12 +317,14 @@
 
   <section class="trust">
     <div class="item" style="display:flex;flex-direction:row;align-items:center;gap:6px;border-left:0;">
-      <div class="hallmark-badge">916</div>
-      <div><div class="lbl">BIS Hallmark</div><div class="v">22K · 916<small>HUID-tracked, BIS verified</small></div></div>
+      <div class="hallmark-badge" aria-label="BIS Hallmark">
+        {% if bis_logo_b64 %}<img src="{{ bis_logo_b64 }}" alt="BIS Hallmark">{% endif %}
+      </div>
+      <div><div class="lbl">BIS Hallmark</div><div class="v">916, 833, 750, etc<small>HUID-tracked, BIS verified</small></div></div>
     </div>
     <div class="item"><div class="lbl">In-house Atelier</div><div class="v">Hand-crafted<small>Junagadh workshop · since 1992</small></div></div>
-    <div class="item"><div class="lbl">Lifetime Care</div><div class="v">Free polish<small>&amp; minor repairs on bill</small></div></div>
-    <div class="item"><div class="lbl">Authenticity</div><div class="v">Verified<small>Navrang Jewellers, Junagadh</small></div></div>
+    <div class="item"><div class="lbl">Lifetime Care</div><div class="v">Free polish<small>&amp; minor repairs on production of bill</small></div></div>
+    <div class="item"><div class="lbl">Verify Authenticity</div><div class="v">Check HUID on BIS Care App<small>Scan QR or call +91 94294 20243</small></div></div>
   </section>
 
   <section class="signoff">
