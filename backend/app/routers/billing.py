@@ -605,6 +605,7 @@ async def update_draft_invoice(
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
         "advance_payment_method", "advance_reference", "payment_due_date",
+        "customer_gstin", "customer_business_name", "is_b2b", "place_of_supply", "place_of_supply_code",
         "created_at", "invoice_number",
     }
 

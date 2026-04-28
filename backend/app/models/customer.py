@@ -21,6 +21,9 @@ class Customer(BaseModel):
     pincode: Optional[str] = Field(None, max_length=10)
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
+    # B2B / GST registered customer fields
+    gstin: Optional[str] = Field(None, max_length=15, pattern=r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
+    business_name: Optional[str] = Field(None, max_length=200)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -41,6 +44,8 @@ class CustomerCreate(BaseModel):
     pincode: Optional[str] = Field(None, max_length=10)
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
+    gstin: Optional[str] = Field(None, max_length=15, pattern=r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
+    business_name: Optional[str] = Field(None, max_length=200)
 
     @validator('contact')
     def validate_contact(cls, v):

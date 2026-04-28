@@ -62,6 +62,9 @@ from .advance import router as advance_router
 # 🟡 GOLD PURCHASE / PERIOD RECONCILIATION
 from .gold_purchase import router as gold_purchase_router
 
+# 🧾 E-INVOICE (NIC GST IRP)
+from .einvoice import router as einvoice_router
+
 # ⚙️ APP SETTINGS
 from .settings import router as settings_router
 
@@ -113,6 +116,7 @@ __all__ = [
     # ADVANCE PAYMENTS
     "advance_router",
     "gold_purchase_router",
+    "einvoice_router",
     # APP SETTINGS
     "settings_router",
 ]
