@@ -1357,6 +1357,18 @@ async def get_invoice_html(
     template_names = {1: "v1_editorial.html", 2: "v2_modern.html", 3: "v3_heritage.html"}
     template_file = template_names.get(theme, "v1_editorial.html")
 
+    # Embed logo images as base64 so invoices are self-contained for print/save
+    import base64 as _b64
+    assets_dir = os.path.join(template_dir, "assets")
+    def _read_b64(filename):
+        path = os.path.join(assets_dir, filename)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return "data:image/png;base64," + _b64.b64encode(f.read()).decode()
+        return ""
+    ctx["navrang_logo_b64"] = _read_b64("navrang-logo.png")
+    ctx["bis_logo_b64"] = _read_b64("bis-logo.png")
+
     env = Environment(loader=FileSystemLoader(template_dir))
     template = env.get_template(template_file)
     html_content = template.render(**ctx)
