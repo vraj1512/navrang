@@ -425,8 +425,7 @@ export default function POS() {
   useEffect(() => {
     if (!items.length) return;
     setItems(prev => prev.map(it => calcItem(it, taxMode)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taxMode]);
+  }, [taxMode]); // eslint-disable-line
 
   // Items
   const saveItem = () => {
