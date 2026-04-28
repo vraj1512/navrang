@@ -1139,22 +1139,15 @@ async def download_invoice_pdf(
 @router.get("/invoices/{invoice_id}/html", response_class=HTMLResponse)
 async def get_invoice_html(
     invoice_id: str,
-    theme: int = Query(default=1, ge=1, le=3),
     current_user: dict = Depends(get_current_user)
 ):
-    """Render invoice as HTML using the selected theme template. Open in browser and print."""
+    """Render invoice as HTML using the Editorial Luxury theme. Open in browser and print."""
     from jinja2 import Environment, FileSystemLoader, select_autoescape
     import os
 
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
-
-    # Load theme from DB setting if theme param is default (1)
-    if theme == 1:
-        setting = await database.db.settings.find_one({"key": "invoice_theme"})
-        if setting:
-            theme = setting.get("value", 1)
 
     # ── Helper: format Indian currency ──
     def fmt_inr(n):
@@ -1354,8 +1347,7 @@ async def get_invoice_html(
     # ── Render template ──
     template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
     template_dir = os.path.abspath(template_dir)
-    template_names = {1: "v1_editorial.html", 2: "v2_modern.html", 3: "v3_heritage.html"}
-    template_file = template_names.get(theme, "v1_editorial.html")
+    template_file = "v1_editorial.html"
 
     # Embed logo images as base64 so invoices are self-contained for print/save
     import base64 as _b64

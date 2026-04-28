@@ -9,9 +9,11 @@ module.exports = {
 		extend: {
 			// 📝 Phase 1: Typography System
 			fontFamily: {
-				sans: ['Space Grotesk', 'Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-				heading: ['Space Grotesk', 'Poppins', 'Inter', 'sans-serif'],
-				display: ['Space Grotesk', 'Playfair Display', 'serif']
+				sans: ['Inter Tight', 'Space Grotesk', 'Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+				heading: ['Inter Tight', 'Space Grotesk', 'Poppins', 'Inter', 'sans-serif'],
+				display: ['Cormorant Garamond', 'Space Grotesk', 'Playfair Display', 'serif'],
+				serif: ['Cormorant Garamond', 'serif'],
+				mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
 			},
 			fontSize: {
 				'xs': '0.75rem',    // 12px
