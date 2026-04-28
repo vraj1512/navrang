@@ -30,6 +30,14 @@ const ADDON_TYPES = [
   { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
+const PURITY_COLORS = {
+  '24K': 'bg-yellow-100 text-yellow-800 border border-yellow-300',
+  '22K': 'bg-amber-100 text-amber-800 border border-amber-400',
+  '20K': 'bg-orange-100 text-orange-700 border border-orange-300',
+  '18K': 'bg-purple-100 text-purple-700 border border-purple-300',
+  '14K': 'bg-blue-100 text-blue-700 border border-blue-300',
+  'Silver': 'bg-slate-200 text-slate-700 border border-slate-400',
+};
 const PURITY_HSN_MAP = { '24K': '7113', '22K': '7113', '20K': '7113', '18K': '7113', '14K': '7113', 'Silver': '7114', 'Platinum': '7115' };
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '7113', purity: '22K',
@@ -774,7 +782,7 @@ export default function POS() {
                 <div key={i} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className="text-[10px] px-1.5 py-0.5 bg-slate-100 rounded text-slate-500">{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
+                      <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-slate-100 text-slate-600 border border-slate-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
                       <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g</div>
                       {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
                       {it.huid && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
