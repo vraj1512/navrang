@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { get, put, del } from '../../utils/api';
+import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -19,6 +19,10 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [editPay, setEditPay] = useState(false);
+  const [draftPays, setDraftPays] = useState([]);
+  const fileInputRefs = useRef({});
+  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
 
   useEffect(() => {
     if (open && !detail) {
@@ -44,6 +48,40 @@ export default function InvoiceCard({ invoice, onRefresh }) {
     try { await del(`/invoices/${invoice.id}`); toast.success('Deleted'); onRefresh?.(); }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
   };
+  const openEditPay = () => {
+    const pays = (detail?.payments || []).map(p => ({
+      method: p.method || p.mode || 'Cash',
+      reference_number: p.reference_number || p.reference || '',
+      amount: p.amount || 0,
+    }));
+    setDraftPays(pays.length ? pays : [{ method: 'Cash', reference_number: '', amount: invoice.grand_total || 0 }]);
+    setEditPay(true);
+  };
+  const savePays = async () => {
+    try {
+      await put(`/invoices/${invoice.id}`, { payments: draftPays });
+      toast.success('Payments updated');
+      setEditPay(false);
+      setDetail(null);
+      onRefresh?.();
+    } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to update payments'); }
+  };
+  const uploadItemImage = async (idx, file) => {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await postFormData('/upload', fd);
+      const url = res.url || res.filename;
+      if (!url) throw new Error('No URL returned');
+      const newItems = detail.items.map((it, i) => i === idx ? { ...it, item_image: url } : it);
+      await put(`/invoices/${invoice.id}`, { items: newItems });
+      setDetail(prev => ({ ...prev, items: newItems }));
+      toast.success('Photo saved');
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to upload photo'); }
+  };
+
   const share = () => {
     const t = `Invoice: ${invoice.invoice_number||'Draft'}\nCustomer: ${invoice.customer_name}\nAmount: ₹${fmt(invoice.grand_total)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n+91-9429420243`;
     navigator.share ? navigator.share({ title: `Invoice ${invoice.invoice_number}`, text: t }) : window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank');
@@ -78,6 +116,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Printer} label="Print" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html`,'_blank')}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
+              <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
@@ -152,16 +191,46 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
             {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
+          {editPay && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Edit Payments</span>
+                <div className="flex gap-1">
+                  <button onClick={savePays} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-emerald-600 text-white rounded-lg"><Check size={10}/> Save</button>
+                  <button onClick={() => setEditPay(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
+                </div>
+              </div>
+              {draftPays.map((p, i) => (
+                <div key={i} className="flex gap-1.5 items-center mb-1.5">
+                  <select value={p.method} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
+                    className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px]">
+                    {PAY_MODES.map(m => <option key={m}>{m}</option>)}
+                  </select>
+                  <input value={p.reference_number} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
+                    placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none" />
+                  <span className="text-[10px] font-semibold text-slate-700 whitespace-nowrap">₹{(p.amount || 0).toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
               {detail.items.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2 py-1 text-[10px]">
-                  {item.item_image && (
-                    <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-8 h-8 rounded object-cover border" />
-                  )}
-                  <span className="text-slate-600">{item.description}</span>
-                  <span className="text-slate-400">{item.purity} · {item.net_weight}g</span>
-                  {item.huid && <span className="text-slate-400 font-mono">{item.huid}</span>}
+                <div key={idx} className="flex items-center gap-2 py-1.5 text-[10px]">
+                  <label className="cursor-pointer flex-shrink-0" title="Add/change photo">
+                    {item.item_image
+                      ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
+                      : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
+                    }
+                    <input type="file" accept="image/*" capture="environment" className="hidden"
+                      ref={el => fileInputRefs.current[idx] = el}
+                      onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-slate-700 font-medium">{item.description}</span>
+                    <span className="text-slate-400 ml-1">{item.purity} · {item.net_weight}g</span>
+                    {item.huid && <span className="text-slate-400 font-mono ml-1">{item.huid}</span>}
+                  </div>
                 </div>
               ))}
             </div>

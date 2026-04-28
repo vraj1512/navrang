@@ -1308,8 +1308,8 @@ async def get_invoice_html(
     payments_data = []
     for p in invoice.get("payments", []):
         payments_data.append({
-            "mode": p.get("mode", ""),
-            "reference": p.get("reference", ""),
+            "mode": p.get("method", p.get("mode", "")),          # stored as "method"
+            "reference": p.get("reference_number", p.get("reference", "")),  # stored as "reference_number"
             "amount_formatted": fmt_inr(float(p.get("amount", 0) or 0)),
         })
 
