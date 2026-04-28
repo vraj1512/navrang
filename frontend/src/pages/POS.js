@@ -306,10 +306,15 @@ export default function POS() {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
     const toastId = toast.loading('Compressing image...');
+    let compressed = file;
     try {
-      const compressed = await imageCompression(file, {
+      compressed = await imageCompression(file, {
         maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false,
       });
+    } catch {
+      toast.loading('Compression failed, uploading original...', { id: toastId });
+    }
+    try {
       toast.loading('Uploading to cloud...', { id: toastId });
       const formData = new FormData();
       formData.append('file', new File([compressed], file.name, { type: file.type }));
