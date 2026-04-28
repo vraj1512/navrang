@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import imageCompression from 'browser-image-compression';
 import { get, post, put, postFormData } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
@@ -244,7 +245,7 @@ export default function POS() {
   const scanBarcode = async e => {
     e.preventDefault(); if (!barcode.trim()) return;
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.metal_rate || '' })]); toast.success('Added from stock');
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') })]); toast.success('Added from stock');
     } catch (err) {
       if (err?.response?.status === 404) {
         toast.error('Barcode not found in stock');
@@ -259,19 +260,26 @@ export default function POS() {
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
   const rmAddon = i => setEditing(p => ({ ...p, addons: p.addons.filter((_, j) => j !== i) }));
 
-  // Item image upload
+  // Item image upload (matches JewelleryEntry UX: compress → upload → success)
   const uploadItemImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
+    const toastId = toast.loading('Compressing image...');
     try {
+      const compressed = await imageCompression(file, {
+        maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false,
+      });
+      toast.loading('Uploading to cloud...', { id: toastId });
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', new File([compressed], file.name, { type: file.type }));
       const res = await postFormData('/upload', formData);
       const data = res.data || res;
       setEditing(p => ({ ...p, item_image: data.url || data.filename }));
-      toast.success('Image uploaded');
-    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to upload image'); }
+      toast.success('Invoice photo uploaded', { id: toastId });
+    } catch (err) {
+      toast.error(err?.sanitizedMessage || err?.response?.data?.detail || 'Failed to upload photo', { id: toastId });
+    }
   };
 
   // Items
@@ -633,7 +641,7 @@ export default function POS() {
                     <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-all text-xs text-slate-500">
                       <Camera size={14} />
                       <span>{editing.item_image ? 'Change Photo' : 'Add Photo'}</span>
-                      <input type="file" accept="image/*" capture="environment" onChange={uploadItemImage} className="hidden" />
+                      <input type="file" accept="image/*" onChange={uploadItemImage} className="hidden" />
                     </label>
                     {editing.item_image && (
                       <div className="relative">

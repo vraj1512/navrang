@@ -93,9 +93,10 @@ const SupplierReturnForm = () => {
     try {
       setLoading(true);
       const response = await get(`/jewellery-entries?supplier_id=${supplierId}&page_size=200`);
-      setEntries(response.data.entries || []);
+      const entries = (response.data || response).items || [];
+      setEntries(entries);
 
-      if (response.data.entries.length === 0) {
+      if (entries.length === 0) {
         toast.error('No entries found for this supplier');
       }
     } catch (error) {

@@ -41,15 +41,8 @@ const FinanceHubDashboard = () => {
         });
       }
 
-      const overdueRes = await get('/customer-installments?status=overdue&page_size=10').catch(() => ({ data: { items: [] } }));
-      if (overdueRes.data?.items) {
-        setOverdueAlerts(overdueRes.data.items);
-      }
-
-      const scheduleRes = await get('/customer-installments?due_date=today&page_size=10').catch(() => ({ data: { items: [] } }));
-      if (scheduleRes.data?.items) {
-        setTodaySchedule(scheduleRes.data.items);
-      }
+      // No direct endpoint for overdue/today installment lists — counts come from analytics/finance-metrics above
+      // setOverdueAlerts and setTodaySchedule remain empty; hub links to /customer-installments for full list
     } catch (error) {
       console.error('Finance hub data error:', error);
     } finally {

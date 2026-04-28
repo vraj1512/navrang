@@ -132,7 +132,11 @@ export const postFormData = async (url, formData) => {
       method: 'POST',
       body: formData,
       credentials: 'include',
-      // Do NOT set Content-Type — browser auto-sets "multipart/form-data; boundary=..."
+      headers: {
+        // CSRF protection: backend requires this header on all authenticated mutations
+        'X-Requested-With': 'XMLHttpRequest',
+        // Do NOT set Content-Type — browser auto-sets "multipart/form-data; boundary=..."
+      },
     });
     if (response.status === 401) {
       window.location.href = '/login';

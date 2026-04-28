@@ -108,7 +108,7 @@ const ScanOrderEntry = () => {
       formData.append('image', selectedImage.file);
 
       const response = await postFormData('/ai/vision/scan-order-form', formData);
-      const data = response.data;
+      const data = response.data || response;
 
       if (data.success) {
         setExtractedData(data);

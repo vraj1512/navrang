@@ -50,7 +50,7 @@ export default function CustomersPage() {
 
   const filtered = customers.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase()) ||
-    (c.phone || '').includes(search)
+    (c.contact || '').includes(search)
   );
 
   return (
@@ -118,9 +118,9 @@ export default function CustomersPage() {
                   </div>
                   <div>
                     <div className="font-bold text-gray-900">{c.name}</div>
-                    {c.father && <div className="text-xs text-gray-500">{c.father}</div>}
+                    {c.father_name && <div className="text-xs text-gray-500">{c.father_name}</div>}
                     <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
-                      <Phone size={10} /> {c.phone || c.whatsapp}
+                      <Phone size={10} /> {c.contact}
                     </div>
                     <div className="flex items-center gap-1 text-xs text-gray-500">
                       <MapPin size={10} /> {c.city || c.address}
