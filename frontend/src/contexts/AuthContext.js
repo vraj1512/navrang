@@ -142,7 +142,8 @@ export const AuthProvider = ({ children }) => {
     try {
       // 🔒 P1 FIX #5: Call backend to clear httpOnly cookie
       await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
-        withCredentials: true // Send cookie for authentication
+        withCredentials: true,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' } // Required by CSRF middleware
       });
     } catch (error) {
       // Even if backend call fails, clear local state
