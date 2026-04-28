@@ -22,8 +22,65 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [detail, setDetail] = useState(null);
   const [editPay, setEditPay] = useState(false);
   const [draftPays, setDraftPays] = useState([]);
+  const [editItems, setEditItems] = useState(false);
+  const [draftItems, setDraftItems] = useState([]);
   const fileInputRefs = useRef({});
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
+  const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
+
+  const calcItemTotal = (item) => {
+    const gross = parseFloat(item.gross_weight) || 0;
+    const less = parseFloat(item.less_weight) || 0;
+    const net = Math.max(0, gross - less);
+    const rate = parseFloat(item.metal_rate) || 0;
+    const goldValue = net * rate;
+    const mcVal = parseFloat(item.making_charge_value) || 0;
+    let making = 0;
+    if (item.making_charge_type === 'per_gram') making = net * mcVal;
+    else if (item.making_charge_type === 'percent') making = goldValue * mcVal / 100;
+    else making = mcVal;
+    const addons = parseFloat(item.addons_total) || 0;
+    return { ...item, net_weight: parseFloat(net.toFixed(3)), gold_value: goldValue, making_charge_amount: making, total_price: goldValue + making + addons };
+  };
+
+  const openEditItems = () => {
+    const items = (detail?.items || []).map(it => ({
+      ...it,
+      gross_weight: it.gross_weight || '',
+      less_weight: it.less_weight || it.stone_weight || '',
+      metal_rate: it.metal_rate || '',
+      making_charge_type: it.making_charge_type || 'fixed',
+      making_charge_value: it.making_charge_value || '',
+      addons_total: it.addons_total || 0,
+    }));
+    setDraftItems(items);
+    setEditItems(true);
+  };
+
+  const saveItems = async () => {
+    const computed = draftItems.map(calcItemTotal);
+    const newSubtotal = computed.reduce((sum, it) => sum + (it.total_price || 0), 0);
+    const disc = detail?.discount_amount || invoice.discount_amount || 0;
+    const adv = detail?.advance_amount || invoice.advance_amount || 0;
+    const newGrandTotal = Math.max(0, newSubtotal - disc);
+    const newBalanceDue = Math.max(0, newGrandTotal - adv);
+    try {
+      await put(`/invoices/${invoice.id}`, {
+        items: computed,
+        subtotal: newSubtotal,
+        grand_total: newGrandTotal,
+        balance_due: newBalanceDue,
+      });
+      toast.success('Invoice updated');
+      setEditItems(false);
+      setDetail(null);
+      onRefresh?.();
+    } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to save'); }
+  };
+
+  const updateDraftItem = (idx, field, value) => {
+    setDraftItems(prev => prev.map((it, i) => i === idx ? { ...it, [field]: value } : it));
+  };
 
   useEffect(() => {
     if (open && !detail) {
@@ -125,6 +182,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
+              {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
@@ -209,19 +267,99 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                 </div>
               </div>
               {draftPays.map((p, i) => (
-                <div key={i} className="flex gap-1.5 items-center mb-1.5">
-                  <select value={p.method} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
-                    className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px]">
-                    {PAY_MODES.map(m => <option key={m}>{m}</option>)}
-                  </select>
-                  <input value={p.reference_number} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
-                    placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none" />
-                  <span className="text-[10px] font-semibold text-slate-700 whitespace-nowrap">₹{(p.amount || 0).toLocaleString('en-IN')}</span>
+                <div key={i} className="mb-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                  <div className="flex gap-1.5 items-center mb-1">
+                    <select value={p.method} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
+                      className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px]">
+                      {PAY_MODES.map(m => <option key={m}>{m}</option>)}
+                    </select>
+                    <input value={p.reference_number} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
+                      placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] text-slate-400">Amount ₹</span>
+                    <input type="number" value={p.amount} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, amount: parseFloat(e.target.value) || 0 } : x))}
+                      className="w-28 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-semibold focus:outline-none focus:border-blue-400" />
+                    {draftPays.length > 1 && (
+                      <button onClick={() => setDraftPays(prev => prev.filter((_, j) => j !== i))}
+                        className="ml-auto text-[9px] text-red-500 hover:text-red-700"><X size={10}/></button>
+                    )}
+                  </div>
                 </div>
               ))}
+              <button onClick={() => setDraftPays(prev => [...prev, { method: 'Cash', reference_number: '', amount: 0 }])}
+                className="text-[10px] text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 mt-1">
+                <Plus size={10}/> Add payment row
+              </button>
+              {(() => {
+                const paidTotal = draftPays.reduce((s, p) => s + (p.amount || 0), 0);
+                const invoiceTotal = detail?.grand_total || invoice.grand_total || 0;
+                const diff = invoiceTotal - paidTotal;
+                return (
+                  <div className={`mt-1.5 text-[9px] font-semibold ${Math.abs(diff) < 1 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    Paid: ₹{fmt(paidTotal)} / Total: ₹{fmt(invoiceTotal)}
+                    {Math.abs(diff) >= 1 && <span className="ml-1">({diff > 0 ? `₹${fmt(diff)} still due` : `₹${fmt(-diff)} overpaid`})</span>}
+                  </div>
+                );
+              })()}
             </div>
           )}
-          {detail?.items?.length > 0 && (
+          {editItems && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Edit Items</span>
+                <div className="flex gap-1">
+                  <button onClick={saveItems} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-emerald-600 text-white rounded-lg"><Check size={10}/> Save</button>
+                  <button onClick={() => setEditItems(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
+                </div>
+              </div>
+              {draftItems.map((item, idx) => {
+                const net = Math.max(0, (parseFloat(item.gross_weight) || 0) - (parseFloat(item.less_weight) || 0));
+                const goldVal = net * (parseFloat(item.metal_rate) || 0);
+                return (
+                  <div key={idx} className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <div className="text-[10px] font-semibold text-slate-600 mb-1.5 truncate">{idx + 1}. {item.description}</div>
+                    <input value={item.description} onChange={e => updateDraftItem(idx, 'description', e.target.value)}
+                      placeholder="Item name" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] mb-1.5 focus:outline-none focus:border-blue-400" />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Purity</div>
+                        <select value={item.purity} onChange={e => updateDraftItem(idx, 'purity', e.target.value)}
+                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] bg-white focus:outline-none focus:border-blue-400">
+                          {PURITIES.map(p => <option key={p}>{p}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Rate/gram (₹)</div>
+                        <input type="number" value={item.metal_rate} onChange={e => updateDraftItem(idx, 'metal_rate', e.target.value)}
+                          placeholder="e.g. 5900" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Gross Wt (g)</div>
+                        <input type="number" step="0.001" value={item.gross_weight} onChange={e => updateDraftItem(idx, 'gross_weight', e.target.value)}
+                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Stone Wt (g)</div>
+                        <input type="number" step="0.001" value={item.less_weight} onChange={e => updateDraftItem(idx, 'less_weight', e.target.value)}
+                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Making ({item.making_charge_type})</div>
+                        <input type="number" value={item.making_charge_value} onChange={e => updateDraftItem(idx, 'making_charge_value', e.target.value)}
+                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
+                      </div>
+                      <div className="flex items-end pb-1">
+                        <span className="text-[10px] text-slate-500">Net: <strong>{net.toFixed(3)}g</strong> · Gold: <strong>₹{fmt(goldVal)}</strong></span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="text-[9px] text-amber-600 mt-1">⚠ Invoice total will be recalculated. Discount & advance deducted automatically.</p>
+            </div>
+          )}
+          {!editItems && detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
               {detail.items.map((item, idx) => (
                 <div key={idx} className="flex items-center gap-2 py-1.5 text-[10px]">
@@ -230,7 +368,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                       ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
                       : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
                     }
-                    <input type="file" accept="image/*" capture="environment" className="hidden"
+                    <input type="file" accept="image/*" className="hidden"
                       ref={el => fileInputRefs.current[idx] = el}
                       onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
