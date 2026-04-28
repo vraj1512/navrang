@@ -130,7 +130,10 @@
   tr.totals-row td{border-top:1.2px solid var(--maroon)!important;border-bottom:1px solid var(--gold)!important;padding:1mm 1.4mm!important;background:transparent!important;font-family:'Inter Tight';font-weight:600;font-size:7pt;letter-spacing:0.14em;text-transform:uppercase;color:var(--maroon);}
   tr.totals-row td.num{font-family:'JetBrains Mono';font-size:8.2pt;color:var(--ink);font-weight:600;letter-spacing:0;}
   /* ------- Summary ------- */
-  .summary{margin-top:2mm;display:grid;grid-template-columns:1.05fr 0.95fr;gap:6mm;}
+  /* margin-top:auto pushes summary + trust + signoff + footrule to the bottom
+     of the sheet when items are few (1-2). With many items (5+), items table
+     naturally pushes summary down — the gap collapses to 0. */
+  .summary{margin-top:auto;padding-top:2mm;display:grid;grid-template-columns:1.05fr 0.95fr;gap:6mm;}
   .left-stack{display:flex;flex-direction:column;gap:1.6mm;}
   .note-card{border:1px solid var(--rule);padding:1.4mm 4mm;position:relative;}
   .note-card .kicker{position:absolute;top:-8px;left:5mm;background:var(--paper);padding:0 6px;font-size:7.2pt;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold);font-weight:600;}
@@ -181,11 +184,18 @@
   /* foot rule */
   .footrule{margin-top:1mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold-soft);padding-top:1mm;font-size:5.8pt;color:var(--ink-mute);letter-spacing:0.08em;}
   .footrule b{color:var(--ink-soft);font-weight:600;}
-  /* Print */
+  /* Print — white border margin around the cream sheet:
+     0.1" (≈2.54mm) left & right · 0.07" (≈1.78mm) top & bottom */
   @page{size:A4;margin:0;}
   @media print{
     body{background:white;}
-    .sheet{margin:0;box-shadow:none;width:210mm;height:297mm;page-break-after:avoid;}
+    .sheet{
+      width:calc(210mm - 0.2in);
+      height:calc(297mm - 0.14in);
+      margin:0.07in 0.1in;
+      box-shadow:none;
+      page-break-after:avoid;
+    }
     .toolbar{display:none!important;}
   }
   /* Floating toolbar */
