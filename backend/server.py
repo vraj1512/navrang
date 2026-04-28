@@ -166,6 +166,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     In development: returns full error details for debugging.
     """
     if ENVIRONMENT == 'production':
+        # Log the actual error so we can see it in docker logs
+        logging.error(f"422 ValidationError on {request.method} {request.url.path}: {exc.errors()}")
         # Sanitize: only show which fields failed, not raw values or Pydantic internals
         safe_errors = []
         for error in exc.errors():
