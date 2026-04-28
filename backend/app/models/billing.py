@@ -169,6 +169,9 @@ class Invoice(BaseModel):
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0
     advance_amount: float = 0.0
+    advance_payment_method: Optional[str] = None  # how advance was collected (Cash/UPI/Card/etc.)
+    advance_reference: Optional[str] = None  # UTR / receipt no. for the advance
+    payment_due_date: Optional[str] = None  # ISO date — system reminder for outstanding balance
 
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     updated_at: str = Field(default_factory=get_ist_now_isoformat)

@@ -19,6 +19,7 @@ const POS = lazy(() => import("./pages/POS"));
 const GSTQueue = lazy(() => import("./pages/GSTQueue"));
 const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
+const GoldPurchase = lazy(() => import("./pages/GoldPurchase"));
 const Trash = lazy(() => import("./pages/Trash"));
 const InvoiceList = lazy(() => import("./pages/InvoiceList"));
 const Updates = lazy(() => import("./pages/Updates"));
@@ -628,6 +629,16 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdvanceMoney />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Gold Purchase / Period Reconciliation (Admin only) */}
+            <Route
+              path="/gold-purchase"
+              element={
+                <ProtectedRoute>
+                  <GoldPurchase />
                 </ProtectedRoute>
               }
             />

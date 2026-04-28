@@ -124,6 +124,26 @@ export default function InvoiceList() {
           {user?.role === 'admin' && (
             <button
               onClick={async () => {
+                if (!window.confirm('Recalculate balance_due for ALL invoices? This fixes historical invoices where the advance was not deducted properly. Safe to run multiple times.')) return;
+                try {
+                  const { post: apiPost } = await import('../utils/api');
+                  const r = await apiPost('/invoices/recalculate-balances');
+                  const data = r.data || r;
+                  toast.success(data.message || `${data.fixed} invoices fixed`);
+                  fetchInvoices();
+                } catch (e) {
+                  toast.error(e?.response?.data?.detail || 'Recalculation failed');
+                }
+              }}
+              className="flex items-center gap-2 border border-amber-300 bg-amber-50 text-amber-700 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-amber-100"
+              title="One-shot fix for invoices showing wrong balance_due"
+            >
+              🔧 Fix Balances
+            </button>
+          )}
+          {user?.role === 'admin' && (
+            <button
+              onClick={async () => {
                 const startNum = prompt('Reset invoice counter. Next invoice will be #:', '1');
                 if (!startNum || isNaN(parseInt(startNum))) return;
                 const n = parseInt(startNum);

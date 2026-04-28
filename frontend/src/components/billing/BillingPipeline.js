@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
-import { ArrowLeft, Receipt, FileText, ListOrdered, Wallet, CreditCard, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Receipt, FileText, ListOrdered, Wallet, CreditCard, Coins, ChevronRight } from 'lucide-react';
 
 const PAGES = [
   { id: 'pos', label: 'POS', icon: Receipt, path: '/pos' },
@@ -9,6 +9,7 @@ const PAGES = [
   { id: 'gst', label: 'Pending', icon: ListOrdered, path: '/gst-queue' },
   { id: 'udhar', label: 'Udhar', icon: CreditCard, path: '/customer-installments' },
   { id: 'advance', label: 'Advance', icon: Wallet, path: '/advance-money' },
+  { id: 'gold-purchase', label: 'Reconcile', icon: Coins, path: '/gold-purchase' },
 ];
 
 export default function BillingPipeline({ active, collapsed = false }) {

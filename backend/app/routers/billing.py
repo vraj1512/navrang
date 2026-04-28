@@ -604,6 +604,7 @@ async def update_draft_invoice(
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
+        "advance_payment_method", "advance_reference", "payment_due_date",
         "created_at", "invoice_number",
     }
 
@@ -644,8 +645,62 @@ async def update_draft_invoice(
     clean["updated_at"] = get_ist_now_isoformat()
 
     await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
+
+    # Auto-recalculate balance_due whenever payments / advance_amount / grand_total / items change
+    # This fixes the historical bug where finalize stored balance_due ignoring the advance.
+    if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
+        final = await database.db.invoices.find_one({"id": invoice_id})
+        grand_total = float(final.get("grand_total", 0) or 0)
+        paid_total = sum(float(p.get("amount", 0) or 0) for p in (final.get("payments") or []))
+        advance = float(final.get("advance_amount", 0) or 0)
+        new_balance = round(max(0, grand_total - paid_total - advance), 2)
+        if abs(new_balance - float(final.get("balance_due", 0) or 0)) > 0.01:
+            await database.db.invoices.update_one(
+                {"id": invoice_id}, {"$set": {"balance_due": new_balance}}
+            )
+            logging.info(f"Recalculated balance_due for {invoice_id}: {final.get('balance_due')} → {new_balance}")
+
     updated = await database.db.invoices.find_one({"id": invoice_id})
     return sanitize_doc(updated)
+
+
+# ── One-shot fix for historical invoices with wrong balance_due ───────────────
+
+@router.post("/invoices/recalculate-balances")
+async def recalculate_all_balances(
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Admin one-shot: recalculate balance_due for all invoices.
+
+    Fixes the historical bug where finalize stored balance_due ignoring advance_amount
+    when no pre-existing advance record matched. Run this once after deploy.
+    """
+    fixed = 0
+    skipped = 0
+    async for inv in database.db.invoices.find({}):
+        invoice_id = inv.get("id")
+        if not invoice_id:
+            continue
+        grand_total = float(inv.get("grand_total", 0) or 0)
+        paid_total = sum(float(p.get("amount", 0) or 0) for p in (inv.get("payments") or []))
+        advance = float(inv.get("advance_amount", 0) or 0)
+        new_balance = round(max(0, grand_total - paid_total - advance), 2)
+        old_balance = round(float(inv.get("balance_due", 0) or 0), 2)
+        if abs(new_balance - old_balance) > 0.01:
+            await database.db.invoices.update_one(
+                {"id": invoice_id},
+                {"$set": {"balance_due": new_balance, "updated_at": get_ist_now_isoformat()}}
+            )
+            fixed += 1
+            logging.info(f"Recalc {inv.get('invoice_number', invoice_id)}: balance_due {old_balance} → {new_balance}")
+        else:
+            skipped += 1
+    await create_audit_log(
+        action="recalculate_balances", resource_type="invoice",
+        details={"fixed": fixed, "skipped": skipped}, user=current_user,
+    )
+    return {"message": f"Done: {fixed} invoices corrected, {skipped} were already correct.", "fixed": fixed, "skipped": skipped}
 
 
 # ── Reset Invoice Counter ─────────────────────────────────────────────────────
@@ -806,14 +861,46 @@ async def finalize_invoice(
 
     # Auto-deduct advance money if used in this invoice (ATOMIC to prevent race conditions)
     advance_amount = existing.get("advance_amount", 0) or 0
+    advance_pm = existing.get("advance_payment_method")
+    advance_ref = existing.get("advance_reference")
     customer_id = existing.get("customer_id", "")
     advance_breakdown = []  # Track per-advance deductions for accurate restore on delete
     if advance_amount > 0 and customer_id:
-        remaining_to_deduct = advance_amount
         # Get active advances sorted oldest first
         active_advances = await database.db.advances.find(
             {"customer_id": customer_id, "status": "Active"}
         ).sort("created_at", 1).to_list(100)
+
+        # Calculate available existing advance balance
+        available = sum((adv.get("remaining_amount", adv.get("amount", 0)) or 0) for adv in active_advances)
+
+        # If insufficient existing advance AND user provided advance_payment_method,
+        # auto-create the advance record (user paid it just now in POS payment step)
+        if available < advance_amount and advance_pm:
+            shortfall = advance_amount - available
+            new_advance = {
+                "id": str(__import__("uuid").uuid4()),
+                "customer_id": customer_id,
+                "customer_name": existing.get("customer_name", ""),
+                "customer_phone": existing.get("customer_whatsapp") or existing.get("customer_phone") or "",
+                "amount": shortfall,
+                "remaining_amount": shortfall,
+                "used_amount": 0,
+                "payment_method": advance_pm,
+                "reference_number": advance_ref,
+                "status": "Active",
+                "used_in_invoices": [],
+                "notes": f"Auto-recorded from POS during finalization of {invoice_number}",
+                "created_at": get_ist_now_isoformat(),
+                "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+                "source": "pos_inline",
+                "source_invoice_id": invoice_id,
+            }
+            await database.db.advances.insert_one(new_advance)
+            active_advances.append(new_advance)
+            logging.info(f"Auto-created advance {new_advance['id']} for ₹{shortfall} via {advance_pm} (invoice {invoice_number})")
+
+        remaining_to_deduct = advance_amount
 
         for adv in active_advances:
             if remaining_to_deduct <= 0:

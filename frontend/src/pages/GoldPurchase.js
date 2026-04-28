@@ -1,0 +1,766 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { get, post, put, del } from '../utils/api';
+import {
+  ArrowLeft, Plus, RefreshCw, Trash2, FileText, Building2, Wallet, TrendingUp,
+  CheckCircle, X, Calendar, Hash, Receipt, ChevronRight, Coins, AlertCircle, Lock
+} from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
+import BillingPipeline from '../components/billing/BillingPipeline';
+import { useAuth } from '../contexts/AuthContext';
+
+const fmt = n => `₹${Math.round(n || 0).toLocaleString('en-IN')}`;
+const fmtL = n => {
+  if (Math.abs(n) >= 10000000) return `₹${(n / 10000000).toFixed(2)}Cr`;
+  if (Math.abs(n) >= 100000) return `₹${(n / 100000).toFixed(2)}L`;
+  if (Math.abs(n) >= 1000) return `₹${(n / 1000).toFixed(1)}K`;
+  return fmt(n);
+};
+const today = () => new Date().toISOString().split('T')[0];
+
+// ─── Add Deposit Modal ─────────────────────────────────────────────────────────
+function AddDepositModal({ period, suggested, onClose, onDone }) {
+  const [form, setForm] = useState({
+    amount: String(Math.max(0, suggested)),
+    deposit_date: today(),
+    bank_account: '',
+    reference: '',
+    notes: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!form.amount || parseFloat(form.amount) <= 0) { toast.error('Enter a valid amount'); return; }
+    setSaving(true);
+    try {
+      await post(`/gold-purchase/periods/${period.id}/deposits`, {
+        amount: parseFloat(form.amount),
+        deposit_date: form.deposit_date,
+        bank_account: form.bank_account || null,
+        reference: form.reference || null,
+        notes: form.notes || null,
+      });
+      toast.success('Deposit recorded — Cash Flow updated');
+      onDone();
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to record deposit'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="font-bold text-gray-900">Record Cash Deposit</div>
+            <div className="text-xs text-gray-500">{period.name}</div>
+          </div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Amount Deposited (₹)</label>
+            <input type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Deposit Date</label>
+            <input type="date" value={form.deposit_date} onChange={e => setForm({ ...form, deposit_date: e.target.value })}
+              max={today()}
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Bank / Account (optional)</label>
+            <input value={form.bank_account} onChange={e => setForm({ ...form, bank_account: e.target.value })}
+              placeholder="e.g. HDFC Current"
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Receipt / Reference (optional)</label>
+            <input value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })}
+              placeholder="Bank receipt no."
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <button onClick={save} disabled={saving}
+            className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            <CheckCircle size={16} /> {saving ? 'Saving...' : 'Record Deposit'}
+          </button>
+          <p className="text-[10px] text-center text-gray-400">A matching Cash Flow OUT entry will be auto-created.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Add Supplier Purchase Modal ──────────────────────────────────────────────
+function AddPurchaseModal({ period, onClose, onDone }) {
+  const [form, setForm] = useState({
+    supplier_id: '', supplier_name: '', amount_paid: '', invoice_date: today(), invoice_number: '', notes: '',
+  });
+  const [suppliers, setSuppliers] = useState([]);
+  const [showSupList, setShowSupList] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    get('/suppliers').then(r => {
+      const data = r.data || r;
+      setSuppliers(data.suppliers || data.items || (Array.isArray(data) ? data : []));
+    }).catch(() => {});
+  }, []);
+
+  const filteredSups = suppliers.filter(s =>
+    !form.supplier_id && form.supplier_name &&
+    (s.name || '').toLowerCase().includes(form.supplier_name.toLowerCase())
+  ).slice(0, 6);
+
+  const split = (() => {
+    const amt = parseFloat(form.amount_paid) || 0;
+    if (amt <= 0) return null;
+    const taxable = amt / 1.03;
+    const gst = amt - taxable;
+    return { taxable, gst, cgst: gst / 2, sgst: gst / 2 };
+  })();
+
+  const save = async () => {
+    if (!form.supplier_name.trim()) { toast.error('Supplier name required'); return; }
+    if (!parseFloat(form.amount_paid) || parseFloat(form.amount_paid) <= 0) { toast.error('Amount must be > 0'); return; }
+    setSaving(true);
+    try {
+      const url = period?.id ? `/gold-purchase/supplier-purchases?period_id=${period.id}` : '/gold-purchase/supplier-purchases';
+      await post(url, {
+        supplier_id: form.supplier_id || null,
+        supplier_name: form.supplier_name.trim(),
+        amount_paid: parseFloat(form.amount_paid),
+        invoice_date: form.invoice_date,
+        invoice_number: form.invoice_number || null,
+        notes: form.notes || null,
+      });
+      toast.success(`Purchase logged — Input GST ₹${(split.gst).toFixed(2)} captured`);
+      onDone();
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to log purchase'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="font-bold text-gray-900">Log Supplier Purchase</div>
+            <div className="text-xs text-gray-500">{period?.name || 'Independent entry'}</div>
+          </div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+        <div className="space-y-3">
+          <div className="relative">
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Supplier *</label>
+            <input value={form.supplier_name}
+              onChange={e => { setForm({ ...form, supplier_name: e.target.value, supplier_id: '' }); setShowSupList(true); }}
+              onFocus={() => setShowSupList(true)}
+              placeholder="Type supplier name..."
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+            {showSupList && filteredSups.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-40 overflow-y-auto z-10">
+                {filteredSups.map(s => (
+                  <button key={s.id} onClick={() => { setForm({ ...form, supplier_name: s.name, supplier_id: s.id }); setShowSupList(false); }}
+                    className="w-full text-left px-3 py-2 text-sm hover:bg-emerald-50 border-b border-gray-100 last:border-0">
+                    <span className="font-medium">{s.name}</span>
+                    {s.contact && <span className="text-xs text-gray-400 ml-2">{s.contact}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {form.supplier_id && (
+              <div className="mt-1 text-xs text-emerald-600 font-semibold">✓ Linked to existing supplier</div>
+            )}
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Amount Paid (₹) — incl. 3% GST *</label>
+            <input type="number" value={form.amount_paid} onChange={e => setForm({ ...form, amount_paid: e.target.value })}
+              placeholder="e.g. 103000"
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-400" />
+            {split && (
+              <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
+                <div className="flex justify-between text-xs"><span className="text-gray-600">Taxable amount</span><span className="font-semibold">{fmt(split.taxable)}</span></div>
+                <div className="flex justify-between text-xs"><span className="text-gray-600">CGST (1.5%)</span><span className="font-semibold">{fmt(split.cgst)}</span></div>
+                <div className="flex justify-between text-xs"><span className="text-gray-600">SGST (1.5%)</span><span className="font-semibold">{fmt(split.sgst)}</span></div>
+                <div className="flex justify-between text-xs pt-1 border-t border-amber-300"><span className="font-bold text-amber-700">Total Input GST</span><span className="font-bold text-amber-700">{fmt(split.gst)}</span></div>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Date *</label>
+              <input type="date" value={form.invoice_date} onChange={e => setForm({ ...form, invoice_date: e.target.value })}
+                max={today()}
+                className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Invoice # (optional)</label>
+              <input value={form.invoice_number} onChange={e => setForm({ ...form, invoice_number: e.target.value })}
+                placeholder="Supplier invoice"
+                className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <button onClick={save} disabled={saving}
+            className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            <CheckCircle size={16} /> {saving ? 'Saving...' : 'Save Purchase'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Create Period Modal (with live preview) ──────────────────────────────────
+function CreatePeriodModal({ onClose, onDone }) {
+  const monthNow = new Date();
+  const monthName = monthNow.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const firstDayOfMonth = `${monthNow.getFullYear()}-${String(monthNow.getMonth() + 1).padStart(2, '0')}-01`;
+
+  const [form, setForm] = useState({
+    name: monthName,
+    use_invoice: false,
+    use_date: true,
+    start_invoice: '',
+    end_invoice: '',
+    start_date: firstDayOfMonth,
+    end_date: today(),
+    buffer_percent: 10,
+  });
+  const [preview, setPreview] = useState(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const fetchPreview = useCallback(async () => {
+    if (!form.use_invoice && !form.use_date) { setPreview(null); return; }
+    setLoadingPreview(true);
+    const params = new URLSearchParams();
+    if (form.use_invoice && form.start_invoice) params.set('start_invoice', form.start_invoice);
+    if (form.use_invoice && form.end_invoice) params.set('end_invoice', form.end_invoice);
+    if (form.use_date && form.start_date) params.set('start_date', form.start_date);
+    if (form.use_date && form.end_date) params.set('end_date', form.end_date);
+    params.set('buffer_percent', form.buffer_percent);
+    try {
+      const r = await get(`/gold-purchase/preview?${params}`);
+      setPreview(r.data || r);
+    } catch (e) {
+      setPreview(null);
+    } finally { setLoadingPreview(false); }
+  }, [form]);
+
+  useEffect(() => {
+    const t = setTimeout(fetchPreview, 350);
+    return () => clearTimeout(t);
+  }, [fetchPreview]);
+
+  const save = async () => {
+    if (!form.name.trim()) { toast.error('Name the period'); return; }
+    if (!form.use_invoice && !form.use_date) { toast.error('Pick at least one filter'); return; }
+    setSaving(true);
+    try {
+      const payload = { name: form.name.trim(), buffer_percent: parseFloat(form.buffer_percent) };
+      if (form.use_invoice) {
+        if (form.start_invoice) payload.start_invoice = parseInt(form.start_invoice);
+        if (form.end_invoice) payload.end_invoice = parseInt(form.end_invoice);
+      }
+      if (form.use_date) {
+        if (form.start_date) payload.start_date = form.start_date;
+        if (form.end_date) payload.end_date = form.end_date;
+      }
+      const r = await post('/gold-purchase/periods', payload);
+      toast.success(`Period "${form.name}" saved`);
+      onDone(r.data || r);
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to create period'); }
+    finally { setSaving(false); }
+  };
+
+  const snap = preview?.snapshot;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-2xl p-5 shadow-xl my-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <div className="font-bold text-gray-900 text-lg">New Reconciliation Period</div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Period Name *</label>
+            <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. April 2026"
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-400" />
+          </div>
+
+          {/* Date range filter */}
+          <div className={`border-2 rounded-xl p-3 transition-colors ${form.use_date ? 'border-emerald-300 bg-emerald-50/30' : 'border-gray-200'}`}>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.use_date} onChange={e => setForm({ ...form, use_date: e.target.checked })}
+                className="w-4 h-4 accent-emerald-600" />
+              <span className="text-sm font-semibold text-gray-800 flex items-center gap-1.5"><Calendar size={14} /> Filter by Date Range</span>
+            </label>
+            {form.use_date && (
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                <input type="date" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })}
+                  className="border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" />
+                <input type="date" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })}
+                  className="border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" />
+              </div>
+            )}
+          </div>
+
+          {/* Invoice range filter */}
+          <div className={`border-2 rounded-xl p-3 transition-colors ${form.use_invoice ? 'border-emerald-300 bg-emerald-50/30' : 'border-gray-200'}`}>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.use_invoice} onChange={e => setForm({ ...form, use_invoice: e.target.checked })}
+                className="w-4 h-4 accent-emerald-600" />
+              <span className="text-sm font-semibold text-gray-800 flex items-center gap-1.5"><Hash size={14} /> Filter by Invoice Number Range</span>
+            </label>
+            {form.use_invoice && (
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                <input type="number" placeholder="From #" value={form.start_invoice} onChange={e => setForm({ ...form, start_invoice: e.target.value })}
+                  className="border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" />
+                <input type="number" placeholder="To #" value={form.end_invoice} onChange={e => setForm({ ...form, end_invoice: e.target.value })}
+                  className="border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" />
+              </div>
+            )}
+          </div>
+
+          {/* Cash buffer slider */}
+          <div className="bg-amber-50 border-2 border-amber-200 rounded-xl p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-semibold text-gray-800">Cash Buffer (kept at shop)</span>
+              <span className="text-sm font-bold text-amber-700">{form.buffer_percent}%</span>
+            </div>
+            <input type="range" min="0" max="50" step="1" value={form.buffer_percent}
+              onChange={e => setForm({ ...form, buffer_percent: e.target.value })}
+              className="w-full accent-amber-600" />
+            <p className="text-[10px] text-amber-700 mt-1">Default 10% — kept at shop for daily expenses, the rest is suggested for bank deposit.</p>
+          </div>
+
+          {/* Live preview */}
+          <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-4 text-white">
+            <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1">
+              <TrendingUp size={11} /> Live Preview
+              {loadingPreview && <RefreshCw size={10} className="animate-spin ml-auto" />}
+            </div>
+            {!preview && !loadingPreview && <div className="text-xs text-slate-400 py-3">Pick a filter above to see breakdown</div>}
+            {snap && (
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between"><span className="text-slate-400">Invoices matched</span><span className="font-bold">{snap.invoice_count}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">Total Sales</span><span className="font-bold text-emerald-400">{fmtL(snap.total_sales)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">Cash Collected</span><span className="font-bold text-amber-400">{fmtL(snap.total_cash)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">Online (UPI/Card/Bank/Cheque/Adv)</span><span className="font-bold text-blue-400">{fmtL(snap.total_online)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">Output GST (3%)</span><span className="font-bold">{fmtL(snap.output_gst)}</span></div>
+                <div className="border-t border-slate-700 my-2" />
+                <div className="flex justify-between"><span className="text-amber-200 font-semibold">Suggested Bank Deposit</span><span className="font-bold text-emerald-300">{fmtL(preview.suggested_deposit)}</span></div>
+                <div className="flex justify-between text-[10px] text-slate-500"><span>Buffer kept at shop</span><span>{fmtL(preview.buffer_amount)}</span></div>
+              </div>
+            )}
+          </div>
+
+          <button onClick={save} disabled={saving || !preview}
+            className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            <CheckCircle size={16} /> {saving ? 'Saving...' : 'Save Period (frozen snapshot)'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Period Detail View ───────────────────────────────────────────────────────
+function PeriodDetail({ period, onBack, onRefresh }) {
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [bufferDraft, setBufferDraft] = useState(period.buffer_percent || 10);
+  const [showAddDeposit, setShowAddDeposit] = useState(false);
+  const [showAddPurchase, setShowAddPurchase] = useState(false);
+
+  const fetchDetail = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await get(`/gold-purchase/periods/${period.id}`);
+      const d = r.data || r;
+      setDetail(d);
+      setBufferDraft(d.period?.buffer_percent || 10);
+    } catch { toast.error('Failed to load detail'); }
+    finally { setLoading(false); }
+  }, [period.id]);
+
+  useEffect(() => { fetchDetail(); }, [fetchDetail]);
+
+  const updateBuffer = async (pct) => {
+    try {
+      await put(`/gold-purchase/periods/${period.id}`, { buffer_percent: parseFloat(pct) });
+      fetchDetail();
+    } catch { toast.error('Failed to update buffer'); }
+  };
+
+  const deletePeriod = async () => {
+    if (!window.confirm(`Delete "${period.name}"? Cash deposits will be removed; supplier purchases will be unlinked.`)) return;
+    try {
+      await del(`/gold-purchase/periods/${period.id}`);
+      toast.success('Period deleted');
+      onBack();
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to delete'); }
+  };
+
+  const deleteDeposit = async (id) => {
+    if (!window.confirm('Remove this deposit? The matching Cash Flow entry will also be deleted.')) return;
+    try { await del(`/gold-purchase/periods/${period.id}/deposits/${id}`); toast.success('Deposit removed'); fetchDetail(); }
+    catch { toast.error('Failed to delete'); }
+  };
+
+  const deletePurchase = async (id) => {
+    if (!window.confirm('Remove this supplier purchase?')) return;
+    try { await del(`/gold-purchase/supplier-purchases/${id}`); toast.success('Purchase removed'); fetchDetail(); }
+    catch { toast.error('Failed to delete'); }
+  };
+
+  const togglePeriodStatus = async () => {
+    const newStatus = (detail?.period?.status === 'closed') ? 'open' : 'closed';
+    try {
+      await put(`/gold-purchase/periods/${period.id}`, { status: newStatus });
+      toast.success(newStatus === 'closed' ? 'Period closed' : 'Period reopened');
+      fetchDetail();
+    } catch { toast.error('Failed to update'); }
+  };
+
+  if (loading || !detail) {
+    return <div className="flex items-center justify-center py-20 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" />Loading...</div>;
+  }
+
+  const p = detail.period;
+  const snap = p.snapshot || {};
+  const s = detail.summary;
+  const isClosed = p.status === 'closed';
+
+  return (
+    <>
+      <div className="px-4 md:px-6 py-3 bg-white border-b border-gray-100 flex items-center gap-3">
+        <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-gray-100"><ArrowLeft size={16} /></button>
+        <div className="flex-1">
+          <div className="font-bold text-gray-900 flex items-center gap-2">
+            {p.name}
+            {isClosed && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1"><Lock size={10}/>CLOSED</span>}
+          </div>
+          <div className="text-xs text-gray-500">
+            {p.start_date && p.end_date && `${p.start_date} → ${p.end_date}`}
+            {p.start_invoice != null && ` · #${p.start_invoice}-${p.end_invoice ?? '∞'}`}
+            {' · '}{snap.invoice_count} invoices
+          </div>
+        </div>
+        <button onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/gold-purchase/periods/${p.id}/pdf`, '_blank')}
+          className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50" title="Print summary">
+          <FileText size={14} className="text-gray-600" />
+        </button>
+        <button onClick={togglePeriodStatus} className={`text-xs font-semibold px-3 py-1.5 rounded-lg ${isClosed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}`}>
+          {isClosed ? 'Reopen' : 'Close'}
+        </button>
+        <button onClick={deletePeriod} className="p-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50" title="Delete period"><Trash2 size={14} /></button>
+      </div>
+
+      <div className="px-4 md:px-6 py-4 pb-24 md:pb-8 space-y-4">
+        {/* KPI strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
+            <div className="text-[10px] font-bold text-emerald-700 uppercase">Total Sales</div>
+            <div className="text-lg font-bold text-emerald-700 mt-1">{fmtL(snap.total_sales)}</div>
+          </div>
+          <div className="bg-amber-50 rounded-xl p-3 border border-amber-100">
+            <div className="text-[10px] font-bold text-amber-700 uppercase">Cash</div>
+            <div className="text-lg font-bold text-amber-700 mt-1">{fmtL(snap.total_cash)}</div>
+          </div>
+          <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
+            <div className="text-[10px] font-bold text-blue-700 uppercase">Online</div>
+            <div className="text-lg font-bold text-blue-700 mt-1">{fmtL(snap.total_online)}</div>
+          </div>
+          <div className="bg-purple-50 rounded-xl p-3 border border-purple-100">
+            <div className="text-[10px] font-bold text-purple-700 uppercase">Output GST</div>
+            <div className="text-lg font-bold text-purple-700 mt-1">{fmtL(snap.output_gst)}</div>
+          </div>
+        </div>
+
+        {/* Cash deposit panel */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-bold text-gray-900 flex items-center gap-2"><Wallet size={16} className="text-amber-600" /> Cash Deposit Plan</div>
+            {!isClosed && (
+              <button onClick={() => setShowAddDeposit(true)}
+                className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                <Plus size={11} /> Record Deposit
+              </button>
+            )}
+          </div>
+
+          <div className="bg-slate-50 rounded-xl p-3 mb-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-gray-600">Buffer kept at shop</span>
+              <span className="text-sm font-bold text-amber-700">{bufferDraft}% = {fmt(snap.total_cash * bufferDraft / 100)}</span>
+            </div>
+            <input type="range" min="0" max="50" step="1" value={bufferDraft}
+              onChange={e => setBufferDraft(Number(e.target.value))}
+              onMouseUp={e => updateBuffer(e.target.value)}
+              onTouchEnd={e => updateBuffer(e.target.value)}
+              disabled={isClosed}
+              className="w-full accent-amber-600" />
+            <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
+              <div><div className="text-gray-400">Cash collected</div><div className="font-bold text-gray-800">{fmt(snap.total_cash)}</div></div>
+              <div><div className="text-gray-400">Suggested deposit</div><div className="font-bold text-emerald-700">{fmt(snap.total_cash * (1 - bufferDraft / 100))}</div></div>
+              <div><div className="text-gray-400">Already deposited</div><div className="font-bold text-blue-700">{fmt(s.deposited_total)}</div></div>
+            </div>
+            {s.remaining_to_deposit > 0.5 ? (
+              <div className="mt-2 pt-2 border-t border-slate-200 text-sm font-bold text-amber-700">
+                ⚠️ Still to deposit: {fmt(s.remaining_to_deposit)}
+              </div>
+            ) : (
+              <div className="mt-2 pt-2 border-t border-slate-200 text-sm font-bold text-emerald-700 flex items-center gap-1">
+                <CheckCircle size={14} /> All cash deposited
+              </div>
+            )}
+          </div>
+
+          {detail.deposits.length === 0 ? (
+            <div className="text-center py-4 text-sm text-gray-400">No deposits recorded yet</div>
+          ) : (
+            <div className="space-y-2">
+              {detail.deposits.map(d => (
+                <div key={d.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <div>
+                    <div className="text-sm font-semibold text-gray-800">{fmt(d.amount)}</div>
+                    <div className="text-[10px] text-gray-500">
+                      {new Date(d.deposit_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      {d.bank_account && ` · ${d.bank_account}`}
+                      {d.reference && ` · ${d.reference}`}
+                    </div>
+                  </div>
+                  {!isClosed && (
+                    <button onClick={() => deleteDeposit(d.id)} className="text-red-400 hover:text-red-600"><Trash2 size={12} /></button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Supplier purchases */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-bold text-gray-900 flex items-center gap-2"><Building2 size={16} className="text-blue-600" /> Supplier Purchases (Input GST)</div>
+            {!isClosed && (
+              <button onClick={() => setShowAddPurchase(true)}
+                className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                <Plus size={11} /> Log Purchase
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-xs mb-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
+            <div><div className="text-blue-600 font-medium">Total Paid</div><div className="font-bold text-blue-800">{fmt(s.purchase_paid_total)}</div></div>
+            <div><div className="text-blue-600 font-medium">Taxable Amount</div><div className="font-bold text-blue-800">{fmt(s.input_taxable_total)}</div></div>
+            <div><div className="text-blue-600 font-medium">Input GST</div><div className="font-bold text-blue-800">{fmt(s.input_gst_total)}</div></div>
+          </div>
+
+          {detail.supplier_purchases.length === 0 ? (
+            <div className="text-center py-6 text-sm text-gray-400">
+              <Coins size={28} className="mx-auto mb-2 opacity-40" />
+              No purchases logged for this period yet
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {detail.supplier_purchases.map(p => (
+                <div key={p.id} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-gray-800 truncate">{p.supplier_name}</div>
+                    <div className="text-[10px] text-gray-500">
+                      {new Date(p.invoice_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      {p.invoice_number && ` · ${p.invoice_number}`}
+                      {' · GST: '}<span className="text-blue-600 font-semibold">{fmt(p.total_gst)}</span>
+                    </div>
+                  </div>
+                  <div className="text-right mr-2">
+                    <div className="text-sm font-bold text-gray-800">{fmt(p.amount_paid)}</div>
+                    <div className="text-[10px] text-gray-400">paid</div>
+                  </div>
+                  {!isClosed && (
+                    <button onClick={() => deletePurchase(p.id)} className="text-red-400 hover:text-red-600"><Trash2 size={12} /></button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Net GST Payable hero */}
+        <div className={`rounded-2xl p-5 text-white shadow-lg ${s.net_gst_payable > 0 ? 'bg-gradient-to-br from-orange-600 to-red-600' : 'bg-gradient-to-br from-emerald-600 to-emerald-700'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Net GST Payable</div>
+          <div className="text-3xl font-extrabold mt-1">{fmt(s.net_gst_payable)}</div>
+          <div className="text-xs opacity-90 mt-2">
+            Output GST {fmt(snap.output_gst)} − Input GST {fmt(s.input_gst_total)}
+          </div>
+          {s.net_gst_payable > 0 && (
+            <div className="text-[10px] opacity-80 mt-2 flex items-center gap-1">
+              <AlertCircle size={11} /> Buy more gold from suppliers to reduce this liability
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showAddDeposit && (
+        <AddDepositModal period={p} suggested={s.remaining_to_deposit}
+          onClose={() => setShowAddDeposit(false)}
+          onDone={() => { setShowAddDeposit(false); fetchDetail(); }} />
+      )}
+      {showAddPurchase && (
+        <AddPurchaseModal period={p}
+          onClose={() => setShowAddPurchase(false)}
+          onDone={() => { setShowAddPurchase(false); fetchDetail(); }} />
+      )}
+    </>
+  );
+}
+
+// ─── Period List ──────────────────────────────────────────────────────────────
+function PeriodList({ periods, loading, onSelect, onCreate }) {
+  return (
+    <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h1 className="font-bold text-gray-900 text-xl">Reconciliation Periods</h1>
+          <p className="text-xs text-gray-500">Monthly cash deposit plan + GST input/output tracking</p>
+        </div>
+        <button onClick={onCreate} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+          <Plus size={14} /> New Period
+        </button>
+      </div>
+
+      {loading && (
+        <div className="flex items-center justify-center py-16 text-gray-400">
+          <RefreshCw size={18} className="animate-spin mr-2" /> Loading...
+        </div>
+      )}
+
+      {!loading && periods.length === 0 && (
+        <div className="text-center py-16 text-gray-400 bg-white rounded-2xl border border-gray-100">
+          <Receipt size={36} className="mx-auto mb-3 opacity-40" />
+          <div className="text-sm font-medium">No periods saved yet</div>
+          <div className="text-xs mt-1">Create one for this month to plan cash deposits + track GST</div>
+          <button onClick={onCreate} className="mt-4 inline-flex items-center gap-2 bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+            <Plus size={14} /> Create First Period
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {periods.map(p => {
+          const snap = p.snapshot || {};
+          const isClosed = p.status === 'closed';
+          return (
+            <button key={p.id} onClick={() => onSelect(p)}
+              className={`w-full text-left bg-white rounded-2xl border shadow-sm p-4 hover:border-emerald-300 hover:shadow-md transition-all ${isClosed ? 'border-gray-200 opacity-90' : 'border-gray-100'}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="font-bold text-gray-900">{p.name}</div>
+                    {isClosed
+                      ? <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1"><Lock size={9} />CLOSED</span>
+                      : <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">OPEN</span>
+                    }
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {p.start_date && p.end_date && `${p.start_date} → ${p.end_date}`}
+                    {p.start_invoice != null && ` · #${p.start_invoice}-${p.end_invoice ?? '∞'}`}
+                  </div>
+                  <div className="text-[10px] text-gray-400 mt-1">{snap.invoice_count} invoices · {fmtL(snap.total_sales)} sales</div>
+                </div>
+                <ChevronRight size={16} className="text-gray-400 flex-shrink-0 mt-1" />
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-gray-50">
+                <div>
+                  <div className="text-[9px] text-gray-400 uppercase">Cash</div>
+                  <div className="text-xs font-bold text-amber-700">{fmtL(snap.total_cash)}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-gray-400 uppercase">Online</div>
+                  <div className="text-xs font-bold text-blue-700">{fmtL(snap.total_online)}</div>
+                </div>
+                <div>
+                  <div className="text-[9px] text-gray-400 uppercase">Output GST</div>
+                  <div className="text-xs font-bold text-purple-700">{fmtL(snap.output_gst)}</div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+export default function GoldPurchase() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [periods, setPeriods] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const [showCreate, setShowCreate] = useState(false);
+
+  const fetchPeriods = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await get('/gold-purchase/periods');
+      const data = r.data || r;
+      setPeriods(data.periods || []);
+    } catch { toast.error('Failed to load periods'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { fetchPeriods(); }, [fetchPeriods]);
+
+  // Admin-only guard
+  if (user && user.role !== 'admin') {
+    return (
+      <AppLayout>
+        <BillingPipeline active="gold-purchase" />
+        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+          <Lock size={32} className="mb-3 opacity-50" />
+          <div className="text-sm font-medium">Admin only</div>
+          <div className="text-xs mt-1">This module contains sensitive financial data</div>
+          <button onClick={() => navigate('/')} className="mt-4 text-xs text-emerald-600 font-semibold">← Back to Dashboard</button>
+        </div>
+        <BottomNavigation />
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+      <BillingPipeline active="gold-purchase" />
+      {selectedPeriod ? (
+        <PeriodDetail
+          period={selectedPeriod}
+          onBack={() => { setSelectedPeriod(null); fetchPeriods(); }}
+          onRefresh={fetchPeriods}
+        />
+      ) : (
+        <PeriodList
+          periods={periods}
+          loading={loading}
+          onSelect={setSelectedPeriod}
+          onCreate={() => setShowCreate(true)}
+        />
+      )}
+      {showCreate && (
+        <CreatePeriodModal
+          onClose={() => setShowCreate(false)}
+          onDone={(newPeriod) => { setShowCreate(false); fetchPeriods(); setSelectedPeriod(newPeriod); }}
+        />
+      )}
+      <BottomNavigation />
+    </AppLayout>
+  );
+}
