@@ -5,7 +5,8 @@ Entry approval workflow for staff submissions
 from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
-from typing import List, Union
+from typing import List, Optional
+from pydantic import BaseModel, Field
 import logging
 import os
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 CRITICAL FIX: Use centralized URL parser
@@ -29,6 +30,12 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+class ApprovalSubmission(BaseModel):
+    type: str = Field(..., min_length=1, max_length=50)
+    data: dict = Field(...)
+    notes: Optional[str] = Field(None, max_length=500)
 
 
 # ==================== HELPER FUNCTIONS ====================
@@ -116,13 +123,13 @@ def cleanup_rejected_approval_images(approval_data: dict):
 
 @router.post("/approvals")
 async def submit_for_approval(
-    approval_data: dict,
+    approval_data: ApprovalSubmission,
     current_user: dict = Depends(require_role([UserRole.STAFF]))
 ):
     """Submit entry for admin approval (Staff only)"""
     approval = PendingApproval(
-        type=approval_data["type"],
-        data=approval_data["data"],
+        type=approval_data.type,
+        data=approval_data.data,
         submitted_by=current_user["username"],
         submitted_by_name=current_user["full_name"]
     )

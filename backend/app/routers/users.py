@@ -5,7 +5,6 @@ User CRUD operations, permissions, password management
 from fastapi import APIRouter, Depends, HTTPException, Request
 from bson import ObjectId
 from bson.errors import InvalidId
-from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from typing import List, Union
 import logging
@@ -107,7 +106,7 @@ async def create_user(
         "requires_approval": user_data.requires_approval if user_data.requires_approval is not None else True,
         "is_active": user_data.is_active if user_data.is_active is not None else True,
         "password_hash": password_hash,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": get_ist_now_isoformat(),
         # SECURITY: Never copy these from request (use defaults):
         # - biometric_enabled: default False
         # - webauthn_credentials: default []

@@ -38,6 +38,9 @@ async def create_customer(
 
     # SECURITY: Validate phone number format to prevent injection
     if customer.contact:
+        # Reject MongoDB operator injection attempts before any processing
+        if any(c in str(customer.contact) for c in ['$', '{', '}', '\x00']):
+            raise HTTPException(status_code=400, detail="Invalid characters in contact number")
         # Remove common formatting, keep only digits and +
         sanitized_phone = re.sub(r'[^\d+]', '', str(customer.contact))
         # Validate: Indian phone format or international

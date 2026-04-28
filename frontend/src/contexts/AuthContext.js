@@ -53,18 +53,19 @@ export const AuthProvider = ({ children }) => {
   }, [API_BASE_URL]);
 
   // Idle session timeout — 30 min normally, 8 hours if "Remember me" was checked
-  const IDLE_TIMEOUT_MS = localStorage.getItem('nj_extended_session') === '1'
-    ? 8 * 60 * 60 * 1000   // 8 hours when Remember Me was checked
-    : 30 * 60 * 1000;       // 30 minutes default
   const idleTimerRef = useRef(null);
 
   const resetIdleTimer = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     if (!user) return;
+    // Re-read on each call so pref changes take effect immediately
+    const idleMs = localStorage.getItem('nj_extended_session') === '1'
+      ? 8 * 60 * 60 * 1000   // 8 hours when Remember Me was checked
+      : 30 * 60 * 1000;       // 30 minutes default
     idleTimerRef.current = setTimeout(() => {
       logout();
       window.location.href = '/login?reason=idle';
-    }, IDLE_TIMEOUT_MS);
+    }, idleMs);
   }, [user]); // eslint-disable-line
 
   useEffect(() => {
@@ -163,7 +164,8 @@ export const AuthProvider = ({ children }) => {
       'lastPaymentReminderCheck',
       'biometric_setup_prompted',
       'dismissedNotifications',
-      'nj_extended_session'
+      'nj_extended_session',
+      'device_lock_registered'
     ];
     uiKeys.forEach(key => localStorage.removeItem(key));
     sessionStorage.clear();

@@ -22,6 +22,7 @@ from pymongo import ReturnDocument
 from app import database
 from app.database import db
 from app.dependencies import get_current_user, require_role, require_inventory_access
+from app.utils.security import sanitize_mongodb_input
 from app.models.user import UserRole
 from app.models.inventory import (
     GoldInventoryBalance,
@@ -268,6 +269,9 @@ async def allocate_order(
     CRITICAL FIX: All checks including existing allocation check are now inside the transaction
     to prevent race conditions where two concurrent requests could both pass the check.
     """
+    # Sanitize order_id to prevent NoSQL injection before using it in any query
+    order_id = sanitize_mongodb_input(order_id)
+
     # Get order first (outside transaction for validation - read-only, safe)
     order = await db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:

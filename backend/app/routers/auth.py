@@ -117,7 +117,8 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 detail="Login not available at this time. Please contact admin."
             )
 
-    if not user or not verify_password(user_data.password, user.get("password_hash", "$2b$12$fakehash.to.prevent.timing.attacks") if user else "$2b$12$fakehash.to.prevent.timing.attacks"):
+    _DUMMY_HASH = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW"
+    if not user or not verify_password(user_data.password, user.get("password_hash", _DUMMY_HASH) if user else _DUMMY_HASH):
         if not user:
             verify_password("dummy", "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.3f.kH0K2")
         
@@ -251,8 +252,8 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
         await database.db.sessions.insert_one(session.dict())
     except Exception as e:
-        # Don't fail login if session creation fails
-        logging.warning(f"Failed to create session record: {e}")
+        logging.error(f"Failed to create session record for user {user.get('username')}: {e}. "
+                     f"Session tracking disabled for this login.")
 
     # P1 FIX: Don't return token in response body - httpOnly cookie is sufficient
     # Returning token in body could expose it via XSS, browser extensions, or logs

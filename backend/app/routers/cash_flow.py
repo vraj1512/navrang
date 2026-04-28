@@ -105,9 +105,9 @@ async def create_cash_flow_user(
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
 
     # Check if name already exists
-    # 🔒 SECURITY FIX: Sanitize and escape user input to prevent NoSQL/regex injection
+    # 🔒 SECURITY FIX: Sanitize, strip whitespace, and escape to prevent NoSQL/regex injection
     sanitized_name = sanitize_mongodb_input(user_data.name)
-    escaped_name = re.escape(str(sanitized_name))
+    escaped_name = re.escape(str(sanitized_name).strip())
     existing = await database.db.cash_flow_users.find_one({
         "name": {"$regex": f"^{escaped_name}$", "$options": "i"},
         "deleted_at": None
@@ -206,9 +206,9 @@ async def update_cash_flow_user(
 
     if user_data.name is not None:
         # Check for duplicate name
-        # 🔒 SECURITY FIX: Sanitize and escape user input to prevent NoSQL/regex injection
+        # 🔒 SECURITY FIX: Sanitize, strip whitespace, and escape to prevent NoSQL/regex injection
         sanitized_name = sanitize_mongodb_input(user_data.name)
-        escaped_name = re.escape(str(sanitized_name))
+        escaped_name = re.escape(str(sanitized_name).strip())
         dup = await database.db.cash_flow_users.find_one({
             "name": {"$regex": f"^{escaped_name}$", "$options": "i"},
             "id": {"$ne": user_id},

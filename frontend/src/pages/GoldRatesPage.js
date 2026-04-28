@@ -59,9 +59,17 @@ export default function GoldRatesPage() {
   const [saving, setSaving] = useState(false);
   const [metals, setMetals] = useState(METAL_RATES);
 
+  const [todayRate, setTodayRate] = useState(null);
+
   useEffect(() => {
-    get('/gold-rates')
-      .then(res => { const data = res.data || res; if (data) setCurrentRate(data.rate22k || 6850); })
+    get('/gold-rates/today')
+      .then(res => {
+        const data = res.data || res;
+        if (data) {
+          setTodayRate(data);
+          setCurrentRate(data.rate22k || 6850);
+        }
+      })
       .catch(() => toast.error('Failed to load gold rates'));
   }, []);
 
@@ -112,10 +120,15 @@ export default function GoldRatesPage() {
           </div>
           <div className="text-4xl font-extrabold text-amber-600">₹{currentRate.toLocaleString('en-IN')}/gram</div>
           <div className="flex items-center justify-between mt-3">
-            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-              <TrendingUp size={11} /> +₹70 vs yesterday
-            </span>
-            <span className="text-xs text-gray-400">Updated 10:30 AM</span>
+            {todayRate?.change_from_yesterday != null ? (
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${todayRate.change_from_yesterday >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                {todayRate.change_from_yesterday >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+                {todayRate.change_from_yesterday >= 0 ? '+' : ''}₹{todayRate.change_from_yesterday} vs yesterday
+              </span>
+            ) : (
+              <span className="text-gray-400 text-sm">No previous data</span>
+            )}
+            <span className="text-xs text-gray-400">Updated {todayRate?.updated_at ? new Date(todayRate.updated_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
           </div>
         </div>
 

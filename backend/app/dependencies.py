@@ -219,6 +219,9 @@ require_purge_access = require_module_access('purge', [UserRole.ADMIN])
 require_customer_access = require_module_access('customers', [UserRole.ADMIN])
 require_installment_access = require_module_access('installments', [UserRole.ADMIN])
 require_order_access = require_module_access('orders', [UserRole.ADMIN])
+# Admin always has inventory access; staff/karigar need 'inventory' in their allowed_modules.
+# require_module_access checks module membership first, then falls back to role — so [UserRole.ADMIN]
+# as fallback_roles means admins bypass the module check while non-admins must have it explicitly granted.
 require_inventory_access = require_module_access('inventory', [UserRole.ADMIN])
 require_report_access = require_module_access('reports', [UserRole.ADMIN])
 

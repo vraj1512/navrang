@@ -376,16 +376,22 @@ async def delete_settlement(
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
-    # SECURITY FIX #62: Check if settlement is locked before deleting
-    if settlement.get("is_locked", False):
-        raise HTTPException(
-            status_code=403,
-            detail="Cannot delete locked settlement. Unlock it first or contact system administrator."
-        )
-
-    # Delete from database
-    result = await database.db.settlements.delete_one({"id": settlement_id})
-    if result.deleted_count == 0:
+    # SECURITY FIX #62 (atomic): Delete only if not locked — single atomic operation
+    # eliminates the TOCTOU race where a settlement could be locked between the
+    # is_locked check above and the delete_one call below.
+    delete_result = await database.db.settlements.delete_one({
+        "id": settlement_id,
+        "is_locked": {"$ne": True}
+    })
+    if delete_result.deleted_count == 0:
+        # Either already deleted by a concurrent request, or was locked between
+        # the initial find_one and this delete.
+        still_exists = await database.db.settlements.find_one({"id": settlement_id})
+        if still_exists and still_exists.get("is_locked"):
+            raise HTTPException(
+                status_code=409,
+                detail="Settlement was locked by another user. Refresh and try again."
+            )
         raise HTTPException(status_code=404, detail="Settlement not found")
 
     # AUDIT LOG for settlement deletion
