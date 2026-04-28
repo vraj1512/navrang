@@ -49,8 +49,8 @@
   .sheet > *{ position:relative; z-index:2; }
   /* ------- Watermark ------- */
   .watermark{position:absolute;inset:0;z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-  .watermark .wm-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-22deg);opacity:0.07;}
-  .watermark .wm-logo{width:130mm;height:130mm;object-fit:contain;filter:grayscale(0.2) sepia(0.4) saturate(1.1) brightness(0.85);}
+  .watermark .wm-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-22deg);opacity:0.04;}
+  .watermark .wm-logo{width:130mm;height:130mm;object-fit:contain;filter:grayscale(0.2) sepia(0.4) saturate(1.1) brightness(0.9);}
   .watermark .wm-name{margin-top:-8mm;font-family:'Cormorant Garamond';font-weight:600;font-size:64pt;color:var(--maroon);letter-spacing:0.04em;line-height:1;white-space:nowrap;}
   .watermark .wm-name em{font-style:italic;font-weight:500;color:var(--ink);}
   .watermark .wm-tag{margin-top:4mm;font-family:'Inter Tight';font-weight:500;font-size:9pt;letter-spacing:0.6em;text-transform:uppercase;color:var(--gold);}
@@ -399,7 +399,7 @@
             {% for pay in inv.payments %}
             <tr>
               <td>{{ inv.invoice_date }}</td>
-              <td class="mode">{{ pay.mode }}</td>
+              <td class="mode">{{ pay.mode or 'Cash' }}</td>
               <td class="ref">{{ pay.reference or '—' }}</td>
               <td class="num">{{ pay.amount_formatted }}</td>
             </tr>
