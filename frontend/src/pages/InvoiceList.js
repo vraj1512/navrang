@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Filter, RefreshCw, ChevronDown, Calendar } from 'lucide-react';
 import { get } from '../utils/api';
@@ -50,10 +50,12 @@ export default function InvoiceList() {
   const [customTo, setCustomTo] = useState('');
   const PAGE_SIZE = 30;
 
-  const fetchInvoices = useCallback(async (reset = false) => {
+  const pageRef = useRef(0);
+
+  const fetchInvoices = useCallback(async () => {
     try {
       setLoading(true);
-      const skip = reset ? 0 : page * PAGE_SIZE;
+      const skip = pageRef.current * PAGE_SIZE;
       let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}`;
       if (statusFilter) url += `&status=${statusFilter}`;
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
@@ -65,20 +67,24 @@ export default function InvoiceList() {
       const data = res.data || res;
       setInvoices(data.invoices || []);
       setTotal(data.total || 0);
-      if (reset) setPage(0);
     } catch (err) {
       toast.error('Failed to load invoices');
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, search, dateFilter, customFrom, customTo]);
+  }, [statusFilter, search, dateFilter, customFrom, customTo]);
 
-  useEffect(() => { fetchInvoices(true); }, [statusFilter, dateFilter, customFrom, customTo]); // eslint-disable-line
-  useEffect(() => { fetchInvoices(); }, [page]); // eslint-disable-line
-
-  // Debounced search
+  // Single effect — fires whenever page, filters, or search change
   useEffect(() => {
-    const t = setTimeout(() => fetchInvoices(true), 400);
+    pageRef.current = page;
+    fetchInvoices();
+  }, [page, statusFilter, dateFilter, customFrom, customTo, search]); // eslint-disable-line
+
+  // Debounced search — reset to page 0 on new search query (triggers the effect above)
+  const isSearchMount = useRef(true);
+  useEffect(() => {
+    if (isSearchMount.current) { isSearchMount.current = false; return; }
+    const t = setTimeout(() => setPage(0), 400);
     return () => clearTimeout(t);
   }, [search]); // eslint-disable-line
 
@@ -124,7 +130,7 @@ export default function InvoiceList() {
             <button onClick={() => setShowSearch(!showSearch)} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
               <Search size={15} className="text-gray-600" />
             </button>
-            <button onClick={() => fetchInvoices(true)} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
+            <button onClick={() => { setPage(0); }} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
               <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button onClick={() => navigate('/pos')} className="bg-emerald-600 text-white text-sm font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1">
@@ -220,7 +226,7 @@ export default function InvoiceList() {
         {invoices.length > 0 && (
           <div className="flex flex-col gap-2.5">
             {invoices.map(inv => (
-              <InvoiceCard key={inv.id} invoice={inv} onRefresh={() => fetchInvoices(true)} />
+              <InvoiceCard key={inv.id} invoice={inv} onRefresh={fetchInvoices} />
             ))}
           </div>
         )}

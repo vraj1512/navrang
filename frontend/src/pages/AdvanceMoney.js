@@ -42,7 +42,8 @@ export default function AdvanceMoney() {
       if (statusFilter) url += `?status=${statusFilter}`;
       const res = await get(url);
       const data = res.data || res;
-      setAdvances(Array.isArray(data) ? data : []);
+      // Handle paginated response { items, total, page, page_size } or legacy flat array
+      setAdvances(Array.isArray(data) ? data : (data.items || []));
     } catch (err) {
       toast.error('Failed to load advances');
     } finally {

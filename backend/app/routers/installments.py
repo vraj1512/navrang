@@ -50,7 +50,10 @@ async def create_installment_plan(
 
     # CRITICAL FIX #22: Insert schedules BEFORE plan to prevent partial failures
     # If schedule insertion fails, plan won't exist (atomic-like behavior)
-    schedules = generate_installment_schedule(plan_obj.dict())
+    try:
+        schedules = generate_installment_schedule(plan_obj.dict())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     # 🚨 P0 FIX: Validate schedules array is not empty before insertion
     if not schedules or len(schedules) == 0:

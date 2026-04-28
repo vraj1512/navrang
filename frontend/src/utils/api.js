@@ -76,6 +76,7 @@ const apiClient = axios.create({
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
   },
   // 🔒 P1 FIX #5: Enable httpOnly cookies (authentication via cookies ONLY)
   withCredentials: true

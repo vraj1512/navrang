@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
+from starlette.middleware.base import BaseHTTPMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -125,9 +126,37 @@ if cors_origins:
 else:
     raise ValueError("❌ CRITICAL: CORS_ORIGINS must be configured")
 
+# ============ CSRF MIDDLEWARE ============
+
+class CSRFMiddleware(BaseHTTPMiddleware):
+    """
+    CSRF protection via custom header check.
+    Only enforces for authenticated (cookie-bearing) mutating requests.
+    Public endpoints (no auth cookie) are unaffected.
+    """
+    MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+    # Paths that are public and must not be blocked even with cookies
+    EXEMPT_PATHS = {"/api/delivery/", "/api/auth/login", "/api/auth/webauthn"}
+
+    async def dispatch(self, request, call_next):
+        if request.method in self.MUTATING_METHODS:
+            # Only check if request has an auth cookie (i.e., it's an authenticated request)
+            if request.cookies.get("access_token"):
+                path = request.url.path
+                # Skip exempt paths (public endpoints called with cookies)
+                is_exempt = any(path.startswith(p) for p in self.EXEMPT_PATHS)
+                if not is_exempt:
+                    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "CSRF validation failed. Missing X-Requested-With header."}
+                        )
+        return await call_next(request)
+
 # Other middlewares added AFTER CORS
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
+app.add_middleware(CSRFMiddleware)
 
 # ============ GLOBAL EXCEPTION HANDLER ============
 

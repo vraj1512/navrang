@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
+import { toast } from 'sonner';
 
 /**
  * Auto-save form drafts to localStorage, per user.
@@ -55,11 +56,18 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
       }
 
       const timeAgo = age < 1 ? `${Math.round(age * 60)} minutes` : `${Math.round(age)} hours`;
-      if (window.confirm(`Found unsaved draft from ${timeAgo} ago. Restore it?`)) {
-        restoreCallback(state);
-      } else {
-        localStorage.removeItem(storageKey);
-      }
+      // Non-blocking toast with action — works on mobile (no window.confirm suppression)
+      toast(`Unsaved draft from ${timeAgo} ago`, {
+        duration: 8000,
+        action: {
+          label: 'Restore',
+          onClick: () => restoreCallback(state),
+        },
+        cancel: {
+          label: 'Discard',
+          onClick: () => localStorage.removeItem(storageKey),
+        },
+      });
     } catch {
       localStorage.removeItem(storageKey);
     }

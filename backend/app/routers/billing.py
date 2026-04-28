@@ -13,7 +13,7 @@ import logging
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, require_admin_or_staff
 from app.models.user import UserRole
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
@@ -31,6 +31,7 @@ router = APIRouter(tags=["Billing & POS"])
 
 
 from app.utils.doc_utils import sanitize_doc
+from app.utils.audit import create_audit_log
 
 
 # ── Today Stats (for pipeline navigation bar) ────────────────────────────────
@@ -205,7 +206,7 @@ async def get_saved_locations(
 @router.post("/billing/locations")
 async def save_location(
     location: LocationCreate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_admin_or_staff)
 ):
     """Save a new city/village/pincode for future auto-complete"""
     await database.db.locations.update_one(
@@ -469,7 +470,16 @@ async def get_invoice(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    return sanitize_doc(invoice)
+    doc = sanitize_doc(invoice)
+    # Mask PII for non-admin users
+    if current_user.get("role") != UserRole.ADMIN.value:
+        raw_aadhar = doc.get("customer_aadhar", "") or ""
+        raw_pan = doc.get("customer_pan", "") or ""
+        if len(raw_aadhar) >= 4:
+            doc["customer_aadhar"] = "X" * (len(raw_aadhar) - 4) + raw_aadhar[-4:]
+        if len(raw_pan) >= 5:
+            doc["customer_pan"] = "X" * 5 + raw_pan[5:]
+    return doc
 
 
 # ── Delete Draft/Estimate Invoice ─────────────────────────────────────────────
@@ -532,6 +542,7 @@ async def delete_invoice(
                 {
                     "$pull": {"used_in_invoices": invoice_id},
                     "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
+                    "$inc": {"remaining_amount": existing.get("advance_amount", 0) or 0},
                 }
             )
             logging.warning(f"Fallback restore advance {adv['id']} (no breakdown) for invoice {invoice_id}")
@@ -547,6 +558,13 @@ async def delete_invoice(
 
     await database.db.invoices.delete_one({"id": invoice_id})
     logging.info(f"Invoice {invoice_id} deleted by {current_user.get('username', 'unknown')}")
+    await create_audit_log(
+        action="delete",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={"invoice_number": existing.get("invoice_number"), "grand_total": existing.get("grand_total"), "status": existing.get("status")},
+    )
     return {"message": "Invoice deleted"}
 
 
@@ -572,6 +590,18 @@ async def update_draft_invoice(
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
         "created_at",
     }
+
+    # Staff cannot modify financial fields on finalized invoices
+    if existing.get("status") == InvoiceStatus.FINALIZED.value:
+        user_role = current_user.get("role")
+        if user_role != UserRole.ADMIN.value:
+            # Remove financial fields from allowed set for staff on finalized invoices
+            financial_fields = {"grand_total", "subtotal", "discount_percent", "discount_amount",
+                                "tax_details", "round_off", "payments", "balance_due",
+                                "advance_amount", "created_at"}
+            for f in financial_fields:
+                allowed.discard(f)
+
     clean = {k: v for k, v in updates.items() if k in allowed}
     clean["updated_at"] = get_ist_now_isoformat()
 
@@ -731,8 +761,17 @@ async def finalize_invoice(
             {"id": invoice_id},
             {"$set": breakdown_update}
         )
+    elif advance_amount > 0 and not customer_id:
+        logging.warning(f"Invoice {invoice_id}: advance_amount={advance_amount} set but no customer_id — advance NOT deducted. Staff may have manually entered advance without selecting a customer.")
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
+    await create_audit_log(
+        action="finalize",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={"invoice_number": invoice_number, "grand_total": existing.get("grand_total")},
+    )
     return sanitize_doc(updated)
 
 
@@ -777,12 +816,17 @@ async def reorder_queue(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
+    if len(order) > 200:
+        raise HTTPException(status_code=400, detail="Cannot reorder more than 200 invoices at once")
+    updated_count = 0
     for idx, inv_id in enumerate(order):
-        await database.db.invoices.update_one(
+        result = await database.db.invoices.update_one(
             {"id": inv_id, "status": InvoiceStatus.ESTIMATE.value},
             {"$set": {"queue_order": idx + 1}}
         )
-    return {"message": f"Reordered {len(order)} invoices"}
+        if result.matched_count > 0:
+            updated_count += 1
+    return {"message": f"Reordered {updated_count} of {len(order)} invoices"}
 
 
 # ── Bill Connection ───────────────────────────────────────────────────────────
@@ -981,14 +1025,15 @@ async def download_invoice_pdf(
         "old_gold_exchange": invoice.get("old_gold_exchange"),
     }
 
-    pdf_bytes = generate_invoice_pdf(invoice_data)
+    from fastapi.concurrency import run_in_threadpool
+    pdf_bytes = await run_in_threadpool(generate_invoice_pdf, invoice_data)
     inv_num = str(invoice_data.get("invoice_number", "invoice")).replace("/", "_")
     filename = f"{inv_num}.pdf"
 
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename={filename}"}
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
 
@@ -1131,5 +1176,5 @@ async def generate_certificate(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename={filename}"}
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
     )

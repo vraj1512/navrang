@@ -150,6 +150,15 @@ def generate_installment_schedule(plan_data):
         if plan_data["total_amount"] % plan_data["installment_amount"] > 0:
             total_installments += 1
 
+    # Hard limit: prevent memory exhaustion from huge schedule generation
+    MAX_SCHEDULES = 500
+    if total_installments > MAX_SCHEDULES:
+        raise ValueError(
+            f"Cannot create {total_installments} installment schedules. "
+            f"Maximum allowed is {MAX_SCHEDULES}. "
+            f"Increase installment amount or shorten the plan duration."
+        )
+
     for i in range(total_installments):
         # Calculate due date
         if plan_data["frequency"] == "monthly":

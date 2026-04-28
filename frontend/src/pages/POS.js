@@ -155,7 +155,7 @@ export default function POS() {
     if (!goldRates || !editing.purity) return;
     const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
-    if (rate && !editing.metal_rate) {
+    if (rate) {
       setEditing(p => ({ ...p, metal_rate: String(rate) }));
     }
   }, [editing.purity, goldRates]); // eslint-disable-line
@@ -225,9 +225,23 @@ export default function POS() {
   };
 
   const selectCustomer = c => {
-    setCustomer({ prefix: c.prefix || '', name: c.name || '', father_name: c.father_name || '', whatsapp: c.contact || '', phone: '', address: c.address || '', city: c.city || '', state: c.state || 'Gujarat', village: c.village || '', pincode: c.pincode || '', aadhar: c.aadhar || '', pan: c.pan || '' });
+    setCustomer({
+      prefix: c.prefix || '',
+      name: c.name || '',
+      father_name: c.father_name || '',
+      whatsapp: c.contact || '',
+      phone: '',
+      address: c.address || '',
+      city: c.city || '',
+      state: c.state || 'Gujarat',
+      village: c.village || '',
+      pincode: c.pincode || '',
+      aadhar: '',   // DO NOT pre-fill masked aadhar — staff enters real value if needed
+      pan: '',      // DO NOT pre-fill masked PAN
+    });
     setSelectedCustomerId(c.id);
-    setErrors({}); toast.success(`Loaded ${c.name}`);
+    setErrors({});
+    toast.success(`Loaded ${c.name}`);
   };
 
   // Barcode
@@ -235,7 +249,13 @@ export default function POS() {
     e.preventDefault(); if (!barcode.trim()) return;
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
       setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.metal_rate || '' })]); toast.success('Added from stock');
-    } catch { toast.error('Barcode not found'); } setBarcode(''); barcodeRef.current?.focus();
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        toast.error('Barcode not found in stock');
+      } else {
+        toast.error('Error scanning barcode — try again');
+      }
+    } setBarcode(''); barcodeRef.current?.focus();
   };
 
   // Addons
