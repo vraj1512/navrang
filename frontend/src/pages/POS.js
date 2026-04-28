@@ -71,11 +71,29 @@ const EMPTY_ITEM = {
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
+  gstin: '', business_name: '',
 };
+
+// GSTIN format: 2 digits state + 5 letters PAN + 4 digits + 1 letter + 1 alphanumeric + Z + 1 alphanumeric
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+// First-2-chars of GSTIN → state name (matches backend gst_state_codes.py)
+const GSTIN_STATE_MAP = {
+  '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh',
+  '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan',
+  '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh',
+  '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura',
+  '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
+  '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat',
+  '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '32': 'Kerala',
+  '33': 'Tamil Nadu', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh',
+};
+
+const SELLER_STATE_CODE = '24';  // Gujarat — Navrang Jewellers
 const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Puducherry','Chandigarh'];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function calcItem(item) {
+function calcItem(item, taxMode = 'cgst_sgst') {
   const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
   const metalValue = nw * rate;
   let makingAmt = 0; const mr = parseFloat(item.making_charge_rate) || 0;
@@ -84,8 +102,15 @@ function calcItem(item) {
   else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
   const sub = metalValue + makingAmt + addonsTotal;
-  const cgst = sub * 0.015, sgst = sub * 0.015;
-  return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, total_value: sub + cgst + sgst };
+  // 3% total GST always — split based on tax mode
+  let cgst = 0, sgst = 0, igst = 0;
+  if (taxMode === 'igst') {
+    igst = sub * 0.03;
+  } else {
+    cgst = sub * 0.015;
+    sgst = sub * 0.015;
+  }
+  return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
@@ -205,6 +230,7 @@ export default function POS() {
         city: inv.customer_city || '', state: inv.customer_state || 'Gujarat',
         village: inv.customer_village || '', pincode: inv.customer_pincode || '',
         aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
+        gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
       });
       if (inv.items?.length) {
         setItems(inv.items.map(i => ({
@@ -266,8 +292,16 @@ export default function POS() {
 
   // Totals
   const subtotal = items.reduce((s, i) => s + (i.total_value - i.cgst_amount - i.sgst_amount), 0);
-  const cgstT = items.reduce((s, i) => s + i.cgst_amount, 0);
-  const sgstT = items.reduce((s, i) => s + i.sgst_amount, 0);
+  // Tax mode: IGST when buyer state ≠ seller state (Gujarat 24)
+  // Detected from GSTIN first 2 chars (most reliable) OR fallback to selected state
+  const buyerStateCode = (customer.gstin && customer.gstin.length >= 2)
+    ? customer.gstin.substring(0, 2)
+    : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === customer.state)?.[0] || SELLER_STATE_CODE);
+  const taxMode = buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst';
+  const cgstT = items.reduce((s, i) => s + (i.cgst_amount || 0), 0);
+  const sgstT = items.reduce((s, i) => s + (i.sgst_amount || 0), 0);
+  const igstT = items.reduce((s, i) => s + (i.igst_amount || 0), 0);
+  const isB2B = !!customer.gstin && GSTIN_REGEX.test(customer.gstin);
   const gross = items.reduce((s, i) => s + i.total_value, 0);
   const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
   const advance = parseFloat(advanceAmount) || 0;
@@ -300,6 +334,7 @@ export default function POS() {
     if (customer.pincode.trim() && !/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
     if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) e.aadhar = '12 digits';
     if (customer.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(customer.pan.toUpperCase())) e.pan = 'ABCDE1234F';
+    if (customer.gstin && !GSTIN_REGEX.test(customer.gstin.toUpperCase())) e.gstin = 'Invalid GSTIN format';
     setErrors(e); return !Object.keys(e).length;
   };
 
@@ -323,6 +358,8 @@ export default function POS() {
       pincode: c.pincode || '',
       aadhar: '',   // DO NOT pre-fill masked aadhar — staff enters real value if needed
       pan: '',      // DO NOT pre-fill masked PAN
+      gstin: c.gstin || '',
+      business_name: c.business_name || '',
     });
     setSelectedCustomerId(c.id);
     setErrors({});
@@ -333,7 +370,7 @@ export default function POS() {
   const scanBarcode = async e => {
     e.preventDefault(); if (!barcode.trim()) return;
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') })]); toast.success('Added from stock');
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') }, taxMode)]); toast.success('Added from stock');
     } catch (err) {
       if (err?.response?.status === 404) {
         toast.error('Barcode not found in stock');
@@ -384,9 +421,16 @@ export default function POS() {
     }
   };
 
+  // Re-classify tax on all items when buyer state changes (CGST+SGST ↔ IGST)
+  useEffect(() => {
+    if (!items.length) return;
+    setItems(prev => prev.map(it => calcItem(it, taxMode)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taxMode]);
+
   // Items
   const saveItem = () => {
-    const c = calcItem(editing);
+    const c = calcItem(editing, taxMode);
     if (!c.description.trim()) { toast.error('Enter item name'); return; }
     if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
     if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
@@ -417,8 +461,8 @@ export default function POS() {
       weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
     })),
     addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: 0,
-    cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount),
-    total_value_before_tax: nn(i.total_value - i.cgst_amount - i.sgst_amount),
+    cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
+    total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
     is_unstock: i.is_unstock || false, item_image: i.item_image || null, barcode: i.barcode || null,
   }));
 
@@ -438,7 +482,14 @@ export default function POS() {
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-        tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        tax_details: taxMode === 'igst'
+          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+          : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
+        customer_business_name: customer.business_name || null,
+        is_b2b: isB2B,
+        place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+        place_of_supply_code: buyerStateCode,
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
         advance_payment_method: advance > 0 ? advanceMode : null,
         advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
@@ -474,7 +525,14 @@ export default function POS() {
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-        tax_details: { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        tax_details: taxMode === 'igst'
+          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+          : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
+        customer_business_name: customer.business_name || null,
+        is_b2b: isB2B,
+        place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+        place_of_supply_code: buyerStateCode,
         grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
         advance_payment_method: advance > 0 ? advanceMode : null,
         advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
@@ -516,7 +574,12 @@ export default function POS() {
       )}
       <div className="border-t border-slate-700 pt-3 space-y-1">
         <div className="flex justify-between text-xs text-slate-400"><span>Subtotal</span><span>₹{fmtINR(subtotal)}</span></div>
-        <div className="flex justify-between text-xs text-slate-500"><span>GST 3%</span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
+        {taxMode === 'igst' ? (
+          <div className="flex justify-between text-xs text-blue-400"><span>IGST 3% <span className="opacity-60">(inter-state)</span></span><span>₹{fmtINR(igstT)}</span></div>
+        ) : (
+          <div className="flex justify-between text-xs text-slate-500"><span>GST 3% <span className="opacity-60">(CGST 1.5% + SGST 1.5%)</span></span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
+        )}
+        {isB2B && <div className="flex items-center gap-1 text-[10px] text-blue-400 mt-1"><span className="bg-blue-500/20 px-1.5 py-0.5 rounded">B2B</span><span>{customer.gstin}</span></div>}
         {discount > 0 && <div className="flex justify-between text-xs text-red-400"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
         {advance > 0 && <div className="flex justify-between text-xs text-amber-400"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
         {roundOff !== 0 && <div className="flex justify-between text-xs text-slate-500"><span>Round off</span><span>{roundOff > 0 ? '+' : ''}₹{roundOff.toFixed(2)}</span></div>}
@@ -707,6 +770,42 @@ export default function POS() {
                     <Input label="PAN Card" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" />
                   </div>
                 </div>
+
+                {/* B2B / GSTIN — auto-detects state for IGST routing */}
+                <div className="border-t border-slate-100 pt-3 mt-3">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">🏢 GST Registration (B2B)</div>
+                    {isB2B && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">B2B • {taxMode === 'igst' ? 'IGST' : 'CGST+SGST'}</span>}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <Input label="GSTIN" value={customer.gstin}
+                        onChange={e => {
+                          const val = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+                          setCustomer(p => {
+                            const next = { ...p, gstin: val };
+                            // Auto-fill state from first 2 chars of GSTIN
+                            const detectedState = GSTIN_STATE_MAP[val.substring(0, 2)];
+                            if (detectedState && val.length >= 2) next.state = detectedState;
+                            return next;
+                          });
+                        }}
+                        error={errors.gstin} maxLength={15}
+                        placeholder="22AAAAA0000A1Z5" />
+                      {customer.gstin && customer.gstin.length >= 2 && GSTIN_STATE_MAP[customer.gstin.substring(0, 2)] && (
+                        <p className="text-[10px] text-blue-600 mt-1">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]} (state code {customer.gstin.substring(0, 2)})</p>
+                      )}
+                    </div>
+                    <Input label="Business / Legal Name" value={customer.business_name}
+                      onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value }))}
+                      placeholder="As per GST registration" />
+                  </div>
+                  {isB2B && taxMode === 'igst' && (
+                    <p className="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                      ⚠️ Inter-state B2B — IGST 3% will be applied instead of CGST+SGST. Verify buyer state.
+                    </p>
+                  )}
+                </div>
               </div>
               <button onClick={() => goStep('items')} className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 hover:from-emerald-700 transition-all">
                 Continue to Items <ArrowRight size={18} />
@@ -807,7 +906,7 @@ export default function POS() {
                   {/* Unstock */}
                   <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><div><span className="text-xs text-slate-600 font-medium">Off-book / Unstock</span><p className="text-[10px] text-slate-400">This item is NOT from your stock. When sold, it won't be marked as "Sold" in inventory. Use for items you don't track (e.g. bought from another shop for this customer).</p></div></label>
                   {/* Preview */}
-                  {(() => { const p = calcItem(editing); return p.total_value > 0 ? (
+                  {(() => { const p = calcItem(editing, taxMode); return p.total_value > 0 ? (
                     <div className="bg-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
                       <div className="flex flex-wrap gap-x-3 text-[10px] text-slate-400">
                         <span>Metal: ₹{fmtINR(p.metal_value)}</span>

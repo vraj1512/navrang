@@ -72,6 +72,8 @@ from app.routers import (
     advance_router,
     # 🟡 GOLD PURCHASE / RECONCILIATION
     gold_purchase_router,
+    # 🧾 E-INVOICE (NIC GST IRP)
+    einvoice_router,
     # ⚙️ APP SETTINGS
     settings_router,
 )
@@ -289,6 +291,7 @@ app.include_router(ai_agent_router, prefix="/api/ai-agent")
 # 💵 ADVANCE PAYMENTS
 app.include_router(advance_router, prefix="/api")
 app.include_router(gold_purchase_router, prefix="/api")
+app.include_router(einvoice_router, prefix="/api")
 
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -26,6 +26,9 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [draftItems, setDraftItems] = useState([]);
   const [editAdvance, setEditAdvance] = useState(false);
   const [advDraft, setAdvDraft] = useState({ amount: '', method: 'Cash', reference: '' });
+  const [showEinvoice, setShowEinvoice] = useState(false);
+  const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
+  const [einvoiceSaving, setEinvoiceSaving] = useState(false);
   const fileInputRefs = useRef({});
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
@@ -162,6 +165,11 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             <div className="flex items-center gap-2 mb-0.5">
               <span className="text-sm font-bold text-slate-900 truncate">{invoice.invoice_number || 'DRAFT'}</span>
               <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${s.bg} ${s.text}`}><SI size={9} />{invoice.status}</span>
+              {invoice.customer_gstin && (
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.irn ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`} title={invoice.irn ? `IRN: ${invoice.irn}` : `GSTIN: ${invoice.customer_gstin}`}>
+                  {invoice.irn ? '✓ E-INV' : 'B2B'}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 truncate">{invoice.customer_name}</p>
             <div className="flex items-center gap-2 mt-1">
@@ -193,6 +201,20 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
+              {invoice.customer_gstin && user?.role === 'admin' && (
+                <Btn icon={ReceiptIcon}
+                  label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
+                  color={invoice.e_invoice_status === 'Generated' ? 'green' : invoice.e_invoice_status === 'Cancelled' ? 'red' : 'blue'}
+                  onClick={() => {
+                    setShowEinvoice(true);
+                    setIrnDraft({
+                      irn: invoice.irn || '',
+                      ack_no: invoice.ack_no || '',
+                      ack_date: invoice.ack_date || '',
+                      signed_qr: invoice.e_invoice_signed_qr || '',
+                    });
+                  }} />
+              )}
               {user?.role === 'admin' && (
                 <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
                   setEditAdvance(true);
@@ -472,11 +494,124 @@ export default function InvoiceCard({ invoice, onRefresh }) {
           )}
         </div>
       )}
+
+      {showEinvoice && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-3" onClick={() => setShowEinvoice(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between">
+              <div>
+                <div className="font-bold text-slate-900 flex items-center gap-2"><ReceiptIcon size={16} className="text-blue-600" /> E-Invoice (NIC IRP)</div>
+                <div className="text-xs text-slate-500">{invoice.invoice_number} · GSTIN: {invoice.customer_gstin}</div>
+              </div>
+              <button onClick={() => setShowEinvoice(false)}><X size={18} className="text-slate-400" /></button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Status badge */}
+              <div className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+                invoice.e_invoice_status === 'Generated' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                invoice.e_invoice_status === 'Cancelled' ? 'bg-red-50 text-red-700 border border-red-200' :
+                invoice.e_invoice_status === 'Pending' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                'bg-slate-50 text-slate-600 border border-slate-200'
+              }`}>
+                Status: {invoice.e_invoice_status || 'Not Generated'}
+                {invoice.ack_no && <span className="ml-auto opacity-70">Ack: {invoice.ack_no}</span>}
+              </div>
+
+              {/* Step 1 — Download JSON */}
+              <div className="border border-slate-200 rounded-xl p-3">
+                <div className="text-xs font-bold text-slate-700 mb-2">STEP 1 · Download IRP-format JSON</div>
+                <p className="text-[11px] text-slate-500 mb-2">A Schema 1.1 JSON file will be generated with all buyer/seller/item details for upload to einvoice1.gst.gov.in</p>
+                <a
+                  href={`${process.env.REACT_APP_BACKEND_URL}/api/einvoice/invoices/${invoice.id}/json?download=true`}
+                  className="inline-flex items-center gap-1.5 bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-blue-700"
+                >
+                  <Download size={12} /> Download JSON
+                </a>
+              </div>
+
+              {/* Step 2 — Upload to IRP */}
+              <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
+                <div className="text-xs font-bold text-slate-700 mb-2">STEP 2 · Upload to IRP</div>
+                <ol className="text-[11px] text-slate-600 space-y-1 list-decimal pl-4">
+                  <li>Login at <a href="https://einvoice1.gst.gov.in" target="_blank" rel="noreferrer" className="text-blue-600 underline">einvoice1.gst.gov.in</a></li>
+                  <li>Go to <strong>E-Invoice → Bulk Upload</strong></li>
+                  <li>Upload the JSON file you just downloaded</li>
+                  <li>IRP will return: <strong>IRN</strong>, <strong>Ack No</strong>, <strong>Ack Date</strong> and <strong>Signed QR</strong></li>
+                  <li>Paste those values below ↓</li>
+                </ol>
+              </div>
+
+              {/* Step 3 — Paste IRN response */}
+              <div className="border border-slate-200 rounded-xl p-3">
+                <div className="text-xs font-bold text-slate-700 mb-3">STEP 3 · Paste IRP response</div>
+                <div className="space-y-2">
+                  <div>
+                    <label className="text-[10px] font-medium text-slate-500 uppercase">IRN (64 chars)</label>
+                    <input value={irnDraft.irn} onChange={e => setIrnDraft({ ...irnDraft, irn: e.target.value.trim() })}
+                      placeholder="64-character hash from IRP" maxLength={64}
+                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-mono focus:outline-none focus:border-blue-400" />
+                    <div className="text-[9px] text-slate-400 mt-0.5">{irnDraft.irn.length}/64</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] font-medium text-slate-500 uppercase">Ack No</label>
+                      <input value={irnDraft.ack_no} onChange={e => setIrnDraft({ ...irnDraft, ack_no: e.target.value.trim() })}
+                        placeholder="Acknowledgement number"
+                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-blue-400" />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-medium text-slate-500 uppercase">Ack Date</label>
+                      <input value={irnDraft.ack_date} onChange={e => setIrnDraft({ ...irnDraft, ack_date: e.target.value.trim() })}
+                        placeholder="DD/MM/YYYY HH:MM:SS"
+                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-blue-400" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-medium text-slate-500 uppercase">Signed QR (optional)</label>
+                    <textarea value={irnDraft.signed_qr} onChange={e => setIrnDraft({ ...irnDraft, signed_qr: e.target.value.trim() })}
+                      placeholder="Base64-encoded signed QR data from IRP" rows={3}
+                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] font-mono focus:outline-none focus:border-blue-400" />
+                  </div>
+                </div>
+
+                <button
+                  onClick={async () => {
+                    if (irnDraft.irn.length !== 64) { toast.error('IRN must be exactly 64 characters'); return; }
+                    if (!irnDraft.ack_no || !irnDraft.ack_date) { toast.error('Ack No and Ack Date are required'); return; }
+                    setEinvoiceSaving(true);
+                    try {
+                      const { post } = await import('../../utils/api');
+                      await post(`/einvoice/invoices/${invoice.id}/submit`, irnDraft);
+                      toast.success('E-Invoice IRN saved · invoice now compliant');
+                      setShowEinvoice(false);
+                      onRefresh?.();
+                    } catch (e) {
+                      toast.error(e?.sanitizedMessage || e?.response?.data?.detail || 'Failed to save IRN');
+                    } finally { setEinvoiceSaving(false); }
+                  }}
+                  disabled={einvoiceSaving}
+                  className="w-full mt-3 bg-emerald-600 text-white py-2 rounded-lg font-semibold text-xs disabled:opacity-50 flex items-center justify-center gap-1"
+                >
+                  <Check size={12} /> {einvoiceSaving ? 'Saving...' : 'Save IRN to Invoice'}
+                </button>
+              </div>
+
+              {invoice.irn && (
+                <div className="text-[10px] text-slate-500 border-t border-slate-100 pt-3">
+                  <div>Saved IRN: <span className="font-mono break-all">{invoice.irn}</span></div>
+                  {invoice.e_invoice_generated_at && <div>Generated: {new Date(invoice.e_invoice_generated_at).toLocaleString('en-IN')}</div>}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 function Btn({icon:I,label,onClick,color='slate',loading}){
-  const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700'};
-  return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
+  const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700',amber:'bg-amber-50 text-amber-700 border border-amber-200'};
+  return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
 }

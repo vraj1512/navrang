@@ -49,6 +49,7 @@ class InvoiceLineItem(BaseModel):
     # BUG 5 FIX: All financial amounts must be >= 0 to prevent negative totals
     cgst_amount: float = Field(default=0.0, ge=0)
     sgst_amount: float = Field(default=0.0, ge=0)
+    igst_amount: float = Field(default=0.0, ge=0)  # for inter-state B2B
     gross_weight: float = Field(default=0.0, ge=0)
     less_weight: float = Field(default=0.0, ge=0)
     net_weight: float = Field(default=0.0, ge=0)
@@ -108,6 +109,12 @@ class InvoiceCreate(BaseModel):
     customer_pan: Optional[str] = None
     customer_father_name: Optional[str] = None
     customer_id: Optional[str] = None
+    # B2B / GST fields
+    customer_gstin: Optional[str] = None
+    customer_business_name: Optional[str] = None
+    is_b2b: bool = False
+    place_of_supply: Optional[str] = None
+    place_of_supply_code: Optional[str] = None
 
     items: List[InvoiceLineItem] = []
 
@@ -179,6 +186,21 @@ class Invoice(BaseModel):
 
     notes: Optional[str] = None
     connected_bills: List[str] = []  # list of linked invoice IDs (family splitting)
+
+    # ── B2B / GST e-invoice fields ────────────────────────────────────────────
+    customer_gstin: Optional[str] = None  # buyer GSTIN if registered
+    customer_business_name: Optional[str] = None  # legal business name
+    is_b2b: bool = False  # auto-set when customer_gstin is present
+    place_of_supply: Optional[str] = None  # state name (auto from GSTIN or buyer state)
+    place_of_supply_code: Optional[str] = None  # 2-digit numeric state code
+
+    # E-invoice IRP response (filled in after manual upload to einvoice1.gst.gov.in)
+    irn: Optional[str] = None  # 64-char Invoice Reference Number from IRP
+    ack_no: Optional[str] = None  # acknowledgement number
+    ack_date: Optional[str] = None  # acknowledgement date (DD/MM/YYYY HH:MM:SS)
+    e_invoice_signed_qr: Optional[str] = None  # signed QR code data from IRP
+    e_invoice_status: Optional[str] = None  # None | "Pending" | "Generated" | "Cancelled"
+    e_invoice_generated_at: Optional[str] = None  # when IRN was saved into our DB
 
     class Config:
         extra = "ignore"

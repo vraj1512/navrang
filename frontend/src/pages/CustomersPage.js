@@ -30,6 +30,8 @@ function EditForm({ customer, onSave, onCancel, saving }) {
     pincode: customer.pincode || '',
     aadhar: customer.aadhar || '',
     pan: customer.pan || '',
+    gstin: customer.gstin || '',
+    business_name: customer.business_name || '',
   });
 
   const f = (field, val) => setForm(p => ({ ...p, [field]: val }));
@@ -80,6 +82,18 @@ function EditForm({ customer, onSave, onCancel, saving }) {
         <input value={form.pan} onChange={e => f('pan', e.target.value.toUpperCase().slice(0, 10))}
           placeholder="PAN card"
           className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      {/* B2B / GSTIN */}
+      <div className="border-t border-gray-100 pt-3 space-y-2">
+        <div className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">🏢 GST Registration (B2B)</div>
+        <input value={form.gstin}
+          onChange={e => f('gstin', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15))}
+          placeholder="GSTIN — 22AAAAA0000A1Z5" maxLength={15}
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-400" />
+        <input value={form.business_name} onChange={e => f('business_name', e.target.value)}
+          placeholder="Business / legal name (as per GST)"
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400" />
       </div>
 
       <div className="flex gap-2 pt-1">
@@ -195,6 +209,12 @@ export default function CustomersPage() {
                       {c.contact && (
                         <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
                           <Phone size={10} /> {c.contact}
+                        </div>
+                      )}
+                      {c.gstin && (
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded">B2B</span>
+                          <span className="text-[10px] text-gray-500 font-mono">{c.gstin}</span>
                         </div>
                       )}
                       {(c.city || c.address) && (
