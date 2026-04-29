@@ -2067,7 +2067,16 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
 
     customer_prefix = safe_str(invoice_data.get('customer_prefix', ''))
     customer_name_raw = safe_str(invoice_data.get('customer_name', ''))
-    customer_name = f"{customer_prefix} {customer_name_raw}".strip() if customer_prefix else customer_name_raw
+    # ── B2B billing: when GSTIN is present, the BILL is issued to the FIRM (business name),
+    # not the contact person. Prefer business_name as the primary "Bill To" name.
+    customer_gstin = safe_str(invoice_data.get('customer_gstin', ''))
+    customer_business_name = safe_str(invoice_data.get('customer_business_name', ''))
+    is_b2b_invoice = bool(customer_gstin and customer_business_name)
+    if is_b2b_invoice:
+        # Firm is the customer — no prefix (Mr/Mrs etc.) for businesses
+        customer_name = customer_business_name.upper()
+    else:
+        customer_name = f"{customer_prefix} {customer_name_raw}".strip() if customer_prefix else customer_name_raw
     customer_father_name = safe_str(invoice_data.get('customer_father_name', ''))
     # Build full address from parts
     addr_parts = []
@@ -2341,7 +2350,13 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
 
     # Customer name (bold, larger)
     name_disp = customer_name
-    if customer_father_name:
+    if is_b2b_invoice:
+        # For firms: show "BUSINESS NAME · GSTIN: ..." on the main line
+        name_disp = f"{customer_name}   GSTIN: {customer_gstin}"
+        # For B2B, customer_father_name field carries the contact person (set by POS in firm mode)
+        if customer_father_name:
+            name_disp = f"{name_disp}   (Contact: {customer_father_name})"
+    elif customer_father_name:
         name_disp = f"{customer_name}  S/o {customer_father_name}"
     c.setFont('Helvetica-Bold', 9)
     c.setFillColor(DARK_TEXT)

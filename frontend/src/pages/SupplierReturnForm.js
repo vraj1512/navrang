@@ -395,15 +395,16 @@ const SupplierReturnForm = () => {
             <div className="space-y-3">
               {selectedEntry.items.map((item, index) => {
                 const isAlreadyReturned = item.already_returned;
+                const itemIdx = (item.item_index !== undefined && item.item_index !== null) ? item.item_index : index;
                 return (
                   <Card
-                    key={item.item_index}
+                    key={itemIdx}
                     onClick={() => {
                       if (isAlreadyReturned) {
                         toast.error('This item has already been returned and cannot be returned again.');
                         return;
                       }
-                      handleItemSelect(item, item.item_index);
+                      handleItemSelect(item, itemIdx);
                     }}
                     className={`p-4 transition-all ${
                       isAlreadyReturned

@@ -1321,15 +1321,22 @@ async def get_invoice_html(
         invoice_date = str(raw_date)[:10] if raw_date else "—"
 
     # ── Customer display name ──
+    # For B2B invoices, the firm/business name is the actual customer (no prefix for businesses)
     prefix = invoice.get("customer_prefix", "")
     name = invoice.get("customer_name", "")
-    customer_display_name = f"{prefix} {name}".strip() if prefix else name
+    business_name = invoice.get("customer_business_name", "")
+    invoice_gstin = invoice.get("customer_gstin", "")
+    is_b2b_html = bool(invoice_gstin and business_name)
+    if is_b2b_html:
+        customer_display_name = business_name.upper()
+    else:
+        customer_display_name = f"{prefix} {name}".strip() if prefix else name
 
-    # ── Father name ──
+    # ── Father name (suppressed for B2B firms) ──
     # Use prefix-aware relationship: Smt/Mrs → w/o, Mr/Shri → S/o, else just name
     father_name_raw = invoice.get("customer_father_name", "")
     father_name = ""
-    if father_name_raw:
+    if father_name_raw and not is_b2b_html:
         prefix_lower = (invoice.get("customer_prefix", "") or "").lower().strip().rstrip(".")
         if prefix_lower in ("smt", "mrs", "shrimati", "श्रीमती"):
             father_name = f"W/o {father_name_raw}"
@@ -1337,6 +1344,12 @@ async def get_invoice_html(
             father_name = f"S/o {father_name_raw}"
         else:
             father_name = father_name_raw
+    # For B2B, show GSTIN as the secondary line under the firm name
+    if is_b2b_html:
+        father_name = f"GSTIN: {invoice_gstin}"
+        # If contact person name differs from business name, show it as a contact label
+        if name and name.upper() != business_name.upper():
+            father_name = f"GSTIN: {invoice_gstin} · Contact: {name}"
 
     # ── Full address — dedupe consecutive identical parts (e.g. village = city) ──
     raw_parts = [
