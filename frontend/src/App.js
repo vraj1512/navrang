@@ -637,7 +637,7 @@ function App() {
             <Route
               path="/gold-purchase"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRoles={['admin']}>
                   <GoldPurchase />
                 </ProtectedRoute>
               }

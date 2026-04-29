@@ -590,6 +590,8 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
             "pincode": customer.get("pincode", ""),
             "aadhar": customer.get("aadhar", ""),
             "pan": customer.get("pan", ""),
+            "gstin": customer.get("gstin") or "",
+            "business_name": customer.get("business_name") or "",
             "created_at": customer.get("created_at", ""),
         },
         "summary": {
