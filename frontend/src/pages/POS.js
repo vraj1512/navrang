@@ -329,7 +329,12 @@ export default function POS() {
   // Validation
   const validate = () => {
     const e = {};
-    if (!customer.name.trim()) e.name = 'Required';
+    if (customerType === 'firm') {
+      if (!customer.business_name?.trim()) e.business_name = 'Business name required';
+      if (!customer.gstin?.trim()) e.gstin = 'GSTIN required for firm billing';
+    } else {
+      if (!customer.name.trim()) e.name = 'Required';
+    }
     // WhatsApp is optional — but if entered must be 10 digits
     if (customer.whatsapp.trim() && !/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
     if (customer.phone && !/^\d{10}$/.test(customer.phone)) e.phone = '10 digits';
@@ -476,7 +481,11 @@ export default function POS() {
     try {
       const payload = {
         customer_id: selectedCustomerId || null,
-        customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
+        // For B2B firm bills, the firm IS the customer — store business_name as customer_name
+        // so older PDF/UI code paths still display the right "Bill To" name. Contact person stays in customer_name only for individuals.
+        customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
+        customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+        customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
         customer_state: customer.state || null, customer_village: customer.village || null,
@@ -519,7 +528,11 @@ export default function POS() {
     try {
       const payload = {
         customer_id: selectedCustomerId || null,
-        customer_name: customer.name, customer_prefix: customer.prefix || null, customer_father_name: customer.father_name || null,
+        // For B2B firm bills, the firm IS the customer — store business_name as customer_name
+        // so older PDF/UI code paths still display the right "Bill To" name. Contact person stays in customer_name only for individuals.
+        customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
+        customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+        customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
         customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
         customer_address: customer.address || null, customer_city: customer.city || null,
         customer_state: customer.state || null, customer_village: customer.village || null,
@@ -718,10 +731,13 @@ export default function POS() {
                           <p className="text-[10px] text-blue-600 mt-0.5">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]}</p>
                         )}
                       </div>
-                      <input value={customer.business_name}
-                        onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value, name: p.name || e.target.value }))}
-                        placeholder="Business / Legal Name (as per GST)"
-                        className="w-full border-2 border-blue-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-500" />
+                      <div>
+                        <input value={customer.business_name}
+                          onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value }))}
+                          placeholder="Business / Legal Name (as per GST) *"
+                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none ${errors.business_name ? 'border-red-300 bg-red-50' : 'border-blue-300 focus:border-blue-500'}`} />
+                        {errors.business_name && <p className="text-[10px] text-red-500 mt-0.5">{errors.business_name}</p>}
+                      </div>
                     </div>
                     {isB2B && taxMode === 'igst' && (
                       <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
@@ -732,14 +748,24 @@ export default function POS() {
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-500 mb-1">{customerType === 'firm' ? 'Contact Person Name' : 'Customer Name'} <span className="text-emerald-600">*</span></label>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">
+                      {customerType === 'firm' ? 'Contact Person at Firm (optional)' : 'Customer Name'}
+                      {customerType === 'individual' && <span className="text-emerald-600"> *</span>}
+                    </label>
                     <div className="flex gap-2">
-                      <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white w-20">
-                        <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
-                      </select>
-                      <input value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.name ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
+                      {customerType === 'individual' && (
+                        <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white w-20">
+                          <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
+                        </select>
+                      )}
+                      <input value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))}
+                        placeholder={customerType === 'firm' ? 'e.g. Mr. Sharma (the buyer)' : ''}
+                        className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.name ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
                     </div>
                     {errors.name && <p className="text-[11px] text-red-500 mt-0.5">{errors.name}</p>}
+                    {customerType === 'firm' && (
+                      <p className="text-[10px] text-slate-400 mt-0.5">The bill is issued to the firm. Contact person is just optional metadata.</p>
+                    )}
                   </div>
                   {customerType === 'individual' && <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />}
                   <div>

@@ -173,7 +173,11 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 truncate">{invoice.customer_name}</p>
+            <p className="text-xs text-slate-500 truncate">
+              {invoice.customer_gstin && invoice.customer_business_name
+                ? <><span className="font-semibold text-blue-700">{invoice.customer_business_name}</span>{invoice.customer_name && invoice.customer_name !== invoice.customer_business_name && <span className="text-slate-400"> · {invoice.customer_name}</span>}</>
+                : invoice.customer_name}
+            </p>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-[10px] text-slate-400">{new Date(invoice.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})} · {invoice.items_count || 0} item{(invoice.items_count || 0)!==1?'s':''}</span>
               {invoice.connected_bills?.length > 0 && <span className="text-[9px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded flex items-center gap-0.5 font-semibold"><Link2 size={8}/>{invoice.connected_bills.length} linked</span>}

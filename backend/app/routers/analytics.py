@@ -2,7 +2,7 @@
 Analytics & Dashboard Metrics API Routes
 Business intelligence and dashboard statistics
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import datetime, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
@@ -19,7 +19,7 @@ router = APIRouter()
 
 @router.get("/analytics/dashboard-metrics")
 async def get_dashboard_metrics(
-    request,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
