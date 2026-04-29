@@ -66,7 +66,7 @@ const EMPTY_ITEM = {
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
-  cgst_amount: 0, sgst_amount: 0, total_value: 0,
+  cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
 };
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
@@ -184,6 +184,7 @@ export default function POS() {
   const [resumeId, setResumeId] = useState(null);
   const [step, setStep] = useState('customer');
   const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
+  const [customerType, setCustomerType] = useState('individual'); // 'individual' | 'firm'
   const [errors, setErrors] = useState({});
   const [items, setItems] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -232,6 +233,7 @@ export default function POS() {
         aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
         gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
       });
+      if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
         setItems(inv.items.map(i => ({
           ...EMPTY_ITEM, ...i,
@@ -361,6 +363,7 @@ export default function POS() {
       gstin: c.gstin || '',
       business_name: c.business_name || '',
     });
+    if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
     setSelectedCustomerId(c.id);
     setErrors({});
     toast.success(`Loaded ${c.name}`);
@@ -557,7 +560,7 @@ export default function POS() {
   const API = process.env.REACT_APP_BACKEND_URL;
   const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -675,10 +678,61 @@ export default function POS() {
                 />
               )}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
-                <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Customer Details</span></div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">{customerType === 'firm' ? 'Firm Details (B2B)' : 'Customer Details'}</span></div>
+                  <div className="flex bg-slate-100 rounded-lg p-0.5">
+                    <button onClick={() => { setCustomerType('individual'); setCustomer(p => ({ ...p, gstin: '', business_name: '' })); }}
+                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${customerType === 'individual' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>
+                      👤 Individual
+                    </button>
+                    <button onClick={() => setCustomerType('firm')}
+                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${customerType === 'firm' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500'}`}>
+                      🏢 Firm (GST)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Firm mode: GSTIN at the top, prominent */}
+                {customerType === 'firm' && (
+                  <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-blue-700 uppercase tracking-wider">
+                      🏢 GST Registration {isB2B && <span className="ml-auto bg-blue-600 text-white px-2 py-0.5 rounded text-[9px]">{taxMode === 'igst' ? 'IGST 3%' : 'CGST+SGST 3%'}</span>}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <input value={customer.gstin}
+                          onChange={e => {
+                            const val = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+                            setCustomer(p => {
+                              const next = { ...p, gstin: val };
+                              const detectedState = GSTIN_STATE_MAP[val.substring(0, 2)];
+                              if (detectedState && val.length >= 2) next.state = detectedState;
+                              return next;
+                            });
+                          }}
+                          placeholder="GSTIN — 22AAAAA0000A1Z5"
+                          maxLength={15}
+                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none ${errors.gstin ? 'border-red-300 bg-red-50' : 'border-blue-300 bg-white focus:border-blue-500'}`} />
+                        {errors.gstin && <p className="text-[10px] text-red-500 mt-0.5">{errors.gstin}</p>}
+                        {customer.gstin && customer.gstin.length >= 2 && GSTIN_STATE_MAP[customer.gstin.substring(0, 2)] && (
+                          <p className="text-[10px] text-blue-600 mt-0.5">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]}</p>
+                        )}
+                      </div>
+                      <input value={customer.business_name}
+                        onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value, name: p.name || e.target.value }))}
+                        placeholder="Business / Legal Name (as per GST)"
+                        className="w-full border-2 border-blue-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-500" />
+                    </div>
+                    {isB2B && taxMode === 'igst' && (
+                      <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                        ⚠️ Inter-state — IGST 3% will apply
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Customer Name <span className="text-emerald-600">*</span></label>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">{customerType === 'firm' ? 'Contact Person Name' : 'Customer Name'} <span className="text-emerald-600">*</span></label>
                     <div className="flex gap-2">
                       <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white w-20">
                         <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
@@ -687,7 +741,7 @@ export default function POS() {
                     </div>
                     {errors.name && <p className="text-[11px] text-red-500 mt-0.5">{errors.name}</p>}
                   </div>
-                  <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />
+                  {customerType === 'individual' && <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />}
                   <div>
                     <Input label="WhatsApp Number" value={customer.whatsapp} onChange={e => { setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) })); }} error={errors.whatsapp} maxLength={10} inputMode="numeric" placeholder="Optional" />
                     {dupCustomer && (
@@ -762,49 +816,15 @@ export default function POS() {
                     </div>
                   </div>
                 </div>
-                <div className="border-t border-slate-100 pt-3">
-                  <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📄 ID Documents (optional)</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Input label="Aadhar Number" value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value.replace(/\D/g, '').slice(0, 12) }))} error={errors.aadhar} maxLength={12} inputMode="numeric" placeholder="12 digits" />
-                    <Input label="PAN Card" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" />
-                  </div>
-                </div>
-
-                {/* B2B / GSTIN — auto-detects state for IGST routing */}
-                <div className="border-t border-slate-100 pt-3 mt-3">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">🏢 GST Registration (B2B)</div>
-                    {isB2B && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">B2B • {taxMode === 'igst' ? 'IGST' : 'CGST+SGST'}</span>}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <Input label="GSTIN" value={customer.gstin}
-                        onChange={e => {
-                          const val = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
-                          setCustomer(p => {
-                            const next = { ...p, gstin: val };
-                            // Auto-fill state from first 2 chars of GSTIN
-                            const detectedState = GSTIN_STATE_MAP[val.substring(0, 2)];
-                            if (detectedState && val.length >= 2) next.state = detectedState;
-                            return next;
-                          });
-                        }}
-                        error={errors.gstin} maxLength={15}
-                        placeholder="22AAAAA0000A1Z5" />
-                      {customer.gstin && customer.gstin.length >= 2 && GSTIN_STATE_MAP[customer.gstin.substring(0, 2)] && (
-                        <p className="text-[10px] text-blue-600 mt-1">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]} (state code {customer.gstin.substring(0, 2)})</p>
-                      )}
+                {customerType === 'individual' && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📄 ID Documents (optional)</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input label="Aadhar Number" value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value.replace(/\D/g, '').slice(0, 12) }))} error={errors.aadhar} maxLength={12} inputMode="numeric" placeholder="12 digits" />
+                      <Input label="PAN Card" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" />
                     </div>
-                    <Input label="Business / Legal Name" value={customer.business_name}
-                      onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value }))}
-                      placeholder="As per GST registration" />
                   </div>
-                  {isB2B && taxMode === 'igst' && (
-                    <p className="mt-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
-                      ⚠️ Inter-state B2B — IGST 3% will be applied instead of CGST+SGST. Verify buyer state.
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
               <button onClick={() => goStep('items')} className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 hover:from-emerald-700 transition-all">
                 Continue to Items <ArrowRight size={18} />

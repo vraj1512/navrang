@@ -307,6 +307,9 @@ async def create_draft_invoice(
             "aadhar": invoice_dict.get("customer_aadhar", ""),
             "pan": invoice_dict.get("customer_pan", ""),
             "prefix": invoice_dict.get("customer_prefix", ""),
+            # B2B / GST registered customer — persist for future invoices
+            "gstin": invoice_dict.get("customer_gstin") or None,
+            "business_name": invoice_dict.get("customer_business_name") or None,
         }
         customer_name = invoice_dict.get("customer_name", "").strip()
         if contact or customer_name:
@@ -456,6 +459,20 @@ async def list_invoices(
             "connected_bills": doc.get("connected_bills", []),
             "created_at": doc.get("created_at", ""),
             "discount_amount": doc.get("discount_amount", 0),
+            # B2B / E-invoice fields — needed for badges and buttons on invoice cards
+            "customer_gstin": doc.get("customer_gstin"),
+            "customer_business_name": doc.get("customer_business_name"),
+            "is_b2b": doc.get("is_b2b", False),
+            "place_of_supply": doc.get("place_of_supply"),
+            "place_of_supply_code": doc.get("place_of_supply_code"),
+            "irn": doc.get("irn"),
+            "e_invoice_status": doc.get("e_invoice_status"),
+            # Advance + payment due date
+            "advance_payment_method": doc.get("advance_payment_method"),
+            "advance_reference": doc.get("advance_reference"),
+            "payment_due_date": doc.get("payment_due_date"),
+            "tax_details": doc.get("tax_details", {}),
+            "payments": doc.get("payments", []),
         })
     total = await database.db.invoices.count_documents(query)
     return {"invoices": results, "total": total}
