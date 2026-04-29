@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -29,6 +29,8 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [showEinvoice, setShowEinvoice] = useState(false);
   const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
+  const [editDiscount, setEditDiscount] = useState(false);
+  const [discountDraft, setDiscountDraft] = useState({ extra: '' });
   const fileInputRefs = useRef({});
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
@@ -225,6 +227,12 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                   });
                 }}/>
               )}
+              {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
+                <Btn icon={Percent} label="Discount" color="red" onClick={() => {
+                  setEditDiscount(true);
+                  setDiscountDraft({ extra: '' });
+                }}/>
+              )}
               {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
               <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
@@ -307,6 +315,67 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
             {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
+          {editDiscount && (() => {
+            const balanceDue = parseFloat(invoice.balance_due) || 0;
+            const currentDiscount = parseFloat(invoice.discount_amount) || 0;
+            const grandTotal = parseFloat(invoice.grand_total) || 0;
+            const extra = parseFloat(discountDraft.extra) || 0;
+            const newDiscount = currentDiscount + extra;
+            const newGrandTotal = Math.max(0, grandTotal - extra);
+            const newBalance = Math.max(0, balanceDue - extra);
+            const saveDiscount = async (extraAmt) => {
+              const e = parseFloat(extraAmt) || 0;
+              if (e <= 0) { toast.error('Enter discount amount > 0'); return; }
+              if (e > balanceDue + 0.5) {
+                if (!window.confirm(`Discount ₹${e} is more than balance due ₹${balanceDue.toFixed(2)}. The customer will overpay. Continue?`)) return;
+              }
+              try {
+                await put(`/invoices/${invoice.id}`, {
+                  discount_amount: currentDiscount + e,
+                  grand_total: Math.max(0, grandTotal - e),
+                });
+                toast.success(`Added ₹${e} discount — invoice ${(balanceDue - e <= 0.5) ? 'fully paid ✓' : 'updated'}`);
+                setEditDiscount(false);
+                setDetail(null);
+                onRefresh?.();
+              } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save'); }
+            };
+            return (
+              <div className="mt-2 pt-2 border-t border-red-200 bg-red-50/40 -mx-3.5 px-3.5 py-2.5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider">Add Discount — write off remaining balance</span>
+                  <button onClick={() => setEditDiscount(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[10px] mb-2">
+                  <div className="bg-white rounded p-1.5 border border-slate-200"><div className="text-slate-400 uppercase text-[9px]">Current Discount</div><div className="font-bold text-slate-700">₹{fmt(currentDiscount)}</div></div>
+                  <div className="bg-white rounded p-1.5 border border-slate-200"><div className="text-slate-400 uppercase text-[9px]">Grand Total</div><div className="font-bold text-slate-700">₹{fmt(grandTotal)}</div></div>
+                  <div className="bg-amber-50 rounded p-1.5 border border-amber-200"><div className="text-amber-600 uppercase text-[9px]">Balance Due</div><div className="font-bold text-amber-700">₹{fmt(balanceDue)}</div></div>
+                </div>
+                <button
+                  onClick={() => saveDiscount(balanceDue)}
+                  className="w-full mb-2 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-[11px] font-bold px-3 py-2 rounded-lg hover:bg-emerald-700"
+                >
+                  <Check size={12}/> Write off entire balance (₹{fmt(balanceDue)}) — mark as fully paid
+                </button>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-slate-500">Or custom:</span>
+                  <input type="number" value={discountDraft.extra} onChange={e => setDiscountDraft({ extra: e.target.value })}
+                    placeholder="₹ amount" autoFocus
+                    className="flex-1 border border-red-300 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-red-500 bg-white" />
+                  <button onClick={() => saveDiscount(discountDraft.extra)} disabled={!discountDraft.extra || parseFloat(discountDraft.extra) <= 0}
+                    className="flex items-center gap-1 bg-red-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"><Check size={11}/> Apply</button>
+                </div>
+                {extra > 0 && (
+                  <div className="mt-2 text-[9px] text-slate-600 bg-white border border-slate-200 rounded-lg p-2">
+                    After save: Discount ₹{fmt(currentDiscount)} → <strong className="text-red-600">₹{fmt(newDiscount)}</strong> ·
+                    Grand total ₹{fmt(grandTotal)} → <strong>₹{fmt(newGrandTotal)}</strong> ·
+                    Due <strong className={newBalance < 0.5 ? 'text-emerald-600' : 'text-amber-600'}>₹{fmt(newBalance)}</strong>
+                    {newBalance < 0.5 && ' ✓ Fully paid'}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {editAdvance && (
             <div className="mt-2 pt-2 border-t border-amber-200 bg-amber-50/40 -mx-3.5 px-3.5 py-2.5">
               <div className="flex items-center justify-between mb-2">
