@@ -53,8 +53,10 @@ export default function InvoiceList() {
   const PAGE_SIZE = 30;
 
   const pageRef = useRef(0);
+  const reqIdRef = useRef(0);
 
   const fetchInvoices = useCallback(async () => {
+    const myReqId = ++reqIdRef.current;
     try {
       setLoading(true);
       const skip = pageRef.current * PAGE_SIZE;
@@ -67,12 +69,15 @@ export default function InvoiceList() {
       if (range.to) url += `&date_to=${range.to}`;
       const res = await get(url);
       const data = res.data || res;
+      // Stale-response guard — only the latest fetch's response wins
+      if (myReqId !== reqIdRef.current) return;
       setInvoices(data.invoices || []);
       setTotal(data.total || 0);
     } catch (err) {
+      if (myReqId !== reqIdRef.current) return;
       toast.error('Failed to load invoices');
     } finally {
-      setLoading(false);
+      if (myReqId === reqIdRef.current) setLoading(false);
     }
   }, [statusFilter, search, dateFilter, customFrom, customTo]);
 

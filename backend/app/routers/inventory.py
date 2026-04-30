@@ -31,6 +31,7 @@ from app.models.inventory import (
     TransactionType
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.audit import create_audit_log
 import logging
 
 router = APIRouter(tags=["Inventory"])
@@ -208,6 +209,14 @@ async def create_transaction(
         # Validate purity format
         purity_normalized = request.purity.upper().replace(' ', '')
 
+        # Validate quantity (Pydantic allows any float; reject zero / unsafe magnitudes here)
+        if request.quantity_grams == 0:
+            raise HTTPException(status_code=400, detail="quantity_grams cannot be zero")
+        if abs(request.quantity_grams) > 1_000_000:
+            raise HTTPException(status_code=400, detail="quantity_grams exceeds safe limit (1,000,000g)")
+        if request.rate_per_gram > 1_000_000:
+            raise HTTPException(status_code=400, detail="rate_per_gram exceeds safe limit (₹1,000,000/g)")
+
         # Calculate transaction value
         transaction_value = abs(request.quantity_grams) * request.rate_per_gram
 
@@ -238,6 +247,24 @@ async def create_transaction(
             logging.error("Failed to record inventory transaction for purity %s", request.purity)
             raise HTTPException(status_code=500, detail="Failed to record inventory transaction")
 
+        # AUDIT LOG
+        await create_audit_log(
+            action="inventory_transaction_create",
+            resource_type="inventory_transaction",
+            resource_id=transaction.id,
+            user=current_user,
+            details={
+                "transaction_type": str(request.transaction_type),
+                "purity": purity_normalized,
+                "quantity_grams": request.quantity_grams,
+                "rate_per_gram": request.rate_per_gram,
+                "transaction_value": transaction_value,
+                "order_id": request.order_id,
+                "supplier_id": request.supplier_id,
+                "balance_after_grams": updated_balance.get("current_stock_grams")
+            }
+        )
+
         logging.info(f"Inventory transaction created: {transaction.id} - {request.purity} {request.quantity_grams}g by {current_user['full_name']}")
 
         return {
@@ -247,6 +274,8 @@ async def create_transaction(
             "updated_balance": updated_balance
         }
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

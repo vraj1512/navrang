@@ -33,8 +33,8 @@ async def create_installment_plan(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Create installment plan for customer with auto-generated schedule"""
-    # Get customer name
-    customer = await database.db.customers.find_one({"id": plan.customer_id})
+    # Get customer name — soft-delete aware (cannot create plan for deleted customer)
+    customer = await database.db.customers.find_one({"id": plan.customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -88,6 +88,24 @@ async def create_installment_plan(
             status_code=500,
             detail="Failed to create installment plan. Please try again."
         )
+
+    # AUDIT LOG: Installment plan created (financial commitment)
+    await create_audit_log(
+        action="create",
+        resource_type="installment_plan",
+        resource_id=plan_obj.id,
+        user=current_user,
+        details={
+            "customer_id": plan.customer_id,
+            "customer_name": customer["name"],
+            "total_amount": plan.total_amount,
+            "installment_amount": plan.installment_amount,
+            "frequency": plan.frequency,
+            "start_date": plan.start_date,
+            "end_date": plan.end_date,
+            "schedule_count": len(schedules)
+        }
+    )
 
     return plan_obj
 

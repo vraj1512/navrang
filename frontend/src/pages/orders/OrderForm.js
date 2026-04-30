@@ -12,6 +12,8 @@ import { get, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
 import VoiceRecorder from '../../components/ai/VoiceRecorder';
 import OrderScanner from '../../components/ai/OrderScanner';
+import useAutoDraft from '../../hooks/useAutoDraft';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,8 +30,18 @@ import {
   Image as ImageIcon,
   Sparkles,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ClipboardList
 } from 'lucide-react';
+
+// HSN codes auto-filled by purity selection
+const PURITY_HSN_MAP = {
+  '22K': '7113', '22k': '7113',
+  '18K': '7113', '18k': '7113',
+  '14K': '7113', '14k': '7113',
+  'Silver': '7114', 'silver': '7114',
+  'Platinum': '7115', 'platinum': '7115',
+};
 
 /**
  * 🎨 MODERN EMERALD ORDER FORM - Multi-step order creation wizard
@@ -46,6 +58,7 @@ const OrderForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
+  const { user } = useAuth();
 
   // Step management
   const [currentStep, setCurrentStep] = useState(1);
@@ -62,6 +75,9 @@ const OrderForm = () => {
     address: ''
   });
 
+  // Active orders for selected customer (shown as read-only context in step 1)
+  const [customerActiveOrders, setCustomerActiveOrders] = useState(null);
+
   // Gold rate
   const [todayRate, setTodayRate] = useState(null);
 
@@ -71,6 +87,7 @@ const OrderForm = () => {
     item_type: '',
     description: '',
     purity: '22K',
+    hsn_code: PURITY_HSN_MAP['22K'] || '',
     estimated_weight_grams: '',
     locked_gold_rate: '',
     making_charge_type: 'per_gram',
@@ -100,6 +117,22 @@ const OrderForm = () => {
 
   const [loading, setLoading] = useState(false);
 
+  // Auto-draft: restore previous form state on page load, save every 10 seconds
+  const { clearDraft } = useAutoDraft(
+    'order_form',
+    user?.id,
+    { currentStep, selectedCustomer, newCustomer, items, orderData, advancePayment },
+    (saved) => {
+      if (saved.currentStep) setCurrentStep(saved.currentStep);
+      if (saved.selectedCustomer) setSelectedCustomer(saved.selectedCustomer);
+      if (saved.newCustomer) setNewCustomer(saved.newCustomer);
+      if (saved.items?.length) setItems(saved.items);
+      if (saved.orderData) setOrderData(saved.orderData);
+      if (saved.advancePayment) setAdvancePayment(saved.advancePayment);
+    },
+    { enabled: !isEditMode }
+  );
+
   // AI Services state
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [aiLanguage, setAiLanguage] = useState('gujarati');
@@ -118,6 +151,29 @@ const OrderForm = () => {
       fetchOrderForEdit();
     }
   }, [id]);
+
+  // Fetch active orders for selected customer (step 1 context panel)
+  useEffect(() => {
+    if (!selectedCustomer?.id) {
+      setCustomerActiveOrders(null);
+      return;
+    }
+    let cancelled = false;
+    const fetchActiveOrders = async () => {
+      try {
+        const response = await get(`/orders?customer_id=${selectedCustomer.id}&page_size=3&status=in_progress,booked`);
+        if (!cancelled) {
+          const orders = response.data?.orders || response.data || [];
+          setCustomerActiveOrders(Array.isArray(orders) ? orders : []);
+        }
+      } catch (err) {
+        // Silently fail — this is context-only
+        if (!cancelled) setCustomerActiveOrders([]);
+      }
+    };
+    fetchActiveOrders();
+    return () => { cancelled = true; };
+  }, [selectedCustomer?.id]);
 
   const fetchTaxConfig = async () => {
     try {
@@ -394,6 +450,7 @@ const OrderForm = () => {
       item_type: '',
       description: '',
       purity: '22K',
+      hsn_code: PURITY_HSN_MAP['22K'] || '',
       estimated_weight_grams: '',
       locked_gold_rate: todayRate?.rate_22k || '',
       making_charge_type: 'per_gram',
@@ -677,6 +734,7 @@ const OrderForm = () => {
 
       const orderId = response.data.id;
 
+      clearDraft();
       toast.success(isEditMode ? 'Order updated successfully!' : 'Order created successfully!');
       navigate(`/orders/${orderId}`);
 
@@ -949,20 +1007,46 @@ const OrderForm = () => {
                 </div>
               </>
             ) : (
-              <Card className="p-4 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 border-gray-200 dark:border-gray-700">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-bold text-lg text-emerald-900 dark:text-emerald-100">{selectedCustomer.name}</p>
-                    <p className="text-sm text-emerald-700 dark:text-emerald-300">{selectedCustomer.contact}</p>
-                    {selectedCustomer.address && (
-                      <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">{selectedCustomer.address}</p>
-                    )}
+              <>
+                <Card className="p-4 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 border-gray-200 dark:border-gray-700">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-bold text-lg text-emerald-900 dark:text-emerald-100">{selectedCustomer.name}</p>
+                      <p className="text-sm text-emerald-700 dark:text-emerald-300">{selectedCustomer.contact}</p>
+                      {selectedCustomer.address && (
+                        <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">{selectedCustomer.address}</p>
+                      )}
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => { setSelectedCustomer(null); setCustomerActiveOrders(null); }} className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900">
+                      <X className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedCustomer(null)} className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900">
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              </Card>
+                </Card>
+
+                {/* Active orders context panel */}
+                {customerActiveOrders !== null && customerActiveOrders.length > 0 && (
+                  <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <ClipboardList className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <span className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                        {customerActiveOrders.length} active order{customerActiveOrders.length !== 1 ? 's' : ''} in progress
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      {customerActiveOrders.map((ord) => (
+                        <div key={ord.id} className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-300">
+                          <span className="font-medium">{ord.order_number || ord.id?.slice(-6)}</span>
+                          {ord.expected_delivery_date && (
+                            <span className="text-amber-600 dark:text-amber-400">
+                              Due {new Date(ord.expected_delivery_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </Card>
         )}
@@ -1035,10 +1119,16 @@ const OrderForm = () => {
                           if (p === '18K') return todayRate.rate_18k || '';
                           return '';
                         };
+                        // Auto-fill HSN if empty or was previously auto-filled
+                        const knownHSNValues = Object.values(PURITY_HSN_MAP);
+                        const currentHSN = currentItem.hsn_code || '';
+                        const shouldAutoFillHSN = !currentHSN || knownHSNValues.includes(currentHSN);
+                        const newHSN = shouldAutoFillHSN ? (PURITY_HSN_MAP[purity] || currentHSN) : currentHSN;
                         setCurrentItem({
                           ...currentItem,
                           purity,
-                          locked_gold_rate: getRate(purity)
+                          locked_gold_rate: getRate(purity),
+                          hsn_code: newHSN
                         });
                       }}
                       className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white focus:border-emerald-500 focus:ring-emerald-500"
@@ -1091,6 +1181,17 @@ const OrderForm = () => {
                     onChange={(e) => setCurrentItem({...currentItem, stone_charges: e.target.value})}
                     className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
                   />
+                </div>
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">HSN Code</Label>
+                  <Input
+                    type="text"
+                    placeholder="Auto-filled by purity"
+                    value={currentItem.hsn_code}
+                    onChange={(e) => setCurrentItem({...currentItem, hsn_code: e.target.value})}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                  />
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">Auto-filled from purity — editable</p>
                 </div>
 
                 {/* 📸 MULTI-IMAGE UPLOAD SECTION */}

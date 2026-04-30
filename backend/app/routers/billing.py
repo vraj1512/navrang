@@ -44,7 +44,11 @@ async def get_today_stats(
     today_start = _get_ist().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
     pipeline_result = await database.db.invoices.aggregate([
-        {"$match": {"created_at": {"$gte": today_start}, "status": {"$ne": "Cancelled"}}},
+        {"$match": {
+            "created_at": {"$gte": today_start},
+            "status": {"$ne": "Cancelled"},
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        }},
         {"$group": {
             "_id": None,
             "total_amount": {"$sum": "$grand_total"},
@@ -353,6 +357,18 @@ async def create_draft_invoice(
         )
 
     created = await database.db.invoices.find_one({"_id": result.inserted_id})
+    await create_audit_log(
+        action="create",
+        resource_type="invoice",
+        resource_id=invoice_dict.get("id"),
+        user=current_user,
+        details={
+            "status": "Draft",
+            "customer_name": invoice_dict.get("customer_name"),
+            "grand_total": invoice_dict.get("grand_total"),
+            "items_count": len(invoice_dict.get("items", [])),
+        },
+    )
     return sanitize_doc(created)
 
 
@@ -368,10 +384,13 @@ async def search_invoices(
     safe_q = re.escape(q.strip())
     query = {
         "status": InvoiceStatus.FINALIZED.value,
-        "$or": [
-            {"invoice_number": {"$regex": safe_q, "$options": "i"}},
-            {"customer_name": {"$regex": safe_q, "$options": "i"}},
-        ]
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            {"$or": [
+                {"invoice_number": {"$regex": safe_q, "$options": "i"}},
+                {"customer_name": {"$regex": safe_q, "$options": "i"}},
+            ]},
+        ],
     }
     cursor = database.db.invoices.find(query).sort("created_at", -1).limit(10)
     results = []
@@ -395,7 +414,10 @@ async def get_quotation_queue(
 ):
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
     cursor = database.db.invoices.find(
-        {"status": InvoiceStatus.ESTIMATE.value}
+        {
+            "status": InvoiceStatus.ESTIMATE.value,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        }
     ).sort([("queue_order", 1), ("created_at", 1)])
     results = []
     async for doc in cursor:
@@ -418,18 +440,23 @@ async def list_invoices(
     current_user: dict = Depends(get_current_user)
 ):
     """List all invoices with optional status, search, and date filters"""
-    query = {}
+    # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
+    soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+    query: dict = {}
     if status:
         query["status"] = status
     if search:
         safe_q = re.escape(search.strip())
-        query["$or"] = [
+        search_clause = {"$or": [
             {"invoice_number": {"$regex": safe_q, "$options": "i"}},
             {"customer_name": {"$regex": safe_q, "$options": "i"}},
             {"customer_whatsapp": {"$regex": safe_q, "$options": "i"}},
             {"items.huid": {"$regex": safe_q, "$options": "i"}},
             {"items.description": {"$regex": safe_q, "$options": "i"}},
-        ]
+        ]}
+        query["$and"] = [soft_delete_clause, search_clause]
+    else:
+        query.update(soft_delete_clause)
     if date_from:
         # Ensure date_from starts at midnight
         if "T" not in date_from:
@@ -488,6 +515,9 @@ async def get_invoice(
     """Get a specific invoice by UUID"""
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    # Hide soft-deleted invoices from non-admin users
+    if invoice.get("deleted_at") and current_user.get("role") != UserRole.ADMIN.value:
         raise HTTPException(status_code=404, detail="Invoice not found")
     doc = sanitize_doc(invoice)
     # Mask PII for non-admin users
@@ -575,28 +605,53 @@ async def delete_invoice(
                 {"$pull": {"connected_bills": invoice_id}}
             )
 
-    # 4. Delete item images from R2 (prevents orphaned files accumulating)
-    try:
-        from app.services.r2_service import delete_file_from_r2
-        for item in existing.get("items", []):
-            img = item.get("item_image")
-            if img:
-                # Extract filename from "/api/images/filename.jpg" or plain key
-                key = img.split("/")[-1]
-                if key and "/" not in key and ".." not in key:
-                    delete_file_from_r2(key)
-                    await database.db.file_uploads.delete_one({"key": key})
-    except Exception as img_err:
-        logging.warning(f"Could not delete invoice images for {invoice_id}: {img_err}")
+    # 4. Delete item images from R2 ONLY for non-finalized invoices.
+    #    Finalized invoices are soft-deleted and may need to be restored later,
+    #    so we keep their images. Drafts/estimates are hard-deleted, free their R2 storage.
+    is_finalized = existing.get("status") == InvoiceStatus.FINALIZED.value
+    if not is_finalized:
+        try:
+            from app.services.r2_service import delete_file_from_r2
+            for item in existing.get("items", []):
+                img = item.get("item_image")
+                if img:
+                    # Extract filename from "/api/images/filename.jpg" or plain key
+                    key = img.split("/")[-1]
+                    if key and "/" not in key and ".." not in key:
+                        delete_file_from_r2(key)
+                        await database.db.file_uploads.delete_one({"key": key})
+        except Exception as img_err:
+            logging.warning(f"Could not delete invoice images for {invoice_id}: {img_err}")
 
-    await database.db.invoices.delete_one({"id": invoice_id})
-    logging.info(f"Invoice {invoice_id} deleted by {current_user.get('username', 'unknown')}")
+    # SOFT DELETE for finalized invoices (preserve financial history for audit/legal).
+    # HARD DELETE for drafts/estimates (no sequential number, no financial impact).
+    if is_finalized:
+        await database.db.invoices.update_one(
+            {"id": invoice_id},
+            {"$set": {
+                "deleted_at": get_ist_now_isoformat(),
+                "deleted_by": str(current_user.get("id", current_user.get("_id", ""))),
+                "deleted_by_username": current_user.get("username", ""),
+                "status": InvoiceStatus.CANCELLED.value,
+                "updated_at": get_ist_now_isoformat(),
+            }}
+        )
+        logging.warning(f"Invoice {invoice_id} (FINALIZED, {existing.get('invoice_number')}) SOFT-DELETED by {current_user.get('username', 'unknown')}")
+    else:
+        await database.db.invoices.delete_one({"id": invoice_id})
+        logging.info(f"Invoice {invoice_id} (status={existing.get('status')}) hard-deleted by {current_user.get('username', 'unknown')}")
+
     await create_audit_log(
         action="delete",
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
-        details={"invoice_number": existing.get("invoice_number"), "grand_total": existing.get("grand_total"), "status": existing.get("status")},
+        details={
+            "invoice_number": existing.get("invoice_number"),
+            "grand_total": existing.get("grand_total"),
+            "status": existing.get("status"),
+            "delete_type": "soft" if is_finalized else "hard",
+        },
     )
     return {"message": "Invoice deleted"}
 
@@ -679,6 +734,29 @@ async def update_draft_invoice(
             logging.info(f"Recalculated balance_due for {invoice_id}: {final.get('balance_due')} → {new_balance}")
 
     updated = await database.db.invoices.find_one({"id": invoice_id})
+    # Audit log for financial mutations on existing invoices.
+    # Critical because admins can edit FINALIZED invoices (date, amount, items, etc.)
+    financial_keys = {
+        "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+        "created_at", "invoice_number",
+    }
+    changed_financial = sorted(set(clean.keys()) & financial_keys)
+    if changed_financial or existing.get("status") == InvoiceStatus.FINALIZED.value:
+        await create_audit_log(
+            action="update",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            details={
+                "invoice_number": existing.get("invoice_number"),
+                "status": existing.get("status"),
+                "fields_changed": list(clean.keys()),
+                "financial_fields_changed": changed_financial,
+                "old_grand_total": existing.get("grand_total"),
+                "new_grand_total": clean.get("grand_total", existing.get("grand_total")),
+            },
+        )
     return sanitize_doc(updated)
 
 
@@ -1022,6 +1100,13 @@ async def convert_to_estimate(
         {"$set": {"status": InvoiceStatus.ESTIMATE.value, "queue_order": next_order, "updated_at": get_ist_now_isoformat()}}
     )
     updated = await database.db.invoices.find_one({"id": invoice_id})
+    await create_audit_log(
+        action="convert_to_estimate",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={"queue_order": next_order, "grand_total": existing.get("grand_total")},
+    )
     return sanitize_doc(updated)
 
 

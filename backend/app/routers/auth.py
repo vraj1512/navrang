@@ -166,6 +166,28 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         ip_address=client_ip
     )
 
+    # 🔒 FIX: Flag logins from never-before-seen IPs as a separate security event.
+    # Lets the owner see "someone logged in from a new location" in audit logs.
+    try:
+        prior_ip_session = await database.db.sessions.find_one(
+            {"user_id": user["id"], "ip_address": client_ip},
+            {"_id": 1}
+        )
+        if not prior_ip_session and client_ip not in ("unknown", "127.0.0.1", "::1"):
+            await create_audit_log(
+                action="login_new_ip",
+                resource_type="authentication",
+                user=user,
+                details={
+                    "username": user["username"],
+                    "new_ip": client_ip,
+                    "user_agent": request.headers.get("user-agent", "")[:200]
+                },
+                ip_address=client_ip
+            )
+    except Exception as e:
+        logging.warning(f"new-IP audit check failed for {user.get('username')}: {e}")
+
     # Return user data (excluding password hash)
     user_response = User(
         id=user["id"],

@@ -19,6 +19,7 @@ from app.models.gold_rate import (
 from app.models.user import UserRole
 from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from app.utils.audit import create_audit_log
 from app.services.cache_service import invalidate_cache
 
 from slowapi import Limiter
@@ -142,11 +143,12 @@ async def get_rate_for_date(
 @router.post("/gold-rates", response_model=GoldRate)
 async def create_gold_rate(
     rate_data: GoldRateCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
     Enter today's gold rate manually.
 
+    Admin only — staff/karigar can read rates but cannot set them.
     Usually done once per day in the morning.
     If rate already exists for this date, returns error (use PUT to update).
     """
@@ -198,6 +200,22 @@ async def create_gold_rate(
     await invalidate_cache("gold_rate:*")
     await invalidate_cache("dashboard:*")
 
+    # AUDIT LOG
+    await create_audit_log(
+        action="gold_rate_create",
+        resource_type="gold_rate",
+        resource_id=gold_rate.id,
+        user=current_user,
+        details={
+            "rate_date": rate_date,
+            "rate_24k": rate_data.rate_24k,
+            "rate_22k": rate_data.rate_22k,
+            "rate_18k": rate_data.rate_18k,
+            "trend": trend,
+            "change_from_yesterday": change
+        }
+    )
+
     logging.info(f"Gold rate entered for {rate_date}: 22K=₹{rate_data.rate_22k}/g by {current_user.get('username')}")
 
     return gold_rate
@@ -228,6 +246,19 @@ async def update_gold_rate(
 
     await invalidate_cache("gold_rate:*")
     await invalidate_cache("dashboard:*")
+
+    # AUDIT LOG
+    await create_audit_log(
+        action="gold_rate_update",
+        resource_type="gold_rate",
+        resource_id=rate_id,
+        user=current_user,
+        details={
+            "rate_date": existing.get("rate_date"),
+            "changed_fields": list(update_dict.keys()),
+            "new_values": {k: v for k, v in update_dict.items() if k != "updated_at"}
+        }
+    )
 
     updated = await database.db.gold_rates.find_one({"id": rate_id})
     return GoldRate(**updated)
@@ -439,6 +470,19 @@ async def delete_gold_rate(
             "deleted_at": get_ist_now_isoformat(),
             "deleted_by": current_user.get("username")
         }}
+    )
+
+    # AUDIT LOG
+    await create_audit_log(
+        action="gold_rate_delete",
+        resource_type="gold_rate",
+        resource_id=rate_id,
+        user=current_user,
+        details={
+            "rate_date": existing.get("rate_date"),
+            "rate_22k": existing.get("rate_22k"),
+            "soft_delete": True
+        }
     )
 
     logging.warning(f"Gold rate {rate_id} soft-deleted by {current_user.get('username')}")

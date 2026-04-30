@@ -1,0 +1,530 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { useAuth } from '../../contexts/AuthContext';
+import { get, put } from '../../utils/api';
+import {
+  RefreshCw,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ArrowLeft,
+  Hammer,
+  Calendar,
+  User,
+  FileText,
+  ExternalLink,
+  Loader2
+} from 'lucide-react';
+
+/**
+ * KarigarDashboard — Mobile-first work queue for artisans (karigar role).
+ *
+ * API note: Uses GET /orders/dashboard/by-karigar?karigar_id={userId}
+ * This endpoint requires admin/staff role currently. If a karigar-specific
+ * listing endpoint is added later (e.g. GET /orders/my-items), update
+ * fetchMyItems() accordingly.
+ *
+ * Item action endpoints (karigar-allowed):
+ *   Start working: PUT /orders/{orderId}/items/{itemId}/assign-karigar?karigar_id={userId}
+ *   Mark done:     PUT /orders/{orderId}/items/{itemId}/complete
+ */
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+const today = () => new Date().toISOString().split('T')[0];
+
+const dueDateInfo = (dateStr) => {
+  if (!dateStr) return { label: 'No date', color: 'text-gray-400', border: 'border-gray-200' };
+  const due = new Date(dateStr.split('T')[0]);
+  const now = new Date(today());
+  const diffDays = Math.round((due - now) / 86400000);
+  if (diffDays < 0)  return { label: `${Math.abs(diffDays)}d overdue`, color: 'text-red-600 font-semibold',   border: 'border-red-300',   bg: 'bg-red-50' };
+  if (diffDays === 0) return { label: 'Due today',                    color: 'text-amber-600 font-semibold', border: 'border-amber-300', bg: 'bg-amber-50' };
+  return              { label: `${diffDays}d left`,                   color: 'text-green-600',              border: 'border-green-200', bg: 'bg-white' };
+};
+
+const firstNameOnly = (fullName) => {
+  if (!fullName) return 'Customer';
+  return fullName.split(' ')[0];
+};
+
+const formatItemType = (item) => {
+  if (item.item_type === 'custom' && item.item_type_custom) return item.item_type_custom;
+  const labels = {
+    ring: 'Ring', bangle: 'Bangle', chain: 'Chain', necklace: 'Necklace',
+    earring: 'Earring', pendant: 'Pendant', bracelet: 'Bracelet',
+    mangalsutra: 'Mangalsutra', custom: 'Custom'
+  };
+  return labels[item.item_type] || item.item_type || 'Item';
+};
+
+// ─── Skeleton Cards ──────────────────────────────────────────────────────────
+
+const SkeletonCard = () => (
+  <div className="bg-white rounded-2xl border border-gray-100 p-4 animate-pulse shadow-sm">
+    <div className="h-5 bg-gray-200 rounded w-2/5 mb-3" />
+    <div className="h-4 bg-gray-100 rounded w-3/5 mb-2" />
+    <div className="h-4 bg-gray-100 rounded w-1/2 mb-4" />
+    <div className="h-12 bg-gray-100 rounded-xl" />
+  </div>
+);
+
+// ─── Confirm Dialog ──────────────────────────────────────────────────────────
+
+const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, loading }) => {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
+        <p className="text-gray-600 text-sm mb-6">{message}</p>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            disabled={loading}
+            className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-base active:bg-gray-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={loading}
+            className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-base active:bg-emerald-700 disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Item Card ───────────────────────────────────────────────────────────────
+
+const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
+  const navigate = useNavigate();
+  const due = dueDateInfo(item.delivery_date);
+  const isLoading = loadingItemId === item.item_id;
+  const status = item.status; // pending | in_progress | completed
+
+  return (
+    <div className={`bg-white rounded-2xl border-2 ${due.border} shadow-sm p-4 space-y-3`}>
+      {/* Top row: item type + due date */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="bg-amber-100 p-2 rounded-xl flex-shrink-0">
+            <Hammer className="h-5 w-5 text-amber-700" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-lg font-bold text-gray-900 leading-tight">{formatItemType(item)}</p>
+            <p className="text-sm text-gray-500 font-medium">
+              {item.purity} {item.weight ? `— ${item.weight}g` : ''}
+            </p>
+          </div>
+        </div>
+        <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full flex-shrink-0 ${due.color} ${due.bg || 'bg-gray-50'}`}>
+          <Calendar className="h-3 w-3" />
+          <span>{due.label}</span>
+        </div>
+      </div>
+
+      {/* Customer + order number */}
+      <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-1.5 text-gray-600">
+          <User className="h-3.5 w-3.5 flex-shrink-0" />
+          <span className="font-medium">{firstNameOnly(item.customer_name)}</span>
+        </div>
+        {item.order_number && (
+          <div className="flex items-center gap-1.5 text-gray-400">
+            <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+            <span>{item.order_number}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Design notes */}
+      {item.description && (
+        <p className="text-sm text-gray-600 leading-snug line-clamp-2 bg-gray-50 rounded-xl px-3 py-2">
+          {item.description}
+        </p>
+      )}
+
+      {/* Action buttons */}
+      <div className="space-y-2 pt-1">
+        {status === 'pending' && (
+          <button
+            onClick={() => onStartWork(item)}
+            disabled={isLoading}
+            className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {isLoading
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting...</>
+              : <><Clock className="h-4 w-4" /> Start Working</>
+            }
+          </button>
+        )}
+
+        {status === 'in_progress' && (
+          <button
+            onClick={() => onMarkDone(item)}
+            disabled={isLoading}
+            className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {isLoading
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</>
+              : <><CheckCircle2 className="h-4 w-4" /> Mark as Done</>
+            }
+          </button>
+        )}
+
+        {status === 'completed' && (
+          <div className="w-full py-3 bg-green-50 border border-green-200 text-green-700 font-semibold text-base rounded-xl flex items-center justify-center gap-2">
+            <CheckCircle2 className="h-4 w-4" />
+            Completed
+          </div>
+        )}
+
+        {/* View order — small text link */}
+        {item.order_id && (
+          <button
+            onClick={() => navigate(`/orders/${item.order_id}`)}
+            className="w-full py-2 text-sm text-gray-400 hover:text-emerald-600 flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            View Full Order
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── Section Header ──────────────────────────────────────────────────────────
+
+const SectionHeader = ({ label, count, colorClass, collapsed, onToggle }) => (
+  <button
+    onClick={onToggle}
+    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl ${colorClass} transition-colors`}
+  >
+    <div className="flex items-center gap-2">
+      <span className="font-bold text-base">{label}</span>
+      <span className="text-sm font-semibold opacity-80">({count})</span>
+    </div>
+    {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+  </button>
+);
+
+// ─── KPI Pill ────────────────────────────────────────────────────────────────
+
+const KpiPill = ({ label, value, colorClass }) => (
+  <div className={`flex-1 rounded-2xl p-3 text-center ${colorClass}`}>
+    <p className="text-3xl font-black leading-none mb-1">{value}</p>
+    <p className="text-xs font-semibold opacity-80 leading-tight">{label}</p>
+  </div>
+);
+
+// ─── Main Component ──────────────────────────────────────────────────────────
+
+const KarigarDashboard = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [loadingItemId, setLoadingItemId] = useState(null);
+
+  // Confirm dialog state
+  const [confirmDialog, setConfirmDialog] = useState({
+    open: false, title: '', message: '', onConfirm: null, loading: false
+  });
+
+  // Collapsible sections
+  const [completedCollapsed, setCompletedCollapsed] = useState(true);
+
+  // ── Fetch items ──────────────────────────────────────────────────────────
+  const fetchMyItems = useCallback(async () => {
+    if (!user) return;
+    try {
+      setLoading(true);
+      setError(null);
+
+      // GET /orders/dashboard/by-karigar?karigar_id={userId}
+      // This endpoint groups order items assigned to a specific karigar.
+      // NOTE: Currently requires admin/staff role. If this page is accessed
+      // by karigar role directly, backend should be updated to allow karigar
+      // role with self-only access (karigar_id must match current_user.id).
+      const response = await get(`/orders/dashboard/by-karigar?karigar_id=${user.id}`);
+
+      // The response is an array of karigar groups. Since we're filtering by
+      // karigar_id, there should be at most one group (our own).
+      const groups = Array.isArray(response.data) ? response.data : [];
+      const myGroup = groups.find(g => g.karigar_id === user.id);
+      const rawItems = myGroup ? myGroup.items : [];
+
+      // Flatten into a unified list with all needed fields
+      setItems(rawItems);
+    } catch (err) {
+      console.error('KarigarDashboard: failed to fetch items', err);
+      setError('Could not load your work. Tap to retry.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchMyItems();
+  }, [fetchMyItems]);
+
+  // ── KPI calculations ─────────────────────────────────────────────────────
+  const todayStr = today();
+
+  const activeItems = items.filter(i => i.status !== 'completed');
+  const doneToday = items.filter(i =>
+    i.status === 'completed' &&
+    i.production_completed_at &&
+    i.production_completed_at.startsWith(todayStr)
+  );
+  const overdueItems = items.filter(i =>
+    i.status !== 'completed' &&
+    i.delivery_date &&
+    i.delivery_date.split('T')[0] < todayStr
+  );
+
+  // ── Grouped sections ─────────────────────────────────────────────────────
+  const urgentItems = overdueItems;
+  const readyItems  = items.filter(i =>
+    (i.status === 'pending' || i.status === 'in_progress') &&
+    (!i.delivery_date || i.delivery_date.split('T')[0] >= todayStr)
+  );
+  const completedTodayItems = doneToday;
+
+  // ── Actions ──────────────────────────────────────────────────────────────
+  const handleStartWork = (item) => {
+    setConfirmDialog({
+      open: true,
+      title: 'Start Working?',
+      message: `Mark "${formatItemType(item)}" as in progress?`,
+      loading: false,
+      onConfirm: async () => {
+        setConfirmDialog(d => ({ ...d, loading: true }));
+        setLoadingItemId(item.item_id);
+        try {
+          // Assign karigar to item — this also moves item_status to in_progress
+          await put(
+            `/orders/${item.order_id}/items/${item.item_id}/assign-karigar?karigar_id=${user.id}`
+          );
+          toast.success('Started! Good luck.');
+          setConfirmDialog(d => ({ ...d, open: false }));
+          fetchMyItems();
+        } catch (err) {
+          toast.error('Could not start item. Please try again.');
+          setConfirmDialog(d => ({ ...d, loading: false }));
+        } finally {
+          setLoadingItemId(null);
+        }
+      },
+      onCancel: () => setConfirmDialog(d => ({ ...d, open: false }))
+    });
+  };
+
+  const handleMarkDone = (item) => {
+    setConfirmDialog({
+      open: true,
+      title: 'Mark as Done?',
+      message: `Are you sure "${formatItemType(item)}" is fully completed? This will notify the shop.`,
+      loading: false,
+      onConfirm: async () => {
+        setConfirmDialog(d => ({ ...d, loading: true }));
+        setLoadingItemId(item.item_id);
+        try {
+          await put(`/orders/${item.order_id}/items/${item.item_id}/complete`);
+          toast.success('Marked as done! Great work.');
+          setConfirmDialog(d => ({ ...d, open: false }));
+          fetchMyItems();
+        } catch (err) {
+          toast.error('Could not mark as done. Please try again.');
+          setConfirmDialog(d => ({ ...d, loading: false }));
+        } finally {
+          setLoadingItemId(null);
+        }
+      },
+      onCancel: () => setConfirmDialog(d => ({ ...d, open: false }))
+    });
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  return (
+    <div className="min-h-screen bg-gray-50 pb-24">
+
+      {/* Header */}
+      <div className="bg-gradient-to-r from-amber-600 to-amber-700 sticky top-0 z-10 shadow-lg">
+        <div className="px-4 pt-4 pb-4">
+          <div className="flex items-center justify-between mb-1">
+            <button
+              onClick={() => navigate('/')}
+              className="text-white/80 hover:text-white p-1.5 -ml-1.5 rounded-xl active:bg-white/20"
+              aria-label="Back to dashboard"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <button
+              onClick={fetchMyItems}
+              disabled={loading}
+              className="text-white/80 hover:text-white p-1.5 -mr-1.5 rounded-xl active:bg-white/20 disabled:opacity-40"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-white tracking-tight">My Work</h1>
+            <p className="text-amber-200 text-sm font-medium">
+              Welcome, {user?.username || user?.full_name || 'Karigar'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Row */}
+      <div className="px-4 py-4">
+        <div className="flex gap-3">
+          <KpiPill
+            label="Active"
+            value={loading ? '—' : activeItems.length}
+            colorClass="bg-amber-50 text-amber-800"
+          />
+          <KpiPill
+            label="Done Today"
+            value={loading ? '—' : doneToday.length}
+            colorClass="bg-green-50 text-green-800"
+          />
+          <KpiPill
+            label="Overdue"
+            value={loading ? '—' : overdueItems.length}
+            colorClass={overdueItems.length > 0 ? 'bg-red-50 text-red-800' : 'bg-gray-100 text-gray-500'}
+          />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="px-4 space-y-5">
+
+        {/* Loading */}
+        {loading && (
+          <div className="space-y-3">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        )}
+
+        {/* Error */}
+        {!loading && error && (
+          <button
+            onClick={fetchMyItems}
+            className="w-full bg-white border-2 border-red-200 rounded-2xl p-8 text-center shadow-sm active:bg-red-50 transition-colors"
+          >
+            <AlertTriangle className="h-10 w-10 text-red-400 mx-auto mb-3" />
+            <p className="text-red-700 font-semibold text-base mb-1">{error}</p>
+            <p className="text-red-400 text-sm">Tap to retry</p>
+          </button>
+        )}
+
+        {/* Empty */}
+        {!loading && !error && items.length === 0 && (
+          <div className="bg-white border border-gray-100 rounded-2xl p-10 text-center shadow-sm">
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Hammer className="h-8 w-8 text-amber-500" />
+            </div>
+            <p className="text-gray-800 font-bold text-lg mb-2">No items assigned</p>
+            <p className="text-gray-500 text-sm">Ask admin to assign work to you.</p>
+          </div>
+        )}
+
+        {/* Urgent — Overdue */}
+        {!loading && !error && urgentItems.length > 0 && (
+          <div className="space-y-3">
+            <SectionHeader
+              label="Urgent — Overdue"
+              count={urgentItems.length}
+              colorClass="bg-red-100 text-red-800"
+              collapsed={false}
+              onToggle={() => {}} // always visible, no collapse
+            />
+            {urgentItems.map(item => (
+              <ItemCard
+                key={item.item_id}
+                item={item}
+                onStartWork={handleStartWork}
+                onMarkDone={handleMarkDone}
+                loadingItemId={loadingItemId}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Ready to Work */}
+        {!loading && !error && readyItems.length > 0 && (
+          <div className="space-y-3">
+            <SectionHeader
+              label="Ready to Work"
+              count={readyItems.length}
+              colorClass="bg-amber-100 text-amber-800"
+              collapsed={false}
+              onToggle={() => {}}
+            />
+            {readyItems.map(item => (
+              <ItemCard
+                key={item.item_id}
+                item={item}
+                onStartWork={handleStartWork}
+                onMarkDone={handleMarkDone}
+                loadingItemId={loadingItemId}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Completed Today — collapsible */}
+        {!loading && !error && completedTodayItems.length > 0 && (
+          <div className="space-y-3">
+            <SectionHeader
+              label="Completed Today"
+              count={completedTodayItems.length}
+              colorClass="bg-green-100 text-green-800"
+              collapsed={completedCollapsed}
+              onToggle={() => setCompletedCollapsed(c => !c)}
+            />
+            {!completedCollapsed && completedTodayItems.map(item => (
+              <ItemCard
+                key={item.item_id}
+                item={item}
+                onStartWork={handleStartWork}
+                onMarkDone={handleMarkDone}
+                loadingItemId={loadingItemId}
+              />
+            ))}
+          </div>
+        )}
+
+      </div>
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        loading={confirmDialog.loading}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={confirmDialog.onCancel}
+      />
+    </div>
+  );
+};
+
+export default KarigarDashboard;

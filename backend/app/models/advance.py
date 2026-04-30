@@ -22,7 +22,7 @@ class AdvanceStatus(str, Enum):
 
 class AdvanceEntry(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    customer_id: str
+    customer_id: Optional[str] = None  # nullable when creating walk-in advance
     customer_name: str
     amount: float
     payment_method: PaymentMethod = PaymentMethod.CASH
@@ -32,6 +32,7 @@ class AdvanceEntry(BaseModel):
     used_in_invoices: List[str] = []  # list of invoice IDs where advance was used
     used_amount: float = 0.0
     remaining_amount: float = 0.0  # auto-calculated
+    idempotency_key: Optional[str] = None  # client-supplied to dedupe network retries
     created_by: Optional[str] = None
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     updated_at: str = Field(default_factory=get_ist_now_isoformat)
@@ -48,6 +49,11 @@ class AdvanceCreate(BaseModel):
     payment_method: PaymentMethod = PaymentMethod.CASH
     reference_number: Optional[str] = None
     notes: Optional[str] = None
+    idempotency_key: Optional[str] = Field(
+        default=None,
+        description="Optional client-supplied UUID to dedupe rapid network retries",
+        max_length=128,
+    )
 
     class Config:
         extra = "ignore"

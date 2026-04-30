@@ -319,11 +319,14 @@ export default function POS() {
   useEffect(() => {
     const w = customer.whatsapp;
     if (!/^\d{10}$/.test(w)) { setDupCustomer(null); return; }
+    let cancelled = false;
     get(`/billing/customer-search?q=${w}`).then(r => {
+      if (cancelled) return;
       const results = r.data || r;
       const match = Array.isArray(results) ? results.find(c => c.contact === w && c.id !== selectedCustomerId) : null;
       setDupCustomer(match || null);
     }).catch(() => {});
+    return () => { cancelled = true; };
   }, [customer.whatsapp, selectedCustomerId]); // eslint-disable-line
 
   // Validation
@@ -375,8 +378,10 @@ export default function POS() {
   };
 
   // Barcode
+  const [scanning, setScanning] = useState(false);
   const scanBarcode = async e => {
-    e.preventDefault(); if (!barcode.trim()) return;
+    e.preventDefault(); if (!barcode.trim() || scanning) return;
+    setScanning(true);
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
       setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') }, taxMode)]); toast.success('Added from stock');
     } catch (err) {
@@ -385,7 +390,7 @@ export default function POS() {
       } else {
         toast.error('Error scanning barcode — try again');
       }
-    } setBarcode(''); barcodeRef.current?.focus();
+    } finally { setScanning(false); setBarcode(''); barcodeRef.current?.focus(); }
   };
 
   // Addons
@@ -875,7 +880,7 @@ export default function POS() {
                   <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                     <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan barcode..." className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
                   </div>
-                  <button type="submit" aria-label="Search barcode" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center"><Search size={16} className="text-white" /></button>
+                  <button type="submit" disabled={scanning} aria-label="Search barcode" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center disabled:opacity-50">{scanning ? <Loader2 size={16} className="text-white animate-spin" /> : <Search size={16} className="text-white" />}</button>
                 </form>
               </div>
 

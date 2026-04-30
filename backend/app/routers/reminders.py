@@ -10,6 +10,7 @@ from app import database
 from app.models.notification import PaymentReminder, PaymentReminderCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
+from app.utils.audit import create_audit_log
 from app.dependencies import require_role
 from app.services.whatsapp_service import (
     send_whatsapp_message,
@@ -268,6 +269,23 @@ Navrang Jewellers"""
             {"id": reminder_id},
             {"$set": update_data}
         )
+
+        # AUDIT LOG — track every customer-facing reminder we send
+        await create_audit_log(
+            action="payment_reminder_sent",
+            resource_type="payment_reminder",
+            resource_id=reminder_id,
+            user=current_user,
+            details={
+                "customer_id": reminder.get("customer_id"),
+                "customer_name": customer_name,
+                "amount": amount,
+                "due_date": due_date,
+                "channel": reminder_type,
+                "phone_last4": phone_cleaned[-4:] if phone_cleaned else None
+            }
+        )
+
         return {
             "message": "Reminder sent successfully",
             "result": send_result

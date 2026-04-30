@@ -34,8 +34,8 @@ async def create_customer_debit(
 ):
     """Create customer debit entry (when customer owes money)"""
 
-    # Get customer info
-    customer = await database.db.customers.find_one({"id": debit.customer_id})
+    # Get customer info — soft-delete aware (cannot create new debit for deleted customer)
+    customer = await database.db.customers.find_one({"id": debit.customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -50,6 +50,24 @@ async def create_customer_debit(
     })
 
     await database.db.customer_debits.insert_one(debit_data)
+
+    # AUDIT LOG: Debit created (financial mutation)
+    await create_audit_log(
+        action="create",
+        resource_type="customer_debit",
+        resource_id=debit_data["id"],
+        user=current_user,
+        details={
+            "customer_id": debit.customer_id,
+            "customer_name": customer["name"],
+            "debit_amount": debit.debit_amount,
+            "description": (debit.description or "")[:200],
+            "due_date": debit_data["due_date"],
+            "payment_method": debit.payment_method
+        },
+        ip_address=request.client.host if request.client else None
+    )
+
     return CustomerDebit(**debit_data)
 
 async def _update_overdue_debits(query: dict):
@@ -83,15 +101,38 @@ async def get_customer_debits(
     page_size: int = 50,
     customer_id: Optional[str] = None,
     status: Optional[str] = None,
+    include_deleted_customers: bool = False,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Get customer debits with pagination and optional filters"""
+    """Get customer debits with pagination and optional filters.
+
+    By default, hides debits whose owning customer has been soft-deleted (admin can override
+    with include_deleted_customers=true to reconcile orphaned balances).
+    """
 
     query = {}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
         query["status"] = status
+
+    # SOFT DELETE: Exclude debits whose customer was soft-deleted (unless explicitly requested by admin)
+    if not include_deleted_customers:
+        deleted_ids = []
+        async for c in database.db.customers.find(
+            {"deleted_at": {"$ne": None}},
+            {"id": 1}
+        ):
+            cid = c.get("id")
+            if cid:
+                deleted_ids.append(cid)
+        if deleted_ids:
+            query["customer_id"] = query.get("customer_id") or {"$nin": deleted_ids}
+            # If both customer_id filter and deleted-list need to combine, ensure $nin honored
+            if isinstance(query["customer_id"], str):
+                # caller asked for a specific customer — only return if not soft-deleted
+                if query["customer_id"] in deleted_ids:
+                    return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 0}
 
     # Fetch paginated results
     result = await paginate_results(
@@ -306,6 +347,22 @@ async def update_customer_debit(
             status_code=409,
             detail="Debit was updated with a payment while you were editing. Please refresh and try again."
         )
+
+    # AUDIT LOG: Debit updated (financial mutation)
+    await create_audit_log(
+        action="update",
+        resource_type="customer_debit",
+        resource_id=debit_id,
+        user=current_user,
+        details={
+            "customer_id": updated_debit.get("customer_id"),
+            "old_debit_amount": existing_debit.get("debit_amount"),
+            "new_debit_amount": updated_debit.get("debit_amount"),
+            "old_status": existing_debit.get("status"),
+            "new_status": updated_debit.get("status"),
+            "fields_changed": [k for k in update_dict.keys() if k != "updated_at"]
+        }
+    )
 
     return CustomerDebit(**updated_debit)
 

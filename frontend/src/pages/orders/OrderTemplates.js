@@ -1,303 +1,306 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Card } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
 import {
   Plus,
   Edit,
   Trash2,
   Copy,
   Star,
-  Lock,
-  Unlock,
   Search,
-  Filter
+  RefreshCw,
+  FileText
 } from 'lucide-react';
-import { Badge } from '../../components/ui/badge';
 import { get, post, del } from '../../utils/api';
 
-/**
- * 📋 Order Templates Management - Phase 16
- *
- * Save and reuse common order configurations:
- * - View all templates
- * - Create/Edit/Delete templates
- * - Quick order creation from templates
- */
+const CATEGORY_COLORS = {
+  chain:      'bg-blue-100 text-blue-700 border-blue-200',
+  ring:       'bg-purple-100 text-purple-700 border-purple-200',
+  necklace:   'bg-pink-100 text-pink-700 border-pink-200',
+  earrings:   'bg-yellow-100 text-yellow-700 border-yellow-200',
+  bangles:    'bg-green-100 text-green-700 border-green-200',
+  bridal_set: 'bg-rose-100 text-rose-700 border-rose-200',
+  custom:     'bg-gray-100 text-gray-700 border-gray-200',
+  other:      'bg-slate-100 text-slate-700 border-slate-200',
+};
+
+const CATEGORIES = [
+  { value: 'all',       label: 'All' },
+  { value: 'chain',     label: 'Chains' },
+  { value: 'ring',      label: 'Rings' },
+  { value: 'necklace',  label: 'Necklaces' },
+  { value: 'earrings',  label: 'Earrings' },
+  { value: 'bangles',   label: 'Bangles' },
+  { value: 'bridal_set',label: 'Bridal Sets' },
+  { value: 'custom',    label: 'Custom' },
+  { value: 'other',     label: 'Other' },
+];
+
+function categoryBadge(cat) {
+  return CATEGORY_COLORS[cat] || CATEGORY_COLORS.other;
+}
+
+function getPuritySummary(items) {
+  if (!items || items.length === 0) return 'No items';
+  const summary = items.slice(0, 2).map(it => {
+    const label = it.description_english || it.description || 'Item';
+    const purity = it.purity || '';
+    return purity ? `${purity} ${label}` : label;
+  }).join(', ');
+  return items.length > 2 ? `${summary}, +${items.length - 2} more` : summary;
+}
+
 const OrderTemplates = () => {
   const navigate = useNavigate();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [deletingId, setDeletingId] = useState(null);
 
-  const categories = [
-    { value: 'all', label: 'All Templates' },
-    { value: 'chain', label: 'Chains' },
-    { value: 'ring', label: 'Rings' },
-    { value: 'necklace', label: 'Necklaces' },
-    { value: 'earrings', label: 'Earrings' },
-    { value: 'bangles', label: 'Bangles' },
-    { value: 'bridal_set', label: 'Bridal Sets' },
-    { value: 'custom', label: 'Custom' },
-    { value: 'other', label: 'Other' }
-  ];
-
-  useEffect(() => {
-    fetchTemplates();
-  }, [selectedCategory, searchQuery]);
-
-  const fetchTemplates = async () => {
+  const fetchTemplates = useCallback(async () => {
+    setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (selectedCategory && selectedCategory !== 'all') {
-        params.append('category', selectedCategory);
-      }
-      if (searchQuery) {
-        params.append('search', searchQuery);
-      }
-
-      const data = await get(`/order-templates?${params.toString()}`);
-      
-      if (data.success) {
-        setTemplates(data.templates || []);
-      } else {
-        toast.error(data.detail || 'Failed to load templates');
-        setTemplates([]);
-      }
-    } catch (error) {
-      console.error('Fetch templates error:', error);
+      if (categoryFilter && categoryFilter !== 'all') params.append('category', categoryFilter);
+      if (search.trim()) params.append('search', search.trim());
+      const res = await get(`/order-templates?${params.toString()}`);
+      const data = res.data || res;
+      setTemplates(data.templates || []);
+    } catch (err) {
       toast.error('Failed to load templates');
       setTemplates([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [categoryFilter, search]);
 
-  const handleDelete = async (templateId, templateName) => {
-    if (!window.confirm(`Delete template "${templateName}"?`)) {
-      return;
-    }
+  useEffect(() => {
+    const timer = setTimeout(fetchTemplates, search ? 350 : 0);
+    return () => clearTimeout(timer);
+  }, [fetchTemplates, search, categoryFilter]); // eslint-disable-line
 
+  const handleDelete = async (template) => {
+    if (!window.confirm(`Delete template "${template.template_name}"? This cannot be undone.`)) return;
+    setDeletingId(template.id);
     try {
-      const data = await del(`/order-templates/${templateId}`);
-      if (data.success) {
-        toast.success('Template deleted successfully');
-        fetchTemplates();
+      const res = await del(`/order-templates/${template.id}`);
+      const data = res.data || res;
+      if (data.success !== false) {
+        toast.success('Template deleted');
+        setTemplates(prev => prev.filter(t => t.id !== template.id));
       } else {
         toast.error(data.detail || 'Failed to delete template');
       }
-    } catch (error) {
-      console.error('Delete error:', error);
-      toast.error('Failed to delete template');
+    } catch (err) {
+      toast.error(err?.sanitizedMessage || 'Failed to delete template');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const handleUseTemplate = async (template) => {
     try {
-      // Increment usage count
-      await post(`/order-templates/${template.id}/use`, {});
-
-      // Navigate to create order page with template pre-filled
-      navigate('/orders/new', {
-        state: { template }
-      });
-    } catch (error) {
-      console.error('Use template error:', error);
-      toast.error('Failed to use template');
+      // Fire-and-forget usage increment — don't block navigation on failure
+      post(`/order-templates/${template.id}/use`, {}).catch(() => {});
+      navigate('/orders/new', { state: { template } });
+    } catch (err) {
+      toast.error('Failed to open template');
     }
   };
 
-  const getCategoryBadgeColor = (category) => {
-    const colors = {
-      chain: 'bg-blue-100 text-blue-700 border-blue-300',
-      ring: 'bg-purple-100 text-purple-700 border-purple-300',
-      necklace: 'bg-pink-100 text-pink-700 border-pink-300',
-      earrings: 'bg-yellow-100 text-yellow-700 border-yellow-300',
-      bangles: 'bg-green-100 text-green-700 border-green-300',
-      bridal_set: 'bg-rose-100 text-rose-700 border-rose-300',
-      custom: 'bg-gray-100 text-gray-700 border-gray-300',
-      other: 'bg-slate-100 text-slate-700 border-slate-300'
-    };
-    return colors[category] || 'bg-gray-100 text-gray-700 border-gray-300';
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-6 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
-          <p className="text-slate-600 mt-4">Loading templates...</p>
-        </div>
-      </div>
-    );
-  }
+  // Inline client-side search filter for snappy UX while API call is in flight
+  const visible = search.trim()
+    ? templates.filter(t =>
+        (t.template_name || '').toLowerCase().includes(search.toLowerCase()) ||
+        (t.template_name_english || '').toLowerCase().includes(search.toLowerCase())
+      )
+    : templates;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-6">
+    <div className="min-h-screen bg-gray-50 pb-24 md:pb-8">
       {/* Header */}
-      <div className="max-w-7xl mx-auto mb-6">
-        <div className="flex items-center justify-between">
+      <div className="bg-white border-b border-gray-100 px-4 md:px-6 py-4">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
-              📋 Order Templates
-            </h1>
-            <p className="text-slate-600 mt-1">
+            <h1 className="text-xl font-bold text-gray-900">Order Templates</h1>
+            <p className="text-sm text-gray-500 mt-0.5">
               Save and reuse common order configurations
             </p>
           </div>
-
-          <Button
+          <button
             onClick={() => navigate('/orders/templates/create')}
-            className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
           >
-            <Plus className="h-4 w-4 mr-2" />
-            Create Template
-          </Button>
+            <Plus size={16} />
+            <span className="hidden sm:inline">New Template</span>
+            <span className="sm:hidden">New</span>
+          </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="max-w-7xl mx-auto mb-6">
-        <Card className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Category Filter */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">
-                <Filter className="h-4 w-4 inline mr-1" />
-                Category
-              </label>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              >
-                {categories.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Search */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">
-                <Search className="h-4 w-4 inline mr-1" />
-                Search
-              </label>
-              <input
-                type="text"
-                placeholder="Search templates..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              />
-            </div>
+      <div className="max-w-5xl mx-auto px-4 md:px-6 pt-4">
+        {/* Search + refresh */}
+        <div className="flex gap-2 mb-3">
+          <div className="relative flex-1">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search templates..."
+              className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
+            />
           </div>
-        </Card>
-      </div>
+          <button
+            onClick={fetchTemplates}
+            className="w-10 h-10 border border-gray-200 rounded-xl flex items-center justify-center bg-white hover:bg-gray-50"
+            title="Refresh"
+          >
+            <RefreshCw size={15} className={`text-gray-500 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
 
-      {/* Templates Grid */}
-      <div className="max-w-7xl mx-auto">
-        {templates.length === 0 ? (
-          <Card className="p-12 text-center">
-            <div className="text-6xl mb-4">📋</div>
-            <h3 className="text-xl font-bold text-slate-800 mb-2">No Templates Found</h3>
-            <p className="text-slate-600 mb-6">
-              Create your first template to speed up order creation
-            </p>
-            <Button
-              onClick={() => navigate('/orders/templates/create')}
-              className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+        {/* Category filter pills */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-4">
+          {CATEGORIES.map(cat => (
+            <button
+              key={cat.value}
+              onClick={() => setCategoryFilter(cat.value)}
+              className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                categoryFilter === cat.value
+                  ? 'bg-slate-800 text-white'
+                  : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
             >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Template
-            </Button>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {templates.map((template) => (
-              <Card key={template.id} className="p-6 hover:shadow-lg transition-shadow">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <h3 className="font-bold text-lg text-slate-800 mb-1">
-                      {template.template_name}
-                    </h3>
-                    {template.template_name_english && (
-                      <p className="text-sm text-slate-500">{template.template_name_english}</p>
-                    )}
-                  </div>
-                  <div className="flex gap-1">
-                    {!template.is_public && (
-                      <Lock className="h-4 w-4 text-slate-400" title="Private" />
-                    )}
-                    {template.is_public && (
-                      <Unlock className="h-4 w-4 text-green-500" title="Public" />
-                    )}
-                  </div>
-                </div>
+              {cat.label}
+            </button>
+          ))}
+        </div>
 
-                {/* Category Badge */}
-                <div className="mb-3">
-                  <Badge className={`${getCategoryBadgeColor(template.category)} border`}>
-                    {template.category.replace('_', ' ').toUpperCase()}
-                  </Badge>
-                </div>
+        {/* Loading */}
+        {loading && templates.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+            <RefreshCw size={24} className="animate-spin mb-3" />
+            <span className="text-sm">Loading templates...</span>
+          </div>
+        )}
 
-                {/* Description */}
-                {template.description && (
-                  <p className="text-sm text-slate-600 mb-4 line-clamp-2">
-                    {template.description}
+        {/* Empty state */}
+        {!loading && visible.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+            <FileText size={36} className="mb-3 opacity-40" />
+            <span className="text-sm font-medium text-gray-600">
+              {search ? 'No templates match your search' : 'No templates yet'}
+            </span>
+            <span className="text-xs mt-1">
+              {search
+                ? 'Try a different search term or clear the filter'
+                : 'Create one to save time on repeat orders'}
+            </span>
+            {!search && (
+              <button
+                onClick={() => navigate('/orders/templates/create')}
+                className="mt-4 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold"
+              >
+                Create Template
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Template cards */}
+        {visible.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {visible.map(template => {
+              const catColor = categoryBadge(template.category);
+              const itemSummary = getPuritySummary(template.items);
+              const itemCount = template.item_count ?? (template.items ? template.items.length : 0);
+
+              return (
+                <div
+                  key={template.id}
+                  className="bg-white border border-gray-200 rounded-2xl p-4 hover:shadow-md transition-shadow flex flex-col"
+                >
+                  {/* Top row: name + category badge */}
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-gray-900 text-base leading-tight truncate">
+                        {template.template_name}
+                      </h3>
+                      {template.template_name_english && (
+                        <p className="text-xs text-gray-500 truncate mt-0.5">
+                          {template.template_name_english}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`flex-shrink-0 text-xs font-medium px-2.5 py-0.5 rounded-full border ${catColor}`}>
+                      {(template.category || 'other').replace('_', ' ').toUpperCase()}
+                    </span>
+                  </div>
+
+                  {/* Item summary */}
+                  <p className="text-sm text-gray-600 mb-1">
+                    <span className="font-semibold text-gray-800">{itemCount}</span>{' '}
+                    {itemCount === 1 ? 'item' : 'items'}
+                    {itemCount > 0 && (
+                      <span className="text-gray-400"> — {itemSummary}</span>
+                    )}
                   </p>
-                )}
 
-                {/* Stats */}
-                <div className="flex items-center gap-4 text-sm text-slate-500 mb-4">
-                  <div className="flex items-center gap-1">
-                    <span className="font-semibold">{template.item_count}</span>
-                    <span>items</span>
+                  {/* Description */}
+                  {template.description && (
+                    <p className="text-xs text-gray-500 line-clamp-2 mb-2">
+                      {template.description}
+                    </p>
+                  )}
+
+                  {/* Stats row */}
+                  <div className="flex items-center gap-3 text-xs text-gray-400 mb-3 mt-auto">
+                    <span className="flex items-center gap-1">
+                      <Star size={12} className="text-amber-400 fill-amber-400" />
+                      {template.usage_count ?? 0} uses
+                    </span>
+                    {template.created_by_name && (
+                      <span>by {template.created_by_name}</span>
+                    )}
+                    {!template.is_public && (
+                      <span className="ml-auto text-slate-400 italic">Private</span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Star className="h-4 w-4 text-yellow-500" />
-                    <span className="font-semibold">{template.usage_count}</span>
-                    <span>uses</span>
+
+                  {/* Action buttons */}
+                  <div className="flex gap-2 pt-2 border-t border-gray-100">
+                    <button
+                      onClick={() => handleUseTemplate(template)}
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2 rounded-xl transition-colors"
+                    >
+                      <Copy size={14} />
+                      Use Template
+                    </button>
+                    <button
+                      onClick={() => navigate(`/orders/templates/edit/${template.id}`)}
+                      className="w-9 h-9 flex items-center justify-center border border-gray-200 rounded-xl hover:bg-gray-50 text-gray-600"
+                      title="Edit template"
+                      aria-label="Edit template"
+                    >
+                      <Edit size={15} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(template)}
+                      disabled={deletingId === template.id}
+                      className="w-9 h-9 flex items-center justify-center border border-red-200 rounded-xl hover:bg-red-50 text-red-500 disabled:opacity-50"
+                      title="Delete template"
+                      aria-label="Delete template"
+                    >
+                      {deletingId === template.id
+                        ? <RefreshCw size={14} className="animate-spin" />
+                        : <Trash2 size={15} />
+                      }
+                    </button>
                   </div>
                 </div>
-
-                {/* Creator */}
-                <p className="text-xs text-slate-400 mb-4">
-                  By {template.created_by_name}
-                </p>
-
-                {/* Actions */}
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => handleUseTemplate(template)}
-                    className="flex-1 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
-                  >
-                    <Copy className="h-4 w-4 mr-2" />
-                    Use Template
-                  </Button>
-                  <Button
-                    onClick={() => navigate(`/orders/templates/edit/${template.id}`)}
-                    variant="outline"
-                    className="border-purple-300 hover:bg-purple-50"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    onClick={() => handleDelete(template.id, template.template_name)}
-                    variant="outline"
-                    className="border-red-300 hover:bg-red-50 text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
