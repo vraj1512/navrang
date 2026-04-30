@@ -679,11 +679,6 @@ const OrderDetail = () => {
                   {(() => {
                     const step = getItemProgressStep(item.item_status);
                     const steps = ['Booked', 'In Progress', 'Done'];
-                    const stepColors = [
-                      step >= 0 ? 'bg-blue-500' : 'bg-gray-200',
-                      step >= 1 ? 'bg-amber-500' : 'bg-gray-200',
-                      step >= 2 ? 'bg-green-500' : 'bg-gray-200',
-                    ];
                     const progressPct = step === 0 ? '0%' : step === 1 ? '50%' : '100%';
                     return (
                       <div>
@@ -832,7 +827,7 @@ const OrderDetail = () => {
               {/* Vertical timeline line */}
               <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-green-200" />
               <div className="space-y-6">
-                {payments.map((payment, idx) => (
+                {payments.map((payment) => (
                   <div key={payment.id} className="relative flex gap-4">
                     {/* Timeline dot */}
                     <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md border-2 border-white ${payment.is_gold_payment ? 'bg-yellow-400' : 'bg-green-500'}`}>

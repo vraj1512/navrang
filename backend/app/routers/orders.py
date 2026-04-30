@@ -2448,9 +2448,13 @@ async def get_orders_due_soon(
 @router.get("/orders/dashboard/by-karigar")
 async def get_orders_by_karigar(
     karigar_id: Optional[str] = None,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """Get order items grouped by karigar assignment"""
+    # Karigar role can only see their own work
+    if current_user.get("role") == UserRole.KARIGAR:
+        karigar_id = current_user["id"]
+
     match_stage = {
         "deleted_at": None,
         "status": {"$in": ["booked", "in_progress"]}

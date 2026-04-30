@@ -57,6 +57,8 @@ const StaffDashboard = () => {
     { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'billing' },
     // Core modules
     { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
+    { label: 'Karigar View', path: '/orders/karigar', icon: Users, color: 'from-orange-500 to-orange-600', desc: 'Karigar assigned work', module: 'orders' },
+    { label: 'Order Reports', path: '/orders/reports', icon: BarChart3, color: 'from-violet-500 to-violet-600', desc: 'Order trends & performance', module: 'orders' },
     { label: 'Jewellery Entries', path: '/jewellery-entry', icon: Sparkles, color: 'from-purple-500 to-purple-600', desc: 'Stock entries history', module: 'jewellery' },
     { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
     { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
