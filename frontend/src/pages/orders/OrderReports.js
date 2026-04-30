@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 import {
   BarChart3,
   Download,
