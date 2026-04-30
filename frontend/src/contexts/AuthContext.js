@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import { setLoggingOut } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -140,6 +141,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    // Suppress 401-redirect inside apiCall during the brief logout window
+    setLoggingOut(true);
     try {
       // 🔒 P1 FIX #5: Call backend to clear httpOnly cookie
       await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
@@ -171,6 +174,8 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.clear();
 
     // Note: httpOnly cookie is cleared by backend
+    // Reset logout flag after a tick so subsequent /login navigation isn't intercepted
+    setTimeout(() => setLoggingOut(false), 500);
   };
 
   const hasRole = (requiredRoles) => {

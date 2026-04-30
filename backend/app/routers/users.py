@@ -419,14 +419,31 @@ async def change_own_password(
     # Hash new password
     new_password_hash = get_password_hash(password_data.new_password)
 
+    # 🔒 FIX: Invalidate existing JWTs by stamping credentials_invalidated_at.
+    # get_current_user checks token iat against this — old tokens auto-fail.
+    invalidated_at = get_ist_now_isoformat()
+
     # Update password in database
     result = await database.db.users.update_one(
         {"id": current_user["id"]},
-        {"$set": {"password_hash": new_password_hash}}
+        {"$set": {
+            "password_hash": new_password_hash,
+            "credentials_invalidated_at": invalidated_at
+        }}
     )
 
     if result.modified_count == 0:
         raise HTTPException(status_code=500, detail="Failed to update password")
+
+    # 🔒 FIX: Mark all active sessions revoked too (defense-in-depth).
+    await database.db.sessions.update_many(
+        {"user_id": current_user["id"], "is_active": True},
+        {"$set": {
+            "is_active": False,
+            "revoked": True,
+            "revoke_reason": "password_changed"
+        }}
+    )
 
     # 🚨 MEDIUM FIX #4: Audit log for password change (security event)
     await create_audit_log(
@@ -434,11 +451,12 @@ async def change_own_password(
         resource_type="user",
         resource_id=current_user["id"],
         user=current_user,
-        details={"username": current_user.get("username"), "changed_by": "self"}
+        details={"username": current_user.get("username"), "changed_by": "self"},
+        ip_address=request.client.host if request.client else "unknown"
     )
 
     logging.info(f"User {current_user['username']} changed their password")
-    return {"message": "Password changed successfully"}
+    return {"message": "Password changed successfully. Please log in again on other devices."}
 
 @router.post("/users/{user_id}/reset-password")
 @limiter.limit("5/hour")  # Rate limit admin password resets to prevent brute force
@@ -460,14 +478,31 @@ async def admin_reset_user_password(
     # Hash new password
     new_password_hash = get_password_hash(password_data.new_password)
 
+    # 🔒 FIX: Stamp credentials_invalidated_at so any in-flight tokens for the
+    # target user fail validation immediately. Account-takeover defense.
+    invalidated_at = get_ist_now_isoformat()
+
     # Update password in database
     result = await database.db.users.update_one(
         {"id": user_id},
-        {"$set": {"password_hash": new_password_hash}}
+        {"$set": {
+            "password_hash": new_password_hash,
+            "credentials_invalidated_at": invalidated_at
+        }}
     )
 
     if result.modified_count == 0:
         raise HTTPException(status_code=500, detail="Failed to reset password")
+
+    # 🔒 FIX: Force-revoke active sessions for the target user.
+    await database.db.sessions.update_many(
+        {"user_id": user_id, "is_active": True},
+        {"$set": {
+            "is_active": False,
+            "revoked": True,
+            "revoke_reason": "admin_password_reset"
+        }}
+    )
 
     # 🚨 MEDIUM FIX #5: Audit log for admin password reset (security event)
     await create_audit_log(
@@ -478,7 +513,8 @@ async def admin_reset_user_password(
         details={
             "target_username": user.get("username"),
             "reset_by": current_user.get("username")
-        }
+        },
+        ip_address=request.client.host if request.client else "unknown"
     )
 
     logging.info(f"Admin {current_user['username']} reset password for user {user['username']}")
@@ -513,9 +549,11 @@ async def toggle_user_active_status(
             detail="Cannot disable your own account. Use another admin account to disable this user."
         )
 
-    # 🚨 P0 SECURITY FIX: Default to False for safety (fail-secure)
-    # If is_active field is missing, assume user is disabled
-    current_status = user.get("is_active", False)  # Changed from True to False - SECURITY
+    # 🔒 FIX: Match get_user_from_db semantics — legacy users without the field
+    # are treated as ACTIVE (login already accepts them). Defaulting to False
+    # here meant the first toggle on a legacy user FLIPPED them to active when
+    # the admin's intent was to disable. Now the toggle does the obvious thing.
+    current_status = user.get("is_active", True)
     new_status = not current_status
 
     # Update user
@@ -528,6 +566,19 @@ async def toggle_user_active_status(
         {"id": user_id},
         {"$set": update_data}
     )
+
+    # 🔒 FIX: When disabling, kill active sessions immediately (not just block
+    # future logins). credentials_invalidated_at handles JWT iat check;
+    # this also marks session records as revoked for the UI.
+    if not new_status:
+        await database.db.sessions.update_many(
+            {"user_id": user_id, "is_active": True},
+            {"$set": {
+                "is_active": False,
+                "revoked": True,
+                "revoke_reason": "account_disabled"
+            }}
+        )
 
     # AUDIT LOG: User status changed
     await create_audit_log(

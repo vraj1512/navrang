@@ -7,8 +7,10 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
-import { get, post } from '../../utils/api';
+import { get, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
+// eslint-disable-next-line import/no-unresolved
+import OrderPipeline from '../../components/OrderPipeline';
 import {
   ArrowLeft,
   User,
@@ -23,7 +25,10 @@ import {
   Star,
   MapPin,
   Image as ImageIcon,
-  Trash2
+  Trash2,
+  Copy,
+  MessageCircle,
+  FileText
 } from 'lucide-react';
 
 /**
@@ -74,6 +79,8 @@ const OrderDetail = () => {
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
   const [showForceDeleteModal, setShowForceDeleteModal] = useState(false);
   const [deletingOrder, setDeletingOrder] = useState(false);
+  const [showCloneModal, setShowCloneModal] = useState(false);
+  const [cloning, setCloning] = useState(false);
 
   useEffect(() => {
     fetchOrderDetail();
@@ -320,6 +327,58 @@ const OrderDetail = () => {
     }
   };
 
+  const handleCloneOrder = async () => {
+    try {
+      setCloning(true);
+      const response = await post(`/orders/${id}/clone`, {});
+      const newId = response.data?.id || response.data?.order_id;
+      setShowCloneModal(false);
+      toast.success('Order cloned successfully!');
+      if (newId) {
+        navigate(`/orders/${newId}/edit`);
+      }
+    } catch (error) {
+      setShowCloneModal(false);
+      if (error.response?.status === 404) {
+        toast.info('Order cloning coming soon');
+      } else {
+        toast.error(error.response?.data?.detail || 'Failed to clone order');
+      }
+    } finally {
+      setCloning(false);
+    }
+  };
+
+  const handleWhatsAppUpdate = () => {
+    const phone = order?.customer_phone;
+    if (!phone) {
+      toast.error('No phone number for this customer');
+      return;
+    }
+    const statusLabel = getStatusLabel(order.status);
+    const message = `Namaste ${order.customer_name}! Your order #${order.order_number} at Navrang Jewellers is ${statusLabel}. Please contact us for details.`;
+    const encodedMessage = encodeURIComponent(message);
+    const digits = phone.replace(/\D/g, '');
+    window.open(`https://wa.me/91${digits}?text=${encodedMessage}`, '_blank');
+  };
+
+  const handleMarkItemDone = async (itemId) => {
+    try {
+      await put(`/orders/${id}/items/${itemId}/complete`, {});
+      toast.success('Item marked as complete');
+      fetchOrderDetail();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to update item status');
+    }
+  };
+
+  const getItemProgressStep = (itemStatus) => {
+    if (!itemStatus || itemStatus === 'booked') return 0;
+    if (itemStatus === 'in_progress') return 1;
+    if (itemStatus === 'done' || itemStatus === 'completed' || itemStatus === 'ready') return 2;
+    return 0;
+  };
+
   const getStatusColor = (status) => {
     const colors = {
       'booked': 'bg-gradient-to-r from-blue-500 to-blue-600',
@@ -444,6 +503,14 @@ const OrderDetail = () => {
             </Button>
             <Button
               size="sm"
+              onClick={() => setShowCloneModal(true)}
+              className="bg-gradient-to-r from-indigo-500 to-indigo-600 text-white hover:from-indigo-600 hover:to-indigo-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+            >
+              <Copy className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+              Clone
+            </Button>
+            <Button
+              size="sm"
               onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
               className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
@@ -458,6 +525,16 @@ const OrderDetail = () => {
               >
                 <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 Deliver
+              </Button>
+            )}
+            {(order.status === 'ready' || order.status === 'in_progress') && (
+              <Button
+                size="sm"
+                onClick={handleWhatsAppUpdate}
+                className="bg-gradient-to-r from-green-500 to-teal-500 text-white hover:from-green-600 hover:to-teal-600 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              >
+                <MessageCircle className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+                WhatsApp
               </Button>
             )}
             <Button
@@ -481,6 +558,9 @@ const OrderDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Order Pipeline Navigation */}
+      <OrderPipeline currentOrderId={id} currentStatus={order?.status} />
 
       <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* Customer Info - Premium Card */}
@@ -593,13 +673,68 @@ const OrderDetail = () => {
                   </div>
                 )}
 
-                {item.item_status && (
-                  <div className="mt-3 pt-3 border-t-2 border-gray-200">
-                    <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 border-gray-300">
-                      Status: {item.item_status}
-                    </Badge>
+                {/* Karigar Progress Section */}
+                <div className="mt-3 pt-3 border-t-2 border-gray-200 space-y-3">
+                  {/* Progress Bar: Booked → In Progress → Done */}
+                  {(() => {
+                    const step = getItemProgressStep(item.item_status);
+                    const steps = ['Booked', 'In Progress', 'Done'];
+                    const stepColors = [
+                      step >= 0 ? 'bg-blue-500' : 'bg-gray-200',
+                      step >= 1 ? 'bg-amber-500' : 'bg-gray-200',
+                      step >= 2 ? 'bg-green-500' : 'bg-gray-200',
+                    ];
+                    const progressPct = step === 0 ? '0%' : step === 1 ? '50%' : '100%';
+                    return (
+                      <div>
+                        <div className="flex justify-between text-xs text-gray-500 mb-1">
+                          {steps.map((s, i) => (
+                            <span key={s} className={i <= step ? 'font-semibold text-emerald-700' : ''}>{s}</span>
+                          ))}
+                        </div>
+                        <div className="relative h-2 rounded-full bg-gray-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${step === 0 ? 'bg-blue-400' : step === 1 ? 'bg-amber-400' : 'bg-green-500'}`}
+                            style={{ width: progressPct }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Karigar name and expected completion */}
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {item.karigar_name && (
+                      <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2 py-1 rounded-full">
+                        <User className="h-3 w-3" />
+                        {item.karigar_name}
+                      </span>
+                    )}
+                    {item.expected_completion_date && (
+                      <span className="flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-700 px-2 py-1 rounded-full">
+                        <Calendar className="h-3 w-3" />
+                        {formatDate(item.expected_completion_date)}
+                      </span>
+                    )}
+                    {item.item_status && (
+                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 border-gray-300 capitalize">
+                        {item.item_status}
+                      </Badge>
+                    )}
                   </div>
-                )}
+
+                  {/* Mark Done button — only when in_progress */}
+                  {item.item_status === 'in_progress' && (
+                    <Button
+                      size="sm"
+                      onClick={() => handleMarkItemDone(item.id)}
+                      className="h-8 px-3 text-xs bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold"
+                    >
+                      <CheckCircle2 className="h-3 w-3 mr-1.5" />
+                      Mark Done
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -679,76 +814,95 @@ const OrderDetail = () => {
           </div>
         </Card>
 
-        {/* Payment History */}
-        {payments.length > 0 && (
-          <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-            <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
-              <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-1.5 md:p-2 rounded-lg">
-                <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
-              </div>
-              Payment History ({payments.length})
-            </h3>
-            <div className="space-y-3">
-              {payments.map(payment => (
-                <div
-                  key={payment.id}
-                  className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-200"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="font-bold text-xl text-green-700">{formatCurrency(payment.amount)}</p>
-                      <p className="text-xs text-green-600 mt-1">{payment.receipt_number}</p>
+        {/* Payment History — Timeline Layout */}
+        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
+            <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-1.5 md:p-2 rounded-lg">
+              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
+            </div>
+            Payment History ({payments.length})
+          </h3>
+          {payments.length === 0 ? (
+            <div className="text-center py-8 text-gray-400">
+              <IndianRupee className="h-10 w-10 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No payments recorded yet</p>
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Vertical timeline line */}
+              <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-green-200" />
+              <div className="space-y-6">
+                {payments.map((payment, idx) => (
+                  <div key={payment.id} className="relative flex gap-4">
+                    {/* Timeline dot */}
+                    <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md border-2 border-white ${payment.is_gold_payment ? 'bg-yellow-400' : 'bg-green-500'}`}>
+                      <IndianRupee className="h-3.5 w-3.5 text-white" />
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-green-700 font-semibold">{formatDate(payment.payment_date)}</p>
-                      <Badge className="bg-green-600 text-white text-xs mt-1 border-0">
-                        {payment.payment_method}
-                      </Badge>
-                    </div>
-                  </div>
-                  {payment.is_gold_payment && (
-                    <div className="mt-3 p-3 bg-yellow-100/50 border border-yellow-300 rounded-lg">
-                      <p className="text-xs font-bold text-yellow-800 mb-2">💰 Gold Payment Details</p>
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <p className="text-yellow-700">Weight</p>
-                          <p className="font-semibold text-yellow-900">{payment.gold_weight_grams}g</p>
+                    {/* Payment card */}
+                    <div className="flex-1 pb-2">
+                      <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 shadow-sm">
+                        <div className="flex items-start justify-between mb-2">
+                          <div>
+                            <p className="font-bold text-xl text-green-700">{formatCurrency(payment.amount)}</p>
+                            {payment.receipt_number && (
+                              <p className="text-xs text-green-600 mt-0.5">{payment.receipt_number}</p>
+                            )}
+                          </div>
+                          <div className="text-right flex flex-col items-end gap-1">
+                            <p className="text-sm text-green-700 font-semibold">{formatDate(payment.payment_date)}</p>
+                            <Badge className="bg-green-600 text-white text-xs border-0 capitalize">
+                              {payment.payment_method}
+                            </Badge>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-yellow-700">Purity</p>
-                          <p className="font-semibold text-yellow-900">{payment.gold_purity}</p>
-                        </div>
-                        <div>
-                          <p className="text-yellow-700">Rate</p>
-                          <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_rate_used)}/g</p>
-                        </div>
-                        <div>
-                          <p className="text-yellow-700">Gold Value</p>
-                          <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_value)}</p>
-                        </div>
+                        {payment.is_gold_payment && (
+                          <div className="mt-3 p-3 bg-yellow-100/60 border border-yellow-300 rounded-lg">
+                            <p className="text-xs font-bold text-yellow-800 mb-2">Gold Payment Details</p>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div>
+                                <p className="text-yellow-700">Weight</p>
+                                <p className="font-semibold text-yellow-900">{payment.gold_weight_grams}g</p>
+                              </div>
+                              <div>
+                                <p className="text-yellow-700">Purity</p>
+                                <p className="font-semibold text-yellow-900">{payment.gold_purity}</p>
+                              </div>
+                              <div>
+                                <p className="text-yellow-700">Rate</p>
+                                <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_rate_used)}/g</p>
+                              </div>
+                              <div>
+                                <p className="text-yellow-700">Gold Value</p>
+                                <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_value)}</p>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        {payment.notes && (
+                          <p className="text-xs text-green-600 mt-2 p-2 bg-white/60 rounded border border-green-200">
+                            {payment.notes}
+                          </p>
+                        )}
+                        {payment.pdf_generated && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/payments/${payment.id}/pdf`, '_blank')}
+                            className="mt-3 border-green-300 text-green-700 hover:bg-green-50 text-xs h-8 px-3"
+                            aria-label="Download payment receipt"
+                          >
+                            <FileText className="h-3 w-3 mr-1.5" />
+                            Receipt PDF
+                          </Button>
+                        )}
                       </div>
                     </div>
-                  )}
-                  {payment.notes && (
-                    <p className="text-xs text-green-600 mt-2 p-2 bg-white/60 rounded border border-green-200">
-                      {payment.notes}
-                    </p>
-                  )}
-                  {payment.pdf_generated && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full mt-3 border-green-300 text-green-700 hover:bg-green-50"
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      Download Receipt
-                    </Button>
-                  )}
-                </div>
-              ))}
+                  </div>
+                ))}
+              </div>
             </div>
-          </Card>
-        )}
+          )}
+        </Card>
 
         {/* Add Payment Button - Prominent CTA */}
         <Button
@@ -1151,7 +1305,7 @@ const OrderDetail = () => {
         <Dialog open={showForceDeleteModal} onOpenChange={setShowForceDeleteModal}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-red-600">⚠️ PERMANENT DELETE WARNING</DialogTitle>
+              <DialogTitle className="text-red-600">PERMANENT DELETE WARNING</DialogTitle>
               <DialogDescription className="space-y-3 pt-2">
                 <p className="font-bold text-gray-900 dark:text-gray-100">
                   This will <span className="text-red-600">PERMANENTLY DELETE</span> this order and ALL its data:
@@ -1162,7 +1316,7 @@ const OrderDetail = () => {
                   <li>Status history and audit logs</li>
                 </ul>
                 <p className="text-red-600 font-bold text-sm">
-                  ⚠️ This action CANNOT be undone!
+                  This action CANNOT be undone!
                 </p>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   Order: <span className="font-mono font-bold">{order?.order_number}</span>
@@ -1186,11 +1340,73 @@ const OrderDetail = () => {
                 className="flex-1 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold"
                 disabled={deletingOrder}
               >
-                {deletingOrder ? 'Deleting...' : '🗑️ DELETE FOREVER'}
+                {deletingOrder ? 'Deleting...' : 'DELETE FOREVER'}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Clone / Reorder Confirmation Dialog */}
+        <Dialog open={showCloneModal} onOpenChange={setShowCloneModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-indigo-700 flex items-center gap-2">
+                <Copy className="h-5 w-5" />
+                Clone Order
+              </DialogTitle>
+              <DialogDescription className="pt-2">
+                Create a new order based on <strong>{order?.order_number}</strong>?
+                All items, customer details, and specifications will be copied into a new draft order.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-3 mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowCloneModal(false)}
+                className="flex-1"
+                disabled={cloning}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCloneOrder}
+                className="flex-1 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold"
+                disabled={cloning}
+              >
+                {cloning ? 'Cloning...' : 'Clone / Reorder'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Sticky Bottom Bar — Mobile Only */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-2xl px-4 py-3 flex gap-2 safe-area-inset-bottom">
+        {order && !['delivered', 'cancelled'].includes(order.status) && (
+          <Button
+            className="flex-1 h-11 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold text-sm"
+            onClick={() => navigate(`/orders/${id}/edit`)}
+          >
+            <Edit className="h-4 w-4 mr-1.5" />
+            Edit Order
+          </Button>
+        )}
+        <Button
+          className="flex-1 h-11 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold text-sm"
+          onClick={() => setShowCloneModal(true)}
+        >
+          <Copy className="h-4 w-4 mr-1.5" />
+          Clone
+        </Button>
+        <Button
+          className="h-11 px-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-sm"
+          onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
+          aria-label="Download PDF"
+        >
+          <Download className="h-4 w-4" />
+        </Button>
       </div>
     </div>
   );

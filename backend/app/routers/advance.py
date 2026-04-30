@@ -33,7 +33,17 @@ async def create_advance(
     data: AdvanceCreate,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Create a new advance payment entry"""
+    """Create a new advance payment entry.
+
+    Supports optional `idempotency_key` to prevent duplicate inserts on network
+    retry — if the same key was used in the last 24h, returns the existing record.
+    """
+    # Idempotency check — protect against double-tap / network retry
+    if data.idempotency_key:
+        existing = await database.db.advances.find_one({"idempotency_key": data.idempotency_key})
+        if existing:
+            return sanitize_doc(existing)
+
     entry = AdvanceEntry(
         customer_id=data.customer_id,
         customer_name=data.customer_name,
@@ -42,12 +52,26 @@ async def create_advance(
         reference_number=data.reference_number,
         notes=data.notes,
         remaining_amount=data.amount,  # initially full amount is remaining
+        idempotency_key=data.idempotency_key,
         created_by=str(current_user.get("_id", current_user.get("id", ""))),
         created_at=get_ist_now_isoformat(),
         updated_at=get_ist_now_isoformat(),
     )
     entry_dict = entry.model_dump()
     await database.db.advances.insert_one(entry_dict)
+    await create_audit_log(
+        action="create",
+        resource_type="advance",
+        resource_id=entry_dict.get("id"),
+        user=current_user,
+        details={
+            "customer_id": entry_dict.get("customer_id"),
+            "customer_name": entry_dict.get("customer_name"),
+            "amount": entry_dict.get("amount"),
+            "payment_method": str(entry_dict.get("payment_method")),
+            "reference_number": entry_dict.get("reference_number"),
+        },
+    )
     return sanitize_doc(entry_dict)
 
 

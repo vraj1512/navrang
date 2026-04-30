@@ -197,33 +197,84 @@ require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
 # ============================================================================
 # MODULE ACCESS SYSTEM - Readable Module IDs
 # ============================================================================
-# Module ID Mapping (for backwards compatibility with old 'module1', 'module2' format):
-#   suppliers      -> module1 (Supplier Management)
-#   jewellery      -> module2 (Jewellery Entry)
-#   settlements    -> module3 (Settlement Form)
-#   ledger         -> module4 (Ledger View)
-#   purge          -> module5 (Purge Module)
-#   customers      -> module6 (Customer Management)
-#   installments   -> module7 (Customer Installments)
-#   orders         -> NEW (Order Management)
-#   inventory      -> NEW (Gold Inventory)
-#   reports        -> NEW (Reports & Analytics)
+# Module ID constants (single source of truth) — use these instead of raw strings
+# so renaming/typo bugs surface at import-time, not at runtime.
+#
+# Backwards compatibility map (legacy module1/module2 format -> readable id):
+#   module1 -> suppliers      | module5 -> purge
+#   module2 -> jewellery      | module6 -> customers
+#   module3 -> settlements    | module7 -> installments
+#   module4 -> ledger
 # ============================================================================
 
-# Module-based access dependencies with readable names
-require_supplier_access = require_module_access('suppliers', [UserRole.ADMIN])
-require_jewellery_access = require_module_access('jewellery', [UserRole.ADMIN])
-require_settlement_access = require_module_access('settlements', [UserRole.ADMIN])
-require_ledger_access = require_module_access('ledger', [UserRole.ADMIN])
-require_purge_access = require_module_access('purge', [UserRole.ADMIN])
-require_customer_access = require_module_access('customers', [UserRole.ADMIN])
-require_installment_access = require_module_access('installments', [UserRole.ADMIN])
-require_order_access = require_module_access('orders', [UserRole.ADMIN])
-# Admin always has inventory access; staff/karigar need 'inventory' in their allowed_modules.
-# require_module_access checks module membership first, then falls back to role — so [UserRole.ADMIN]
-# as fallback_roles means admins bypass the module check while non-admins must have it explicitly granted.
-require_inventory_access = require_module_access('inventory', [UserRole.ADMIN])
-require_report_access = require_module_access('reports', [UserRole.ADMIN])
+# --- Core/legacy modules ---
+MODULE_SUPPLIERS = "suppliers"
+MODULE_JEWELLERY = "jewellery"
+MODULE_SETTLEMENTS = "settlements"
+MODULE_LEDGER = "ledger"
+MODULE_PURGE = "purge"
+MODULE_CUSTOMERS = "customers"
+MODULE_INSTALLMENTS = "installments"
+
+# --- Newer modules (2026 series) ---
+MODULE_ORDERS = "orders"
+MODULE_REPORTS = "reports"             # back-compat: full reports access
+MODULE_REPORTS_FULL = "reports_full"   # all-org reports
+MODULE_REPORTS_MY_ONLY = "reports_my_only"  # only own data in reports
+
+# Stock / inventory split into read/write so karigars can scan-to-bill
+# without being able to add/edit stock.
+MODULE_INVENTORY = "inventory"          # back-compat: read+write inventory
+MODULE_INVENTORY_READ = "inventory_read"
+MODULE_INVENTORY_WRITE = "inventory_write"
+
+# POS / billing
+MODULE_POS = "pos"
+MODULE_BILLING = "billing"
+
+# Finance modules
+MODULE_CASH_FLOW = "cash_flow"
+MODULE_CASH_FLOW_READ = "cash_flow_read"
+MODULE_CUSTOMER_FINANCE = "customer_finance"  # debits + installments combined view
+
+# Audit & today summary
+MODULE_AUDIT_LOGS_VIEW = "audit_logs_view"
+MODULE_TODAY_SUMMARY = "today_summary"
+
+# Comprehensive list — keep in sync with frontend `UserManagement.js` modules array.
+ALL_MODULE_IDS = frozenset([
+    MODULE_SUPPLIERS, MODULE_JEWELLERY, MODULE_SETTLEMENTS, MODULE_LEDGER,
+    MODULE_PURGE, MODULE_CUSTOMERS, MODULE_INSTALLMENTS,
+    MODULE_ORDERS, MODULE_REPORTS, MODULE_REPORTS_FULL, MODULE_REPORTS_MY_ONLY,
+    MODULE_INVENTORY, MODULE_INVENTORY_READ, MODULE_INVENTORY_WRITE,
+    MODULE_POS, MODULE_BILLING,
+    MODULE_CASH_FLOW, MODULE_CASH_FLOW_READ, MODULE_CUSTOMER_FINANCE,
+    MODULE_AUDIT_LOGS_VIEW, MODULE_TODAY_SUMMARY,
+])
+
+# Module-based access dependencies with readable names.
+# `require_module_access` checks module membership first, then falls back to role —
+# so [UserRole.ADMIN] as fallback_roles means admins bypass the module check while
+# non-admins must have it explicitly granted.
+require_supplier_access = require_module_access(MODULE_SUPPLIERS, [UserRole.ADMIN])
+require_jewellery_access = require_module_access(MODULE_JEWELLERY, [UserRole.ADMIN])
+require_settlement_access = require_module_access(MODULE_SETTLEMENTS, [UserRole.ADMIN])
+require_ledger_access = require_module_access(MODULE_LEDGER, [UserRole.ADMIN])
+require_purge_access = require_module_access(MODULE_PURGE, [UserRole.ADMIN])
+require_customer_access = require_module_access(MODULE_CUSTOMERS, [UserRole.ADMIN])
+require_installment_access = require_module_access(MODULE_INSTALLMENTS, [UserRole.ADMIN])
+require_order_access = require_module_access(MODULE_ORDERS, [UserRole.ADMIN])
+require_inventory_access = require_module_access(MODULE_INVENTORY, [UserRole.ADMIN])
+require_report_access = require_module_access(MODULE_REPORTS, [UserRole.ADMIN])
+
+# Newer dependencies — admins bypass module check via fallback_roles.
+require_pos_access = require_module_access(MODULE_POS, [UserRole.ADMIN])
+require_billing_access = require_module_access(MODULE_BILLING, [UserRole.ADMIN])
+require_cash_flow_access = require_module_access(MODULE_CASH_FLOW, [UserRole.ADMIN])
+require_audit_logs_view = require_module_access(MODULE_AUDIT_LOGS_VIEW, [UserRole.ADMIN])
+require_inventory_read = require_module_access(MODULE_INVENTORY_READ, [UserRole.ADMIN])
+require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRole.ADMIN])
+require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
 
 
 # ============================================================================

@@ -163,6 +163,27 @@ async def create_settlement(
         await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")
         await invalidate_cache("ledger:*")  # Also invalidate general ledger cache
 
+        # AUDIT LOG for settlement creation (financial data — must be tracked)
+        try:
+            from app.utils.audit import create_audit_log
+            await create_audit_log(
+                action="settlement_created",
+                resource_type="settlement",
+                resource_id=settlement_obj.id,
+                user=current_user,
+                details={
+                    "voucher_number": settlement_obj.voucher_number,
+                    "supplier_id": settlement_obj.supplier_id,
+                    "supplier_name": settlement_obj.supplier_name,
+                    "settlement_type": settlement_obj.settlement_type.value if hasattr(settlement_obj.settlement_type, 'value') else str(settlement_obj.settlement_type),
+                    "amount": float(settlement_obj.amount),
+                    "rate_per_gram": settlement_obj.rate_per_gram,
+                    "cash_paid": settlement_obj.cash_paid,
+                }
+            )
+        except Exception as audit_err:
+            logging.warning(f"Failed to write audit log for settlement {settlement_obj.id}: {audit_err}")
+
         logging.info(f"Settlement {settlement_obj.id} created successfully")
         return settlement_obj
     except HTTPException:

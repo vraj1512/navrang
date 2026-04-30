@@ -264,9 +264,30 @@ async def create_cash_flow_entry(
     entry_data: CashFlowEntryCreate,
     current_user: dict = Depends(get_current_user)
 ):
-    """Create a new cash flow entry (staff creates, needs approval)"""
+    """Create a new cash flow entry (staff creates, needs approval)
+
+    Supports idempotency via the `Idempotency-Key` header. If the same key is
+    replayed within a short window, the original entry is returned instead of
+    a duplicate being created (protects against double-tap / network retries).
+    """
     if not await check_module_access(current_user):
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
+
+    # Idempotency check — return existing entry if same key was used recently
+    idempotency_key = request.headers.get("Idempotency-Key") or request.headers.get("idempotency-key")
+    if idempotency_key:
+        existing_entry = await database.db.cash_flow_entries.find_one({
+            "idempotency_key": idempotency_key,
+            "created_by": current_user.get("id"),
+            "deleted_at": None
+        })
+        if existing_entry:
+            return {
+                "success": True,
+                "message": "Entry already created (idempotent replay)",
+                "id": existing_entry["id"],
+                "status": existing_entry["status"]
+            }
 
     # Verify user exists
     cf_user = await database.db.cash_flow_users.find_one({
@@ -306,6 +327,7 @@ async def create_cash_flow_entry(
         "description": entry_data.description,
         "entry_date": entry_data.entry_date or now,
         "status": "approved" if is_admin else "pending",  # Admin entries auto-approved
+        "idempotency_key": idempotency_key,
         "created_at": now,
         "created_by": current_user.get("id"),
         "created_by_name": current_user.get("full_name") or current_user.get("username"),
@@ -547,9 +569,14 @@ async def delete_cash_flow_entry(
 
 @router.get("/cash-flow/summary")
 async def get_cash_flow_summary(current_user: dict = Depends(get_current_user)):
-    """Get cash flow summary statistics"""
-    if not await check_module_access(current_user):
-        raise HTTPException(status_code=403, detail="Access denied to cash flow module")
+    """Get cash flow summary statistics
+
+    Admin-only — exposes aggregate totals (balance, in/out, pending approvals).
+    Staff with module access can still create/list their own entries via the
+    other endpoints; only the firm-wide totals are restricted.
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Cash flow totals are admin-only")
 
     # Count users
     total_users = await database.db.cash_flow_users.count_documents({"deleted_at": None})

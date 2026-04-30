@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
@@ -34,20 +34,24 @@ export default function AdvanceMoney() {
   const [useSubmitting, setUseSubmitting] = useState(false);
 
   const statusFilter = activeTab === 0 ? 'Active' : activeTab === 1 ? 'Used' : '';
+  const reqIdRef = useRef(0);
 
   const fetchAdvances = useCallback(async () => {
+    const myReqId = ++reqIdRef.current;
     try {
       setLoading(true);
       let url = '/advances';
       if (statusFilter) url += `?status=${statusFilter}`;
       const res = await get(url);
       const data = res.data || res;
+      if (myReqId !== reqIdRef.current) return;
       // Handle paginated response { items, total, page, page_size } or legacy flat array
       setAdvances(Array.isArray(data) ? data : (data.items || []));
     } catch (err) {
+      if (myReqId !== reqIdRef.current) return;
       toast.error('Failed to load advances');
     } finally {
-      setLoading(false);
+      if (myReqId === reqIdRef.current) setLoading(false);
     }
   }, [statusFilter]);
 

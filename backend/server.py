@@ -223,7 +223,10 @@ else:
 
 limiter = Limiter(
     key_func=get_remote_address,
-    default_limits=["1000/minute"],  # Global limit for all endpoints
+    # Global default per-IP (per-endpoint @limiter.limit decorators override this).
+    # 600/min = 10 req/s sustained — comfortably above any real-user pattern but
+    # tight enough to slow down aggressive scrapers and credential-stuffing bots.
+    default_limits=["600/minute"],
     storage_uri=redis_url,  # Redis storage if available, else in-memory
 )
 app.state.limiter = limiter

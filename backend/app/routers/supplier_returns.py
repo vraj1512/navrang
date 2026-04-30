@@ -120,6 +120,28 @@ async def create_supplier_return(
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
         await invalidate_cache("ledger:*")  # ✅ FIX: Invalidate global ledger too
 
+        # AUDIT LOG for supplier return creation (gold weight returned must be tracked)
+        try:
+            from app.utils.audit import create_audit_log
+            await create_audit_log(
+                action="supplier_return_created",
+                resource_type="supplier_return",
+                resource_id=return_obj.id,
+                user=current_user,
+                details={
+                    "supplier_id": return_obj.supplier_id,
+                    "supplier_name": return_obj.supplier_name,
+                    "entry_id": return_obj.entry_id,
+                    "item_index": return_obj.item_index,
+                    "fine_metal_returned": float(getattr(return_obj, 'fine_metal_returned', 0) or 0),
+                    "gross_weight": float(getattr(return_obj, 'gross_weight', 0) or 0),
+                    "net_weight": float(getattr(return_obj, 'net_weight', 0) or 0),
+                    "return_reason": str(getattr(return_obj, 'return_reason', '')),
+                }
+            )
+        except Exception as audit_err:
+            logging.warning(f"Failed to write audit log for supplier return {return_obj.id}: {audit_err}")
+
         return return_obj
 
     except HTTPException:
@@ -244,8 +266,25 @@ async def update_supplier_return(
         if result.modified_count == 0:
             raise HTTPException(status_code=404, detail="Supplier return not found or no changes made")
 
-        # Invalidate cache
+        # Invalidate cache (both supplier-specific AND global ledger)
         await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
+        await invalidate_cache("ledger:*")
+
+        # AUDIT LOG for supplier return update
+        try:
+            from app.utils.audit import create_audit_log
+            await create_audit_log(
+                action="supplier_return_updated",
+                resource_type="supplier_return",
+                resource_id=return_id,
+                user=current_user,
+                details={
+                    "supplier_id": supplier_return.get('supplier_id'),
+                    "fields_changed": list(update_dict.keys()),
+                }
+            )
+        except Exception as audit_err:
+            logging.warning(f"Failed to write audit log for supplier return update {return_id}: {audit_err}")
 
         updated_return = await database.db.supplier_returns.find_one({"id": return_id})
         return updated_return
@@ -294,6 +333,24 @@ async def delete_supplier_return(
         # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
         await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
         await invalidate_cache("ledger:*")
+
+        # AUDIT LOG for soft-delete (must track who removed gold-return records)
+        try:
+            from app.utils.audit import create_audit_log
+            await create_audit_log(
+                action="supplier_return_deleted",
+                resource_type="supplier_return",
+                resource_id=return_id,
+                user=current_user,
+                details={
+                    "supplier_id": supplier_return.get('supplier_id'),
+                    "entry_id": supplier_return.get('entry_id'),
+                    "item_index": supplier_return.get('item_index'),
+                    "fine_metal_returned": supplier_return.get('fine_metal_returned'),
+                }
+            )
+        except Exception as audit_err:
+            logging.warning(f"Failed to write audit log for supplier return deletion {return_id}: {audit_err}")
 
         return {"message": "Supplier return deleted successfully (soft delete)"}
     except HTTPException:

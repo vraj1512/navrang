@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, Lock, RefreshCw, FileText, Trash2, User, Plus,
@@ -112,21 +112,27 @@ export default function GSTQueue() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
   const [collectInv, setCollectInv] = useState(null); // invoice being collected
+  const [removingId, setRemovingId] = useState(null);
+  const reqIdRef = useRef(0);
 
   const fetchQueue = useCallback(async () => {
+    const myReqId = ++reqIdRef.current;
     setLoading(true);
     try {
       const res = await get('/invoices/queue');
       const data = res.data || res;
+      if (myReqId !== reqIdRef.current) return;
       setQueue(Array.isArray(data) ? data : []);
     } catch {
+      if (myReqId !== reqIdRef.current) return;
       toast.error('Failed to load pending estimates');
     } finally {
-      setLoading(false);
+      if (myReqId === reqIdRef.current) setLoading(false);
     }
   }, []);
 
   const fetchOutstanding = useCallback(async () => {
+    const myReqId = ++reqIdRef.current;
     setLoading(true);
     try {
       const [invRes, debitRes] = await Promise.allSettled([
@@ -135,12 +141,14 @@ export default function GSTQueue() {
       ]);
       const invs = invRes.status === 'fulfilled' ? (invRes.value.data || invRes.value).invoices || [] : [];
       const dbs = debitRes.status === 'fulfilled' ? (debitRes.value.data || debitRes.value).debits || [] : [];
+      if (myReqId !== reqIdRef.current) return;
       setOutstanding(invs);
       setDebits(dbs);
     } catch {
+      if (myReqId !== reqIdRef.current) return;
       toast.error('Failed to load outstanding');
     } finally {
-      setLoading(false);
+      if (myReqId === reqIdRef.current) setLoading(false);
     }
   }, []);
 
@@ -181,9 +189,12 @@ export default function GSTQueue() {
   };
 
   const remove = async (item) => {
+    if (removingId === item.id) return;
     if (!window.confirm(`Delete estimate for "${item.customer_name}"? Cannot undo.`)) return;
+    setRemovingId(item.id);
     try { await del(`/invoices/${item.id}`); toast.success('Deleted'); fetchQueue(); }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed to delete'); }
+    finally { setRemovingId(null); }
   };
 
   const whatsapp = (phone, name, amount) => {
@@ -304,8 +315,8 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
-                      <button onClick={() => remove(item)} className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
-                        <Trash2 size={11} /> Delete
+                      <button onClick={() => remove(item)} disabled={removingId === item.id} className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                        <Trash2 size={11} /> {removingId === item.id ? 'Deleting...' : 'Delete'}
                       </button>
                       {item.customer_id && (
                         <button onClick={() => navigate(`/customer/${item.customer_id}`)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">

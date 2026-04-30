@@ -1,413 +1,443 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Card } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import {
   Plus,
   Trash2,
   Save,
   ArrowLeft,
   Lock,
-  Unlock
+  Unlock,
+  RefreshCw
 } from 'lucide-react';
-import { Badge } from '../../components/ui/badge';
 import { get, post, patch } from '../../utils/api';
 
-/**
- * 📋 Order Template Form - Phase 16
- *
- * Create or edit order templates:
- * - Template details (name, category, description)
- * - Multiple items with specifications
- * - Public/Private visibility
- */
+const CATEGORIES = [
+  { value: 'chain',      label: 'Chains' },
+  { value: 'ring',       label: 'Rings' },
+  { value: 'necklace',   label: 'Necklaces' },
+  { value: 'earrings',   label: 'Earrings' },
+  { value: 'bangles',    label: 'Bangles' },
+  { value: 'bridal_set', label: 'Bridal Sets' },
+  { value: 'custom',     label: 'Custom' },
+  { value: 'other',      label: 'Other' },
+];
+
+const PURITIES = ['24K', '22K', '18K', '14K', '10K', 'Silver', 'Platinum'];
+
+const emptyItem = () => ({
+  description: '',
+  description_english: '',
+  purity: '22K',
+  estimated_weight_grams: '',
+  design_notes: '',
+});
+
 const OrderTemplateForm = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
 
-  const [loading, setLoading] = useState(false);
+  const [loadingTemplate, setLoadingTemplate] = useState(isEdit);
+  const [saving, setSaving] = useState(false);
+
   const [formData, setFormData] = useState({
     template_name: '',
     template_name_english: '',
     category: 'chain',
     description: '',
     is_public: true,
-    items: [
-      {
-        description: '',
-        description_english: '',
-        purity: '22K',
-        estimated_weight_grams: '',
-        design_notes: ''
-      }
-    ]
+    items: [emptyItem()],
   });
 
-  const categories = [
-    { value: 'chain', label: 'Chains' },
-    { value: 'ring', label: 'Rings' },
-    { value: 'necklace', label: 'Necklaces' },
-    { value: 'earrings', label: 'Earrings' },
-    { value: 'bangles', label: 'Bangles' },
-    { value: 'bridal_set', label: 'Bridal Sets' },
-    { value: 'custom', label: 'Custom' },
-    { value: 'other', label: 'Other' }
-  ];
-
-  const purityOptions = ['24K', '22K', '18K', '14K', '10K'];
-
+  // ── Load existing template for edit mode ────────────────────────────────────
   useEffect(() => {
-    if (isEdit) {
-      fetchTemplate();
-    }
-  }, [id]);
+    if (!isEdit) return;
+    let cancelled = false;
 
-  const fetchTemplate = async () => {
-    try {
-      setLoading(true);
-      const data = await get(`/order-templates/${id}`);
+    (async () => {
+      try {
+        const res = await get(`/order-templates/${id}`);
+        const data = res.data || res;
+        if (cancelled) return;
 
-      if (data.success) {
+        if (data.success === false) {
+          toast.error('Template not found');
+          navigate('/orders/templates');
+          return;
+        }
+
+        const t = data.template || data;
         setFormData({
-          template_name: data.template.template_name,
-          template_name_english: data.template.template_name_english || '',
-          category: data.template.category,
-          description: data.template.description || '',
-          is_public: data.template.is_public,
-          items: data.template.items || []
+          template_name:         t.template_name || '',
+          template_name_english: t.template_name_english || '',
+          category:              t.category || 'chain',
+          description:           t.description || '',
+          is_public:             t.is_public !== false,
+          items:                 (t.items && t.items.length > 0) ? t.items : [emptyItem()],
         });
-      } else {
-        toast.error('Failed to load template');
+      } catch (err) {
+        if (cancelled) return;
+        toast.error(err?.sanitizedMessage || 'Failed to load template');
         navigate('/orders/templates');
+      } finally {
+        if (!cancelled) setLoadingTemplate(false);
       }
-    } catch (error) {
-      console.error('Error fetching template:', error);
-      toast.error('Failed to load template');
-      navigate('/orders/templates');
-    } finally {
-      setLoading(false);
-    }
-  };
+    })();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+    return () => { cancelled = true; };
+  }, [id, isEdit, navigate]);
 
-    if (!formData.template_name || formData.items.length === 0) {
-      toast.error('Please provide template name and at least one item');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      let data;
-      if (isEdit) {
-        data = await patch(`/order-templates/${id}`, formData);
-      } else {
-        data = await post('/order-templates', formData);
-      }
-
-      if (data.success) {
-        toast.success(isEdit ? 'Template updated successfully!' : 'Template created successfully!');
-        navigate('/orders/templates');
-      } else {
-        toast.error(data.detail || `Failed to ${isEdit ? 'update' : 'create'} template`);
-      }
-    } catch (error) {
-      console.error('Error saving template:', error);
-      toast.error('Failed to save template');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // ── Field helpers ────────────────────────────────────────────────────────────
+  const setField = (key, value) => setFormData(prev => ({ ...prev, [key]: value }));
 
   const addItem = () => {
-    setFormData({
-      ...formData,
-      items: [
-        ...formData.items,
-        {
-          description: '',
-          description_english: '',
-          purity: '22K',
-          estimated_weight_grams: '',
-          design_notes: ''
-        }
-      ]
-    });
+    if (formData.items.length >= 10) {
+      toast.error('Maximum 10 items per template');
+      return;
+    }
+    setFormData(prev => ({ ...prev, items: [...prev.items, emptyItem()] }));
   };
 
   const removeItem = (index) => {
     if (formData.items.length === 1) {
-      toast.error('Template must have at least one item');
+      toast.error('At least one item is required');
       return;
     }
-    const newItems = formData.items.filter((_, i) => i !== index);
-    setFormData({ ...formData, items: newItems });
+    setFormData(prev => ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
   };
 
-  const updateItem = (index, field, value) => {
-    const newItems = [...formData.items];
-    newItems[index] = { ...newItems[index], [field]: value };
-    setFormData({ ...formData, items: newItems });
+  const updateItem = (index, key, value) => {
+    setFormData(prev => {
+      const items = [...prev.items];
+      items[index] = { ...items[index], [key]: value };
+      return { ...prev, items };
+    });
   };
 
-  if (loading && isEdit) {
+  // ── Submit ───────────────────────────────────────────────────────────────────
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!formData.template_name.trim()) {
+      toast.error('Template name is required');
+      return;
+    }
+    const validItems = formData.items.filter(it => it.description.trim() || it.description_english.trim());
+    if (validItems.length === 0) {
+      toast.error('At least one item with a description is required');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = { ...formData, items: validItems };
+      const res = isEdit
+        ? await patch(`/order-templates/${id}`, payload)
+        : await post('/order-templates', payload);
+      const data = res.data || res;
+
+      if (data.success === false) {
+        toast.error(data.detail || `Failed to ${isEdit ? 'update' : 'create'} template`);
+        return;
+      }
+
+      toast.success(isEdit ? 'Template updated' : 'Template created');
+      navigate('/orders/templates');
+    } catch (err) {
+      toast.error(err?.sanitizedMessage || `Failed to ${isEdit ? 'update' : 'create'} template`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ── Loading skeleton ─────────────────────────────────────────────────────────
+  if (loadingTemplate) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-6 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
-          <p className="text-slate-600 mt-4">Loading template...</p>
+          <RefreshCw size={28} className="animate-spin text-emerald-600 mx-auto mb-3" />
+          <p className="text-sm text-gray-500">Loading template...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-6">
+    <div className="min-h-screen bg-gray-50 pb-24 md:pb-8">
       {/* Header */}
-      <div className="max-w-4xl mx-auto mb-6">
-        <div className="flex items-center gap-4 mb-4">
-          <Button
-            variant="ghost"
-            size="sm"
+      <div className="bg-white border-b border-gray-100 px-4 md:px-6 py-4">
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          <button
+            type="button"
             onClick={() => navigate('/orders/templates')}
-            className="hover:bg-white/60"
+            className="w-9 h-9 flex items-center justify-center border border-gray-200 rounded-xl hover:bg-gray-50"
+            aria-label="Back to templates"
           >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+            <ArrowLeft size={17} className="text-gray-600" />
+          </button>
           <div>
-            <h1 className="text-3xl font-bold text-slate-800">
-              {isEdit ? '✏️ Edit Template' : '📋 Create Template'}
+            <h1 className="text-xl font-bold text-gray-900">
+              {isEdit ? 'Edit Template' : 'New Template'}
             </h1>
-            <p className="text-slate-600 mt-1">
-              {isEdit ? 'Update your order template' : 'Save a reusable order configuration'}
+            <p className="text-sm text-gray-500 mt-0.5">
+              {isEdit ? 'Update your saved order configuration' : 'Save a reusable order configuration'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="max-w-4xl mx-auto space-y-6">
-        {/* Template Details */}
-        <Card className="p-6">
-          <h2 className="text-xl font-bold text-slate-800 mb-4">Template Details</h2>
+      <form onSubmit={handleSubmit} className="max-w-3xl mx-auto px-4 md:px-6 pt-5 space-y-5">
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        {/* ── Template Details ───────────────────────────────────────────────── */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-5">
+          <h2 className="font-semibold text-gray-800 mb-4">Template Details</h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            {/* Name (Gujarati / primary) */}
             <div>
-              <Label htmlFor="template_name">Template Name (Gujarati) *</Label>
-              <Input
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="template_name">
+                Template Name <span className="text-red-500">*</span>
+              </label>
+              <input
                 id="template_name"
                 type="text"
                 value={formData.template_name}
-                onChange={(e) => setFormData({ ...formData, template_name: e.target.value })}
-                placeholder="સાંકળ / માળા"
-                className="mt-1"
+                onChange={e => setField('template_name', e.target.value)}
+                placeholder="e.g. Daily Chain Order"
                 required
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
               />
             </div>
+
+            {/* Name (English / secondary) */}
             <div>
-              <Label htmlFor="template_name_english">Template Name (English)</Label>
-              <Input
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="template_name_english">
+                Template Name (English)
+              </label>
+              <input
                 id="template_name_english"
                 type="text"
                 value={formData.template_name_english}
-                onChange={(e) => setFormData({ ...formData, template_name_english: e.target.value })}
-                placeholder="Chain / Necklace"
-                className="mt-1"
+                onChange={e => setField('template_name_english', e.target.value)}
+                placeholder="Optional English name"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            {/* Category */}
             <div>
-              <Label htmlFor="category">Category *</Label>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="category">
+                Category <span className="text-red-500">*</span>
+              </label>
               <select
                 id="category"
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full mt-1 border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                onChange={e => setField('category', e.target.value)}
                 required
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
               >
-                {categories.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
+                {CATEGORIES.map(cat => (
+                  <option key={cat.value} value={cat.value}>{cat.label}</option>
                 ))}
               </select>
             </div>
+
+            {/* Visibility */}
             <div>
-              <Label htmlFor="is_public">Visibility</Label>
-              <div className="mt-1 flex gap-2">
-                <Button
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Visibility
+              </label>
+              <div className="flex gap-2">
+                <button
                   type="button"
-                  variant={formData.is_public ? 'default' : 'outline'}
-                  onClick={() => setFormData({ ...formData, is_public: true })}
-                  className={formData.is_public ? 'bg-green-500 hover:bg-green-600' : ''}
+                  onClick={() => setField('is_public', true)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium border transition-colors ${
+                    formData.is_public
+                      ? 'bg-green-500 text-white border-green-500'
+                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  }`}
                 >
-                  <Unlock className="h-4 w-4 mr-2" />
-                  Public
-                </Button>
-                <Button
+                  <Unlock size={14} /> Public
+                </button>
+                <button
                   type="button"
-                  variant={!formData.is_public ? 'default' : 'outline'}
-                  onClick={() => setFormData({ ...formData, is_public: false })}
-                  className={!formData.is_public ? 'bg-slate-500 hover:bg-slate-600' : ''}
+                  onClick={() => setField('is_public', false)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium border transition-colors ${
+                    !formData.is_public
+                      ? 'bg-slate-600 text-white border-slate-600'
+                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  }`}
                 >
-                  <Lock className="h-4 w-4 mr-2" />
-                  Private
-                </Button>
+                  <Lock size={14} /> Private
+                </button>
               </div>
             </div>
           </div>
 
+          {/* Default Notes */}
           <div>
-            <Label htmlFor="description">Description</Label>
+            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="description">
+              Default Notes / Description
+            </label>
             <textarea
               id="description"
               value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Additional details about this template..."
-              className="w-full mt-1 border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              onChange={e => setField('description', e.target.value)}
+              placeholder="Any default notes or instructions for orders created from this template..."
               rows={3}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 resize-none"
             />
           </div>
-        </Card>
+        </div>
 
-        {/* Items */}
-        <Card className="p-6">
+        {/* ── Items ──────────────────────────────────────────────────────────── */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-slate-800">Items ({formData.items.length})</h2>
-            <Button
+            <h2 className="font-semibold text-gray-800">
+              Items{' '}
+              <span className="text-sm font-normal text-gray-400">
+                ({formData.items.length} / 10)
+              </span>
+            </h2>
+            <button
               type="button"
               onClick={addItem}
-              variant="outline"
-              className="border-purple-300 hover:bg-purple-50"
+              disabled={formData.items.length >= 10}
+              className="flex items-center gap-1.5 border border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-sm font-medium px-3 py-1.5 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Item
-            </Button>
+              <Plus size={14} /> Add Item
+            </button>
           </div>
 
           <div className="space-y-4">
             {formData.items.map((item, index) => (
-              <div key={index} className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+                {/* Item header */}
                 <div className="flex items-center justify-between mb-3">
-                  <Badge className="bg-purple-100 text-purple-700 border-purple-300">
+                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                     Item {index + 1}
-                  </Badge>
+                  </span>
                   {formData.items.length > 1 && (
-                    <Button
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
                       onClick={() => removeItem(index)}
-                      className="text-red-600 hover:bg-red-50"
+                      className="w-7 h-7 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-50 transition-colors"
+                      aria-label={`Remove item ${index + 1}`}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                      <Trash2 size={14} />
+                    </button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Description (primary) */}
                   <div>
-                    <Label htmlFor={`item_${index}_description`}>Description (Gujarati) *</Label>
-                    <Input
-                      id={`item_${index}_description`}
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Item Type / Description <span className="text-red-500">*</span>
+                    </label>
+                    <input
                       type="text"
                       value={item.description}
-                      onChange={(e) => updateItem(index, 'description', e.target.value)}
-                      placeholder="વર્ણન"
-                      className="mt-1"
-                      required
+                      onChange={e => updateItem(index, 'description', e.target.value)}
+                      placeholder="e.g. Ring, Chain, Bangle"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
                     />
                   </div>
+
+                  {/* Description (English) */}
                   <div>
-                    <Label htmlFor={`item_${index}_description_english`}>Description (English)</Label>
-                    <Input
-                      id={`item_${index}_description_english`}
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Description (English)
+                    </label>
+                    <input
                       type="text"
                       value={item.description_english}
-                      onChange={(e) => updateItem(index, 'description_english', e.target.value)}
-                      placeholder="Description"
-                      className="mt-1"
+                      onChange={e => updateItem(index, 'description_english', e.target.value)}
+                      placeholder="Optional English description"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
                     />
                   </div>
+
+                  {/* Purity */}
                   <div>
-                    <Label htmlFor={`item_${index}_purity`}>Purity *</Label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Purity <span className="text-red-500">*</span>
+                    </label>
                     <select
-                      id={`item_${index}_purity`}
                       value={item.purity}
-                      onChange={(e) => updateItem(index, 'purity', e.target.value)}
-                      className="w-full mt-1 border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      required
+                      onChange={e => updateItem(index, 'purity', e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
                     >
-                      {purityOptions.map((purity) => (
-                        <option key={purity} value={purity}>
-                          {purity}
-                        </option>
+                      {PURITIES.map(p => (
+                        <option key={p} value={p}>{p}</option>
                       ))}
                     </select>
                   </div>
+
+                  {/* Approximate weight */}
                   <div>
-                    <Label htmlFor={`item_${index}_weight`}>Estimated Weight (grams)</Label>
-                    <Input
-                      id={`item_${index}_weight`}
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Approx. Weight (grams)
+                    </label>
+                    <input
                       type="number"
                       step="0.001"
+                      min="0"
                       value={item.estimated_weight_grams}
-                      onChange={(e) => updateItem(index, 'estimated_weight_grams', e.target.value)}
+                      onChange={e => updateItem(index, 'estimated_weight_grams', e.target.value)}
                       placeholder="0.000"
-                      className="mt-1"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
                     />
                   </div>
-                  <div className="md:col-span-2">
-                    <Label htmlFor={`item_${index}_design_notes`}>Design Notes</Label>
-                    <Input
-                      id={`item_${index}_design_notes`}
+
+                  {/* Design notes — full width */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Design Notes
+                    </label>
+                    <input
                       type="text"
                       value={item.design_notes}
-                      onChange={(e) => updateItem(index, 'design_notes', e.target.value)}
-                      placeholder="Special design requirements..."
-                      className="mt-1"
+                      onChange={e => updateItem(index, 'design_notes', e.target.value)}
+                      placeholder="Special design requirements, finish, size, etc."
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
                     />
                   </div>
                 </div>
               </div>
             ))}
           </div>
-        </Card>
+        </div>
 
-        {/* Actions */}
+        {/* ── Actions ────────────────────────────────────────────────────────── */}
         <div className="flex gap-3">
-          <Button
+          <button
             type="button"
-            variant="outline"
             onClick={() => navigate('/orders/templates')}
-            className="flex-1 border-slate-300"
+            className="flex-1 border border-gray-200 bg-white text-gray-700 font-semibold py-2.5 rounded-xl hover:bg-gray-50 transition-colors text-sm"
           >
             Cancel
-          </Button>
-          <Button
+          </button>
+          <button
             type="submit"
-            disabled={loading}
-            className="flex-1 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+            disabled={saving}
+            className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
           >
-            {loading ? (
+            {saving ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                <RefreshCw size={15} className="animate-spin" />
                 Saving...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
+                <Save size={15} />
                 {isEdit ? 'Update Template' : 'Create Template'}
               </>
             )}
-          </Button>
+          </button>
         </div>
       </form>
     </div>

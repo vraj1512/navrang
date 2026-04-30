@@ -25,6 +25,27 @@ limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
+def _mask_pii(value: str, keep_last: int = 4) -> str:
+    """Mask PII string showing only last N chars. Returns 'XXXX1234' style mask.
+
+    Used for Aadhar/PAN to prevent shoulder-surfing leaks to non-admin users.
+    """
+    if not value:
+        return ""
+    s = str(value)
+    if len(s) <= keep_last:
+        return "X" * len(s)
+    return ("X" * (len(s) - keep_last)) + s[-keep_last:]
+
+
+def _is_admin(user: dict) -> bool:
+    """Check whether the authenticated user has the admin role."""
+    if not user:
+        return False
+    role = user.get("role")
+    return role == UserRole.ADMIN.value if hasattr(UserRole, "ADMIN") else role == "admin"
+
+
 @router.post("/customers", response_model=Customer)
 @limiter.limit("30/minute")
 async def create_customer(
@@ -165,6 +186,7 @@ async def get_customers(
     async for doc in database.db.customer_debits.aggregate(debit_pipeline):
         debit_by_id[doc["_id"]] = doc["balance"]
 
+    is_admin_user = _is_admin(current_user)
     for c in customers_out:
         cid = c.get("id")
         name = c.get("name")
@@ -174,6 +196,12 @@ async def get_customers(
         c["total_invoices"] = inv.get("count", 0)
         c["advance_balance"] = round(adv_by_id.get(cid, 0), 2)
         c["udhar_balance"] = round(debit_by_id.get(cid, 0), 2)
+        # SECURITY: Mask PII for non-admin users (Aadhar/PAN are KYC-sensitive)
+        if not is_admin_user:
+            if c.get("aadhar"):
+                c["aadhar"] = _mask_pii(c["aadhar"], keep_last=4)
+            if c.get("pan"):
+                c["pan"] = _mask_pii(c["pan"], keep_last=4)
 
     result["customers"] = customers_out
     del result["items"]
@@ -576,6 +604,13 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
     # Outstanding = sum of balance_due on finalized invoices (unpaid portion)
     total_invoice_outstanding = sum(max(0, inv.get("balance_due", 0)) for inv in invoices if inv.get("status") == "Finalized")
 
+    # SECURITY: Mask Aadhar/PAN for non-admin users
+    is_admin_user = _is_admin(current_user)
+    raw_aadhar = customer.get("aadhar", "") or ""
+    raw_pan = customer.get("pan", "") or ""
+    out_aadhar = raw_aadhar if is_admin_user else _mask_pii(raw_aadhar, keep_last=4)
+    out_pan = raw_pan if is_admin_user else _mask_pii(raw_pan, keep_last=4)
+
     return {
         "customer": {
             "id": str(customer.get("id", customer.get("_id", ""))),
@@ -588,8 +623,8 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
             "state": customer.get("state", ""),
             "village": customer.get("village", ""),
             "pincode": customer.get("pincode", ""),
-            "aadhar": customer.get("aadhar", ""),
-            "pan": customer.get("pan", ""),
+            "aadhar": out_aadhar,
+            "pan": out_pan,
             "gstin": customer.get("gstin") or "",
             "business_name": customer.get("business_name") or "",
             "created_at": customer.get("created_at", ""),

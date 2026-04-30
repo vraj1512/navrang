@@ -53,9 +53,14 @@ async def get_ledger(
     # MEDIUM PRIORITY FIX: Add error handling for aggregation failures
     try:
         # 🚀 PERFORMANCE FIX: Filter documents before unwind
+        # CONSISTENCY FIX: Exclude soft-deleted entries (status == "deleted")
+        # to match supplier-specific ledger behaviour and prevent ghost balances.
         entry_aggregation = [
-            # Step 1: Match only documents with items (exclude empty entries)
-            {"$match": {"items": {"$exists": True, "$ne": []}}},
+            # Step 1: Match only documents with items (exclude empty entries) and exclude deleted entries
+            {"$match": {
+                "items": {"$exists": True, "$ne": []},
+                "status": {"$ne": "deleted"}
+            }},
 
             # Step 2: Unwind items array to process each item separately
             {"$unwind": "$items"},

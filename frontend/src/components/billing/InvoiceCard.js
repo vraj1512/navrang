@@ -65,12 +65,14 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   };
 
   const saveItems = async () => {
+    if (busy) return;
     const computed = draftItems.map(calcItemTotal);
     const newSubtotal = computed.reduce((sum, it) => sum + (it.total_price || 0), 0);
     const disc = detail?.discount_amount || invoice.discount_amount || 0;
     const adv = detail?.advance_amount || invoice.advance_amount || 0;
     const newGrandTotal = Math.max(0, newSubtotal - disc);
     const newBalanceDue = Math.max(0, newGrandTotal - adv);
+    setBusy(true);
     try {
       await put(`/invoices/${invoice.id}`, {
         items: computed,
@@ -83,6 +85,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
       setDetail(null);
       onRefresh?.();
     } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to save'); }
+    finally { setBusy(false); }
   };
 
   const updateDraftItem = (idx, field, value) => {
@@ -109,9 +112,12 @@ export default function InvoiceCard({ invoice, onRefresh }) {
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
   const remove = async () => {
+    if (busy) return;
     if (!window.confirm('Delete? Cannot undo.')) return;
+    setBusy(true);
     try { await del(`/invoices/${invoice.id}`); toast.success('Deleted'); onRefresh?.(); }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
+    finally { setBusy(false); }
   };
   const openEditPay = () => {
     const pays = (detail?.payments || []).map(p => ({
@@ -123,6 +129,8 @@ export default function InvoiceCard({ invoice, onRefresh }) {
     setEditPay(true);
   };
   const savePays = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       await put(`/invoices/${invoice.id}`, { payments: draftPays });
       toast.success('Payments updated');
@@ -130,6 +138,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
       setDetail(null);
       onRefresh?.();
     } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to update payments'); }
+    finally { setBusy(false); }
   };
   const uploadItemImage = async (idx, file) => {
     if (!file) return;
@@ -238,14 +247,14 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                 }}/>
               )}
               {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
-              <Btn icon={Pencil} label="Date" onClick={() => {
+              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
                     .then(() => { toast.success('Date updated'); onRefresh?.(); })
                     .catch(() => toast.error('Failed to update'));
                 }
-              }} />
+              }} />}
               {user?.role === 'admin' && (
                 <Btn icon={Pencil} label="Edit #" onClick={() => {
                   const n = prompt('New invoice number:', invoice.invoice_number || '');
@@ -287,14 +296,14 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
-              <Btn icon={Pencil} label="Date" onClick={() => {
+              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
                     .then(() => { toast.success('Date updated'); onRefresh?.(); })
                     .catch(() => toast.error('Failed to update'));
                 }
-              }} />
+              }} />}
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
@@ -302,14 +311,14 @@ export default function InvoiceCard({ invoice, onRefresh }) {
             {invoice.status==='Estimate' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
-              <Btn icon={Pencil} label="Date" onClick={() => {
+              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
                     .then(() => { toast.success('Date updated'); onRefresh?.(); })
                     .catch(() => toast.error('Failed to update'));
                 }
-              }} />
+              }} />}
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>

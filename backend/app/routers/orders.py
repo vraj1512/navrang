@@ -32,9 +32,10 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import require_role, require_order_access
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app.dependencies import get_current_user, require_role, require_order_access
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
+from app.utils.doc_utils import sanitize_doc
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
 from app.models.inventory import InventoryTransaction, TransactionType
@@ -2498,6 +2499,321 @@ async def get_orders_by_karigar(
     return results
 
 
+
+
+# ============== TODAY STATS ==============
+
+@router.get("/orders/today-stats")
+async def get_order_today_stats(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Today's order stats for dashboard pipeline bar.
+
+    Returns:
+    - today_booked: Orders created today
+    - today_value: Total value of today's orders
+    - in_progress_count: All orders currently in progress (all time)
+    - ready_count: All orders ready for pickup (all time)
+    - delivered_today: Orders delivered today
+    """
+    today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+    # Today's booked orders + total value (single aggregation)
+    today_pipeline = await database.db.orders.aggregate([
+        {"$match": {
+            "created_at": {"$gte": today_start},
+            "deleted_at": None
+        }},
+        {"$group": {
+            "_id": None,
+            "count": {"$sum": 1},
+            "total_value": {"$sum": "$grand_total"}
+        }}
+    ]).to_list(1)
+
+    today_stats = today_pipeline[0] if today_pipeline else {"count": 0, "total_value": 0}
+
+    # All-time in_progress and ready counts (efficient countDocuments)
+    in_progress_count = await database.db.orders.count_documents(
+        {"status": "in_progress", "deleted_at": None}
+    )
+    ready_count = await database.db.orders.count_documents(
+        {"status": "ready", "deleted_at": None}
+    )
+
+    # Delivered today (status set to delivered + delivered_at >= today_start)
+    delivered_today = await database.db.orders.count_documents({
+        "status": "delivered",
+        "delivered_at": {"$gte": today_start},
+        "deleted_at": None
+    })
+
+    return {
+        "today_booked": today_stats.get("count", 0),
+        "today_value": round(today_stats.get("total_value", 0), 2),
+        "in_progress_count": in_progress_count,
+        "ready_count": ready_count,
+        "delivered_today": delivered_today
+    }
+
+
+# ============== ORDER CLONE ==============
+
+@router.post("/orders/{order_id}/clone", status_code=201)
+async def clone_order(
+    order_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Clone an existing order into a new one.
+
+    Creates a fresh order with:
+    - Same customer details
+    - Same items, but each item's status reset to 'booked', karigar cleared
+    - New UUID, new order number, status = 'booked'
+    - All payments cleared (advance_paid=0, amount_paid=0)
+    - created_at = now, created_by = current user
+
+    Returns 404 if original order not found.
+    """
+    import uuid
+
+    original = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    if not original:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    # Generate a fresh order number
+    new_order_number = await generate_order_number()
+
+    now_iso = get_ist_now_isoformat()
+    new_id = str(uuid.uuid4())
+
+    # Reset each item: clear karigar, clear completion, reset status to booked
+    cloned_items = []
+    for item in original.get("items", []):
+        new_item = dict(item)
+        new_item["id"] = str(uuid.uuid4())
+        new_item["item_status"] = "booked"
+        new_item["assigned_karigar_id"] = None
+        new_item["assigned_karigar_name"] = None
+        new_item["karigar_notes"] = None
+        new_item["production_started_at"] = None
+        new_item["production_completed_at"] = None
+        new_item["actual_weight_grams"] = None
+        cloned_items.append(new_item)
+
+    # Build the new order document, preserving customer + item details
+    new_order = {
+        # Identity
+        "id": new_id,
+        "order_number": new_order_number,
+        # Customer fields
+        "customer_id": original.get("customer_id"),
+        "customer_name": original.get("customer_name"),
+        "customer_phone": original.get("customer_phone"),
+        "customer_address": original.get("customer_address"),
+        "customer_whatsapp": original.get("customer_whatsapp"),
+        # Order metadata
+        "occasion": original.get("occasion"),
+        "order_notes": original.get("order_notes"),
+        "special_instructions": original.get("special_instructions"),
+        "reference_images": original.get("reference_images", []),
+        "source": original.get("source", "cloned"),
+        # Items (reset statuses)
+        "items": cloned_items,
+        # Pricing (preserved from original so rates/charges match)
+        "discount_percent": original.get("discount_percent", 0),
+        "discount_amount": original.get("discount_amount", 0),
+        "discount_reason": original.get("discount_reason"),
+        "subtotal": original.get("subtotal", 0),
+        "grand_total": original.get("grand_total", 0),
+        "total_gold_value": original.get("total_gold_value", 0),
+        "total_making_charges": original.get("total_making_charges", 0),
+        "total_stone_charges": original.get("total_stone_charges", 0),
+        "total_hallmark_charges": original.get("total_hallmark_charges", 0),
+        "total_other_charges": original.get("total_other_charges", 0),
+        "total_weight_grams": original.get("total_weight_grams", 0),
+        "total_items_count": original.get("total_items_count", len(cloned_items)),
+        # Payment fields — reset to zero
+        "advance_paid": 0,
+        "amount_paid": 0,
+        "total_paid": 0,
+        "balance_remaining": original.get("grand_total", 0),
+        "payment_count": 0,
+        "payment_percentage": 0,
+        "overpayment_amount": 0,
+        # Delivery
+        "expected_delivery_date": original.get("expected_delivery_date"),
+        # Status
+        "status": "booked",
+        "status_history": [{
+            "status": "booked",
+            "timestamp": now_iso,
+            "by": current_user.get("username"),
+            "notes": f"Cloned from order {original['order_number']}"
+        }],
+        # Timestamps
+        "created_at": now_iso,
+        "created_by": current_user["id"],
+        "created_by_name": current_user.get("username"),
+        "updated_at": now_iso,
+        "updated_by": current_user["id"],
+        "order_date": now_iso[:10],
+        # Ensure soft-delete field is clear
+        "deleted_at": None,
+        # Track clone lineage
+        "cloned_from_order_id": order_id,
+        "cloned_from_order_number": original["order_number"],
+        # Version for optimistic locking
+        "version": 1,
+    }
+
+    await database.db.orders.insert_one(new_order)
+
+    await create_audit_log(
+        action="clone",
+        resource_type="order",
+        resource_id=new_id,
+        user=current_user,
+        details={
+            "new_order_number": new_order_number,
+            "cloned_from_order_id": order_id,
+            "cloned_from_order_number": original["order_number"],
+            "customer": original.get("customer_name"),
+            "items_count": len(cloned_items)
+        }
+    )
+
+    logging.info(
+        f"Order {original['order_number']} cloned → {new_order_number} by {current_user.get('username')}"
+    )
+
+    return {"id": new_id, "order_number": new_order_number}
+
+
+# ============== ORDER TEMPLATES ==============
+
+@router.get("/orders/templates")
+async def list_order_templates(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    List order templates created by the current user.
+
+    Templates are stored in the `order_templates` collection.
+    Each user only sees their own templates.
+    """
+    cursor = database.db.order_templates.find(
+        {"created_by": current_user["id"]},
+        sort=[("created_at", -1)]
+    )
+    docs = await cursor.to_list(None)
+    return {"templates": [sanitize_doc(d) for d in docs]}
+
+
+@router.post("/orders/templates", status_code=201)
+async def create_order_template(
+    template_data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Create a new order template.
+
+    Template document stores reusable item lists + default notes so staff
+    can quickly populate a new order without re-entering common details.
+
+    Body fields:
+    - name (str, required)
+    - items (list of item dicts: type, purity, approx_weight, notes)
+    - default_notes (str, optional)
+    """
+    import uuid
+
+    name = str(template_data.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Template name is required")
+
+    now_iso = get_ist_now_isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": name,
+        "items": template_data.get("items", []),
+        "default_notes": template_data.get("default_notes", ""),
+        "created_by": current_user["id"],
+        "created_by_name": current_user.get("username"),
+        "created_at": now_iso,
+        "updated_at": now_iso
+    }
+
+    await database.db.order_templates.insert_one(doc)
+
+    logging.info(f"Order template '{name}' created by {current_user.get('username')}")
+    return sanitize_doc(doc)
+
+
+@router.put("/orders/templates/{template_id}")
+async def update_order_template(
+    template_id: str,
+    template_data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Update an order template.
+
+    Only the user who created the template can update it.
+    """
+    existing = await database.db.order_templates.find_one({
+        "id": template_id,
+        "created_by": current_user["id"]
+    })
+    if not existing:
+        raise HTTPException(status_code=404, detail="Template not found")
+
+    update_fields = {"updated_at": get_ist_now_isoformat()}
+
+    if "name" in template_data:
+        name = str(template_data["name"]).strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="Template name cannot be empty")
+        update_fields["name"] = name
+
+    if "items" in template_data:
+        update_fields["items"] = template_data["items"]
+
+    if "default_notes" in template_data:
+        update_fields["default_notes"] = template_data["default_notes"]
+
+    await database.db.order_templates.update_one(
+        {"id": template_id},
+        {"$set": update_fields}
+    )
+
+    updated = await database.db.order_templates.find_one({"id": template_id})
+    return sanitize_doc(updated)
+
+
+@router.delete("/orders/templates/{template_id}", status_code=204)
+async def delete_order_template(
+    template_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Delete an order template.
+
+    Only the user who created the template can delete it.
+    Returns 204 No Content on success.
+    """
+    existing = await database.db.order_templates.find_one({
+        "id": template_id,
+        "created_by": current_user["id"]
+    })
+    if not existing:
+        raise HTTPException(status_code=404, detail="Template not found")
+
+    await database.db.order_templates.delete_one({"id": template_id})
+    logging.info(f"Order template '{existing.get('name')}' deleted by {current_user.get('username')}")
+    return None
 
 
 # ============== DEPRECATED SCAFFOLDING ==============

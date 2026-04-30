@@ -183,11 +183,39 @@ async def create_database_indexes():
         await safe_create_index(db.sales_entries, "id", unique=True, name="idx_sales_entries_id")
         await safe_create_index(db.sales_entries, "customer_id", name="idx_sales_entries_customer_id")
 
-        # Audit logs collection
+        # ====================================================================
+        # Audit logs collection (append-only — never updated/deleted by app code)
+        # ====================================================================
+        # Compound indexes here speed up the common audit queries:
+        #   - "show me everything that happened to invoice X"  -> resource lookup
+        #   - "show me all logins by user Y in last 30 days"  -> user/action timeline
+        #   - "show me all 'delete' actions in last 24 hours" -> action audit trail
+        # Without these indexes, audit log queries devolve to full collection scans
+        # once the table grows past a few hundred thousand rows.
         await safe_create_index(db.audit_logs, "id", unique=True, name="idx_audit_logs_id")
         await safe_create_index(db.audit_logs, "user_id", name="idx_audit_logs_user_id")
         await safe_create_index(db.audit_logs, "action", name="idx_audit_logs_action")
         await safe_create_index(db.audit_logs, "timestamp", name="idx_audit_logs_timestamp")
+        await safe_create_index(db.audit_logs, "resource_id", name="idx_audit_logs_resource_id")
+        await safe_create_index(db.audit_logs, "resource_type", name="idx_audit_logs_resource_type")
+        # Compound: "history of resource X" — resource_type+id+time descending
+        await safe_create_index(
+            db.audit_logs,
+            [("resource_type", 1), ("resource_id", 1), ("timestamp", -1)],
+            name="idx_audit_logs_resource_timeline"
+        )
+        # Compound: "user Y's actions over time"
+        await safe_create_index(
+            db.audit_logs,
+            [("user_id", 1), ("timestamp", -1)],
+            name="idx_audit_logs_user_timeline"
+        )
+        # Compound: "all <action> events over time" (e.g., all deletes today)
+        await safe_create_index(
+            db.audit_logs,
+            [("action", 1), ("timestamp", -1)],
+            name="idx_audit_logs_action_timeline"
+        )
 
         # 🚨 P0 FIX: Orders collection indexes
         await safe_create_index(db.orders, "id", unique=True, name="idx_orders_id")
@@ -302,13 +330,24 @@ async def create_database_indexes():
         await safe_create_index(db.supplier_returns, "deleted_at", name="idx_supplier_returns_deleted_at")
         await safe_create_index(db.supplier_returns, [("supplier_id", 1), ("deleted_at", 1)], name="idx_supplier_returns_supplier_deleted")
 
+        # ====================================================================
         # Invoices collection
+        # ====================================================================
+        # invoice_number is UNIQUE+sparse so estimates (no number yet) coexist
+        # with finalized invoices (NJ/1/INV/XXXXXX). Sparse skips null values.
         await safe_create_index(db.invoices, "id", unique=True, name="idx_invoices_id")
         await safe_create_index(db.invoices, "customer_id", name="idx_invoices_customer_id")
         await safe_create_index(db.invoices, "status", name="idx_invoices_status")
         await safe_create_index(db.invoices, "created_at", name="idx_invoices_created_at")
+        await safe_create_index(db.invoices, "deleted_at", name="idx_invoices_deleted_at")
         await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
         await safe_create_index(db.invoices, "invoice_number", unique=True, sparse=True, name="idx_invoices_number")
+        # Compound: "live invoices for customer X" — Customer 360 + ledger queries
+        await safe_create_index(
+            db.invoices,
+            [("customer_id", 1), ("deleted_at", 1), ("created_at", -1)],
+            name="idx_invoices_customer_active_date"
+        )
 
         # Advances collection
         await safe_create_index(db.advances, "id", unique=True, name="idx_advances_id")
@@ -329,10 +368,23 @@ async def create_database_indexes():
         await safe_create_index(db.cash_flow_entries, "deleted_at", name="idx_cash_flow_entries_deleted_at")
         await safe_create_index(db.cash_flow_entries, [("user_id", 1), ("status", 1), ("deleted_at", 1)], name="idx_cash_flow_entries_user_status_deleted")
 
+        # ====================================================================
         # Stock items collection
+        # ====================================================================
+        # `barcode` MUST be unique (sparse handles legacy rows without barcodes)
+        # — duplicates here cause double-sell bugs in POS scan-to-bill.
         await safe_create_index(db.stock_items, "id", unique=True, name="idx_stock_items_id")
         await safe_create_index(db.stock_items, "barcode", unique=True, sparse=True, name="idx_stock_items_barcode")
         await safe_create_index(db.stock_items, "status", name="idx_stock_items_status")
+        await safe_create_index(db.stock_items, "supplier_id", name="idx_stock_items_supplier_id")
+        await safe_create_index(db.stock_items, "deleted_at", name="idx_stock_items_deleted_at")
+        await safe_create_index(db.stock_items, "created_at", name="idx_stock_items_created_at")
+        # Compound: "available stock for purity X" — common POS scan-list query
+        await safe_create_index(
+            db.stock_items,
+            [("status", 1), ("purity", 1)],
+            name="idx_stock_items_status_purity"
+        )
 
         # Sessions collection
         await safe_create_index(db.sessions, "user_id", name="idx_sessions_user_id")

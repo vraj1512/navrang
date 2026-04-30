@@ -19,6 +19,7 @@ class Customer(BaseModel):
     state: Optional[str] = Field(None, max_length=100)
     village: Optional[str] = Field(None, max_length=100)
     pincode: Optional[str] = Field(None, max_length=10)
+    # Aadhar: stored unmasked, masked at API output for non-admin (no strict pattern on read to tolerate legacy data)
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
     # B2B / GST registered customer fields
@@ -42,6 +43,7 @@ class CustomerCreate(BaseModel):
     state: Optional[str] = Field(None, max_length=100)
     village: Optional[str] = Field(None, max_length=100)
     pincode: Optional[str] = Field(None, max_length=10)
+    # Strict validation on CREATE/UPDATE: Aadhar must be exactly 12 digits, PAN must match AAAAA9999A
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
     gstin: Optional[str] = Field(None, max_length=15, pattern=r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
@@ -52,6 +54,27 @@ class CustomerCreate(BaseModel):
         if v and not v.replace('+', '').replace('-', '').replace(' ', '').isdigit():
             raise ValueError('Contact must contain only digits, +, -, and spaces')
         return v
+
+    @validator('aadhar')
+    def validate_aadhar(cls, v):
+        if v is None or v == '':
+            return None
+        # Strip spaces/dashes that customers commonly type
+        v_clean = v.replace(' ', '').replace('-', '')
+        import re as _re
+        if not _re.match(r'^[0-9]{12}$', v_clean):
+            raise ValueError('Aadhar must be exactly 12 digits')
+        return v_clean
+
+    @validator('pan')
+    def validate_pan(cls, v):
+        if v is None or v == '':
+            return None
+        v_clean = v.upper().strip()
+        import re as _re
+        if not _re.match(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$', v_clean):
+            raise ValueError('PAN must be in format AAAAA9999A (5 letters, 4 digits, 1 letter)')
+        return v_clean
 
 
 class SalesEntry(BaseModel):

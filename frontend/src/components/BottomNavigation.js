@@ -17,21 +17,30 @@ import {
 const BottomNavigation = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin, hasModuleAccess } = useAuth();
 
-  // Hide on login or POS done screen
+  // Hide on login, panic-entry, or when not authenticated
   const hiddenPaths = ['/login', '/v'];
   if (hiddenPaths.includes(location.pathname)) return null;
+  if (!user) return null;
 
-  const navItems = [
-    { id: 'home',      label: 'Home',      Icon: Home,          path: '/dashboard' },
-    { id: 'pos',       label: 'POS',       Icon: IndianRupee,   path: '/pos' },
-    { id: 'customers', label: 'Customers', Icon: Users,         path: '/customers' },
-    { id: 'reports',   label: 'Reports',   Icon: BarChart3,     path: '/reports' },
+  // Build nav items, then filter by module access (admin sees everything)
+  const allItems = [
+    { id: 'home',      label: 'Home',      Icon: Home,          path: '/dashboard',      module: null },
+    { id: 'pos',       label: 'POS',       Icon: IndianRupee,   path: '/pos',            module: 'billing' },
+    { id: 'customers', label: 'Customers', Icon: Users,         path: '/customers',      module: 'customers' },
+    { id: 'reports',   label: 'Reports',   Icon: BarChart3,     path: '/reports',        module: 'reports' },
     isAdmin?.()
-      ? { id: 'alerts', label: 'Approvals', Icon: Bell,         path: '/notifications' }
-      : { id: 'orders', label: 'Orders',    Icon: Package,      path: '/orders' },
+      ? { id: 'alerts', label: 'Approvals', Icon: Bell,         path: '/notifications',  module: null }
+      : { id: 'orders', label: 'Orders',    Icon: Package,      path: '/orders',         module: 'orders' },
   ];
+
+  const navItems = allItems.filter(item =>
+    !item.module || isAdmin?.() || hasModuleAccess?.(item.module)
+  );
+
+  // If everything got filtered out (rare), at least keep Home
+  if (navItems.length === 0) navItems.push(allItems[0]);
 
   const isActive = (path) =>
     location.pathname === path || location.pathname.startsWith(path + '/');

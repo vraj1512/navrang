@@ -714,6 +714,8 @@ async def login_complete(
                 )
 
         # Create access token
+        # 🔒 FIX: Include MFA claims for parity with password login. WebAuthn
+        # IS phishing-resistant MFA, so mfa_verified=True is correct here.
         token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
         access_token = create_access_token(
@@ -721,7 +723,9 @@ async def login_complete(
                 "sub": user["username"],
                 "role": user["role"],
                 "allowed_modules": user.get("allowed_modules", []),
-                "requires_approval": user.get("requires_approval", True)
+                "requires_approval": user.get("requires_approval", True),
+                "mfa_verified": True,
+                "mfa_required": user.get("mfa_enabled", False)
             },
             expires_delta=token_expires
         )

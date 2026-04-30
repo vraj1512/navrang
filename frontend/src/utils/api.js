@@ -85,9 +85,18 @@ const apiClient = axios.create({
 // 🔒 P1 FIX #5: Removed setAuthToken - authentication via httpOnly cookies ONLY
 // No more Authorization header fallback (prevents XSS attacks)
 
+// 🔒 Suppress redirect when user explicitly logging out (prevents flicker / loop)
+let _isLoggingOut = false;
+export const setLoggingOut = (val) => { _isLoggingOut = !!val; };
+
+// Auth-aware paths that should NOT redirect on 401 (caller handles it)
+const AUTH_BYPASS_PATHS = ['/auth/me', '/auth/login', '/auth/logout', '/auth/webauthn/'];
+const isAuthBypass = (url = '') => AUTH_BYPASS_PATHS.some(p => url.includes(p));
+
 // Function to make authenticated API calls
 // Authentication: httpOnly cookie sent automatically (withCredentials: true)
-export const apiCall = async (method, url, data = null) => {
+// Supports AbortController via opts.signal — callers can cancel in-flight requests.
+export const apiCall = async (method, url, data = null, opts = {}) => {
   const config = {
     method,
     url,
@@ -101,12 +110,25 @@ export const apiCall = async (method, url, data = null) => {
     config.data = data;
   }
 
+  if (opts.signal) {
+    config.signal = opts.signal;
+  }
+
   try {
     const response = await apiClient(config);
     return response;
   } catch (error) {
+    // Don't treat user-initiated cancels as errors needing sanitization
+    if (axios.isCancel?.(error) || error.name === 'CanceledError' || error.code === 'ERR_CANCELED') {
+      throw error;
+    }
     if (error.response?.status === 401) {
-      window.location.href = '/login';
+      // Stale-token detection: only redirect if not already mid-logout
+      // and not on auth-related endpoints (caller handles those)
+      if (!_isLoggingOut && !isAuthBypass(url) && window.location.pathname !== '/login') {
+        // Surface a hint via query param so Login.js can show "Session expired" toast
+        window.location.href = '/login?reason=expired';
+      }
     }
     error.sanitizedMessage = sanitizeErrorMessage(error);
     throw error;
@@ -117,11 +139,11 @@ export const apiCall = async (method, url, data = null) => {
 // Helper for file downloads that need raw fetch (blob responses)
 export const getApiBase = () => `${API_BASE_URL}/api`;
 
-export const get = (url) => apiCall('GET', url);
-export const post = (url, data) => apiCall('POST', url, data);
-export const put = (url, data) => apiCall('PUT', url, data);
-export const patch = (url, data) => apiCall('PATCH', url, data);
-export const del = (url) => apiCall('DELETE', url);
+export const get = (url, opts) => apiCall('GET', url, null, opts);
+export const post = (url, data, opts) => apiCall('POST', url, data, opts);
+export const put = (url, data, opts) => apiCall('PUT', url, data, opts);
+export const patch = (url, data, opts) => apiCall('PATCH', url, data, opts);
+export const del = (url, opts) => apiCall('DELETE', url, null, opts);
 
 // File upload with FormData (multipart/form-data)
 // Uses native fetch instead of axios — axios mangles the Content-Type boundary

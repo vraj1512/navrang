@@ -32,6 +32,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const searchRef = useRef(null);
   const inputRef = useRef(null);
   const apiTimerRef = useRef(null);
+  const apiAbortRef = useRef(null); // 🔒 cancel previous in-flight search
 
   // Filter modules based on search query with null/undefined safety
   const filteredModules = searchQuery.trim() && Array.isArray(modules)
@@ -116,22 +117,27 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
     setSelectedIndex(0);
   }, [searchQuery]);
 
-  // Search invoices + customers from API (debounced 300ms)
+  // Search invoices + customers from API (debounced 300ms, cancellable)
   useEffect(() => {
     if (apiTimerRef.current) clearTimeout(apiTimerRef.current);
+    // Abort any previous in-flight request so stale results don't overwrite
+    if (apiAbortRef.current) apiAbortRef.current.abort();
     if (!searchQuery || searchQuery.trim().length < 2) {
       setInvoiceResults([]);
       setCustomerResults([]);
       return;
     }
+    const controller = new AbortController();
+    apiAbortRef.current = controller;
     apiTimerRef.current = setTimeout(async () => {
       setApiLoading(true);
       try {
         const q = encodeURIComponent(searchQuery.trim());
         const [invRes, custRes] = await Promise.all([
-          get(`/invoices/search?q=${q}`).catch(() => []),
-          get(`/customers?search=${q}&page_size=5`).catch(() => ({ customers: [] })),
+          get(`/invoices/search?q=${q}`, { signal: controller.signal }).catch(() => []),
+          get(`/customers?search=${q}&page_size=5`, { signal: controller.signal }).catch(() => ({ customers: [] })),
         ]);
+        if (controller.signal.aborted) return;
         const rawInvoices = (Array.isArray(invRes) ? invRes : invRes?.data || []);
         const safeInvoices = rawInvoices.filter(inv => inv && inv.id);
         setInvoiceResults(safeInvoices.slice(0, 5));
@@ -139,13 +145,18 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
         const safeCustomers = (Array.isArray(custs) ? custs : []).filter(c => c && c.id);
         setCustomerResults(safeCustomers.slice(0, 5));
       } catch {
-        setInvoiceResults([]);
-        setCustomerResults([]);
+        if (!controller.signal.aborted) {
+          setInvoiceResults([]);
+          setCustomerResults([]);
+        }
       } finally {
-        setApiLoading(false);
+        if (!controller.signal.aborted) setApiLoading(false);
       }
     }, 300);
-    return () => { if (apiTimerRef.current) clearTimeout(apiTimerRef.current); };
+    return () => {
+      if (apiTimerRef.current) clearTimeout(apiTimerRef.current);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   // Calculate dropdown position based on input position

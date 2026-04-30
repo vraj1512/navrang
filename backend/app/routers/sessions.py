@@ -2,7 +2,7 @@
 Session Management API Routes
 Track and manage user sessions for security monitoring
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Cookie
 from typing import List, Optional
 from datetime import datetime, timedelta
 
@@ -14,6 +14,27 @@ from app.utils.audit import create_audit_log
 from app.utils.security import hash_string, parse_user_agent, get_location_from_ip
 
 router = APIRouter()
+
+
+def _current_session_token_hash(request: Request, cookie_token: Optional[str]) -> Optional[str]:
+    """
+    🔒 SECURITY FIX: App stores tokens ONLY in httpOnly cookies — Authorization header
+    is never used by this app. Compute the same 16-char hash that auth.login persists
+    so `is_current_session` actually matches the active session.
+
+    Falls back to Authorization Bearer header for legacy callers (admin tooling, tests),
+    but the cookie path is the source of truth.
+    """
+    token: Optional[str] = cookie_token
+    if not token:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if not token:
+        return None
+    # Login records sessions with the FIRST 16 chars of the SHA-256 hex digest.
+    # Match that exactly — full-length comparison was always a miss.
+    return hash_string(token)[:16]
 
 
 @router.post("/sessions", response_model=UserSession)
@@ -31,11 +52,14 @@ async def create_session(request: Request, session_data: SessionCreate, current_
     location = get_location_from_ip(session_data.ip_address)
 
     # Create session object
+    # 🔒 FIX: Match the [:16] truncation used by auth.login so current-session
+    # detection works consistently. Was using full 64-char hash here, 16 chars
+    # at login — every session created via this endpoint was orphaned.
     session = UserSession(
         user_id=session_data.user_id,
         username=session_data.username,
         full_name=session_data.full_name,
-        session_token=hash_string(session_data.session_token),  # Store full hash, not full token
+        session_token=hash_string(session_data.session_token)[:16],
         user_agent=session_data.user_agent,
         device_type=device_info["device_type"],
         browser=device_info["browser"],
@@ -70,6 +94,7 @@ async def get_all_sessions(
     request: Request,
     user_id: Optional[str] = None,
     active_only: bool = True,
+    access_token: Optional[str] = Cookie(default=None),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -78,7 +103,7 @@ async def get_all_sessions(
     """
     is_admin = current_user.get("role") == "admin"
 
-    # Build query
+    # Build query (always exclude raw _id to avoid ObjectId serialization leaks)
     query = {}
     if not is_admin:
         # Non-admin only sees their own sessions
@@ -91,16 +116,12 @@ async def get_all_sessions(
         query["is_active"] = True
 
     # Get sessions
-    cursor = database.db.sessions.find(query).sort("login_time", -1)
+    cursor = database.db.sessions.find(query, {"_id": 0}).sort("login_time", -1)
     sessions = await cursor.to_list(length=100)
 
-    # Mark current session
-    # Get current session token from Authorization header
-    auth_header = request.headers.get("authorization", "")
-    current_token_hash = None
-    if auth_header.startswith("Bearer "):
-        token = auth_header[7:]
-        current_token_hash = hash_string(token)
+    # 🔒 FIX: cookie-based current-session detection. Bearer header is never set
+    # by this app, so the old comparison was always False.
+    current_token_hash = _current_session_token_hash(request, access_token)
 
     # Convert to SessionInfo and mark current session
     result = []
@@ -130,6 +151,7 @@ async def get_user_sessions(
     user_id: str,
     request: Request,
     active_only: bool = True,
+    access_token: Optional[str] = Cookie(default=None),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -145,15 +167,11 @@ async def get_user_sessions(
     if active_only:
         query["is_active"] = True
 
-    cursor = database.db.sessions.find(query).sort("login_time", -1)
+    cursor = database.db.sessions.find(query, {"_id": 0}).sort("login_time", -1)
     sessions = await cursor.to_list(length=50)
 
-    # Mark current session
-    auth_header = request.headers.get("authorization", "")
-    current_token_hash = None
-    if auth_header.startswith("Bearer "):
-        token = auth_header[7:]
-        current_token_hash = hash_string(token)
+    # 🔒 FIX: cookie-based current-session detection
+    current_token_hash = _current_session_token_hash(request, access_token)
 
     result = []
     for s in sessions:
@@ -237,12 +255,16 @@ async def revoke_all_user_sessions(
     """
     Revoke ALL active sessions for a user (emergency logout)
     Admin can revoke any user's sessions, users can revoke their own
+
+    🔒 FIX: Uniform 404 for unauthorized (no user enumeration). Also bumps
+    `credentials_invalidated_at` so existing JWTs (issued before this moment)
+    fail validation in `get_current_user` via the iat check.
     """
     is_admin = current_user.get("role") == "admin"
 
-    # Authorization: admin or own user
+    # Authorization: admin or own user — return 404 (not 403) to prevent enumeration
     if not is_admin and current_user.get("id") != user_id:
-        raise HTTPException(status_code=403, detail="Not authorized to revoke these sessions")
+        raise HTTPException(status_code=404, detail="User not found")
 
     # Get user info
     user = await database.db.users.find_one({"id": user_id})
@@ -261,16 +283,27 @@ async def revoke_all_user_sessions(
         }
     )
 
+    # 🔒 FIX: Invalidate ALL existing JWTs for this user — defense-in-depth.
+    # The session table is the source of truth, but `credentials_invalidated_at`
+    # is checked in get_current_user against token iat for tokens that bypass
+    # session lookup (legacy tokens, etc.).
+    await database.db.users.update_one(
+        {"id": user_id},
+        {"$set": {"credentials_invalidated_at": get_ist_now_isoformat()}}
+    )
+
     # Audit log
     await create_audit_log(
         action="all_sessions_revoked",
         resource_type="session",
+        resource_id=user_id,
         user=current_user,
         details={
             "target_user": user["username"],
             "revoked_count": result.modified_count,
             "revoked_by": current_user["username"]
-        }
+        },
+        ip_address=request.client.host if request.client else "unknown"
     )
 
     return {
@@ -282,19 +315,19 @@ async def revoke_all_user_sessions(
 @router.post("/sessions/update-activity")
 async def update_session_activity(
     request: Request,
+    access_token: Optional[str] = Cookie(default=None),
     current_user: dict = Depends(get_current_user)
 ):
     """
     Update last activity time for current session
     Called periodically from frontend to keep session alive
-    """
-    # Get session token from Authorization header
-    auth_header = request.headers.get("authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return {"message": "No token found"}
 
-    token = auth_header[7:]
-    token_hash = hash_string(token)
+    🔒 FIX: Uses httpOnly cookie token (was Authorization header — never set by frontend,
+    so this endpoint silently never updated activity).
+    """
+    token_hash = _current_session_token_hash(request, access_token)
+    if not token_hash:
+        return {"message": "No token found"}
 
     # Update last activity
     await database.db.sessions.update_one(

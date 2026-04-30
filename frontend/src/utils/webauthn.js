@@ -10,6 +10,10 @@ import axios from 'axios';
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || window.location.origin;
 
+// 🔒 SECURITY: Backend CSRF middleware requires this header on all authenticated mutations.
+// All webauthn axios calls MUST send it (raw axios doesn't inherit apiClient defaults).
+const CSRF_HEADERS = { 'X-Requested-With': 'XMLHttpRequest' };
+
 /**
  * Check if the browser and device support WebAuthn
  * @returns {boolean} True if WebAuthn is supported
@@ -77,7 +81,7 @@ export const registerBiometric = async (deviceName = null) => {
     const optionsResponse = await axios.post(
       `${API_BASE_URL}/api/auth/webauthn/register/options`,
       {},
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     const options = optionsResponse.data;
@@ -111,7 +115,7 @@ export const registerBiometric = async (deviceName = null) => {
         challenge: options.challenge,
         device_name: deviceName || getDefaultDeviceName()
       },
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     return {
@@ -169,7 +173,7 @@ export const loginBiometric = async (username) => {
     const optionsResponse = await axios.post(
       `${API_BASE_URL}/api/auth/webauthn/login/options`,
       { username: username.trim() },
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     const options = optionsResponse.data;
@@ -202,7 +206,7 @@ export const loginBiometric = async (username) => {
         credential,
         challenge: options.challenge
       },
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     const { user, access_token } = verificationResponse.data;
@@ -270,7 +274,7 @@ export const deleteCredential = async (credentialId) => {
   try {
     const response = await axios.delete(
       `${API_BASE_URL}/api/auth/webauthn/credentials/${credentialId}`,
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     return {
@@ -329,7 +333,7 @@ export const loginBiometricDiscoverable = async () => {
     const optionsResponse = await axios.post(
       `${API_BASE_URL}/api/auth/webauthn/login/options`,
       {},
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     const options = optionsResponse.data;
@@ -349,7 +353,7 @@ export const loginBiometricDiscoverable = async () => {
     const verificationResponse = await axios.post(
       `${API_BASE_URL}/api/auth/webauthn/login/complete`,
       { credential, challenge: options.challenge },
-      { withCredentials: true }
+      { withCredentials: true, headers: CSRF_HEADERS }
     );
 
     return {
