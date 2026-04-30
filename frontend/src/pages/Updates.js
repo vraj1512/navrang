@@ -6,6 +6,23 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── April 30, 2026 — Order Module Rebuild ────────────────────────────────────
+  {
+    date: '2026-04-30',
+    updates: [
+      { type: 'feat', title: 'Order Pipeline Navigation', desc: 'Order pages now have a live pipeline bar showing in-progress count, ready-for-pickup orders, and quick links to New Order, All Orders, Karigar View — just like the billing pipeline.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Form: Auto-save Draft', desc: 'The 5-step order form now auto-saves every 10 seconds. If you navigate away by accident, your draft order is restored when you come back.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Form: HSN Auto-fill', desc: 'When purity is selected (22K, 18K, Silver), the HSN code fills automatically. No more manual typing.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order List: Date & Status Filters', desc: 'Filter orders by Today / This Week / This Month with date pickers. Status filter pills show counts for each stage.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Templates', desc: 'Save any order structure as a template. One tap to reuse for repeat customers — great for regular bangle sets, chain orders, and ring designs.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Karigar Dashboard', desc: 'Artisans now have their own mobile-friendly view showing only their assigned work with one-tap status updates. No more phone calls asking what to work on.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Reports', desc: 'New reports page: monthly order trends, breakdown by purity and item type, karigar performance, and overdue orders list. Export to CSV.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Cloning', desc: 'Duplicate any order with one click for repeat customers. All items and customer details copy over — just adjust delivery date and confirm.', commit: '1c9ca26' },
+      { type: 'feat', title: 'Order Hub Redesign', desc: 'Order hub and dashboard rebuilt from scratch — urgency alerts for overdue orders, karigar workload chart, purity breakdown, and today\'s snapshot matching the billing hub quality.', commit: '1c9ca26' },
+      { type: 'fix', title: 'Order Templates Now Load and Save Correctly', desc: 'The Order Templates page was always showing an empty list, and creating or editing a template did nothing — silently failing every time. Root cause: the pages were not reading API responses correctly. Now fixed — templates load, create, edit, and delete work as expected.', commit: 'pending' },
+      { type: 'feat', title: 'Order Templates: Better Cards and Search', desc: 'Template cards now show item count, purity details (e.g. "22K Ring, 18K Bangle"), usage count, and category badge. Category filter tabs and instant search make it easy to find the right template. "Use Template" opens a new order pre-filled with the template items.', commit: 'pending' },
+    ]
+  },
   // ── April 28, 2026 (Session 2) — Image Upload Fixes ─────────────────────────
   {
     date: '2026-04-28',

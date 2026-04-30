@@ -62,6 +62,8 @@ const VoiceOrderEntry = lazy(() => import("./pages/orders/VoiceOrderEntry"));
 const ScanOrderEntry = lazy(() => import("./pages/orders/ScanOrderEntry"));
 const OrderTemplates = lazy(() => import("./pages/orders/OrderTemplates"));  // Phase 16
 const OrderTemplateForm = lazy(() => import("./pages/orders/OrderTemplateForm"));  // Phase 16
+const OrderKarigarView = lazy(() => import("./pages/orders/KarigarDashboard"));  // Karigar work view
+const OrderReports = lazy(() => import("./pages/orders/OrderReports"));  // Order reports & analytics
 
 // 🔍 Customer Portal - Phase 18
 const TrackOrder = lazy(() => import("./pages/TrackOrder"));
@@ -497,6 +499,26 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['orders']}>
                   <OrderTemplateForm />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Karigar Work View */}
+            <Route
+              path="/orders/karigar"
+              element={
+                <ProtectedRoute requiredModules={['orders']}>
+                  <OrderKarigarView />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Order Reports & Analytics */}
+            <Route
+              path="/orders/reports"
+              element={
+                <ProtectedRoute requiredModules={['orders']}>
+                  <OrderReports />
                 </ProtectedRoute>
               }
             />

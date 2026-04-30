@@ -721,21 +721,65 @@ async def get_order_metrics(
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
         if not hasattr(database.db, 'orders'):
-            return {"total": 0, "today": 0, "pending": 0, "in_progress": 0, "completed_today": 0, "avg_time": 0}
+            return {
+                "total": 0, "today": 0, "pending": 0, "in_progress": 0,
+                "completed_today": 0, "avg_time": 0,
+                "by_purity": [], "karigar_count": 0, "overdue_count": 0
+            }
 
         total = await database.db.orders.count_documents({"deleted_at": None})
         today = await database.db.orders.count_documents(
             {"created_at": {"$gte": today_start}, "deleted_at": None}
         )
         pending = await database.db.orders.count_documents(
-            {"status": "pending", "deleted_at": None}
+            {"status": "booked", "deleted_at": None}
         )
         in_progress = await database.db.orders.count_documents(
             {"status": "in_progress", "deleted_at": None}
         )
         completed_today = await database.db.orders.count_documents(
-            {"status": "completed", "completed_at": {"$gte": today_start}, "deleted_at": None}
+            {"status": "delivered", "delivered_at": {"$gte": today_start}, "deleted_at": None}
         )
+
+        # Overdue: expected_delivery_date < today AND not delivered/cancelled
+        today_date = get_ist_now().date().isoformat()
+        overdue_count = await database.db.orders.count_documents({
+            "deleted_at": None,
+            "status": {"$nin": ["delivered", "cancelled"]},
+            "expected_delivery_date": {"$lt": today_date}
+        })
+
+        # by_purity: aggregate items across all active orders, group by purity
+        purity_pipeline = [
+            {"$match": {"deleted_at": None}},
+            {"$unwind": "$items"},
+            {"$group": {
+                "_id": "$items.purity",
+                "count": {"$sum": 1},
+                "total_weight": {"$sum": {"$ifNull": ["$items.estimated_weight_grams", 0]}}
+            }},
+            {"$sort": {"count": -1}},
+            {"$project": {
+                "_id": 0,
+                "purity": "$_id",
+                "count": 1,
+                "total_weight": {"$round": ["$total_weight", 2]}
+            }}
+        ]
+        purity_results = await database.db.orders.aggregate(purity_pipeline).to_list(None)
+        # Filter out null purity entries
+        by_purity = [r for r in purity_results if r.get("purity")]
+
+        # karigar_count: distinct karigars who have at least one active assigned item
+        karigar_pipeline = [
+            {"$match": {"deleted_at": None, "status": {"$in": ["booked", "in_progress", "ready"]}}},
+            {"$unwind": "$items"},
+            {"$match": {"items.assigned_karigar_id": {"$ne": None, "$exists": True}}},
+            {"$group": {"_id": "$items.assigned_karigar_id"}},
+            {"$count": "karigar_count"}
+        ]
+        karigar_result = await database.db.orders.aggregate(karigar_pipeline).to_list(1)
+        karigar_count = karigar_result[0].get("karigar_count", 0) if karigar_result else 0
 
         return {
             "total": total,
@@ -743,9 +787,16 @@ async def get_order_metrics(
             "pending": pending,
             "in_progress": in_progress,
             "completed_today": completed_today,
-            "avg_time": 0
+            "avg_time": 0,
+            "by_purity": by_purity,
+            "karigar_count": karigar_count,
+            "overdue_count": overdue_count
         }
 
     except Exception as e:
         logging.error(f"Error fetching order metrics: {e}")
-        return {"total": 0, "today": 0, "pending": 0, "in_progress": 0, "completed_today": 0, "avg_time": 0}
+        return {
+            "total": 0, "today": 0, "pending": 0, "in_progress": 0,
+            "completed_today": 0, "avg_time": 0,
+            "by_purity": [], "karigar_count": 0, "overdue_count": 0
+        }

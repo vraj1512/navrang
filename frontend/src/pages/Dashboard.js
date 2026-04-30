@@ -220,6 +220,8 @@ const Dashboard = () => {
     { label: 'Voice Entry', path: '/orders/voice', icon: Mic, color: 'text-purple-700', category: 'Orders' },
     { label: 'Scan Entry', path: '/orders/scan', icon: ScanLine, color: 'text-indigo-600', category: 'Orders' },
     { label: 'Order Templates', path: '/orders/templates', icon: Copy, color: 'text-slate-600', category: 'Orders' },
+    { label: 'Karigar View', path: '/orders/karigar', icon: Users, color: 'text-orange-600', category: 'Orders' },
+    { label: 'Order Reports', path: '/orders/reports', icon: BarChart3, color: 'text-violet-600', category: 'Orders' },
     // Stock & Operations
     { label: 'Jewellery Entry', path: '/jewellery-entry', icon: Sparkles, color: 'text-pink-600', category: 'Operations' },
     { label: 'Settlement', path: '/settlement', icon: HandCoins, color: 'text-emerald-600', category: 'Operations' },
