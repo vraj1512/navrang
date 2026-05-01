@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -8,22 +8,103 @@ import {
   TrendingUp,
   Settings,
   Trash2,
+  Receipt,
+  FileText,
+  Clock,
+  Wallet,
+  ClipboardList,
+  List,
+  PlusCircle,
+  Copy,
+  Wrench,
+  BarChart2,
+  CreditCard,
+  Calendar,
+  Bell,
+  Gem,
+  BookOpen,
+  ArrowLeftRight,
+  RotateCcw,
+  ChevronDown,
 } from 'lucide-react';
 
-const navItems = [
+const navConfig = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
-  { label: 'POS', icon: ShoppingCart, path: '/pos' },
-  { label: 'Customers', icon: Users, path: '/customers' },
-  { label: 'Inventory', icon: Package, path: '/inventory' },
-  { label: 'Reports', icon: TrendingUp, path: '/reports' },
+  {
+    label: 'Billing',
+    icon: Receipt,
+    children: [
+      { label: 'POS', icon: ShoppingCart, path: '/pos' },
+      { label: 'Invoices', icon: FileText, path: '/invoices' },
+      { label: 'Pending Bills', icon: Clock, path: '/gst-queue' },
+      { label: 'Advance Money', icon: Wallet, path: '/advance-money' },
+    ],
+  },
+  {
+    label: 'Orders',
+    icon: ClipboardList,
+    children: [
+      { label: 'All Orders', icon: List, path: '/orders', exact: true },
+      { label: 'New Order', icon: PlusCircle, path: '/orders/new' },
+      { label: 'Templates', icon: Copy, path: '/orders/templates' },
+      { label: 'Karigar View', icon: Wrench, path: '/orders/karigar' },
+      { label: 'Reports', icon: BarChart2, path: '/orders/reports' },
+    ],
+  },
+  {
+    label: 'Customers',
+    icon: Users,
+    children: [
+      { label: 'Directory', icon: Users, path: '/customers', exact: true },
+      { label: 'Debits', icon: CreditCard, path: '/customer-debits' },
+      { label: 'Installments', icon: Calendar, path: '/customer-installments' },
+      { label: 'Reminders', icon: Bell, path: '/payment-reminders' },
+    ],
+  },
+  {
+    label: 'Inventory',
+    icon: Package,
+    children: [
+      { label: 'Stock', icon: Package, path: '/inventory' },
+      { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry' },
+      { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates' },
+      { label: 'Ledger', icon: BookOpen, path: '/ledger' },
+      { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement' },
+      { label: 'Returns', icon: RotateCcw, path: '/supplier-returns' },
+    ],
+  },
+  { label: 'Reports', icon: BarChart2, path: '/reports' },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
+function childIsActive(child, pathname) {
+  if (child.exact) return pathname === child.path;
+  return pathname === child.path || pathname.startsWith(child.path + '/');
+}
+
+function sectionHasActiveChild(children, pathname) {
+  return children.some(child => childIsActive(child, pathname));
+}
+
 export default function Sidebar() {
   const location = useLocation();
+  const [openSections, setOpenSections] = useState({});
+
+  // Auto-open section when a child route becomes active
+  useEffect(() => {
+    navConfig.forEach((item, i) => {
+      if (item.children && sectionHasActiveChild(item.children, location.pathname)) {
+        setOpenSections(prev => prev[i] ? prev : { ...prev, [i]: true });
+      }
+    });
+  }, [location.pathname]);
+
+  const toggleSection = (index) => {
+    setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));
+  };
 
   return (
-    <aside className="hidden md:flex flex-col w-48 min-h-screen bg-[#1E293B] text-white flex-shrink-0">
+    <aside className="hidden md:flex flex-col w-52 min-h-screen bg-[#1E293B] text-white flex-shrink-0">
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10">
         <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">NJ</span>
@@ -31,30 +112,77 @@ export default function Sidebar() {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 py-4 px-2 flex flex-col gap-1">
-        {navItems.map(({ label, icon: Icon, path }) => {
-          const isActive = path === '/'
+      <nav className="flex-1 py-4 px-2 flex flex-col gap-0.5 overflow-y-auto scrollbar-hide">
+        {navConfig.map((item, index) => {
+          if (item.children) {
+            const isOpen = !!openSections[index];
+            const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+            return (
+              <div key={index}>
+                <button
+                  onClick={() => toggleSection(index)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                    hasActiveChild
+                      ? 'bg-emerald-600/20 text-emerald-400'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <item.icon size={16} />
+                  <span className="flex-1 text-left">{item.label}</span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 opacity-60 ${isOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
+                    {item.children.map(child => {
+                      const isActive = childIsActive(child, location.pathname);
+                      return (
+                        <Link
+                          key={child.path}
+                          to={child.path}
+                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+                            isActive
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                          }`}
+                        >
+                          <child.icon size={13} />
+                          {child.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          // Simple flat item
+          const isActive = item.path === '/'
             ? location.pathname === '/'
-            : location.pathname.startsWith(path);
+            : location.pathname.startsWith(item.path);
           return (
             <Link
-              key={path}
-              to={path}
+              key={item.path}
+              to={item.path}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-emerald-600 text-white'
                   : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Icon size={16} />
-              {label}
+              <item.icon size={16} />
+              {item.label}
             </Link>
           );
         })}
       </nav>
 
       {/* Trash at bottom */}
-      <div className="px-2 pb-4">
+      <div className="px-2 pb-4 border-t border-white/10 pt-2">
         <Link
           to="/trash"
           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
