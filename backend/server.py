@@ -146,6 +146,10 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
     EXEMPT_PREFIXES = ("/api/delivery/", "/api/auth/", "/health")
 
     async def dispatch(self, request, call_next):
+        # Always pass OPTIONS preflight requests through so CORS middleware
+        # can respond with the correct headers before the browser retries.
+        if request.method == "OPTIONS":
+            return await call_next(request)
         # Only inspect requests that explicitly ask for IE1 data
         firm_id = request.query_params.get("firm_id", "NJ")
         if firm_id == "IE1":

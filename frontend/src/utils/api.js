@@ -99,7 +99,14 @@ const apiClient = axios.create({
 // Endpoints that don't know about firm_id will safely ignore the extra param.
 apiClient.interceptors.request.use((config) => {
   if (config.method === 'get' || config.method === 'GET') {
-    config.params = { ...config.params, firm_id: _currentFirmId };
+    // Only inject firm_id if not already present in URL string or params object.
+    // Components that append ?firm_id= directly to the URL string would otherwise
+    // produce duplicates like ?firm_id=IE1&firm_id=IE1.
+    const urlHasFirmId = typeof config.url === 'string' && config.url.includes('firm_id=');
+    const paramsHasFirmId = config.params && config.params.firm_id;
+    if (!urlHasFirmId && !paramsHasFirmId) {
+      config.params = { ...config.params, firm_id: _currentFirmId };
+    }
   }
   if (_firmToken) {
     config.headers = { ...config.headers, 'X-Firm-Token': _firmToken };
