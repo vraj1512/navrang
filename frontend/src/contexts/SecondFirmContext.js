@@ -1,13 +1,18 @@
 import React, { createContext, useState, useContext } from 'react';
 import { setApiFirmId } from '../utils/api';
 
-const FIRM_CODE = process.env.REACT_APP_SECOND_FIRM_CODE || '';
+// Only the SHA-256 hash of the passcode is stored — the actual digits never appear here.
+const FIRM_HASH = process.env.REACT_APP_SECOND_FIRM_HASH || '';
 const _SK = '_ie1';
 
-// Encode with a timestamp component so every stored value is unique (harder to guess/forge).
 const _encode = () => btoa('_nj_ie1_' + Date.now().toString(36));
-// Decode: just check that the stored value decodes to something containing our marker.
 const _decode = (v) => { try { return atob(v || '').includes('_nj_ie1_'); } catch { return false; } };
+
+// Hash whatever the user types using the browser's built-in Web Crypto API (SHA-256).
+const _hashInput = async (input) => {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+};
 
 const SecondFirmContext = createContext();
 
@@ -17,50 +22,48 @@ export const useSecondFirm = () => {
   return ctx;
 };
 
-// Clear autoDraft keys belonging to a given firm so stale drafts don't bleed across firms.
 const _clearDraftsForFirm = (firmId) => {
   try {
     Object.keys(localStorage)
       .filter(k => k.startsWith('draft_') && k.includes(`_${firmId}_`))
       .forEach(k => localStorage.removeItem(k));
-  } catch { /* ignore quota / private browsing */ }
+  } catch { /* ignore */ }
 };
 
 export const SecondFirmProvider = ({ children }) => {
-  // Initialize from localStorage (survives mobile app backgrounding).
-  // Also initialize api.js firm state synchronously so the first API call
-  // already carries the correct firm_id.
   const [active, setActive] = useState(() => {
     const stored = _decode(localStorage.getItem(_SK));
     setApiFirmId(stored ? 'IE1' : 'NJ');
     return stored;
   });
 
-  const activateSecondFirm = (code) => {
-    if (FIRM_CODE && code === FIRM_CODE) {
+  // Returns true on correct passcode, false otherwise.
+  const activateSecondFirm = async (code) => {
+    if (!FIRM_HASH) return false;
+    const inputHash = await _hashInput(code);
+    if (inputHash === FIRM_HASH) {
       localStorage.setItem(_SK, _encode());
       setActive(true);
       setApiFirmId('IE1');
-      // Remove any leftover NJ drafts so they don't surface in IE1 context.
       _clearDraftsForFirm('NJ');
       return true;
     }
     return false;
   };
 
-  const deactivateSecondFirm = (code) => {
-    if (FIRM_CODE && code === FIRM_CODE) {
+  const deactivateSecondFirm = async (code) => {
+    if (!FIRM_HASH) return false;
+    const inputHash = await _hashInput(code);
+    if (inputHash === FIRM_HASH) {
       localStorage.removeItem(_SK);
       setActive(false);
       setApiFirmId('NJ');
-      // Remove any leftover IE1 drafts so they don't surface in NJ context.
       _clearDraftsForFirm('IE1');
       return true;
     }
     return false;
   };
 
-  // Passcode-free clear — called on logout so session doesn't bleed into next login.
   const clearSecondFirmMode = () => {
     localStorage.removeItem(_SK);
     setActive(false);

@@ -8,10 +8,13 @@ COPY package*.json ./
 # Install dependencies with legacy peer deps to handle React 19
 RUN npm ci --legacy-peer-deps
 
-# Copy environment file first
-COPY .env .env
+# Accept build-time env vars (injected from docker-compose build args)
+ARG REACT_APP_BACKEND_URL
+ARG REACT_APP_SECOND_FIRM_HASH
+ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
+ENV REACT_APP_SECOND_FIRM_HASH=$REACT_APP_SECOND_FIRM_HASH
 
-# Copy all files
+# Copy all files (no .env needed — vars injected above)
 COPY . .
 
 # Build without source maps (prevents source code exposure in production)
