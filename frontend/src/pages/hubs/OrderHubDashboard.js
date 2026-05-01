@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { get } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { Card } from '../../components/ui/card';
 import {
   Package,
@@ -24,6 +25,7 @@ import {
  */
 const OrderHubDashboard = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
 
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
@@ -47,9 +49,9 @@ const OrderHubDashboard = () => {
     else setLoading(true);
 
     const [metricsRes, summaryRes, karigarRes] = await Promise.all([
-      get('/analytics/order-metrics').catch(() => ({ data: null })),
-      get('/orders/dashboard/summary').catch(() => ({ data: null })),
-      get('/orders/dashboard/by-karigar').catch(() => ({ data: null }))
+      get('/analytics/order-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: null })),
+      get('/orders/dashboard/summary', { params: { firm_id: currentFirmId } }).catch(() => ({ data: null })),
+      get('/orders/dashboard/by-karigar', { params: { firm_id: currentFirmId } }).catch(() => ({ data: null }))
     ]);
 
     // Merge analytics + summary for richer data

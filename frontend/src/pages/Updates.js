@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 1, 2026 — IE1 Second Firm Mode ───────────────────────────────────────
+  {
+    date: '2026-05-01',
+    updates: [
+      { type: 'feat', title: 'IE1 Second Firm Mode', desc: 'Hidden second firm (IE1) accessible via triple-click + passcode. IE1 invoices, orders, advances, and debits are completely separate from Navrang Jewellers. Shared customers and inventory. Triple-click the version number at the bottom of the sidebar to activate.', commit: 'ie1-mode' },
+    ]
+  },
   // ── May 1, 2026 — Sidebar Navigation Overhaul ────────────────────────────────
   {
     date: '2026-05-01',

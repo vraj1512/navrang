@@ -212,6 +212,7 @@ async def get_supplier_activity_report(
 @limiter.limit("5/minute")
 async def get_overdue_summary(
     request: Request,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_report_access)
 ):
     """
@@ -221,38 +222,44 @@ async def get_overdue_summary(
     - Total outstanding amounts
     """
     try:
+        # Build firm filter
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
         # Overdue debits
         overdue_debits = await database.db.customer_debits.count_documents({
-            "status": "overdue"
+            "status": "overdue", **firm_filter
         })
-        
+
         overdue_debits_pipeline = [
-            {"$match": {"status": "overdue"}},
+            {"$match": {"status": "overdue", **firm_filter}},
             {"$group": {
                 "_id": None,
                 "total_amount": {"$sum": "$remaining_amount"}
             }}
         ]
-        
+
         debits_result = await database.db.customer_debits.aggregate(overdue_debits_pipeline).to_list(1)
         debits_total = debits_result[0]["total_amount"] if debits_result else 0
-        
+
         # Overdue installments
         overdue_schedules = await database.db.installment_schedules.count_documents({
-            "status": "overdue"
+            "status": "overdue", **firm_filter
         })
-        
+
         overdue_schedules_pipeline = [
-            {"$match": {"status": "overdue"}},
+            {"$match": {"status": "overdue", **firm_filter}},
             {"$group": {
                 "_id": None,
                 "total_amount": {"$sum": {"$subtract": ["$due_amount", {"$ifNull": ["$paid_amount", 0]}]}}
             }}
         ]
-        
+
         schedules_result = await database.db.installment_schedules.aggregate(overdue_schedules_pipeline).to_list(1)
         schedules_total = schedules_result[0]["total_amount"] if schedules_result else 0
-        
+
         return {
             "overdue_debits": {
                 "count": overdue_debits,
@@ -264,7 +271,7 @@ async def get_overdue_summary(
             },
             "grand_total_overdue": debits_total + schedules_total
         }
-        
+
     except Exception as e:
         logging.error(f"Overdue summary report failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
@@ -276,6 +283,7 @@ async def get_payment_collection_report(
     request: Request,
     start_date: str,
     end_date: str,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_report_access)
 ):
     """
@@ -285,10 +293,17 @@ async def get_payment_collection_report(
     - Daily collection trend
     """
     try:
+        # Build firm filter
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
         # Debit payments
         debit_payments_pipeline = [
             {"$match": {
-                "payment_date": {"$gte": start_date, "$lte": end_date}
+                "payment_date": {"$gte": start_date, "$lte": end_date},
+                **firm_filter
             }},
             {"$group": {
                 "_id": "$payment_method",
@@ -296,13 +311,14 @@ async def get_payment_collection_report(
                 "total": {"$sum": "$payment_amount"}
             }}
         ]
-        
+
         debit_payments = await database.db.customer_debit_payments.aggregate(debit_payments_pipeline).to_list(10)
-        
+
         # Installment payments
         installment_payments_pipeline = [
             {"$match": {
-                "payment_date": {"$gte": start_date, "$lte": end_date}
+                "payment_date": {"$gte": start_date, "$lte": end_date},
+                **firm_filter
             }},
             {"$group": {
                 "_id": "$payment_type",
@@ -310,14 +326,14 @@ async def get_payment_collection_report(
                 "total": {"$sum": "$amount"}
             }}
         ]
-        
+
         installment_payments = await database.db.installment_payments.aggregate(installment_payments_pipeline).to_list(10)
-        
+
         total_collected = (
             sum(p["total"] for p in debit_payments) +
             sum(p["total"] for p in installment_payments)
         )
-        
+
         return {
             "period": {
                 "start": start_date,
@@ -333,7 +349,7 @@ async def get_payment_collection_report(
                 "total": sum(p["total"] for p in installment_payments)
             }
         }
-        
+
     except Exception as e:
         logging.error(f"Payment collection report failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")

@@ -2,8 +2,9 @@
 Payment Reminders API Routes
 Customer payment reminder scheduling and tracking
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from typing import Optional
 import logging
 
 from app import database
@@ -57,10 +58,19 @@ async def get_pending_reminders(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get payment reminders with pagination and status filter"""
     query = {"status": status} if status else {}
+
+    # Build firm filter
+    if firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": firm_id}
+
+    query.update(firm_filter)
 
     result = await paginate_results(
         collection=database.db.payment_reminders,
@@ -77,21 +87,33 @@ async def get_pending_reminders(
 
 @router.get("/payment-reminders/due-today")
 async def get_due_today_reminders(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get payment reminders due today (including those pending retry)"""
     today = get_ist_now().date().isoformat()
-    
-    # Query for items due today or earlier that are pending/failed and not max retried
+
+    # Build firm filter
+    if firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": firm_id}
+
+    # Query for items due today or earlier that are pending/failed and not max retried.
+    # Use $and to combine the retry $or with the firm $or safely (avoids key collision).
+    retry_clause = {"$or": [
+        {"retry_count": {"$exists": False}},  # Never tried
+        {"retry_count": {"$lt": 3}}           # Still have retries left
+    ]}
     reminders = await database.db.payment_reminders.find({
-        "due_date": {"$lte": today},
-        "status": {"$in": ["pending", "failed"]}, 
-        "$or": [
-            {"retry_count": {"$exists": False}},  # Never tried
-            {"retry_count": {"$lt": 3}}  # Still have retries left
+        "$and": [
+            {"due_date": {"$lte": today}},
+            {"status": {"$in": ["pending", "failed"]}},
+            retry_clause,
+            firm_filter,
         ]
     }).sort("due_date", 1).limit(100).to_list(length=100)
-    
+
     return [PaymentReminder(**reminder) for reminder in reminders]
 
 @router.put("/payment-reminders/{reminder_id}/mark-sent")

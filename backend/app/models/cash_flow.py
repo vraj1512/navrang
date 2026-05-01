@@ -66,6 +66,8 @@ class CashFlowEntryBase(BaseModel):
     reference: Optional[str] = Field(None, max_length=200, description="Reference number or note")
     description: Optional[str] = Field(None, max_length=500, description="Description of transaction")
     entry_date: Optional[str] = Field(None, description="Date of entry (defaults to now)")
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
 
 class CashFlowEntryCreate(CashFlowEntryBase):

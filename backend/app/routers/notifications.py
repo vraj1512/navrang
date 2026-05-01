@@ -4,6 +4,7 @@ Unified notifications for approvals and payment reminders
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.utils.datetime_utils import get_ist_now
+from typing import Optional
 import logging
 
 from app import database
@@ -102,19 +103,27 @@ async def trigger_notification_refresh(
 
 @router.get("/notifications")
 async def get_all_notifications(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get all notifications: pending approvals + payment reminders"""
     try:
-        # Get pending approvals
+        # Build firm filter for payment reminders
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
+        # Get pending approvals (approvals are NJ-only/shared — no firm filter)
         approvals_cursor = database.db.pending_approvals.find({"status": "pending"}).sort("submitted_at", -1)
         approvals = await approvals_cursor.to_list(length=100)
 
-        # Get pending payment reminders (due today or overdue)
+        # Get pending payment reminders (due today or overdue), scoped to firm
         today = get_ist_now().date().isoformat()
         reminders_cursor = database.db.payment_reminders.find({
             "status": {"$in": ["pending", "sent"]},
-            "due_date": {"$lte": today}
+            "due_date": {"$lte": today},
+            **firm_filter
         }).sort("due_date", 1)
         reminders = await reminders_cursor.to_list(length=100)
 

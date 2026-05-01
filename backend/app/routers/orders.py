@@ -144,19 +144,19 @@ async def release_inventory_for_order(order_id: str, current_user: dict, session
         if not use_external_session:
             await session.end_session()
 
-async def generate_order_number() -> str:
+async def generate_order_number(firm_id: str = "NJ") -> str:
     """
     🔒 P0 FIX: Generate unique order number using atomic counter
-    
+
     THREAD-SAFE: Uses MongoDB's atomic find_one_and_update to prevent race conditions
     Example: Two simultaneous orders will get NJ-2026-0100 and NJ-2026-0101 (never duplicates)
+    Firm-scoped: NJ and IE1 each have their own independent counter sequence.
     """
     from pymongo import ReturnDocument
-    
+
     year = date.today().year
-    prefix = f"NJ-{year}-"
-    counter_id = f"order_number_{year}"
-    
+    counter_id = f"order_number_{year}_{firm_id}"
+
     # ✅ ATOMIC INCREMENT - guaranteed unique across concurrent requests
     counter_doc = await database.db.counters.find_one_and_update(
         {"_id": counter_id},
@@ -164,23 +164,26 @@ async def generate_order_number() -> str:
         upsert=True,  # Create if doesn't exist
         return_document=ReturnDocument.AFTER
     )
-    
+
     sequence_number = counter_doc["sequence"]
-    return f"{prefix}{sequence_number:04d}"
+    if firm_id == "IE1":
+        return f"IE1-{year}-{sequence_number:04d}"
+    else:
+        return f"NJ-{year}-{sequence_number:04d}"
 
 
-async def generate_receipt_number() -> str:
+async def generate_receipt_number(firm_id: str = "NJ") -> str:
     """
     🔒 P0 FIX: Generate unique receipt number using atomic counter
-    
+
     THREAD-SAFE: Uses MongoDB's atomic find_one_and_update to prevent race conditions
+    Firm-scoped: NJ and IE1 each have their own independent receipt counter sequence.
     """
     from pymongo import ReturnDocument
-    
+
     year = date.today().year
-    prefix = f"JC-{year}-"
-    counter_id = f"receipt_number_{year}"
-    
+    counter_id = f"receipt_number_{year}_{firm_id}"
+
     # ✅ ATOMIC INCREMENT - guaranteed unique
     counter_doc = await database.db.counters.find_one_and_update(
         {"_id": counter_id},
@@ -188,9 +191,12 @@ async def generate_receipt_number() -> str:
         upsert=True,
         return_document=ReturnDocument.AFTER
     )
-    
+
     sequence_number = counter_doc["sequence"]
-    return f"{prefix}{sequence_number:04d}"
+    if firm_id == "IE1":
+        return f"IE1-RC-{year}-{sequence_number:04d}"
+    else:
+        return f"JC-{year}-{sequence_number:04d}"
 
 
 async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> float:
@@ -301,7 +307,8 @@ async def create_order(
         async with session.start_transaction():
             try:
                 # Generate order number (atomic counter - already thread-safe)
-                order_number = await generate_order_number()
+                order_firm_id = order_data.firm_id or "NJ"
+                order_number = await generate_order_number(firm_id=order_firm_id)
 
                 # Process items and lock rates
                 order_items = []
@@ -375,6 +382,7 @@ async def create_order(
                 # Create order (INSIDE TRANSACTION)
                 order = Order(
                     order_number=order_number,
+                    firm_id=order_firm_id,
                     customer_id=customer_id,
                     customer_name=order_data.customer_name,
                     customer_phone=order_data.customer_phone,
@@ -414,7 +422,7 @@ async def create_order(
 
                 # Record advance payment if provided (INSIDE TRANSACTION)
                 if order_data.advance_amount and order_data.advance_amount > 0:
-                    receipt_number = await generate_receipt_number()
+                    receipt_number = await generate_receipt_number(firm_id=order_firm_id)
 
                     payment = OrderPayment(
                         order_id=order.id,
@@ -609,6 +617,7 @@ async def list_orders(
     to_date: Optional[str] = None,
     sort_by: str = "created_at",
     sort_order: int = -1,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -619,11 +628,19 @@ async def list_orders(
     - customer_phone: Phone number filter
     - customer_name: Name search (partial match)
     - from_date/to_date: Date range filter
+    - firm_id: NJ (default) or IE1
     """
     # SECURITY: Validate sort_by field against whitelist
     validate_field_name(sort_by, ALLOWED_ORDER_SORT_FIELDS)
 
     query = {"deleted_at": None}
+
+    # Firm filter: NJ is the default and includes legacy records without firm_id
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
+    else:
+        query["firm_id"] = resolved_firm_id
 
     if status:
         query["status"] = status
@@ -1382,7 +1399,7 @@ async def record_payment(
 
     # SECURITY: Generate receipt number AFTER successful atomic update
     # This prevents receipt number gaps when payment recording fails
-    receipt_number = await generate_receipt_number()
+    receipt_number = await generate_receipt_number(firm_id=order.get("firm_id") or "NJ")
 
     previous_paid = float(updated_order["total_paid"]) - payment_amount
     balance_after = float(updated_order.get("balance_remaining", 0))
@@ -1791,6 +1808,7 @@ async def confirm_delivery(
 async def get_sales_analytics(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -1812,9 +1830,17 @@ async def get_sales_analytics(
     if not start_date:
         start_date = (datetime.now() - timedelta(days=30)).isoformat()
 
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
     query = {
         "deleted_at": None,
-        "order_date": {"$gte": start_date, "$lte": end_date}
+        "order_date": {"$gte": start_date, "$lte": end_date},
+        **firm_filter
     }
 
     orders = await database.db.orders.find(query).to_list(length=10000)
@@ -2253,6 +2279,7 @@ async def mark_item_complete(
 
 @router.get("/orders/dashboard/summary", response_model=OrderSummary)
 async def get_order_summary(
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get order dashboard summary"""
@@ -2260,9 +2287,16 @@ async def get_order_summary(
     week_end = today + timedelta(days=7)
     month_end = today + timedelta(days=30)
 
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_match = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_match = {"firm_id": resolved_firm_id}
+
     # Status counts
     pipeline = [
-        {"$match": {"deleted_at": None}},
+        {"$match": {"deleted_at": None, **firm_match}},
         {"$group": {
             "_id": "$status",
             "count": {"$sum": 1},
@@ -2318,7 +2352,8 @@ async def get_order_summary(
         "expected_delivery_date": {
             "$gte": today.isoformat(),
             "$lte": week_end.isoformat()
-        }
+        },
+        **firm_match
     })
 
     summary.due_this_month = await database.db.orders.count_documents({
@@ -2327,14 +2362,16 @@ async def get_order_summary(
         "expected_delivery_date": {
             "$gte": today.isoformat(),
             "$lte": month_end.isoformat()
-        }
+        },
+        **firm_match
     })
 
     # Overdue
     summary.overdue = await database.db.orders.count_documents({
         "deleted_at": None,
         "status": {"$nin": ["delivered", "cancelled"]},
-        "expected_delivery_date": {"$lt": today.isoformat()}
+        "expected_delivery_date": {"$lt": today.isoformat()},
+        **firm_match
     })
     summary.overdue_count = summary.overdue  # Duplicate for frontend compatibility
 
@@ -2342,14 +2379,16 @@ async def get_order_summary(
     summary.low_advance_orders = await database.db.orders.count_documents({
         "deleted_at": None,
         "status": {"$nin": ["delivered", "cancelled"]},
-        "payment_percentage": {"$lt": 30}
+        "payment_percentage": {"$lt": 30},
+        **firm_match
     })
 
     # Calculate inventory weight by purity from active orders
     inventory_pipeline = [
         {"$match": {
             "deleted_at": None,
-            "status": {"$in": ["booked", "in_progress"]}
+            "status": {"$in": ["booked", "in_progress"]},
+            **firm_match
         }},
         {"$unwind": "$items"},
         {"$group": {
@@ -2389,11 +2428,19 @@ async def get_order_summary(
 async def get_orders_due_soon(
     days: int = Query(7, ge=1, le=30),
     limit: int = Query(20, ge=1, le=100),
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get orders due within the next N days"""
     today = date.today()
     end_date = today + timedelta(days=days)
+
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
 
     orders = await database.db.orders.find({
         "deleted_at": None,
@@ -2401,7 +2448,8 @@ async def get_orders_due_soon(
         "expected_delivery_date": {
             "$gte": (today - timedelta(days=7)).isoformat(),  # Include week overdue
             "$lte": end_date.isoformat()
-        }
+        },
+        **firm_filter
     }).sort("expected_delivery_date", 1).limit(limit).to_list(None)
 
     result = []
@@ -2450,6 +2498,7 @@ async def get_orders_due_soon(
 @router.get("/orders/dashboard/by-karigar")
 async def get_orders_by_karigar(
     karigar_id: Optional[str] = None,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """Get order items grouped by karigar assignment"""
@@ -2457,9 +2506,17 @@ async def get_orders_by_karigar(
     if current_user.get("role") == UserRole.KARIGAR:
         karigar_id = current_user["id"]
 
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
     match_stage = {
         "deleted_at": None,
-        "status": {"$in": ["booked", "in_progress"]}
+        "status": {"$in": ["booked", "in_progress"]},
+        **firm_filter
     }
 
     pipeline = [
@@ -2511,6 +2568,7 @@ async def get_orders_by_karigar(
 
 @router.get("/orders/today-stats")
 async def get_order_today_stats(
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -2525,11 +2583,19 @@ async def get_order_today_stats(
     """
     today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
     # Today's booked orders + total value (single aggregation)
     today_pipeline = await database.db.orders.aggregate([
         {"$match": {
             "created_at": {"$gte": today_start},
-            "deleted_at": None
+            "deleted_at": None,
+            **firm_filter
         }},
         {"$group": {
             "_id": None,
@@ -2542,17 +2608,18 @@ async def get_order_today_stats(
 
     # All-time in_progress and ready counts (efficient countDocuments)
     in_progress_count = await database.db.orders.count_documents(
-        {"status": "in_progress", "deleted_at": None}
+        {"status": "in_progress", "deleted_at": None, **firm_filter}
     )
     ready_count = await database.db.orders.count_documents(
-        {"status": "ready", "deleted_at": None}
+        {"status": "ready", "deleted_at": None, **firm_filter}
     )
 
     # Delivered today (status set to delivered + delivered_at >= today_start)
     delivered_today = await database.db.orders.count_documents({
         "status": "delivered",
         "delivered_at": {"$gte": today_start},
-        "deleted_at": None
+        "deleted_at": None,
+        **firm_filter
     })
 
     return {
@@ -2589,8 +2656,9 @@ async def clone_order(
     if not original:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    # Generate a fresh order number
-    new_order_number = await generate_order_number()
+    # Generate a fresh order number (same firm as original)
+    clone_firm_id = original.get("firm_id") or "NJ"
+    new_order_number = await generate_order_number(firm_id=clone_firm_id)
 
     now_iso = get_ist_now_isoformat()
     new_id = str(uuid.uuid4())
@@ -2614,6 +2682,7 @@ async def clone_order(
         # Identity
         "id": new_id,
         "order_number": new_order_number,
+        "firm_id": clone_firm_id,
         # Customer fields
         "customer_id": original.get("customer_id"),
         "customer_name": original.get("customer_name"),

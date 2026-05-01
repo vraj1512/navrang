@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import {
   BarChart3,
@@ -164,6 +165,7 @@ const ItemTypeBarChart = ({ data }) => {
 
 const OrderReports = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [rangeKey, setRangeKey] = useState('this_month');
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
@@ -267,7 +269,7 @@ const OrderReports = () => {
 
   const fetchOrderMetrics = useCallback(async () => {
     try {
-      const res = await get('/analytics/order-metrics');
+      const res = await get(`/analytics/order-metrics?firm_id=${currentFirmId}`);
       if (res && res.data) {
         setOrderMetrics(res.data);
       }
@@ -277,7 +279,7 @@ const OrderReports = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentFirmId]);
 
   const fetchAllOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -286,6 +288,7 @@ const OrderReports = () => {
       const params = new URLSearchParams({ page: 1, page_size: 500 });
       if (range.from_date) params.set('from_date', range.from_date);
       if (range.to_date) params.set('to_date', range.to_date);
+      params.set('firm_id', currentFirmId);
       const res = await get(`/orders?${params.toString()}`);
       if (res && res.data) {
         const orders = res.data.orders || res.data.items || [];
@@ -310,17 +313,17 @@ const OrderReports = () => {
 
   const fetchSummary = useCallback(async () => {
     try {
-      const res = await get('/orders/dashboard/summary');
+      const res = await get(`/orders/dashboard/summary?firm_id=${currentFirmId}`);
       if (res && res.data) setSummary(res.data);
     } catch (err) {
       console.error('dashboard/summary error:', err);
     }
-  }, []);
+  }, [currentFirmId]);
 
   const fetchKarigar = useCallback(async () => {
     setKarigarLoading(true);
     try {
-      const res = await get('/orders/dashboard/by-karigar');
+      const res = await get(`/orders/dashboard/by-karigar?firm_id=${currentFirmId}`);
       if (res && res.data) {
         const list = Array.isArray(res.data) ? res.data : [];
         setKarigarData(list);
@@ -332,7 +335,7 @@ const OrderReports = () => {
     } finally {
       setKarigarLoading(false);
     }
-  }, []);
+  }, [currentFirmId]);
 
   useEffect(() => {
     fetchOrderMetrics();

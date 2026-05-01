@@ -3,7 +3,8 @@ Purge Router - Data cleanup for settled suppliers
 
 Handles permanent deletion of all data for suppliers with zero balance.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Optional
 from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
@@ -695,11 +696,18 @@ _TRASH_COLLECTION_META = {
 
 @router.get("/trash")
 async def get_trash(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
     Returns ALL soft-deleted records across all collections, grouped by type.
     """
+    # Build firm filter for orders (only firm-scoped collection in trash)
+    if firm_id == "NJ":
+        orders_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        orders_firm_filter = {"firm_id": firm_id}
+
     items = []
     by_type = {}
 
@@ -708,8 +716,12 @@ async def get_trash(
         type_label, primary_field, secondary_field, extra_field = meta
 
         collection = database.db[collection_name]
+        # Orders are firm-scoped; all other trash collections are NJ-only/shared
+        base_query = {"deleted_at": {"$ne": None}}
+        if collection_name == "orders":
+            base_query.update(orders_firm_filter)
         deleted_records = await collection.find(
-            {"deleted_at": {"$ne": None}},
+            base_query,
             {"_id": 0}
         ).to_list(None)
 

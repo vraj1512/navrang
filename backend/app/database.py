@@ -349,6 +349,17 @@ async def create_database_indexes():
             name="idx_invoices_customer_active_date"
         )
 
+        # ====================================================================
+        # Firm-scoped indexes for IE1 multi-firm support
+        # Records without firm_id are treated as "NJ" (backward-compat rule)
+        # ====================================================================
+        await safe_create_index(db.invoices, [("firm_id", 1), ("created_at", -1)], name="idx_invoices_firm_created")
+        await safe_create_index(db.orders, [("firm_id", 1), ("created_at", -1)], name="idx_orders_firm_created")
+        await safe_create_index(db.advances, [("firm_id", 1), ("customer_id", 1)], name="idx_advances_firm_customer")
+        await safe_create_index(db.customer_debits, [("firm_id", 1), ("customer_id", 1)], name="idx_debits_firm_customer")
+        await safe_create_index(db.installment_plans, [("firm_id", 1), ("customer_id", 1)], name="idx_installments_firm_customer")
+        await safe_create_index(db.cash_flow_entries, [("firm_id", 1), ("created_at", -1)], name="idx_cashflow_firm_created")
+
         # Advances collection
         await safe_create_index(db.advances, "id", unique=True, name="idx_advances_id")
         await safe_create_index(db.advances, "customer_id", name="idx_advances_customer_id")

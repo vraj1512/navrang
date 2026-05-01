@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, ArrowRight, Receipt, Users } from 'lucide-react';
 import { get } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 /**
  * 🔍 GLOBAL SEARCH COMPONENT
@@ -21,6 +22,7 @@ import { get } from '../utils/api';
  */
 const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [searchQuery, setSearchQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
@@ -132,10 +134,10 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
     apiTimerRef.current = setTimeout(async () => {
       setApiLoading(true);
       try {
-        const q = encodeURIComponent(searchQuery.trim());
+        const q = searchQuery.trim();
         const [invRes, custRes] = await Promise.all([
-          get(`/invoices/search?q=${q}`, { signal: controller.signal }).catch(() => []),
-          get(`/customers?search=${q}&page_size=5`, { signal: controller.signal }).catch(() => ({ customers: [] })),
+          get('/invoices/search', { params: { q, firm_id: currentFirmId }, signal: controller.signal }).catch(() => []),
+          get('/customers', { params: { search: q, page_size: 5 }, signal: controller.signal }).catch(() => ({ customers: [] })),
         ]);
         if (controller.signal.aborted) return;
         const rawInvoices = (Array.isArray(invRes) ? invRes : invRes?.data || []);

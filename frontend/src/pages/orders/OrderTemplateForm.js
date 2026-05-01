@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
   Plus,
   Trash2,
@@ -37,6 +38,7 @@ const OrderTemplateForm = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
+  const { currentFirmId } = useSecondFirm();
 
   const [loadingTemplate, setLoadingTemplate] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -131,7 +133,7 @@ const OrderTemplateForm = () => {
 
     setSaving(true);
     try {
-      const payload = { ...formData, items: validItems };
+      const payload = { ...formData, items: validItems, firm_id: currentFirmId };
       const res = isEdit
         ? await patch(`/order-templates/${id}`, payload)
         : await post('/order-templates', payload);

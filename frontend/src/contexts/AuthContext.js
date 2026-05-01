@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { setLoggingOut } from '../utils/api';
+import { setLoggingOut, setApiFirmId } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -168,9 +168,11 @@ export const AuthProvider = ({ children }) => {
       'biometric_setup_prompted',
       'dismissedNotifications',
       'nj_extended_session',
-      'device_lock_registered'
+      'device_lock_registered',
+      '_ie1'
     ];
     uiKeys.forEach(key => localStorage.removeItem(key));
+    setApiFirmId('NJ');
     sessionStorage.clear();
 
     // Note: httpOnly cookie is cleared by backend

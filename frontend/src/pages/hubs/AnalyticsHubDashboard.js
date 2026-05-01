@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { Card } from '../../components/ui/card';
 import { BarChart3, TrendingUp, TrendingDown, FileText, IndianRupee, Users, PieChart } from 'lucide-react';
 
@@ -10,6 +11,7 @@ import { BarChart3, TrendingUp, TrendingDown, FileText, IndianRupee, Users, PieC
  */
 const AnalyticsHubDashboard = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
     totalCashPending: 0,
@@ -30,7 +32,7 @@ const AnalyticsHubDashboard = () => {
   const fetchAnalyticsData = async () => {
     setLoading(true);
     try {
-      const metricsRes = await get('/analytics/dashboard-metrics').catch(() => ({ data: {} }));
+      const metricsRes = await get('/analytics/dashboard-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} }));
       if (metricsRes.data) {
         setMetrics({
           totalCashPending: metricsRes.data.total_cash_pending || 0,

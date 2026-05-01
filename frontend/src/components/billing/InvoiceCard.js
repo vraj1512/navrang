@@ -164,7 +164,11 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   };
 
   const share = () => {
-    const t = `Invoice: ${invoice.invoice_number||'Draft'}\nCustomer: ${invoice.customer_name}\nAmount: ₹${fmt(invoice.grand_total)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n+91-9429420243`;
+    // Strip firm prefix from customer-facing message — "IE1/0001" → "0001", "NJ/1/INV/0042" → "0042"
+    const customerInvoiceRef = invoice.invoice_number
+      ? invoice.invoice_number.replace(/^[A-Z0-9]+\/\d+\/[A-Z]+\//, '').replace(/^[A-Z0-9]+\//, '')
+      : 'Draft';
+    const t = `Invoice: ${customerInvoiceRef}\nCustomer: ${invoice.customer_name}\nAmount: ₹${fmt(invoice.grand_total)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n+91-9429420243`;
     navigator.share ? navigator.share({ title: `Invoice ${invoice.invoice_number}`, text: t }) : window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank');
   };
 

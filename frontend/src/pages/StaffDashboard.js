@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
@@ -20,6 +21,7 @@ import {
 const StaffDashboard = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('darkMode');
@@ -133,7 +135,7 @@ const StaffDashboard = () => {
 
       // Fetch recent activity
       try {
-        const activityRes = await get('/analytics/recent-activity?limit=5');
+        const activityRes = await get('/analytics/recent-activity', { params: { limit: 5, firm_id: currentFirmId } });
         setRecentActivity(activityRes.data?.activity || []);
       } catch (e) {
       }
@@ -142,8 +144,8 @@ const StaffDashboard = () => {
       if (showKPI) {
         try {
           const [statsRes, metricsRes] = await Promise.all([
-            get('/billing/today-stats').catch(() => ({ data: {} })),
-            get('/analytics/dashboard-metrics').catch(() => ({ data: {} })),
+            get('/billing/today-stats', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
+            get('/analytics/dashboard-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
           ]);
           const s2 = statsRes.data || statsRes || {};
           const m2 = metricsRes.data || metricsRes || {};

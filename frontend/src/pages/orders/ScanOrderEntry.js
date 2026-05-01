@@ -6,6 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Camera, Upload, RotateCw, CheckCircle2, Star, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { postFormData } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 
 /**
  * 📷 SCAN ORDER ENTRY - OCR-Powered Order Book Scanning
@@ -18,6 +19,7 @@ import { postFormData } from '../../utils/api';
  */
 const ScanOrderEntry = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const [selectedImage, setSelectedImage] = useState(null);
@@ -135,7 +137,8 @@ const ScanOrderEntry = () => {
     navigate('/orders/new', {
       state: {
         ocrOrderData: extractedData.order_data,
-        rawText: extractedData.raw_text
+        rawText: extractedData.raw_text,
+        firm_id: currentFirmId
       }
     });
   };

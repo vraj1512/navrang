@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import PullToRefresh from 'react-simple-pull-to-refresh';
 import { Button } from '../../components/ui/button';
@@ -33,6 +34,7 @@ import {
 const OrderDashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [summary, setSummary] = useState(null);
@@ -43,16 +45,16 @@ const OrderDashboard = () => {
 
   useEffect(() => {
     fetchAllData();
-  }, []);
+  }, [currentFirmId]); // eslint-disable-line
 
   // ── Fetch all data in parallel ─────────────────────────────────────────────
   const fetchAllData = async () => {
     setLoading(true);
     try {
       const [summaryRes, dueSoonRes, karigarRes] = await Promise.all([
-        get('/orders/dashboard/summary').catch(() => ({ data: null })),
-        get('/orders/dashboard/due-soon?days=14&limit=50').catch(() => ({ data: null })),
-        get('/orders/dashboard/by-karigar').catch(() => ({ data: null }))
+        get(`/orders/dashboard/summary?firm_id=${currentFirmId}`).catch(() => ({ data: null })),
+        get(`/orders/dashboard/due-soon?days=14&limit=50&firm_id=${currentFirmId}`).catch(() => ({ data: null })),
+        get(`/orders/dashboard/by-karigar?firm_id=${currentFirmId}`).catch(() => ({ data: null }))
       ]);
 
       setSummary(summaryRes.data || null);

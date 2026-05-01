@@ -36,6 +36,8 @@ class AdvanceEntry(BaseModel):
     created_by: Optional[str] = None
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     updated_at: str = Field(default_factory=get_ist_now_isoformat)
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     class Config:
         extra = "ignore"
@@ -54,6 +56,8 @@ class AdvanceCreate(BaseModel):
         description="Optional client-supplied UUID to dedupe rapid network retries",
         max_length=128,
     )
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     class Config:
         extra = "ignore"

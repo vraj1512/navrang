@@ -2,9 +2,10 @@
 Analytics & Dashboard Metrics API Routes
 Business intelligence and dashboard statistics
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from datetime import datetime, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+from typing import Optional
 import logging
 
 # Import dependencies from app/
@@ -484,24 +485,33 @@ async def get_recent_activity(
 
 @router.get("/analytics/health-score")
 async def get_health_score(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Business health score for HomeDashboard"""
     try:
         score = 85  # Base score
 
-        # Deduct for pending approvals
+        # Build firm filter
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
+        # Deduct for pending approvals (approvals are NJ-only/shared, no firm filter needed)
         pending = await database.db.pending_approvals.count_documents({"status": "pending"})
         if pending > 10:
             score -= 10
         elif pending > 5:
             score -= 5
 
-        # Deduct for overdue installments
+        # Deduct for overdue installments (firm-scoped)
         today = get_ist_now_isoformat()
         overdue_count = 0
         if hasattr(database.db, 'installment_plans'):
-            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            plans = await database.db.installment_plans.find(
+                {"status": {"$ne": "completed"}, **firm_filter}
+            ).to_list(None)
             for plan in plans:
                 for inst in plan.get('installments', []):
                     if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
@@ -521,21 +531,31 @@ async def get_health_score(
 
 @router.get("/analytics/pending-counts")
 async def get_pending_counts(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Pending counts across modules for HomeDashboard"""
     try:
+        # Build firm filter
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
         orders_pending = await database.db.orders.count_documents(
-            {"status": {"$in": ["pending", "in_progress"]}, "deleted_at": None}
+            {"status": {"$in": ["pending", "in_progress"]}, "deleted_at": None, **firm_filter}
         ) if hasattr(database.db, 'orders') else 0
 
+        # Pending approvals are NJ-only/shared — no firm filter
         pending_approvals = await database.db.pending_approvals.count_documents({"status": "pending"})
 
-        # Finance: overdue installments
+        # Finance: overdue installments (firm-scoped)
         today = get_ist_now_isoformat()
         overdue = 0
         if hasattr(database.db, 'installment_plans'):
-            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            plans = await database.db.installment_plans.find(
+                {"status": {"$ne": "completed"}, **firm_filter}
+            ).to_list(None)
             for plan in plans:
                 for inst in plan.get('installments', []):
                     if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
@@ -590,24 +610,33 @@ async def get_admin_metrics(
 
 @router.get("/analytics/finance-metrics")
 async def get_finance_metrics(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Finance hub dashboard metrics"""
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
+        # Build firm filter — NJ includes legacy records with no firm_id field
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
         # Today's collections from installment payments
         today_collections = 0
         if hasattr(database.db, 'installment_payments'):
             payments = await database.db.installment_payments.find(
-                {"payment_date": {"$gte": today_start}}
+                {"payment_date": {"$gte": today_start}, **firm_filter}
             ).to_list(None)
             today_collections = sum(p.get("amount", 0) for p in payments)
 
         # Pending receivables from debits
         pending_receivables = 0
         if hasattr(database.db, 'customer_debits'):
-            debits = await database.db.customer_debits.find({"status": {"$ne": "paid"}}).to_list(None)
+            debits = await database.db.customer_debits.find(
+                {"status": {"$ne": "paid"}, **firm_filter}
+            ).to_list(None)
             pending_receivables = sum(d.get("remaining_amount", d.get("amount", 0)) for d in debits)
 
         # Overdue installments
@@ -615,7 +644,9 @@ async def get_finance_metrics(
         overdue = 0
         active_plans = 0
         if hasattr(database.db, 'installment_plans'):
-            plans = await database.db.installment_plans.find({"status": {"$ne": "completed"}}).to_list(None)
+            plans = await database.db.installment_plans.find(
+                {"status": {"$ne": "completed"}, **firm_filter}
+            ).to_list(None)
             active_plans = len(plans)
             for plan in plans:
                 for inst in plan.get('installments', []):
@@ -626,14 +657,14 @@ async def get_finance_metrics(
         today_reminders = 0
         if hasattr(database.db, 'payment_reminders'):
             today_reminders = await database.db.payment_reminders.count_documents(
-                {"due_date": {"$gte": today_start}, "status": "pending"}
+                {"due_date": {"$gte": today_start}, "status": "pending", **firm_filter}
             )
 
         # Cash flow
         cash_flow = 0
         if hasattr(database.db, 'cash_flow_entries'):
             entries = await database.db.cash_flow_entries.find(
-                {"created_at": {"$gte": today_start}}
+                {"created_at": {"$gte": today_start}, **firm_filter}
             ).to_list(None)
             for e in entries:
                 if e.get("type") == "IN":
@@ -714,6 +745,7 @@ async def get_operations_metrics(
 
 @router.get("/analytics/order-metrics")
 async def get_order_metrics(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Order hub dashboard metrics"""
@@ -727,18 +759,24 @@ async def get_order_metrics(
                 "by_purity": [], "karigar_count": 0, "overdue_count": 0
             }
 
-        total = await database.db.orders.count_documents({"deleted_at": None})
+        # Build firm filter
+        if firm_id == "NJ":
+            firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_filter = {"firm_id": firm_id}
+
+        total = await database.db.orders.count_documents({"deleted_at": None, **firm_filter})
         today = await database.db.orders.count_documents(
-            {"created_at": {"$gte": today_start}, "deleted_at": None}
+            {"created_at": {"$gte": today_start}, "deleted_at": None, **firm_filter}
         )
         pending = await database.db.orders.count_documents(
-            {"status": "booked", "deleted_at": None}
+            {"status": "booked", "deleted_at": None, **firm_filter}
         )
         in_progress = await database.db.orders.count_documents(
-            {"status": "in_progress", "deleted_at": None}
+            {"status": "in_progress", "deleted_at": None, **firm_filter}
         )
         completed_today = await database.db.orders.count_documents(
-            {"status": "delivered", "delivered_at": {"$gte": today_start}, "deleted_at": None}
+            {"status": "delivered", "delivered_at": {"$gte": today_start}, "deleted_at": None, **firm_filter}
         )
 
         # Overdue: expected_delivery_date < today AND not delivered/cancelled
@@ -746,12 +784,13 @@ async def get_order_metrics(
         overdue_count = await database.db.orders.count_documents({
             "deleted_at": None,
             "status": {"$nin": ["delivered", "cancelled"]},
-            "expected_delivery_date": {"$lt": today_date}
+            "expected_delivery_date": {"$lt": today_date},
+            **firm_filter
         })
 
         # by_purity: aggregate items across all active orders, group by purity
         purity_pipeline = [
-            {"$match": {"deleted_at": None}},
+            {"$match": {"deleted_at": None, **firm_filter}},
             {"$unwind": "$items"},
             {"$group": {
                 "_id": "$items.purity",
@@ -772,7 +811,7 @@ async def get_order_metrics(
 
         # karigar_count: distinct karigars who have at least one active assigned item
         karigar_pipeline = [
-            {"$match": {"deleted_at": None, "status": {"$in": ["booked", "in_progress", "ready"]}}},
+            {"$match": {"deleted_at": None, "status": {"$in": ["booked", "in_progress", "ready"]}, **firm_filter}},
             {"$unwind": "$items"},
             {"$match": {"items.assigned_karigar_id": {"$ne": None, "$exists": True}}},
             {"$group": {"_id": "$items.assigned_karigar_id"}},

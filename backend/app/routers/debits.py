@@ -44,6 +44,7 @@ async def create_customer_debit(
         "id": str(uuid.uuid4()),
         "customer_name": customer["name"],
         "remaining_amount": debit.debit_amount,
+        "firm_id": debit.firm_id or "NJ",
         "created_by": current_user["username"],
         "created_at": get_ist_now_isoformat(),
         "due_date": debit.due_date.isoformat() if debit.due_date and hasattr(debit.due_date, 'isoformat') else debit.due_date
@@ -101,6 +102,7 @@ async def get_customer_debits(
     page_size: int = 50,
     customer_id: Optional[str] = None,
     status: Optional[str] = None,
+    firm_id: Optional[str] = "NJ",
     include_deleted_customers: bool = False,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -110,11 +112,20 @@ async def get_customer_debits(
     with include_deleted_customers=true to reconcile orphaned balances).
     """
 
-    query = {}
+    query: dict = {}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
         query["status"] = status
+    # Firm filter — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        query["firm_id"] = firm_id
+    else:
+        query["$or"] = [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]
 
     # SOFT DELETE: Exclude debits whose customer was soft-deleted (unless explicitly requested by admin)
     if not include_deleted_customers:

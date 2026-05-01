@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
   Plus,
   Edit,
@@ -52,6 +53,7 @@ function getPuritySummary(items) {
 
 const OrderTemplates = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -64,6 +66,7 @@ const OrderTemplates = () => {
       const params = new URLSearchParams();
       if (categoryFilter && categoryFilter !== 'all') params.append('category', categoryFilter);
       if (search.trim()) params.append('search', search.trim());
+      params.append('firm_id', currentFirmId);
       const res = await get(`/order-templates?${params.toString()}`);
       const data = res.data || res;
       setTemplates(data.templates || []);
@@ -73,7 +76,7 @@ const OrderTemplates = () => {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, search]);
+  }, [categoryFilter, search, currentFirmId]);
 
   useEffect(() => {
     const timer = setTimeout(fetchTemplates, search ? 350 : 0);
@@ -103,7 +106,7 @@ const OrderTemplates = () => {
     try {
       // Fire-and-forget usage increment — don't block navigation on failure
       post(`/order-templates/${template.id}/use`, {}).catch(() => {});
-      navigate('/orders/new', { state: { template } });
+      navigate('/orders/new', { state: { template, firm_id: currentFirmId } });
     } catch (err) {
       toast.error('Failed to open template');
     }

@@ -14,6 +14,7 @@ import CustomerMini360 from '../components/billing/CustomerMini360';
 import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
 import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -210,6 +211,7 @@ export default function POS() {
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
 
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
@@ -512,6 +514,7 @@ export default function POS() {
         payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
+        firm_id: currentFirmId,
       };
       let invoiceId = resumeId;
       if (resumeId) {
@@ -559,6 +562,7 @@ export default function POS() {
         payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
+        firm_id: currentFirmId,
       };
       let invoiceId = resumeId;
       if (resumeId) {
