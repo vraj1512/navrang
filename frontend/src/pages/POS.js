@@ -103,14 +103,14 @@ function calcItem(item, taxMode = 'cgst_sgst') {
   else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
   const sub = metalValue + makingAmt + addonsTotal;
-  // 3% total GST always — split based on tax mode
   let cgst = 0, sgst = 0, igst = 0;
   if (taxMode === 'igst') {
     igst = sub * 0.03;
-  } else {
+  } else if (taxMode === 'cgst_sgst') {
     cgst = sub * 0.015;
     sgst = sub * 0.015;
   }
+  // taxMode === 'none': all stay 0 (IE1 firm — no GST)
   return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
@@ -301,7 +301,7 @@ export default function POS() {
   const buyerStateCode = (customer.gstin && customer.gstin.length >= 2)
     ? customer.gstin.substring(0, 2)
     : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === customer.state)?.[0] || SELLER_STATE_CODE);
-  const taxMode = buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst';
+  const taxMode = isSecondFirmMode ? 'none' : (buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst');
   const cgstT = items.reduce((s, i) => s + (i.cgst_amount || 0), 0);
   const sgstT = items.reduce((s, i) => s + (i.sgst_amount || 0), 0);
   const igstT = items.reduce((s, i) => s + (i.igst_amount || 0), 0);
@@ -500,9 +500,11 @@ export default function POS() {
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-        tax_details: taxMode === 'igst'
-          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
-          : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        tax_details: isSecondFirmMode
+          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
+          : taxMode === 'igst'
+            ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+            : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
         customer_business_name: customer.business_name || null,
         is_b2b: isB2B,
@@ -548,9 +550,11 @@ export default function POS() {
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-        tax_details: taxMode === 'igst'
-          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
-          : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+        tax_details: isSecondFirmMode
+          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
+          : taxMode === 'igst'
+            ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+            : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
         customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
         customer_business_name: customer.business_name || null,
         is_b2b: isB2B,
@@ -598,11 +602,11 @@ export default function POS() {
       )}
       <div className="border-t border-slate-700 pt-3 space-y-1">
         <div className="flex justify-between text-xs text-slate-400"><span>Subtotal</span><span>₹{fmtINR(subtotal)}</span></div>
-        {taxMode === 'igst' ? (
+        {!isSecondFirmMode && (taxMode === 'igst' ? (
           <div className="flex justify-between text-xs text-blue-400"><span>IGST 3% <span className="opacity-60">(inter-state)</span></span><span>₹{fmtINR(igstT)}</span></div>
         ) : (
           <div className="flex justify-between text-xs text-slate-500"><span>GST 3% <span className="opacity-60">(CGST 1.5% + SGST 1.5%)</span></span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
-        )}
+        ))}
         {isB2B && <div className="flex items-center gap-1 text-[10px] text-blue-400 mt-1"><span className="bg-blue-500/20 px-1.5 py-0.5 rounded">B2B</span><span>{customer.gstin}</span></div>}
         {discount > 0 && <div className="flex justify-between text-xs text-red-400"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
         {advance > 0 && <div className="flex justify-between text-xs text-amber-400"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
@@ -966,7 +970,7 @@ export default function POS() {
                         <span>Metal: ₹{fmtINR(p.metal_value)}</span>
                         {p.making_charge_amount > 0 && <span>Making: ₹{fmtINR(p.making_charge_amount)}</span>}
                         {p.addons_total > 0 && <span>Addons: ₹{fmtINR(p.addons_total)}</span>}
-                        <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>
+                        {!isSecondFirmMode && <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>}
                       </div>
                       <span className="text-sm font-bold text-emerald-400">₹{fmtINR(p.total_value)}</span>
                     </div>) : null; })()}
@@ -987,7 +991,7 @@ export default function POS() {
                     <div className="flex items-center gap-2 ml-3">
                       <div className="text-right">
                         <div className="text-[10px] text-slate-400 font-medium leading-none mb-0.5">
-                          ₹{fmtINR(it.total_value - it.cgst_amount - it.sgst_amount)} <span className="text-slate-300">+GST</span>
+                          {isSecondFirmMode ? `₹${fmtINR(it.total_value)}` : `₹${fmtINR(it.total_value - it.cgst_amount - it.sgst_amount)}`}{!isSecondFirmMode && <span className="text-slate-300"> +GST</span>}
                         </div>
                         <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
                       </div>

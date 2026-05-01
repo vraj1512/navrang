@@ -1651,7 +1651,7 @@ async def get_invoice_html(
     # ── Render template ──
     template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
     template_dir = os.path.abspath(template_dir)
-    template_file = "v1_editorial.html"
+    template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
 
     # Embed logo images as base64 so invoices are self-contained for print/save
     import base64 as _b64
