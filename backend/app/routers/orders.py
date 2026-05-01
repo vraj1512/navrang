@@ -457,9 +457,11 @@ async def create_order(
                 logging.info(f"✅ Order {order_number} created successfully with transaction")
 
             except Exception as e:
-                # ❌ ROLLBACK - If ANY step fails, delete EVERYTHING
-                await session.abort_transaction()
-                logging.error(f"❌ Order creation failed, transaction rolled back: {e}")
+                # ❌ ROLLBACK — let Motor's context manager abort automatically when exception propagates.
+                # Do NOT manually call abort_transaction() here — the async-with block's __aexit__
+                # already aborts on exception, and calling it twice raises InvalidOperation which
+                # swallows the original error and kills the HTTP response (causes "Network Error").
+                logging.error(f"❌ Order creation failed, will rollback: {type(e).__name__}: {e}")
                 raise
 
     # Audit log (AFTER transaction commits successfully)
