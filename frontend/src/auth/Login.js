@@ -219,7 +219,7 @@ const Login = () => {
   // -- MAIN LOGIN FORM --
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-sm mx-auto">
         {/* Logo / Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl shadow-lg mb-4">
@@ -229,7 +229,7 @@ const Login = () => {
           <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">Jewellers Management System</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8">
+        <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 sm:p-8">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Sign in</h2>
 
           <form onSubmit={handlePasswordLogin} className="space-y-4">
@@ -244,7 +244,7 @@ const Login = () => {
                 value={formData.username}
                 onChange={handleChange}
                 required
-                autoComplete="username webauthn"
+                autoComplete="username"
                 className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
                 placeholder="Enter your username"
               />

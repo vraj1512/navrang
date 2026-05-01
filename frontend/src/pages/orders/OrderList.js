@@ -305,7 +305,7 @@ function OrderCard({ order, onRefresh }) {
           <div className="px-3 md:px-4 pb-3 flex items-center gap-2 flex-wrap">
             <button
               onClick={() => navigate(`/orders/${order.id}`)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors"
+              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-colors"
             >
               <FileText size={13} />
               View Details
@@ -315,7 +315,7 @@ function OrderCard({ order, onRefresh }) {
               <button
                 onClick={handleMarkReady}
                 disabled={markingReady}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
               >
                 <CheckCircle2 size={13} />
                 {markingReady ? 'Updating…' : 'Mark Ready'}
@@ -324,7 +324,7 @@ function OrderCard({ order, onRefresh }) {
 
             <button
               onClick={handlePrintReceipt}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-lg transition-colors"
+              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-gray-200 bg-white hover:bg-gray-50 active:bg-gray-100 text-gray-700 text-xs font-semibold rounded-lg transition-colors"
             >
               <FileText size={13} />
               Print Receipt
@@ -333,7 +333,7 @@ function OrderCard({ order, onRefresh }) {
             {order.status === 'ready' && (
               <button
                 onClick={handleWhatsApp}
-                className="flex items-center gap-1.5 px-3 py-1.5 border border-green-200 bg-green-50 hover:bg-green-100 text-green-700 text-xs font-semibold rounded-lg transition-colors"
+                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-green-200 bg-green-50 hover:bg-green-100 active:bg-green-200 text-green-700 text-xs font-semibold rounded-lg transition-colors"
               >
                 <MessageCircle size={13} />
                 WhatsApp
@@ -501,21 +501,21 @@ export default function OrderList() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowSearch(v => !v)}
-              className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center"
+              className="touch-manipulation w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center active:bg-gray-100"
               aria-label="Toggle search"
             >
               <Search size={15} className="text-gray-600" />
             </button>
             <button
               onClick={handleRefresh}
-              className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center"
+              className="touch-manipulation w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center active:bg-gray-100"
               aria-label="Refresh orders"
             >
               <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={() => navigate('/orders/new')}
-              className="bg-emerald-600 text-white text-sm font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1"
+              className="touch-manipulation bg-emerald-600 text-white text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1 active:bg-emerald-700"
             >
               <Plus size={14} /> New
             </button>
@@ -597,19 +597,19 @@ export default function OrderList() {
 
         {/* Custom date range inputs */}
         {dateFilter === 'custom' && (
-          <div className="flex gap-2 mt-2.5 items-center">
+          <div className="flex flex-col sm:flex-row gap-2 mt-2.5 sm:items-center">
             <input
               type="date"
               value={customFrom}
               onChange={e => setCustomFrom(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full sm:w-auto border border-gray-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
-            <span className="text-xs text-gray-400">to</span>
+            <span className="text-xs text-gray-400 hidden sm:block">to</span>
             <input
               type="date"
               value={customTo}
               onChange={e => setCustomTo(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full sm:w-auto border border-gray-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
         )}

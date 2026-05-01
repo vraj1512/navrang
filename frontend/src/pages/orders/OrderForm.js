@@ -1069,18 +1069,18 @@ const OrderForm = () => {
             {todayRate && (
               <Card className="p-3 md:p-4 bg-gradient-to-r from-emerald-500 to-emerald-600 border-0 shadow-2xl">
                 <p className="text-xs md:text-sm font-semibold mb-2 text-white drop-shadow">Today's Gold Rate:</p>
-                <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-[10px] md:text-xs text-emerald-100">24K</p>
-                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_24k}/g</p>
+                    <p className="text-[10px] text-emerald-100">24K</p>
+                    <p className="font-bold text-white text-xs sm:text-sm md:text-base truncate">₹{todayRate.rate_24k}/g</p>
                   </div>
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-[10px] md:text-xs text-emerald-100">22K</p>
-                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_22k}/g</p>
+                    <p className="text-[10px] text-emerald-100">22K</p>
+                    <p className="font-bold text-white text-xs sm:text-sm md:text-base truncate">₹{todayRate.rate_22k}/g</p>
                   </div>
                   <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
-                    <p className="text-[10px] md:text-xs text-emerald-100">18K</p>
-                    <p className="font-bold text-white text-sm md:text-base lg:text-lg">₹{todayRate.rate_18k || 'N/A'}/g</p>
+                    <p className="text-[10px] text-emerald-100">18K</p>
+                    <p className="font-bold text-white text-xs sm:text-sm md:text-base truncate">₹{todayRate.rate_18k || 'N/A'}/g</p>
                   </div>
                 </div>
               </Card>
@@ -1212,12 +1212,12 @@ const OrderForm = () => {
                     Item Images (Optional - Up to 10 images)
                   </Label>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <label
                       htmlFor="item-image-upload"
-                      className="flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer"
+                      className="touch-manipulation flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer"
                     >
-                      <Upload className="w-5 h-5 text-emerald-600 mr-2" />
+                      <Upload className="w-5 h-5 text-emerald-600 mr-2 flex-shrink-0" />
                       <span className="text-sm text-emerald-700">Upload New (compressed)</span>
                       <input
                         id="item-image-upload"
@@ -1230,9 +1230,9 @@ const OrderForm = () => {
                     <button
                       type="button"
                       onClick={openR2Browser}
-                      className="flex items-center gap-2 px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50 transition-colors text-sm text-blue-700 whitespace-nowrap"
+                      className="touch-manipulation flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50 transition-colors text-sm text-blue-700"
                     >
-                      <ImageIcon className="w-4 h-4" />
+                      <ImageIcon className="w-4 h-4 flex-shrink-0" />
                       Browse R2
                     </button>
                   </div>
