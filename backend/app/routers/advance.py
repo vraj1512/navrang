@@ -150,10 +150,25 @@ async def get_customer_advances(
 @router.get("/advances/{advance_id}")
 async def get_advance(
     advance_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user),
 ):
-    """Get a single advance by ID"""
-    doc = await database.db.advances.find_one({"id": advance_id})
+    """Get a single advance by ID.
+
+    FIRM SEPARATION: firm_id filter prevents NJ user from reading an IE1 advance by UUID.
+    """
+    # Build firm filter — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+    doc = await database.db.advances.find_one({"id": advance_id, **firm_filter})
     if not doc:
         raise HTTPException(status_code=404, detail="Advance not found")
     return sanitize_doc(doc)

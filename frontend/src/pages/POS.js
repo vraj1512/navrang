@@ -211,7 +211,7 @@ export default function POS() {
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
 
   const { user } = useAuth();
-  const { currentFirmId } = useSecondFirm();
+  const { currentFirmId, isSecondFirmMode } = useSecondFirm();
 
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);

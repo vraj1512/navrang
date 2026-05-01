@@ -702,11 +702,14 @@ async def get_trash(
     """
     Returns ALL soft-deleted records across all collections, grouped by type.
     """
-    # Build firm filter for orders (only firm-scoped collection in trash)
+    # Build firm filter for firm-scoped collections (orders, cash_flow_entries)
     if firm_id == "NJ":
-        orders_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        orders_firm_filter = {"firm_id": firm_id}
+        firm_filter = {"firm_id": firm_id}
+
+    # Collections that are firm-scoped and require firm filter in trash
+    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
 
     items = []
     by_type = {}
@@ -716,10 +719,10 @@ async def get_trash(
         type_label, primary_field, secondary_field, extra_field = meta
 
         collection = database.db[collection_name]
-        # Orders are firm-scoped; all other trash collections are NJ-only/shared
+        # Apply firm filter for firm-scoped collections; others are NJ-only/shared
         base_query = {"deleted_at": {"$ne": None}}
-        if collection_name == "orders":
-            base_query.update(orders_firm_filter)
+        if collection_name in FIRM_SCOPED_COLLECTIONS:
+            base_query.update(firm_filter)
         deleted_records = await collection.find(
             base_query,
             {"_id": 0}
@@ -759,6 +762,7 @@ async def get_trash(
 async def permanent_delete_one(
     collection: str,
     record_id: str,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -767,8 +771,17 @@ async def permanent_delete_one(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
+    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+
     coll = database.db[collection]
-    record = await coll.find_one({"id": record_id, "deleted_at": {"$ne": None}})
+    query = {"id": record_id, "deleted_at": {"$ne": None}}
+    # For firm-scoped collections, verify record belongs to requested firm
+    if collection in FIRM_SCOPED_COLLECTIONS:
+        if firm_id == "NJ":
+            query.update({"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]})
+        else:
+            query["firm_id"] = firm_id
+    record = await coll.find_one(query)
     if not record:
         raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
 
@@ -781,6 +794,7 @@ async def permanent_delete_one(
 async def restore_record(
     collection: str,
     record_id: str,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -789,8 +803,17 @@ async def restore_record(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
+    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+
     coll = database.db[collection]
-    record = await coll.find_one({"id": record_id, "deleted_at": {"$ne": None}})
+    query = {"id": record_id, "deleted_at": {"$ne": None}}
+    # For firm-scoped collections, verify record belongs to requested firm
+    if collection in FIRM_SCOPED_COLLECTIONS:
+        if firm_id == "NJ":
+            query.update({"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]})
+        else:
+            query["firm_id"] = firm_id
+    record = await coll.find_one(query)
     if not record:
         raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
 
@@ -801,17 +824,29 @@ async def restore_record(
 
 @router.delete("/trash/empty")
 async def empty_trash(
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
     Permanently delete ALL soft-deleted records across all collections.
     """
+    # Build firm filter for firm-scoped collections
+    if firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": firm_id}
+
+    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+
     deleted_counts = {}
     total = 0
 
     for collection_name in ALLOWED_TRASH_COLLECTIONS:
         coll = database.db[collection_name]
-        result = await coll.delete_many({"deleted_at": {"$ne": None}})
+        base_query = {"deleted_at": {"$ne": None}}
+        if collection_name in FIRM_SCOPED_COLLECTIONS:
+            base_query.update(firm_filter)
+        result = await coll.delete_many(base_query)
         count = result.deleted_count
         if count > 0:
             deleted_counts[collection_name] = count

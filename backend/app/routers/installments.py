@@ -114,10 +114,25 @@ async def create_installment_plan(
 @router.get("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def get_installment_plan(
     plan_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
-    """Get a single installment plan by ID"""
-    plan = await database.db.installment_plans.find_one({"id": plan_id})
+    """Get a single installment plan by ID.
+
+    FIRM SEPARATION: firm_id filter prevents NJ user from reading an IE1 plan by UUID.
+    """
+    # Build firm filter — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+    plan = await database.db.installment_plans.find_one({"id": plan_id, **firm_filter})
     if not plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
     return InstallmentPlan(**plan)
@@ -187,9 +202,29 @@ async def update_installment_plan(
 @router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
     plan_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
-    """Get installment schedule with payment status"""
+    """Get installment schedule with payment status.
+
+    FIRM SEPARATION: verifies the plan belongs to the requested firm before
+    returning its schedules, preventing cross-firm schedule leakage.
+    """
+    # Verify plan exists and belongs to the requested firm
+    if firm_id and firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+    plan_check = await database.db.installment_plans.find_one({"id": plan_id, **firm_filter})
+    if not plan_check:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 schedules)
     schedules = await database.db.installment_schedules.find({"plan_id": plan_id}).sort("installment_number", 1).to_list(length=1000)
 

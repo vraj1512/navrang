@@ -3,7 +3,7 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
@@ -12,7 +12,7 @@ import logging
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import get_current_user, require_role, require_admin_or_staff
+from app.dependencies import get_current_user, require_role, require_admin_or_staff, verify_firm_access
 from app.models.user import UserRole
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
@@ -560,6 +560,8 @@ async def list_invoices(
 @router.get("/invoices/{invoice_id}")
 async def get_invoice(
     invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Get a specific invoice by UUID"""
@@ -569,6 +571,17 @@ async def get_invoice(
     # Hide soft-deleted invoices from non-admin users
     if invoice.get("deleted_at") and current_user.get("role") != UserRole.ADMIN.value:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation: prevent NJ users from seeing IE1 invoices and vice versa.
+    # An NJ user who somehow has an IE1 UUID must not be able to retrieve it.
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
     doc = sanitize_doc(invoice)
     # Mask PII for non-admin users
     if current_user.get("role") != UserRole.ADMIN.value:
@@ -586,6 +599,8 @@ async def get_invoice(
 @router.delete("/invoices/{invoice_id}")
 async def delete_invoice(
     invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Delete invoice with full cleanup.
@@ -597,6 +612,16 @@ async def delete_invoice(
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation: prevent cross-firm deletions
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = existing.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     # Restrict finalized invoice deletion to admins only
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
@@ -712,12 +737,24 @@ async def delete_invoice(
 async def update_draft_invoice(
     invoice_id: str,
     updates: dict,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update any invoice — admin can edit finalized invoices too (including date)"""
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation: prevent cross-firm edits
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = existing.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     # Allow updating specific fields + created_at for date editing
     allowed = {
@@ -814,6 +851,7 @@ async def update_draft_invoice(
 
 @router.post("/invoices/recalculate-balances")
 async def recalculate_all_balances(
+    firm_id: Optional[str] = Query(None, description="Limit recalculation to a specific firm (NJ or IE1). Omit to process all firms (admin maintenance)."),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """
@@ -821,10 +859,18 @@ async def recalculate_all_balances(
 
     Fixes the historical bug where finalize stored balance_due ignoring advance_amount
     when no pre-existing advance record matched. Run this once after deploy.
+    Optionally scope to a specific firm_id (NJ or IE1).
     """
     fixed = 0
     skipped = 0
-    async for inv in database.db.invoices.find({}):
+    # Build firm filter if scoped
+    if firm_id == "IE1":
+        _firm_filter: dict = {"firm_id": "IE1"}
+    elif firm_id == "NJ":
+        _firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        _firm_filter = {}  # no filter — all firms (intended for admin maintenance)
+    async for inv in database.db.invoices.find(_firm_filter):
         invoice_id = inv.get("id")
         if not invoice_id:
             continue
@@ -900,6 +946,7 @@ async def reset_invoice_counter(
 async def swap_invoice_numbers(
     invoice_id_a: str,
     invoice_id_b: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Swap invoice numbers between two finalized invoices. e.g. swap NJ/1/INV/000006 ↔ NJ/1/INV/000012"""
@@ -911,6 +958,16 @@ async def swap_invoice_numbers(
 
     if not inv_a or not inv_b:
         raise HTTPException(status_code=404, detail="One or both invoices not found")
+    # Firm isolation: prevent swapping numbers across firms
+    firm_id = firm_id or "NJ"
+    for _inv in (inv_a, inv_b):
+        _inv_firm = _inv.get("firm_id") or "NJ"
+        if firm_id == "IE1":
+            if _inv_firm != "IE1":
+                raise HTTPException(status_code=404, detail="One or both invoices not found")
+        else:
+            if _inv_firm == "IE1":
+                raise HTTPException(status_code=404, detail="One or both invoices not found")
     if inv_a.get("status") != InvoiceStatus.FINALIZED.value or inv_b.get("status") != InvoiceStatus.FINALIZED.value:
         raise HTTPException(status_code=400, detail="Both invoices must be Finalized to swap numbers")
 
@@ -940,12 +997,24 @@ async def swap_invoice_numbers(
 @router.put("/invoices/{invoice_id}/finalize")
 async def finalize_invoice(
     invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Finalize an invoice and assign sequential invoice number"""
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation: prevent cross-firm finalization
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = existing.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
         raise HTTPException(status_code=400, detail="Invoice is already finalized")
@@ -1144,12 +1213,22 @@ async def finalize_invoice(
 @router.put("/invoices/{invoice_id}/to-estimate")
 async def convert_to_estimate(
     invoice_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Convert a draft invoice to an Estimate (quotation queue)"""
     existing = await database.db.invoices.find_one({"id": invoice_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation
+    firm_id = firm_id or "NJ"
+    inv_firm = existing.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
     if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
         raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
 
@@ -1208,6 +1287,7 @@ async def reorder_queue(
 async def connect_bills(
     invoice_id: str,
     target_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Link two invoices together (family split billing)"""
@@ -1218,6 +1298,16 @@ async def connect_bills(
     inv2 = await database.db.invoices.find_one({"id": target_id})
     if not inv1 or not inv2:
         raise HTTPException(status_code=404, detail="One or both invoices not found")
+    # Firm isolation: both invoices must belong to the requested firm
+    firm_id = firm_id or "NJ"
+    for _inv in (inv1, inv2):
+        _inv_firm = _inv.get("firm_id") or "NJ"
+        if firm_id == "IE1":
+            if _inv_firm != "IE1":
+                raise HTTPException(status_code=404, detail="One or both invoices not found")
+        else:
+            if _inv_firm == "IE1":
+                raise HTTPException(status_code=404, detail="One or both invoices not found")
 
     # Add connection both ways (bidirectional)
     await database.db.invoices.update_one(
@@ -1235,9 +1325,21 @@ async def connect_bills(
 async def disconnect_bills(
     invoice_id: str,
     target_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Unlink two connected invoices"""
+    # Firm isolation: verify invoice belongs to the requested firm before modifying
+    firm_id = firm_id or "NJ"
+    _existing = await database.db.invoices.find_one({"id": invoice_id})
+    if _existing:
+        _inv_firm = _existing.get("firm_id") or "NJ"
+        if firm_id == "IE1":
+            if _inv_firm != "IE1":
+                raise HTTPException(status_code=404, detail="Invoice not found")
+        else:
+            if _inv_firm == "IE1":
+                raise HTTPException(status_code=404, detail="Invoice not found")
     await database.db.invoices.update_one(
         {"id": invoice_id},
         {"$pull": {"connected_bills": target_id}}
@@ -1252,12 +1354,22 @@ async def disconnect_bills(
 @router.get("/invoices/{invoice_id}/connected")
 async def get_connected_bills(
     invoice_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Get all bills connected to this invoice"""
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation
+    firm_id = firm_id or "NJ"
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     connected_ids = invoice.get("connected_bills", [])
     if not connected_ids:
@@ -1281,6 +1393,8 @@ async def get_connected_bills(
 @router.get("/invoices/{invoice_id}/pdf")
 async def download_invoice_pdf(
     invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Generate and download invoice PDF"""
@@ -1289,6 +1403,16 @@ async def download_invoice_pdf(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     tax = invoice.get("tax_details", {})
     cgst_total = tax.get("cgst_amount", 0.0)
@@ -1415,6 +1539,8 @@ async def download_invoice_pdf(
 @router.get("/invoices/{invoice_id}/html", response_class=HTMLResponse)
 async def get_invoice_html(
     invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Render invoice as HTML using the Editorial Luxury theme. Open in browser and print."""
@@ -1424,6 +1550,16 @@ async def get_invoice_html(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation: prevent cross-firm HTML access
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     # ── Helper: format Indian currency ──
     def fmt_inr(n):
@@ -1678,6 +1814,7 @@ async def get_invoice_html(
 async def generate_certificate(
     invoice_id: str,
     item_index: int,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Generate a Certificate of Authenticity PDF for a specific item"""
@@ -1685,6 +1822,15 @@ async def generate_certificate(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation
+    firm_id = firm_id or "NJ"
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
 
     items = invoice.get("items", [])
     if item_index < 0 or item_index >= len(items):

@@ -184,9 +184,9 @@ async def get_customers(
     async for doc in database.db.advances.aggregate(adv_pipeline):
         adv_by_id[doc["_id"]] = doc["balance"]
 
-    # Active udhar (debit) balances
+    # Active udhar (debit) balances (firm-scoped)
     debit_pipeline = [
-        {"$match": {"status": {"$in": ["active", "Active"]}, "customer_id": {"$in": cust_ids}}},
+        {"$match": {"status": {"$in": ["active", "Active"]}, "customer_id": {"$in": cust_ids}, **inv_firm_filter}},
         {"$group": {"_id": "$customer_id", "balance": {"$sum": "$remaining_amount"}}}
     ]
     debit_by_id = {}
@@ -666,16 +666,26 @@ async def get_customer_360(
 
 
 @router.get("/customers/{customer_id}/balance")
-async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_user)):
+async def get_customer_balance(
+    customer_id: str,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
+    _: dict = Depends(get_current_user)
+):
     """Get customer balance from pending bills and installments only"""
 
     # CRITICAL FIX #54: Use aggregation instead of fetching all records
     # Previous: Fetched ALL debits/plans to calculate sum (slow with many records)
     # Now: Database calculates sum efficiently with aggregation
 
-    # 1. Calculate pending bills using aggregation
+    # Build firm filter
+    if firm_id == "NJ":
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": firm_id}
+
+    # 1. Calculate pending bills using aggregation (firm-scoped)
     debits_pipeline = [
-        {"$match": {"customer_id": customer_id, "status": {"$ne": "paid"}}},
+        {"$match": {"customer_id": customer_id, "status": {"$ne": "paid"}, **firm_filter}},
         {"$group": {
             "_id": None,
             "count": {"$sum": 1},
@@ -686,9 +696,9 @@ async def get_customer_balance(customer_id: str, _: dict = Depends(get_current_u
     debits_count = debits_result[0]["count"] if debits_result else 0
     pending_bills_balance = debits_result[0]["total_remaining"] if debits_result else 0
 
-    # 2. Calculate installment plans using aggregation
+    # 2. Calculate installment plans using aggregation (firm-scoped)
     plans_pipeline = [
-        {"$match": {"customer_id": customer_id, "is_active": True}},
+        {"$match": {"customer_id": customer_id, "is_active": True, **firm_filter}},
         {"$group": {
             "_id": None,
             "count": {"$sum": 1},

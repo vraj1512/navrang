@@ -6,6 +6,20 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 1, 2026 — IE1 Backend Token Gate ─────────────────────────────────────
+  {
+    date: '2026-05-01',
+    updates: [
+      { type: 'infra', title: 'IE1 Mode: Backend Token Verification Added', desc: 'Previously, anyone who knew the URL trick could send "?firm_id=IE1" to the server and see IE1 data without entering the passcode. Now the server checks a secret header (X-Firm-Token) on every IE1 request. Missing or wrong header = 403 Forbidden. The app sends the correct token automatically after you enter the passcode — normal use is unchanged, but API-level bypass is blocked.', commit: 'ie1-backend-gate' },
+    ]
+  },
+  // ── May 1, 2026 — IE1 Firm Separation Security Audit ─────────────────────────
+  {
+    date: '2026-05-01',
+    updates: [
+      { type: 'fix', title: 'IE1/NJ Firm Separation: Plugged Cross-Firm Data Leaks', desc: 'Security audit found 8 endpoints where an NJ user could accidentally read IE1 orders, advances, or installment plans just by knowing the ID. All gaps fixed: single order fetch, order-by-number, advances by ID, installment plan by ID, installment schedule, pending collections report, payment list, and today payment summary. Each now only returns records belonging to the requested firm.', commit: 'firm-sep-audit' },
+    ]
+  },
   // ── May 1, 2026 — IE1 Second Firm Mode ───────────────────────────────────────
   {
     date: '2026-05-01',
