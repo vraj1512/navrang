@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { setLoggingOut, setApiFirmId } from '../utils/api';
+import { setLoggingOut, setApiFirmId, setApiFirmToken } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -173,6 +173,7 @@ export const AuthProvider = ({ children }) => {
     ];
     uiKeys.forEach(key => localStorage.removeItem(key));
     setApiFirmId('NJ');
+    setApiFirmToken('');
     sessionStorage.clear();
 
     // Note: httpOnly cookie is cleared by backend

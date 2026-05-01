@@ -519,6 +519,7 @@ async def create_order(
 async def get_order(
     request: Request,
     order_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """
@@ -528,8 +529,17 @@ async def get_order(
     - Admin: Can access all orders
     - Staff: Can access all orders (for business operations)
     - Karigar: Can only access orders assigned to them
+
+    FIRM SEPARATION: firm_id filter prevents NJ user from fetching IE1 order by UUID.
     """
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    # Build firm filter — NJ includes legacy records with no firm_id
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
+    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None, **firm_filter})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -568,6 +578,7 @@ async def get_order(
 @router.get("/orders/by-number/{order_number}", response_model=Order)
 async def get_order_by_number(
     order_number: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """
@@ -577,10 +588,22 @@ async def get_order_by_number(
     - Admin: Can access all orders
     - Staff: Can access all orders (for business operations)
     - Karigar: Can only access orders assigned to them
+
+    FIRM SEPARATION: firm_id filter prevents cross-firm order number lookup.
+    Note: order_number prefix (NJ- vs IE1-) already scopes this naturally,
+    but we enforce firm_id at DB level for defence-in-depth.
     """
+    # Build firm filter — NJ includes legacy records with no firm_id
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
     order = await database.db.orders.find_one({
         "order_number": order_number.upper(),
-        "deleted_at": None
+        "deleted_at": None,
+        **firm_filter
     })
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -1928,17 +1951,27 @@ async def get_sales_analytics(
 
 @router.get("/orders/analytics/pending-collections")
 async def get_pending_collections(
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
     Get list of orders with pending payments.
 
     Sorted by balance amount (highest first).
+    FIRM SEPARATION: scoped to firm_id so NJ and IE1 totals never mix.
     """
+    # Build firm filter
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+
     query = {
         "deleted_at": None,
         "status": {"$nin": ["cancelled", "delivered"]},
-        "balance_remaining": {"$gt": 0}
+        "balance_remaining": {"$gt": 0},
+        **firm_filter
     }
 
     orders = await database.db.orders.find(query).to_list(length=1000)
@@ -2045,14 +2078,28 @@ async def list_all_payments(
     from_date: Optional[str] = None,
     to_date: Optional[str] = None,
     customer_phone: Optional[str] = None,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
     List all order payments with filtering and pagination.
 
     For accounts and reporting purposes.
+    FIRM SEPARATION: scoped to firm_id so NJ and IE1 payment totals never mix.
     """
-    query = {}
+    # FIRM SEPARATION: order_payments does not store firm_id directly.
+    # Scope by order_number prefix: NJ-* for NJ (plus legacy bare numbers), IE1-* for IE1.
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        # NJ orders have order_number like "NJ-2026-0001" or legacy "JC-2025-xxxx" / bare numbers
+        firm_filter: dict = {"$or": [
+            {"order_number": {"$regex": "^NJ-"}},
+            {"order_number": {"$not": {"$regex": "^IE1-"}}}  # covers legacy records
+        ]}
+    else:
+        firm_filter = {"order_number": {"$regex": f"^{resolved_firm_id}-"}}
+
+    query: dict = {**firm_filter}
 
     if from_date:
         query["payment_date"] = {"$gte": from_date}
@@ -2088,13 +2135,27 @@ async def list_all_payments(
 
 @router.get("/order-payments/today-summary")
 async def get_today_payment_summary(
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Get summary of today's payments for dashboard"""
+    """Get summary of today's payments for dashboard.
+    FIRM SEPARATION: scoped to firm_id so NJ/IE1 daily totals never mix.
+    """
     today = date.today().isoformat()
 
+    # FIRM SEPARATION: order_payments does not store firm_id directly.
+    # Scope by order_number prefix: NJ-* for NJ (plus legacy records), IE1-* for IE1.
+    resolved_firm_id = firm_id or "NJ"
+    if resolved_firm_id == "NJ":
+        firm_filter: dict = {"$or": [
+            {"order_number": {"$regex": "^NJ-"}},
+            {"order_number": {"$not": {"$regex": "^IE1-"}}}  # covers legacy records
+        ]}
+    else:
+        firm_filter = {"order_number": {"$regex": f"^{resolved_firm_id}-"}}
+
     pipeline = [
-        {"$match": {"payment_date": today}},
+        {"$match": {"payment_date": today, **firm_filter}},
         {"$group": {
             "_id": "$payment_method",
             "count": {"$sum": 1},

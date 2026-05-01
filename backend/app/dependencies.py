@@ -4,9 +4,17 @@ Authentication Dependencies
 FastAPI dependencies for authentication and authorization.
 """
 
+import os
 from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
 from jose import JWTError
+
+# IE1 Second Firm — server-side token hash.
+# Set IE1_FIRM_HASH in the environment to a SHA-256 hex digest of the shared
+# secret token. The frontend sends the raw token via X-Firm-Token; this module
+# compares it directly against the stored hash (the hash IS the secret).
+# Leave unset in dev to bypass the check (allow-all mode).
+_IE1_FIRM_HASH = os.getenv("IE1_FIRM_HASH", "")
 
 from .utils.security import decode_token, is_token_blacklisted
 from .database import get_database
@@ -193,6 +201,50 @@ def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole
 # Convenient role dependencies
 require_admin = require_role([UserRole.ADMIN])
 require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
+
+
+# ============================================================================
+# IE1 SECOND FIRM ACCESS GUARD
+# ============================================================================
+
+def verify_firm_access(firm_id: str, request: Request) -> str:
+    """
+    Validates IE1 firm access by checking the X-Firm-Token header against
+    the server-side IE1_FIRM_HASH env var. NJ requests (firm_id != 'IE1')
+    pass through without any validation.
+
+    The token IS the hash — the frontend sends the raw secret string in
+    X-Firm-Token, and the backend stores that same string in IE1_FIRM_HASH.
+    No additional hashing step is performed at request time.
+
+    If IE1_FIRM_HASH is not set (dev / unset env), the check is skipped and
+    IE1 access is allowed — so local development needs no extra config.
+
+    Usage in a router function:
+        firm_id = verify_firm_access(firm_id, request)
+
+    Args:
+        firm_id: Value from the ?firm_id= query parameter.
+        request: The FastAPI Request object (needed to read headers).
+
+    Returns:
+        The verified firm_id string (unchanged).
+
+    Raises:
+        HTTPException 403: If firm_id == 'IE1' and the token is missing or
+                           does not match IE1_FIRM_HASH.
+    """
+    if firm_id != "IE1":
+        return firm_id
+    if not _IE1_FIRM_HASH:
+        return firm_id  # IE1_FIRM_HASH not configured — allow (dev mode)
+    token = request.headers.get("X-Firm-Token", "")
+    if not token or token != _IE1_FIRM_HASH:
+        raise HTTPException(
+            status_code=403,
+            detail="IE1 firm access denied"
+        )
+    return firm_id
 
 # ============================================================================
 # MODULE ACCESS SYSTEM - Readable Module IDs

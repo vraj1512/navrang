@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext } from 'react';
-import { setApiFirmId } from '../utils/api';
+import { setApiFirmId, setApiFirmToken } from '../utils/api';
 
 // Only the SHA-256 hash of the passcode is stored — the actual digits never appear here.
 const FIRM_HASH = process.env.REACT_APP_SECOND_FIRM_HASH || '';
@@ -34,6 +34,7 @@ export const SecondFirmProvider = ({ children }) => {
   const [active, setActive] = useState(() => {
     const stored = _decode(localStorage.getItem(_SK));
     setApiFirmId(stored ? 'IE1' : 'NJ');
+    setApiFirmToken(stored ? FIRM_HASH : '');
     return stored;
   });
 
@@ -45,6 +46,7 @@ export const SecondFirmProvider = ({ children }) => {
       localStorage.setItem(_SK, _encode());
       setActive(true);
       setApiFirmId('IE1');
+      setApiFirmToken(FIRM_HASH);
       _clearDraftsForFirm('NJ');
       return true;
     }
@@ -58,6 +60,7 @@ export const SecondFirmProvider = ({ children }) => {
       localStorage.removeItem(_SK);
       setActive(false);
       setApiFirmId('NJ');
+      setApiFirmToken('');
       _clearDraftsForFirm('IE1');
       return true;
     }
@@ -68,6 +71,7 @@ export const SecondFirmProvider = ({ children }) => {
     localStorage.removeItem(_SK);
     setActive(false);
     setApiFirmId('NJ');
+    setApiFirmToken('');
   };
 
   return (

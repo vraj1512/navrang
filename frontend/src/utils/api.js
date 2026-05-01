@@ -9,6 +9,9 @@ let _currentFirmId = 'NJ';
 export const setApiFirmId = (firmId) => { _currentFirmId = firmId || 'NJ'; };
 export const getApiFirmId = () => _currentFirmId;
 
+let _firmToken = '';
+export const setApiFirmToken = (token) => { _firmToken = token || ''; };
+
 if (!API_BASE_URL) {
   console.error('FATAL: REACT_APP_BACKEND_URL environment variable is not set!');
   throw new Error('REACT_APP_BACKEND_URL is required. Please set it in your environment.');
@@ -98,6 +101,9 @@ apiClient.interceptors.request.use((config) => {
   if (config.method === 'get' || config.method === 'GET') {
     config.params = { ...config.params, firm_id: _currentFirmId };
   }
+  if (_firmToken) {
+    config.headers = { ...config.headers, 'X-Firm-Token': _firmToken };
+  }
   return config;
 });
 
@@ -166,15 +172,20 @@ export const del = (url, opts) => apiCall('DELETE', url, null, opts);
 // when default headers are present. fetch lets the browser set it correctly.
 export const postFormData = async (url, formData) => {
   try {
+    // Build fetch headers — include X-Firm-Token if IE1 mode is active so the
+    // backend IE1FirmAccessMiddleware allows the request through.
+    const fetchHeaders = {
+      'X-Requested-With': 'XMLHttpRequest',
+      // Do NOT set Content-Type — browser auto-sets "multipart/form-data; boundary=..."
+    };
+    if (_firmToken) {
+      fetchHeaders['X-Firm-Token'] = _firmToken;
+    }
     const response = await fetch(`${API_BASE_URL}/api${url}`, {
       method: 'POST',
       body: formData,
       credentials: 'include',
-      headers: {
-        // CSRF protection: backend requires this header on all authenticated mutations
-        'X-Requested-With': 'XMLHttpRequest',
-        // Do NOT set Content-Type — browser auto-sets "multipart/form-data; boundary=..."
-      },
+      headers: fetchHeaders,
     });
     if (response.status === 401) {
       window.location.href = '/login';

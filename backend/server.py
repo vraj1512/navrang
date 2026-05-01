@@ -113,7 +113,8 @@ if cors_origins:
         "Origin",
         "Access-Control-Request-Method",
         "Access-Control-Request-Headers",
-        "X-Request-ID"
+        "X-Request-ID",
+        "X-Firm-Token",
     ]
 
     app.add_middleware(
@@ -127,6 +128,43 @@ if cors_origins:
     logging.info(f"✅ CORS enabled for origins: {cors_origins}")
 else:
     raise ValueError("❌ CRITICAL: CORS_ORIGINS must be configured")
+
+# ============ IE1 FIRM ACCESS MIDDLEWARE ============
+
+class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
+    """
+    Backend gate for IE1 (second firm) data access.
+
+    Any request that carries ?firm_id=IE1 (in the query string) must also
+    include the X-Firm-Token header whose value equals the IE1_FIRM_HASH env
+    var.  This mirrors the frontend passcode check so that bypassing the UI
+    still requires knowing the shared secret.
+
+    NJ requests (or requests with no firm_id param) are unaffected.
+    Public / delivery paths are exempt because they have no firm_id concept.
+    """
+    EXEMPT_PREFIXES = ("/api/delivery/", "/api/auth/", "/health")
+
+    async def dispatch(self, request, call_next):
+        # Only inspect requests that explicitly ask for IE1 data
+        firm_id = request.query_params.get("firm_id", "NJ")
+        if firm_id == "IE1":
+            path = request.url.path
+            if not any(path.startswith(p) for p in self.EXEMPT_PREFIXES):
+                expected = (Config.IE1_FIRM_HASH or "").strip()
+                if not expected:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "IE1 firm access is not configured on this server."},
+                    )
+                token = request.headers.get("X-Firm-Token", "")
+                if not token or token != expected:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "IE1 access denied: missing or invalid firm token."},
+                    )
+        return await call_next(request)
+
 
 # ============ CSRF MIDDLEWARE ============
 
@@ -158,6 +196,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 # Other middlewares added AFTER CORS
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
+app.add_middleware(IE1FirmAccessMiddleware)
 app.add_middleware(CSRFMiddleware)
 
 # ============ GLOBAL EXCEPTION HANDLER ============
