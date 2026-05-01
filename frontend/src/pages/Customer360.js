@@ -124,29 +124,29 @@ export default function Customer360() {
         <div className="grid grid-cols-3 gap-2 mb-4">
           <div className="bg-emerald-50 rounded-2xl px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-emerald-600">PURCHASES</div>
-            <div className="font-bold text-base mt-0.5 text-emerald-600">{fmt(s.total_purchases)}</div>
+            <div className="font-bold text-base mt-0.5 text-emerald-600 tabular-nums">{fmt(s.total_purchases)}</div>
             <div className="text-[10px] text-emerald-500">{s.total_invoices || 0} invoices</div>
           </div>
           <div className="bg-blue-50 rounded-2xl px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-blue-600">ADVANCE</div>
-            <div className="font-bold text-base mt-0.5 text-blue-600">{fmt(s.total_advance_active)}</div>
+            <div className="font-bold text-base mt-0.5 text-blue-600 tabular-nums">{fmt(s.total_advance_active)}</div>
           </div>
           <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-red-50 border border-red-200' : 'bg-amber-50'}`}>
             <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>BALANCE DUE</div>
-            <div className={`font-bold text-base mt-0.5 ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>
+            <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>
               {fmt(s.total_invoice_outstanding || s.net_balance)}
             </div>
             {s.total_invoice_outstanding > 0 && <div className="text-[9px] text-red-400 mt-0.5">from invoices</div>}
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4">
+        {/* Tabs — scrollable on very small screens */}
+        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4 overflow-x-auto scrollbar-hide">
           {TABS.map((tab, i) => (
             <button
               key={tab}
               onClick={() => setActiveTab(i)}
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`flex-1 min-w-[80px] py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
                 activeTab === i ? 'bg-white text-gray-900 shadow-sm font-semibold' : 'text-gray-500'
               }`}
             >

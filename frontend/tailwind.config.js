@@ -148,5 +148,14 @@ module.exports = {
 			}
 		}
 	},
+	safelist: [
+		// Dashboard KPI cards use dynamic class construction like `bg-${k.tone}-50`
+		'bg-emerald-50', 'bg-blue-50', 'bg-amber-50', 'bg-purple-50',
+		'border-emerald-200', 'border-blue-200', 'border-amber-200', 'border-purple-200',
+		'text-emerald-600', 'text-blue-600', 'text-amber-600', 'text-purple-600',
+		'text-emerald-400', 'text-blue-400', 'text-amber-400', 'text-purple-400',
+		'bg-emerald-500/10', 'bg-blue-500/10', 'bg-amber-500/10', 'bg-purple-500/10',
+		'border-emerald-500/30', 'border-blue-500/30', 'border-amber-500/30', 'border-purple-500/30',
+	],
 	plugins: [require("tailwindcss-animate")],
 };

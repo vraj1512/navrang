@@ -30,8 +30,8 @@ export default function BillingPipeline({ active, collapsed = false }) {
   return (
     <div className="bg-white border-b border-slate-100">
       <div className="flex items-center justify-between px-4 py-2">
-        <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 transition-colors">
-          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center"><ArrowLeft size={14} /></div>
+        <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 transition-colors touch-manipulation active:scale-[0.97]">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center"><ArrowLeft size={14} /></div>
           <span className="text-xs font-medium hidden sm:inline">Dashboard</span>
         </button>
         {stats && (
@@ -50,7 +50,7 @@ export default function BillingPipeline({ active, collapsed = false }) {
               <React.Fragment key={p.id}>
                 {i > 0 && <ChevronRight size={10} className="text-slate-300 flex-shrink-0" />}
                 <button onClick={() => navigate(p.path)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex-shrink-0 ${isActive ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm shadow-emerald-600/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex-shrink-0 touch-manipulation active:scale-[0.97] min-h-[36px] ${isActive ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm shadow-emerald-600/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
                   <Icon size={13} />{p.label}
                   {badge > 0 && <span className={`text-[9px] font-bold px-1.5 rounded-full ${isActive ? 'bg-white/25 text-white' : p.id === 'gst' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'}`}>{badge}</span>}
                 </button>

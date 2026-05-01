@@ -1328,6 +1328,7 @@ const JewelleryEntry = () => {
                       </Label>
                       <Input
                         type="number"
+                        inputMode="decimal"
                         step="0.01"
                         value={item.gross_weight}
                         onChange={(e) => handleItemChange(index, "gross_weight", e.target.value)}
@@ -1363,6 +1364,7 @@ const JewelleryEntry = () => {
                       </Label>
                       <Input
                         type="number"
+                        inputMode="decimal"
                         step="0.01"
                         value={item.net_weight}
                         onChange={(e) => handleItemChange(index, "net_weight", e.target.value)}

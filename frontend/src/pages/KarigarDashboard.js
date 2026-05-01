@@ -194,28 +194,28 @@ const KarigarDashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Today's Work</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.todayEntries}</p>
-            <p className="text-xs opacity-70 mt-1">Entries completed</p>
+          <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-6 text-white">
+            <p className="text-[10px] sm:text-sm opacity-80 uppercase font-medium">Today's Work</p>
+            <p className="text-xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.todayEntries}</p>
+            <p className="text-[10px] sm:text-xs opacity-70 mt-1">Entries completed</p>
           </Card>
 
-          <Card className="bg-gradient-to-br from-amber-500 to-orange-500 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Pending</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.pendingApprovals}</p>
-            <p className="text-xs opacity-70 mt-1">Awaiting approval</p>
+          <Card className="bg-gradient-to-br from-amber-500 to-orange-500 p-3 sm:p-6 text-white">
+            <p className="text-[10px] sm:text-sm opacity-80 uppercase font-medium">Pending</p>
+            <p className="text-xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.pendingApprovals}</p>
+            <p className="text-[10px] sm:text-xs opacity-70 mt-1">Awaiting approval</p>
           </Card>
 
-          <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">In Progress</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.inProgressOrders}</p>
-            <p className="text-xs opacity-70 mt-1">Orders working on</p>
+          <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-6 text-white">
+            <p className="text-[10px] sm:text-sm opacity-80 uppercase font-medium">In Progress</p>
+            <p className="text-xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.inProgressOrders}</p>
+            <p className="text-[10px] sm:text-xs opacity-70 mt-1">Orders working on</p>
           </Card>
 
-          <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-4 sm:p-6 text-white">
-            <p className="text-xs sm:text-sm opacity-80 uppercase font-medium">Completed</p>
-            <p className="text-2xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.completedOrders}</p>
-            <p className="text-xs opacity-70 mt-1">Finished orders</p>
+          <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-6 text-white">
+            <p className="text-[10px] sm:text-sm opacity-80 uppercase font-medium">Completed</p>
+            <p className="text-xl sm:text-3xl font-bold mt-2">{loading ? '...' : stats.completedOrders}</p>
+            <p className="text-[10px] sm:text-xs opacity-70 mt-1">Finished orders</p>
           </Card>
         </div>
 
@@ -225,14 +225,14 @@ const KarigarDashboard = () => {
             onClick={() => handleNavigate('/jewellery-entry')}
             className="w-full group relative overflow-hidden bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 rounded-2xl p-6 sm:p-8 shadow-lg transition-all active:scale-[0.98]"
           >
-            <div className="relative flex items-center justify-between">
-              <div className="text-left">
-                <p className="text-purple-100 text-sm sm:text-base uppercase font-medium mb-1">Quick Action</p>
-                <h3 className="text-white text-xl sm:text-2xl font-bold">Add Jewellery Entry</h3>
-                <p className="text-purple-100 text-sm mt-1">Record finished jewellery work</p>
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="text-left min-w-0">
+                <p className="text-purple-100 text-xs sm:text-base uppercase font-medium mb-1">Quick Action</p>
+                <h3 className="text-white text-lg sm:text-2xl font-bold">Add Jewellery Entry</h3>
+                <p className="text-purple-100 text-xs sm:text-sm mt-1">Record finished jewellery work</p>
               </div>
-              <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white/20 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
+              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-white/20 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
+                <Sparkles className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
               </div>
             </div>
           </button>
@@ -248,7 +248,7 @@ const KarigarDashboard = () => {
               Your Workspace
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
               {karigarModules.map((module) => (
                 <button
                   key={module.path}

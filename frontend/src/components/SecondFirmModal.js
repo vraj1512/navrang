@@ -32,9 +32,9 @@ export default function SecondFirmModal({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={onClose}>
       <div
-        className="bg-white rounded-2xl shadow-2xl p-6 w-80 max-w-full"
+        className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4 sm:mx-auto sm:w-80"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-sm font-bold text-slate-800 mb-1">
