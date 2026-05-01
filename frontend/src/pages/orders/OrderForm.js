@@ -8,8 +8,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
-import { get, post, put } from '../../utils/api';
-import apiClient from '../../utils/api';
+import { get, post, put, del, postFormData } from '../../utils/api';
 import VoiceRecorder from '../../components/ai/VoiceRecorder';
 import OrderScanner from '../../components/ai/OrderScanner';
 import useAutoDraft from '../../hooks/useAutoDraft';
@@ -116,6 +115,9 @@ const OrderForm = () => {
   });
 
   const [loading, setLoading] = useState(false);
+  const [showR2Browser, setShowR2Browser] = useState(false);
+  const [r2Images, setR2Images] = useState([]);
+  const [r2Loading, setR2Loading] = useState(false);
 
   // Auto-draft: restore previous form state on page load, save every 10 seconds
   const { clearDraft } = useAutoDraft(
@@ -345,52 +347,55 @@ const OrderForm = () => {
 
   const handleImageUpload = async (file) => {
     if (!file) return null;
-
-    // Check if already 10 images
     if (currentItem.design_images && currentItem.design_images.length >= 10) {
-      toast.error('Maximum 10 images allowed per item!');
+      toast.error('Maximum 10 images per item');
       return null;
     }
-
-    const loadingToastId = toast.loading("Compressing image...");
-
+    let compressed = file;
+    const loadingToastId = toast.loading("Compressing...");
     try {
-      const compressedFile = await compressImage(file);
+      compressed = await compressImage(file);
+    } catch { /* use original if compression fails */ }
+    try {
       toast.loading("Uploading to cloud...", { id: loadingToastId });
-
       const formData = new FormData();
-      const finalFile = new File(
-        [compressedFile],
-        file.name,
-        {
-          type: file.type,
-          lastModified: Date.now()
-        }
-      );
-
-      formData.append("file", finalFile);
-
-      const response = await apiClient.post('/upload', formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-
-      const imageUrl = response.data.url; // Returns /api/images/{filename}
-
-      // Add to current item's design_images array
+      formData.append("file", new File([compressed], file.name, { type: file.type }));
+      // postFormData uses native fetch — no Content-Type header, browser sets boundary automatically
+      const res = await postFormData('/upload', formData);
+      const imageUrl = (res.data || res).url;
       setCurrentItem(prev => ({
         ...prev,
         design_images: [...(prev.design_images || []), imageUrl]
       }));
-
-      toast.success(`✅ Image ${(currentItem.design_images?.length || 0) + 1} uploaded!`, { id: loadingToastId });
+      toast.success(`Image ${(currentItem.design_images?.length || 0) + 1} uploaded ✓`, { id: loadingToastId });
       return imageUrl;
-
     } catch (error) {
-      console.error('Upload error:', error);
-      toast.error(error.response?.data?.detail || "Upload failed", { id: loadingToastId });
+      toast.error(error?.sanitizedMessage || "Upload failed", { id: loadingToastId });
       return null;
     }
   };
+
+  const openR2Browser = async () => {
+    if (currentItem.design_images?.length >= 10) { toast.error('Max 10 images per item'); return; }
+    setShowR2Browser(true);
+    setR2Loading(true);
+    try {
+      const res = await get('/images');
+      const data = res.data || res;
+      // Images can be array or {items:[...]}
+      setR2Images(Array.isArray(data) ? data : (data.items || data.images || []));
+    } catch { toast.error('Failed to load R2 images'); }
+    finally { setR2Loading(false); }
+  };
+
+  const pickR2Image = (imageKey) => {
+    const url = `/api/images/${imageKey}`;
+    setCurrentItem(prev => ({ ...prev, design_images: [...(prev.design_images || []), url] }));
+    setShowR2Browser(false);
+    toast.success('Image added from R2');
+  };
+
+  // Fix delete: replace apiClient with del from utils/api
 
   const removeItemImage = async (indexToRemove) => {
     const imageToDelete = currentItem.design_images[indexToRemove];
@@ -401,7 +406,7 @@ const OrderForm = () => {
         const imageKey = imageToDelete.split('/').pop();
 
         // Delete from R2 storage
-        await apiClient.delete(`/upload/${imageKey}`);
+        await del(`/upload/${imageKey}`);
       } catch (error) {
         console.error('Failed to delete image from R2:', error);
         // Continue with removal even if R2 deletion fails (best effort)
@@ -1201,20 +1206,30 @@ const OrderForm = () => {
                     Item Images (Optional - Up to 10 images)
                   </Label>
 
-                  <label
-                    htmlFor="item-image-upload"
-                    className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg hover:border-emerald-500 dark:hover:border-emerald-500 bg-emerald-50/30 dark:bg-emerald-900/20 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors cursor-pointer"
-                  >
-                    <Upload className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mr-2" />
-                    <span className="text-sm text-emerald-700 dark:text-emerald-300">Upload Design Images</span>
-                    <input
-                      id="item-image-upload"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => handleImageUpload(e.target.files[0])}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex gap-2">
+                    <label
+                      htmlFor="item-image-upload"
+                      className="flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-5 h-5 text-emerald-600 mr-2" />
+                      <span className="text-sm text-emerald-700">Upload New (compressed)</span>
+                      <input
+                        id="item-image-upload"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => { handleImageUpload(e.target.files[0]); e.target.value = ''; }}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openR2Browser}
+                      className="flex items-center gap-2 px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50 transition-colors text-sm text-blue-700 whitespace-nowrap"
+                    >
+                      <ImageIcon className="w-4 h-4" />
+                      Browse R2
+                    </button>
+                  </div>
 
                   {/* Image Thumbnails */}
                   {currentItem.design_images && currentItem.design_images.length > 0 && (
@@ -1674,6 +1689,51 @@ const OrderForm = () => {
           )}
         </div>
       </div>
+
+      {/* ── R2 Image Browser Modal ─────────────────────────────────── */}
+      {showR2Browser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <div>
+                <div className="font-bold text-gray-900">Browse R2 Images</div>
+                <div className="text-xs text-gray-500">Select an existing image from cloud storage</div>
+              </div>
+              <button onClick={() => setShowR2Browser(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {r2Loading ? (
+                <div className="flex items-center justify-center py-12 text-gray-400">
+                  <Upload className="w-6 h-6 animate-spin mr-2" />Loading images...
+                </div>
+              ) : r2Images.length === 0 ? (
+                <div className="text-center py-12 text-gray-400 text-sm">No images found in R2</div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                  {r2Images.map((img, i) => {
+                    const key = img.key || img.filename || img;
+                    const url = `${process.env.REACT_APP_BACKEND_URL}/api/images/${key}`;
+                    return (
+                      <button key={i} type="button" onClick={() => pickR2Image(key)}
+                        className="relative group rounded-lg overflow-hidden border-2 border-gray-200 hover:border-emerald-500 transition-all aspect-square">
+                        <img src={url} alt={key} className="w-full h-full object-cover" onError={e => { e.target.style.background = '#f3f4f6'; e.target.src = ''; }} />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-all">
+                          <span className="text-white text-xs font-semibold opacity-0 group-hover:opacity-100">Select</span>
+                        </div>
+                        <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] px-1 py-0.5 truncate">
+                          {key.split('_').pop()?.split('.')[0] || key}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
