@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 1, 2026 — Sidebar Navigation Overhaul ────────────────────────────────
+  {
+    date: '2026-05-01',
+    updates: [
+      { type: 'feat', title: 'Sidebar: Collapsible Submenus for All Modules', desc: 'The left sidebar now has proper submenus. Billing shows POS, Invoices, Pending Bills, Advance Money. Orders shows All Orders, New Order, Templates, Karigar View, Reports. Customers shows Directory, Debits, Installments, Reminders. Inventory shows Stock, Jewellery Entry, Gold Rates, Ledger, Settlement, Returns. Click any section header to expand or collapse it — the right section opens automatically when you navigate to a page inside it.', commit: 'pending' },
+    ]
+  },
   // ── April 30, 2026 — Order Module Rebuild ────────────────────────────────────
   {
     date: '2026-04-30',
