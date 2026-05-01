@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 2, 2026 — IE1 Finalize Bug Fix ───────────────────────────────────────
+  {
+    date: '2026-05-02',
+    updates: [
+      { type: 'fix', title: 'IE1: "Invoice Not Found" on Finalize Fixed', desc: 'When in IE1 mode, clicking Generate Invoice or Finalize was giving "Invoice not found" error. The app was forgetting to tell the server "this is an IE1 invoice" when saving/finalizing — the server assumed it was an NJ invoice and rejected it. Fixed: the firm identity is now correctly sent on all save, finalize, and estimate actions, not just when loading data.', commit: 'ie1-put-firm-id' },
+    ]
+  },
   // ── May 1, 2026 — IE1 Backend Token Gate ─────────────────────────────────────
   {
     date: '2026-05-01',
