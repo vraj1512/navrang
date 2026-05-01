@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { ArrowLeft, Receipt, FileText, ListOrdered, Wallet, CreditCard, Coins, ChevronRight } from 'lucide-react';
 
 const PAGES = [
@@ -14,14 +15,15 @@ const PAGES = [
 
 export default function BillingPipeline({ active, collapsed = false }) {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [stats, setStats] = useState(null);
 
   useEffect(() => {
-    const fetchStats = async () => { try { const r = await get('/billing/today-stats'); setStats(r.data || r); } catch {} };
+    const fetchStats = async () => { try { const r = await get('/billing/today-stats', { params: { firm_id: currentFirmId } }); setStats(r.data || r); } catch {} };
     fetchStats();
     const iv = setInterval(fetchStats, 60000);
     return () => clearInterval(iv);
-  }, []);
+  }, [currentFirmId]); // eslint-disable-line
 
   const fmt = n => { if (!n) return '₹0'; if (n >= 100000) return `₹${(n/100000).toFixed(1)}L`; if (n >= 1000) return `₹${(n/1000).toFixed(1)}K`; return `₹${n}`; };
 

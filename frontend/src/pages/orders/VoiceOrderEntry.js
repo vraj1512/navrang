@@ -6,6 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { postFormData } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 
 /**
  * 🎤 VOICE ORDER ENTRY - AI-Powered Speech-to-Order
@@ -18,6 +19,7 @@ import { postFormData } from '../../utils/api';
  */
 const VoiceOrderEntry = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState(null);
   const [processing, setProcessing] = useState(false);
@@ -169,7 +171,8 @@ const VoiceOrderEntry = () => {
     navigate('/orders/new', {
       state: {
         voiceOrderData: extractedData.extracted_data,
-        transcript: extractedData.transcription
+        transcript: extractedData.transcription,
+        firm_id: currentFirmId
       }
     });
   };

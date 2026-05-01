@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { get, patch, getApiBase } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import AppLayout from '../../components/AppLayout';
 import BottomNavigation from '../../components/BottomNavigation';
 import OrderPipeline from '../../components/OrderPipeline'; // OrderPipeline will be created by Agent 2
@@ -350,6 +351,7 @@ function OrderCard({ order, onRefresh }) {
 export default function OrderList() {
   const navigate  = useNavigate();
   const location  = useLocation();
+  const { currentFirmId } = useSecondFirm();
 
   // Initialise status filter from URL query param if present
   const initStatus = () => {
@@ -396,6 +398,8 @@ export default function OrderList() {
       if (range.from) params.append('from_date', range.from);
       if (range.to)   params.append('to_date',   range.to);
 
+      params.append('firm_id', currentFirmId);
+
       const res  = await get(`/orders?${params.toString()}`);
       if (myReqId !== reqIdRef.current) return; // stale
       const data = res.data || res;
@@ -408,7 +412,7 @@ export default function OrderList() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, [page, statusFilter, dateFilter, customFrom, customTo, search]);
+  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId]);
 
   // Fetch when page or filter changes
   useEffect(() => {

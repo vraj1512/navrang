@@ -8,6 +8,7 @@ import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 const DATE_FILTERS = [
   { label: 'All Time', value: '' },
@@ -40,6 +41,7 @@ const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits:
 export default function InvoiceList() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -60,7 +62,7 @@ export default function InvoiceList() {
     try {
       setLoading(true);
       const skip = pageRef.current * PAGE_SIZE;
-      let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}`;
+      let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}&firm_id=${currentFirmId}`;
       if (statusFilter) url += `&status=${statusFilter}`;
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
       // Date range filter
@@ -79,13 +81,13 @@ export default function InvoiceList() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, [statusFilter, search, dateFilter, customFrom, customTo]);
+  }, [statusFilter, search, dateFilter, customFrom, customTo, currentFirmId]);
 
   // Single effect — fires whenever page, filters, or search change
   useEffect(() => {
     pageRef.current = page;
     fetchInvoices();
-  }, [page, statusFilter, dateFilter, customFrom, customTo, search]); // eslint-disable-line
+  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId]); // eslint-disable-line
 
   // Debounced search — reset to page 0 on new search query (triggers the effect above)
   const isSearchMount = useRef(true);

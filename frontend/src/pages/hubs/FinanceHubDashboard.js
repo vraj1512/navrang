@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { Card } from '../../components/ui/card';
 import { IndianRupee, TrendingUp, AlertCircle, Calendar, Users, Bell, Wallet } from 'lucide-react';
 
@@ -10,6 +11,7 @@ import { IndianRupee, TrendingUp, AlertCircle, Calendar, Users, Bell, Wallet } f
  */
 const FinanceHubDashboard = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
     todayCollections: 0,
@@ -29,7 +31,7 @@ const FinanceHubDashboard = () => {
   const fetchFinanceData = async () => {
     setLoading(true);
     try {
-      const metricsRes = await get('/analytics/finance-metrics').catch(() => ({ data: {} }));
+      const metricsRes = await get('/analytics/finance-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} }));
       if (metricsRes.data) {
         setMetrics({
           todayCollections: metricsRes.data.today_collections || 0,

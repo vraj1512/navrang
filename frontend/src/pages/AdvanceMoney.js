@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
 import { get, post, put } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
@@ -13,6 +14,7 @@ const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 
 export default function AdvanceMoney() {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
@@ -80,6 +82,7 @@ export default function AdvanceMoney() {
         payment_method: form.payment_method,
         reference_number: form.reference_number || undefined,
         notes: form.notes || undefined,
+        firm_id: currentFirmId,
       });
       toast.success('Advance saved!');
       setShowAddModal(false);

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronLeft, Search, RefreshCw, Trash2, RotateCcw } from 'lucide-react';
 import { get, post, del } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
@@ -16,6 +17,7 @@ const TYPE_COLORS = {
 
 export default function Trash() {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [items, setItems] = useState([]);
   const [byType, setByType] = useState({});
   const [total, setTotal] = useState(0);
@@ -26,7 +28,7 @@ export default function Trash() {
   const fetchTrash = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await get('/trash');
+      const res = await get('/trash', { params: { firm_id: currentFirmId } });
       const data = res.data || res;
       setItems(data.items || []);
       setByType(data.by_type || {});
@@ -36,7 +38,7 @@ export default function Trash() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentFirmId]);
 
   useEffect(() => { fetchTrash(); }, [fetchTrash]);
 

@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ModalProvider } from "./components/ModalManager";
 import { PanicProvider } from "./contexts/PanicContext";
+import { SecondFirmProvider } from "./contexts/SecondFirmContext";
 // PanicBanner removed — Ghost Mode v2: zero visual indicators
 import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -138,6 +139,7 @@ function App() {
     <ErrorBoundary>
       <div className="App">
         <PanicProvider>
+        <SecondFirmProvider>
         <ModalProvider>
           <AuthProvider>
             <BrowserRouter>
@@ -746,6 +748,7 @@ function App() {
         {/* <AIAssistantWidget /> */}
       </AuthProvider>
       </ModalProvider>
+        </SecondFirmProvider>
       </PanicProvider>
     </div>
     </ErrorBoundary>

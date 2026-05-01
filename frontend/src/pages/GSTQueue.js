@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, Lock, RefreshCw, FileText, Trash2, User, Plus,
   AlertCircle, Phone, CheckCircle, X } from 'lucide-react';
 import { get, put, del, post } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
@@ -105,6 +106,7 @@ function CollectModal({ invoice, onClose, onDone }) {
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function GSTQueue() {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
   const [outstanding, setOutstanding] = useState([]);
@@ -119,7 +121,7 @@ export default function GSTQueue() {
     const myReqId = ++reqIdRef.current;
     setLoading(true);
     try {
-      const res = await get('/invoices/queue');
+      const res = await get(`/invoices/queue?firm_id=${currentFirmId}`);
       const data = res.data || res;
       if (myReqId !== reqIdRef.current) return;
       setQueue(Array.isArray(data) ? data : []);
@@ -129,14 +131,14 @@ export default function GSTQueue() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, []);
+  }, [currentFirmId]);
 
   const fetchOutstanding = useCallback(async () => {
     const myReqId = ++reqIdRef.current;
     setLoading(true);
     try {
       const [invRes, debitRes] = await Promise.allSettled([
-        get('/invoices?status=Finalized&has_balance=true&limit=200'),
+        get(`/invoices?status=Finalized&has_balance=true&limit=200&firm_id=${currentFirmId}`),
         get('/customer-debits?status=active&limit=200'),
       ]);
       const invs = invRes.status === 'fulfilled' ? (invRes.value.data || invRes.value).invoices || [] : [];
@@ -150,7 +152,7 @@ export default function GSTQueue() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, []);
+  }, [currentFirmId]);
 
   useEffect(() => {
     if (tab === 'estimates') fetchQueue();

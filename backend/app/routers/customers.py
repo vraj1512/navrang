@@ -2,7 +2,7 @@
 Customer Management API Routes
 Customer CRUD, sales entries, and balance tracking
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
 import logging
@@ -106,6 +106,7 @@ async def get_customers(
     page_size: int = 50,
     search: str = None,
     include_deleted: bool = False,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(get_current_user)
 ):
     """Get all customers with pagination and optional search"""
@@ -150,9 +151,15 @@ async def get_customers(
     cust_names = [c.get("name") for c in result["items"] if c.get("name")]
     cust_phones = [c.get("contact") for c in result["items"] if c.get("contact")]
 
-    # Invoice totals: match by customer_id OR by name/phone (older invoices)
+    # Build firm filter for invoice queries
+    if firm_id == "NJ":
+        inv_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        inv_firm_filter = {"firm_id": firm_id}
+
+    # Invoice totals: match by customer_id OR by name/phone (older invoices), scoped to firm
     inv_pipeline = [
-        {"$match": {"status": "Finalized", "$or": [
+        {"$match": {"status": "Finalized", **inv_firm_filter, "$or": [
             {"customer_id": {"$in": cust_ids}},
             {"customer_name": {"$in": cust_names}},
             {"customer_whatsapp": {"$in": cust_phones}},
@@ -540,11 +547,21 @@ async def delete_sales_entry(
     return {"message": "Sales entry deleted successfully"}
 
 @router.get("/customers/{customer_id}/360")
-async def get_customer_360(customer_id: str, current_user: dict = Depends(get_current_user)):
+async def get_customer_360(
+    customer_id: str,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
+    current_user: dict = Depends(get_current_user)
+):
     """Customer 360° view — all data in one call"""
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+
+    # Build firm filter for invoice queries
+    if firm_id == "NJ":
+        inv_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    else:
+        inv_firm_filter = {"firm_id": firm_id}
 
     # Get all invoices for this customer — first by customer_id, then fallback by phone/name
     def _inv_doc(doc):
@@ -558,7 +575,9 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
             "items_count": len(doc.get("items", [])),
         }
     invoices = []
-    async for doc in database.db.invoices.find({"customer_id": customer_id}).sort("created_at", -1).limit(50):
+    async for doc in database.db.invoices.find(
+        {"customer_id": customer_id, **inv_firm_filter}
+    ).sort("created_at", -1).limit(50):
         invoices.append(_inv_doc(doc))
     # Fallback: older invoices have no customer_id — match by phone or name
     if not invoices:
@@ -570,7 +589,9 @@ async def get_customer_360(customer_id: str, current_user: dict = Depends(get_cu
         if name:
             fb_or.append({"customer_name": name})
         if fb_or:
-            async for doc in database.db.invoices.find({"$or": fb_or}).sort("created_at", -1).limit(50):
+            async for doc in database.db.invoices.find(
+                {"$and": [{"$or": fb_or}, inv_firm_filter]}
+            ).sort("created_at", -1).limit(50):
                 invoices.append(_inv_doc(doc))
 
     # Get advances

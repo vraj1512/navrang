@@ -18,7 +18,8 @@ async def create_audit_log(
     resource_id: Optional[str] = None,
     user: Optional[dict] = None,
     details: Optional[dict] = None,
-    ip_address: Optional[str] = None
+    ip_address: Optional[str] = None,
+    firm_id: str = "NJ"
 ):
     """
     Create an audit log entry for security and compliance tracking
@@ -30,6 +31,7 @@ async def create_audit_log(
         user: User who performed the action
         details: Additional details about the action
         ip_address: IP address of the request
+        firm_id: Firm context for multi-firm support ("NJ" or "IE1", defaults to "NJ")
 
     Example:
         await create_audit_log(
@@ -54,7 +56,8 @@ async def create_audit_log(
             "username": user.get("username") if user else "system",
             "user_role": user.get("role") if user else None,
             "details": details or {},
-            "ip_address": ip_address
+            "ip_address": ip_address,
+            "firm_id": firm_id
         }
 
         # Insert into audit_logs collection

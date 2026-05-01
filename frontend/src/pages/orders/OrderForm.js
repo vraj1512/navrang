@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import imageCompression from 'browser-image-compression';
 import { Button } from '../../components/ui/button';
@@ -13,6 +13,7 @@ import VoiceRecorder from '../../components/ai/VoiceRecorder';
 import OrderScanner from '../../components/ai/OrderScanner';
 import useAutoDraft from '../../hooks/useAutoDraft';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
   ArrowLeft,
   ArrowRight,
@@ -56,8 +57,10 @@ const PURITY_HSN_MAP = {
 const OrderForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEditMode = Boolean(id);
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   // Step management
   const [currentStep, setCurrentStep] = useState(1);
@@ -163,7 +166,7 @@ const OrderForm = () => {
     let cancelled = false;
     const fetchActiveOrders = async () => {
       try {
-        const response = await get(`/orders?customer_id=${selectedCustomer.id}&page_size=3&status=in_progress,booked`);
+        const response = await get(`/orders?customer_id=${selectedCustomer.id}&page_size=3&status=in_progress,booked&firm_id=${currentFirmId}`);
         if (!cancelled) {
           const orders = response.data?.orders || response.data || [];
           setCustomerActiveOrders(Array.isArray(orders) ? orders : []);
@@ -699,7 +702,10 @@ const OrderForm = () => {
 
         // Source
         source: 'manual',
-        reference_images: []
+        reference_images: [],
+
+        // Firm scoping — use firm_id from navigation state (scan/voice) or current context
+        firm_id: location.state?.firm_id || currentFirmId
       };
 
       // Validate required fields

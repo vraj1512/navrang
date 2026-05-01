@@ -30,6 +30,8 @@ class InstallmentPlan(BaseModel):
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     # SECURITY: Optimistic locking version field to prevent concurrent modification conflicts
     version: int = Field(default=1, ge=1)
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -48,6 +50,8 @@ class InstallmentPlanCreate(BaseModel):
     end_date: Optional[str] = None
     # SECURITY: Version for optimistic locking
     version: Optional[int] = Field(None, ge=1)
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     @validator('frequency')
     def validate_frequency(cls, v):

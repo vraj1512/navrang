@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 /**
  * ⏰ Payment Reminders Management
@@ -22,6 +23,7 @@ import { get, post } from '../utils/api';
  */
 const PaymentReminders = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [reminders, setReminders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -45,7 +47,7 @@ const PaymentReminders = () => {
   const fetchReminders = async () => {
     setLoading(true);
     try {
-      const data = await get(`/payment-reminders?status=${statusFilter}&page_size=50`);
+      const data = await get('/payment-reminders', { params: { status: statusFilter, page_size: 50, firm_id: currentFirmId } });
       setReminders(data.items || []);
     } catch (error) {
       console.error('Fetch reminders error:', error);

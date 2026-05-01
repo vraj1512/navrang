@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
+import { getApiFirmId } from '../utils/api';
 
 /**
  * Auto-save form drafts to localStorage, per user.
@@ -13,7 +14,8 @@ import { toast } from 'sonner';
  */
 export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback, options = {}) {
   const { ttlHours = 24, intervalMs = 10000, enabled = true } = options;
-  const storageKey = `draft_${userId || 'anon'}_${pageKey}`;
+  // Include firm_id so NJ and IE1 drafts are stored in separate keys and never cross-contaminate.
+  const storageKey = `draft_${userId || 'anon'}_${getApiFirmId()}_${pageKey}`;
   const stateRef = useRef(stateObj);
   const restoredRef = useRef(false);
   const mountedRef = useRef(true);
@@ -86,7 +88,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
       if (enabled) {
         try {
           const data = { state: stateRef.current, savedAt: new Date().toISOString() };
-          localStorage.setItem(`draft_${userId || 'anon'}_${pageKey}`, JSON.stringify(data));
+          localStorage.setItem(`draft_${userId || 'anon'}_${getApiFirmId()}_${pageKey}`, JSON.stringify(data));
         } catch {}
       }
     };

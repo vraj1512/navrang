@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../contexts/AuthContext';
 import { get, put } from '../../utils/api';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
   RefreshCw,
   AlertTriangle,
@@ -232,6 +233,7 @@ const KpiPill = ({ label, value, colorClass }) => (
 const KarigarDashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -258,7 +260,7 @@ const KarigarDashboard = () => {
       // NOTE: Currently requires admin/staff role. If this page is accessed
       // by karigar role directly, backend should be updated to allow karigar
       // role with self-only access (karigar_id must match current_user.id).
-      const response = await get(`/orders/dashboard/by-karigar?karigar_id=${user.id}`);
+      const response = await get(`/orders/dashboard/by-karigar?karigar_id=${user.id}&firm_id=${currentFirmId}`);
 
       // The response is an array of karigar groups. Since we're filtering by
       // karigar_id, there should be at most one group (our own).
@@ -274,7 +276,7 @@ const KarigarDashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, currentFirmId]);
 
   useEffect(() => {
     fetchMyItems();

@@ -19,6 +19,8 @@ from app.utils.audit import create_audit_log
 class UseAdvanceRequest(BaseModel):
     invoice_id: str = Field(..., min_length=1)
     amount_used: float = Field(..., gt=0)
+    # firm_id scopes advance lookup — NJ advance cannot be used for IE1 invoices
+    firm_id: Optional[str] = "NJ"
 
 router = APIRouter(tags=["Advances"])
 
@@ -53,6 +55,7 @@ async def create_advance(
         notes=data.notes,
         remaining_amount=data.amount,  # initially full amount is remaining
         idempotency_key=data.idempotency_key,
+        firm_id=data.firm_id or "NJ",
         created_by=str(current_user.get("_id", current_user.get("id", ""))),
         created_at=get_ist_now_isoformat(),
         updated_at=get_ist_now_isoformat(),
@@ -81,16 +84,26 @@ async def create_advance(
 async def list_advances(
     customer_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    firm_id: Optional[str] = Query("NJ"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
-    """List all advances, optionally filtered by customer_id or status"""
-    query = {}
+    """List all advances, optionally filtered by customer_id, status, or firm_id"""
+    query: dict = {}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
         query["status"] = status
+    # Firm filter: NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        query["firm_id"] = firm_id
+    else:
+        query["$or"] = [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]
 
     skip = (page - 1) * page_size
     results = []
@@ -106,11 +119,28 @@ async def list_advances(
 @router.get("/advances/customer/{customer_id}")
 async def get_customer_advances(
     customer_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user),
 ):
-    """Get all advance entries for a specific customer"""
+    """Get all advance entries for a specific customer, scoped to a firm.
+
+    CRITICAL: Only returns advances belonging to the requested firm.
+    An NJ advance must never appear when billing under IE1.
+    """
+    # Build firm-scoped query
+    if firm_id and firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+    query = {"customer_id": customer_id, **firm_filter}
     results = []
-    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1).limit(200):
+    async for doc in database.db.advances.find(query).sort("created_at", -1).limit(200):
         results.append(sanitize_doc(doc))
     return results
 
@@ -144,14 +174,28 @@ async def use_advance(
     """
     invoice_id = body.invoice_id
     amount_used = body.amount_used
+    firm_id = body.firm_id or "NJ"
+
+    # Build firm filter for the atomic match — prevents NJ advance being consumed by IE1
+    if firm_id != "NJ":
+        firm_match: dict = {"firm_id": firm_id}
+    else:
+        firm_match = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
 
     # Atomic conditional update: only succeeds if advance is active AND has enough remaining
-    # This prevents TOCTOU race condition where two requests double-spend the same advance
+    # AND belongs to the same firm. Prevents TOCTOU race + cross-firm misuse.
     result = await database.db.advances.find_one_and_update(
         {
             "id": advance_id,
             "status": AdvanceStatus.ACTIVE.value,
             "remaining_amount": {"$gte": amount_used},
+            **firm_match,
         },
         {
             "$inc": {
@@ -165,12 +209,20 @@ async def use_advance(
     )
 
     if not result:
-        # Distinguish between not found, not active, and insufficient funds
+        # Distinguish between not found, not active, firm mismatch, and insufficient funds
         advance = await database.db.advances.find_one({"id": advance_id})
         if not advance:
             raise HTTPException(status_code=404, detail="Advance not found")
         if advance.get("status") != AdvanceStatus.ACTIVE.value:
             raise HTTPException(status_code=400, detail="Advance is not active")
+        # Firm mismatch check — cross-firm advance usage is blocked
+        adv_firm = advance.get("firm_id") or "NJ"
+        req_firm = firm_id or "NJ"
+        if adv_firm != req_firm:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Advance belongs to firm '{adv_firm}', cannot be used for firm '{req_firm}'"
+            )
         remaining = advance.get("remaining_amount", 0)
         raise HTTPException(
             status_code=400,

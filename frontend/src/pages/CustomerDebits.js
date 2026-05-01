@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 /**
  * 💳 Customer Debits Management
@@ -23,6 +24,7 @@ import { get, post } from '../utils/api';
  */
 const CustomerDebits = () => {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const [debits, setDebits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -75,7 +77,8 @@ const CustomerDebits = () => {
       await post('/customer-debits', {
         ...formData,
         debit_amount: parseFloat(formData.debit_amount),
-        due_date: formData.due_date || null
+        due_date: formData.due_date || null,
+        firm_id: currentFirmId,
       });
       toast.success('Debit entry created successfully');
       setShowCreateForm(false);

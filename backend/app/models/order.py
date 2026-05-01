@@ -471,6 +471,9 @@ class Order(BaseModel):
     # Incremented on every update to detect concurrent modifications
     version: int = Field(default=1, ge=1)
 
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
+
     class Config:
         extra = "ignore"
 
@@ -575,6 +578,9 @@ class OrderCreate(BaseModel):
     source: str = "manual"
     voice_recordings: List[str] = Field(default_factory=list)
     scanned_order_image: Optional[str] = None
+
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     @validator('customer_phone', 'customer_whatsapp', pre=True)
     def clean_phone(cls, v):

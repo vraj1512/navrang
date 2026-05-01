@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
+import SecondFirmModal from './SecondFirmModal';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -89,6 +91,22 @@ function sectionHasActiveChild(children, pathname) {
 export default function Sidebar() {
   const location = useLocation();
   const [openSections, setOpenSections] = useState({});
+  const { isSecondFirmMode } = useSecondFirm();
+  const [clickCount, setClickCount] = useState(0);
+  const [showFirmModal, setShowFirmModal] = useState(false);
+  const clickTimerRef = useRef(null);
+
+  const handleVersionClick = () => {
+    const newCount = clickCount + 1;
+    setClickCount(newCount);
+    clearTimeout(clickTimerRef.current);
+    if (newCount >= 3) {
+      setClickCount(0);
+      setShowFirmModal(true);
+    } else {
+      clickTimerRef.current = setTimeout(() => setClickCount(0), 1000);
+    }
+  };
 
   // Auto-open section when a child route becomes active
   useEffect(() => {
@@ -195,6 +213,20 @@ export default function Sidebar() {
           Trash
         </Link>
       </div>
+
+      {/* Version badge — triple-click to open firm switcher */}
+      <div className="px-4 pb-3 pt-1">
+        <span
+          onClick={handleVersionClick}
+          className={`text-[9px] font-mono cursor-default select-none transition-colors ${
+            isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600'
+          }`}
+          title=""
+        >
+          {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
+        </span>
+      </div>
+      {showFirmModal && <SecondFirmModal onClose={() => setShowFirmModal(false)} />}
     </aside>
   );
 }

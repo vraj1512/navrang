@@ -37,17 +37,27 @@ from app.utils.audit import create_audit_log
 
 @router.get("/billing/today-stats")
 async def get_today_stats(
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Get today's billing summary for pipeline bar"""
     from app.utils.datetime_utils import get_ist_now as _get_ist
     today_start = _get_ist().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
+    firm_id = firm_id or "NJ"
+    if firm_id == "IE1":
+        firm_filter = {"firm_id": "IE1"}
+    else:
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
     pipeline_result = await database.db.invoices.aggregate([
         {"$match": {
             "created_at": {"$gte": today_start},
             "status": {"$ne": "Cancelled"},
-            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                firm_filter,
+            ],
         }},
         {"$group": {
             "_id": None,
@@ -58,9 +68,15 @@ async def get_today_stats(
     ]).to_list(1)
 
     stats = pipeline_result[0] if pipeline_result else {"total_amount": 0, "invoice_count": 0, "finalized_count": 0}
-    estimate_count = await database.db.invoices.count_documents({"status": "Estimate"})
-    draft_count = await database.db.invoices.count_documents({"status": "Draft"})
-    total_invoices = await database.db.invoices.count_documents({"status": {"$ne": "Cancelled"}})
+    if firm_id == "IE1":
+        estimate_count = await database.db.invoices.count_documents({"status": "Estimate", "firm_id": "IE1"})
+        draft_count = await database.db.invoices.count_documents({"status": "Draft", "firm_id": "IE1"})
+        total_invoices = await database.db.invoices.count_documents({"status": {"$ne": "Cancelled"}, "firm_id": "IE1"})
+    else:
+        _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
+        estimate_count = await database.db.invoices.count_documents({"status": "Estimate", "$or": _nj_or})
+        draft_count = await database.db.invoices.count_documents({"status": "Draft", "$or": _nj_or})
+        total_invoices = await database.db.invoices.count_documents({"status": {"$ne": "Cancelled"}, "$or": _nj_or})
 
     return {
         "today_amount": stats.get("total_amount", 0),
@@ -77,6 +93,7 @@ async def get_today_stats(
 @router.get("/billing/customer-mini360/{customer_id}")
 async def get_customer_mini360(
     customer_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Quick customer context for POS — last purchase, advance balance"""
@@ -84,9 +101,18 @@ async def get_customer_mini360(
     if not customer:
         return {"found": False}
 
+    firm_id = firm_id or "NJ"
+    if firm_id == "IE1":
+        inv_firm_filter = {"firm_id": "IE1"}
+        adv_firm_filter = {"firm_id": "IE1"}
+    else:
+        _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
+        inv_firm_filter = {"$or": _nj_or}
+        adv_firm_filter = {"$or": _nj_or}
+
     recent_invoices = []
     async for inv in database.db.invoices.find(
-        {"customer_id": customer_id, "status": "Finalized"}
+        {"customer_id": customer_id, "status": "Finalized", **inv_firm_filter}
     ).sort("created_at", -1).limit(3):
         recent_invoices.append({
             "invoice_number": inv.get("invoice_number", ""),
@@ -96,14 +122,14 @@ async def get_customer_mini360(
         })
 
     total_pipeline = await database.db.invoices.aggregate([
-        {"$match": {"customer_id": customer_id, "status": "Finalized"}},
+        {"$match": {"customer_id": customer_id, "status": "Finalized", **inv_firm_filter}},
         {"$group": {"_id": None, "total": {"$sum": "$grand_total"}, "count": {"$sum": 1}}}
     ]).to_list(1)
     total_purchases = total_pipeline[0] if total_pipeline else {"total": 0, "count": 0}
 
     advance_balance = 0
     async for adv in database.db.advances.find(
-        {"customer_id": customer_id, "status": "Active"}
+        {"customer_id": customer_id, "status": "Active", **adv_firm_filter}
     ):
         advance_balance += adv.get("remaining_amount", adv.get("amount", 0))
 
@@ -292,6 +318,8 @@ async def create_draft_invoice(
         updated_at=get_ist_now_isoformat(),
     )
     invoice_dict = invoice.model_dump()
+    # Ensure firm_id is always stored; default to "NJ" if not provided
+    invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
 
     result = await database.db.invoices.insert_one(invoice_dict)
 
@@ -378,10 +406,16 @@ async def create_draft_invoice(
 @router.get("/invoices/search")
 async def search_invoices(
     q: str = Query(..., min_length=1, description="Search by invoice number or customer name"),
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Search invoices for bill connection"""
     safe_q = re.escape(q.strip())
+    firm_id = firm_id or "NJ"
+    if firm_id == "IE1":
+        firm_clause = {"firm_id": "IE1"}
+    else:
+        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query = {
         "status": InvoiceStatus.FINALIZED.value,
         "$and": [
@@ -390,6 +424,7 @@ async def search_invoices(
                 {"invoice_number": {"$regex": safe_q, "$options": "i"}},
                 {"customer_name": {"$regex": safe_q, "$options": "i"}},
             ]},
+            firm_clause,
         ],
     }
     cursor = database.db.invoices.find(query).sort("created_at", -1).limit(10)
@@ -410,13 +445,22 @@ async def search_invoices(
 
 @router.get("/invoices/queue")
 async def get_quotation_queue(
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
+    firm_id = firm_id or "NJ"
+    if firm_id == "IE1":
+        firm_clause = {"firm_id": "IE1"}
+    else:
+        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     cursor = database.db.invoices.find(
         {
             "status": InvoiceStatus.ESTIMATE.value,
-            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                firm_clause,
+            ],
         }
     ).sort([("queue_order", 1), ("created_at", 1)])
     results = []
@@ -437,11 +481,17 @@ async def list_invoices(
     has_balance: bool = Query(False, description="Only return invoices with outstanding balance_due > 0"),
     limit: int = Query(50, le=200),
     skip: int = Query(0, ge=0),
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """List all invoices with optional status, search, and date filters"""
     # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+    firm_id = firm_id or "NJ"
+    if firm_id == "IE1":
+        firm_clause = {"firm_id": "IE1"}
+    else:
+        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query: dict = {}
     if status:
         query["status"] = status
@@ -454,9 +504,9 @@ async def list_invoices(
             {"items.huid": {"$regex": safe_q, "$options": "i"}},
             {"items.description": {"$regex": safe_q, "$options": "i"}},
         ]}
-        query["$and"] = [soft_delete_clause, search_clause]
+        query["$and"] = [soft_delete_clause, search_clause, firm_clause]
     else:
-        query.update(soft_delete_clause)
+        query["$and"] = [soft_delete_clause, firm_clause]
     if date_from:
         # Ensure date_from starts at midnight
         if "T" not in date_from:
@@ -805,30 +855,43 @@ async def recalculate_all_balances(
 async def reset_invoice_counter(
     new_start: int = 0,
     force: bool = False,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Reset invoice sequential counter. Only allowed when no finalized invoices exist (or force=true)."""
+    """Reset invoice sequential counter for a given firm. Only allowed when no finalized invoices exist (or force=true)."""
+    firm_id = firm_id or "NJ"
+    counter_key = f"invoice_number_{firm_id}"
     if not force:
-        count = await database.db.invoices.count_documents({"status": InvoiceStatus.FINALIZED.value})
+        if firm_id == "IE1":
+            count = await database.db.invoices.count_documents({"status": InvoiceStatus.FINALIZED.value, "firm_id": "IE1"})
+        else:
+            count = await database.db.invoices.count_documents({
+                "status": InvoiceStatus.FINALIZED.value,
+                "$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}],
+            })
         if count > 0:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot reset: {count} finalized invoice(s) exist. Use force=true to override (dangerous)."
+                detail=f"Cannot reset: {count} finalized invoice(s) exist for firm {firm_id}. Use force=true to override (dangerous)."
             )
     # Set counter to new_start - 1 so first invoice generated gets new_start
     await database.db.counters.update_one(
-        {"_id": "invoice_number"},
+        {"_id": counter_key},
         {"$set": {"sequence_value": max(0, new_start - 1)}},
         upsert=True
     )
     await create_audit_log(
         action="reset_invoice_counter",
         resource_type="counter",
-        resource_id="invoice_number",
+        resource_id=counter_key,
         user=current_user,
-        details={"new_start": new_start, "force": force},
+        details={"new_start": new_start, "force": force, "firm_id": firm_id},
     )
-    return {"message": f"Counter reset. Next invoice will be NJ/1/INV/{new_start:04d}"}
+    if firm_id == "IE1":
+        next_num = f"IE1/{new_start:04d}"
+    else:
+        next_num = f"NJ/1/INV/{new_start:04d}"
+    return {"message": f"Counter reset. Next invoice will be {next_num}"}
 
 
 # ── Swap Invoice Numbers ───────────────────────────────────────────────────────
@@ -925,19 +988,25 @@ async def finalize_invoice(
             detail=f"Payments (₹{payments_total:.2f}) exceed payable amount (₹{max_payable:.2f}). Please correct the payment amounts."
         )
 
-    # Generate sequential invoice number NJ/1/INV/XXXXXX
+    # Generate sequential invoice number — firm-specific counter and format
+    firm_id = lock_result.get("firm_id", "NJ") or "NJ"
+    counter_key = f"invoice_number_{firm_id}"
     counter = await database.db.counters.find_one_and_update(
-        {"_id": "invoice_number"},
+        {"_id": counter_key},
         {"$inc": {"sequence_value": 1}},
         upsert=True,
         return_document=True
     )
     seq = counter["sequence_value"]
-    invoice_number = f"NJ/1/INV/{seq:04d}"
+    if firm_id == "IE1":
+        invoice_number = f"IE1/{seq:04d}"
+    else:
+        invoice_number = f"NJ/1/INV/{seq:04d}"
 
     update_data = {
         "status": InvoiceStatus.FINALIZED.value,
         "invoice_number": invoice_number,
+        "firm_id": firm_id,
         "updated_at": get_ist_now_isoformat(),
     }
 

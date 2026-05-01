@@ -326,6 +326,7 @@ async def create_cash_flow_entry(
         "reference": entry_data.reference,
         "description": entry_data.description,
         "entry_date": entry_data.entry_date or now,
+        "firm_id": entry_data.firm_id or "NJ",
         "status": "approved" if is_admin else "pending",  # Admin entries auto-approved
         "idempotency_key": idempotency_key,
         "created_at": now,
@@ -376,6 +377,7 @@ async def list_cash_flow_entries(
     entry_type: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    firm_id: Optional[str] = "NJ",
     page: int = 1,
     page_size: int = 50,
     current_user: dict = Depends(get_current_user)
@@ -384,7 +386,7 @@ async def list_cash_flow_entries(
     if not await check_module_access(current_user):
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
 
-    query = {"deleted_at": None}
+    query: dict = {"deleted_at": None}
 
     if user_id:
         query["user_id"] = user_id
@@ -402,6 +404,16 @@ async def list_cash_flow_entries(
     if end_date:
         query["entry_date"] = query.get("entry_date", {})
         query["entry_date"]["$lte"] = end_date
+
+    # Firm filter — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        query["firm_id"] = firm_id
+    else:
+        query["$or"] = [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]
 
     # Get total count
     total = await database.db.cash_flow_entries.count_documents(query)
@@ -568,7 +580,10 @@ async def delete_cash_flow_entry(
 # ==================== SUMMARY ====================
 
 @router.get("/cash-flow/summary")
-async def get_cash_flow_summary(current_user: dict = Depends(get_current_user)):
+async def get_cash_flow_summary(
+    firm_id: Optional[str] = "NJ",
+    current_user: dict = Depends(get_current_user)
+):
     """Get cash flow summary statistics
 
     Admin-only — exposes aggregate totals (balance, in/out, pending approvals).
@@ -578,20 +593,37 @@ async def get_cash_flow_summary(current_user: dict = Depends(get_current_user)):
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Cash flow totals are admin-only")
 
-    # Count users
+    # Build firm filter for entries — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        entry_firm_filter: dict = {"firm_id": firm_id}
+    else:
+        entry_firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+
+    # Count users (users are firm-agnostic; entries are firm-scoped)
     total_users = await database.db.cash_flow_users.count_documents({"deleted_at": None})
     active_users = await database.db.cash_flow_users.count_documents({"deleted_at": None, "is_active": True})
 
-    # Get totals from users
-    users = await database.db.cash_flow_users.find({"deleted_at": None}).to_list(length=None)
-    total_balance = sum(u.get("current_balance", 0) for u in users)
-    total_in = sum(u.get("total_in", 0) for u in users)
-    total_out = sum(u.get("total_out", 0) for u in users)
+    # Derive totals directly from firm-scoped approved entries
+    entries = await database.db.cash_flow_entries.find({
+        "status": "approved",
+        "deleted_at": None,
+        **entry_firm_filter,
+    }).to_list(length=None)
+    total_in = sum(e.get("amount", 0) for e in entries if e.get("entry_type") == "in")
+    total_out = sum(e.get("amount", 0) for e in entries if e.get("entry_type") == "out")
+    total_balance = total_in - total_out
 
-    # Count pending approvals
+    # Count pending approvals for this firm
     pending_approvals = await database.db.cash_flow_entries.count_documents({
         "status": "pending",
-        "deleted_at": None
+        "deleted_at": None,
+        **entry_firm_filter,
     })
 
     return {
@@ -600,5 +632,6 @@ async def get_cash_flow_summary(current_user: dict = Depends(get_current_user)):
         "total_balance": total_balance,
         "total_in": total_in,
         "total_out": total_out,
-        "pending_approvals": pending_approvals
+        "pending_approvals": pending_approvals,
+        "firm_id": firm_id or "NJ",
     }

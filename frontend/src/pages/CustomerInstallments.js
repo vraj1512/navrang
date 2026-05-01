@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import {
   get, post, put, del,
@@ -32,6 +33,7 @@ const getAvatarGradient = (name) => {
 const CustomerInstallments = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isStaff } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
   // Main state
   const [customers, setCustomers] = useState([]);
@@ -356,6 +358,7 @@ const CustomerInstallments = () => {
       } else {
         delete payload.custom_interval_days;
       }
+      payload.firm_id = currentFirmId;
       await post('/installment-plans', payload);
 
       setPlanForm({
@@ -438,7 +441,8 @@ const CustomerInstallments = () => {
         payment_type: paymentForm.payment_type || 'regular',
         payment_method: paymentForm.payment_method || 'cash',
         notes: paymentForm.notes || '',
-        idempotency_key: `${paymentForm.plan_id}-${paymentForm.amount}-${paymentForm.payment_date}-${Date.now()}`
+        idempotency_key: `${paymentForm.plan_id}-${paymentForm.amount}-${paymentForm.payment_date}-${Date.now()}`,
+        firm_id: currentFirmId,
       });
 
       // Save form values BEFORE clearing (needed for voucher)
@@ -521,7 +525,8 @@ const CustomerInstallments = () => {
         customer_id: selectedCustomer.id,
         debit_amount: parseFloat(debitForm.total_amount),
         description: debitForm.description || 'Jewelry purchase',
-        due_date: debitForm.due_date
+        due_date: debitForm.due_date,
+        firm_id: currentFirmId,
       });
 
       let debitObject = debitResponse.data?.debit || debitResponse.data;

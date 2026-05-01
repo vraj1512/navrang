@@ -23,6 +23,8 @@ class CustomerDebit(BaseModel):
     created_by: str
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     updated_at: Optional[str] = None
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     class Config:
         # Ignore extra fields from database (like _id) but don't include them in output
@@ -37,6 +39,8 @@ class CustomerDebitCreate(BaseModel):
     due_date: Optional[date] = None
     follow_up_date: Optional[date] = None
     payment_method: Optional[str] = "cash"
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     @validator('due_date')
     def validate_due_date(cls, v):

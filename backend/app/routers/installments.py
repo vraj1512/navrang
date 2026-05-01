@@ -2,9 +2,10 @@
 Installment Plans API Routes
 Customer installment plans, schedules, and payment tracking
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from datetime import datetime, date
 from app.utils.datetime_utils import get_ist_now_isoformat
+from typing import Optional
 import logging
 import uuid
 
@@ -49,6 +50,7 @@ async def create_installment_plan(
         start_date=plan.start_date,
         end_date=plan.end_date,
         remaining_amount=plan.total_amount,
+        firm_id=plan.firm_id or "NJ",
         created_by=current_user["username"]
     )
 
@@ -226,16 +228,30 @@ async def get_installment_schedule(
 @router.get("/customers/{customer_id}/installment-plans")
 async def get_customer_installment_plans(
     customer_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
-    """Get installment plans for customer with payment summary"""
+    """Get installment plans for customer with payment summary, scoped to a firm."""
+
+    # Build firm-scoped match — NJ includes legacy records with no firm_id
+    if firm_id and firm_id != "NJ":
+        firm_match: dict = {"customer_id": customer_id, "firm_id": firm_id}
+    else:
+        firm_match = {
+            "customer_id": customer_id,
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ],
+        }
 
     # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
     # Previous: For each plan, fetched ALL payments separately (N+1 query!)
     # Now: Single aggregation pipeline calculates totals efficiently
 
     pipeline = [
-        {"$match": {"customer_id": customer_id}},
+        {"$match": firm_match},
         {"$lookup": {
             "from": "installment_payments",
             "localField": "id",

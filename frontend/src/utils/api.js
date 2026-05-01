@@ -2,6 +2,13 @@ import axios from 'axios';
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
+// --- Second Firm (IE1) support ---
+// Module-level mutable variable so SecondFirmContext can flip it at runtime.
+// All GET requests automatically append ?firm_id=NJ or ?firm_id=IE1.
+let _currentFirmId = 'NJ';
+export const setApiFirmId = (firmId) => { _currentFirmId = firmId || 'NJ'; };
+export const getApiFirmId = () => _currentFirmId;
+
 if (!API_BASE_URL) {
   console.error('FATAL: REACT_APP_BACKEND_URL environment variable is not set!');
   throw new Error('REACT_APP_BACKEND_URL is required. Please set it in your environment.');
@@ -84,6 +91,15 @@ const apiClient = axios.create({
 
 // 🔒 P1 FIX #5: Removed setAuthToken - authentication via httpOnly cookies ONLY
 // No more Authorization header fallback (prevents XSS attacks)
+
+// Append firm_id to all GET requests so backend can scope data to the correct firm.
+// Endpoints that don't know about firm_id will safely ignore the extra param.
+apiClient.interceptors.request.use((config) => {
+  if (config.method === 'get' || config.method === 'GET') {
+    config.params = { ...config.params, firm_id: _currentFirmId };
+  }
+  return config;
+});
 
 // 🔒 Suppress redirect when user explicitly logging out (prevents flicker / loop)
 let _isLoggingOut = false;

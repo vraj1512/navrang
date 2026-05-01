@@ -138,6 +138,9 @@ class InvoiceCreate(BaseModel):
     advance_payment_method: Optional[str] = None
     advance_reference: Optional[str] = None
 
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
+
     class Config:
         extra = "ignore"
 
@@ -201,6 +204,9 @@ class Invoice(BaseModel):
     e_invoice_signed_qr: Optional[str] = None  # signed QR code data from IRP
     e_invoice_status: Optional[str] = None  # None | "Pending" | "Generated" | "Cancelled"
     e_invoice_generated_at: Optional[str] = None  # when IRN was saved into our DB
+
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
+    firm_id: Optional[str] = "NJ"
 
     class Config:
         extra = "ignore"

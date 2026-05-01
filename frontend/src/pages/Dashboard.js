@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useViewMode, LIMITED_ROUTES } from '../contexts/PanicContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
@@ -27,6 +28,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isKarigar, authReady } = useAuth();
   const { restricted, deactivateViewMode } = useViewMode();
+  const { currentFirmId } = useSecondFirm();
 
   // Layer 6: Hidden tap-5x exit gesture on shop name
   const tapCountRef = useRef(0);
@@ -156,8 +158,8 @@ const Dashboard = () => {
     if (!showSummary) return;
     try {
       const [statsRes, metricsRes] = await Promise.all([
-        get('/billing/today-stats').catch(() => ({ data: {} })),
-        get('/analytics/dashboard-metrics').catch(() => ({ data: {} })),
+        get('/billing/today-stats', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
+        get('/analytics/dashboard-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
       ]);
       const s = statsRes.data || statsRes || {};
       const m = metricsRes.data || metricsRes || {};

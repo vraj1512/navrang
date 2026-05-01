@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Send } from 'lucide-react';
 import { get } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -14,6 +15,7 @@ function initials(name) { return (name || '?').split(' ').map(w => w[0]).join(''
 export default function Customer360() {
   const navigate = useNavigate();
   const { customerId } = useParams();
+  const { currentFirmId } = useSecondFirm();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
@@ -21,7 +23,7 @@ export default function Customer360() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await get(`/customers/${customerId}/360`);
+      const res = await get(`/customers/${customerId}/360`, { params: { firm_id: currentFirmId } });
       setData(res.data || res);
     } catch (err) {
       toast.error('Failed to load customer data');
