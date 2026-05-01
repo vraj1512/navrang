@@ -11,6 +11,7 @@ export const getApiFirmId = () => _currentFirmId;
 
 let _firmToken = '';
 export const setApiFirmToken = (token) => { _firmToken = token || ''; };
+export const getApiFirmToken = () => _firmToken;
 
 if (!API_BASE_URL) {
   console.error('FATAL: REACT_APP_BACKEND_URL environment variable is not set!');

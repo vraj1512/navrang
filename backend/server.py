@@ -161,7 +161,8 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
                         status_code=403,
                         content={"detail": "IE1 firm access is not configured on this server."},
                     )
-                token = request.headers.get("X-Firm-Token", "")
+                # Accept token from header (API calls) or query param (browser window.open)
+                token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
                 if not token or token != expected:
                     return JSONResponse(
                         status_code=403,

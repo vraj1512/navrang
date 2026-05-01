@@ -10,7 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-02',
     updates: [
-      { type: 'fix', title: 'IE1: "Invoice Not Found" on Finalize Fixed', desc: 'When in IE1 mode, clicking Generate Invoice or Finalize was giving "Invoice not found" error. The app was forgetting to tell the server "this is an IE1 invoice" when saving/finalizing — the server assumed it was an NJ invoice and rejected it. Fixed: the firm identity is now correctly sent on all save, finalize, and estimate actions, not just when loading data.', commit: 'ie1-put-firm-id' },
+      { type: 'fix', title: 'IE1: "Invoice Not Found" on Finalize and Print Fixed', desc: 'When in IE1 mode, clicking Generate Invoice, Finalize, Print, or Cert was giving "Invoice not found" error. The app was forgetting to tell the server "this is an IE1 invoice" when saving/finalizing, and the Print/Cert buttons opened a browser tab with no firm identity at all. Both fixed: firm identity is now sent on all actions including direct browser-tab opens.', commit: 'ie1-put-firm-id' },
     ]
   },
   // ── May 1, 2026 — IE1 Backend Token Gate ─────────────────────────────────────
