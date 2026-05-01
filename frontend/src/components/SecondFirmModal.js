@@ -14,11 +14,15 @@ export default function SecondFirmModal({ onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const handleSubmit = (e) => {
+  const [checking, setChecking] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setChecking(true);
     const ok = isSecondFirmMode
-      ? deactivateSecondFirm(code)
-      : activateSecondFirm(code);
+      ? await deactivateSecondFirm(code)
+      : await activateSecondFirm(code);
+    setChecking(false);
     if (ok) {
       onClose();
     } else {
@@ -61,13 +65,14 @@ export default function SecondFirmModal({ onClose }) {
             </button>
             <button
               type="submit"
-              className={`flex-1 py-2 rounded-lg text-sm font-semibold text-white transition-colors ${
+              disabled={checking}
+              className={`flex-1 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50 ${
                 isSecondFirmMode
                   ? 'bg-slate-700 hover:bg-slate-800'
                   : 'bg-amber-500 hover:bg-amber-600'
               }`}
             >
-              {isSecondFirmMode ? 'Exit IE1' : 'Activate IE1'}
+              {checking ? '...' : isSecondFirmMode ? 'Exit IE1' : 'Activate IE1'}
             </button>
           </div>
         </form>
