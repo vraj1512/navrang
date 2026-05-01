@@ -238,7 +238,8 @@ def verify_firm_access(firm_id: str, request: Request) -> str:
         return firm_id
     if not _IE1_FIRM_HASH:
         return firm_id  # IE1_FIRM_HASH not configured — allow (dev mode)
-    token = request.headers.get("X-Firm-Token", "")
+    # Accept token from header (API calls) or query param (browser window.open — can't set headers)
+    token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
     if not token or token != _IE1_FIRM_HASH:
         raise HTTPException(
             status_code=403,
