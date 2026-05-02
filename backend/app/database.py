@@ -347,15 +347,21 @@ async def create_database_indexes():
         # ====================================================================
         # Invoices collection
         # ====================================================================
-        # invoice_number is UNIQUE+sparse so estimates (no number yet) coexist
-        # with finalized invoices (NJ/1/INV/XXXXXX). Sparse skips null values.
+        # invoice_number uniqueness: only enforce on finalized invoices (strings).
+        # Drafts/estimates have no number yet — partialFilterExpression excludes them
+        # so unlimited nulls/absent fields are allowed. MongoDB 8 sparse indexes
+        # still index { invoice_number: null }, so sparse alone is insufficient.
         await safe_create_index(db.invoices, "id", unique=True, name="idx_invoices_id")
         await safe_create_index(db.invoices, "customer_id", name="idx_invoices_customer_id")
         await safe_create_index(db.invoices, "status", name="idx_invoices_status")
         await safe_create_index(db.invoices, "created_at", name="idx_invoices_created_at")
         await safe_create_index(db.invoices, "deleted_at", name="idx_invoices_deleted_at")
         await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
-        await safe_create_index(db.invoices, "invoice_number", unique=True, sparse=True, name="idx_invoices_number")
+        await safe_create_index(
+            db.invoices, "invoice_number", unique=True,
+            name="idx_invoices_number",
+            partialFilterExpression={"invoice_number": {"$type": "string"}},
+        )
         # Compound: "live invoices for customer X" — Customer 360 + ledger queries
         await safe_create_index(
             db.invoices,
