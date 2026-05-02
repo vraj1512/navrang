@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -96,38 +97,23 @@ app = FastAPI(
     openapi_url=None if ENVIRONMENT == "production" else "/api/openapi.json",
 )
 
-# ============ CORS MUST BE FIRST MIDDLEWARE ============
-# CRITICAL: CORS middleware must be added BEFORE any BaseHTTPMiddleware
-# Otherwise, error responses from other middlewares won't include CORS headers
 cors_origins = Config.CORS_ORIGINS
 
-if cors_origins:
-    from starlette.middleware.cors import CORSMiddleware
-
-    ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-    ALLOWED_HEADERS = [
-        "Content-Type",
-        "Authorization",
-        "X-Requested-With",
-        "Accept",
-        "Origin",
-        "Access-Control-Request-Method",
-        "Access-Control-Request-Headers",
-        "X-Request-ID",
-        "X-Firm-Token",
-    ]
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=cors_origins,
-        allow_credentials=True,
-        allow_methods=ALLOWED_METHODS,
-        allow_headers=ALLOWED_HEADERS,
-        expose_headers=["X-Request-ID", "Content-Disposition"]
-    )
-    logging.info(f"✅ CORS enabled for origins: {cors_origins}")
-else:
+if not cors_origins:
     raise ValueError("❌ CRITICAL: CORS_ORIGINS must be configured")
+
+ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+ALLOWED_HEADERS = [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+    "Accept",
+    "Origin",
+    "Access-Control-Request-Method",
+    "Access-Control-Request-Headers",
+    "X-Request-ID",
+    "X-Firm-Token",
+]
 
 # ============ IE1 FIRM ACCESS MIDDLEWARE ============
 
@@ -198,11 +184,23 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                         )
         return await call_next(request)
 
-# Other middlewares added AFTER CORS
+# Middleware stack — Starlette adds these inside-out, so the LAST add_middleware
+# call becomes the outermost layer (first to see requests, last to see responses).
+# CORS must be outermost so it adds headers to ALL responses, including early-return
+# 403s from IE1FirmAccessMiddleware and CSRFMiddleware.
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(IE1FirmAccessMiddleware)
 app.add_middleware(CSRFMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=ALLOWED_METHODS,
+    allow_headers=ALLOWED_HEADERS,
+    expose_headers=["X-Request-ID", "Content-Disposition"]
+)
+logging.info(f"✅ CORS enabled for origins: {cors_origins}")
 
 # ============ GLOBAL EXCEPTION HANDLER ============
 
