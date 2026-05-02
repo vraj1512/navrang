@@ -795,9 +795,12 @@ async def update_draft_invoice(
             # Check for duplicate
             new_num = clean["invoice_number"]
             if new_num:
-                dup = await database.db.invoices.find_one(
-                    {"invoice_number": new_num, "id": {"$ne": invoice_id}}
-                )
+                dup = await database.db.invoices.find_one({
+                    "invoice_number": new_num,
+                    "id": {"$ne": invoice_id},
+                    "status": {"$ne": "Cancelled"},
+                    "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+                })
                 if dup:
                     raise HTTPException(status_code=400, detail=f"Invoice number {new_num} is already used")
 
