@@ -347,20 +347,31 @@ async def create_database_indexes():
         # ====================================================================
         # Invoices collection
         # ====================================================================
-        # invoice_number uniqueness: only enforce on finalized invoices (strings).
-        # Drafts/estimates have no number yet — partialFilterExpression excludes them
-        # so unlimited nulls/absent fields are allowed. MongoDB 8 sparse indexes
-        # still index { invoice_number: null }, so sparse alone is insufficient.
         await safe_create_index(db.invoices, "id", unique=True, name="idx_invoices_id")
         await safe_create_index(db.invoices, "customer_id", name="idx_invoices_customer_id")
         await safe_create_index(db.invoices, "status", name="idx_invoices_status")
         await safe_create_index(db.invoices, "created_at", name="idx_invoices_created_at")
         await safe_create_index(db.invoices, "deleted_at", name="idx_invoices_deleted_at")
         await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
+
+        # invoice_number uniqueness: only enforce on LIVE (non-Cancelled) invoices.
+        # Cancelled invoices must be excluded so their numbers can be reused after
+        # deletion, and drafts (no invoice_number field) must not be counted either.
+        # The old index (unique+sparse, created before this logic) covers ALL documents
+        # including Cancelled ones — we EXPLICITLY DROP IT before recreating so that
+        # IndexOptionsConflict detection is not needed.
+        try:
+            await db.invoices.drop_index("idx_invoices_number")
+            logging.info("  ♻️  Dropped stale idx_invoices_number — recreating with correct partialFilterExpression")
+        except Exception:
+            pass  # Not found = already gone, that's fine
         await safe_create_index(
             db.invoices, "invoice_number", unique=True,
             name="idx_invoices_number",
-            partialFilterExpression={"invoice_number": {"$type": "string"}},
+            partialFilterExpression={
+                "invoice_number": {"$type": "string"},
+                "status": {"$ne": "Cancelled"},
+            },
         )
         # Compound: "live invoices for customer X" — Customer 360 + ledger queries
         await safe_create_index(
