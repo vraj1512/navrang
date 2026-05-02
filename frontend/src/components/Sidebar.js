@@ -28,6 +28,7 @@ import {
   ArrowLeftRight,
   RotateCcw,
   ChevronDown,
+  X,
 } from 'lucide-react';
 
 const navConfig = [
@@ -76,6 +77,7 @@ const navConfig = [
     ],
   },
   { label: 'Reports', icon: BarChart2, path: '/reports' },
+  { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
@@ -88,7 +90,7 @@ function sectionHasActiveChild(children, pathname) {
   return children.some(child => childIsActive(child, pathname));
 }
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const location = useLocation();
   const [openSections, setOpenSections] = useState({});
   const { isSecondFirmMode } = useSecondFirm();
@@ -117,116 +119,170 @@ export default function Sidebar() {
     });
   }, [location.pathname]);
 
+  // Close drawer on route change (mobile)
+  useEffect(() => {
+    onClose();
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleSection = (index) => {
     setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));
   };
 
   return (
-    <aside className="hidden md:flex flex-col w-52 min-h-screen bg-[#1E293B] text-white flex-shrink-0">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10">
-        <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">NJ</span>
-        <span className="font-semibold text-sm leading-tight">NJ Jewellers</span>
-      </div>
+    <>
+      {/* Sidebar — fixed drawer on mobile, permanent on desktop */}
+      <aside
+        className={[
+          'flex flex-col bg-[#1E293B] text-white flex-shrink-0',
+          // Mobile: fixed drawer sliding in from left
+          'fixed inset-y-0 left-0 z-50 w-72',
+          'transition-transform duration-300 ease-in-out',
+          isOpen ? 'translate-x-0' : '-translate-x-full',
+          // Desktop: permanent sidebar, override mobile styles
+          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto',
+        ].join(' ')}
+      >
+        {/* Logo row — close button on mobile */}
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10 flex-shrink-0">
+          <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+            NJ
+          </span>
+          <span className="font-semibold text-sm leading-tight flex-1">
+            {isSecondFirmMode ? (
+              <span>
+                IE1 Firm
+                <span className="ml-1.5 text-[9px] font-bold text-amber-400 bg-amber-400/20 px-1.5 py-0.5 rounded-full align-middle">
+                  ACTIVE
+                </span>
+              </span>
+            ) : (
+              'NJ Jewellers'
+            )}
+          </span>
+          {/* Close button — mobile only */}
+          <button
+            onClick={onClose}
+            className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors -mr-1"
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
-      {/* Nav */}
-      <nav className="flex-1 py-4 px-2 flex flex-col gap-0.5 overflow-y-auto scrollbar-hide">
-        {navConfig.map((item, index) => {
-          if (item.children) {
-            const isOpen = !!openSections[index];
-            const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+        {/* Nav */}
+        <nav className="flex-1 py-4 px-2 flex flex-col gap-0.5 overflow-y-auto">
+          {navConfig.map((item, index) => {
+            if (item.children) {
+              const isOpenSection = !!openSections[index];
+              const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+              return (
+                <div key={index}>
+                  <button
+                    onClick={() => toggleSection(index)}
+                    className={`w-full flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      hasActiveChild
+                        ? 'bg-emerald-600/20 text-emerald-400'
+                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <item.icon size={16} />
+                    <span className="flex-1 text-left">{item.label}</span>
+                    <ChevronDown
+                      size={14}
+                      className={`transition-transform duration-200 opacity-60 ${isOpenSection ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {isOpenSection && (
+                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
+                      {item.children.map(child => {
+                        const isActive = childIsActive(child, location.pathname);
+                        return (
+                          <Link
+                            key={child.path}
+                            to={child.path}
+                            className={`flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
+                              isActive
+                                ? 'bg-emerald-600 text-white'
+                                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                            }`}
+                          >
+                            <child.icon size={13} />
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            // Flat item
+            const isActive = item.path === '/'
+              ? location.pathname === '/'
+              : location.pathname.startsWith(item.path);
             return (
-              <div key={index}>
-                <button
-                  onClick={() => toggleSection(index)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    hasActiveChild
-                      ? 'bg-emerald-600/20 text-emerald-400'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <item.icon size={16} />
-                  <span className="flex-1 text-left">{item.label}</span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 opacity-60 ${isOpen ? 'rotate-180' : ''}`}
-                  />
-                </button>
-
-                {isOpen && (
-                  <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
-                    {item.children.map(child => {
-                      const isActive = childIsActive(child, location.pathname);
-                      return (
-                        <Link
-                          key={child.path}
-                          to={child.path}
-                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
-                            isActive
-                              ? 'bg-emerald-600 text-white'
-                              : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-                          }`}
-                        >
-                          <child.icon size={13} />
-                          {child.label}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <item.icon size={16} />
+                {item.label}
+              </Link>
             );
-          }
+          })}
+        </nav>
 
-          // Simple flat item
-          const isActive = item.path === '/'
-            ? location.pathname === '/'
-            : location.pathname.startsWith(item.path);
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <item.icon size={16} />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+        {/* Trash */}
+        <div className="px-2 pb-2 border-t border-white/10 pt-2 flex-shrink-0">
+          <Link
+            to="/trash"
+            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              location.pathname === '/trash'
+                ? 'bg-red-600 text-white'
+                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+            }`}
+          >
+            <Trash2 size={16} />
+            Trash
+          </Link>
+        </div>
 
-      {/* Trash at bottom */}
-      <div className="px-2 pb-4 border-t border-white/10 pt-2">
-        <Link
-          to="/trash"
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-            location.pathname === '/trash'
-              ? 'bg-red-600 text-white'
-              : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-          }`}
-        >
-          <Trash2 size={16} />
-          Trash
-        </Link>
-      </div>
+        {/* Version badge + IE1 firm switcher */}
+        <div className="px-4 py-3 flex-shrink-0 flex items-center justify-between">
+          <button
+            onClick={handleVersionClick}
+            className={[
+              'text-[9px] font-mono select-none transition-colors text-left',
+              isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600',
+              // On mobile, make it a bigger tap target
+              'md:cursor-default cursor-pointer',
+            ].join(' ')}
+          >
+            {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
+          </button>
+          {/* Mobile: show a visible IE1 button so users know how to switch */}
+          <button
+            onClick={() => setShowFirmModal(true)}
+            className={[
+              'md:hidden text-[10px] font-semibold px-2 py-1 rounded-md transition-colors',
+              isSecondFirmMode
+                ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
+                : 'bg-white/10 text-slate-400 hover:bg-white/20 hover:text-white',
+            ].join(' ')}
+          >
+            {isSecondFirmMode ? 'Exit IE1' : 'Switch Firm'}
+          </button>
+        </div>
+      </aside>
 
-      {/* Version badge — triple-click to open firm switcher */}
-      <div className="px-4 pb-3 pt-1">
-        <span
-          onClick={handleVersionClick}
-          className={`text-[9px] font-mono cursor-default select-none transition-colors ${
-            isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600'
-          }`}
-          title=""
-        >
-          {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
-        </span>
-      </div>
       {showFirmModal && <SecondFirmModal onClose={() => setShowFirmModal(false)} />}
-    </aside>
+    </>
   );
 }
