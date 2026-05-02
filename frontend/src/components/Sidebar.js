@@ -122,7 +122,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   // Close drawer on route change (mobile)
   useEffect(() => {
     onClose();
-  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.pathname]); // onClose is a stable callback from AppLayout — intentionally omitted
 
   const toggleSection = (index) => {
     setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));
