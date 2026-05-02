@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
-import { get, post, put, postFormData } from '../utils/api';
+import { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
@@ -584,7 +584,12 @@ export default function POS() {
   };
 
   const API = process.env.REACT_APP_BACKEND_URL;
-  const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
+  const openPDF = () => {
+    if (!finalInvoice?.id) return;
+    const fid = getApiFirmId(), ftok = getApiFirmToken();
+    const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+    window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
+  };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
   const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
