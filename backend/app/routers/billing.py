@@ -320,6 +320,11 @@ async def create_draft_invoice(
     invoice_dict = invoice.model_dump()
     # Ensure firm_id is always stored; default to "NJ" if not provided
     invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
+    # Remove invoice_number when null so the sparse unique index skips this document.
+    # MongoDB 8 indexes documents with { invoice_number: null } even under sparse=True;
+    # only absent fields are skipped. Drafts/estimates have no number yet — omit the field.
+    if invoice_dict.get("invoice_number") is None:
+        invoice_dict.pop("invoice_number", None)
 
     result = await database.db.invoices.insert_one(invoice_dict)
 
