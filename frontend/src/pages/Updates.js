@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-02',
     updates: [
+      { type: 'fix', title: 'IE1: "Network Error" Creating Any Invoice Fixed', desc: 'Every IE1 invoice was failing with a "network error" because the database was refusing to save the draft. A database index that is supposed to allow multiple draft invoices (with blank invoice numbers) was set up incorrectly — it was only allowing one blank invoice at a time. Fixed: the index is now auto-corrected on every server start so multiple drafts work fine.', commit: 'sparse-index-fix' },
       { type: 'fix', title: 'IE1: "Network Error" on Invoice Generation Fixed', desc: 'When IE1 firm access was blocked (wrong or missing security token), the server was returning a "no access" error but forgetting to include the required CORS headers. The browser then hid the real error and showed a confusing "network error" instead. Fixed: CORS headers are now always included, so the correct error message shows up.', commit: 'cors-middleware-order' },
       { type: 'fix', title: 'IE1: "Invoice Not Found" on Finalize and Print Fixed', desc: 'When in IE1 mode, clicking Generate Invoice, Finalize, Print, or Cert was giving "Invoice not found" error. The app was forgetting to tell the server "this is an IE1 invoice" when saving/finalizing, and the Print/Cert buttons opened a browser tab with no firm identity at all. Both fixed: firm identity is now sent on all actions including direct browser-tab opens.', commit: 'ie1-put-firm-id' },
     ]
