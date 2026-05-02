@@ -812,7 +812,13 @@ async def update_draft_invoice(
 
     clean["updated_at"] = get_ist_now_isoformat()
 
-    await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
+    try:
+        await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
+    except Exception as e:
+        from pymongo.errors import DuplicateKeyError as _DupKeyError
+        if isinstance(e, _DupKeyError):
+            raise HTTPException(status_code=400, detail="That invoice number is already used by another active invoice.")
+        raise
 
     # Auto-recalculate balance_due whenever payments / advance_amount / grand_total / items change
     # This fixes the historical bug where finalize stored balance_due ignoring the advance.
