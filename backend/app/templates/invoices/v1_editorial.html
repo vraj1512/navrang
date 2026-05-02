@@ -445,6 +445,11 @@
 
       <div class="row bal"><span class="k">Balance Due</span><span class="v">&#8377; {{ inv.balance_due_formatted }}</span></div>
 
+      {% if inv.payment_due_date and not inv.is_paid %}
+      <div style="margin-top:1mm;padding:1mm 3mm;background:#FEF3C7;border:1px solid #F59E0B;font-size:7pt;color:#92400E;font-family:'Inter Tight',sans-serif;">
+        <b>Payment Due:</b> {{ inv.payment_due_date }}
+      </div>
+      {% endif %}
       {% if inv.is_paid %}<div class="stamp">Paid in Full</div>{% endif %}
     </div>
 

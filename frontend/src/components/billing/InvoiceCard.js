@@ -312,6 +312,18 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
+            {invoice.status==='Finalizing' && <>
+              <Btn icon={Trash2} label="Delete" onClick={remove} color="red" loading={busy}/>
+              {user?.role === 'admin' && (
+                <Btn icon={PlayCircle} label="Reset to Draft" color="blue" loading={busy} onClick={async () => {
+                  if (!window.confirm('Reset this stuck invoice back to Draft so it can be finalized again?')) return;
+                  setBusy(true);
+                  try { await put(`/invoices/${invoice.id}`, { status: 'Draft' }); toast.success('Reset to Draft'); onRefresh?.(); }
+                  catch (e) { toast.error(e?.response?.data?.detail || 'Failed to reset'); }
+                  finally { setBusy(false); }
+                }}/>
+              )}
+            </>}
             {invoice.status==='Estimate' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>

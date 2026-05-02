@@ -218,7 +218,7 @@
   <section class="items-wrap">
     <div class="items-title">
       <h3>Particulars of Jewellery</h3>
-      <div class="stats"><b>{{ inv.line_items|length }}</b> Items &nbsp;·&nbsp; HSN 7113</div>
+      <div class="stats"><b>{{ inv.line_items|length }}</b> Items</div>
     </div>
 
     <table class="items">
@@ -335,10 +335,12 @@
 
       <div class="terms">
         <ol>
-          <li><b>Hallmark guarantee</b> — Every piece is BIS hallmarked with HUID. Purity guaranteed at point of sale.</li>
-          <li><b>Buy-back &amp; exchange</b> — Sold pieces accepted at prevailing Market rate less melting/wastage charges (max 8%). Stones not refundable.</li>
-          <li><b>Repairs</b> — Free polishing &amp; minor repairs for life of jewellery, on production of this invoice.</li>
-          <li><b>Jurisdiction</b> — All disputes subject to Junagadh jurisdiction only. E. &amp; O.E.</li>
+          <li>દાગીના ભાંગ-તુટની કોઇ જવાબદારી રહેશે નહી. ખરીદવા સમયે તપાસીને લઇ જવા તુટ-ભાંગ કે બગડી ગયેલ દાગીનો કોઈપણ સંજોગોમાં બદલી આપવામાં આવશે નહી શકય હશે તો ગ્રાહકના ખર્ચે રીપેર કરાવી આપીશું.</li>
+          <li>દાગીના બદલવા માટેનો સમય ખરીદ કરી ગયાના સાત દિવસમાં દાગીના પહેર્યા વગરના હેશે તો જ જે દાગીના હાજર હશે તેમાંથી બદલી આપવામાં આવશે.</li>
+          <li>સ્પ્રેડલ, છોલ, પરસેવો તથા પ્રદુષિત વાતાવરણને લીધે દાગીના કાળા અથવા લાલ થઇ જવાની શકયતા છે તેની ગ્રાહક મિત્રોએ નોંધ લેવા વિનંતિ.</li>
+          <li>દાગીનો પરત દેવા આવો ત્યારે બીલ સાથે લાવવું ફરજીયાત છે. બીલ વગર દાગીના પરત લેવામાં આવશે નહી અને તેના પૈસા ચેકથી ચુકવવામાં આવશે.</li>
+          <li>દાગીનો મેલ-ઘટ-મજુર-નંગ-મોતી કાપીને જ પરત લેવામાં આવશે, દાગીનાની વળતરની કોઇ ગેરેંટી આપવામાં આવતી નથી.</li>
+          <li>વેચેલો માલ 916 GOLD/ _______ માં છે. પરત આપતી વખતે બીલ રજુ કર્યે બીલમાં લખેલ મજૂરી તથા ટેક્ષ કાપી સોનાના 22K/ _________ ના ચાલુ બજાર ભાવે પૈસા પરત આપવામાં આવશે.</li>
         </ol>
       </div>
     </div>
@@ -356,6 +358,11 @@
 
       <div class="row bal"><span class="k">Balance Due</span><span class="v">&#8377; {{ inv.balance_due_formatted }}</span></div>
 
+      {% if inv.payment_due_date and not inv.is_paid %}
+      <div style="margin-top:1mm;padding:1mm 3mm;background:#FEF3C7;border:1px solid #F59E0B;font-size:7pt;color:#92400E;font-family:'Inter Tight',sans-serif;">
+        <b>Payment Due:</b> {{ inv.payment_due_date }}
+      </div>
+      {% endif %}
       {% if inv.is_paid %}<div class="stamp">Paid in Full</div>{% endif %}
     </div>
 
