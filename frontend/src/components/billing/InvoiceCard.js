@@ -559,24 +559,62 @@ export default function InvoiceCard({ invoice, onRefresh }) {
           )}
           {!editItems && detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
-              {detail.items.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2 py-1.5 text-[10px]">
-                  <label className="cursor-pointer flex-shrink-0" title="Add/change photo">
-                    {item.item_image
-                      ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
-                      : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
-                    }
-                    <input type="file" accept="image/*" className="hidden"
-                      ref={el => fileInputRefs.current[idx] = el}
-                      onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
-                  </label>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-slate-700 font-medium">{item.description}</span>
-                    <span className="text-slate-400 ml-1">{item.purity} · {item.net_weight}g</span>
-                    {item.huid && <span className="text-slate-400 font-mono ml-1">{item.huid}</span>}
+              {detail.items.map((item, idx) => {
+                const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
+                const showHuidWarn = canEditHuid && !item.huid && !item.huid_exempt && (parseFloat(item.net_weight) || 0) > 2 && !/copper|jadtar/i.test(`${item.description || ''} ${item.sub_description || ''}`);
+                const updateItemField = async (field, value) => {
+                  const newItems = detail.items.map((it, i) => i === idx ? { ...it, [field]: value } : it);
+                  try {
+                    await put(`/invoices/${invoice.id}`, { items: newItems });
+                    setDetail(prev => ({ ...prev, items: newItems }));
+                    toast.success(field === 'huid_exempt' ? (value ? 'Marked exempt' : 'Exemption removed') : 'HUID saved');
+                    onRefresh?.();
+                  } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to update'); }
+                };
+                const editHuid = () => {
+                  const n = prompt('Enter HUID:', item.huid || '');
+                  if (n !== null) updateItemField('huid', n.trim().toUpperCase());
+                };
+                return (
+                  <div key={idx} className={`flex items-start gap-2 py-1.5 text-[10px] ${showHuidWarn ? 'bg-orange-50 -mx-1 px-1 rounded' : ''}`}>
+                    <label className="cursor-pointer flex-shrink-0 mt-0.5" title="Add/change photo">
+                      {item.item_image
+                        ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
+                        : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
+                      }
+                      <input type="file" accept="image/*" className="hidden"
+                        ref={el => fileInputRefs.current[idx] = el}
+                        onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-slate-700 font-medium">{item.description}</span>
+                        <span className="text-slate-400">{item.purity} · {item.net_weight}g</span>
+                        {item.huid && <span className="text-slate-500 font-mono px-1.5 py-0.5 bg-slate-100 rounded">{item.huid}</span>}
+                        {item.huid_exempt && <span className="text-emerald-700 font-semibold px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-[9px]">BIS EXEMPT</span>}
+                        {showHuidWarn && <span className="text-orange-600 font-semibold text-[9px]">⚠ HUID missing</span>}
+                      </div>
+                      {canEditHuid && (
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <button onClick={editHuid} className="text-[9px] font-semibold px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded border border-blue-200">
+                            {item.huid ? 'Edit HUID' : 'Add HUID'}
+                          </button>
+                          <button onClick={() => updateItemField('huid_exempt', !item.huid_exempt)}
+                            className={`text-[9px] font-semibold px-2 py-0.5 rounded border ${
+                              item.huid_exempt
+                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                            title="Mark this item as BIS-exempt (silver, jadtar, copper alloy, etc.) so the missing-HUID check skips it"
+                          >
+                            {item.huid_exempt ? '✓ Exempt' : 'Mark Exempt'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           {invoice.connected_bills?.length > 0 && (

@@ -528,12 +528,14 @@ async def list_invoices(
     if missing_huid:
         # BIS compliance: finalized invoices with at least one item where:
         #   net_weight > 2g AND huid is null/empty
+        #   AND huid_exempt is not True (admin can manually mark items exempt)
         #   AND description/sub_description don't contain "copper" or "jadtar"
         # Only applies to Finalized status — silently ignore any conflicting status filter.
         query["status"] = "Finalized"
         query["$and"].append({"items": {"$elemMatch": {
             "net_weight": {"$gt": 2},
             "huid": {"$in": [None, ""]},
+            "huid_exempt": {"$ne": True},
             "description": {"$not": {"$regex": "copper|jadtar", "$options": "i"}},
             "sub_description": {"$not": {"$regex": "copper|jadtar", "$options": "i"}},
         }}})
