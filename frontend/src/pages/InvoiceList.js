@@ -52,6 +52,7 @@ export default function InvoiceList() {
   const [dateFilter, setDateFilter] = useState('');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
+  const [missingHuid, setMissingHuid] = useState(false);
   const PAGE_SIZE = 30;
 
   const pageRef = useRef(0);
@@ -65,6 +66,7 @@ export default function InvoiceList() {
       let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}&firm_id=${currentFirmId}`;
       if (statusFilter) url += `&status=${statusFilter}`;
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
+      if (missingHuid) url += `&missing_huid=true`;
       // Date range filter
       const range = dateFilter === 'custom' ? { from: customFrom, to: customTo } : getDateRange(dateFilter);
       if (range.from) url += `&date_from=${range.from}`;
@@ -81,13 +83,13 @@ export default function InvoiceList() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, [statusFilter, search, dateFilter, customFrom, customTo, currentFirmId]);
+  }, [statusFilter, search, dateFilter, customFrom, customTo, currentFirmId, missingHuid]);
 
   // Single effect — fires whenever page, filters, or search change
   useEffect(() => {
     pageRef.current = page;
     fetchInvoices();
-  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId]); // eslint-disable-line
+  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId, missingHuid]); // eslint-disable-line
 
   // Debounced search — reset to page 0 on new search query (triggers the effect above)
   const isSearchMount = useRef(true);
@@ -256,6 +258,29 @@ export default function InvoiceList() {
             <span className="text-xs text-gray-400">to</span>
             <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
               className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+          </div>
+        )}
+
+        {/* BIS Compliance: Missing HUID filter — NJ mode only */}
+        {currentFirmId !== 'IE1' && (
+          <div className="mb-3">
+            <button
+              onClick={() => { setMissingHuid(v => !v); setPage(0); }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                missingHuid
+                  ? 'bg-orange-100 border-orange-400 text-orange-700'
+                  : 'bg-white border-gray-200 text-gray-600 hover:bg-orange-50 hover:border-orange-300'
+              }`}
+              title="BIS Rule: Gold/Silver items with net weight above 2g must have a HUID. Exceptions: items with 'copper' or 'jadtar' in the description."
+            >
+              <span className={`w-2 h-2 rounded-full ${missingHuid ? 'bg-orange-500' : 'bg-gray-300'}`} />
+              {missingHuid ? `Missing HUID (${total} invoices)` : 'Missing HUID Check'}
+            </button>
+            {missingHuid && (
+              <p className="text-xs text-orange-600 mt-1 ml-1">
+                Showing finalized invoices with items &gt;2g net weight and no HUID. Copper &amp; jadtar items are excluded (BIS exempt).
+              </p>
+            )}
           </div>
         )}
 

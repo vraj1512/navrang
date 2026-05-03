@@ -254,31 +254,17 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           </Link>
         </div>
 
-        {/* Version badge + IE1 firm switcher */}
-        <div className="px-4 py-3 flex-shrink-0 flex items-center justify-between">
-          <button
+        {/* Version badge — triple-click to open firm switcher (hidden feature) */}
+        <div className="px-4 py-3 flex-shrink-0">
+          <span
             onClick={handleVersionClick}
             className={[
-              'text-[9px] font-mono select-none transition-colors text-left',
+              'text-[9px] font-mono select-none transition-colors cursor-default',
               isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600',
-              // On mobile, make it a bigger tap target
-              'md:cursor-default cursor-pointer',
             ].join(' ')}
           >
             {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
-          </button>
-          {/* Mobile: show a visible IE1 button so users know how to switch */}
-          <button
-            onClick={() => setShowFirmModal(true)}
-            className={[
-              'md:hidden text-[10px] font-semibold px-2 py-1 rounded-md transition-colors',
-              isSecondFirmMode
-                ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
-                : 'bg-white/10 text-slate-400 hover:bg-white/20 hover:text-white',
-            ].join(' ')}
-          >
-            {isSecondFirmMode ? 'Exit IE1' : 'Switch Firm'}
-          </button>
+          </span>
         </div>
       </aside>
 
