@@ -6,35 +6,15 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
-  // ── May 2, 2026 — IE1 Network Error Fix ──────────────────────────────────────
+  // ── May 2, 2026 ───────────────────────────────────────────────────────────────
   {
     date: '2026-05-02',
     updates: [
-      { type: 'feat', title: 'Mobile: Full Navigation Drawer + IE1 Switch on PWA', desc: 'On phones, the full menu (all pages + IE1 firm switch) was completely hidden with no way to access it. Fixed: the bottom bar now has a "Menu" tab (last slot) that slides open the full navigation drawer. When in IE1 mode, the tab shows "IE1" with an amber dot so you always know which firm is active. The "Switch Firm" button inside the drawer lets you activate or exit IE1 without needing a desktop.', commit: 'mobile-sidebar-drawer' },
-      { type: 'fix', title: 'IE1: Multiple Draft Invoices Now Work (Duplicate Key Fixed)', desc: 'Creating a second IE1 draft invoice was crashing with "duplicate key error" because the database was treating blank invoice numbers (drafts have no number yet) as duplicates of each other. Root cause: MongoDB 8 includes null values in sparse indexes, so every blank draft fought with the previous one. Fixed in two ways: (1) drafts no longer store a blank invoice_number field at all, and (2) the uniqueness rule is now scoped to only apply to real invoice numbers (strings), never to drafts.', commit: 'partial-index-fix' },
-      { type: 'fix', title: 'IE1: "Network Error" on Invoice Generation Fixed', desc: 'When IE1 firm access was blocked (wrong or missing security token), the server was returning a "no access" error but forgetting to include the required CORS headers. The browser then hid the real error and showed a confusing "network error" instead. Fixed: CORS headers are now always included, so the correct error message shows up.', commit: 'cors-middleware-order' },
-      { type: 'fix', title: 'IE1: "Invoice Not Found" on Finalize and Print Fixed', desc: 'When in IE1 mode, clicking Generate Invoice, Finalize, Print, or Cert was giving "Invoice not found" error. The app was forgetting to tell the server "this is an IE1 invoice" when saving/finalizing, and the Print/Cert buttons opened a browser tab with no firm identity at all. Both fixed: firm identity is now sent on all actions including direct browser-tab opens.', commit: 'ie1-put-firm-id' },
-    ]
-  },
-  // ── May 1, 2026 — IE1 Backend Token Gate ─────────────────────────────────────
-  {
-    date: '2026-05-01',
-    updates: [
-      { type: 'infra', title: 'IE1 Mode: Backend Token Verification Added', desc: 'Previously, anyone who knew the URL trick could send "?firm_id=IE1" to the server and see IE1 data without entering the passcode. Now the server checks a secret header (X-Firm-Token) on every IE1 request. Missing or wrong header = 403 Forbidden. The app sends the correct token automatically after you enter the passcode — normal use is unchanged, but API-level bypass is blocked.', commit: 'ie1-backend-gate' },
-    ]
-  },
-  // ── May 1, 2026 — IE1 Firm Separation Security Audit ─────────────────────────
-  {
-    date: '2026-05-01',
-    updates: [
-      { type: 'fix', title: 'IE1/NJ Firm Separation: Plugged Cross-Firm Data Leaks', desc: 'Security audit found 8 endpoints where an NJ user could accidentally read IE1 orders, advances, or installment plans just by knowing the ID. All gaps fixed: single order fetch, order-by-number, advances by ID, installment plan by ID, installment schedule, pending collections report, payment list, and today payment summary. Each now only returns records belonging to the requested firm.', commit: 'firm-sep-audit' },
-    ]
-  },
-  // ── May 1, 2026 — IE1 Second Firm Mode ───────────────────────────────────────
-  {
-    date: '2026-05-01',
-    updates: [
-      { type: 'feat', title: 'IE1 Second Firm Mode', desc: 'Hidden second firm (IE1) accessible via triple-click + passcode. IE1 invoices, orders, advances, and debits are completely separate from Navrang Jewellers. Shared customers and inventory. Triple-click the version number at the bottom of the sidebar to activate.', commit: 'ie1-mode' },
+      { type: 'feat', title: 'Mobile: Full Navigation Drawer on PWA', desc: 'On phones, the full menu (all pages) was completely hidden with no way to access it. Fixed: the bottom bar now has a "Menu" tab (last slot) that slides open the full navigation drawer with all pages.', commit: 'mobile-sidebar-drawer' },
+      { type: 'fix', title: 'Multiple Draft Invoices Now Work', desc: 'Creating a second draft invoice was crashing with "duplicate key error" because the database was treating blank invoice numbers (drafts have no number yet) as duplicates of each other. Fixed in two ways: drafts no longer store a blank invoice number field at all, and the uniqueness rule is now scoped to only apply to real invoice numbers.', commit: 'partial-index-fix' },
+      { type: 'fix', title: 'Invoice Finalize: Stuck "Finalizing" Status Fixed', desc: 'If invoice generation failed halfway, it got permanently stuck as "Finalizing" with no way to delete or retry. Fixed: any failure now automatically resets the invoice back to Draft so you can try again. Admin can also see a "Reset to Draft" button on stuck invoices.', commit: 'finalize-rollback' },
+      { type: 'fix', title: 'Installment Plans Now Visible Regardless of Active Mode', desc: 'Customer installment plans were disappearing because the app was accidentally filtering them by firm. Since installments belong to customers (not a specific firm), they now always show all plans.', commit: 'installments-firm-fix' },
+      { type: 'fix', title: 'Parcel Delivery: Old Entries Now Permanently Deleted', desc: 'Parcels marked as "Deleting soon" from weeks ago were never actually getting removed from the system. Fixed: all delivered parcel entries older than 72 hours are now fully and permanently deleted by the nightly cleanup job.', commit: 'delivery-cleanup-fix' },
     ]
   },
   // ── May 1, 2026 — Sidebar Navigation Overhaul ────────────────────────────────

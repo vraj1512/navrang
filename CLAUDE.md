@@ -4,6 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ---
 
+## ⚠️ PRODUCTION SAFETY — READ BEFORE EVERY CHANGE
+
+**This app is LIVE with real gold (~₹8+ crore) and real money transactions. Every git push goes directly to production. There is no staging environment.**
+
+### Before making ANY code change:
+1. **Understand the blast radius.** Ask: "What is the worst thing that can happen if this code is wrong?" Financial mutations (invoices, advances, settlements) are irreversible in the real world even if soft-deleted in the DB.
+2. **Never drop, overwrite, or unset financial data fields.** Treat `invoice_number`, `grand_total`, `balance_due`, `advance_breakdown`, `payments` as sacred — only append or correct, never clear.
+3. **Validate Python syntax before marking done:** `python3 -c "import ast; ast.parse(open('backend/app/routers/FILE.py').read()); print('ok')"`
+4. **Validate JS brace balance before marking done:** `node -e "const c=require('fs').readFileSync('frontend/src/path.js','utf8'); const o=(c.match(/\{/g)||[]).length,cl=(c.match(/\}/g)||[]).length; console.log(Math.abs(o-cl)<=5?'ok':o+'/'+cl);"`
+5. **Review agent before deploying multi-file changes.** Use `/review` or spawn a review Agent to check for: off-by-one errors in financial calculations, missing rollbacks on DB mutations, unhandled exceptions that could corrupt state.
+
+### Deploy checklist (run mentally before every `git push`):
+- [ ] Does this change touch financial records? If yes, is there a rollback path?
+- [ ] Does any new MongoDB query include the correct `deleted_at` / firm_id filter?
+- [ ] If a new index was added, could it fail on existing data and block startup?
+- [ ] If a cleanup/delete job was changed, could it accidentally delete live data?
+- [ ] Was `ast.parse` run on every modified `.py` file?
+- [ ] Was brace balance checked on every modified `.js` file?
+
+### Data loss red flags — NEVER do these without explicit user confirmation:
+- `delete_many` without a very specific filter (especially without `delivery_token` or `deleted_at` guards)
+- Removing `deleted_at` filters from queries (would expose soft-deleted records)
+- Changing unique index options on `invoices.invoice_number` (can break finalization for all firms)
+- Resetting counter collections (would duplicate invoice numbers)
+- `update_many` with `$unset` on financial fields
+
+---
+
 ## Project Overview
 
 **Navrang Jewellers ERP** — Full-stack jewellery business management system. Owner: Vraj (merchant, not a coder). The business has ~10kg gold (~₹8+ crore), 15+ active suppliers, invoices generated ~₹87.58L, 5-6 staff on mobile PWA + iMac/iPad.
