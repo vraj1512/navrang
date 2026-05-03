@@ -12,8 +12,13 @@ export const LIMITED_ROUTES = [
   '/data-management',
   '/purge',
   '/analytics/hub-dashboard',
+  // Old hub paths (now redirect to /admin) — keep listed so any stale bookmarks
+  // from before the refactor still get hidden in panic mode.
   '/admin/hub-dashboard',
   '/system/hub-dashboard',
+  // New unified Admin Control Panel — must be in this list so panic mode hides it
+  // (it replaces the old AdminHub + SystemHub which were already hidden).
+  '/admin',
   '/users',
   '/payment-reminders',
   '/reports',
