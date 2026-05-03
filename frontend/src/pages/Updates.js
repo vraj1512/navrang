@@ -6,6 +6,20 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 2, 2026 — UX Decluttering Pass ───────────────────────────────────────
+  {
+    date: '2026-05-02',
+    updates: [
+      { type: 'feat', title: 'Invoice Card: "More" Menu — Cleaner Mobile View', desc: 'When you tap an invoice to expand it, you now see only the 3 most-used buttons (Print, Share, Edit Pay) plus a "More ▾" menu that holds the rest (Certificate, Edit Items, Discount, Date, Edit #, Swap #, Delete, etc.). Drops 18 buttons spilling over 4 rows on mobile to a clean 1-row layout. Every option is still there — just tucked away.', commit: 'invoice-card-more-menu' },
+      { type: 'feat', title: 'Sidebar: Now Hides Items Staff Can\'t Use', desc: 'Each sidebar link now respects the staff member\'s allowed modules. If a cashier doesn\'t have Inventory permission, the Inventory section is hidden entirely instead of showing items they\'d get blocked from. You manage who sees what in User Management.', commit: 'sidebar-module-filter' },
+      { type: 'feat', title: 'New Admin Control Panel (/admin)', desc: 'Combined the old Admin Hub, System Hub, and scattered admin tools into one page: system health, backup controls, user management link, trash, data management, purge, gold rates, R2 images, exports, notifications. Admin only — staff cannot see this.', commit: 'admin-control-panel' },
+      { type: 'fix', title: 'Dashboard: Hubs Section Now Collapsed by Default', desc: 'The 6 hub-dashboard cards used to take up half the home screen. Now they\'re tucked behind a "Dashboards ▾" expander you can open if you need them. Also reduced from 6 hubs to 3 (Order, Operations, Analytics) + Admin Panel — Finance Hub had empty sections so it was removed; Admin and System hubs merged into the Admin Control Panel.', commit: 'dashboard-hub-collapse' },
+      { type: 'feat', title: 'Invoices: Date Filter in an Expander', desc: 'Date filter pills (All Time / Today / Week / Month / Custom) used to always be visible. Now they collapse behind a "Filter by date ▸" toggle so the page is cleaner. Active filter shows as a small badge so you can see at a glance which date range is on.', commit: 'invoice-list-date-collapse' },
+      { type: 'feat', title: 'Invoices: Admin Tools in Overflow Menu', desc: 'The "Fix Balances" and "Reset #" admin buttons used to clutter the header. Moved into a "⋮" overflow menu next to the New Invoice button — same actions, less visual noise.', commit: 'invoice-list-admin-menu' },
+      { type: 'feat', title: 'POS: Common Charges First, Rare Ones Tucked Away', desc: 'When adding addons (Diamond, Kundan, Hallmark, Swarovski, etc.) the 3 most-common ones (Diamond, Kundan, Hallmark) are now shown directly. The rarer ones (Swarovski, Poto, Moti, Rhodium) live behind a "More charges ▾" expander. Keeps the item form less intimidating for staff.', commit: 'pos-addons-expander' },
+      { type: 'feat', title: 'Billing Top Bar Slimmed Down', desc: 'The top tab row on POS / Invoices / Pending / Advance pages used to duplicate the sidebar (POS / Invoices / Pending / Udhar / Advance / Reconcile). Removed those duplicate tabs — kept just the back-to-dashboard button and the live "Today: X bills · ₹Y" stats badge. The same links remain in the sidebar where they always were.', commit: 'billing-pipeline-slim' },
+    ]
+  },
   // ── May 2, 2026 ───────────────────────────────────────────────────────────────
   {
     date: '2026-05-02',

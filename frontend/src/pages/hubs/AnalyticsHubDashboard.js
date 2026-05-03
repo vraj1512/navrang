@@ -126,10 +126,7 @@ const AnalyticsHubDashboard = () => {
             <p className="text-2xl sm:text-3xl font-bold text-cyan-600 mt-2">{loading ? '...' : metrics.totalCustomers}</p>
           </Card>
 
-          <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 sm:p-6 hover:shadow-lg transition-shadow">
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium">Pending Approvals</p>
-            <p className="text-2xl sm:text-3xl font-bold text-indigo-600 mt-2">{loading ? '...' : metrics.pendingApprovals}</p>
-          </Card>
+          {/* Pending Approvals KPI moved to Admin Control Panel + BottomNav indicator (single source of truth) */}
         </div>
 
         {/* Fine Gold Pending Banner */}

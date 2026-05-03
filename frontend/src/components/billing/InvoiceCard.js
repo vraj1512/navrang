@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -31,7 +31,19 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
   const [editDiscount, setEditDiscount] = useState(false);
   const [discountDraft, setDiscountDraft] = useState({ extra: '' });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef(null);
   const fileInputRefs = useRef({});
+
+  // Close the "More" menu when clicking outside it
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDocClick = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [moreOpen]);
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
 
@@ -216,86 +228,106 @@ export default function InvoiceCard({ invoice, onRefresh }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
+              {/* Daily-use trio: 90% of staff actions */}
               <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
-              <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
               <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
-              {invoice.customer_gstin && user?.role === 'admin' && (
-                <Btn icon={ReceiptIcon}
-                  label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
-                  color={invoice.e_invoice_status === 'Generated' ? 'green' : invoice.e_invoice_status === 'Cancelled' ? 'red' : 'blue'}
-                  onClick={() => {
-                    setShowEinvoice(true);
-                    setIrnDraft({
-                      irn: invoice.irn || '',
-                      ack_no: invoice.ack_no || '',
-                      ack_date: invoice.ack_date || '',
-                      signed_qr: invoice.e_invoice_signed_qr || '',
-                    });
-                  }} />
-              )}
-              {user?.role === 'admin' && (
-                <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
-                  setEditAdvance(true);
-                  setAdvDraft({
-                    amount: String(detail?.advance_amount || invoice.advance_amount || 0),
-                    method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
-                    reference: detail?.advance_reference || invoice.advance_reference || '',
-                  });
-                }}/>
-              )}
-              {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
-                <Btn icon={Percent} label="Discount" color="red" onClick={() => {
-                  setEditDiscount(true);
-                  setDiscountDraft({ extra: '' });
-                }}/>
-              )}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
-                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
-                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
-                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
-                    .catch(() => toast.error('Failed to update'));
-                }
-              }} />}
-              {user?.role === 'admin' && (
-                <Btn icon={Pencil} label="Edit #" onClick={() => {
-                  const n = prompt('New invoice number:', invoice.invoice_number || '');
-                  if (n && n.trim()) {
-                    put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
-                      .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
-                      .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
-                  }
-                }} />
-              )}
-              {user?.role === 'admin' && (
-                <Btn icon={Link2} label="Swap #" color="blue" onClick={async () => {
-                  const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
-                  if (!raw) return;
-                  // Resolve short input: "5" → "NJ/1/INV/0005", "0012" → "NJ/1/INV/0012"
-                  const trimmed = raw.trim();
-                  const candidates = /^\d+$/.test(trimmed)
-                    ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
-                    : [trimmed];
-                  try {
-                    const searchRes = await get(`/invoices/search?q=${encodeURIComponent(candidates[0])}`);
-                    const results = searchRes.data || searchRes || [];
-                    const target = results.find(inv => candidates.includes(inv.invoice_number));
-                    if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
-                    if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
-                    const { post } = await import('../../utils/api');
-                    await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
-                    toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
-                    onRefresh?.();
-                  } catch(e) {
-                    toast.error(e?.response?.data?.detail || 'Swap failed');
-                  }
-                }} />
-              )}
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
-              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
-              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
+
+              {/* "More" dropdown — admin actions, less-frequent items, escape hatches */}
+              <div className="relative" ref={moreMenuRef}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setMoreOpen(v => !v); }}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200"
+                >
+                  <MoreHorizontal size={11}/> More
+                  <ChevronDown size={10} className={`opacity-60 transition-transform ${moreOpen ? 'rotate-180' : ''}`}/>
+                </button>
+                {moreOpen && (
+                  <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[200px]">
+                    <MenuItem icon={Award} label="Certificate" onClick={() => { setMoreOpen(false); const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:''; window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank'); }} />
+                    {invoice.customer_id && <MenuItem icon={User} label="Open Customer" onClick={() => { setMoreOpen(false); navigate(`/customer/${invoice.customer_id}`); }} />}
+                    <MenuItem icon={Plus} label="New Invoice" onClick={() => { setMoreOpen(false); navigate('/pos'); }} />
+                    {invoice.customer_gstin && user?.role === 'admin' && (
+                      <MenuItem icon={ReceiptIcon} label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice / IRN'} onClick={() => {
+                        setMoreOpen(false);
+                        setShowEinvoice(true);
+                        setIrnDraft({
+                          irn: invoice.irn || '',
+                          ack_no: invoice.ack_no || '',
+                          ack_date: invoice.ack_date || '',
+                          signed_qr: invoice.e_invoice_signed_qr || '',
+                        });
+                      }} />
+                    )}
+                    {user?.role === 'admin' && <div className="border-t border-slate-100 my-1" />}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Wallet} label="Edit Advance" onClick={() => {
+                        setMoreOpen(false);
+                        setEditAdvance(true);
+                        setAdvDraft({
+                          amount: String(detail?.advance_amount || invoice.advance_amount || 0),
+                          method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
+                          reference: detail?.advance_reference || invoice.advance_reference || '',
+                        });
+                      }}/>
+                    )}
+                    {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
+                      <MenuItem icon={Percent} label="Apply Discount" onClick={() => {
+                        setMoreOpen(false);
+                        setEditDiscount(true);
+                        setDiscountDraft({ extra: '' });
+                      }}/>
+                    )}
+                    {user?.role === 'admin' && <MenuItem icon={Pencil} label="Edit Items" onClick={() => { setMoreOpen(false); openEditItems(); }} />}
+                    {user?.role === 'admin' && <MenuItem icon={Pencil} label="Change Date" onClick={() => {
+                      setMoreOpen(false);
+                      const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
+                      if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+                        put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
+                          .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                          .catch(() => toast.error('Failed to update'));
+                      }
+                    }} />}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Pencil} label="Edit Invoice Number" onClick={() => {
+                        setMoreOpen(false);
+                        const n = prompt('New invoice number:', invoice.invoice_number || '');
+                        if (n && n.trim()) {
+                          put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
+                            .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
+                            .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
+                        }
+                      }} />
+                    )}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Link2} label="Swap Invoice Number" onClick={async () => {
+                        setMoreOpen(false);
+                        const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
+                        if (!raw) return;
+                        const trimmed = raw.trim();
+                        const candidates = /^\d+$/.test(trimmed)
+                          ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
+                          : [trimmed];
+                        try {
+                          const searchRes = await get(`/invoices/search?q=${encodeURIComponent(candidates[0])}`);
+                          const results = searchRes.data || searchRes || [];
+                          const target = results.find(inv => candidates.includes(inv.invoice_number));
+                          if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
+                          if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
+                          const { post } = await import('../../utils/api');
+                          await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
+                          toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
+                          onRefresh?.();
+                        } catch(e) {
+                          toast.error(e?.response?.data?.detail || 'Swap failed');
+                        }
+                      }} />
+                    )}
+                    <div className="border-t border-slate-100 my-1" />
+                    <MenuItem icon={Trash2} label="Delete Invoice" danger onClick={() => { setMoreOpen(false); remove(); }} />
+                  </div>
+                )}
+              </div>
             </>}
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
@@ -750,4 +782,16 @@ export default function InvoiceCard({ invoice, onRefresh }) {
 function Btn({icon:I,label,onClick,color='slate',loading}){
   const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700',amber:'bg-amber-50 text-amber-700 border border-amber-200'};
   return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
+}
+
+function MenuItem({icon:I,label,onClick,danger}){
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 text-[11px] font-medium transition-colors text-left ${danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-50'}`}
+    >
+      <I size={12} className={danger ? 'text-red-500' : 'text-slate-400'}/>
+      {label}
+    </button>
+  );
 }

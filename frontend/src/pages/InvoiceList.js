@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Filter, RefreshCw, Calendar } from 'lucide-react';
+import { Search, Plus, Filter, RefreshCw, Calendar, MoreVertical } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -53,6 +53,18 @@ export default function InvoiceList() {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [missingHuid, setMissingHuid] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const adminMenuRef = useRef(null);
+
+  // Close admin menu on outside click
+  useEffect(() => {
+    if (!adminMenuOpen) return;
+    const onClick = (e) => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target)) setAdminMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, [adminMenuOpen]);
   const PAGE_SIZE = 30;
 
   const pageRef = useRef(0);
@@ -131,54 +143,58 @@ export default function InvoiceList() {
             <Plus size={16} /> New Invoice
           </button>
           {user?.role === 'admin' && (
-            <button
-              onClick={async () => {
-                if (!window.confirm('Recalculate balance_due for ALL invoices? This fixes historical invoices where the advance was not deducted properly. Safe to run multiple times.')) return;
-                try {
-                  const { post: apiPost } = await import('../utils/api');
-                  const r = await apiPost('/invoices/recalculate-balances');
-                  const data = r.data || r;
-                  toast.success(data.message || `${data.fixed} invoices fixed`);
-                  fetchInvoices();
-                } catch (e) {
-                  toast.error(e?.response?.data?.detail || 'Recalculation failed');
-                }
-              }}
-              className="flex items-center gap-2 border border-amber-300 bg-amber-50 text-amber-700 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-amber-100"
-              title="One-shot fix for invoices showing wrong balance_due"
-            >
-              🔧 Fix Balances
-            </button>
-          )}
-          {user?.role === 'admin' && (
-            <button
-              onClick={async () => {
-                const startNum = prompt('Reset invoice counter. Next invoice will be #:', '1');
-                if (!startNum || isNaN(parseInt(startNum))) return;
-                const n = parseInt(startNum);
-                try {
-                  const { post: apiPost } = await import('../utils/api');
-                  await apiPost(`/invoices/reset-counter?new_start=${n}`);
-                  toast.success(`Counter reset. Next invoice: NJ/1/INV/${String(n).padStart(4,'0')}`);
-                  fetchInvoices();
-                } catch(e) {
-                  const msg = e?.response?.data?.detail || 'Reset failed';
-                  if (msg.includes('Cannot reset')) {
-                    if (window.confirm(`${msg}\n\nForce reset anyway? (DANGEROUS)`)) {
-                      const { post: apiPost } = await import('../utils/api');
-                      await apiPost(`/invoices/reset-counter?new_start=${n}&force=true`);
-                      toast.success('Counter force-reset');
-                      fetchInvoices();
-                    }
-                  } else {
-                    toast.error(msg);
-                  }
-                }
-              }}
-              className="text-xs px-2.5 py-1.5 bg-slate-100 text-slate-500 rounded-lg hover:bg-slate-200 border border-slate-200 font-medium"
-            >
-              Reset #
-            </button>
+            <div className="relative" ref={adminMenuRef}>
+              <button
+                onClick={() => setAdminMenuOpen(v => !v)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-600 hover:bg-slate-50"
+                title="Admin tools"
+              >
+                <MoreVertical size={18}/>
+              </button>
+              {adminMenuOpen && (
+                <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[200px]">
+                  <button
+                    onClick={async () => {
+                      setAdminMenuOpen(false);
+                      if (!window.confirm('Recalculate balance_due for ALL invoices? Safe to run multiple times.')) return;
+                      try {
+                        const { post: apiPost } = await import('../utils/api');
+                        const r = await apiPost('/invoices/recalculate-balances');
+                        const data = r.data || r;
+                        toast.success(data.message || `${data.fixed} invoices fixed`);
+                        fetchInvoices();
+                      } catch (e) { toast.error(e?.response?.data?.detail || 'Recalculation failed'); }
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >🔧 Fix Balances</button>
+                  <button
+                    onClick={async () => {
+                      setAdminMenuOpen(false);
+                      const startNum = prompt('Reset invoice counter. Next invoice will be #:', '1');
+                      if (!startNum || isNaN(parseInt(startNum))) return;
+                      const n = parseInt(startNum);
+                      try {
+                        const { post: apiPost } = await import('../utils/api');
+                        await apiPost(`/invoices/reset-counter?new_start=${n}`);
+                        toast.success(`Counter reset. Next invoice: NJ/1/INV/${String(n).padStart(4,'0')}`);
+                        fetchInvoices();
+                      } catch(e) {
+                        const msg = e?.response?.data?.detail || 'Reset failed';
+                        if (msg.includes('Cannot reset')) {
+                          if (window.confirm(`${msg}\n\nForce reset anyway? (DANGEROUS)`)) {
+                            const { post: apiPost } = await import('../utils/api');
+                            await apiPost(`/invoices/reset-counter?new_start=${n}&force=true`);
+                            toast.success('Counter force-reset');
+                            fetchInvoices();
+                          }
+                        } else { toast.error(msg); }
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >Reset Invoice Counter</button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -234,32 +250,43 @@ export default function InvoiceList() {
           ))}
         </div>
 
-        {/* Date filter pills */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 items-center">
-          <Calendar size={14} className="text-gray-400 flex-shrink-0" />
-          {DATE_FILTERS.map(f => (
-            <button
-              key={f.value}
-              onClick={() => setDateFilter(f.value)}
-              className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                dateFilter === f.value
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        {dateFilter === 'custom' && (
-          <div className="flex gap-2 mb-3 items-center">
-            <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
-            <span className="text-xs text-gray-400">to</span>
-            <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+        {/* Date filter — collapsed by default; show active label as a badge */}
+        <details className="mb-3 group" open={!!dateFilter}>
+          <summary className="flex items-center gap-2 cursor-pointer text-xs font-medium text-gray-600 select-none list-none">
+            <Calendar size={13} className="text-gray-400 flex-shrink-0" />
+            <span>Filter by date</span>
+            {dateFilter && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold">
+                {DATE_FILTERS.find(f => f.value === dateFilter)?.label || 'Custom'}
+              </span>
+            )}
+            <span className="ml-auto text-gray-400 group-open:rotate-180 transition-transform">▾</span>
+          </summary>
+          <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar items-center">
+            {DATE_FILTERS.map(f => (
+              <button
+                key={f.value}
+                onClick={() => setDateFilter(f.value)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  dateFilter === f.value
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-        )}
+          {dateFilter === 'custom' && (
+            <div className="mt-2 flex gap-2 items-center flex-wrap">
+              <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
+                className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <span className="text-xs text-gray-400">to</span>
+              <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
+                className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+            </div>
+          )}
+        </details>
 
         {/* BIS Compliance: Missing HUID filter — NJ mode only */}
         {currentFirmId !== 'IE1' && (
