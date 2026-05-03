@@ -63,6 +63,7 @@ class InvoiceLineItem(BaseModel):
     other_charges: float = Field(default=0.0, ge=0)
     total_value_before_tax: float = Field(default=0.0, ge=0)
     huid: Optional[str] = None
+    huid_exempt: bool = False  # BIS-exempt (e.g. silver, copper alloy, jadtar) — excluded from missing-HUID compliance check
     is_unstock: bool = False  # off-book item, don't track in inventory
     item_image: Optional[str] = None  # URL to item image in R2
 
