@@ -314,6 +314,60 @@ async def update_customer(
             detail="Customer was modified by another user. Please refresh and try again."
         )
 
+    # ── KYC propagation to existing invoices and orders ─────────────────────────
+    # Per Indian GST rules, jewellery firms can correct customer KYC fields on
+    # already-finalized invoices (name spellings, address, Aadhar, PAN, mobile,
+    # father's name, etc.) — these are personal-info corrections, NOT financial
+    # corrections. Financial fields (grand_total, items, balance_due, payments)
+    # are NEVER touched here.
+    invoice_kyc_set = {
+        "customer_name":          update_result.get("name") or "",
+        "customer_prefix":        update_result.get("prefix") or "",
+        "customer_father_name":   update_result.get("father_name") or "",
+        "customer_phone":         update_result.get("contact") or "",
+        "customer_whatsapp":      update_result.get("contact") or "",
+        "customer_address":       update_result.get("address") or "",
+        "customer_city":          update_result.get("city") or "",
+        "customer_state":         update_result.get("state") or "",
+        "customer_village":       update_result.get("village") or "",
+        "customer_pincode":       update_result.get("pincode") or "",
+        "customer_aadhar":        update_result.get("aadhar") or "",
+        "customer_pan":           update_result.get("pan") or "",
+        "customer_gstin":         update_result.get("gstin") or "",
+        "customer_business_name": update_result.get("business_name") or "",
+    }
+    order_kyc_set = {
+        "customer_name":     update_result.get("name") or "",
+        "customer_phone":    update_result.get("contact") or "",
+        "customer_whatsapp": update_result.get("contact") or "",
+        "customer_address":  update_result.get("address") or "",
+    }
+
+    inv_result = await database.db.invoices.update_many(
+        {"customer_id": customer_id},
+        {"$set": invoice_kyc_set}
+    )
+    ord_result = await database.db.orders.update_many(
+        {"customer_id": customer_id},
+        {"$set": order_kyc_set}
+    )
+
+    # Audit the cascade so it's traceable in compliance reviews.
+    try:
+        await create_audit_log(
+            action="kyc_cascade_update",
+            resource_type="customer",
+            resource_id=customer_id,
+            user=None,
+            details={
+                "invoices_updated": inv_result.modified_count,
+                "orders_updated":   ord_result.modified_count,
+                "fields_changed":   list(invoice_kyc_set.keys()),
+            }
+        )
+    except Exception:
+        pass  # Don't fail the customer update if audit logging fails
+
     return Customer(**update_result)
 
 @router.delete("/customers/{customer_id}")
