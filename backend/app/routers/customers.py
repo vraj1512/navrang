@@ -245,8 +245,23 @@ async def update_customer(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update customer (Admin/Staff only)"""
-    # Soft delete: Only update non-deleted customers
+    # Primary lookup by UUID id field (all API-created customers have this).
     result = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
+    if not result:
+        # Fallback: legacy customers created before the UUID id field existed may
+        # only have MongoDB _id. Try matching by _id string representation.
+        from bson import ObjectId
+        try:
+            oid = ObjectId(customer_id)
+            result = await database.db.customers.find_one({"_id": oid, "deleted_at": None})
+            if result:
+                # Backfill the id field so future lookups use the UUID path.
+                await database.db.customers.update_one(
+                    {"_id": oid},
+                    {"$set": {"id": customer_id}}
+                )
+        except Exception:
+            pass
     if not result:
         raise HTTPException(status_code=404, detail="Customer not found")
 

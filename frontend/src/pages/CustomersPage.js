@@ -97,7 +97,16 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       </div>
 
       <div className="flex gap-2 pt-1">
-        <button onClick={() => onSave(form)} disabled={saving || !form.name.trim()}
+        <button
+          onClick={() => {
+            // Strip masked PII fields (shown as XXXXXXXX1234 for non-admins) before saving.
+            // Sending a masked value would fail Aadhar/PAN validators on the backend.
+            const clean = { ...form };
+            if (clean.aadhar && /X/.test(clean.aadhar)) clean.aadhar = '';
+            if (clean.pan && /X/.test(clean.pan)) clean.pan = '';
+            onSave(clean);
+          }}
+          disabled={saving || !form.name.trim()}
           className="flex items-center gap-1.5 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50">
           <Check size={14} /> {saving ? 'Saving...' : 'Save Changes'}
         </button>
