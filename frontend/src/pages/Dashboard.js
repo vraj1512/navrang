@@ -154,14 +154,15 @@ const Dashboard = () => {
   ];
   const quickActions = quickActionsAll.filter(a => isVisible(a.path));
 
+  // Hubs reduced from 6 → 3 + AdminControlPanel. Finance Hub deleted (data lived elsewhere).
+  // AdminHub + SystemHub merged into /admin Control Panel.
   const hubDashboardsAll = [
-    { label: 'Order Hub',      path: '/orders/hub-dashboard',     icon: Package,    description: 'Orders, deliveries, tracking',     color: 'from-blue-500 to-blue-600',       tone: 'text-blue-600 dark:text-blue-400',       bgTone: 'bg-blue-50 dark:bg-blue-900/20' },
-    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,  description: 'Suppliers, inventory, settlements', color: 'from-purple-500 to-purple-600',   tone: 'text-purple-600 dark:text-purple-400',   bgTone: 'bg-purple-50 dark:bg-purple-900/20' },
-    { label: 'Finance Hub',    path: '/finance/hub-dashboard',    icon: TrendingUp, description: 'Installments, debits, reminders',  color: 'from-emerald-500 to-emerald-600', tone: 'text-emerald-600 dark:text-emerald-400', bgTone: 'bg-emerald-50 dark:bg-emerald-900/20' },
-    { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,  description: 'Reports, insights, predictions',   color: 'from-cyan-500 to-cyan-600',       tone: 'text-cyan-600 dark:text-cyan-400',       bgTone: 'bg-cyan-50 dark:bg-cyan-900/20' },
-    { label: 'Admin Hub',      path: '/admin/hub-dashboard',      icon: Bell,       description: 'Settings, users, approvals',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20' },
+    { label: 'Order Hub',      path: '/orders/hub-dashboard',     icon: Package,    description: 'Orders, deliveries, tracking',      color: 'from-blue-500 to-blue-600',       tone: 'text-blue-600 dark:text-blue-400',       bgTone: 'bg-blue-50 dark:bg-blue-900/20' },
+    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,  description: 'Suppliers, inventory, settlements',  color: 'from-purple-500 to-purple-600',   tone: 'text-purple-600 dark:text-purple-400',   bgTone: 'bg-purple-50 dark:bg-purple-900/20' },
+    { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,  description: 'Reports, insights, predictions',     color: 'from-cyan-500 to-cyan-600',       tone: 'text-cyan-600 dark:text-cyan-400',       bgTone: 'bg-cyan-50 dark:bg-cyan-900/20' },
+    { label: 'Admin Panel',    path: '/admin',                    icon: Bell,       description: 'Users, system, backup, tools',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20', adminOnly: true },
   ];
-  const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path));
+  const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path) && (!h.adminOnly || isAdmin()));
 
   // Modules — sorted A→Z within each category, categories in logical order
   const allModulesAll = [
@@ -472,19 +473,28 @@ const Dashboard = () => {
               </div>
             )}
 
-            {/* HUB DASHBOARDS */}
+            {/* HUB DASHBOARDS — collapsed by default to reduce dashboard clutter */}
             {hubDashboards.length > 0 && (
-              <div className="space-y-3">
-                <SectionHeader icon={LayoutGrid} title="Hub Dashboards" subtitle="Specialized views" />
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
+              <details className="group">
+                <summary className="cursor-pointer list-none">
+                  <div className="flex items-center justify-between bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors">
+                    <div className="flex items-center gap-2">
+                      <LayoutGrid className="w-4 h-4 text-slate-500" />
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">Dashboards</span>
+                      <span className="text-[10px] text-gray-500 dark:text-gray-400">· {hubDashboards.length} specialized views</span>
+                    </div>
+                    <span className="text-slate-400 group-open:rotate-180 transition-transform text-sm">▾</span>
+                  </div>
+                </summary>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 mt-2">
                   {hubDashboards.map((hub) => (
                     <button
                       key={hub.path}
                       onClick={() => navigate(hub.path)}
-                      className="group relative overflow-hidden bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-3 sm:p-3.5 hover:shadow-md active:scale-[0.97] transition-all text-left flex flex-col gap-2 touch-manipulation"
+                      className="group/h relative overflow-hidden bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-3 sm:p-3.5 hover:shadow-md active:scale-[0.97] transition-all text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
                     >
                       <div className={`absolute -top-5 -right-5 w-14 h-14 rounded-full bg-gradient-to-br ${hub.color} opacity-[0.08] dark:opacity-[0.15]`} />
-                      <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg ${hub.bgTone} ${hub.tone} grid place-items-center group-hover:scale-110 transition-transform relative z-10`}>
+                      <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg ${hub.bgTone} ${hub.tone} grid place-items-center group-hover/h:scale-110 transition-transform relative z-10`}>
                         <hub.icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                       </div>
                       <div className="relative z-10">
@@ -494,7 +504,7 @@ const Dashboard = () => {
                     </button>
                   ))}
                 </div>
-              </div>
+              </details>
             )}
 
             {/* ALL MODULES — categorized directory */}

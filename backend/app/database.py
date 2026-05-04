@@ -7,6 +7,7 @@ Also handles database indexing for performance optimization.
 
 import logging
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import OperationFailure
 from .config import Config
 
 
@@ -93,23 +94,36 @@ async def create_database_indexes():
     """
 
     async def safe_create_index(collection, field_or_list, unique=False, name=None, sparse=False, partialFilterExpression=None):
-        """Safely create index, handling conflicts with existing indexes"""
+        """Safely create index, handling conflicts with existing indexes.
+        On IndexOptionsConflict (options changed), drops the stale index and recreates it."""
+        kwargs = {"unique": unique, "name": name}
+        if sparse:
+            kwargs["sparse"] = sparse
+        if partialFilterExpression is not None:
+            kwargs["partialFilterExpression"] = partialFilterExpression
         try:
-            kwargs = {"unique": unique, "name": name}
-            if sparse:
-                kwargs["sparse"] = sparse
-            if partialFilterExpression is not None:
-                kwargs["partialFilterExpression"] = partialFilterExpression
             await collection.create_index(field_or_list, **kwargs)
             return True
-        except Exception as e:
-            error_str = str(e)
-            # Index already exists or conflict - this is OK, skip silently
-            if "already exists" in error_str.lower() or "IndexOptionsConflict" in error_str or "IndexAlreadyExists" in error_str:
+        except OperationFailure as e:
+            # code 85 = IndexOptionsConflict: same name exists with different options.
+            # Drop and recreate so the updated options (e.g. sparse=True) take effect.
+            if e.code == 85 and name:
+                try:
+                    await collection.drop_index(name)
+                    await collection.create_index(field_or_list, **kwargs)
+                    logging.info(f"  ♻️  Recreated index {name} on {collection.name} with updated options")
+                    return True
+                except Exception as e2:
+                    logging.warning(f"  ⚠️  Could not recreate index {name} on {collection.name}: {str(e2)[:80]}")
+                    return False
+            # code 86 = IndexKeySpecsConflict, 68 = IndexAlreadyExists — same options, skip
+            if e.code in (86, 68) or "already exists" in str(e).lower():
                 return True
-            else:
-                logging.warning(f"  ⚠️  Could not create index {name} on {collection.name}: {error_str[:80]}")
-                return False
+            logging.warning(f"  ⚠️  Could not create index {name} on {collection.name}: {str(e)[:80]}")
+            return False
+        except Exception as e:
+            logging.warning(f"  ⚠️  Could not create index {name} on {collection.name}: {str(e)[:80]}")
+            return False
 
     logging.info("🔄 Creating database indexes...")
 
@@ -333,15 +347,32 @@ async def create_database_indexes():
         # ====================================================================
         # Invoices collection
         # ====================================================================
-        # invoice_number is UNIQUE+sparse so estimates (no number yet) coexist
-        # with finalized invoices (NJ/1/INV/XXXXXX). Sparse skips null values.
         await safe_create_index(db.invoices, "id", unique=True, name="idx_invoices_id")
         await safe_create_index(db.invoices, "customer_id", name="idx_invoices_customer_id")
         await safe_create_index(db.invoices, "status", name="idx_invoices_status")
         await safe_create_index(db.invoices, "created_at", name="idx_invoices_created_at")
         await safe_create_index(db.invoices, "deleted_at", name="idx_invoices_deleted_at")
         await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
-        await safe_create_index(db.invoices, "invoice_number", unique=True, sparse=True, name="idx_invoices_number")
+
+        # invoice_number uniqueness: only enforce on LIVE (non-Cancelled) invoices.
+        # Cancelled invoices must be excluded so their numbers can be reused after
+        # deletion, and drafts (no invoice_number field) must not be counted either.
+        # The old index (unique+sparse, created before this logic) covers ALL documents
+        # including Cancelled ones — we EXPLICITLY DROP IT before recreating so that
+        # IndexOptionsConflict detection is not needed.
+        try:
+            await db.invoices.drop_index("idx_invoices_number")
+            logging.info("  ♻️  Dropped stale idx_invoices_number — recreating with correct partialFilterExpression")
+        except Exception:
+            pass  # Not found = already gone, that's fine
+        await safe_create_index(
+            db.invoices, "invoice_number", unique=True,
+            name="idx_invoices_number",
+            partialFilterExpression={
+                "invoice_number": {"$type": "string"},
+                "status": {"$ne": "Cancelled"},
+            },
+        )
         # Compound: "live invoices for customer X" — Customer 360 + ledger queries
         await safe_create_index(
             db.invoices,

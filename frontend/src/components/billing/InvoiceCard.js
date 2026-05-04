@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
-import { get, put, del, postFormData } from '../../utils/api';
+import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const STATUS = {
@@ -31,7 +31,19 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
   const [editDiscount, setEditDiscount] = useState(false);
   const [discountDraft, setDiscountDraft] = useState({ extra: '' });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef(null);
   const fileInputRefs = useRef({});
+
+  // Close the "More" menu when clicking outside it
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDocClick = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [moreOpen]);
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
 
@@ -216,86 +228,106 @@ export default function InvoiceCard({ invoice, onRefresh }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="Print" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html`,'_blank')}/>
+              {/* Daily-use trio: 90% of staff actions */}
+              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
-              <Btn icon={Award} label="Cert" onClick={()=>window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0`,'_blank')}/>
               <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
-              {invoice.customer_gstin && user?.role === 'admin' && (
-                <Btn icon={ReceiptIcon}
-                  label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
-                  color={invoice.e_invoice_status === 'Generated' ? 'green' : invoice.e_invoice_status === 'Cancelled' ? 'red' : 'blue'}
-                  onClick={() => {
-                    setShowEinvoice(true);
-                    setIrnDraft({
-                      irn: invoice.irn || '',
-                      ack_no: invoice.ack_no || '',
-                      ack_date: invoice.ack_date || '',
-                      signed_qr: invoice.e_invoice_signed_qr || '',
-                    });
-                  }} />
-              )}
-              {user?.role === 'admin' && (
-                <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
-                  setEditAdvance(true);
-                  setAdvDraft({
-                    amount: String(detail?.advance_amount || invoice.advance_amount || 0),
-                    method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
-                    reference: detail?.advance_reference || invoice.advance_reference || '',
-                  });
-                }}/>
-              )}
-              {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
-                <Btn icon={Percent} label="Discount" color="red" onClick={() => {
-                  setEditDiscount(true);
-                  setDiscountDraft({ extra: '' });
-                }}/>
-              )}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
-                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
-                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
-                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
-                    .catch(() => toast.error('Failed to update'));
-                }
-              }} />}
-              {user?.role === 'admin' && (
-                <Btn icon={Pencil} label="Edit #" onClick={() => {
-                  const n = prompt('New invoice number:', invoice.invoice_number || '');
-                  if (n && n.trim()) {
-                    put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
-                      .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
-                      .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
-                  }
-                }} />
-              )}
-              {user?.role === 'admin' && (
-                <Btn icon={Link2} label="Swap #" color="blue" onClick={async () => {
-                  const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
-                  if (!raw) return;
-                  // Resolve short input: "5" → "NJ/1/INV/0005", "0012" → "NJ/1/INV/0012"
-                  const trimmed = raw.trim();
-                  const candidates = /^\d+$/.test(trimmed)
-                    ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
-                    : [trimmed];
-                  try {
-                    const searchRes = await get(`/invoices/search?q=${encodeURIComponent(candidates[0])}`);
-                    const results = searchRes.data || searchRes || [];
-                    const target = results.find(inv => candidates.includes(inv.invoice_number));
-                    if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
-                    if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
-                    const { post } = await import('../../utils/api');
-                    await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
-                    toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
-                    onRefresh?.();
-                  } catch(e) {
-                    toast.error(e?.response?.data?.detail || 'Swap failed');
-                  }
-                }} />
-              )}
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
-              {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
-              <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
+
+              {/* "More" dropdown — admin actions, less-frequent items, escape hatches */}
+              <div className="relative" ref={moreMenuRef}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setMoreOpen(v => !v); }}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200"
+                >
+                  <MoreHorizontal size={11}/> More
+                  <ChevronDown size={10} className={`opacity-60 transition-transform ${moreOpen ? 'rotate-180' : ''}`}/>
+                </button>
+                {moreOpen && (
+                  <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[200px]">
+                    <MenuItem icon={Award} label="Certificate" onClick={() => { setMoreOpen(false); const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:''; window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank'); }} />
+                    {invoice.customer_id && <MenuItem icon={User} label="Open Customer" onClick={() => { setMoreOpen(false); navigate(`/customer/${invoice.customer_id}`); }} />}
+                    <MenuItem icon={Plus} label="New Invoice" onClick={() => { setMoreOpen(false); navigate('/pos'); }} />
+                    {invoice.customer_gstin && user?.role === 'admin' && (
+                      <MenuItem icon={ReceiptIcon} label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice / IRN'} onClick={() => {
+                        setMoreOpen(false);
+                        setShowEinvoice(true);
+                        setIrnDraft({
+                          irn: invoice.irn || '',
+                          ack_no: invoice.ack_no || '',
+                          ack_date: invoice.ack_date || '',
+                          signed_qr: invoice.e_invoice_signed_qr || '',
+                        });
+                      }} />
+                    )}
+                    {user?.role === 'admin' && <div className="border-t border-slate-100 my-1" />}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Wallet} label="Edit Advance" onClick={() => {
+                        setMoreOpen(false);
+                        setEditAdvance(true);
+                        setAdvDraft({
+                          amount: String(detail?.advance_amount || invoice.advance_amount || 0),
+                          method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
+                          reference: detail?.advance_reference || invoice.advance_reference || '',
+                        });
+                      }}/>
+                    )}
+                    {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
+                      <MenuItem icon={Percent} label="Apply Discount" onClick={() => {
+                        setMoreOpen(false);
+                        setEditDiscount(true);
+                        setDiscountDraft({ extra: '' });
+                      }}/>
+                    )}
+                    {user?.role === 'admin' && <MenuItem icon={Pencil} label="Edit Items" onClick={() => { setMoreOpen(false); openEditItems(); }} />}
+                    {user?.role === 'admin' && <MenuItem icon={Pencil} label="Change Date" onClick={() => {
+                      setMoreOpen(false);
+                      const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
+                      if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+                        put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
+                          .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                          .catch(() => toast.error('Failed to update'));
+                      }
+                    }} />}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Pencil} label="Edit Invoice Number" onClick={() => {
+                        setMoreOpen(false);
+                        const n = prompt('New invoice number:', invoice.invoice_number || '');
+                        if (n && n.trim()) {
+                          put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
+                            .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
+                            .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
+                        }
+                      }} />
+                    )}
+                    {user?.role === 'admin' && (
+                      <MenuItem icon={Link2} label="Swap Invoice Number" onClick={async () => {
+                        setMoreOpen(false);
+                        const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
+                        if (!raw) return;
+                        const trimmed = raw.trim();
+                        const candidates = /^\d+$/.test(trimmed)
+                          ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
+                          : [trimmed];
+                        try {
+                          const searchRes = await get(`/invoices/search?q=${encodeURIComponent(candidates[0])}`);
+                          const results = searchRes.data || searchRes || [];
+                          const target = results.find(inv => candidates.includes(inv.invoice_number));
+                          if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
+                          if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
+                          const { post } = await import('../../utils/api');
+                          await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
+                          toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
+                          onRefresh?.();
+                        } catch(e) {
+                          toast.error(e?.response?.data?.detail || 'Swap failed');
+                        }
+                      }} />
+                    )}
+                    <div className="border-t border-slate-100 my-1" />
+                    <MenuItem icon={Trash2} label="Delete Invoice" danger onClick={() => { setMoreOpen(false); remove(); }} />
+                  </div>
+                )}
+              </div>
             </>}
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
@@ -311,6 +343,18 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
+            </>}
+            {invoice.status==='Finalizing' && <>
+              <Btn icon={Trash2} label="Delete" onClick={remove} color="red" loading={busy}/>
+              {user?.role === 'admin' && (
+                <Btn icon={PlayCircle} label="Reset to Draft" color="blue" loading={busy} onClick={async () => {
+                  if (!window.confirm('Reset this stuck invoice back to Draft so it can be finalized again?')) return;
+                  setBusy(true);
+                  try { await put(`/invoices/${invoice.id}`, { status: 'Draft' }); toast.success('Reset to Draft'); onRefresh?.(); }
+                  catch (e) { toast.error(e?.response?.data?.detail || 'Failed to reset'); }
+                  finally { setBusy(false); }
+                }}/>
+              )}
             </>}
             {invoice.status==='Estimate' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
@@ -547,24 +591,62 @@ export default function InvoiceCard({ invoice, onRefresh }) {
           )}
           {!editItems && detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
-              {detail.items.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2 py-1.5 text-[10px]">
-                  <label className="cursor-pointer flex-shrink-0" title="Add/change photo">
-                    {item.item_image
-                      ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
-                      : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
-                    }
-                    <input type="file" accept="image/*" className="hidden"
-                      ref={el => fileInputRefs.current[idx] = el}
-                      onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
-                  </label>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-slate-700 font-medium">{item.description}</span>
-                    <span className="text-slate-400 ml-1">{item.purity} · {item.net_weight}g</span>
-                    {item.huid && <span className="text-slate-400 font-mono ml-1">{item.huid}</span>}
+              {detail.items.map((item, idx) => {
+                const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
+                const showHuidWarn = canEditHuid && !item.huid && !item.huid_exempt && (parseFloat(item.net_weight) || 0) > 2 && !/copper|jadtar/i.test(`${item.description || ''} ${item.sub_description || ''}`);
+                const updateItemField = async (field, value) => {
+                  const newItems = detail.items.map((it, i) => i === idx ? { ...it, [field]: value } : it);
+                  try {
+                    await put(`/invoices/${invoice.id}`, { items: newItems });
+                    setDetail(prev => ({ ...prev, items: newItems }));
+                    toast.success(field === 'huid_exempt' ? (value ? 'Marked exempt' : 'Exemption removed') : 'HUID saved');
+                    onRefresh?.();
+                  } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to update'); }
+                };
+                const editHuid = () => {
+                  const n = prompt('Enter HUID:', item.huid || '');
+                  if (n !== null) updateItemField('huid', n.trim().toUpperCase());
+                };
+                return (
+                  <div key={idx} className={`flex items-start gap-2 py-1.5 text-[10px] ${showHuidWarn ? 'bg-orange-50 -mx-1 px-1 rounded' : ''}`}>
+                    <label className="cursor-pointer flex-shrink-0 mt-0.5" title="Add/change photo">
+                      {item.item_image
+                        ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
+                        : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
+                      }
+                      <input type="file" accept="image/*" className="hidden"
+                        ref={el => fileInputRefs.current[idx] = el}
+                        onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-slate-700 font-medium">{item.description}</span>
+                        <span className="text-slate-400">{item.purity} · {item.net_weight}g</span>
+                        {item.huid && <span className="text-slate-500 font-mono px-1.5 py-0.5 bg-slate-100 rounded">{item.huid}</span>}
+                        {item.huid_exempt && <span className="text-emerald-700 font-semibold px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-[9px]">BIS EXEMPT</span>}
+                        {showHuidWarn && <span className="text-orange-600 font-semibold text-[9px]">⚠ HUID missing</span>}
+                      </div>
+                      {canEditHuid && (
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <button onClick={editHuid} className="text-[9px] font-semibold px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded border border-blue-200">
+                            {item.huid ? 'Edit HUID' : 'Add HUID'}
+                          </button>
+                          <button onClick={() => updateItemField('huid_exempt', !item.huid_exempt)}
+                            className={`text-[9px] font-semibold px-2 py-0.5 rounded border ${
+                              item.huid_exempt
+                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                            title="Mark this item as BIS-exempt (silver, jadtar, copper alloy, etc.) so the missing-HUID check skips it"
+                          >
+                            {item.huid_exempt ? '✓ Exempt' : 'Mark Exempt'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           {invoice.connected_bills?.length > 0 && (
@@ -700,4 +782,16 @@ export default function InvoiceCard({ invoice, onRefresh }) {
 function Btn({icon:I,label,onClick,color='slate',loading}){
   const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700',amber:'bg-amber-50 text-amber-700 border border-amber-200'};
   return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
+}
+
+function MenuItem({icon:I,label,onClick,danger}){
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 text-[11px] font-medium transition-colors text-left ${danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-50'}`}
+    >
+      <I size={12} className={danger ? 'text-red-500' : 'text-slate-400'}/>
+      {label}
+    </button>
+  );
 }

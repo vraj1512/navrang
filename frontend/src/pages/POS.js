@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
-import { get, post, put, postFormData } from '../utils/api';
+import { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
@@ -584,7 +584,12 @@ export default function POS() {
   };
 
   const API = process.env.REACT_APP_BACKEND_URL;
-  const openPDF = () => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/pdf`, '_blank'); };
+  const openPDF = () => {
+    if (!finalInvoice?.id) return;
+    const fid = getApiFirmId(), ftok = getApiFirmToken();
+    const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+    window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
+  };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
   const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
@@ -940,7 +945,32 @@ export default function POS() {
                         <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px] font-semibold" />
                         <button aria-label="Remove addon" onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>
                       </div>); })}
-                    <div className="flex flex-wrap gap-1.5 mt-2">{ADDON_TYPES.map(a => <button key={a.type} onClick={() => addAddon(a.type)} className="text-[10px] font-semibold px-2.5 py-1 rounded-md border border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all">+ {a.type}</button>)}</div>
+                    {/* Common addons visible; rare ones behind "More charges ▾" expander */}
+                    <div className="mt-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Diamond', 'Kundan', 'Hallmark'].map(name => {
+                          const a = ADDON_TYPES.find(t => t.type === name);
+                          if (!a) return null;
+                          return (
+                            <button key={a.type} onClick={() => addAddon(a.type)}
+                              className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px]"
+                            >+ {a.type}</button>
+                          );
+                        })}
+                        <details className="inline-block">
+                          <summary className="cursor-pointer list-none text-[11px] font-semibold px-3 py-1.5 rounded-md border border-dashed border-slate-300 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px] inline-flex items-center">
+                            More charges ▾
+                          </summary>
+                          <div className="flex flex-wrap gap-1.5 mt-2">
+                            {ADDON_TYPES.filter(a => !['Diamond', 'Kundan', 'Hallmark'].includes(a.type)).map(a => (
+                              <button key={a.type} onClick={() => addAddon(a.type)}
+                                className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px]"
+                              >+ {a.type}</button>
+                            ))}
+                          </div>
+                        </details>
+                      </div>
+                    </div>
                   </div>
                   {/* HUID */}
                   <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}

@@ -181,6 +181,9 @@ async def cleanup_delivered_entries():
         from datetime import timezone
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
 
+        # SAFETY: Only delete lightweight delivery stubs (is_manual_delivery=True).
+        # Real settlement/return records also carry a delivery_token after PDF download —
+        # removing this filter would permanently destroy live financial records.
         deleted_s = await db.settlements.delete_many({
             "delivery_status": "delivered",
             "delivered_at": {"$lte": cutoff},

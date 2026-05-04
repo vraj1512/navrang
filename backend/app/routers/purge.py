@@ -678,12 +678,13 @@ async def purge_rejected_approvals(
 # ─── Trash / Recycle Bin ────────────────────────────────────────────────────────
 
 ALLOWED_TRASH_COLLECTIONS = [
-    "users", "customers", "suppliers", "orders",
+    "invoices", "users", "customers", "suppliers", "orders",
     "cash_flow_entries", "order_templates", "supplier_returns"
 ]
 
 # Collection metadata: (type label, primary label field, secondary label field)
 _TRASH_COLLECTION_META = {
+    "invoices":         ("Invoice",         "invoice_number", "customer_name",  "grand_total"),
     "users":            ("User",            "name",           "phone",          "role"),
     "customers":        ("Customer",        "name",           "phone",          None),
     "suppliers":        ("Supplier",        "name",           "phone",          None),
@@ -709,7 +710,7 @@ async def get_trash(
         firm_filter = {"firm_id": firm_id}
 
     # Collections that are firm-scoped and require firm filter in trash
-    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries"}
 
     items = []
     by_type = {}
@@ -836,7 +837,7 @@ async def empty_trash(
     else:
         firm_filter = {"firm_id": firm_id}
 
-    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries"}
 
     deleted_counts = {}
     total = 0
@@ -852,6 +853,13 @@ async def empty_trash(
             deleted_counts[collection_name] = count
             total += count
 
+    await create_audit_log(
+        action="empty_trash",
+        resource_type="multi_collection",
+        resource_id="trash",
+        user=current_user,
+        details={"deleted_counts": deleted_counts, "total": total, "firm_id": firm_id},
+    )
     return {
         "message": "Trash emptied successfully",
         "deleted_counts": deleted_counts,

@@ -11,6 +11,7 @@ export const getApiFirmId = () => _currentFirmId;
 
 let _firmToken = '';
 export const setApiFirmToken = (token) => { _firmToken = token || ''; };
+export const getApiFirmToken = () => _firmToken;
 
 if (!API_BASE_URL) {
   console.error('FATAL: REACT_APP_BACKEND_URL environment variable is not set!');
@@ -95,18 +96,16 @@ const apiClient = axios.create({
 // 🔒 P1 FIX #5: Removed setAuthToken - authentication via httpOnly cookies ONLY
 // No more Authorization header fallback (prevents XSS attacks)
 
-// Append firm_id to all GET requests so backend can scope data to the correct firm.
-// Endpoints that don't know about firm_id will safely ignore the extra param.
+// Append firm_id to ALL requests so backend can scope data to the correct firm.
+// PUT/PATCH/DELETE endpoints use firm_id: Optional[str] = Query("NJ") just like GETs.
 apiClient.interceptors.request.use((config) => {
-  if (config.method === 'get' || config.method === 'GET') {
-    // Only inject firm_id if not already present in URL string or params object.
-    // Components that append ?firm_id= directly to the URL string would otherwise
-    // produce duplicates like ?firm_id=IE1&firm_id=IE1.
-    const urlHasFirmId = typeof config.url === 'string' && config.url.includes('firm_id=');
-    const paramsHasFirmId = config.params && config.params.firm_id;
-    if (!urlHasFirmId && !paramsHasFirmId) {
-      config.params = { ...config.params, firm_id: _currentFirmId };
-    }
+  // Only inject firm_id if not already present in URL string or params object.
+  // Components that append ?firm_id= directly to the URL string would otherwise
+  // produce duplicates like ?firm_id=IE1&firm_id=IE1.
+  const urlHasFirmId = typeof config.url === 'string' && config.url.includes('firm_id=');
+  const paramsHasFirmId = config.params && config.params.firm_id;
+  if (!urlHasFirmId && !paramsHasFirmId) {
+    config.params = { ...config.params, firm_id: _currentFirmId };
   }
   if (_firmToken) {
     config.headers = { ...config.headers, 'X-Firm-Token': _firmToken };

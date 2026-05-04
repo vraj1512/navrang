@@ -32,10 +32,10 @@ const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
 // HomeDashboard removed — was an orphaned route at /home, not linked from anywhere
 const OrderHubDashboard = lazy(() => import("./pages/hubs/OrderHubDashboard"));
 const OperationsHubDashboard = lazy(() => import("./pages/hubs/OperationsHubDashboard"));
-const FinanceHubDashboard = lazy(() => import("./pages/hubs/FinanceHubDashboard"));
+// FinanceHubDashboard removed — empty scaffolding; data lived in Customer 360 / Reports
 const AnalyticsHubDashboard = lazy(() => import("./pages/hubs/AnalyticsHubDashboard"));
-const AdminHubDashboard = lazy(() => import("./pages/hubs/AdminHubDashboard"));
-const SystemHubDashboard = lazy(() => import("./pages/hubs/SystemHubDashboard"));
+// AdminHub + SystemHub merged into the unified AdminControlPanel below
+const AdminControlPanel = lazy(() => import("./pages/AdminControlPanel"));
 
 const Module1Dashboard = lazy(() => import("./pages/Module1Dashboard"));
 const SupplierMaster = lazy(() => import("./pages/SupplierMaster"));
@@ -217,16 +217,6 @@ function App() {
               }
             />
 
-            {/* Finance Hub Dashboard */}
-            <Route
-              path="/finance/hub-dashboard"
-              element={
-                <ProtectedRoute requiredModules={['installments']}>
-                  <FinanceHubDashboard />
-                </ProtectedRoute>
-              }
-            />
-
             {/* Analytics Hub Dashboard */}
             <Route
               path="/analytics/hub-dashboard"
@@ -237,25 +227,20 @@ function App() {
               }
             />
 
-            {/* Admin Hub Dashboard */}
+            {/* Admin Control Panel — unified admin tools (was AdminHub + SystemHub + ad-hoc admin links) */}
             <Route
-              path="/admin/hub-dashboard"
+              path="/admin"
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
-                  <AdminHubDashboard />
+                  <AdminControlPanel />
                 </ProtectedRoute>
               }
             />
 
-            {/* System Hub Dashboard */}
-            <Route
-              path="/system/hub-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <SystemHubDashboard />
-                </ProtectedRoute>
-              }
-            />
+            {/* Legacy hub redirects — keep old bookmarks working */}
+            <Route path="/finance/hub-dashboard" element={<Navigate to="/customer-installments" replace />} />
+            <Route path="/admin/hub-dashboard" element={<Navigate to="/admin" replace />} />
+            <Route path="/system/hub-dashboard" element={<Navigate to="/admin" replace />} />
             
             {/* Module 1 Routes - All authenticated users */}
             <Route 
