@@ -48,13 +48,17 @@ async def export_settlement_pdf(
 
     if not settlement:
         logging.info(f"Settlement {settlement_id} not found in settlements collection, checking pending_approvals...")
-        # Check if it exists in pending_approvals
-        pending = await database.db.pending_approvals.find_one({"data.id": settlement_id, "type": "settlement"})
+        # Accept either the settlement's own data.id OR the approval document's id.
+        # SettlementForm sends the approval_id returned by the create endpoint;
+        # NotificationCenter sends approval.data.id — both must work.
+        pending = await database.db.pending_approvals.find_one({
+            "$or": [{"data.id": settlement_id}, {"id": settlement_id}],
+            "type": "settlement"
+        })
         if pending:
             logging.info(f"Settlement {settlement_id} found in pending_approvals, generating PDF with watermark")
-            # Extract settlement data from pending approval
             settlement = pending.get('data', {})
-            settlement['id'] = settlement_id  # Ensure ID is set
+            settlement['id'] = settlement.get('id') or settlement_id
             is_pending = True
         else:
             raise HTTPException(status_code=404, detail="Settlement not found")
