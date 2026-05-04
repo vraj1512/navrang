@@ -243,7 +243,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                   <ChevronDown size={10} className={`opacity-60 transition-transform ${moreOpen ? 'rotate-180' : ''}`}/>
                 </button>
                 {moreOpen && (
-                  <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[200px]">
+                  <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg py-1 min-w-[220px] max-h-[min(70vh,420px)] overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
                     <MenuItem icon={Award} label="Certificate" onClick={() => { setMoreOpen(false); const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:''; window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank'); }} />
                     {invoice.customer_id && <MenuItem icon={User} label="Open Customer" onClick={() => { setMoreOpen(false); navigate(`/customer/${invoice.customer_id}`); }} />}
                     <MenuItem icon={Plus} label="New Invoice" onClick={() => { setMoreOpen(false); navigate('/pos'); }} />

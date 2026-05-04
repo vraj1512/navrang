@@ -23,7 +23,9 @@ class Customer(BaseModel):
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
     # B2B / GST registered customer fields
-    gstin: Optional[str] = Field(None, max_length=15, pattern=r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
+    # GSTIN pattern is enforced via validator on CustomerCreate, not here, so legacy
+    # documents with empty/invalid gstin can still be read out of the DB.
+    gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
@@ -46,34 +48,64 @@ class CustomerCreate(BaseModel):
     # Strict validation on CREATE/UPDATE: Aadhar must be exactly 12 digits, PAN must match AAAAA9999A
     aadhar: Optional[str] = Field(None, max_length=12)
     pan: Optional[str] = Field(None, max_length=10)
-    gstin: Optional[str] = Field(None, max_length=15, pattern=r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
+    # GSTIN format validated by @validator below — Field-level pattern would reject
+    # empty strings before our validator gets a chance to coerce them to None.
+    gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
 
-    @validator('contact')
+    @validator('contact', pre=True)
     def validate_contact(cls, v):
-        if v and not v.replace('+', '').replace('-', '').replace(' ', '').isdigit():
+        if v is None or v == '':
+            return None
+        if not str(v).replace('+', '').replace('-', '').replace(' ', '').isdigit():
             raise ValueError('Contact must contain only digits, +, -, and spaces')
         return v
 
-    @validator('aadhar')
+    @validator('aadhar', pre=True)
     def validate_aadhar(cls, v):
         if v is None or v == '':
             return None
         # Strip spaces/dashes that customers commonly type
-        v_clean = v.replace(' ', '').replace('-', '')
+        v_clean = str(v).replace(' ', '').replace('-', '')
+        if not v_clean:
+            return None
+        # Be lenient on partial input: only validate when length matches expected (12 digits).
+        # Anything shorter is treated as "not yet entered" and saved as None.
+        if len(v_clean) < 12:
+            return None
         import re as _re
         if not _re.match(r'^[0-9]{12}$', v_clean):
             raise ValueError('Aadhar must be exactly 12 digits')
         return v_clean
 
-    @validator('pan')
+    @validator('pan', pre=True)
     def validate_pan(cls, v):
         if v is None or v == '':
             return None
-        v_clean = v.upper().strip()
+        v_clean = str(v).upper().strip()
+        if not v_clean:
+            return None
+        # Tolerate partial input — incomplete PAN saved as None instead of rejecting the whole save.
+        if len(v_clean) < 10:
+            return None
         import re as _re
         if not _re.match(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$', v_clean):
             raise ValueError('PAN must be in format AAAAA9999A (5 letters, 4 digits, 1 letter)')
+        return v_clean
+
+    @validator('gstin', pre=True)
+    def validate_gstin(cls, v):
+        if v is None or v == '':
+            return None
+        v_clean = str(v).upper().strip()
+        if not v_clean:
+            return None
+        # Tolerate partial input — incomplete GSTIN saved as None.
+        if len(v_clean) < 15:
+            return None
+        import re as _re
+        if not _re.match(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$', v_clean):
+            raise ValueError('GSTIN must be in format 22AAAAA0000A1Z5 (15 chars)')
         return v_clean
 
 
