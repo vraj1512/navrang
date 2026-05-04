@@ -358,14 +358,14 @@ async def list_r2_images(
                     'type': 'settlement_voucher'
                 })
 
-        # Also check invoices for line_items[].item_image (invoice jewellery photos)
+        # Also check invoices for items[].item_image (invoice jewellery photos)
         invoices = await database.db.invoices.find(
-            {"line_items.item_image": {"$exists": True, "$ne": None}},
-            {"id": 1, "invoice_number": 1, "created_at": 1, "line_items.item_image": 1, "line_items.item_name": 1}
+            {"items.item_image": {"$exists": True, "$ne": None}},
+            {"id": 1, "invoice_number": 1, "created_at": 1, "items.item_image": 1, "items.item_name": 1}
         ).to_list(length=None)
 
         for invoice in invoices:
-            for item in (invoice.get('line_items') or []):
+            for item in (invoice.get('items') or []):
                 if item.get('item_image'):
                     key = item['item_image'].split('/')[-1]
                     referenced_keys.add(key)
