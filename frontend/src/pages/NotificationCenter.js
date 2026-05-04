@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
-import { get, post, put } from '../utils/api';
+import apiClient, { get, post, put } from '../utils/api';
 import { API } from '../App';
 import Pagination from '../components/Pagination';
 import ImageModal from '../components/ImageModal';
@@ -86,6 +86,24 @@ const NotificationCenter = () => {
       }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const downloadSettlementPDF = async (settlementId) => {
+    try {
+      const response = await apiClient.get(`/exports/settlement/${settlementId}/pdf`, { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `settlement_${settlementId.slice(-8)}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success('PDF downloaded!');
+    } catch (err) {
+      toast.error('Failed to download PDF');
     }
   };
 
@@ -833,6 +851,16 @@ const NotificationCenter = () => {
                         className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white py-3 font-semibold shadow-lg"
                       >
                         💎 View Jewellery
+                      </Button>
+                    )}
+
+                    {/* Settlement PDF Voucher Download — always available, even before approval */}
+                    {isSettlement && (
+                      <Button
+                        onClick={() => downloadSettlementPDF(approval.data.id || approval.id)}
+                        className="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white py-3 font-semibold shadow-lg"
+                      >
+                        📥 Download Voucher PDF
                       </Button>
                     )}
 

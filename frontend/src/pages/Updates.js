@@ -31,6 +31,13 @@ const UPDATES = [
       { type: 'fix', title: 'Parcel Delivery: Old Entries Now Permanently Deleted', desc: 'Parcels marked as "Deleting soon" from weeks ago were never actually getting removed from the system. Fixed: all delivered parcel entries older than 72 hours are now fully and permanently deleted by the nightly cleanup job.', commit: 'delivery-cleanup-fix' },
     ]
   },
+  // ── May 4, 2026 — Settlement Voucher Fix ─────────────────────────────────────
+  {
+    date: '2026-05-04',
+    updates: [
+      { type: 'fix', title: 'Settlement Voucher PDF Now Available Before Admin Approval', desc: 'Staff who submitted a settlement entry could not download the voucher PDF later — the button was missing from the notifications panel. Fixed: a "Download Voucher PDF" button now appears on every pending settlement card in Notifications. The PDF generates with a "PENDING APPROVAL" watermark so the supplier knows it is not yet confirmed. Admin does not need to approve first just to get the voucher.', commit: 'pending' },
+    ]
+  },
   // ── May 1, 2026 — Sidebar Navigation Overhaul ────────────────────────────────
   {
     date: '2026-05-01',
