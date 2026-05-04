@@ -6,25 +6,29 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
-  // ── May 1, 2026 — IE1 Backend Token Gate ─────────────────────────────────────
+  // ── May 2, 2026 — UX Decluttering Pass ───────────────────────────────────────
   {
-    date: '2026-05-01',
+    date: '2026-05-02',
     updates: [
-      { type: 'infra', title: 'IE1 Mode: Backend Token Verification Added', desc: 'Previously, anyone who knew the URL trick could send "?firm_id=IE1" to the server and see IE1 data without entering the passcode. Now the server checks a secret header (X-Firm-Token) on every IE1 request. Missing or wrong header = 403 Forbidden. The app sends the correct token automatically after you enter the passcode — normal use is unchanged, but API-level bypass is blocked.', commit: 'ie1-backend-gate' },
+      { type: 'feat', title: 'Invoice Card: "More" Menu — Cleaner Mobile View', desc: 'When you tap an invoice to expand it, you now see only the 3 most-used buttons (Print, Share, Edit Pay) plus a "More ▾" menu that holds the rest (Certificate, Edit Items, Discount, Date, Edit #, Swap #, Delete, etc.). Drops 18 buttons spilling over 4 rows on mobile to a clean 1-row layout. Every option is still there — just tucked away.', commit: 'invoice-card-more-menu' },
+      { type: 'feat', title: 'Sidebar: Now Hides Items Staff Can\'t Use', desc: 'Each sidebar link now respects the staff member\'s allowed modules. If a cashier doesn\'t have Inventory permission, the Inventory section is hidden entirely instead of showing items they\'d get blocked from. You manage who sees what in User Management.', commit: 'sidebar-module-filter' },
+      { type: 'feat', title: 'New Admin Control Panel (/admin)', desc: 'Combined the old Admin Hub, System Hub, and scattered admin tools into one page: system health, backup controls, user management link, trash, data management, purge, gold rates, R2 images, exports, notifications. Admin only — staff cannot see this.', commit: 'admin-control-panel' },
+      { type: 'fix', title: 'Dashboard: Hubs Section Now Collapsed by Default', desc: 'The 6 hub-dashboard cards used to take up half the home screen. Now they\'re tucked behind a "Dashboards ▾" expander you can open if you need them. Also reduced from 6 hubs to 3 (Order, Operations, Analytics) + Admin Panel — Finance Hub had empty sections so it was removed; Admin and System hubs merged into the Admin Control Panel.', commit: 'dashboard-hub-collapse' },
+      { type: 'feat', title: 'Invoices: Date Filter in an Expander', desc: 'Date filter pills (All Time / Today / Week / Month / Custom) used to always be visible. Now they collapse behind a "Filter by date ▸" toggle so the page is cleaner. Active filter shows as a small badge so you can see at a glance which date range is on.', commit: 'invoice-list-date-collapse' },
+      { type: 'feat', title: 'Invoices: Admin Tools in Overflow Menu', desc: 'The "Fix Balances" and "Reset #" admin buttons used to clutter the header. Moved into a "⋮" overflow menu next to the New Invoice button — same actions, less visual noise.', commit: 'invoice-list-admin-menu' },
+      { type: 'feat', title: 'POS: Common Charges First, Rare Ones Tucked Away', desc: 'When adding addons (Diamond, Kundan, Hallmark, Swarovski, etc.) the 3 most-common ones (Diamond, Kundan, Hallmark) are now shown directly. The rarer ones (Swarovski, Poto, Moti, Rhodium) live behind a "More charges ▾" expander. Keeps the item form less intimidating for staff.', commit: 'pos-addons-expander' },
+      { type: 'feat', title: 'Billing Top Bar Slimmed Down', desc: 'The top tab row on POS / Invoices / Pending / Advance pages used to duplicate the sidebar (POS / Invoices / Pending / Udhar / Advance / Reconcile). Removed those duplicate tabs — kept just the back-to-dashboard button and the live "Today: X bills · ₹Y" stats badge. The same links remain in the sidebar where they always were.', commit: 'billing-pipeline-slim' },
     ]
   },
-  // ── May 1, 2026 — IE1 Firm Separation Security Audit ─────────────────────────
+  // ── May 2, 2026 ───────────────────────────────────────────────────────────────
   {
-    date: '2026-05-01',
+    date: '2026-05-02',
     updates: [
-      { type: 'fix', title: 'IE1/NJ Firm Separation: Plugged Cross-Firm Data Leaks', desc: 'Security audit found 8 endpoints where an NJ user could accidentally read IE1 orders, advances, or installment plans just by knowing the ID. All gaps fixed: single order fetch, order-by-number, advances by ID, installment plan by ID, installment schedule, pending collections report, payment list, and today payment summary. Each now only returns records belonging to the requested firm.', commit: 'firm-sep-audit' },
-    ]
-  },
-  // ── May 1, 2026 — IE1 Second Firm Mode ───────────────────────────────────────
-  {
-    date: '2026-05-01',
-    updates: [
-      { type: 'feat', title: 'IE1 Second Firm Mode', desc: 'Hidden second firm (IE1) accessible via triple-click + passcode. IE1 invoices, orders, advances, and debits are completely separate from Navrang Jewellers. Shared customers and inventory. Triple-click the version number at the bottom of the sidebar to activate.', commit: 'ie1-mode' },
+      { type: 'feat', title: 'Mobile: Full Navigation Drawer on PWA', desc: 'On phones, the full menu (all pages) was completely hidden with no way to access it. Fixed: the bottom bar now has a "Menu" tab (last slot) that slides open the full navigation drawer with all pages.', commit: 'mobile-sidebar-drawer' },
+      { type: 'fix', title: 'Multiple Draft Invoices Now Work', desc: 'Creating a second draft invoice was crashing with "duplicate key error" because the database was treating blank invoice numbers (drafts have no number yet) as duplicates of each other. Fixed in two ways: drafts no longer store a blank invoice number field at all, and the uniqueness rule is now scoped to only apply to real invoice numbers.', commit: 'partial-index-fix' },
+      { type: 'fix', title: 'Invoice Finalize: Stuck "Finalizing" Status Fixed', desc: 'If invoice generation failed halfway, it got permanently stuck as "Finalizing" with no way to delete or retry. Fixed: any failure now automatically resets the invoice back to Draft so you can try again. Admin can also see a "Reset to Draft" button on stuck invoices.', commit: 'finalize-rollback' },
+      { type: 'fix', title: 'Installment Plans Now Visible Regardless of Active Mode', desc: 'Customer installment plans were disappearing because the app was accidentally filtering them by firm. Since installments belong to customers (not a specific firm), they now always show all plans.', commit: 'installments-firm-fix' },
+      { type: 'fix', title: 'Parcel Delivery: Old Entries Now Permanently Deleted', desc: 'Parcels marked as "Deleting soon" from weeks ago were never actually getting removed from the system. Fixed: all delivered parcel entries older than 72 hours are now fully and permanently deleted by the nightly cleanup job.', commit: 'delivery-cleanup-fix' },
     ]
   },
   // ── May 1, 2026 — Sidebar Navigation Overhaul ────────────────────────────────

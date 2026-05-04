@@ -266,20 +266,12 @@ async def get_customer_installment_plans(
     firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
-    """Get installment plans for customer with payment summary, scoped to a firm."""
+    """Get installment plans for a customer. Installments belong to customers, not firms,
+    so all plans are returned regardless of the firm_id query parameter."""
 
-    # Build firm-scoped match — NJ includes legacy records with no firm_id
-    if firm_id and firm_id != "NJ":
-        firm_match: dict = {"customer_id": customer_id, "firm_id": firm_id}
-    else:
-        firm_match = {
-            "customer_id": customer_id,
-            "$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ],
-        }
+    # Installments are customer-scoped, not firm-scoped. The firm_id param is accepted
+    # to avoid 422 errors (the axios interceptor always appends it) but is ignored here.
+    firm_match: dict = {"customer_id": customer_id}
 
     # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
     # Previous: For each plan, fetched ALL payments separately (N+1 query!)

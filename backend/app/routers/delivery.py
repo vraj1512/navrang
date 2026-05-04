@@ -980,18 +980,22 @@ async def cleanup_old_delivered_entries():
 
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
 
+    # SAFETY: Only delete lightweight delivery stubs created via POST /delivery/settlements
+    # and POST /delivery/supplier-returns. Real financial settlement/return records also get
+    # a delivery_token when their PDF is downloaded — is_manual_delivery=True distinguishes
+    # the stubs from the real records. DO NOT remove this filter.
     deleted_s = await database.db.settlements.delete_many({
         "delivery_status": "delivered",
         "delivered_at": {"$lte": cutoff},
-        "delivery_token": {"$ne": None},  # Only delivery-tracked entries, not core settlement records
-        "auto_cleanup": True,             # Only delete entries explicitly marked for auto-cleanup
+        "delivery_token": {"$ne": None},
+        "is_manual_delivery": True,
     })
 
     deleted_r = await database.db.supplier_returns.delete_many({
         "delivery_status": "delivered",
         "delivered_at": {"$lte": cutoff},
         "delivery_token": {"$ne": None},
-        "auto_cleanup": True,
+        "is_manual_delivery": True,
     })
 
     total = deleted_s.deleted_count + deleted_r.deleted_count

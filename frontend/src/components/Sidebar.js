@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import { useAuth } from '../contexts/AuthContext';
 import SecondFirmModal from './SecondFirmModal';
 import {
   LayoutDashboard,
@@ -28,17 +29,24 @@ import {
   ArrowLeftRight,
   RotateCcw,
   ChevronDown,
+  X,
+  ShieldCheck,
 } from 'lucide-react';
 
+// Sidebar nav — restored to owner-curated layout (commit 834a5b6).
+// Items can declare an optional `module` (matched against user.allowed_modules);
+// staff only see items they have permission for. Admin always sees everything.
+// `adminOnly: true` restricts to admin role regardless of modules.
 const navConfig = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
   {
     label: 'Billing',
     icon: Receipt,
     children: [
-      { label: 'POS', icon: ShoppingCart, path: '/pos' },
+      // /invoices, /advance-money have no backend module guard (open to any authenticated user) — no module here
+      { label: 'POS', icon: ShoppingCart, path: '/pos', module: 'pos' },
       { label: 'Invoices', icon: FileText, path: '/invoices' },
-      { label: 'Pending Bills', icon: Clock, path: '/gst-queue' },
+      { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing' },
       { label: 'Advance Money', icon: Wallet, path: '/advance-money' },
     ],
   },
@@ -46,36 +54,41 @@ const navConfig = [
     label: 'Orders',
     icon: ClipboardList,
     children: [
-      { label: 'All Orders', icon: List, path: '/orders', exact: true },
-      { label: 'New Order', icon: PlusCircle, path: '/orders/new' },
-      { label: 'Templates', icon: Copy, path: '/orders/templates' },
-      { label: 'Karigar View', icon: Wrench, path: '/orders/karigar' },
-      { label: 'Reports', icon: BarChart2, path: '/orders/reports' },
+      { label: 'All Orders', icon: List, path: '/orders', exact: true, module: 'orders' },
+      { label: 'New Order', icon: PlusCircle, path: '/orders/new', module: 'orders' },
+      { label: 'Templates', icon: Copy, path: '/orders/templates', module: 'orders' },
+      { label: 'Karigar View', icon: Wrench, path: '/orders/karigar', module: 'orders' },
+      { label: 'Reports', icon: BarChart2, path: '/orders/reports', module: 'orders' },
     ],
   },
   {
     label: 'Customers',
     icon: Users,
     children: [
-      { label: 'Directory', icon: Users, path: '/customers', exact: true },
-      { label: 'Debits', icon: CreditCard, path: '/customer-debits' },
-      { label: 'Installments', icon: Calendar, path: '/customer-installments' },
-      { label: 'Reminders', icon: Bell, path: '/payment-reminders' },
+      { label: 'Directory', icon: Users, path: '/customers', exact: true, module: 'customers' },
+      // Debits is part of the customers module — same gate
+      { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
+      { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },
+      { label: 'Reminders', icon: Bell, path: '/payment-reminders', module: 'installments' },
     ],
   },
   {
     label: 'Inventory',
     icon: Package,
     children: [
-      { label: 'Stock', icon: Package, path: '/inventory' },
-      { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry' },
-      { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates' },
-      { label: 'Ledger', icon: BookOpen, path: '/ledger' },
-      { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement' },
-      { label: 'Returns', icon: RotateCcw, path: '/supplier-returns' },
+      // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
+      { label: 'Stock', icon: Package, path: '/inventory', module: 'inventory' },
+      { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
+      // /gold-rates is admin-only at the route level (App.js)
+      { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
+      { label: 'Ledger', icon: BookOpen, path: '/ledger', module: 'ledger' },
+      { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement', module: 'settlements' },
+      { label: 'Returns', icon: RotateCcw, path: '/supplier-returns', module: 'settlements' },
     ],
   },
-  { label: 'Reports', icon: BarChart2, path: '/reports' },
+  { label: 'Reports', icon: BarChart2, path: '/reports', module: 'reports' },
+  { label: 'Notifications', icon: Bell, path: '/notifications' },
+  { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
@@ -88,13 +101,41 @@ function sectionHasActiveChild(children, pathname) {
   return children.some(child => childIsActive(child, pathname));
 }
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const location = useLocation();
   const [openSections, setOpenSections] = useState({});
   const { isSecondFirmMode } = useSecondFirm();
+  const { user, hasModuleAccess } = useAuth();
   const [clickCount, setClickCount] = useState(0);
   const [showFirmModal, setShowFirmModal] = useState(false);
   const clickTimerRef = useRef(null);
+
+  // Filter sidebar by role + module access — memoized so the indices stay stable.
+  // Rules:
+  //  - adminOnly: only admin sees the item
+  //  - module: user must have that module in allowed_modules (admin always passes)
+  //  - sections (with children): hide entire section if all children are filtered out
+  const isAdmin = user?.role === 'admin';
+  const allowedModules = user?.allowed_modules || [];
+  const visibleNav = useMemo(() => {
+    const canSee = (item) => {
+      if (item.adminOnly) return isAdmin;
+      if (item.module && !isAdmin && !hasModuleAccess?.(item.module)) return false;
+      return true;
+    };
+    return navConfig
+      .map(item => {
+        if (!canSee(item)) return null;
+        if (item.children) {
+          const visibleChildren = item.children.filter(canSee);
+          if (visibleChildren.length === 0) return null;
+          return { ...item, children: visibleChildren };
+        }
+        return item;
+      })
+      .filter(Boolean);
+    // hasModuleAccess is a stable function ref from AuthContext — intentionally omitted
+  }, [isAdmin, allowedModules.join(',')]);
 
   const handleVersionClick = () => {
     const newCount = clickCount + 1;
@@ -108,125 +149,166 @@ export default function Sidebar() {
     }
   };
 
-  // Auto-open section when a child route becomes active
+  // Auto-open section when a child route becomes active.
+  // Uses visibleNav indices to match the render's iteration index.
   useEffect(() => {
-    navConfig.forEach((item, i) => {
+    visibleNav.forEach((item, i) => {
       if (item.children && sectionHasActiveChild(item.children, location.pathname)) {
         setOpenSections(prev => prev[i] ? prev : { ...prev, [i]: true });
       }
     });
-  }, [location.pathname]);
+  }, [location.pathname, visibleNav]);
+
+  // Close drawer on route change (mobile)
+  useEffect(() => {
+    onClose();
+  }, [location.pathname]); // onClose is a stable callback from AppLayout — intentionally omitted
 
   const toggleSection = (index) => {
     setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));
   };
 
   return (
-    <aside className="hidden md:flex flex-col w-52 min-h-screen bg-[#1E293B] text-white flex-shrink-0">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10">
-        <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">NJ</span>
-        <span className="font-semibold text-sm leading-tight">NJ Jewellers</span>
-      </div>
+    <>
+      {/* Sidebar — fixed drawer on mobile, permanent on desktop */}
+      <aside
+        className={[
+          'flex flex-col bg-[#1E293B] text-white flex-shrink-0',
+          // Mobile: fixed drawer sliding in from left
+          'fixed inset-y-0 left-0 z-50 w-72',
+          'transition-transform duration-300 ease-in-out',
+          isOpen ? 'translate-x-0' : '-translate-x-full',
+          // Desktop: permanent sidebar, override mobile styles
+          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto',
+        ].join(' ')}
+      >
+        {/* Logo row — close button on mobile */}
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10 flex-shrink-0">
+          <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+            NJ
+          </span>
+          <span className="font-semibold text-sm leading-tight flex-1">
+            {isSecondFirmMode ? (
+              <span>
+                IE1 Firm
+                <span className="ml-1.5 text-[9px] font-bold text-amber-400 bg-amber-400/20 px-1.5 py-0.5 rounded-full align-middle">
+                  ACTIVE
+                </span>
+              </span>
+            ) : (
+              'NJ Jewellers'
+            )}
+          </span>
+          {/* Close button — mobile only */}
+          <button
+            onClick={onClose}
+            className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors -mr-1"
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
-      {/* Nav */}
-      <nav className="flex-1 py-4 px-2 flex flex-col gap-0.5 overflow-y-auto scrollbar-hide">
-        {navConfig.map((item, index) => {
-          if (item.children) {
-            const isOpen = !!openSections[index];
-            const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+        {/* Nav */}
+        <nav className="flex-1 py-4 px-2 flex flex-col gap-0.5 overflow-y-auto">
+          {visibleNav.map((item, index) => {
+            if (item.children) {
+              const isOpenSection = !!openSections[index];
+              const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+              return (
+                <div key={index}>
+                  <button
+                    onClick={() => toggleSection(index)}
+                    className={`w-full flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      hasActiveChild
+                        ? 'bg-emerald-600/20 text-emerald-400'
+                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <item.icon size={16} />
+                    <span className="flex-1 text-left">{item.label}</span>
+                    <ChevronDown
+                      size={14}
+                      className={`transition-transform duration-200 opacity-60 ${isOpenSection ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {isOpenSection && (
+                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
+                      {item.children.map(child => {
+                        const isActive = childIsActive(child, location.pathname);
+                        return (
+                          <Link
+                            key={child.path}
+                            to={child.path}
+                            className={`flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
+                              isActive
+                                ? 'bg-emerald-600 text-white'
+                                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                            }`}
+                          >
+                            <child.icon size={13} />
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            // Flat item
+            const isActive = item.path === '/'
+              ? location.pathname === '/'
+              : location.pathname.startsWith(item.path);
             return (
-              <div key={index}>
-                <button
-                  onClick={() => toggleSection(index)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    hasActiveChild
-                      ? 'bg-emerald-600/20 text-emerald-400'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <item.icon size={16} />
-                  <span className="flex-1 text-left">{item.label}</span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 opacity-60 ${isOpen ? 'rotate-180' : ''}`}
-                  />
-                </button>
-
-                {isOpen && (
-                  <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
-                    {item.children.map(child => {
-                      const isActive = childIsActive(child, location.pathname);
-                      return (
-                        <Link
-                          key={child.path}
-                          to={child.path}
-                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
-                            isActive
-                              ? 'bg-emerald-600 text-white'
-                              : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-                          }`}
-                        >
-                          <child.icon size={13} />
-                          {child.label}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <item.icon size={16} />
+                {item.label}
+              </Link>
             );
-          }
+          })}
+        </nav>
 
-          // Simple flat item
-          const isActive = item.path === '/'
-            ? location.pathname === '/'
-            : location.pathname.startsWith(item.path);
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <item.icon size={16} />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+        {/* Trash */}
+        <div className="px-2 pb-2 border-t border-white/10 pt-2 flex-shrink-0">
+          <Link
+            to="/trash"
+            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              location.pathname === '/trash'
+                ? 'bg-red-600 text-white'
+                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+            }`}
+          >
+            <Trash2 size={16} />
+            Trash
+          </Link>
+        </div>
 
-      {/* Trash at bottom */}
-      <div className="px-2 pb-4 border-t border-white/10 pt-2">
-        <Link
-          to="/trash"
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-            location.pathname === '/trash'
-              ? 'bg-red-600 text-white'
-              : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-          }`}
-        >
-          <Trash2 size={16} />
-          Trash
-        </Link>
-      </div>
+        {/* Version badge — triple-click to open firm switcher (hidden feature) */}
+        <div className="px-4 py-3 flex-shrink-0">
+          <span
+            onClick={handleVersionClick}
+            className={[
+              'text-[9px] font-mono select-none transition-colors cursor-default',
+              isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600',
+            ].join(' ')}
+          >
+            {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
+          </span>
+        </div>
+      </aside>
 
-      {/* Version badge — triple-click to open firm switcher */}
-      <div className="px-4 pb-3 pt-1">
-        <span
-          onClick={handleVersionClick}
-          className={`text-[9px] font-mono cursor-default select-none transition-colors ${
-            isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600'
-          }`}
-          title=""
-        >
-          {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
-        </span>
-      </div>
       {showFirmModal && <SecondFirmModal onClose={() => setShowFirmModal(false)} />}
-    </aside>
+    </>
   );
 }
