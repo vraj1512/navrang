@@ -339,7 +339,7 @@ async def list_r2_images(
                             'type': 'jewellery'
                         })
 
-        # CRITICAL FIX: Also check settlements for voucher images
+        # Also check settlements for voucher images
         settlements = await database.db.settlements.find(
             {},
             {"id": 1, "created_at": 1, "voucher_image": 1, "supplier_id": 1}
@@ -357,6 +357,27 @@ async def list_r2_images(
                     'supplier_id': settlement.get('supplier_id'),
                     'type': 'settlement_voucher'
                 })
+
+        # Also check invoices for line_items[].item_image (invoice jewellery photos)
+        invoices = await database.db.invoices.find(
+            {"line_items.item_image": {"$exists": True, "$ne": None}},
+            {"id": 1, "invoice_number": 1, "created_at": 1, "line_items.item_image": 1, "line_items.item_name": 1}
+        ).to_list(length=None)
+
+        for invoice in invoices:
+            for item in (invoice.get('line_items') or []):
+                if item.get('item_image'):
+                    key = item['item_image'].split('/')[-1]
+                    referenced_keys.add(key)
+                    if key not in entry_map:
+                        entry_map[key] = []
+                    entry_map[key].append({
+                        'entry_id': invoice.get('id'),
+                        'created_at': invoice.get('created_at'),
+                        'invoice_number': invoice.get('invoice_number'),
+                        'item_name': item.get('item_name'),
+                        'type': 'invoice_item'
+                    })
 
         # Process R2 objects
         images = []
