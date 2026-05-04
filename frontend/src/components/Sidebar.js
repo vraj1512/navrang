@@ -295,11 +295,13 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         </div>
 
         {/* Version badge — triple-click to open firm switcher (hidden feature) */}
-        <div className="px-4 py-3 flex-shrink-0">
+        <div
+          onClick={handleVersionClick}
+          className="px-4 py-5 md:py-3 flex-shrink-0 cursor-default select-none"
+        >
           <span
-            onClick={handleVersionClick}
             className={[
-              'text-[9px] font-mono select-none transition-colors cursor-default',
+              'text-[9px] font-mono transition-colors',
               isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600',
             ].join(' ')}
           >
