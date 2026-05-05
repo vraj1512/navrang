@@ -969,6 +969,31 @@ async def reset_invoice_counter(
     return {"message": f"Counter reset. Next invoice will be {next_num}"}
 
 
+@router.post("/invoices/reset-quotation-counter")
+async def reset_quotation_counter(
+    new_start: int = 0,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Reset the quotation (estimate) sequential counter for a given firm."""
+    firm_id = firm_id or "NJ"
+    counter_key = f"quotation_number_{firm_id}"
+    await database.db.counters.update_one(
+        {"_id": counter_key},
+        {"$set": {"sequence_value": max(0, new_start - 1)}},
+        upsert=True
+    )
+    await create_audit_log(
+        action="reset_quotation_counter",
+        resource_type="counter",
+        resource_id=counter_key,
+        user=current_user,
+        details={"new_start": new_start, "firm_id": firm_id},
+    )
+    next_num = f"IE1/QUO/{new_start:04d}" if firm_id == "IE1" else f"NJ/1/QUO/{new_start:04d}"
+    return {"message": f"Quotation counter reset. Next estimate will be {next_num}"}
+
+
 # ── Swap Invoice Numbers ───────────────────────────────────────────────────────
 
 @router.post("/invoices/swap-numbers")
@@ -1249,9 +1274,29 @@ async def convert_to_estimate(
     )
     next_order = counter["sequence_value"]
 
+    # Assign a quotation number from a firm-specific counter.
+    # Format: NJ/1/QUO/0001 (NJ) or IE1/QUO/0001 (IE1)
+    # Only assign if not already present (idempotent on retry).
+    quotation_number = existing.get("quotation_number")
+    if not quotation_number:
+        q_counter_key = f"quotation_number_{firm_id}"
+        q_counter = await database.db.counters.find_one_and_update(
+            {"_id": q_counter_key},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        q_seq = q_counter["sequence_value"]
+        quotation_number = f"IE1/QUO/{q_seq:04d}" if firm_id == "IE1" else f"NJ/1/QUO/{q_seq:04d}"
+
     await database.db.invoices.update_one(
         {"id": invoice_id},
-        {"$set": {"status": InvoiceStatus.ESTIMATE.value, "queue_order": next_order, "updated_at": get_ist_now_isoformat()}}
+        {"$set": {
+            "status": InvoiceStatus.ESTIMATE.value,
+            "queue_order": next_order,
+            "quotation_number": quotation_number,
+            "updated_at": get_ist_now_isoformat(),
+        }}
     )
     updated = await database.db.invoices.find_one({"id": invoice_id})
     await create_audit_log(
@@ -1259,7 +1304,7 @@ async def convert_to_estimate(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
-        details={"queue_order": next_order, "grand_total": existing.get("grand_total")},
+        details={"queue_order": next_order, "quotation_number": quotation_number, "grand_total": existing.get("grand_total")},
     )
     return sanitize_doc(updated)
 
