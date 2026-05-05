@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronUp, ChevronDown, Lock, RefreshCw, FileText, Trash2, User, Plus,
-  AlertCircle, Phone, CheckCircle, X } from 'lucide-react';
-import { get, put, del, post } from '../utils/api';
+import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2, User, Plus,
+  AlertCircle, Phone, CheckCircle, X, Printer, Share2 } from 'lucide-react';
+import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -109,6 +109,7 @@ export default function GSTQueue() {
   const { currentFirmId } = useSecondFirm();
   const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
+  const [expandedId, setExpandedId] = useState(null);
   const [outstanding, setOutstanding] = useState([]);
   const [debits, setDebits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -280,55 +281,142 @@ export default function GSTQueue() {
               </div>
             )}
             <div className="flex flex-col gap-3">
-              {queue.map((item, idx) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="flex flex-col items-center gap-0.5 flex-shrink-0 pt-1">
-                        <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronUp size={16} /></button>
-                        <span className="text-xs font-bold text-gray-400 w-6 text-center">#{idx + 1}</span>
-                        <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
-                          <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
+              {queue.map((item, idx) => {
+                const isExpanded = expandedId === item.id;
+                const fid = getApiFirmId();
+                const ftok = getApiFirmToken();
+                const firmQ = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '?';
+                const quotationUrl = `${process.env.REACT_APP_BACKEND_URL}/api/invoices/${item.id}/html${firmQ}&format=quotation`;
+                const printQ = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+                const invoiceUrl = `${process.env.REACT_APP_BACKEND_URL}/api/invoices/${item.id}/html${printQ}`;
+
+                const shareQuotation = () => {
+                  const phone = item.customer_whatsapp || item.customer_phone || '';
+                  const tax = item.tax_details || {};
+                  const gst = (tax.cgst_amount || 0) + (tax.sgst_amount || 0);
+                  const lines = [
+                    `*GST Quotation — Navrang Jewellers*`,
+                    `Customer: ${item.customer_name || ''}`,
+                    `Items: ${(item.items || []).length}`,
+                    `Amount: ₹${(item.grand_total || 0).toLocaleString('en-IN')}`,
+                    gst > 0 ? `GST (3%): ₹${gst.toLocaleString('en-IN')}` : '',
+                    ``,
+                    `📄 View Quotation: ${quotationUrl}`,
+                    ``,
+                    `Opp. COCO Bank, Choksi Bazar, Junagadh`,
+                    `📞 +91 94294 20243`,
+                  ].filter(Boolean).join('\n');
+                  const waUrl = phone
+                    ? `https://wa.me/91${phone.replace(/\D/g, '')}?text=${encodeURIComponent(lines)}`
+                    : `https://wa.me/?text=${encodeURIComponent(lines)}`;
+                  window.open(waUrl, '_blank');
+                };
+
+                return (
+                  <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                    {/* Clickable header row */}
+                    <div
+                      className="p-4 cursor-pointer select-none"
+                      onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex flex-col items-center gap-0.5 flex-shrink-0 pt-1" onClick={e => e.stopPropagation()}>
+                          <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronUp size={16} /></button>
+                          <span className="text-xs font-bold text-gray-400 w-6 text-center">#{idx + 1}</span>
+                          <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
                         </div>
-                        <div className="text-xs text-gray-500">
-                          {(item.items || []).length} item{(item.items || []).length !== 1 ? 's' : ''}
-                          {' · '}{new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                          {item.customer_whatsapp && ` · ${item.customer_whatsapp}`}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
+                            <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {(item.items || []).length} item{(item.items || []).length !== 1 ? 's' : ''}
+                            {' · '}{new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                            {item.customer_whatsapp && ` · ${item.customer_whatsapp}`}
+                          </div>
+                          {item.notes && <div className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</div>}
                         </div>
-                        {item.notes && <div className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</div>}
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <div className="font-bold text-emerald-600 text-base">{fmt(item.grand_total)}</div>
-                        {(item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0) > 0 && (
-                          <div className="text-[10px] text-gray-400">GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}</div>
-                        )}
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <div className="text-right">
+                            <div className="font-bold text-emerald-600 text-base">{fmt(item.grand_total)}</div>
+                            {(item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0) > 0 && (
+                              <div className="text-[10px] text-gray-400">GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}</div>
+                            )}
+                          </div>
+                          <ChevronRight size={16} className={`text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`} />
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-100">
-                      <button onClick={() => finalize(item)} disabled={busy === item.id}
+
+                    {/* Expanded item details */}
+                    {isExpanded && (
+                      <div className="border-t border-gray-100 px-4 pb-3">
+                        <div className="py-3 space-y-2">
+                          {(item.items || []).map((it, i) => (
+                            <div key={i} className="flex items-start justify-between gap-3 text-xs bg-gray-50 rounded-xl px-3 py-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="font-semibold text-gray-800 truncate">{it.description || `Item ${i + 1}`}</div>
+                                <div className="text-gray-400 mt-0.5">
+                                  {it.purity && <span className="font-medium text-amber-600 mr-2">{it.purity}</span>}
+                                  {it.gross_weight && <span>GW: {it.gross_weight}g</span>}
+                                  {it.net_weight && <span className="ml-2">NW: {it.net_weight}g</span>}
+                                  {it.huid && <span className="ml-2 text-blue-600">HUID: {it.huid}</span>}
+                                </div>
+                              </div>
+                              <div className="text-right flex-shrink-0">
+                                <div className="font-bold text-gray-800">₹{((it.total_value || 0) - (it.cgst_amount || 0) - (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                                {(it.cgst_amount || 0) + (it.sgst_amount || 0) > 0 && (
+                                  <div className="text-[10px] text-gray-400">+GST ₹{((it.cgst_amount || 0) + (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                          {/* Totals summary */}
+                          <div className="flex justify-between text-xs font-semibold text-gray-700 pt-1 px-1">
+                            <span>Total</span>
+                            <span className="text-emerald-600">{fmt(item.grand_total)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 border-t border-gray-100 pt-3">
+                      <button onClick={(e) => { e.stopPropagation(); finalize(item); }} disabled={busy === item.id}
                         className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50">
                         <Lock size={11} /> {busy === item.id ? 'Finalizing...' : 'Finalize'}
                       </button>
-                      <button onClick={() => navigate(`/pos?resume=${item.id}`)}
+                      <button onClick={(e) => { e.stopPropagation(); navigate(`/pos?resume=${item.id}`); }}
                         className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
-                      <button onClick={() => remove(item)} disabled={removingId === item.id} className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                      <button onClick={(e) => { e.stopPropagation(); window.open(quotationUrl, '_blank'); }}
+                        className="flex items-center gap-1.5 bg-slate-800 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <Printer size={11} /> Print Quotation
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); shareQuotation(); }}
+                        className="flex items-center gap-1.5 bg-green-50 text-green-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <Share2 size={11} /> Share
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); window.open(invoiceUrl, '_blank'); }}
+                        className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <Printer size={11} /> Print Invoice
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); remove(item); }} disabled={removingId === item.id}
+                        className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                         <Trash2 size={11} /> {removingId === item.id ? 'Deleting...' : 'Delete'}
                       </button>
                       {item.customer_id && (
-                        <button onClick={() => navigate(`/customer/${item.customer_id}`)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        <button onClick={(e) => { e.stopPropagation(); navigate(`/customer/${item.customer_id}`); }}
+                          className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                           <User size={11} /> Customer
                         </button>
                       )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             {queue.length > 0 && (
               <div className="mt-4 text-xs text-gray-400 text-center">
