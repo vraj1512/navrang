@@ -76,7 +76,7 @@ const CustomerDebits = () => {
         url += `&status=${statusFilter}`;
       }
       const data = await get(url);
-      setDebits(data.items || []);
+      setDebits(data.data?.items || []);
     } catch {
       toast.error('Failed to load debits');
     } finally {
@@ -88,7 +88,7 @@ const CustomerDebits = () => {
     setInvoicesLoading(true);
     try {
       const res = await get(`/invoices?has_balance=true&status=Finalized&firm_id=${currentFirmId}&limit=200`);
-      setPendingInvoices(Array.isArray(res.data) ? res.data : []);
+      setPendingInvoices(res.data?.invoices || []);
     } catch {
       toast.error('Failed to load pending invoices');
     } finally {
