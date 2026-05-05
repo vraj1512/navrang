@@ -106,6 +106,7 @@ async def get_customers(
     page_size: int = 50,
     search: str = None,
     include_deleted: bool = False,
+    has_pending: bool = False,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(get_current_user)
 ):
@@ -134,6 +135,22 @@ async def get_customers(
         ]}
         # Combine soft delete filter with search query
         query = {"$and": [query, search_query]} if query else search_query
+
+    if has_pending:
+        # Collect customer IDs with active installment plans OR outstanding debits
+        pending_ids = set()
+        async for doc in database.db.installment_plans.find(
+            {"is_active": True, "remaining_amount": {"$gt": 0}}, {"customer_id": 1}
+        ):
+            if doc.get("customer_id"):
+                pending_ids.add(doc["customer_id"])
+        async for doc in database.db.customer_debits.find(
+            {"status": {"$in": ["active", "Active"]}, "remaining_amount": {"$gt": 0}}, {"customer_id": 1}
+        ):
+            if doc.get("customer_id"):
+                pending_ids.add(doc["customer_id"])
+        pending_filter = {"id": {"$in": list(pending_ids)}}
+        query = {"$and": [query, pending_filter]} if query else pending_filter
 
     result = await paginate_results(
         collection=database.db.customers,

@@ -6,6 +6,16 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 6, 2026 ────────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-06',
+    updates: [
+      { type: 'feat', title: 'Customer Dues Page: Now Shows Invoices With Pending Balance', desc: 'The "Customer Debits" page has been upgraded to a full dues tracker. It now shows two tabs: Udhar Entries (manual credit entries) and Invoice Balance Due (all finalized invoices where the customer still owes money). Both tabs are filtered to the firm you are currently working in — switching firms shows only that firm\'s dues. The page also shows a summary strip with total outstanding amount, number of customers, and how many days the oldest unpaid invoice has been pending.', commit: 'pending' },
+      { type: 'fix', title: 'Udhar Entries Now Correctly Filtered by Firm', desc: 'Manual udhar (debit) entries were showing records from all firms on one screen — NJ and the second firm entries were mixed together. Fixed — the udhar list now only shows entries that belong to the firm you are currently working in.', commit: 'pending' },
+      { type: 'fix', title: 'Payment Recording on Udhar: No More Browser Prompt Pop-up', desc: 'Recording a payment against a manual udhar entry was using the browser\'s built-in prompt box (a grey system pop-up). Replaced with a proper in-app payment form that also lets you select the payment method (Cash, UPI, Card, Bank Transfer).', commit: 'pending' },
+      { type: 'feat', title: 'Installment Page: Only Shows Customers With Active Dues', desc: 'The customer list on the Installment Plans page was showing all customers including those with no outstanding balance. Changed — the list now only shows customers who have at least one active installment plan or outstanding udhar entry.', commit: 'pending' },
+    ]
+  },
   // ── May 5, 2026 — Full App Safety & Bug Fix Pass ──────────────────────────────
   {
     date: '2026-05-05',
