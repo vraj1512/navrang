@@ -150,6 +150,7 @@ class Invoice(BaseModel):
     """Full invoice model (stored in DB)"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     invoice_number: Optional[str] = None
+    quotation_number: Optional[str] = None   # e.g. NJ/1/QUO/0001, set when Draft → Estimate
     status: str = InvoiceStatus.DRAFT.value
 
     customer_id: Optional[str] = None

@@ -5,6 +5,7 @@ import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2
   AlertCircle, Phone, CheckCircle, X, Printer, Share2 } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
@@ -107,6 +108,7 @@ function CollectModal({ invoice, onClose, onDone }) {
 export default function GSTQueue() {
   const navigate = useNavigate();
   const { currentFirmId } = useSecondFirm();
+  const { user } = useAuth();
   const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
@@ -244,6 +246,24 @@ export default function GSTQueue() {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {user?.role === 'admin' && (
+                <button
+                  onClick={async () => {
+                    const n = prompt(`Reset quotation counter for ${currentFirmId}?\nNext quotation number will start from this number (e.g. 1):`, '1');
+                    if (!n || isNaN(parseInt(n))) return;
+                    try {
+                      const res = await post(`/invoices/reset-quotation-counter?new_start=${parseInt(n)}&firm_id=${currentFirmId}`, {});
+                      toast.success(res.data?.message || 'Quotation counter reset');
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || 'Failed to reset counter');
+                    }
+                  }}
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold"
+                  title="Reset quotation number series"
+                >
+                  <RefreshCw size={13} /> Reset QUO#
+                </button>
+              )}
               <button onClick={fetchQueue} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
                 <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -326,8 +346,11 @@ export default function GSTQueue() {
                           <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
+                            {item.quotation_number && (
+                              <span className="text-[10px] font-bold font-mono text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">{item.quotation_number}</span>
+                            )}
                             <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
                           </div>
                           <div className="text-xs text-gray-500">
