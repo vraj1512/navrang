@@ -27,7 +27,7 @@ const BottomNavigation = () => {
   if (!user) return null;
 
   const allItems = [
-    { id: 'home',      label: 'Home',      Icon: Home,        path: '/dashboard', module: null },
+    { id: 'home',      label: 'Home',      Icon: Home,        path: '/',          module: null },
     { id: 'pos',       label: 'POS',       Icon: IndianRupee, path: '/pos',       module: 'billing' },
     { id: 'customers', label: 'Customers', Icon: Users,       path: '/customers', module: 'customers' },
     { id: 'reports',   label: 'Reports',   Icon: BarChart3,   path: '/reports',   module: 'reports' },
@@ -39,8 +39,10 @@ const BottomNavigation = () => {
 
   if (navItems.length === 0) navItems.push(allItems[0]);
 
-  const isActive = (path) =>
-    location.pathname === path || location.pathname.startsWith(path + '/');
+  const isActive = (path) => {
+    if (path === '/') return location.pathname === '/' || location.pathname === '/command-center' || location.pathname === '/dashboard';
+    return location.pathname === path || location.pathname.startsWith(path + '/');
+  };
 
   const handleNav = (path) => {
     if (navigator.vibrate) navigator.vibrate(10);

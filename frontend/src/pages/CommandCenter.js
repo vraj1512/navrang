@@ -184,12 +184,48 @@ export default function CommandCenter() {
       <style>{`
         @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
         @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* Command Center responsive grid */
+        .cc-kpi    { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+        .cc-mid    { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+        .cc-bot    { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+        .cc-header { padding:10px 24px; }
+        .cc-pipe   { padding:7px 24px; }
+        .cc-body   { padding:20px 24px 40px; }
+        .cc-mast   { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+        .cc-h1     { font-size:34px; }
+        .cc-sub    { font-size:12.5px; }
+        .cc-gold   { display:block; }
+        .cc-hero-val { font-size:36px; }
+        .cc-kpi-val  { font-size:28px; }
+        .cc-hdr-btns { display:flex; gap:8px; align-items:center; }
+        .cc-main-dash-btn { display:flex; }
+
+        @media (max-width: 768px) {
+          .cc-mid  { grid-template-columns:1fr; }
+          .cc-bot  { grid-template-columns:1fr; }
+          .cc-header { padding:8px 14px; }
+          .cc-pipe   { padding:6px 14px; }
+          .cc-body   { padding:14px 14px 24px; }
+          .cc-mast   { flex-direction:column; align-items:flex-start; gap:10px; }
+          .cc-h1     { font-size:26px; }
+          .cc-sub    { font-size:11.5px; }
+          .cc-gold   { display:none; }
+          .cc-hero-val { font-size:28px; }
+          .cc-kpi-val  { font-size:22px; }
+          .cc-main-dash-btn { display:none; }
+        }
+
+        @media (max-width: 480px) {
+          .cc-kpi  { grid-template-columns:repeat(2,1fr); }
+          .cc-h1   { font-size:22px; }
+        }
       `}</style>
       <AppLayout>
         <div style={{ background: t.bg, minHeight: '100vh', fontFamily: '"Space Grotesk", system-ui, sans-serif', color: t.ink }}>
 
           {/* ── Header ── */}
-          <div style={{ background: t.headerBg, borderBottom: `1px solid ${t.rule}`, padding: '10px 24px', display: 'flex', alignItems: 'center', gap: 12, position: 'sticky', top: 0, zIndex: 10 }}>
+          <div className="cc-header" style={{ background: t.headerBg, borderBottom: `1px solid ${t.rule}`, display: 'flex', alignItems: 'center', gap: 8, position: 'sticky', top: 0, zIndex: 10 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: t.ink, display: 'flex', alignItems: 'center', gap: 10 }}>
                 Command Center
@@ -203,12 +239,13 @@ export default function CommandCenter() {
               </div>
             </div>
 
-            {/* Main Dashboard button */}
+            {/* Main Dashboard button — hidden on mobile (use bottom nav Home tab) */}
             <button
+              className="cc-main-dash-btn"
               onClick={() => navigate('/dashboard')}
-              style={{ padding: '7px 14px', borderRadius: 8, background: 'transparent', color: t.inkMute, border: `1px solid ${t.rule}`, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+              style={{ padding: '7px 14px', borderRadius: 8, background: 'transparent', color: t.inkMute, border: `1px solid ${t.rule}`, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', alignItems: 'center' }}
             >
-              ← Main Dashboard
+              ← Dashboard
             </button>
 
             <button onClick={() => navigate('/pos')} style={{ padding: '7px 16px', borderRadius: 8, background: t.accent, color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
@@ -223,7 +260,7 @@ export default function CommandCenter() {
           </div>
 
           {/* ── Pipeline bar ── */}
-          <div style={{ background: t.headerBg, borderBottom: `1px solid ${t.rule}`, padding: '7px 24px', display: 'flex', alignItems: 'center', gap: 2, overflowX: 'auto' }}>
+          <div className="cc-pipe" style={{ background: t.headerBg, borderBottom: `1px solid ${t.rule}`, display: 'flex', alignItems: 'center', gap: 2, overflowX: 'auto' }}>
             {pipeline.map((s, i) => (
               <React.Fragment key={s.label}>
                 <button
@@ -252,13 +289,13 @@ export default function CommandCenter() {
           </div>
 
           {/* ── Body ── */}
-          <div style={{ padding: '20px 24px 40px' }}>
+          <div className="cc-body">
 
             {/* Editorial masthead */}
-            <div style={{ borderBottom: `2px solid ${t.sectionRule}`, paddingBottom: 14, marginBottom: 20, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div className="cc-mast" style={{ borderBottom: `2px solid ${t.sectionRule}`, paddingBottom: 14, marginBottom: 20 }}>
               <div style={{ flex: 1, minWidth: 260 }}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase', color: t.inkMute }}>The Daily Ledger</div>
-                <h1 style={{ margin: '5px 0 0', fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 34, lineHeight: 1, color: t.ink }}>
+                <h1 className="cc-h1" style={{ margin: '5px 0 0', fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, lineHeight: 1, color: t.ink }}>
                   Good morning, {firstName}.
                 </h1>
                 {loading ? (
@@ -276,7 +313,7 @@ export default function CommandCenter() {
                 )}
               </div>
               {goldPrice22 > 0 && (
-                <div style={{ textAlign: 'right', flexShrink: 0 }} onClick={() => navigate('/gold-rates')} role="button" style={{ cursor: 'pointer', textAlign: 'right', flexShrink: 0 }}>
+                <div className="cc-gold" onClick={() => navigate('/gold-rates')} role="button" style={{ cursor: 'pointer', textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ fontSize: 9.5, color: t.inkMute, letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 700 }}>Gold · 22K · 10g</div>
                   <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: 32, fontWeight: 600, lineHeight: 1.1, color: t.ink, fontVariantNumeric: 'tabular-nums' }}>
                     ₹{fmt(goldPrice22 * 10)}
@@ -291,7 +328,7 @@ export default function CommandCenter() {
             </div>
 
             {/* ── KPI grid ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
+            <div className="cc-kpi">
 
               {/* Hero sales card */}
               <div
@@ -306,7 +343,7 @@ export default function CommandCenter() {
                   </div>
                   {loading ? <div style={{ marginTop: 8 }}><Skeleton h={36} w="70%" /></div> : (
                     <>
-                      <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 36, marginTop: 4, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <div className="cc-hero-val" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, marginTop: 4, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                         ₹{fmt(todayAmount)}
                       </div>
                       <div style={{ fontSize: 11, color: '#D1FAE5', marginTop: 8 }}>
@@ -360,7 +397,7 @@ export default function CommandCenter() {
                   </div>
                   {loading ? <Skeleton h={28} w="60%" /> : (
                     <>
-                      <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: 28, fontWeight: 600, color: t.ink, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{k.value}</div>
+                      <div className="cc-kpi-val" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, color: t.ink, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{k.value}</div>
                       <div style={{ fontSize: 11, color: t.inkMute, marginTop: 7 }}>{k.sub}</div>
                     </>
                   )}
@@ -369,7 +406,7 @@ export default function CommandCenter() {
             </div>
 
             {/* ── 3-col middle ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+            <div className="cc-mid">
 
               {/* Live activity — real data */}
               <div style={card}>
@@ -480,7 +517,7 @@ export default function CommandCenter() {
             </div>
 
             {/* ── Bottom row ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+            <div className="cc-bot">
 
               {/* Sales sparkline placeholder — real data when history API available */}
               <div style={card}>
