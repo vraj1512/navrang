@@ -7,72 +7,101 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import {
   ArrowLeft, CreditCard, Plus, DollarSign, Calendar,
-  CheckCircle2, AlertCircle, Search
+  CheckCircle2, AlertCircle, Search, FileText, ExternalLink,
+  Clock, X, ChevronDown
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 
-/**
- * 💳 Customer Debits Management
- *
- * Features:
- * - List all customer debts
- * - Create new debit entry
- * - Record payments
- * - Track outstanding balances
- */
+const fmtINR = (v) =>
+  '₹' + parseFloat(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const daysSince = (isoDate) => {
+  const d = new Date(isoDate);
+  const now = new Date();
+  return Math.floor((now - d) / 86400000);
+};
+
+const StatusBadge = ({ status, daysOld }) => {
+  const s = (status || '').toLowerCase();
+  if (s === 'paid')
+    return <Badge className="bg-green-600 text-white text-xs"><CheckCircle2 className="h-3 w-3 mr-1" />Paid</Badge>;
+  if (s === 'partial')
+    return <Badge className="bg-amber-500 text-white text-xs">Partial</Badge>;
+  if (s === 'overdue' || daysOld > 30)
+    return <Badge className="bg-red-600 text-white text-xs"><AlertCircle className="h-3 w-3 mr-1" />Overdue</Badge>;
+  return <Badge className="bg-orange-500 text-white text-xs"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+};
+
 const CustomerDebits = () => {
   const navigate = useNavigate();
   const { currentFirmId } = useSecondFirm();
+
+  const [activeTab, setActiveTab] = useState('debits');
   const [debits, setDebits] = useState([]);
+  const [pendingInvoices, setPendingInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
 
+  // Customer search for the create form
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerResults, setCustomerResults] = useState([]);
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
 
   const [formData, setFormData] = useState({
-    customer_id: '',
-    customer_name: '',
-    debit_amount: '',
-    description: '',
-    due_date: '',
-    notes: ''
+    customer_id: '', customer_name: '', debit_amount: '',
+    description: '', due_date: '', notes: ''
   });
 
+  // Inline payment modal state (replaces browser prompt())
+  const [paymentModal, setPaymentModal] = useState(null); // { debitId, maxAmount, customerName }
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+
   useEffect(() => {
-    fetchDebits();
-  }, [statusFilter]);
+    if (activeTab === 'debits') fetchDebits();
+    else fetchPendingInvoices();
+  }, [statusFilter, activeTab, currentFirmId]);
 
   const fetchDebits = async () => {
     setLoading(true);
     try {
-      let url = '/customer-debits?page_size=50';
+      let url = `/customer-debits?page_size=100&firm_id=${currentFirmId}`;
       if (statusFilter !== 'all') {
         url += `&status=${statusFilter}`;
       }
-
       const data = await get(url);
       setDebits(data.items || []);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load debits');
     } finally {
       setLoading(false);
     }
   };
 
+  const fetchPendingInvoices = async () => {
+    setInvoicesLoading(true);
+    try {
+      const res = await get(`/invoices?has_balance=true&status=Finalized&firm_id=${currentFirmId}&limit=200`);
+      setPendingInvoices(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      toast.error('Failed to load pending invoices');
+    } finally {
+      setInvoicesLoading(false);
+    }
+  };
+
   const handleCreateDebit = async (e) => {
     e.preventDefault();
-
     if (!formData.customer_id) {
       toast.error('Please select a customer from the search results');
       return;
     }
-
     try {
       await post('/customer-debits', {
         ...formData,
@@ -80,99 +109,195 @@ const CustomerDebits = () => {
         due_date: formData.due_date || null,
         firm_id: currentFirmId,
       });
-      toast.success('Debit entry created successfully');
+      toast.success('Debit entry created');
       setShowCreateForm(false);
-      setFormData({
-        customer_id: '',
-        customer_name: '',
-        debit_amount: '',
-        description: '',
-        due_date: '',
-        notes: ''
-      });
+      setFormData({ customer_id: '', customer_name: '', debit_amount: '', description: '', due_date: '', notes: '' });
       setCustomerSearch('');
-      setCustomerResults([]);
-      setShowCustomerDropdown(false);
       fetchDebits();
-    } catch (error) {
+    } catch {
       toast.error('Failed to create debit');
     }
   };
 
-  const handleRecordPayment = async (debitId, amount) => {
-    const paymentAmount = prompt(`Enter payment amount for debit ${debitId}:`, amount);
+  const openPaymentModal = (debit) => {
+    setPaymentModal({ debitId: debit.id, maxAmount: debit.remaining_amount, customerName: debit.customer_name });
+    setPaymentAmount(String(debit.remaining_amount));
+    setPaymentMethod('cash');
+  };
 
-    // CRITICAL FIX: Validate numeric input
-    if (!paymentAmount || paymentAmount.trim().length === 0) return;
-    
-    const numericAmount = parseFloat(paymentAmount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      toast.error('Invalid payment amount');
-      return;
-    }
-
+  const submitPayment = async () => {
+    const amt = parseFloat(paymentAmount);
+    if (!amt || amt <= 0) { toast.error('Enter a valid amount'); return; }
+    if (amt > paymentModal.maxAmount) { toast.error('Amount exceeds outstanding balance'); return; }
+    setPaymentSubmitting(true);
     try {
-      await post(`/customer-debits/${debitId}/payments`, {
-        payment_amount: numericAmount,
-        payment_method: 'cash',
+      await post(`/customer-debits/${paymentModal.debitId}/payments`, {
+        payment_amount: amt,
+        payment_method: paymentMethod,
         notes: ''
       });
-      toast.success('Payment recorded successfully');
+      toast.success('Payment recorded');
+      setPaymentModal(null);
       fetchDebits();
-    } catch (error) {
+    } catch {
       toast.error('Failed to record payment');
+    } finally {
+      setPaymentSubmitting(false);
     }
   };
 
-  const filteredDebits = debits.filter(debit => {
-    const searchLower = searchTerm.toLowerCase();
+  const filteredDebits = debits.filter(d => {
+    const q = searchTerm.toLowerCase();
     return (
-      debit.customer_name?.toLowerCase().includes(searchLower) ||
-      debit.customer_id?.toLowerCase().includes(searchLower) ||
-      debit.description?.toLowerCase().includes(searchLower)
+      d.customer_name?.toLowerCase().includes(q) ||
+      d.description?.toLowerCase().includes(q)
     );
   });
 
+  const filteredInvoices = pendingInvoices.filter(inv => {
+    const q = searchTerm.toLowerCase();
+    return (
+      inv.customer_name?.toLowerCase().includes(q) ||
+      inv.invoice_number?.toLowerCase().includes(q) ||
+      inv.customer_whatsapp?.includes(q)
+    );
+  });
+
+  const debitsTotal = filteredDebits.reduce((s, d) => s + (d.remaining_amount || 0), 0);
+  const invoicesTotal = filteredInvoices.reduce((s, i) => s + (i.balance_due || 0), 0);
+
+  const firmLabel = currentFirmId === 'IE1' ? 'IE1' : 'NJ';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-4 md:p-6">
+
       {/* Header */}
-      <div className="max-w-6xl mx-auto mb-6">
-        <div className="flex items-center gap-4 mb-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/')}
-            className="hover:bg-white/60 dark:hover:bg-gray-700/60"
-          >
+      <div className="max-w-6xl mx-auto mb-5">
+        <div className="flex items-center gap-3 mb-1">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="hover:bg-white/60">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
-              💳 Customer Debits
+            <h1 className="text-2xl md:text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+              💳 Customer Dues
+              <span className="text-sm font-normal bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">
+                {firmLabel}
+              </span>
             </h1>
-            <p className="text-slate-600 dark:text-gray-400 mt-1">
-              Manage customer debt and payments
+            <p className="text-slate-500 dark:text-gray-400 text-sm mt-0.5">
+              Udhar entries and invoices with outstanding balance — {firmLabel} firm
             </p>
           </div>
-          <Button
-            onClick={() => setShowCreateForm(!showCreateForm)}
-            className="bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            New Debit
-          </Button>
+          {activeTab === 'debits' && (
+            <Button
+              onClick={() => setShowCreateForm(!showCreateForm)}
+              className="bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white"
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              New Udhar
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Create Form */}
-      {showCreateForm && (
-        <div className="max-w-6xl mx-auto mb-6">
-          <Card className="p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm">
-            <h2 className="text-xl font-bold mb-4 dark:text-white">Create New Debit Entry</h2>
+      {/* Tabs */}
+      <div className="max-w-6xl mx-auto mb-4">
+        <div className="flex gap-1 bg-white/60 dark:bg-gray-800/60 rounded-lg p-1 w-fit border border-gray-200 dark:border-gray-700">
+          <button
+            onClick={() => { setActiveTab('debits'); setSearchTerm(''); }}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'debits'
+                ? 'bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800'
+            }`}
+          >
+            <CreditCard className="h-4 w-4 inline mr-1.5 mb-0.5" />
+            Udhar Entries
+          </button>
+          <button
+            onClick={() => { setActiveTab('invoices'); setSearchTerm(''); setStatusFilter('all'); }}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'invoices'
+                ? 'bg-white dark:bg-gray-700 text-orange-600 dark:text-orange-400 shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800'
+            }`}
+          >
+            <FileText className="h-4 w-4 inline mr-1.5 mb-0.5" />
+            Invoice Balance Due
+          </button>
+        </div>
+      </div>
+
+      {/* Summary strip */}
+      <div className="max-w-6xl mx-auto mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {activeTab === 'debits' ? (
+            <>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Total Entries</p>
+                <p className="text-xl font-bold text-slate-800 dark:text-white">{filteredDebits.length}</p>
+              </Card>
+              <Card className="p-3 bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-center">
+                <p className="text-xs text-red-600 dark:text-red-400">Outstanding</p>
+                <p className="text-xl font-bold text-red-700 dark:text-red-300">{fmtINR(debitsTotal)}</p>
+              </Card>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Pending</p>
+                <p className="text-xl font-bold text-orange-600 dark:text-orange-400">
+                  {filteredDebits.filter(d => ['pending', 'partial'].includes((d.status || '').toLowerCase())).length}
+                </p>
+              </Card>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Overdue</p>
+                <p className="text-xl font-bold text-red-600 dark:text-red-400">
+                  {filteredDebits.filter(d => d.status === 'overdue').length}
+                </p>
+              </Card>
+            </>
+          ) : (
+            <>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Invoices</p>
+                <p className="text-xl font-bold text-slate-800 dark:text-white">{filteredInvoices.length}</p>
+              </Card>
+              <Card className="p-3 bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-center">
+                <p className="text-xs text-orange-600 dark:text-orange-400">Total Balance Due</p>
+                <p className="text-xl font-bold text-orange-700 dark:text-orange-300">{fmtINR(invoicesTotal)}</p>
+              </Card>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Customers</p>
+                <p className="text-xl font-bold text-slate-800 dark:text-white">
+                  {new Set(filteredInvoices.map(i => i.customer_id || i.customer_name)).size}
+                </p>
+              </Card>
+              <Card className="p-3 bg-white/80 dark:bg-gray-800/80 text-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Oldest (days)</p>
+                <p className="text-xl font-bold text-red-600 dark:text-red-400">
+                  {filteredInvoices.length > 0
+                    ? Math.max(...filteredInvoices.map(i => daysSince(i.created_at)))
+                    : '—'}
+                </p>
+              </Card>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Create Form — only in debits tab */}
+      {activeTab === 'debits' && showCreateForm && (
+        <div className="max-w-6xl mx-auto mb-5">
+          <Card className="p-5 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border border-red-100 dark:border-red-900">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold dark:text-white">New Udhar Entry</h2>
+              <button onClick={() => setShowCreateForm(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
             <form onSubmit={handleCreateDebit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                {/* Customer search */}
                 <div className="md:col-span-2 relative">
-                  <Label htmlFor="customer_name">Customer Name *</Label>
+                  <Label htmlFor="customer_name">Customer *</Label>
                   <Input
                     id="customer_name"
                     value={customerSearch || formData.customer_name}
@@ -185,58 +310,49 @@ const CustomerDebits = () => {
                           const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
                           setCustomerResults(res.data || []);
                           setShowCustomerDropdown(true);
-                        } catch {
-                          setCustomerResults([]);
-                        }
-                      } else {
-                        setShowCustomerDropdown(false);
-                        setCustomerResults([]);
-                      }
+                        } catch { setCustomerResults([]); }
+                      } else { setShowCustomerDropdown(false); }
                     }}
                     onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 150)}
                     placeholder="Search customer by name or phone..."
                     required
                   />
                   {showCustomerDropdown && customerResults.length > 0 && (
-                    <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg mt-1 max-h-40 overflow-auto">
+                    <div className="absolute z-20 w-full bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-md shadow-lg mt-1 max-h-44 overflow-auto">
                       {customerResults.map(c => (
                         <button
-                          key={c.id}
-                          type="button"
-                          className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-sm border-b last:border-0"
+                          key={c.id} type="button"
+                          className="w-full text-left px-3 py-2 hover:bg-red-50 dark:hover:bg-gray-700 text-sm border-b dark:border-gray-700 last:border-0"
                           onClick={() => {
                             setFormData(prev => ({ ...prev, customer_id: c.id, customer_name: c.name }));
                             setCustomerSearch(c.name);
                             setShowCustomerDropdown(false);
                           }}
                         >
-                          <div className="font-medium">{c.name}</div>
+                          <div className="font-medium dark:text-white">{c.name}</div>
                           <div className="text-xs text-gray-500">{c.contact}{c.city ? ` · ${c.city}` : ''}</div>
                         </button>
                       ))}
                     </div>
                   )}
                   {formData.customer_id && (
-                    <p className="text-xs text-emerald-600 mt-1">Customer linked: {formData.customer_id.slice(0, 8)}...</p>
+                    <p className="text-xs text-green-600 mt-1">✓ Customer linked</p>
                   )}
                 </div>
+
                 <div>
-                  <Label htmlFor="debit_amount">Debit Amount (₹) *</Label>
+                  <Label htmlFor="debit_amount">Amount (₹) *</Label>
                   <Input
-                    id="debit_amount"
-                    type="number"
-                    step="0.01"
+                    id="debit_amount" type="number" step="0.01" min="0.01"
                     value={formData.debit_amount}
                     onChange={(e) => setFormData({ ...formData, debit_amount: e.target.value })}
-                    required
-                    placeholder="10000.00"
+                    required placeholder="0.00"
                   />
                 </div>
                 <div>
                   <Label htmlFor="due_date">Due Date</Label>
                   <Input
-                    id="due_date"
-                    type="date"
+                    id="due_date" type="date"
                     value={formData.due_date}
                     onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
                   />
@@ -247,163 +363,262 @@ const CustomerDebits = () => {
                     id="description"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    required
-                    placeholder="e.g., Pending order payment, Advance taken"
+                    required placeholder="e.g., Pending order payment, Advance taken"
                   />
                 </div>
                 <div className="md:col-span-2">
                   <Label htmlFor="notes">Notes</Label>
                   <textarea
-                    id="notes"
-                    value={formData.notes}
+                    id="notes" value={formData.notes} rows={2}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
                     placeholder="Additional notes..."
                   />
                 </div>
               </div>
               <div className="flex gap-2">
                 <Button type="submit" className="bg-red-600 hover:bg-red-700">
-                  <CreditCard className="h-4 w-4 mr-2" />
-                  Create Debit
+                  <CreditCard className="h-4 w-4 mr-1" />
+                  Create Udhar
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
-                  Cancel
-                </Button>
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>Cancel</Button>
               </div>
             </form>
           </Card>
         </div>
       )}
 
-      {/* Filters */}
-      <div className="max-w-6xl mx-auto mb-6">
-        <Card className="p-4 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                <Input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by customer name, ID, or reason..."
-                  className="pl-10"
-                />
+      {/* Search + Status filter bar */}
+      <div className="max-w-6xl mx-auto mb-4">
+        <Card className="p-3 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm">
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={activeTab === 'debits' ? 'Search by customer or reason…' : 'Search by customer or invoice number…'}
+                className="pl-9"
+              />
+            </div>
+            {activeTab === 'debits' && (
+              <div className="flex gap-1.5 flex-wrap">
+                {['all', 'pending', 'partial', 'overdue', 'paid'].map(s => (
+                  <Button
+                    key={s} size="sm"
+                    variant={statusFilter === s ? 'default' : 'outline'}
+                    onClick={() => setStatusFilter(s)}
+                    className="capitalize text-xs"
+                  >
+                    {s}
+                  </Button>
+                ))}
               </div>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant={statusFilter === 'all' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('all')}
-                size="sm"
-              >
-                All
-              </Button>
-              <Button
-                variant={statusFilter === 'pending' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('pending')}
-                size="sm"
-              >
-                Pending
-              </Button>
-              <Button
-                variant={statusFilter === 'paid' ? 'default' : 'outline'}
-                onClick={() => setStatusFilter('paid')}
-                size="sm"
-              >
-                Paid
-              </Button>
-            </div>
+            )}
           </div>
         </Card>
       </div>
 
-      {/* Debits List */}
-      <div className="max-w-6xl mx-auto">
-        {loading ? (
-          <Card className="p-12 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm text-center">
-            <p className="text-gray-500 dark:text-gray-400">Loading debits...</p>
-          </Card>
-        ) : filteredDebits.length === 0 ? (
-          <Card className="p-12 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm text-center">
-            <CreditCard className="h-16 w-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
-            <p className="text-gray-500 dark:text-gray-400 text-lg">No debits found</p>
-            <Button
-              onClick={() => setShowCreateForm(true)}
-              className="mt-4"
-            >
-              Create First Debit
-            </Button>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {filteredDebits.map((debit) => (
-              <Card key={debit.id} className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm hover:shadow-lg transition-shadow">
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+      {/* ── DEBITS TAB ── */}
+      {activeTab === 'debits' && (
+        <div className="max-w-6xl mx-auto space-y-3">
+          {loading ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <p className="text-gray-500">Loading udhar entries…</p>
+            </Card>
+          ) : filteredDebits.length === 0 ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <CreditCard className="h-14 w-14 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
+              <p className="text-gray-500 text-lg">No udhar entries found</p>
+              <p className="text-gray-400 text-sm mt-1">Showing {firmLabel} firm data only</p>
+              <Button onClick={() => setShowCreateForm(true)} className="mt-4 bg-red-600 hover:bg-red-700 text-white">
+                Create First Udhar
+              </Button>
+            </Card>
+          ) : filteredDebits.map((debit) => {
+            const days = daysSince(debit.created_at);
+            return (
+              <Card key={debit.id} className="p-4 md:p-5 bg-white/85 dark:bg-gray-800/90 hover:shadow-md transition-shadow">
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <h3 className="text-base font-bold text-slate-800 dark:text-white truncate">
                         {debit.customer_name}
                       </h3>
-                      {debit.status === 'paid' ? (
-                        <Badge className="bg-green-600 text-white">
-                          <CheckCircle2 className="h-3 w-3 mr-1" />
-                          Paid
-                        </Badge>
-                      ) : debit.status === 'partial' ? (
-                        <Badge className="bg-yellow-600 text-white">
-                          Partial
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-red-600 text-white">
-                          <AlertCircle className="h-3 w-3 mr-1" />
-                          Pending
+                      <StatusBadge status={debit.status} daysOld={days} />
+                      {debit.due_date && new Date(debit.due_date) < new Date() && debit.status !== 'paid' && (
+                        <Badge className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 text-xs">
+                          Due passed
                         </Badge>
                       )}
                     </div>
-                    <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
-                      <p><strong>Reason:</strong> {debit.description}</p>
-                      <p>
-                        <strong>Amount:</strong> ₹{parseFloat(debit.debit_amount).toLocaleString('en-IN')}
-                      </p>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm text-gray-600 dark:text-gray-400 mt-1">
+                      <div>
+                        <span className="text-xs text-gray-400">Total</span>
+                        <p className="font-medium text-slate-700 dark:text-gray-200">{fmtINR(debit.debit_amount)}</p>
+                      </div>
                       {debit.remaining_amount > 0 && (
-                        <p className="text-red-600 dark:text-red-400 font-semibold">
-                          <strong>Outstanding:</strong> ₹{parseFloat(debit.remaining_amount).toLocaleString('en-IN')}
-                        </p>
+                        <div>
+                          <span className="text-xs text-gray-400">Outstanding</span>
+                          <p className="font-bold text-red-600 dark:text-red-400">{fmtINR(debit.remaining_amount)}</p>
+                        </div>
                       )}
                       {debit.due_date && (
-                        <p className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          <strong>Due:</strong> {new Date(debit.due_date).toLocaleDateString('en-IN')}
-                        </p>
+                        <div>
+                          <span className="text-xs text-gray-400">Due Date</span>
+                          <p className="font-medium">{new Date(debit.due_date).toLocaleDateString('en-IN')}</p>
+                        </div>
                       )}
-                      {debit.notes && (
-                        <p className="text-gray-500 dark:text-gray-500"><em>{debit.notes}</em></p>
-                      )}
+                      <div>
+                        <span className="text-xs text-gray-400">Created</span>
+                        <p className="font-medium">{new Date(debit.created_at).toLocaleDateString('en-IN')}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {debit.status !== 'paid' && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleRecordPayment(debit.id, debit.remaining_amount)}
-                        className="bg-green-600 hover:bg-green-700 text-white"
-                      >
-                        <DollarSign className="h-4 w-4 mr-1" />
-                        Record Payment
-                      </Button>
-                    )}
-                    <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-                      Created {new Date(debit.created_at).toLocaleDateString('en-IN')}
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5 truncate">
+                      {debit.description}
+                      {debit.notes && <span className="ml-2 italic text-gray-400">— {debit.notes}</span>}
                     </p>
                   </div>
+                  {debit.status !== 'paid' && (
+                    <Button
+                      size="sm"
+                      onClick={() => openPaymentModal(debit)}
+                      className="bg-green-600 hover:bg-green-700 text-white shrink-0"
+                    >
+                      <DollarSign className="h-4 w-4 mr-1" />
+                      Record Payment
+                    </Button>
+                  )}
                 </div>
               </Card>
-            ))}
-          </div>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── INVOICE DUES TAB ── */}
+      {activeTab === 'invoices' && (
+        <div className="max-w-6xl mx-auto space-y-3">
+          {invoicesLoading ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <p className="text-gray-500">Loading invoices…</p>
+            </Card>
+          ) : filteredInvoices.length === 0 ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <FileText className="h-14 w-14 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
+              <p className="text-gray-500 text-lg">No invoices with outstanding balance</p>
+              <p className="text-gray-400 text-sm mt-1">All {firmLabel} invoices are fully paid</p>
+            </Card>
+          ) : filteredInvoices.map((inv) => {
+            const days = daysSince(inv.created_at);
+            return (
+              <Card key={inv.id} className="p-4 md:p-5 bg-white/85 dark:bg-gray-800/90 hover:shadow-md transition-shadow">
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <h3 className="text-base font-bold text-slate-800 dark:text-white">
+                        {inv.customer_name}
+                      </h3>
+                      {inv.invoice_number && (
+                        <span className="text-xs font-mono bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded">
+                          {inv.invoice_number}
+                        </span>
+                      )}
+                      {days > 30
+                        ? <Badge className="bg-red-600 text-white text-xs"><AlertCircle className="h-3 w-3 mr-1" />{days}d overdue</Badge>
+                        : days > 7
+                        ? <Badge className="bg-amber-500 text-white text-xs"><Clock className="h-3 w-3 mr-1" />{days}d ago</Badge>
+                        : <Badge className="bg-blue-500 text-white text-xs">{days}d ago</Badge>
+                      }
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm text-gray-600 dark:text-gray-400 mt-1">
+                      <div>
+                        <span className="text-xs text-gray-400">Invoice Total</span>
+                        <p className="font-medium text-slate-700 dark:text-gray-200">{fmtINR(inv.grand_total)}</p>
+                      </div>
+                      <div>
+                        <span className="text-xs text-gray-400">Balance Due</span>
+                        <p className="font-bold text-orange-600 dark:text-orange-400">{fmtINR(inv.balance_due)}</p>
+                      </div>
+                      {inv.advance_amount > 0 && (
+                        <div>
+                          <span className="text-xs text-gray-400">Advance Paid</span>
+                          <p className="font-medium text-green-600">{fmtINR(inv.advance_amount)}</p>
+                        </div>
+                      )}
+                      <div>
+                        <span className="text-xs text-gray-400">Invoice Date</span>
+                        <p className="font-medium">{new Date(inv.created_at).toLocaleDateString('en-IN')}</p>
+                      </div>
+                    </div>
+                    {inv.customer_whatsapp && (
+                      <p className="text-xs text-gray-400 mt-1">{inv.customer_whatsapp}</p>
+                    )}
+                  </div>
+                  <Button
+                    size="sm" variant="outline"
+                    onClick={() => navigate(`/invoices`)}
+                    className="shrink-0 border-orange-300 text-orange-600 hover:bg-orange-50 dark:border-orange-700 dark:text-orange-400"
+                  >
+                    <ExternalLink className="h-4 w-4 mr-1" />
+                    View Invoice
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Payment Modal ── */}
+      {paymentModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-sm p-5 bg-white dark:bg-gray-800 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-800 dark:text-white">Record Payment</h3>
+              <button onClick={() => setPaymentModal(null)} className="text-gray-400 hover:text-gray-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Customer: <strong>{paymentModal.customerName}</strong></p>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">Outstanding: <strong className="text-red-600">{fmtINR(paymentModal.maxAmount)}</strong></p>
+            <div className="space-y-3">
+              <div>
+                <Label>Payment Amount (₹)</Label>
+                <Input
+                  type="number" step="0.01" min="0.01" max={paymentModal.maxAmount}
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  className="mt-1"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <Label>Payment Method</Label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="card">Card</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <Button
+                onClick={submitPayment} disabled={paymentSubmitting}
+                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+              >
+                {paymentSubmitting ? 'Saving…' : 'Confirm Payment'}
+              </Button>
+              <Button variant="outline" onClick={() => setPaymentModal(null)}>Cancel</Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };

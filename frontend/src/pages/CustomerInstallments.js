@@ -135,6 +135,7 @@ const CustomerInstallments = () => {
       const params = new URLSearchParams({
         page: currentPage.toString(),
         page_size: pageSize.toString(),
+        has_pending: 'true',
         ...(searchTerm && { search: searchTerm }),
         ...(showDeleted && { include_deleted: 'true' })
       });
