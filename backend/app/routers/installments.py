@@ -114,25 +114,18 @@ async def create_installment_plan(
 @router.get("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def get_installment_plan(
     plan_id: str,
-    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
     """Get a single installment plan by ID.
 
-    FIRM SEPARATION: firm_id filter prevents NJ user from reading an IE1 plan by UUID.
+    Installments are customer-scoped (NOT firm-scoped) per CLAUDE.md gotcha #6.
+    A plan created under NJ for a shared customer must be visible from IE1 too.
+    firm_id query param (appended by axios) is silently ignored by FastAPI.
     """
-    # Build firm filter — NJ includes legacy records with no firm_id
-    if firm_id and firm_id != "NJ":
-        firm_filter: dict = {"firm_id": firm_id}
-    else:
-        firm_filter = {
-            "$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ]
-        }
-    plan = await database.db.installment_plans.find_one({"id": plan_id, **firm_filter})
+    plan = await database.db.installment_plans.find_one({
+        "id": plan_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    })
     if not plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
     return InstallmentPlan(**plan)
@@ -202,26 +195,19 @@ async def update_installment_plan(
 @router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
     plan_id: str,
-    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(get_current_user)
 ):
     """Get installment schedule with payment status.
 
-    FIRM SEPARATION: verifies the plan belongs to the requested firm before
-    returning its schedules, preventing cross-firm schedule leakage.
+    Installments are customer-scoped (NOT firm-scoped) per CLAUDE.md gotcha #6.
+    No firm filter applied — plan is verified by ID only, covering both NJ and IE1.
+    firm_id query param (appended by axios) is silently ignored by FastAPI.
     """
-    # Verify plan exists and belongs to the requested firm
-    if firm_id and firm_id != "NJ":
-        firm_filter: dict = {"firm_id": firm_id}
-    else:
-        firm_filter = {
-            "$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ]
-        }
-    plan_check = await database.db.installment_plans.find_one({"id": plan_id, **firm_filter})
+    # Verify plan exists — no firm filter; installments are shared across firms
+    plan_check = await database.db.installment_plans.find_one({
+        "id": plan_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    })
     if not plan_check:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
@@ -271,7 +257,11 @@ async def get_customer_installment_plans(
 
     # Installments are customer-scoped, not firm-scoped. The firm_id param is accepted
     # to avoid 422 errors (the axios interceptor always appends it) but is ignored here.
-    firm_match: dict = {"customer_id": customer_id}
+    # Exclude soft-deleted plans.
+    firm_match: dict = {
+        "customer_id": customer_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    }
 
     # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
     # Previous: For each plan, fetched ALL payments separately (N+1 query!)
@@ -326,13 +316,37 @@ async def delete_installment_plan(
             detail=f"Cannot delete installment plan - it has {reminders_count} pending payment reminder(s). Please mark reminders as paid/cancelled first."
         )
 
-    # Delete plan (only if no payments or pending reminders exist)
-    result = await database.db.installment_plans.delete_one({"id": plan_id})
-    if result.deleted_count == 0:
+    # Soft-delete plan (never hard-delete financial records)
+    soft_delete_result = await database.db.installment_plans.update_one(
+        {"id": plan_id},
+        {"$set": {
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": current_user.get("username")
+        }}
+    )
+    if soft_delete_result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
-    # Delete related schedules (payments already verified as empty)
-    await database.db.installment_schedules.delete_many({"plan_id": plan_id})
+    # Soft-delete related schedules (payments already verified as empty above)
+    await database.db.installment_schedules.update_many(
+        {"plan_id": plan_id},
+        {"$set": {
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": current_user.get("username")
+        }}
+    )
+
+    await create_audit_log(
+        action="delete",
+        resource_type="installment_plan",
+        resource_id=plan_id,
+        user=current_user,
+        details={
+            "customer_id": plan.get("customer_id"),
+            "customer_name": plan.get("customer_name"),
+            "total_amount": plan.get("total_amount"),
+        }
+    )
 
     return {"message": "Installment plan deleted successfully"}
 

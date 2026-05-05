@@ -207,9 +207,12 @@ async def get_settlements(
     _: dict = Depends(require_settlement_access)
 ):
     """Get all settlements with pagination"""
+    query = {}
+    # BUG B FIX: Exclude soft-deleted settlements
+    query["$or"] = [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
     result = await paginate_results(
         collection=database.db.settlements,
-        query={},
+        query=query,
         page=page,
         page_size=page_size,
         sort_by="created_at",
@@ -230,9 +233,12 @@ async def get_supplier_settlements(
     _: dict = Depends(require_settlement_access)
 ):
     """Get settlements for a specific supplier with pagination"""
+    query = {"supplier_id": supplier_id}
+    # BUG B FIX: Exclude soft-deleted settlements
+    query["$or"] = [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
     result = await paginate_results(
         collection=database.db.settlements,
-        query={"supplier_id": supplier_id},
+        query=query,
         page=page,
         page_size=page_size,
         sort_by="created_at",
@@ -396,16 +402,25 @@ async def delete_settlement(
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
-    # SECURITY FIX #62 (atomic): Delete only if not locked — single atomic operation
+    # BUG A FIX: Soft-delete instead of hard delete — financial records must NEVER be permanently removed.
+    # SECURITY FIX #62 (atomic): Soft-delete only if not locked — single atomic operation
     # eliminates the TOCTOU race where a settlement could be locked between the
-    # is_locked check above and the delete_one call below.
-    delete_result = await database.db.settlements.delete_one({
-        "id": settlement_id,
-        "is_locked": {"$ne": True}
-    })
-    if delete_result.deleted_count == 0:
-        # Either already deleted by a concurrent request, or was locked between
-        # the initial find_one and this delete.
+    # is_locked check above and the update call below.
+    soft_delete_result = await database.db.settlements.update_one(
+        {
+            "id": settlement_id,
+            "is_locked": {"$ne": True}
+        },
+        {
+            "$set": {
+                "deleted_at": get_ist_now_isoformat(),
+                "deleted_by": current_user.get("username")
+            }
+        }
+    )
+    if soft_delete_result.matched_count == 0:
+        # Either already soft-deleted by a concurrent request, or was locked between
+        # the initial find_one and this soft-delete.
         still_exists = await database.db.settlements.find_one({"id": settlement_id})
         if still_exists and still_exists.get("is_locked"):
             raise HTTPException(
@@ -424,7 +439,7 @@ async def delete_settlement(
         details={
             "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
-            "amount": settlement.get("total_amount")
+            "amount": settlement.get("amount")  # BUG C FIX: field is "amount", not "total_amount"
         }
     )
 
@@ -529,7 +544,7 @@ async def lock_settlement(
         details={
             "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
-            "amount": settlement.get("total_amount")
+            "amount": settlement.get("amount")  # BUG C FIX: field is "amount", not "total_amount"
         }
     )
 
@@ -585,7 +600,7 @@ async def unlock_settlement(
         details={
             "settlement_number": settlement.get("id"),
             "supplier_id": settlement.get("supplier_id"),
-            "amount": settlement.get("total_amount"),
+            "amount": settlement.get("amount"),  # BUG C FIX: field is "amount", not "total_amount"
             "unlock_reason": reason
         }
     )

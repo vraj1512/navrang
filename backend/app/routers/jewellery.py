@@ -17,6 +17,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role, require_jewellery_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
+from app.utils.audit import create_audit_log
 import os
 
 # Import rate limiter from main server
@@ -122,7 +123,7 @@ async def get_jewellery_entries(
     _: dict = Depends(require_jewellery_access)
 ):
     """Get jewellery entries with pagination and optional supplier filter"""
-    query = {}
+    query = {"status": {"$ne": "deleted"}}
     if supplier_id:
         # FIXED: supplier_id is in items array, not at entry level
         query["items.supplier_id"] = supplier_id
@@ -158,7 +159,7 @@ async def get_jewellery_entry(
     entry_id: str,
     _: dict = Depends(require_jewellery_access)
 ):
-    entry = await database.db.jewellery_entries.find_one({"id": entry_id})
+    entry = await database.db.jewellery_entries.find_one({"id": entry_id, "status": {"$ne": "deleted"}})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     return JewelleryEntry(**entry)
@@ -262,17 +263,24 @@ async def update_jewellery_entry(
 @router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(
     entry_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Delete jewellery entry and its associated images from R2"""
-    # Get entry first to access image URLs
-    entry = await database.db.jewellery_entries.find_one({"id": entry_id})
+    """Soft-delete jewellery entry and its associated images from R2"""
+    # Get entry first (needed for audit log details and image cleanup)
+    entry = await database.db.jewellery_entries.find_one({"id": entry_id, "status": {"$ne": "deleted"}})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
 
-    # Delete from database
-    result = await database.db.jewellery_entries.delete_one({"id": entry_id})
-    if result.deleted_count == 0:
+    # Soft-delete: mark as deleted instead of removing the record (financial records must never be hard-deleted)
+    soft_delete_result = await database.db.jewellery_entries.update_one(
+        {"id": entry_id},
+        {"$set": {
+            "status": "deleted",
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": current_user.get("username"),
+        }}
+    )
+    if soft_delete_result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
 
     # Delete images from R2 storage (best effort - don't fail if image deletion fails)
@@ -326,5 +334,18 @@ async def delete_jewellery_entry(
     for supplier_id in supplier_ids:
         await invalidate_cache(f"ledger:supplier:{supplier_id}")
     await invalidate_cache("ledger:*")
+
+    # Audit log (mandatory after every financial mutation)
+    await create_audit_log(
+        action="jewellery_entry_deleted",
+        resource_type="jewellery_entry",
+        resource_id=entry_id,
+        user=current_user,
+        details={
+            "entry_date": entry.get("entry_date"),
+            "supplier_id": entry.get("items", [{}])[0].get("supplier_id") if entry.get("items") else None,
+            "images_deleted": images_deleted,
+        }
+    )
 
     return {"message": "Entry deleted successfully", "images_deleted": images_deleted}

@@ -6,7 +6,6 @@ Routes under /api/stock/ prefix.
 
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from typing import Optional, List
-from datetime import datetime
 import logging
 import re
 
@@ -22,8 +21,12 @@ from app.models.stock import (
     StockStatus,
     StockLocation
 )
-from app.dependencies import get_current_user
+from app.dependencies import (
+    require_inventory_read,
+    require_inventory_write,
+)
 from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 router = APIRouter(prefix="/stock", tags=["Stock"])
 
@@ -99,13 +102,13 @@ def calculate_pricing(item: StockItemCreate, gold_value: float) -> dict:
 async def get_next_barcode(
     request: Request,
     year: Optional[int] = Query(None, description="Year for barcode (defaults to current year)"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """
     Generate the next available barcode without creating an item.
     Useful for pre-generating barcodes before stock entry.
     """
-    barcode_year = year or datetime.utcnow().year
+    barcode_year = year or get_ist_now().year
     sequence = await get_next_barcode_sequence(barcode_year)
     barcode_data = generate_barcode(barcode_year, sequence)
 
@@ -122,10 +125,10 @@ async def get_next_barcode(
 async def preview_barcode(
     sequence: int,
     year: Optional[int] = Query(None, description="Year (defaults to current)"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """Preview what a barcode would look like for a given sequence"""
-    barcode_year = year or datetime.utcnow().year
+    barcode_year = year or get_ist_now().year
     return generate_barcode(barcode_year, sequence)
 
 
@@ -137,7 +140,7 @@ async def preview_barcode(
 async def create_stock_item(
     request: Request,
     item: StockItemCreate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_write)
 ):
     """
     Create a new stock item with auto-generated barcode.
@@ -146,7 +149,7 @@ async def create_stock_item(
     and the next available sequence number.
     """
     # Generate barcode
-    current_year = datetime.utcnow().year
+    current_year = get_ist_now().year
     sequence = await get_next_barcode_sequence(current_year)
     barcode_data = generate_barcode(current_year, sequence)
 
@@ -157,7 +160,7 @@ async def create_stock_item(
     pricing = calculate_pricing(item, gold_value)
 
     # Build full stock item
-    now = datetime.utcnow().isoformat()
+    now = get_ist_now_isoformat()
     stock_item = StockItem(
         **barcode_data,
         **item.model_dump(),
@@ -197,7 +200,7 @@ async def list_stock_items(
     category: Optional[str] = Query(None, description="Filter by category"),
     location: Optional[StockLocation] = Query(None, description="Filter by location"),
     search: Optional[str] = Query(None, description="Search in item_name, barcode, huid"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """
     List stock items with pagination and filters.
@@ -247,7 +250,7 @@ async def get_stock_summary(
     request: Request,
     status: Optional[StockStatus] = Query(None),
     limit: int = Query(100, le=500),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """Get lightweight stock summary for quick lookups"""
     query = {}
@@ -263,7 +266,7 @@ async def get_stock_summary(
 async def get_stock_item(
     barcode: str,
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """
     Get a stock item by barcode.
@@ -285,7 +288,7 @@ async def update_stock_item(
     barcode: str,
     update_data: StockItemUpdate,
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_write)
 ):
     """Update a stock item's details"""
     # Find item
@@ -302,7 +305,7 @@ async def update_stock_item(
         raise HTTPException(status_code=400, detail="No fields to update")
 
     # Add modification metadata
-    update_fields["last_modified"] = datetime.utcnow().isoformat()
+    update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
 
     # If pricing-related fields changed, recalculate
@@ -343,7 +346,7 @@ async def update_stock_item(
 async def delete_stock_item(
     barcode: str,
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_write)
 ):
     """
     Delete a stock item.
@@ -397,7 +400,7 @@ async def update_stock_status(
     barcode: str,
     new_status: StockStatus,
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_write)
 ):
     """Update stock item status"""
     item = await database.db.stock_items.find_one({"barcode": barcode})
@@ -414,7 +417,7 @@ async def update_stock_status(
         {
             "$set": {
                 "status": new_status.value,
-                "last_modified": datetime.utcnow().isoformat(),
+                "last_modified": get_ist_now_isoformat(),
                 "modified_by": current_user["username"]
             }
         }
@@ -442,7 +445,7 @@ async def update_stock_status(
 @router.get("/stats/summary")
 async def get_stock_stats(
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """Get stock statistics summary"""
     pipeline = [
@@ -488,7 +491,7 @@ async def get_stock_stats(
 @router.get("/stats/by-location")
 async def get_stock_by_location(
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """Get stock breakdown by location"""
     pipeline = [
@@ -514,7 +517,7 @@ async def get_stock_by_location(
 async def get_label_zpl(
     barcode: str,
     request: Request,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_inventory_read)
 ):
     """
     Generate ZPL code for printing label on Zebra ZD220.

@@ -539,7 +539,7 @@ const TimelineEntry = ({
                 Voucher
               </Button>
             )}
-            {isSettlement && (entry.voucher_image || (entry.courier && entry.insurance_value)) && (
+            {isSettlement && (
               <Button
                 size="sm"
                 onClick={(e) => {

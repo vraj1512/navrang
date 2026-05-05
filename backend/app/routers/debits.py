@@ -77,7 +77,9 @@ async def _update_overdue_debits(query: dict):
     overdue_query = {
         **query,
         "status": {"$in": ["pending", "partial"]},
-        "due_date": {"$ne": None, "$lt": today}
+        "due_date": {"$ne": None, "$lt": today},
+        # SOFT DELETE: Only process non-deleted debits
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
     }
     result = await database.db.customer_debits.update_many(
         overdue_query,
@@ -126,6 +128,11 @@ async def get_customer_debits(
             {"firm_id": None},
             {"firm_id": {"$exists": False}},
         ]
+
+    # SOFT DELETE: Exclude soft-deleted debit records
+    query["$and"] = [
+        {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+    ]
 
     # SOFT DELETE: Exclude debits whose customer was soft-deleted (unless explicitly requested by admin)
     if not include_deleted_customers:
@@ -195,8 +202,11 @@ async def record_debit_payment(
                 detail=f"Payment with this idempotency key already exists. Original payment ID: {existing_payment['id']}"
             )
 
-    # Get debit
-    debit = await database.db.customer_debits.find_one({"id": debit_id})
+    # Get debit — exclude soft-deleted records
+    debit = await database.db.customer_debits.find_one({
+        "id": debit_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    })
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -296,7 +306,10 @@ async def update_customer_debit(
 ):
     """Update customer debit entry (supports partial updates)"""
 
-    existing_debit = await database.db.customer_debits.find_one({"id": debit_id})
+    existing_debit = await database.db.customer_debits.find_one({
+        "id": debit_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    })
     if not existing_debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -408,8 +421,11 @@ async def delete_customer_debit(
                 "requires_approval": True
             }
 
-    # Admin or approved user can delete directly
-    debit = await database.db.customer_debits.find_one({"id": debit_id})
+    # Admin or approved user can soft-delete directly — exclude already-deleted records
+    debit = await database.db.customer_debits.find_one({
+        "id": debit_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    })
     if not debit:
         raise HTTPException(status_code=404, detail="Customer debit not found")
 
@@ -449,9 +465,31 @@ async def delete_customer_debit(
                 detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Only admin can delete debits with payments."
             )
 
-    # Delete debit
-    result = await database.db.customer_debits.delete_one({"id": debit_id})
-    if result.deleted_count == 0:
+    # SOFT DELETE: Never hard-delete financial records — mark with deleted_at timestamp
+    soft_delete_result = await database.db.customer_debits.update_one(
+        {"id": debit_id},
+        {"$set": {
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": current_user.get("username")
+        }}
+    )
+    if soft_delete_result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Customer debit not found")
+
+    # AUDIT LOG: Debit soft-deleted (financial mutation)
+    await create_audit_log(
+        action="delete",
+        resource_type="customer_debit",
+        resource_id=debit_id,
+        user=current_user,
+        details={
+            "customer_id": debit.get("customer_id"),
+            "customer_name": debit.get("customer_name"),
+            "debit_amount": debit.get("debit_amount"),
+            "remaining_amount": debit.get("remaining_amount"),
+            "payments_deleted": payments_count if is_admin else 0,
+            "soft_delete": True
+        }
+    )
 
     return {"message": "Customer debit deleted successfully", "payments_deleted": payments_count if is_admin else 0}

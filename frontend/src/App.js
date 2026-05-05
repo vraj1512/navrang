@@ -201,7 +201,7 @@ function App() {
             <Route
               path="/orders/hub-dashboard"
               element={
-                <ProtectedRoute requiredModules={['orders']}>
+                <ProtectedRoute requiredRoles={['admin']}>
                   <OrderHubDashboard />
                 </ProtectedRoute>
               }
@@ -211,7 +211,7 @@ function App() {
             <Route
               path="/operations/hub-dashboard"
               element={
-                <ProtectedRoute requiredModules={['jewellery']}>
+                <ProtectedRoute requiredRoles={['admin']}>
                   <OperationsHubDashboard />
                 </ProtectedRoute>
               }
@@ -221,7 +221,7 @@ function App() {
             <Route
               path="/analytics/hub-dashboard"
               element={
-                <ProtectedRoute requiredModules={['reports']}>
+                <ProtectedRoute requiredRoles={['admin']}>
                   <AnalyticsHubDashboard />
                 </ProtectedRoute>
               }
@@ -656,7 +656,7 @@ function App() {
             <Route
               path="/trash"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRoles={['admin']}>
                   <Trash />
                 </ProtectedRoute>
               }

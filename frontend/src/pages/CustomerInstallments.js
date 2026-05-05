@@ -358,7 +358,6 @@ const CustomerInstallments = () => {
       } else {
         delete payload.custom_interval_days;
       }
-      payload.firm_id = currentFirmId;
       await post('/installment-plans', payload);
 
       setPlanForm({
@@ -442,7 +441,6 @@ const CustomerInstallments = () => {
         payment_method: paymentForm.payment_method || 'cash',
         notes: paymentForm.notes || '',
         idempotency_key: `${paymentForm.plan_id}-${paymentForm.amount}-${paymentForm.payment_date}-${Date.now()}`,
-        firm_id: currentFirmId,
       });
 
       // Save form values BEFORE clearing (needed for voucher)
@@ -526,7 +524,6 @@ const CustomerInstallments = () => {
         debit_amount: parseFloat(debitForm.total_amount),
         description: debitForm.description || 'Jewelry purchase',
         due_date: debitForm.due_date,
-        firm_id: currentFirmId,
       });
 
       let debitObject = debitResponse.data?.debit || debitResponse.data;
