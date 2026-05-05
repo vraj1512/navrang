@@ -366,34 +366,59 @@ const NotificationCenter = () => {
                                     }
                                   </div>
 
-                                  {/* Type icon */}
-                                  <div className={`w-9 h-9 rounded-xl flex-shrink-0 grid place-items-center ${
-                                    isSettlement ? 'bg-purple-50 dark:bg-purple-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'
-                                  }`}>
-                                    {isSettlement
-                                      ? <HandCoins size={16} className="text-purple-600 dark:text-purple-400" />
-                                      : <Sparkles size={16} className="text-emerald-600 dark:text-emerald-400" />
-                                    }
-                                  </div>
+                                  {/* Type icon — bigger, colour-coded by subtype */}
+                                  {(() => {
+                                    const sType = approval.data.settlement_type || '';
+                                    const isMoney = sType === 'money';
+                                    const isFine  = sType === 'fine_metal';
+                                    const isRateCut = sType === 'rate_cut';
+                                    const iconBg = isSettlement
+                                      ? (isMoney ? 'bg-blue-50 dark:bg-blue-500/10' : isFine ? 'bg-amber-50 dark:bg-amber-500/10' : 'bg-purple-50 dark:bg-purple-500/10')
+                                      : 'bg-emerald-50 dark:bg-emerald-500/10';
+                                    const iconColor = isSettlement
+                                      ? (isMoney ? 'text-blue-600 dark:text-blue-400' : isFine ? 'text-amber-600 dark:text-amber-400' : 'text-purple-600 dark:text-purple-400')
+                                      : 'text-emerald-600 dark:text-emerald-400';
+                                    return (
+                                      <div className={`w-10 h-10 rounded-xl flex-shrink-0 grid place-items-center ${iconBg}`}>
+                                        {isSettlement
+                                          ? (isMoney ? <IndianRupee size={18} className={iconColor} />
+                                                     : isFine ? <Sparkles size={18} className={iconColor} />
+                                                     : <HandCoins size={18} className={iconColor} />)
+                                          : <Sparkles size={18} className={iconColor} />
+                                        }
+                                      </div>
+                                    );
+                                  })()}
 
                                   {/* Main info */}
                                   <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide ${
-                                        isSettlement
-                                          ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400'
-                                          : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                      }`}>
-                                        {isSettlement ? 'Settlement' : 'Jewellery Entry'}
+                                    {/* Type label — clear, big */}
+                                    {(() => {
+                                      const sType = approval.data.settlement_type || '';
+                                      let label, labelCls;
+                                      if (isSettlement) {
+                                        if (sType === 'money')      { label = '💰 Money Payment';  labelCls = 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400'; }
+                                        else if (sType === 'fine_metal') { label = '🔶 Fine Metal';  labelCls = 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'; }
+                                        else if (sType === 'rate_cut')   { label = '📊 Rate Cut';    labelCls = 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400'; }
+                                        else { label = 'Settlement'; labelCls = 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400'; }
+                                      } else {
+                                        label = `💎 Jewellery Entry · ${itemCount} item${itemCount !== 1 ? 's' : ''}`;
+                                        labelCls = 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400';
+                                      }
+                                      return (
+                                        <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-lg mb-1 ${labelCls}`}>{label}</span>
+                                      );
+                                    })()}
+                                    <h3 className="text-[15px] font-bold text-gray-900 dark:text-white truncate">{supplierName}</h3>
+                                    {/* Amount — large + clear */}
+                                    <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+                                      <span className="text-[18px] font-bold text-gray-900 dark:text-white font-mono leading-none">
+                                        {formatAmount(approval.data, approval.type)}
                                       </span>
-                                      <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono">…{approval.id.slice(-6)}</span>
-                                    </div>
-                                    <h3 className="text-[14px] font-bold text-gray-900 dark:text-white truncate">{supplierName}</h3>
-                                    <div className="flex items-center gap-3 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                                      <span className="font-semibold text-gray-700 dark:text-gray-300">{formatAmount(approval.data, approval.type)}</span>
-                                      {!isSettlement && itemCount > 0 && <span>{itemCount} item{itemCount !== 1 ? 's' : ''}</span>}
-                                      {isSettlement && approval.data.settlement_type && (
-                                        <span className="capitalize">{approval.data.settlement_type.replace('_', ' ')}</span>
+                                      {approval.data.mode && (
+                                        <span className="text-[11px] text-gray-500 dark:text-gray-400 bg-slate-100 dark:bg-white/5 px-1.5 py-0.5 rounded">
+                                          {approval.data.mode}
+                                        </span>
                                       )}
                                     </div>
                                   </div>
@@ -488,31 +513,53 @@ const NotificationCenter = () => {
                                   </div>
                                 )}
 
-                                {/* Action buttons */}
+                                {/* ── Always-visible: image buttons + PDF ── */}
+                                {(allImages.length > 0 || (!isSettlement && (approval.data.items || []).some(i => i.jewellery_image))) && (
+                                  <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-white/[0.06]">
+                                    {allImages.map((img, i) => (
+                                      <button key={i} onClick={() => viewImage(img, `Voucher${allImages.length > 1 ? ` ${i + 1}` : ''}`)}
+                                        className="flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors border border-indigo-200 dark:border-indigo-500/30">
+                                        <Eye size={12} /> 📄 Voucher{allImages.length > 1 ? ` ${i + 1}` : ''}
+                                      </button>
+                                    ))}
+                                    {!isSettlement && (approval.data.items || []).filter(i => i.jewellery_image).map((item, i) => (
+                                      <button key={`j${i}`} onClick={() => viewImage(item.jewellery_image, `Jewellery Photo${i > 0 ? ` ${i + 1}` : ''}`)}
+                                        className="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors border border-emerald-200 dark:border-emerald-500/30">
+                                        <Eye size={12} /> 💎 Photo{i > 0 ? ` ${i + 1}` : ''}
+                                      </button>
+                                    ))}
+                                    {isSettlement && (
+                                      <button onClick={() => downloadSettlementPDF(approval.data.id || approval.id)}
+                                        className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors">
+                                        <Download size={12} /> PDF Voucher
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* ── Action buttons ── */}
                                 <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
                                   <button
                                     onClick={() => handleApprove(approval.id)}
-                                    className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                                    className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors"
                                   >
-                                    <CheckCircle size={12} /> Approve
+                                    <CheckCircle size={14} /> Approve
                                   </button>
                                   <button
                                     onClick={() => openEditModal(approval)}
-                                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
                                   >
                                     <Edit2 size={12} /> Edit &amp; Approve
                                   </button>
                                   <button
                                     onClick={() => { setSelectedApproval(approval); setShowRejectModal(true); }}
-                                    className="flex items-center gap-1.5 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-500/30 transition-colors"
+                                    className="flex items-center gap-1.5 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold px-3 py-2 rounded-lg border border-red-200 dark:border-red-500/30 transition-colors"
                                   >
                                     <XCircle size={12} /> Reject
                                   </button>
-                                  {!expanded && (
-                                    <button onClick={() => toggleExpanded(approval.id)} className="flex items-center gap-1 text-gray-400 text-xs ml-auto">
-                                      <ChevronDown size={12} /> Details
-                                    </button>
-                                  )}
+                                  <button onClick={() => toggleExpanded(approval.id)} className="flex items-center gap-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xs ml-auto">
+                                    {expanded ? <><ChevronUp size={12} /> Less</> : <><ChevronDown size={12} /> Details</>}
+                                  </button>
                                 </div>
                               </div>
                             </div>
