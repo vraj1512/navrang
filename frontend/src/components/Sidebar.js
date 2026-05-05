@@ -301,8 +301,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         >
           <span
             className={[
-              'text-[9px] font-mono transition-colors',
-              isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-600',
+              'text-[10px] font-mono transition-colors',
+              isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-400',
             ].join(' ')}
           >
             {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
