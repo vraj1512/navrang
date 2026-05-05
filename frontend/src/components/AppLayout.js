@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
+import BottomNavigation from './BottomNavigation';
 
 /**
- * AppLayout — wraps pages that need the dark sidebar.
- * On mobile: sidebar is a slide-out drawer triggered via the
- * 'navrang:open-sidebar' custom event (fired by BottomNavigation's Menu tab).
- * On desktop: sidebar is permanent.
+ * AppLayout — wraps pages that need the sidebar + bottom nav.
+ * Desktop: permanent sidebar on the left.
+ * Mobile:  sidebar is a slide-out drawer (triggered by BottomNavigation's Menu tab
+ *          via the 'navrang:open-sidebar' custom event). BottomNavigation shows at bottom.
  */
 export default function AppLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -28,9 +29,13 @@ export default function AppLayout({ children }) {
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <main className="flex-1 min-w-0 overflow-auto">
+      {/* pb-16 reserves space for the bottom nav bar on mobile */}
+      <main className="flex-1 min-w-0 overflow-auto pb-16 md:pb-0">
         {children}
       </main>
+
+      {/* Mobile bottom navigation — hidden on md+ (sidebar takes over) */}
+      <BottomNavigation />
     </div>
   );
 }
