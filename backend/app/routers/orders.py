@@ -551,7 +551,7 @@ async def get_order(
 
         # Check if karigar is assigned to any item in this order
         for item in order.get("items", []):
-            if item.get("karigar_id") == karigar_id:
+            if item.get("assigned_karigar_id") == karigar_id:
                 is_assigned = True
                 break
 
@@ -616,7 +616,7 @@ async def get_order_by_number(
 
         # Check if karigar is assigned to any item in this order
         for item in order.get("items", []):
-            if item.get("karigar_id") == karigar_id:
+            if item.get("assigned_karigar_id") == karigar_id:
                 is_assigned = True
                 break
 
@@ -766,13 +766,17 @@ async def update_order(
         }
         old_status = existing["status"]
         new_status = order_data.status
-        
+
         if new_status not in valid_transitions.get(old_status, []):
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid status transition from '{old_status}' to '{new_status}'. Use the dedicated status update endpoint for complex transitions."
             )
-        
+
+        # FIX 4: Release inventory when transitioning to cancelled
+        if new_status == "cancelled":
+            await release_inventory_for_order(order_id, current_user)
+
         status_entry = {
             "status": order_data.status,
             "timestamp": get_ist_now_isoformat(),
@@ -1828,7 +1832,9 @@ async def confirm_delivery(
 
 
 @router.get("/orders/analytics/sales-report")
+@limiter.limit("10/minute")
 async def get_sales_analytics(
+    request: Request,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     firm_id: Optional[str] = Query("NJ"),
@@ -1950,7 +1956,9 @@ async def get_sales_analytics(
 
 
 @router.get("/orders/analytics/pending-collections")
+@limiter.limit("10/minute")
 async def get_pending_collections(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
@@ -2302,6 +2310,18 @@ async def mark_item_complete(
     order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+
+    # FIX 2: Karigar ownership check — karigars can only complete their own assigned items
+    if current_user.get("role") == UserRole.KARIGAR:
+        target_item = next((item for item in order.get("items", []) if item["id"] == item_id), None)
+        if target_item is None:
+            raise HTTPException(status_code=404, detail="Item not found in order")
+        karigar_id = current_user.get("id")
+        if target_item.get("assigned_karigar_id") != karigar_id:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only mark your own assigned items as complete."
+            )
 
     items = order["items"]
     for i, item in enumerate(items):
@@ -2697,7 +2717,7 @@ async def get_order_today_stats(
 @router.post("/orders/{order_id}/clone", status_code=201)
 async def clone_order(
     order_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
     Clone an existing order into a new one.

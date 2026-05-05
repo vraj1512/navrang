@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
+import apiClient from '../../utils/api';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -70,7 +71,11 @@ export default function InvoiceCard({ invoice, onRefresh }) {
     const newSubtotal = computed.reduce((sum, it) => sum + (it.total_price || 0), 0);
     const disc = detail?.discount_amount || invoice.discount_amount || 0;
     const adv = detail?.advance_amount || invoice.advance_amount || 0;
-    const newGrandTotal = Math.max(0, newSubtotal - disc);
+    const taxDetails = detail?.tax_details || {};
+    const cgst = parseFloat(taxDetails.cgst_amount) || 0;
+    const sgst = parseFloat(taxDetails.sgst_amount) || 0;
+    const igst = parseFloat(taxDetails.igst_amount) || 0;
+    const newGrandTotal = Math.max(0, newSubtotal - disc + cgst + sgst + igst);
     const newBalanceDue = Math.max(0, newGrandTotal - adv);
     setBusy(true);
     try {
@@ -103,12 +108,20 @@ export default function InvoiceCard({ invoice, onRefresh }) {
   const finalize = async () => {
     if (!window.confirm('Finalize? Assigns permanent invoice number.')) return;
     setBusy(true);
-    try { await put(`/invoices/${invoice.id}/finalize`); toast.success('Finalized!'); onRefresh?.(); }
+    try {
+      const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString();
+      await apiClient.put(`/invoices/${invoice.id}/finalize`, {}, { headers: { 'Idempotency-Key': idempKey } });
+      toast.success('Finalized!'); onRefresh?.();
+    }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
   const convert = async () => {
     setBusy(true);
-    try { const r = await put(`/invoices/${invoice.id}/finalize`); toast.success(`Converted! ${(r.data||r).invoice_number}`); onRefresh?.(); }
+    try {
+      const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString();
+      const r = await apiClient.put(`/invoices/${invoice.id}/finalize`, {}, { headers: { 'Idempotency-Key': idempKey } });
+      toast.success(`Converted! ${(r.data||r).invoice_number}`); onRefresh?.();
+    }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
   const remove = async () => {

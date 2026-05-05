@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
-import { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
@@ -193,6 +193,9 @@ export default function POS() {
   const [editIdx, setEditIdx] = useState(null);
   const [barcode, setBarcode] = useState('');
   const barcodeRef = useRef(null);
+  // Stable idempotency key per checkout session — generated once on first finalize attempt,
+  // reused on any retry within the same session, cleared after success or reset.
+  const finalizeKeyRef = useRef(null);
   const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
   const [discountMode, setDiscountMode] = useState('amount');
   const [discountAmt, setDiscountAmt] = useState('');
@@ -524,7 +527,18 @@ export default function POS() {
       } else {
         const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id;
       }
-      const fr = await put(`/invoices/${invoiceId}/finalize`); const f = fr.data || fr;
+      // Generate a stable idempotency key once per checkout session.
+      // On double-tap / retry the same key is reused so the backend deduplicates safely.
+      if (!finalizeKeyRef.current) {
+        finalizeKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+      }
+      const fr = await apiClient.put(
+        `/invoices/${invoiceId}/finalize?firm_id=${encodeURIComponent(getApiFirmId())}`,
+        {},
+        { headers: { 'Idempotency-Key': finalizeKeyRef.current } }
+      );
+      const f = fr.data || fr;
+      finalizeKeyRef.current = null; // clear so a brand-new bill gets a fresh key
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
     } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
     finally { setSubmitting(false); }
@@ -591,7 +605,7 @@ export default function POS() {
     window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
   };
   const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
-  const reset = () => { clearDraft(); setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };

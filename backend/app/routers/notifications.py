@@ -10,57 +10,78 @@ import logging
 from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
+from app.utils.audit import create_audit_log
 
 router = APIRouter()
 
 
 @router.delete("/notifications/reset")
 async def reset_notifications(
+    firm_id: str = Query("NJ", description="Firm ID (NJ or IE1) — only reminders for this firm are deleted"),
     clear_approvals: bool = Query(False, description="Also clear processed approvals (approved/rejected)"),
-    clear_reminders: bool = Query(True, description="Clear all payment reminders"),
-    clear_order_reminders: bool = Query(True, description="Clear all order reminders"),
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    clear_reminders: bool = Query(True, description="Clear payment reminders for the specified firm"),
+    clear_order_reminders: bool = Query(True, description="Clear order reminders for the specified firm"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
-    Reset/clear old notifications from the system.
-    
+    Reset/clear old notifications from the system, scoped to the specified firm.
+
     This will:
-    - Clear all payment_reminders (scheduler will regenerate fresh ones)
-    - Clear all order_reminders (scheduler will regenerate fresh ones)
-    - Optionally clear processed approvals (approved/rejected only, NOT pending)
-    
+    - Clear payment_reminders for the given firm (scheduler will regenerate fresh ones)
+    - Clear order_reminders for the given firm (scheduler will regenerate fresh ones)
+    - Optionally clear processed approvals (approved/rejected only, NOT pending; firm-agnostic)
+
     Use this when notifications are stale or you want a fresh start.
     """
     try:
+        # Build firm-scoped filter — never wipe across all firms at once
+        if firm_id == "NJ":
+            firm_query = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        else:
+            firm_query = {"firm_id": firm_id}
+
         results = {
             "payment_reminders_deleted": 0,
             "order_reminders_deleted": 0,
             "approvals_deleted": 0
         }
-        
+
         if clear_reminders:
-            result = await database.db.payment_reminders.delete_many({})
+            result = await database.db.payment_reminders.delete_many(firm_query)
             results["payment_reminders_deleted"] = result.deleted_count
-            logging.info(f"Cleared {result.deleted_count} payment reminders")
-        
+            logging.info(f"Cleared {result.deleted_count} payment reminders for firm {firm_id}")
+
         if clear_order_reminders:
-            result = await database.db.order_reminders.delete_many({})
+            result = await database.db.order_reminders.delete_many(firm_query)
             results["order_reminders_deleted"] = result.deleted_count
-            logging.info(f"Cleared {result.deleted_count} order reminders")
-        
+            logging.info(f"Cleared {result.deleted_count} order reminders for firm {firm_id}")
+
         if clear_approvals:
             result = await database.db.pending_approvals.delete_many({
                 "status": {"$in": ["approved", "rejected"]}
             })
             results["approvals_deleted"] = result.deleted_count
             logging.info(f"Cleared {result.deleted_count} processed approvals")
-        
+
+        await create_audit_log(
+            action="notifications_reset",
+            resource_type="notifications",
+            resource_id="bulk",
+            user=current_user,
+            details={
+                "firm_id": firm_id,
+                "payment_reminders_deleted": results["payment_reminders_deleted"],
+                "order_reminders_deleted": results["order_reminders_deleted"],
+                "approvals_deleted": results["approvals_deleted"],
+            }
+        )
+
         return {
             "success": True,
-            "message": "Notifications reset successfully. Scheduler will regenerate fresh reminders.",
+            "message": f"Notifications reset successfully for firm {firm_id}. Scheduler will regenerate fresh reminders.",
             "deleted": results
         }
-        
+
     except Exception as e:
         logging.error(f"Error resetting notifications: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to reset notifications: {str(e)}")

@@ -1811,7 +1811,13 @@ async def get_invoice_html(
     # ── Template context ──
     ctx = {
         "inv": {
-            "invoice_number": invoice.get("invoice_number") or "DRAFT",
+            # For quotation format use the quotation_number; never show "DRAFT" on a quotation.
+            "quotation_number": invoice.get("quotation_number") or "",
+            "invoice_number": (
+                invoice.get("quotation_number") or ""
+                if format == "quotation"
+                else (invoice.get("invoice_number") or "DRAFT")
+            ),
             "invoice_date": invoice_date,
             "customer_display_name": customer_display_name,
             "customer_father_name": father_name,
