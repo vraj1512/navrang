@@ -6,6 +6,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import NotificationSystem from '../components/NotificationSystem';
 import ActivityFeed from '../components/dashboard/ActivityFeed';
+import ApprovalsWidget from '../components/dashboard/ApprovalsWidget';
 import GlobalSearch from '../components/GlobalSearch';
 import BiometricSetupModal from '../components/BiometricSetupModal';
 import BiometricSettings from '../components/BiometricSettings';
@@ -473,6 +474,9 @@ const Dashboard = () => {
                 </div>
               </div>
             )}
+
+            {/* APPROVALS WIDGET — shown to admins only */}
+            {isAdmin() && <ApprovalsWidget />}
 
             {/* HUB DASHBOARDS — collapsed by default to reduce dashboard clutter */}
             {hubDashboards.length > 0 && (
