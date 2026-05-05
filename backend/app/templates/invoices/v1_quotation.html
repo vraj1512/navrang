@@ -1,0 +1,504 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<title>{{ inv.invoice_number }} — Navrang Jewellers GST Quotation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&amp;family=Inter+Tight:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  /* ------- Tokens ------- */
+  :root{
+    --paper:        #FDFAF3;
+    --paper-edge:   #F4EEDF;
+    --ink:          #1F1612;
+    --ink-soft:     #5C4A3F;
+    --ink-mute:     #8A7565;
+    --maroon:       #5C0E1B;
+    --maroon-soft:  #7A1F2E;
+    --gold:         #B58A3A;
+    --gold-soft:    #D9B97A;
+    --row-alt:      #F7F0DF;
+    --rule:         #D9C9A8;
+    --balance:      #8A1414;
+    --paid:         #1F6A3F;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:#E8E2D2;
+    font-family:'Inter Tight', system-ui, sans-serif;
+    color:var(--ink);
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+    font-feature-settings:"ss01","cv02","tnum";
+  }
+  /* ------- Page (A4) — fixed height, single page ------- */
+  .sheet{
+    width:210mm; height:297mm;
+    margin:18px auto;
+    background:var(--paper);
+    position:relative;
+    padding:7mm 9mm 6mm 9mm;
+    box-shadow:0 2px 6px rgba(0,0,0,.08), 0 22px 60px rgba(50,30,10,.18);
+    display:flex; flex-direction:column;
+    background-image:
+      radial-gradient(rgba(120,80,30,0.025) 1px, transparent 1px),
+      radial-gradient(rgba(120,80,30,0.018) 1px, transparent 1px);
+    background-size: 3px 3px, 7px 7px;
+    background-position: 0 0, 1px 2px;
+    overflow:hidden;
+  }
+  .sheet > *{ position:relative; z-index:2; }
+  /* ------- Watermark ------- */
+  .watermark{position:absolute;inset:0;z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .watermark .wm-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-22deg);opacity:0.04;}
+  .watermark .wm-logo{width:130mm;height:130mm;object-fit:contain;filter:grayscale(0.2) sepia(0.4) saturate(1.1) brightness(0.9);}
+  .watermark .wm-name{margin-top:-8mm;font-family:'Cormorant Garamond';font-weight:600;font-size:64pt;color:var(--maroon);letter-spacing:0.04em;line-height:1;white-space:nowrap;}
+  .watermark .wm-name em{font-style:italic;font-weight:500;color:var(--ink);}
+  .watermark .wm-tag{margin-top:4mm;font-family:'Inter Tight';font-weight:500;font-size:9pt;letter-spacing:0.6em;text-transform:uppercase;color:var(--gold);}
+  .watermark-tile{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:repeating-linear-gradient(-22deg,transparent 0,transparent 38mm,rgba(181,138,58,0.05) 38mm,rgba(181,138,58,0.05) 39mm,transparent 39mm,transparent 76mm);}
+  /* corners */
+  .corner{position:absolute;width:22mm;height:22mm;pointer-events:none;}
+  .corner svg{width:100%;height:100%;display:block;}
+  .corner.tl{top:6mm;left:6mm;}
+  .corner.tr{top:6mm;right:6mm;transform:scaleX(-1);}
+  .corner.bl{bottom:6mm;left:6mm;transform:scaleY(-1);}
+  .corner.br{bottom:6mm;right:6mm;transform:scale(-1,-1);}
+  /* ------- Masthead ------- */
+  .masthead{display:grid;grid-template-columns:1.15fr 1fr;gap:8mm;align-items:start;padding-bottom:2mm;border-bottom:1px solid var(--rule);position:relative;}
+  .masthead::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:var(--gold-soft);}
+  .brand-eyebrow{font-family:'Inter Tight';font-weight:500;font-size:8.5pt;letter-spacing:0.34em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:8px;}
+  .brand-eyebrow .est{color:var(--ink-mute);letter-spacing:0.28em;}
+  .brand-name{font-family:'Cormorant Garamond';font-weight:600;font-size:24pt;line-height:0.95;margin:2px 0 1px;color:var(--maroon);letter-spacing:-0.005em;}
+  .brand-tag{font-family:'Cormorant Garamond';font-style:italic;font-weight:400;font-size:9pt;color:var(--ink-soft);margin-top:1mm;}
+  .brand-meta{margin-top:1.4mm;font-size:7.2pt;line-height:1.3;color:var(--ink-soft);max-width:100mm;}
+  .brand-meta strong{color:var(--ink);font-weight:600;}
+  .brand-meta .row{display:flex;gap:6px;}
+  .brand-meta .row + .row{margin-top:0.6mm !important;}
+  .brand-meta .row .lbl{width:18mm;flex:none;color:var(--ink-mute);font-size:6.6pt;letter-spacing:0.14em;text-transform:uppercase;padding-top:1px;}
+  /* doc meta */
+  .doc-meta{text-align:right;padding-top:2mm;}
+  .doc-kicker{font-family:'Inter Tight';font-weight:500;font-size:8pt;letter-spacing:0.36em;text-transform:uppercase;color:var(--gold);}
+  .doc-title{font-family:'Cormorant Garamond';font-weight:600;font-size:18pt;color:var(--ink);line-height:1;margin-top:1.5mm;letter-spacing:0.005em;}
+  .doc-title .amp{font-style:italic;font-weight:500;color:var(--maroon);}
+  .doc-grid{margin-top:2mm;display:grid;grid-template-columns:1fr 1fr;gap:1.4mm 4mm;text-align:left;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:1.4mm 0;}
+  .doc-grid .cell .lbl{font-size:6pt;letter-spacing:0.16em;text-transform:uppercase;color:var(--ink-mute);margin-bottom:0.3mm;white-space:nowrap;}
+  .doc-grid .cell .val{font-family:'JetBrains Mono';font-size:7.6pt;font-weight:500;color:var(--ink);white-space:nowrap;}
+  .doc-grid .cell.full{grid-column:1/-1;}
+  .doc-grid .cell .val.maroon{color:var(--maroon);font-weight:600;}
+  /* ------- Bill To / From ------- */
+  .parties{display:grid;grid-template-columns:1.1fr 1fr;gap:8mm;margin-top:2mm;}
+  .party-card{border:1px solid var(--rule);padding:3mm 4mm 1.8mm 4mm;position:relative;background:rgba(255,253,244,0.5);}
+  .party-card .kicker{position:absolute;top:-8px;left:5mm;background:var(--paper);padding:0 6px;font-size:7.5pt;letter-spacing:0.32em;text-transform:uppercase;color:var(--gold);font-weight:600;}
+  .party-name{font-family:'Cormorant Garamond';font-weight:600;font-size:12pt;color:var(--ink);line-height:1.1;letter-spacing:0.005em;}
+  .party-sub{font-size:7.6pt;color:var(--ink-mute);margin-top:0.4mm;font-style:italic;}
+  .party-lines{margin-top:0.8mm;font-size:7.4pt;color:var(--ink-soft);line-height:1.25;}
+  .party-lines .field{display:flex;gap:6px;border-top:1px dotted var(--rule);padding:0.4mm 0;}
+  .party-lines .field:first-child{border-top:0;padding-top:0;}
+  .party-lines .field .lbl{width:22mm;flex:none;color:var(--ink-mute);font-size:6.6pt;letter-spacing:0.14em;text-transform:uppercase;padding-top:1px;}
+  .party-lines .field .val{font-family:'JetBrains Mono';font-size:7.8pt;color:var(--ink);font-weight:500;}
+  .party-lines .field .val.long{font-family:'Inter Tight';font-weight:400;}
+  /* ------- Items ------- */
+  .items-wrap{margin-top:2mm;}
+  .items-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm;}
+  .items-title h3{margin:0;font-family:'Cormorant Garamond';font-weight:600;font-size:11pt;color:var(--maroon);letter-spacing:0.01em;}
+  .items-title .stats{font-size:7.5pt;letter-spacing:0.22em;text-transform:uppercase;color:var(--ink-mute);}
+  .items-title .stats b{color:var(--ink);font-weight:600;}
+  table.items{width:100%;border-collapse:collapse;font-size:8pt;}
+  table.items thead th{text-align:left;font-family:'Inter Tight';font-weight:600;font-size:6.6pt;letter-spacing:0.16em;text-transform:uppercase;color:var(--maroon);padding:1mm 1.4mm;border-top:1.2px solid var(--maroon);border-bottom:1px solid var(--gold);background:transparent;vertical-align:bottom;white-space:nowrap;}
+  table.items thead th.num{text-align:right;}
+  table.items thead th.ctr{text-align:center;}
+  table.items thead th .sub{display:block;font-weight:400;color:var(--ink-mute);font-size:6.4pt;letter-spacing:0.18em;margin-top:1px;}
+  table.items tbody tr.item-row td{padding:0.4mm 1.4mm 0.2mm;border-bottom:1px dotted var(--rule);vertical-align:top;}
+  table.items tbody tr.sub-row td{padding:0 1.4mm 0.4mm;border-bottom:1px solid var(--rule);color:var(--ink-mute);font-size:6.4pt;}
+  table.items tbody tr.item-row:nth-child(4n+1) td{background:var(--row-alt);}
+  table.items tbody tr.sub-row:nth-child(4n+2) td{background:var(--row-alt);}
+  td.num,td.ctr{font-family:'JetBrains Mono';}
+  td.num{text-align:right;font-weight:500;}
+  td.ctr{text-align:center;}
+  td.idx{font-family:'Cormorant Garamond';font-style:italic;font-weight:500;font-size:9.5pt;color:var(--maroon);width:6mm;}
+  td.desc{width:56mm;}
+  td.desc .name{font-weight:600;color:var(--ink);font-family:'Inter Tight';font-size:8.2pt;letter-spacing:0.005em;}
+  td.desc .meta{margin-top:0.2mm;color:var(--ink-mute);font-size:6.4pt;font-family:'Inter Tight';font-weight:400;line-height:1.25;}
+  .pill{display:inline-flex;align-items:center;gap:3px;font-family:'JetBrains Mono';font-weight:500;font-size:6pt;border:0.6px solid var(--gold);color:var(--maroon);padding:0.3mm 1.2mm;margin-right:2px;background:rgba(255,255,255,0.4);letter-spacing:0.04em;text-transform:uppercase;}
+  .pill.solid{background:var(--maroon);color:#fff;border-color:var(--maroon);}
+  /* Addon lines (compact horizontal) */
+  .addons-wrap{display:flex;flex-wrap:wrap;padding:0.3mm 0 0 4mm;border-top:1px dotted var(--rule);margin-top:0.3mm;column-gap:5mm;row-gap:0;}
+  .addon{display:inline-flex;gap:4mm;align-items:baseline;margin-right:5mm;font-size:6.4pt;color:var(--ink-soft);line-height:1.3;}
+  .addon:first-of-type{margin-top:0;}
+  .addon .a-name{font-family:'Inter Tight';font-weight:500;color:var(--ink);font-style:italic;}
+  .addon .a-calc{font-family:'JetBrains Mono';font-weight:400;color:var(--ink-mute);font-size:6.4pt;}
+  .addon .a-amt{font-family:'JetBrains Mono';font-weight:600;color:var(--maroon);font-size:6.8pt;}
+  tr.totals-row td{border-top:1.2px solid var(--maroon)!important;border-bottom:1px solid var(--gold)!important;padding:1mm 1.4mm!important;background:transparent!important;font-family:'Inter Tight';font-weight:600;font-size:7pt;letter-spacing:0.14em;text-transform:uppercase;color:var(--maroon);}
+  tr.totals-row td.num{font-family:'JetBrains Mono';font-size:8.2pt;color:var(--ink);font-weight:600;letter-spacing:0;}
+  /* ------- Summary ------- */
+  /* margin-top:auto pushes summary + trust + signoff + footrule to the bottom
+     of the sheet when items are few (1-2). With many items (5+), items table
+     naturally pushes summary down — the gap collapses to 0. */
+  .summary{margin-top:auto;padding-top:2mm;display:grid;grid-template-columns:1.05fr 0.95fr;gap:6mm;}
+  .left-stack{display:flex;flex-direction:column;gap:1.6mm;}
+  .note-card{border:1px solid var(--rule);padding:1.4mm 4mm;position:relative;}
+  .note-card .kicker{position:absolute;top:-8px;left:5mm;background:var(--paper);padding:0 6px;font-size:7.2pt;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold);font-weight:600;}
+  .words{font-family:'Cormorant Garamond';font-style:italic;font-weight:500;font-size:8.4pt;color:var(--ink);line-height:1.2;}
+  .words .amt{color:var(--maroon);font-weight:600;font-style:normal;font-family:'Cormorant Garamond';}
+  .pay-table{width:100%;border-collapse:collapse;font-size:7.4pt;}
+  .pay-table th{text-align:left;font-weight:600;color:var(--maroon);font-size:6.2pt;letter-spacing:0.18em;text-transform:uppercase;padding:1mm 1.6mm;border-bottom:1px solid var(--rule);}
+  .pay-table th.num{text-align:right;}
+  .pay-table td{padding:0.4mm 1.6mm;border-bottom:1px dotted var(--rule);color:var(--ink-soft);}
+  .pay-table td.num{text-align:right;font-family:'JetBrains Mono';color:var(--ink);font-weight:500;}
+  .pay-table td.mode{font-weight:500;color:var(--ink);}
+  .pay-table td.ref{font-family:'JetBrains Mono';font-size:7.6pt;color:var(--ink-mute);}
+  .terms{font-size:6pt;color:var(--ink-mute);line-height:1.35;}
+  .terms ol{margin:0;padding-left:11px;}
+  .terms li{margin-bottom:0.2mm;}
+  .terms li b{color:var(--ink-soft);font-weight:600;}
+  /* totals */
+  .totals{display:flex;flex-direction:column;}
+  .totals .row{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:0.6mm 0;border-bottom:1px dotted var(--rule);font-size:7.6pt;}
+  .totals .row .k{font-family:'Inter Tight';font-weight:500;color:var(--ink-soft);font-size:7.8pt;letter-spacing:0.06em;}
+  .totals .row .v{font-family:'JetBrains Mono';font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .totals .row.sub .k{font-size:6.8pt;letter-spacing:0.2em;text-transform:uppercase;color:var(--ink-mute);}
+  .totals .row.sub .v{color:var(--ink-soft);font-size:7.6pt;}
+  .totals .row.minus .v{color:var(--maroon);}
+  .totals .row.grand{margin-top:1mm;padding:1.2mm 0 1.2mm;border-top:1.2px solid var(--maroon);border-bottom:1.2px double var(--maroon);}
+  .totals .row.grand .k{font-family:'Cormorant Garamond';font-style:italic;font-weight:600;font-size:12pt;color:var(--maroon);letter-spacing:0;}
+  .totals .row.grand .v{font-family:'JetBrains Mono';font-weight:600;font-size:12pt;color:var(--ink);}
+  .totals .row.bal{margin-top:1mm;padding:1.2mm 3mm;border:0;background:var(--maroon);color:#fff;}
+  .totals .row.bal .k{color:#F4D8AA;font-family:'Inter Tight';font-weight:600;font-size:7.6pt;letter-spacing:0.22em;text-transform:uppercase;}
+  .totals .row.bal .v{color:#fff;font-family:'JetBrains Mono';font-weight:600;font-size:12pt;}
+  .totals .stamp{margin-top:1.6mm;align-self:flex-end;border:1.4px double var(--paid);color:var(--paid);font-family:'Cormorant Garamond';font-weight:600;font-style:italic;font-size:9.5pt;padding:0.8mm 4mm;transform:rotate(-4deg);letter-spacing:0.06em;}
+  /* ------- Trust band ------- */
+  .trust{margin-top:1.4mm;display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:1mm 0;}
+  .trust .item{display:flex;flex-direction:column;gap:1mm;padding:0 2mm;border-left:1px solid var(--rule);}
+  .trust .item:first-child{border-left:0;padding-left:0;}
+  .trust .item .lbl{font-size:6pt;letter-spacing:0.22em;text-transform:uppercase;color:var(--gold);font-weight:600;}
+  .trust .item .v{font-family:'Cormorant Garamond';font-weight:600;font-size:8.4pt;color:var(--ink);line-height:1.1;}
+  .trust .item .v small{font-family:'Inter Tight';font-weight:400;font-size:5.8pt;color:var(--ink-mute);display:block;margin-top:0.2mm;letter-spacing:0;}
+  .hallmark-badge{width:9mm;height:9mm;display:flex;align-items:center;justify-content:center;flex:none;}
+  .hallmark-badge img{width:100%;height:100%;object-fit:contain;display:block;}
+  /* ------- Sign-off ------- */
+  .signoff{margin-top:1.2mm;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6mm;align-items:end;}
+  .signoff .thanks{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;color:var(--maroon);font-size:9.6pt;line-height:1.2;}
+  .signoff .thanks small{display:block;margin-top:0.6mm;font-family:'Inter Tight';font-weight:400;font-size:6.6pt;color:var(--ink-mute);letter-spacing:0.18em;text-transform:uppercase;font-style:normal;}
+  .sigbox{text-align:center;}
+  .sigbox .line{border-top:1px solid var(--ink-soft);padding-top:0.6mm;font-size:6pt;letter-spacing:0.22em;text-transform:uppercase;color:var(--ink-mute);}
+  .sigbox .who{font-family:'Cormorant Garamond';font-style:italic;font-size:8pt;color:var(--ink);margin-top:0.2mm;font-weight:500;}
+  /* foot rule */
+  .footrule{margin-top:1mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold-soft);padding-top:1mm;font-size:5.8pt;color:var(--ink-mute);letter-spacing:0.08em;}
+  .footrule b{color:var(--ink-soft);font-weight:600;}
+  /* Print — white border margin around the cream sheet:
+     0.1" (≈2.54mm) left & right · 0.07" (≈1.78mm) top & bottom */
+  @page{size:A4;margin:0;}
+  @media print{
+    body{background:white;}
+    .sheet{
+      width:calc(210mm - 0.2in);
+      height:calc(297mm - 0.14in);
+      margin:0.07in 0.1in;
+      box-shadow:none;
+      page-break-after:avoid;
+    }
+    .toolbar{display:none!important;}
+  }
+  /* Floating toolbar */
+  .toolbar{position:fixed;top:14px;right:14px;z-index:10;display:flex;gap:8px;background:#1F1612;color:#FDFAF3;padding:8px 10px;border-radius:999px;font-family:'Inter Tight',sans-serif;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;box-shadow:0 8px 20px rgba(0,0,0,0.25);}
+  .toolbar button{background:transparent;color:inherit;border:1px solid rgba(255,255,255,0.18);padding:6px 12px;border-radius:999px;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;}
+  .toolbar button:hover{background:rgba(255,255,255,0.08);}
+  .toolbar .accent{background:#B58A3A;border-color:#B58A3A;color:#1F1612;font-weight:600;}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span style="padding:6px 4px;">Navrang Jewellers · GST Quotation</span>
+  <button class="accent" onclick="window.print()">Print / Save PDF</button>
+</div>
+
+<div class="sheet">
+
+  <!-- Watermark — "QUOTATION" diagonal stamp -->
+  <div class="watermark-tile"></div>
+  <div class="watermark" aria-hidden="true">
+    <div class="wm-stack">
+      <div style="font-family:'Inter Tight';font-weight:800;font-size:72pt;color:var(--maroon);letter-spacing:0.12em;line-height:1;white-space:nowrap;">QUOTATION</div>
+    </div>
+  </div>
+
+  <!-- Decorative corners -->
+  <div class="corner tl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/><path d="M22,4 L22,8 M26,4 L26,8 M4,22 L8,22 M4,26 L8,26"/></g></svg></div>
+  <div class="corner tr"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
+  <div class="corner bl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
+  <div class="corner br"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
+
+  <!-- ============== MASTHEAD ============== -->
+  <header class="masthead">
+    <div>
+      <div class="brand-eyebrow">
+        <span>JUNAGADH · GUJARAT</span>
+        <span style="color:var(--rule);">|</span>
+        <span class="est">Est. 1992</span>
+      </div>
+      <div class="brand-lockup" style="display:flex;align-items:center;gap:4mm;margin-top:4px;">
+        {% if navrang_logo_b64 %}<img src="{{ navrang_logo_b64 }}" alt="Navrang Jewellers" style="width:60px;height:60px;object-fit:contain;flex:none;">{% endif %}
+        <div style="min-width:0;">
+          <div class="brand-name" style="margin:0;white-space:nowrap;">Navrang<span style="font-style:italic;font-weight:500;color:var(--ink);"> Jewellers</span></div>
+          <div class="brand-tag" style="margin-top:1mm;">— Three generations of 22 Karat trust, since 1992 —</div>
+        </div>
+      </div>
+      <div class="brand-meta">
+        <div class="row"><span class="lbl">Showroom</span><span>Opp. COCO Bank, Choksi Bazar,<br>Junagadh — 362 001, Gujarat, India</span></div>
+        <div class="row" style="margin-top:1.5mm;"><span class="lbl">Telephone</span><span>+91 94294 20243 &nbsp;·&nbsp; +91 98982 35406</span></div>
+        <div class="row" style="margin-top:1.5mm;"><span class="lbl">GSTIN</span><span><strong>24AAKFN2459A1ZK</strong> &nbsp;·&nbsp; State Code 24</span></div>
+      </div>
+    </div>
+
+    <div class="doc-meta">
+      <div class="doc-kicker">Customer Copy · Estimate</div>
+      <div class="doc-title">GST <span class="amp">Quotation</span></div>
+      <div class="doc-grid">
+        <div class="cell">
+          <div class="lbl">Invoice No.</div>
+          <div class="val maroon">{{ inv.invoice_number }}</div>
+        </div>
+        <div class="cell">
+          <div class="lbl">Invoice Date</div>
+          <div class="val">{{ inv.invoice_date }}</div>
+        </div>
+        <div class="cell">
+          <div class="lbl">Place of Supply</div>
+          <div class="val">Gujarat (24)</div>
+        </div>
+        <div class="cell">
+          <div class="lbl">HSN Code</div>
+          <div class="val">7113</div>
+        </div>
+        <div class="cell full">
+          <div class="lbl">Document Type</div>
+          <div class="val" style="color:var(--maroon);font-weight:700;">ESTIMATE · NOT A TAX INVOICE</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============== PARTIES ============== -->
+  <section class="parties" style="grid-template-columns:1fr;">
+    <div class="party-card">
+      <div class="kicker">Billed To · Buyer</div>
+      <div class="party-name">{{ inv.customer_display_name }}</div>
+      {% if inv.customer_father_name %}<div class="party-sub">{{ inv.customer_father_name }}</div>{% endif %}
+      <div class="party-lines">
+        {% if inv.customer_address_full %}<div class="field"><span class="lbl">Address</span><span class="val long">{{ inv.customer_address_full }}</span></div>{% endif %}
+        {% if inv.customer_phone %}<div class="field"><span class="lbl">Mobile</span><span class="val">{{ inv.customer_phone }}</span></div>{% endif %}
+        {% if inv.customer_aadhar %}<div class="field"><span class="lbl">Aadhar</span><span class="val">{{ inv.customer_aadhar }}</span></div>{% endif %}
+        {% if inv.customer_pan %}<div class="field"><span class="lbl">PAN</span><span class="val">{{ inv.customer_pan }}</span></div>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== ITEMS ============== -->
+  <section class="items-wrap">
+    <div class="items-title">
+      <h3>Particulars of Jewellery</h3>
+      <div class="stats"><b>{{ inv.line_items|length }}</b> Items &nbsp;·&nbsp; HSN 7113</div>
+    </div>
+
+    <table class="items">
+      <colgroup>
+        <col style="width:7mm">
+        <col>
+        <col style="width:14mm">
+        <col style="width:13mm">
+        <col style="width:14mm">
+        <col style="width:14mm">
+        <col style="width:18mm">
+        <col style="width:16mm">
+        <col style="width:22mm">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Description</th>
+          <th class="ctr">Purity</th>
+          <th class="ctr">Qty</th>
+          <th class="num">Gross<span class="sub">grams</span></th>
+          <th class="num">Net<span class="sub">grams</span></th>
+          <th class="num">Rate<span class="sub">&#8377; / 10g</span></th>
+          <th class="num">Making<span class="sub">&#8377;</span></th>
+          <th class="num">Amount<span class="sub">&#8377;</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in inv.line_items %}
+        <tr class="item-row">
+          <td class="idx">{{ loop.index }}</td>
+          <td class="desc">
+            <div class="name">{{ item.description }}</div>
+            {% if item.sub_description %}<div class="meta">{{ item.sub_description }}</div>{% endif %}
+          </td>
+          <td class="ctr">{{ item.purity }}</td>
+          <td class="ctr">{{ item.qty }}</td>
+          <td class="num">{{ item.gross_weight }}</td>
+          <td class="num">{{ item.net_weight }}</td>
+          <td class="num">{{ item.rate_per_10g }}</td>
+          <td class="num">{{ item.making_formatted }}</td>
+          <td class="num">{{ item.amount_formatted }}</td>
+        </tr>
+        <tr class="sub-row">
+          <td></td>
+          <td colspan="8">
+            {% if item.huid %}<span class="pill solid">HUID&nbsp;{{ item.huid }}</span>{% endif %}
+            {% if item.addons %}
+            <div class="addons-wrap">
+              {% for addon in item.addons %}
+              <div class="addon"><span class="a-name">+ {{ addon.label or addon.addon_type }}</span> <span class="a-calc">{{ addon.calc_text }}</span> <span class="a-amt">&#8377;{{ addon.amount_formatted }}</span></div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+
+        <!-- Subtotal row -->
+        <tr class="totals-row">
+          <td></td>
+          <td>Subtotal · before taxes</td>
+          <td class="ctr">—</td>
+          <td class="ctr num">{{ inv.total_qty }}</td>
+          <td class="num">{{ inv.total_gross }}</td>
+          <td class="num">{{ inv.total_net }}</td>
+          <td class="num"></td>
+          <td class="num">{{ inv.total_making }}</td>
+          <td class="num">{{ inv.subtotal_formatted }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============== SUMMARY ============== -->
+  <section class="summary">
+
+    <div class="left-stack">
+      <div class="note-card">
+        <div class="kicker">Amount Chargeable · in Words</div>
+        <div class="words">
+          <span class="amt">{{ inv.amount_in_words }}</span> only —
+          <span style="font-style:normal;color:var(--ink-mute);font-family:'Inter Tight';font-size:7.4pt;">inclusive of CGST &amp; SGST at 1.5% each.</span>
+        </div>
+      </div>
+
+      {% if inv.payments %}
+      <div>
+        <div class="items-title" style="margin-bottom:1mm;">
+          <h3 style="font-size:10pt;">Payments Received</h3>
+          <div class="stats"><b>{{ inv.payments|length }}</b> Tenders</div>
+        </div>
+        <table class="pay-table">
+          <thead>
+            <tr>
+              <th style="width:30mm;">Date</th>
+              <th>Mode</th>
+              <th>Reference</th>
+              <th class="num">Amount&nbsp;&#8377;</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pay in inv.payments %}
+            <tr>
+              <td>{{ inv.invoice_date }}</td>
+              <td class="mode">{{ pay.mode or 'Cash' }}</td>
+              <td class="ref">{{ pay.reference or '—' }}</td>
+              <td class="num">{{ pay.amount_formatted }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      <div class="terms">
+        <ol>
+          <li><b>Hallmark guarantee</b> — Every piece is BIS hallmarked with HUID. Purity guaranteed at point of sale.</li>
+          <li><b>Buy-back &amp; exchange</b> — Sold pieces accepted at prevailing Market rate less melting/wastage charges (max 8%). Stones not refundable.</li>
+          <li><b>Repairs</b> — Free polishing &amp; minor repairs for life of jewellery, on production of this invoice.</li>
+          <li><b>Jurisdiction</b> — All disputes subject to Junagadh jurisdiction only. E. &amp; O.E.</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- RIGHT: totals ledger -->
+    <div class="totals">
+      <div class="row sub"><span class="k">Metal &amp; making subtotal</span><span class="v">{{ inv.subtotal_formatted }}</span></div>
+      {% if inv.discount_amount > 0 %}<div class="row minus"><span class="k">Trade discount</span><span class="v">&#8722; {{ inv.discount_formatted }}</span></div>{% endif %}
+      <div class="row"><span class="k">Taxable value</span><span class="v">{{ inv.taxable_formatted }}</span></div>
+      <div class="row sub"><span class="k">CGST @ 1.50%</span><span class="v">{{ inv.cgst_formatted }}</span></div>
+      <div class="row sub"><span class="k">SGST @ 1.50%</span><span class="v">{{ inv.sgst_formatted }}</span></div>
+      {% if inv.round_off != 0 %}<div class="row sub"><span class="k">Round-off</span><span class="v">{{ inv.round_off_formatted }}</span></div>{% endif %}
+
+      <div class="row grand"><span class="k">Grand Total</span><span class="v">&#8377; {{ inv.grand_total_formatted }}</span></div>
+
+      {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less : Advance adjusted</span><span class="v">&#8722; {{ inv.advance_formatted }}</span></div>{% endif %}
+      {% if inv.total_paid > 0 %}<div class="row minus"><span class="k">Less : Payments received</span><span class="v">&#8722; {{ inv.total_paid_formatted }}</span></div>{% endif %}
+
+      <div class="row bal"><span class="k">Balance Due</span><span class="v">&#8377; {{ inv.balance_due_formatted }}</span></div>
+
+      {% if inv.payment_due_date and not inv.is_paid %}
+      <div style="margin-top:1mm;padding:1mm 3mm;background:#FEF3C7;border:1px solid #F59E0B;font-size:7pt;color:#92400E;font-family:'Inter Tight',sans-serif;">
+        <b>Payment Due:</b> {{ inv.payment_due_date }}
+      </div>
+      {% endif %}
+      {% if inv.is_paid %}<div class="stamp">Paid in Full</div>{% endif %}
+    </div>
+
+  </section>
+
+  <!-- ============== TRUST BAND ============== -->
+  <section class="trust">
+    <div class="item" style="display:flex;flex-direction:row;align-items:center;gap:6px;border-left:0;">
+      <div class="hallmark-badge" aria-label="BIS Hallmark">
+        {% if bis_logo_b64 %}<img src="{{ bis_logo_b64 }}" alt="BIS Hallmark">{% endif %}
+      </div>
+      <div>
+        <div class="lbl">BIS Hallmark</div>
+        <div class="v">916, 833, 750, etc<br><small>HUID-tracked, BIS verified</small></div>
+      </div>
+    </div>
+    <div class="item">
+      <div class="lbl">In-house Atelier</div>
+      <div class="v">Hand-crafted<small>Junagadh workshop · since 1992</small></div>
+    </div>
+    <div class="item">
+      <div class="lbl">Lifetime Care</div>
+      <div class="v">Free polish<small>&amp; minor repairs on production of bill</small></div>
+    </div>
+    <div class="item">
+      <div class="lbl">Verify Authenticity</div>
+      <div class="v">Check HUID on BIS Care App<br><small>Scan QR or call +91 94294 20243</small></div>
+    </div>
+  </section>
+
+  <!-- ============== SIGN-OFF ============== -->
+  <section class="signoff">
+    <div class="thanks">
+      "શુભ આશીર્વાદ સહ —<br>your trust is our heritage."
+      <small>Thank you for choosing Navrang Jewellers</small>
+    </div>
+    <div class="sigbox">
+      <div style="height:9mm;"></div>
+      <div class="line">Customer Signature</div>
+      <div class="who">{{ inv.customer_display_name }}</div>
+    </div>
+    <div class="sigbox">
+      <div style="height:9mm;"></div>
+      <div class="line">For Navrang Jewellers</div>
+      <div style="font-size:5.5pt;color:var(--ink-mute);margin-top:1.5mm;font-style:normal;">Quotation valid 7 days · Prices subject to gold rate variation</div>
+      <div class="who">Authorised Signatory</div>
+    </div>
+  </section>
+
+  <!-- ============== FOOT RULE ============== -->
+  <div class="footrule">
+    <div>Generated by <b>Karat ERP</b> &nbsp;·&nbsp; <b>{{ inv.invoice_number }}</b></div>
+    <div>This is a <b>QUOTATION / ESTIMATE ONLY</b> — NOT a Tax Invoice under GST. A tax invoice will be issued upon purchase.</div>
+  </div>
+
+</div>
+
+</body></html>

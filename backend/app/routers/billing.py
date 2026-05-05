@@ -1547,6 +1547,7 @@ async def get_invoice_html(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
+    format: Optional[str] = Query(None, description="Use 'quotation' to render as GST Quotation"),
     current_user: dict = Depends(get_current_user)
 ):
     """Render invoice as HTML using the Editorial Luxury theme. Open in browser and print."""
@@ -1803,7 +1804,12 @@ async def get_invoice_html(
     # ── Render template ──
     template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
     template_dir = os.path.abspath(template_dir)
-    template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
+    if format == "quotation":
+        template_file = "v1_quotation.html"
+    elif invoice.get("firm_id") == "IE1":
+        template_file = "v1_ie1.html"
+    else:
+        template_file = "v1_editorial.html"
 
     # Embed logo images as base64 so invoices are self-contained for print/save
     import base64 as _b64
