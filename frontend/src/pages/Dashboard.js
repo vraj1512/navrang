@@ -66,7 +66,6 @@ const Dashboard = () => {
     if (!authReady || !user) return;
     if (isKarigar()) { navigate('/karigar-dashboard', { replace: true }); return; }
     if (!isAdmin())  { navigate('/staff-dashboard',  { replace: true }); return; }
-    navigate('/command-center', { replace: true });
   }, [navigate, user, isAdmin, isKarigar, authReady]); // eslint-disable-line
 
   // Dark mode
