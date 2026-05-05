@@ -2,7 +2,7 @@ import React, { useEffect, useState, Suspense, lazy } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ModalProvider } from "./components/ModalManager";
 import { PanicProvider } from "./contexts/PanicContext";
 import { SecondFirmProvider } from "./contexts/SecondFirmContext";
@@ -100,6 +100,15 @@ export const API = `${BACKEND_URL}/api`;
 // OneSignal App ID from environment variable
 const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
 
+// Redirects "/" based on role: admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard
+function HomeRedirect() {
+  const { user } = useAuth();
+  if (!user) return null;
+  if (user.role === 'admin')   return <Navigate to="/command-center" replace />;
+  if (user.role === 'karigar') return <Navigate to="/karigar-dashboard" replace />;
+  return <Navigate to="/staff-dashboard" replace />;
+}
+
 function App() {
   const [showBiometricModal, setShowBiometricModal] = useState(false);
 
@@ -152,12 +161,12 @@ function App() {
             <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
             <Route path="/v" element={<PanicLock />} />
 
-            {/* Main Dashboard - Homepage for authenticated users */}
+            {/* Main Dashboard - "/" sends admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard */}
             <Route
               path="/"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <HomeRedirect />
                 </ProtectedRoute>
               }
             />
