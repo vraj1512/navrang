@@ -39,6 +39,7 @@ import {
 // `adminOnly: true` restricts to admin role regardless of modules.
 const navConfig = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+  { label: 'Main Dashboard', icon: LayoutDashboard, path: '/dashboard', mobileOnly: true },
   {
     label: 'Billing',
     icon: Receipt,
@@ -270,7 +271,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                   isActive
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
+                } ${item.mobileOnly ? 'md:hidden' : ''}`}
               >
                 <item.icon size={16} />
                 {item.label}
