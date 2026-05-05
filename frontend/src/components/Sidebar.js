@@ -31,6 +31,7 @@ import {
   ChevronDown,
   X,
   ShieldCheck,
+  Calculator,
 } from 'lucide-react';
 
 // Sidebar nav — restored to owner-curated layout (commit 834a5b6).
@@ -80,8 +81,9 @@ const navConfig = [
       // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
       { label: 'Stock', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
-      // /gold-rates is admin-only at the route level (App.js)
+      // /gold-rates and /gold-purchase are admin-only at the route level (App.js)
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
+      { label: 'GST Reconciliation', icon: Calculator, path: '/gold-purchase', adminOnly: true },
       { label: 'Ledger', icon: BookOpen, path: '/ledger', module: 'ledger' },
       { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement', module: 'settlements' },
       { label: 'Returns', icon: RotateCcw, path: '/supplier-returns', module: 'settlements' },
