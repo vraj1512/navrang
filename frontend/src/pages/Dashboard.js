@@ -65,7 +65,8 @@ const Dashboard = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     if (!authReady || !user) return;
     if (isKarigar()) { navigate('/karigar-dashboard', { replace: true }); return; }
-    if (!isAdmin())  { navigate('/staff-dashboard', { replace: true }); return; }
+    if (!isAdmin())  { navigate('/staff-dashboard',  { replace: true }); return; }
+    navigate('/command-center', { replace: true });
   }, [navigate, user, isAdmin, isKarigar, authReady]); // eslint-disable-line
 
   // Dark mode
@@ -160,6 +161,7 @@ const Dashboard = () => {
     { label: 'Order Hub',      path: '/orders/hub-dashboard',     icon: Package,    description: 'Orders, deliveries, tracking',      color: 'from-blue-500 to-blue-600',       tone: 'text-blue-600 dark:text-blue-400',       bgTone: 'bg-blue-50 dark:bg-blue-900/20' },
     { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,  description: 'Suppliers, inventory, settlements',  color: 'from-purple-500 to-purple-600',   tone: 'text-purple-600 dark:text-purple-400',   bgTone: 'bg-purple-50 dark:bg-purple-900/20' },
     { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,  description: 'Reports, insights, predictions',     color: 'from-cyan-500 to-cyan-600',       tone: 'text-cyan-600 dark:text-cyan-400',       bgTone: 'bg-cyan-50 dark:bg-cyan-900/20' },
+    { label: 'Command Center', path: '/command-center',           icon: LayoutGrid, description: 'Live KPIs, activity, watchlist', color: 'from-emerald-500 to-emerald-600', tone: 'text-emerald-600 dark:text-emerald-400', bgTone: 'bg-emerald-50 dark:bg-emerald-900/20', adminOnly: true },
     { label: 'Admin Panel',    path: '/admin',                    icon: Bell,       description: 'Users, system, backup, tools',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20', adminOnly: true },
   ];
   const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path) && (!h.adminOnly || isAdmin()));
