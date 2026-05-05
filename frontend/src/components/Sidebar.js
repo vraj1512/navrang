@@ -174,12 +174,12 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       <aside
         className={[
           'flex flex-col bg-[#1E293B] text-white flex-shrink-0',
-          // Mobile: fixed drawer sliding in from left
-          'fixed inset-y-0 left-0 z-50 w-72',
+          // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar (h-14 = 56px)
+          'fixed inset-y-0 left-0 z-50 w-72 pb-16',
           'transition-transform duration-300 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full',
-          // Desktop: permanent sidebar, override mobile styles
-          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto',
+          // Desktop: permanent sidebar, no bottom nav so remove the padding
+          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0',
         ].join(' ')}
       >
         {/* Logo row — close button on mobile */}
