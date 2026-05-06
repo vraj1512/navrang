@@ -4,7 +4,8 @@ import { toast } from 'sonner';
 import { get, post, put, del } from '../utils/api';
 import {
   ArrowLeft, Plus, RefreshCw, Trash2, FileText, Building2, Wallet, TrendingUp,
-  CheckCircle, X, Calendar, Hash, Receipt, ChevronRight, Coins, AlertCircle, Lock
+  CheckCircle, X, Calendar, Hash, Receipt, ChevronRight, Coins, AlertCircle, Lock,
+  Search, SquareCheck, Square
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -379,6 +380,16 @@ function PeriodDetail({ period, onBack, onRefresh }) {
   const [showAddDeposit, setShowAddDeposit] = useState(false);
   const [showAddPurchase, setShowAddPurchase] = useState(false);
 
+  // Invoice panel state
+  const [periodInvoices, setPeriodInvoices] = useState([]);
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
+  const [showInvoices, setShowInvoices] = useState(false);
+  const [recomputing, setRecomputing] = useState(false);
+  const [showAddInvoice, setShowAddInvoice] = useState(false);
+  const [invSearch, setInvSearch] = useState('');
+  const [invSearchResults, setInvSearchResults] = useState([]);
+  const [invSearching, setInvSearching] = useState(false);
+
   const fetchDetail = useCallback(async () => {
     setLoading(true);
     try {
@@ -391,6 +402,104 @@ function PeriodDetail({ period, onBack, onRefresh }) {
   }, [period.id]);
 
   useEffect(() => { fetchDetail(); }, [fetchDetail]);
+
+  const fetchPeriodInvoices = useCallback(async () => {
+    setInvoicesLoading(true);
+    try {
+      const r = await get(`/gold-purchase/periods/${period.id}/invoices`);
+      setPeriodInvoices((r.data || r).invoices || []);
+    } catch { toast.error('Failed to load invoices'); }
+    finally { setInvoicesLoading(false); }
+  }, [period.id]);
+
+  useEffect(() => {
+    if (showInvoices) fetchPeriodInvoices();
+  }, [showInvoices, fetchPeriodInvoices]);
+
+  // Recompute snapshot from current include/exclude state, then reload
+  const recompute = async () => {
+    setRecomputing(true);
+    try {
+      await post(`/gold-purchase/periods/${period.id}/recompute`, {});
+      await fetchDetail();
+      await fetchPeriodInvoices();
+      toast.success('Snapshot recomputed');
+    } catch (e) { toast.error(e?.sanitizedMessage || 'Recompute failed'); }
+    finally { setRecomputing(false); }
+  };
+
+  // Toggle a single invoice included/excluded
+  const toggleInvoice = async (inv) => {
+    if (!detail) return;
+    const p = detail.period;
+    const excludedNow = p.excluded_invoice_ids || [];
+    const extraNow = p.extra_invoice_ids || [];
+    let newExcluded, newExtra;
+
+    if (inv.included) {
+      // Currently included → exclude it
+      newExcluded = [...new Set([...excludedNow, inv.id])];
+      newExtra = extraNow;
+    } else {
+      // Currently excluded → re-include
+      newExcluded = excludedNow.filter(id => id !== inv.id);
+      newExtra = extraNow;
+    }
+
+    try {
+      await put(`/gold-purchase/periods/${period.id}`, {
+        excluded_invoice_ids: newExcluded,
+        extra_invoice_ids: newExtra,
+      });
+      // Optimistic UI update
+      setPeriodInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, included: !i.included } : i));
+      setDetail(prev => prev ? { ...prev, period: { ...prev.period, excluded_invoice_ids: newExcluded } } : prev);
+    } catch { toast.error('Failed to update'); }
+  };
+
+  // Add an invoice from search results to the period
+  const addInvoiceToPeriod = async (inv) => {
+    if (!detail) return;
+    const p = detail.period;
+    const extraNow = p.extra_invoice_ids || [];
+    if (extraNow.includes(inv.id) || (p.snapshot?.invoice_ids || []).includes(inv.id)) {
+      toast.info('Invoice already in this period');
+      return;
+    }
+    const newExtra = [...new Set([...extraNow, inv.id])];
+    try {
+      await put(`/gold-purchase/periods/${period.id}`, { extra_invoice_ids: newExtra });
+      setDetail(prev => prev ? { ...prev, period: { ...prev.period, extra_invoice_ids: newExtra } } : prev);
+      await fetchPeriodInvoices();
+      toast.success(`Invoice ${inv.invoice_number || inv.id.slice(0, 8)} added`);
+    } catch { toast.error('Failed to add invoice'); }
+  };
+
+  // Remove a manually-added invoice completely
+  const removeExtraInvoice = async (inv) => {
+    if (!detail) return;
+    const p = detail.period;
+    const newExtra = (p.extra_invoice_ids || []).filter(id => id !== inv.id);
+    try {
+      await put(`/gold-purchase/periods/${period.id}`, { extra_invoice_ids: newExtra });
+      setPeriodInvoices(prev => prev.filter(i => i.id !== inv.id));
+      setDetail(prev => prev ? { ...prev, period: { ...prev.period, extra_invoice_ids: newExtra } } : prev);
+    } catch { toast.error('Failed to remove invoice'); }
+  };
+
+  // Search for invoices to add
+  useEffect(() => {
+    if (!invSearch.trim() || invSearch.length < 2) { setInvSearchResults([]); return; }
+    const t = setTimeout(async () => {
+      setInvSearching(true);
+      try {
+        const r = await get(`/invoices?search=${encodeURIComponent(invSearch)}&status=Finalized&limit=20`);
+        setInvSearchResults((r.data || r).invoices || []);
+      } catch { setInvSearchResults([]); }
+      finally { setInvSearching(false); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [invSearch]);
 
   const updateBuffer = async (pct) => {
     try {
@@ -594,6 +703,89 @@ function PeriodDetail({ period, onBack, onRefresh }) {
           )}
         </div>
 
+        {/* ── Invoices Panel ── */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+          <div className="flex items-center justify-between">
+            <div className="font-bold text-gray-900 flex items-center gap-2">
+              <FileText size={16} className="text-emerald-600" />
+              Sales Invoices
+              <span className="text-xs font-normal text-gray-400">({snap.invoice_count} included)</span>
+            </div>
+            <div className="flex gap-2 items-center">
+              {!isClosed && (
+                <>
+                  <button
+                    onClick={() => { setShowAddInvoice(true); setInvSearch(''); setInvSearchResults([]); }}
+                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white">
+                    <Plus size={11} /> Add Invoice
+                  </button>
+                  <button
+                    onClick={recompute} disabled={recomputing}
+                    title="Recompute snapshot from ticked invoices"
+                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-orange-100 text-orange-700 disabled:opacity-50">
+                    <RefreshCw size={11} className={recomputing ? 'animate-spin' : ''} />
+                    {recomputing ? 'Updating…' : 'Recalculate'}
+                  </button>
+                </>
+              )}
+              <button
+                onClick={() => { setShowInvoices(v => !v); }}
+                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+                {showInvoices ? 'Hide' : 'Show All'}
+              </button>
+            </div>
+          </div>
+
+          {showInvoices && (
+            <div className="mt-3">
+              {invoicesLoading ? (
+                <div className="text-center py-4 text-sm text-gray-400 flex items-center justify-center gap-2">
+                  <RefreshCw size={14} className="animate-spin" /> Loading invoices…
+                </div>
+              ) : periodInvoices.length === 0 ? (
+                <div className="text-center py-4 text-sm text-gray-400">No invoices in this period</div>
+              ) : (
+                <div className="space-y-1 max-h-80 overflow-y-auto">
+                  <div className="text-[10px] text-gray-400 mb-2 px-1">
+                    Tick/untick to include or exclude from GST calculation. Click <strong>Recalculate</strong> to save changes.
+                  </div>
+                  {periodInvoices.map(inv => (
+                    <div key={inv.id}
+                      className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${inv.included ? 'hover:bg-gray-50' : 'bg-gray-50 opacity-60 hover:opacity-80'}`}
+                      onClick={() => !isClosed && toggleInvoice(inv)}>
+                      <div className={`shrink-0 ${inv.included ? 'text-emerald-600' : 'text-gray-300'}`}>
+                        {inv.included ? <SquareCheck size={17} /> : <Square size={17} />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-semibold text-gray-700">
+                            {inv.invoice_number || inv.id.slice(0, 8)}
+                          </span>
+                          {inv.is_extra && (
+                            <span className="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold">ADDED</span>
+                          )}
+                          {!inv.included && (
+                            <span className="text-[9px] bg-gray-200 text-gray-500 px-1.5 py-0.5 rounded font-semibold">EXCLUDED</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-gray-400 truncate">{inv.customer_name}</div>
+                      </div>
+                      <div className="text-xs font-bold text-gray-700 shrink-0">{fmt(inv.grand_total)}</div>
+                      {!isClosed && inv.is_extra && (
+                        <button
+                          onClick={e => { e.stopPropagation(); removeExtraInvoice(inv); }}
+                          className="text-red-400 hover:text-red-600 shrink-0" title="Remove from period">
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Net GST Payable hero */}
         <div className={`rounded-2xl p-5 text-white shadow-lg ${s.net_gst_payable > 0 ? 'bg-gradient-to-br from-orange-600 to-red-600' : 'bg-gradient-to-br from-emerald-600 to-emerald-700'}`}>
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Net GST Payable</div>
@@ -608,6 +800,55 @@ function PeriodDetail({ period, onBack, onRefresh }) {
           )}
         </div>
       </div>
+
+      {/* Add Invoice Modal */}
+      {showAddInvoice && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowAddInvoice(false)}>
+          <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div className="font-bold text-gray-900">Add Invoice to Period</div>
+              <button onClick={() => setShowAddInvoice(false)}><X size={18} className="text-gray-400" /></button>
+            </div>
+            <div className="relative mb-3">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                autoFocus
+                value={invSearch}
+                onChange={e => setInvSearch(e.target.value)}
+                placeholder="Search by customer name or invoice number…"
+                className="w-full pl-8 pr-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400"
+              />
+              {invSearching && <RefreshCw size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 animate-spin" />}
+            </div>
+            {invSearch.length >= 2 && invSearchResults.length === 0 && !invSearching && (
+              <div className="text-center py-4 text-sm text-gray-400">No invoices found</div>
+            )}
+            {invSearch.length < 2 && (
+              <div className="text-center py-4 text-xs text-gray-400">Type at least 2 characters to search</div>
+            )}
+            <div className="space-y-1.5 max-h-64 overflow-y-auto">
+              {invSearchResults.map(inv => {
+                const alreadyIn = periodInvoices.some(pi => pi.id === inv.id);
+                return (
+                  <div key={inv.id} className={`flex items-center gap-3 p-2.5 rounded-xl border ${alreadyIn ? 'border-emerald-200 bg-emerald-50' : 'border-gray-100 hover:border-emerald-200 hover:bg-emerald-50 cursor-pointer'}`}
+                    onClick={() => !alreadyIn && addInvoiceToPeriod(inv)}>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-gray-800 flex items-center gap-2">
+                        <span className="font-mono">{inv.invoice_number || '—'}</span>
+                        {alreadyIn && <span className="text-[9px] bg-emerald-200 text-emerald-700 px-1.5 rounded font-bold">IN PERIOD</span>}
+                      </div>
+                      <div className="text-[10px] text-gray-500 truncate">{inv.customer_name}</div>
+                      <div className="text-[10px] text-gray-400">{inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN') : ''}</div>
+                    </div>
+                    <div className="text-xs font-bold text-gray-700 shrink-0">{fmt(inv.grand_total)}</div>
+                    {!alreadyIn && <Plus size={14} className="text-emerald-600 shrink-0" />}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showAddDeposit && (
         <AddDepositModal period={p} suggested={s.remaining_to_deposit}

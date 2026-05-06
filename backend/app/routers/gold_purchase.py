@@ -53,6 +53,38 @@ def _build_invoice_query(start_invoice, end_invoice, start_date, end_date) -> di
     return q
 
 
+async def _compute_snapshot_from_ids(invoice_ids: list) -> PeriodSnapshot:
+    """Compute snapshot from an explicit list of invoice IDs (used after user tick/untick)."""
+    snap = PeriodSnapshot()
+    if not invoice_ids:
+        return snap
+    async for inv in database.db.invoices.find({"id": {"$in": invoice_ids}}):
+        snap.invoice_count += 1
+        snap.invoice_ids.append(inv.get("id", ""))
+        snap.total_sales += float(inv.get("grand_total", 0) or 0)
+        tax = inv.get("tax_details") or {}
+        snap.output_cgst += float(tax.get("cgst_amount", 0) or 0)
+        snap.output_sgst += float(tax.get("sgst_amount", 0) or 0)
+        for p in inv.get("payments") or []:
+            method = p.get("method") or p.get("mode") or ""
+            amt = float(p.get("amount", 0) or 0)
+            if method == "Cash":
+                snap.total_cash += amt
+            elif method in ONLINE_METHODS:
+                snap.total_online += amt
+        adv_amt = float(inv.get("advance_amount", 0) or 0)
+        if adv_amt > 0:
+            adv_method = inv.get("advance_payment_method") or ""
+            if adv_method == "Cash":
+                snap.total_cash += adv_amt
+            else:
+                snap.total_online += adv_amt
+    snap.output_gst = snap.output_cgst + snap.output_sgst
+    for f in ("total_sales", "total_cash", "total_online", "output_cgst", "output_sgst", "output_gst"):
+        setattr(snap, f, round(getattr(snap, f), 2))
+    return snap
+
+
 async def _compute_snapshot(start_invoice, end_invoice, start_date, end_date) -> PeriodSnapshot:
     """Compute sales breakdown for finalized invoices matching the filter."""
     q = _build_invoice_query(start_invoice, end_invoice, start_date, end_date)
@@ -250,6 +282,79 @@ async def patch_period(
     if not result:
         raise HTTPException(404, "Period not found")
     return _strip_id(result)
+
+
+@router.put("/periods/{period_id}")
+async def put_period(
+    period_id: str,
+    patch: PeriodPatch,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """PUT alias for PATCH — frontend uses put() helper."""
+    return await patch_period(period_id, patch, current_user)
+
+
+@router.get("/periods/{period_id}/invoices")
+async def get_period_invoices(
+    period_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Return all invoices in scope for this period with included/excluded status."""
+    period = await database.db.reconciliation_periods.find_one({"id": period_id})
+    if not period:
+        raise HTTPException(404, "Period not found")
+
+    base_ids = set((period.get("snapshot") or {}).get("invoice_ids") or [])
+    extra_ids = set(period.get("extra_invoice_ids") or [])
+    excluded_ids = set(period.get("excluded_invoice_ids") or [])
+    all_ids = list(base_ids | extra_ids)
+
+    invoices = []
+    async for inv in database.db.invoices.find({"id": {"$in": all_ids}}):
+        inv_id = inv.get("id", "")
+        invoices.append({
+            "id": inv_id,
+            "invoice_number": inv.get("invoice_number"),
+            "customer_name": inv.get("customer_name", ""),
+            "customer_whatsapp": inv.get("customer_whatsapp", ""),
+            "grand_total": float(inv.get("grand_total", 0) or 0),
+            "created_at": inv.get("created_at", ""),
+            "is_extra": inv_id in extra_ids,
+            "included": inv_id not in excluded_ids,
+        })
+    invoices.sort(key=lambda x: x.get("invoice_number") or "", reverse=True)
+    return {"invoices": invoices}
+
+
+@router.post("/periods/{period_id}/recompute")
+async def recompute_period(
+    period_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Recompute snapshot from current included invoice set (after tick/untick or adding invoices)."""
+    period = await database.db.reconciliation_periods.find_one({"id": period_id})
+    if not period:
+        raise HTTPException(404, "Period not found")
+    if period.get("status") == "closed":
+        raise HTTPException(400, "Reopen the period before recomputing")
+
+    base_ids = set((period.get("snapshot") or {}).get("invoice_ids") or [])
+    extra_ids = set(period.get("extra_invoice_ids") or [])
+    excluded_ids = set(period.get("excluded_invoice_ids") or [])
+    effective_ids = list((base_ids | extra_ids) - excluded_ids)
+
+    snap = await _compute_snapshot_from_ids(effective_ids)
+    await database.db.reconciliation_periods.update_one(
+        {"id": period_id}, {"$set": {"snapshot": snap.model_dump()}}
+    )
+    await create_audit_log(
+        action="recompute_reconciliation_period",
+        resource_type="reconciliation_period",
+        resource_id=period_id,
+        details={"invoice_count": snap.invoice_count, "output_gst": snap.output_gst},
+        user=current_user,
+    )
+    return {"snapshot": snap.model_dump()}
 
 
 @router.delete("/periods/{period_id}")

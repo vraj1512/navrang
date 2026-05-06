@@ -97,6 +97,9 @@ class ReconciliationPeriod(BaseModel):
     buffer_percent: float = 10.0
     snapshot: PeriodSnapshot
     status: str = "open"  # "open" | "closed"
+    # User-managed invoice adjustments (applied on recompute)
+    excluded_invoice_ids: List[str] = Field(default_factory=list)
+    extra_invoice_ids: List[str] = Field(default_factory=list)
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     created_by: Optional[str] = None
     closed_at: Optional[str] = None
@@ -106,6 +109,8 @@ class PeriodPatch(BaseModel):
     name: Optional[str] = None
     buffer_percent: Optional[float] = Field(default=None, ge=0, le=100)
     status: Optional[str] = None  # "open" | "closed"
+    excluded_invoice_ids: Optional[List[str]] = None
+    extra_invoice_ids: Optional[List[str]] = None
 
     class Config:
         extra = "ignore"
