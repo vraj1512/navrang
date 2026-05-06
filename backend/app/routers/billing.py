@@ -969,47 +969,99 @@ async def backfill_missing_customers(
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """
-    Admin one-shot: scan ALL finalized invoices that have no customer_id and
-    create/link the missing customer records.
+    Admin one-shot: scan ALL finalized invoices for broken customer links.
 
-    Root cause: when POS resumed a draft (PUT path) the customer upsert was
-    skipped. This endpoint recovers all affected invoices in one pass.
+    Handles two cases:
+    1. Invoice has no customer_id at all (resumed-draft bug)
+    2. Invoice has a customer_id that points to a deleted/missing customer record
+
+    Both result in the customer being invisible in search and directory.
     """
+    import uuid as _uuid
     created = 0
     linked = 0
     skipped = 0
+    dangling = 0
+
+    # Build a set of all valid customer IDs in one pass (fast)
+    valid_cust_ids = set()
+    async for c in database.db.customers.find({"deleted_at": None}, {"id": 1}):
+        if c.get("id"):
+            valid_cust_ids.add(c["id"])
+
+    # Scan every non-deleted finalized invoice
     async for inv in database.db.invoices.find({
         "status": "Finalized",
-        "$or": [{"customer_id": None}, {"customer_id": {"$exists": False}}, {"customer_id": ""}],
-        "$and": [{"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}],
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
     }):
         inv_id = inv.get("id")
         name = (inv.get("customer_name") or "").strip()
         phone = (inv.get("customer_whatsapp") or "").strip()
+        existing_cid = inv.get("customer_id") or ""
+
+        # Case 1: customer_id present AND valid — nothing to do
+        if existing_cid and existing_cid in valid_cust_ids:
+            continue
+
         if not name and not phone:
             skipped += 1
             continue
+
+        if existing_cid and existing_cid not in valid_cust_ids:
+            # Case 2: dangling customer_id (customer was deleted)
+            dangling += 1
+
         try:
-            cust_id = await _upsert_customer_from_invoice(inv)
-            if cust_id:
-                await database.db.invoices.update_one({"id": inv_id}, {"$set": {"customer_id": cust_id}})
-                # Distinguish new creates vs linking to existing
-                existing = await database.db.customers.find_one({"id": cust_id})
-                if existing and existing.get("created_at") == inv.get("created_at"):
-                    created += 1
-                else:
-                    linked += 1
+            new_doc = {
+                "id": str(_uuid.uuid4()),
+                "name": name,
+                "father_name": inv.get("customer_father_name") or "",
+                "contact": phone,
+                "address": inv.get("customer_address") or "",
+                "city": inv.get("customer_city") or "",
+                "state": inv.get("customer_state") or "Gujarat",
+                "village": inv.get("customer_village") or "",
+                "pincode": inv.get("customer_pincode") or "",
+                "aadhar": inv.get("customer_aadhar") or "",
+                "pan": inv.get("customer_pan") or "",
+                "prefix": inv.get("customer_prefix") or "",
+                "gstin": inv.get("customer_gstin") or None,
+                "business_name": inv.get("customer_business_name") or None,
+                "deleted_at": None,
+                "created_at": get_ist_now_isoformat(),
+            }
+            # Check if same phone already exists (avoid duplicates across invoices)
+            existing = None
+            if phone:
+                existing = await database.db.customers.find_one({"contact": phone, "deleted_at": None})
+            if not existing and name:
+                existing = await database.db.customers.find_one({"name": name, "deleted_at": None})
+
+            if existing:
+                cust_id = str(existing.get("id", ""))
+                linked += 1
+            else:
+                await database.db.customers.insert_one(new_doc)
+                cust_id = new_doc["id"]
+                valid_cust_ids.add(cust_id)  # prevent re-creating same customer for multiple invoices
+                created += 1
+
+            await database.db.invoices.update_one({"id": inv_id}, {"$set": {"customer_id": cust_id}})
         except Exception as e:
-            logging.warning(f"backfill_missing_customers: failed for invoice {inv_id}: {e}")
+            logging.warning(f"backfill_missing_customers: failed for {inv_id}: {e}")
             skipped += 1
 
+    result = {
+        "customers_created": created,
+        "invoices_linked_to_existing": linked,
+        "dangling_ids_fixed": dangling,
+        "skipped_no_name": skipped,
+    }
     await create_audit_log(
-        action="backfill_customers",
-        resource_type="invoice",
-        user=current_user,
-        details={"customers_created": created, "invoices_linked": linked, "skipped": skipped},
+        action="backfill_customers", resource_type="invoice",
+        user=current_user, details=result,
     )
-    return {"customers_created": created, "invoices_linked": linked, "skipped": skipped}
+    return result
 
 
 @router.post("/invoices/recalculate-balances")
