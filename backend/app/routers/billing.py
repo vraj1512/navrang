@@ -29,6 +29,47 @@ class LocationCreate(BaseModel):
 router = APIRouter(tags=["Billing & POS"])
 
 
+async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
+    """
+    Create or update a customer record from invoice fields.
+    Returns the customer_id (str) or None if no customer data present.
+    Called on both invoice CREATE and UPDATE so resumed-draft invoices
+    don't silently lose the customer record.
+    """
+    import uuid as _uuid
+    contact = (inv.get("customer_whatsapp") or "").strip()
+    name = (inv.get("customer_name") or "").strip()
+    if not contact and not name:
+        return None
+
+    doc = {
+        "name": name,
+        "father_name": inv.get("customer_father_name") or "",
+        "contact": contact,
+        "address": inv.get("customer_address") or "",
+        "city": inv.get("customer_city") or "",
+        "state": inv.get("customer_state") or "",
+        "village": inv.get("customer_village") or "",
+        "pincode": inv.get("customer_pincode") or "",
+        "aadhar": inv.get("customer_aadhar") or "",
+        "pan": inv.get("customer_pan") or "",
+        "prefix": inv.get("customer_prefix") or "",
+        "gstin": inv.get("customer_gstin") or None,
+        "business_name": inv.get("customer_business_name") or None,
+    }
+    search = {"contact": contact, "deleted_at": None} if contact else {"name": name, "deleted_at": None}
+    existing = await database.db.customers.find_one(search)
+    if existing:
+        await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": doc})
+        return str(existing.get("id") or existing.get("_id", ""))
+    else:
+        doc["id"] = str(_uuid.uuid4())
+        doc["created_at"] = get_ist_now_isoformat()
+        doc["deleted_at"] = None
+        await database.db.customers.insert_one(doc)
+        return doc["id"]
+
+
 from app.utils.doc_utils import sanitize_doc
 from app.utils.audit import create_audit_log
 
@@ -329,50 +370,12 @@ async def create_draft_invoice(
     result = await database.db.invoices.insert_one(invoice_dict)
 
     # Save/update customer in customers collection for future lookup
-    if invoice_dict.get("customer_whatsapp") or invoice_dict.get("customer_name"):
-        import uuid as _uuid
-        contact = invoice_dict.get("customer_whatsapp") or ""
-        customer_doc = {
-            "name": invoice_dict.get("customer_name", ""),
-            "father_name": invoice_dict.get("customer_father_name", ""),
-            "contact": contact,
-            "address": invoice_dict.get("customer_address", ""),
-            "city": invoice_dict.get("customer_city", ""),
-            "state": invoice_dict.get("customer_state", ""),
-            "village": invoice_dict.get("customer_village", ""),
-            "pincode": invoice_dict.get("customer_pincode", ""),
-            "aadhar": invoice_dict.get("customer_aadhar", ""),
-            "pan": invoice_dict.get("customer_pan", ""),
-            "prefix": invoice_dict.get("customer_prefix", ""),
-            # B2B / GST registered customer — persist for future invoices
-            "gstin": invoice_dict.get("customer_gstin") or None,
-            "business_name": invoice_dict.get("customer_business_name") or None,
-        }
-        customer_name = invoice_dict.get("customer_name", "").strip()
-        if contact or customer_name:
-            # Upsert: update if phone exists, create if not
-            search_filter = {"contact": contact, "deleted_at": None} if contact else {"name": customer_name, "deleted_at": None}
-            existing_cust = await database.db.customers.find_one(search_filter)
-            if existing_cust:
-                # Update address fields (customer may have moved)
-                await database.db.customers.update_one(
-                    {"_id": existing_cust["_id"]},
-                    {"$set": customer_doc}
-                )
-                # Link customer id to invoice
-                await database.db.invoices.update_one(
-                    {"_id": result.inserted_id},
-                    {"$set": {"customer_id": str(existing_cust.get("id", existing_cust.get("_id", "")))}}
-                )
-            else:
-                customer_doc["id"] = str(_uuid.uuid4())
-                customer_doc["created_at"] = get_ist_now_isoformat()
-                customer_doc["deleted_at"] = None
-                await database.db.customers.insert_one(customer_doc)
-                await database.db.invoices.update_one(
-                    {"_id": result.inserted_id},
-                    {"$set": {"customer_id": customer_doc["id"]}}
-                )
+    cust_id = await _upsert_customer_from_invoice(invoice_dict)
+    if cust_id:
+        await database.db.invoices.update_one(
+            {"_id": result.inserted_id},
+            {"$set": {"customer_id": cust_id}}
+        )
 
     # Save location for future auto-complete (preserve existing district from PIN lookup)
     if invoice_dict.get("customer_city") and invoice_dict.get("customer_pincode"):
@@ -835,6 +838,16 @@ async def update_draft_invoice(
             raise HTTPException(status_code=400, detail="That invoice number is already used by another active invoice.")
         raise
 
+    # Upsert customer whenever customer fields are present and invoice has no customer_id yet.
+    # This fixes the case where POS resumed a draft (PUT path) — the POST path already saves
+    # the customer, but resumed-draft PUTs previously skipped this entirely.
+    has_customer_fields = any(k in clean for k in ("customer_name", "customer_whatsapp", "customer_phone"))
+    if has_customer_fields and not existing.get("customer_id"):
+        merged = {**existing, **clean}
+        cust_id = await _upsert_customer_from_invoice(merged)
+        if cust_id:
+            await database.db.invoices.update_one({"id": invoice_id}, {"$set": {"customer_id": cust_id}})
+
     # Auto-recalculate balance_due whenever payments / advance_amount / grand_total / items change
     # This fixes the historical bug where finalize stored balance_due ignoring the advance.
     if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
@@ -877,6 +890,54 @@ async def update_draft_invoice(
 
 
 # ── One-shot fix for historical invoices with wrong balance_due ───────────────
+
+@router.post("/invoices/backfill-customers")
+async def backfill_missing_customers(
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Admin one-shot: scan ALL finalized invoices that have no customer_id and
+    create/link the missing customer records.
+
+    Root cause: when POS resumed a draft (PUT path) the customer upsert was
+    skipped. This endpoint recovers all affected invoices in one pass.
+    """
+    created = 0
+    linked = 0
+    skipped = 0
+    async for inv in database.db.invoices.find({
+        "status": "Finalized",
+        "$or": [{"customer_id": None}, {"customer_id": {"$exists": False}}, {"customer_id": ""}],
+        "$and": [{"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}],
+    }):
+        inv_id = inv.get("id")
+        name = (inv.get("customer_name") or "").strip()
+        phone = (inv.get("customer_whatsapp") or "").strip()
+        if not name and not phone:
+            skipped += 1
+            continue
+        try:
+            cust_id = await _upsert_customer_from_invoice(inv)
+            if cust_id:
+                await database.db.invoices.update_one({"id": inv_id}, {"$set": {"customer_id": cust_id}})
+                # Distinguish new creates vs linking to existing
+                existing = await database.db.customers.find_one({"id": cust_id})
+                if existing and existing.get("created_at") == inv.get("created_at"):
+                    created += 1
+                else:
+                    linked += 1
+        except Exception as e:
+            logging.warning(f"backfill_missing_customers: failed for invoice {inv_id}: {e}")
+            skipped += 1
+
+    await create_audit_log(
+        action="backfill_customers",
+        resource_type="invoice",
+        user=current_user,
+        details={"customers_created": created, "invoices_linked": linked, "skipped": skipped},
+    )
+    return {"customers_created": created, "invoices_linked": linked, "skipped": skipped}
+
 
 @router.post("/invoices/recalculate-balances")
 async def recalculate_all_balances(
