@@ -33,8 +33,12 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     """
     Create or update a customer record from invoice fields.
     Returns the customer_id (str) or None if no customer data present.
-    Called on both invoice CREATE and UPDATE so resumed-draft invoices
-    don't silently lose the customer record.
+
+    When a phone-number match is found we update only non-identity fields
+    (address, city, state, etc.) and NEVER overwrite the existing name.
+    This prevents family members sharing one phone from silently replacing
+    each other's names in the customer directory.
+    When no match is found we create a new record.
     """
     import uuid as _uuid
     contact = (inv.get("customer_whatsapp") or "").strip()
@@ -42,32 +46,40 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     if not contact and not name:
         return None
 
-    doc = {
-        "name": name,
-        "father_name": inv.get("customer_father_name") or "",
-        "contact": contact,
+    # Fields safe to update on an existing record (not name — that's identity)
+    update_fields = {
         "address": inv.get("customer_address") or "",
         "city": inv.get("customer_city") or "",
         "state": inv.get("customer_state") or "",
         "village": inv.get("customer_village") or "",
         "pincode": inv.get("customer_pincode") or "",
-        "aadhar": inv.get("customer_aadhar") or "",
-        "pan": inv.get("customer_pan") or "",
-        "prefix": inv.get("customer_prefix") or "",
         "gstin": inv.get("customer_gstin") or None,
         "business_name": inv.get("customer_business_name") or None,
     }
+
     search = {"contact": contact, "deleted_at": None} if contact else {"name": name, "deleted_at": None}
     existing = await database.db.customers.find_one(search)
     if existing:
-        await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": doc})
+        # Only update non-empty address fields — never overwrite name
+        safe_update = {k: v for k, v in update_fields.items() if v}
+        if safe_update:
+            await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
         return str(existing.get("id") or existing.get("_id", ""))
     else:
-        doc["id"] = str(_uuid.uuid4())
-        doc["created_at"] = get_ist_now_isoformat()
-        doc["deleted_at"] = None
-        await database.db.customers.insert_one(doc)
-        return doc["id"]
+        new_doc = {
+            "id": str(_uuid.uuid4()),
+            "name": name,
+            "father_name": inv.get("customer_father_name") or "",
+            "contact": contact,
+            "aadhar": inv.get("customer_aadhar") or "",
+            "pan": inv.get("customer_pan") or "",
+            "prefix": inv.get("customer_prefix") or "",
+            "deleted_at": None,
+            "created_at": get_ist_now_isoformat(),
+            **update_fields,
+        }
+        await database.db.customers.insert_one(new_doc)
+        return new_doc["id"]
 
 
 from app.utils.doc_utils import sanitize_doc
