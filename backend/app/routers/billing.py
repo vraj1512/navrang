@@ -891,6 +891,79 @@ async def update_draft_invoice(
 
 # ── One-shot fix for historical invoices with wrong balance_due ───────────────
 
+@router.post("/invoices/recover-customer")
+async def recover_deleted_customer(
+    request: Request,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Admin recovery: given an invoice_id, read the customer fields stored on
+    the invoice and recreate the customer record (with a fresh UUID), then
+    update the invoice's customer_id to point at the new record.
+    Use when a customer was hard-deleted but their invoice still exists.
+    Body: { "invoice_id": "NJ/1/INV/0008" }   (invoice_number OR uuid)
+    """
+    import uuid as _uuid
+    body = await request.json()
+    invoice_id = body.get("invoice_id", "").strip()
+    if not invoice_id:
+        raise HTTPException(400, "invoice_id required")
+
+    inv = await database.db.invoices.find_one({
+        "$or": [{"id": invoice_id}, {"invoice_number": invoice_id}]
+    })
+    if not inv:
+        raise HTTPException(404, "Invoice not found")
+
+    name = (inv.get("customer_name") or "").strip()
+    phone = (inv.get("customer_whatsapp") or "").strip()
+    if not name and not phone:
+        raise HTTPException(400, "Invoice has no customer name or phone — cannot recover")
+
+    # Check not already in DB (including soft-deleted)
+    existing = None
+    if phone:
+        existing = await database.db.customers.find_one({"contact": phone})
+    if not existing and name:
+        existing = await database.db.customers.find_one({"name": name, "deleted_at": None})
+
+    if existing:
+        # Customer exists — just relink the invoice
+        cust_id = str(existing.get("id") or existing.get("_id", ""))
+        await database.db.invoices.update_one({"_id": inv["_id"]}, {"$set": {"customer_id": cust_id}})
+        await create_audit_log(action="recover_relink", resource_type="customer",
+            resource_id=cust_id, user=current_user,
+            details={"invoice": invoice_id, "name": name})
+        return {"action": "relinked", "customer_id": cust_id, "name": existing.get("name")}
+
+    # Customer truly gone — recreate
+    import uuid as _uuid
+    new_doc = {
+        "id": str(_uuid.uuid4()),
+        "name": name,
+        "father_name": inv.get("customer_father_name") or "",
+        "contact": phone,
+        "address": inv.get("customer_address") or "",
+        "city": inv.get("customer_city") or "",
+        "state": inv.get("customer_state") or "Gujarat",
+        "village": inv.get("customer_village") or "",
+        "pincode": inv.get("customer_pincode") or "",
+        "aadhar": inv.get("customer_aadhar") or "",
+        "pan": inv.get("customer_pan") or "",
+        "prefix": inv.get("customer_prefix") or "",
+        "gstin": inv.get("customer_gstin") or None,
+        "business_name": inv.get("customer_business_name") or None,
+        "deleted_at": None,
+        "created_at": get_ist_now_isoformat(),
+    }
+    await database.db.customers.insert_one(new_doc)
+    await database.db.invoices.update_one({"_id": inv["_id"]}, {"$set": {"customer_id": new_doc["id"]}})
+    await create_audit_log(action="recover_recreate", resource_type="customer",
+        resource_id=new_doc["id"], user=current_user,
+        details={"invoice": invoice_id, "name": name, "phone": phone})
+    return {"action": "recreated", "customer_id": new_doc["id"], "name": name, "contact": phone}
+
+
 @router.post("/invoices/backfill-customers")
 async def backfill_missing_customers(
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
