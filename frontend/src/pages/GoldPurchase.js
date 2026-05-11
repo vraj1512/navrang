@@ -446,16 +446,25 @@ function PeriodDetail({ period, onBack, onRefresh }) {
       newExtra = extraNow;
     }
 
+    // Capture scroll before any re-render so we can restore it after
+    const savedScroll = window.scrollY;
+
     try {
       await put(`/gold-purchase/periods/${period.id}`, {
         excluded_invoice_ids: newExcluded,
         extra_invoice_ids: newExtra,
       });
-      // Optimistic UI update — liveSnap recomputes immediately from this
+
+      // Update local state — liveSnap recomputes instantly from periodInvoices
+      // Use flushSync equivalent: batch both state updates before any paint
       setPeriodInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, included: !i.included } : i));
       setDetail(prev => prev ? { ...prev, period: { ...prev.period, excluded_invoice_ids: newExcluded } } : prev);
-      // Background recompute so server snapshot stays in sync (no loading state)
-      post(`/gold-purchase/periods/${period.id}/recompute`, {}).then(() => fetchDetail()).catch(() => {});
+
+      // Restore scroll position after React paints (prevents list jumping to top)
+      requestAnimationFrame(() => window.scrollTo({ top: savedScroll, behavior: 'instant' }));
+
+      // Persist snapshot to server in background — no fetchDetail() so no extra re-render
+      post(`/gold-purchase/periods/${period.id}/recompute`, {}).catch(() => {});
     } catch { toast.error('Failed to update'); }
   };
 
@@ -789,35 +798,63 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               <div className="text-center py-8 text-sm text-gray-400">No invoices in this period</div>
             ) : (
               <>
-              {/* Live totals + Net GST banner */}
+              {/* ── Live summary dashboard ── */}
               {liveSnap && (
-                <div className="mb-3 space-y-2">
-                  {/* Cash / Online / Output GST */}
-                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
-                    <div><div className="text-gray-400">Cash (incl. adv)</div><div className="font-bold text-amber-700">{fmt(liveSnap.total_cash)}</div></div>
-                    <div><div className="text-gray-400">Online (incl. adv)</div><div className="font-bold text-blue-700">{fmt(liveSnap.total_online)}</div></div>
-                    <div><div className="text-gray-400">Output GST</div><div className="font-bold text-purple-700">{fmt(liveSnap.output_gst)}</div></div>
+                <div className="mb-4 space-y-2">
+
+                  {/* Row 1 — Sales vs Purchases (the two big numbers) */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Sales · LIVE
+                      </div>
+                      <div className="text-xl font-extrabold text-emerald-800 mt-0.5 tabular-nums">{fmtL(liveSnap.total_sales)}</div>
+                      <div className="text-[10px] text-emerald-600 mt-0.5">{liveSnap.invoice_count} invoice{liveSnap.invoice_count !== 1 ? 's' : ''} incl. GST</div>
+                    </div>
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-blue-600">Purchases</div>
+                      <div className="text-xl font-extrabold text-blue-800 mt-0.5 tabular-nums">{fmtL(s.purchase_paid_total || 0)}</div>
+                      <div className="text-[10px] text-blue-600 mt-0.5">Input GST: {fmt(s.input_gst_total)}</div>
+                    </div>
                   </div>
-                  {/* Net GST Payable — live, updates with every tick */}
+
+                  {/* Row 2 — Cash / Online / Output GST breakdown */}
+                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                    <div>
+                      <div className="text-[9px] text-gray-400 uppercase font-bold">Cash</div>
+                      <div className="font-bold text-amber-700">{fmt(liveSnap.total_cash)}</div>
+                      <div className="text-[9px] text-gray-400">incl. advance</div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-gray-400 uppercase font-bold">Online</div>
+                      <div className="font-bold text-blue-700">{fmt(liveSnap.total_online)}</div>
+                      <div className="text-[9px] text-gray-400">incl. advance</div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-gray-400 uppercase font-bold">Output GST</div>
+                      <div className="font-bold text-purple-700">{fmt(liveSnap.output_gst)}</div>
+                      <div className="text-[9px] text-gray-400">CGST+SGST</div>
+                    </div>
+                  </div>
+
+                  {/* Row 3 — Net GST Payable hero */}
                   <div className={`rounded-xl p-3 text-white flex items-center justify-between ${liveNetGst > 0 ? 'bg-gradient-to-r from-orange-600 to-red-600' : 'bg-gradient-to-r from-emerald-600 to-emerald-700'}`}>
                     <div>
                       <div className="text-[9px] font-bold uppercase tracking-wider opacity-80">Net GST Payable · LIVE</div>
-                      <div className="text-2xl font-extrabold leading-tight">{fmt(liveNetGst)}</div>
+                      <div className="text-2xl font-extrabold leading-tight tabular-nums">{fmt(liveNetGst)}</div>
                       <div className="text-[10px] opacity-80 mt-0.5">
                         Output {fmt(liveSnap.output_gst)} − Input {fmt(s.input_gst_total)}
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-4">
-                      <div className="text-[9px] opacity-70 uppercase tracking-wide">Input GST</div>
-                      <div className="text-lg font-bold">{fmt(s.input_gst_total)}</div>
-                      <div className="text-[9px] opacity-70 mt-1 uppercase tracking-wide">Invoices</div>
-                      <div className="text-lg font-bold">{liveSnap.invoice_count}</div>
+                    <div className="text-right shrink-0 ml-4 text-[10px] opacity-90 space-y-1">
+                      <div><div className="opacity-70 uppercase text-[9px]">Invoices</div><div className="font-bold text-base">{liveSnap.invoice_count}</div></div>
+                      <div><div className="opacity-70 uppercase text-[9px]">Input GST</div><div className="font-bold text-base">{fmt(s.input_gst_total)}</div></div>
                     </div>
                   </div>
                 </div>
               )}
               <div className="text-[10px] text-gray-400 mb-2">
-                Tick/untick to include or exclude. Totals and Net GST update instantly.
+                Tick/untick to include or exclude — all numbers update instantly.
               </div>
               {/* Invoice list header */}
               <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-400">
