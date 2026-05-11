@@ -90,12 +90,16 @@ def _invoice_payment_breakdown(inv: dict) -> dict:
         else:
             online += adv_amt
 
+    tax = inv.get("tax_details") or {}
+    output_gst = float(tax.get("cgst_amount", 0) or 0) + float(tax.get("sgst_amount", 0) or 0)
+
     return {
         "cash_received": round(cash, 2),
         "online_received": round(online, 2),
         "old_gold_received": round(old_gold, 2),
         "balance_due": round(float(inv.get("balance_due", 0) or 0), 2),
         "advance_amount": round(adv_amt, 2),
+        "output_gst": round(output_gst, 2),
     }
 
 
