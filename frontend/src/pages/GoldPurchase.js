@@ -383,7 +383,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
   // Invoice panel state
   const [periodInvoices, setPeriodInvoices] = useState([]);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
-  const [showInvoices, setShowInvoices] = useState(false);
+  const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'invoices'
   const [recomputing, setRecomputing] = useState(false);
   const [showAddInvoice, setShowAddInvoice] = useState(false);
   const [invSearch, setInvSearch] = useState('');
@@ -413,8 +413,8 @@ function PeriodDetail({ period, onBack, onRefresh }) {
   }, [period.id]);
 
   useEffect(() => {
-    if (showInvoices) fetchPeriodInvoices();
-  }, [showInvoices, fetchPeriodInvoices]);
+    if (activeTab === 'invoices') fetchPeriodInvoices();
+  }, [activeTab, fetchPeriodInvoices]);
 
   // Recompute snapshot from current include/exclude state, then reload
   const recompute = async () => {
@@ -451,9 +451,11 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         excluded_invoice_ids: newExcluded,
         extra_invoice_ids: newExtra,
       });
-      // Optimistic UI update
+      // Optimistic UI update — liveSnap recomputes immediately from this
       setPeriodInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, included: !i.included } : i));
       setDetail(prev => prev ? { ...prev, period: { ...prev.period, excluded_invoice_ids: newExcluded } } : prev);
+      // Background recompute so server snapshot stays in sync (no loading state)
+      post(`/gold-purchase/periods/${period.id}/recompute`, {}).then(() => fetchDetail()).catch(() => {});
     } catch { toast.error('Failed to update'); }
   };
 
@@ -547,6 +549,22 @@ function PeriodDetail({ period, onBack, onRefresh }) {
   const s = detail.summary;
   const isClosed = p.status === 'closed';
 
+  // Real-time computed totals from the current invoice list (no server round-trip needed)
+  const liveSnap = periodInvoices.length > 0 ? (() => {
+    const inc = periodInvoices.filter(i => i.included);
+    return {
+      total_sales:   inc.reduce((a, i) => a + (i.grand_total    || 0), 0),
+      total_cash:    inc.reduce((a, i) => a + (i.cash_received   || 0), 0),
+      total_online:  inc.reduce((a, i) => a + (i.online_received || 0), 0),
+      output_gst:    inc.reduce((a, i) => a + (i.output_gst      || 0), 0),
+      invoice_count: inc.length,
+    };
+  })() : null;
+
+  // Prefer live (from invoice list) over stale server snapshot
+  const ds = liveSnap || snap;  // ds = displaySnap
+  const liveNetGst = (ds.output_gst || snap.output_gst || 0) - (s.input_gst_total || 0);
+
   return (
     <>
       <div className="px-4 md:px-6 py-3 bg-white border-b border-gray-100 flex items-center gap-3">
@@ -572,26 +590,50 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         <button onClick={deletePeriod} className="p-2 rounded-lg border border-red-200 text-red-500 hover:bg-red-50" title="Delete period"><Trash2 size={14} /></button>
       </div>
 
+      {/* ── Tab bar ── */}
+      <div className="flex border-b border-gray-200 bg-white px-4 md:px-6">
+        {[
+          { id: 'summary',  label: 'Summary' },
+          { id: 'invoices', label: `Sales Invoices${ds.invoice_count ? ` (${ds.invoice_count})` : ''}` },
+        ].map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors -mb-px ${
+              activeTab === tab.id
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}>
+            {tab.label}
+          </button>
+        ))}
+        {liveSnap && (
+          <span className="ml-auto self-center text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pr-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />LIVE
+          </span>
+        )}
+      </div>
+
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8 space-y-4">
-        {/* KPI strip */}
+        {/* KPI strip — always visible, uses live values when available */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
             <div className="text-[10px] font-bold text-emerald-700 uppercase">Total Sales</div>
-            <div className="text-lg font-bold text-emerald-700 mt-1">{fmtL(snap.total_sales)}</div>
+            <div className="text-lg font-bold text-emerald-700 mt-1">{fmtL(ds.total_sales)}</div>
           </div>
           <div className="bg-amber-50 rounded-xl p-3 border border-amber-100">
             <div className="text-[10px] font-bold text-amber-700 uppercase">Cash</div>
-            <div className="text-lg font-bold text-amber-700 mt-1">{fmtL(snap.total_cash)}</div>
+            <div className="text-lg font-bold text-amber-700 mt-1">{fmtL(ds.total_cash)}</div>
           </div>
           <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
             <div className="text-[10px] font-bold text-blue-700 uppercase">Online</div>
-            <div className="text-lg font-bold text-blue-700 mt-1">{fmtL(snap.total_online)}</div>
+            <div className="text-lg font-bold text-blue-700 mt-1">{fmtL(ds.total_online)}</div>
           </div>
           <div className="bg-purple-50 rounded-xl p-3 border border-purple-100">
             <div className="text-[10px] font-bold text-purple-700 uppercase">Output GST</div>
-            <div className="text-lg font-bold text-purple-700 mt-1">{fmtL(snap.output_gst)}</div>
+            <div className="text-lg font-bold text-purple-700 mt-1">{fmtL(ds.output_gst || snap.output_gst)}</div>
           </div>
         </div>
+
+        {activeTab === 'summary' && (<>
 
         {/* Cash deposit panel */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
@@ -703,57 +745,69 @@ function PeriodDetail({ period, onBack, onRefresh }) {
           )}
         </div>
 
-        {/* ── Invoices Panel ── */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-          <div className="flex items-center justify-between">
+        {/* Net GST Payable hero — live */}
+        <div className={`rounded-2xl p-5 text-white shadow-lg ${liveNetGst > 0 ? 'bg-gradient-to-br from-orange-600 to-red-600' : 'bg-gradient-to-br from-emerald-600 to-emerald-700'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Net GST Payable{liveSnap ? ' · LIVE' : ''}</div>
+          <div className="text-3xl font-extrabold mt-1">{fmt(liveNetGst)}</div>
+          <div className="text-xs opacity-90 mt-2">
+            Output GST {fmt(ds.output_gst || snap.output_gst)} − Input GST {fmt(s.input_gst_total)}
+          </div>
+          {liveNetGst > 0 && (
+            <div className="text-[10px] opacity-80 mt-2 flex items-center gap-1">
+              <AlertCircle size={11} /> Buy more gold from suppliers to reduce this liability
+            </div>
+          )}
+        </div>
+
+        </>)} {/* end summary tab */}
+
+        {/* ── Invoices tab ── */}
+        {activeTab === 'invoices' && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+          {/* Tab header */}
+          <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
             <div className="font-bold text-gray-900 flex items-center gap-2">
               <FileText size={16} className="text-emerald-600" />
               Sales Invoices
-              <span className="text-xs font-normal text-gray-400">({snap.invoice_count} included)</span>
+              {liveSnap && <span className="text-xs font-normal text-emerald-600">· {liveSnap.invoice_count} included</span>}
             </div>
-            <div className="flex gap-2 items-center">
-              {!isClosed && (
-                <>
-                  <button
-                    onClick={() => { setShowAddInvoice(true); setInvSearch(''); setInvSearchResults([]); }}
-                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white">
-                    <Plus size={11} /> Add Invoice
-                  </button>
-                  <button
-                    onClick={recompute} disabled={recomputing}
-                    title="Recompute snapshot from ticked invoices"
-                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-orange-100 text-orange-700 disabled:opacity-50">
-                    <RefreshCw size={11} className={recomputing ? 'animate-spin' : ''} />
-                    {recomputing ? 'Updating…' : 'Recalculate'}
-                  </button>
-                </>
-              )}
+            {!isClosed && (
               <button
-                onClick={() => { setShowInvoices(v => !v); }}
-                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
-                {showInvoices ? 'Hide' : 'Show All'}
+                onClick={() => { setShowAddInvoice(true); setInvSearch(''); setInvSearchResults([]); }}
+                className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white">
+                <Plus size={11} /> Add Invoice
               </button>
-            </div>
+            )}
           </div>
 
-          {showInvoices && (
-            <div className="mt-3">
-              {invoicesLoading ? (
-                <div className="text-center py-4 text-sm text-gray-400 flex items-center justify-center gap-2">
-                  <RefreshCw size={14} className="animate-spin" /> Loading invoices…
+          <div className="p-4">
+            {invoicesLoading ? (
+              <div className="text-center py-8 text-sm text-gray-400 flex items-center justify-center gap-2">
+                <RefreshCw size={14} className="animate-spin" /> Loading invoices…
+              </div>
+            ) : periodInvoices.length === 0 ? (
+              <div className="text-center py-8 text-sm text-gray-400">No invoices in this period</div>
+            ) : (
+              <>
+              {/* Live totals banner */}
+              {liveSnap && (
+                <div className="grid grid-cols-3 gap-2 mb-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                  <div><div className="text-gray-400">Cash (incl. adv)</div><div className="font-bold text-amber-700">{fmt(liveSnap.total_cash)}</div></div>
+                  <div><div className="text-gray-400">Online (incl. adv)</div><div className="font-bold text-blue-700">{fmt(liveSnap.total_online)}</div></div>
+                  <div><div className="text-gray-400">Output GST</div><div className="font-bold text-purple-700">{fmt(liveSnap.output_gst)}</div></div>
                 </div>
-              ) : periodInvoices.length === 0 ? (
-                <div className="text-center py-4 text-sm text-gray-400">No invoices in this period</div>
-              ) : (
-                <>
-                {/* Invoice list header */}
-                <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-400">
-                  <span />
-                  <span>Invoice</span>
-                  <span className="text-right text-amber-600">Cash</span>
-                  <span className="text-right text-blue-600">Online</span>
-                  <span className="text-right">Total</span>
-                </div>
+              )}
+              <div className="text-[10px] text-gray-400 mb-2">
+                Tick/untick to include or exclude. Totals and Net GST update instantly.
+              </div>
+              {/* Invoice list header */}
+              <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-400">
+                <span />
+                <span>Invoice</span>
+                <span className="text-right text-amber-600">Cash</span>
+                <span className="text-right text-blue-600">Online</span>
+                <span className="text-right">Total</span>
+              </div>
                 <div className="space-y-0.5 max-h-[420px] overflow-y-auto pr-0.5">
                   <div className="text-[10px] text-gray-400 py-1 px-1">
                     Tick/untick to include or exclude. <strong>Recalculate</strong> to save.
@@ -854,22 +908,8 @@ function PeriodDetail({ period, onBack, onRefresh }) {
                 </>
               )}
             </div>
-          )}
-        </div>
-
-        {/* Net GST Payable hero */}
-        <div className={`rounded-2xl p-5 text-white shadow-lg ${s.net_gst_payable > 0 ? 'bg-gradient-to-br from-orange-600 to-red-600' : 'bg-gradient-to-br from-emerald-600 to-emerald-700'}`}>
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Net GST Payable</div>
-          <div className="text-3xl font-extrabold mt-1">{fmt(s.net_gst_payable)}</div>
-          <div className="text-xs opacity-90 mt-2">
-            Output GST {fmt(snap.output_gst)} − Input GST {fmt(s.input_gst_total)}
           </div>
-          {s.net_gst_payable > 0 && (
-            <div className="text-[10px] opacity-80 mt-2 flex items-center gap-1">
-              <AlertCircle size={11} /> Buy more gold from suppliers to reduce this liability
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Add Invoice Modal */}
