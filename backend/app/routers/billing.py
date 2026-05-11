@@ -443,6 +443,7 @@ async def search_invoices(
             {"$or": [
                 {"invoice_number": {"$regex": safe_q, "$options": "i"}},
                 {"customer_name": {"$regex": safe_q, "$options": "i"}},
+                {"items": {"$elemMatch": {"huid": {"$regex": safe_q, "$options": "i"}}}},
             ]},
             firm_clause,
         ],
@@ -518,12 +519,13 @@ async def list_invoices(
         query["status"] = status
     if search:
         safe_q = re.escape(search.strip())
+        huid_clause = {"items": {"$elemMatch": {"huid": {"$regex": safe_q, "$options": "i"}}}}
         search_clause = {"$or": [
             {"invoice_number": {"$regex": safe_q, "$options": "i"}},
             {"customer_name": {"$regex": safe_q, "$options": "i"}},
             {"customer_whatsapp": {"$regex": safe_q, "$options": "i"}},
-            {"items.huid": {"$regex": safe_q, "$options": "i"}},
-            {"items.description": {"$regex": safe_q, "$options": "i"}},
+            huid_clause,
+            {"items": {"$elemMatch": {"description": {"$regex": safe_q, "$options": "i"}}}},
         ]}
         query["$and"] = [soft_delete_clause, search_clause, firm_clause]
     else:
