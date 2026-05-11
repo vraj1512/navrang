@@ -41,9 +41,17 @@ def _extract_invoice_number(invoice_number: str) -> Optional[int]:
     return int(m.group(1)) if m else None
 
 
+NJ_FIRM_FILTER = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+
 def _build_invoice_query(start_invoice, end_invoice, start_date, end_date) -> dict:
-    """Build MongoDB query for invoices matching the period filter."""
-    q = {"status": "Finalized"}
+    """Build MongoDB query for NJ-only finalized invoices matching the period filter.
+    IE1 invoices are tax-free and must never appear in GST reconciliation.
+    """
+    q = {
+        "status": "Finalized",
+        "$or": NJ_FIRM_FILTER["$or"],   # exclude IE1
+    }
     if start_date:
         sd = start_date if "T" in start_date else f"{start_date}T00:00:00+05:30"
         q.setdefault("created_at", {})["$gte"] = sd
@@ -53,12 +61,50 @@ def _build_invoice_query(start_invoice, end_invoice, start_date, end_date) -> di
     return q
 
 
+def _invoice_payment_breakdown(inv: dict) -> dict:
+    """Return per-invoice cash/online/balance breakdown including advance.
+    Old Gold Exchange counts as cash for display purposes.
+    Cash = Cash payments + Old Gold + cash advance
+    Online = UPI/Card/Bank Transfer/Cheque payments + online advance
+    """
+    cash = 0.0
+    online = 0.0
+    old_gold = 0.0
+
+    for p in inv.get("payments") or []:
+        method = (p.get("method") or p.get("mode") or "").strip()
+        amt = float(p.get("amount", 0) or 0)
+        if method == "Cash":
+            cash += amt
+        elif method == "Old Gold Exchange":
+            cash += amt
+            old_gold += amt
+        elif method in ONLINE_METHODS:
+            online += amt
+
+    adv_amt = float(inv.get("advance_amount", 0) or 0)
+    if adv_amt > 0:
+        adv_method = (inv.get("advance_payment_method") or "").strip()
+        if adv_method == "Cash":
+            cash += adv_amt
+        else:
+            online += adv_amt
+
+    return {
+        "cash_received": round(cash, 2),
+        "online_received": round(online, 2),
+        "old_gold_received": round(old_gold, 2),
+        "balance_due": round(float(inv.get("balance_due", 0) or 0), 2),
+        "advance_amount": round(adv_amt, 2),
+    }
+
+
 async def _compute_snapshot_from_ids(invoice_ids: list) -> PeriodSnapshot:
     """Compute snapshot from an explicit list of invoice IDs (used after user tick/untick)."""
     snap = PeriodSnapshot()
     if not invoice_ids:
         return snap
-    async for inv in database.db.invoices.find({"id": {"$in": invoice_ids}}):
+    async for inv in database.db.invoices.find({"id": {"$in": invoice_ids}, **NJ_FIRM_FILTER}):
         snap.invoice_count += 1
         snap.invoice_ids.append(inv.get("id", ""))
         snap.total_sales += float(inv.get("grand_total", 0) or 0)
@@ -312,6 +358,7 @@ async def get_period_invoices(
     invoices = []
     async for inv in database.db.invoices.find({"id": {"$in": all_ids}}):
         inv_id = inv.get("id", "")
+        breakdown = _invoice_payment_breakdown(inv)
         invoices.append({
             "id": inv_id,
             "invoice_number": inv.get("invoice_number"),
@@ -321,6 +368,7 @@ async def get_period_invoices(
             "created_at": inv.get("created_at", ""),
             "is_extra": inv_id in extra_ids,
             "included": inv_id not in excluded_ids,
+            **breakdown,
         })
     invoices.sort(key=lambda x: x.get("invoice_number") or "", reverse=True)
     return {"invoices": invoices}
