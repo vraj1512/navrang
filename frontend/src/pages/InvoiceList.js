@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Filter, RefreshCw, Calendar, MoreVertical } from 'lucide-react';
+import { Search, Plus, Filter, RefreshCw, Calendar, MoreVertical, Download, X } from 'lucide-react';
 import { get } from '../utils/api';
+import apiClient from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -9,6 +10,111 @@ import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+
+/* ─── Invoice Excel Export Modal ─────────────────────────────────────────── */
+function ExportModal({ onClose, currentFirmId }) {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const firstOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+
+  const [mode, setMode] = useState('date');          // 'date' | 'number'
+  const [startDate, setStartDate] = useState(firstOfMonth);
+  const [endDate, setEndDate] = useState(todayStr);
+  const [startInv, setStartInv] = useState('');
+  const [endInv, setEndInv] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const download = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ firm_id: currentFirmId || 'NJ' });
+      if (mode === 'date') {
+        if (startDate) params.set('start_date', startDate);
+        if (endDate)   params.set('end_date', endDate);
+      } else {
+        if (startInv) params.set('start_invoice', startInv);
+        if (endInv)   params.set('end_invoice', endInv);
+      }
+      const res = await apiClient.get(`/exports/invoices/csv?${params}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoices_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+      toast.success('Downloaded — open in Excel');
+      onClose();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Export failed');
+    } finally { setLoading(false); }
+  };
+
+  const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="font-bold text-gray-900 text-base flex items-center gap-2">
+              <Download size={16} className="text-emerald-600" /> Export Invoices to Excel
+            </div>
+            <div className="text-xs text-gray-400 mt-0.5">Downloads as .csv — open in Microsoft Excel or Google Sheets</div>
+          </div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+
+        {/* Columns preview */}
+        <div className="bg-slate-50 rounded-xl p-3 mb-4 text-[10px] text-slate-500 leading-5 font-mono">
+          Invoice No. · Name · <span className="italic text-slate-400">[your tag]</span> · Taxable · Final Amount · Discount ·
+          Total Receivable · Bank Rec · Cash Rec · Advance Cash · Advance Bank ·
+          CGST · SGST · Total GST · Debit
+        </div>
+
+        {/* Filter mode toggle */}
+        <div className="flex rounded-xl overflow-hidden border border-gray-200 mb-4 text-sm font-semibold">
+          <button onClick={() => setMode('date')}
+            className={`flex-1 py-2 transition-colors ${mode === 'date' ? 'bg-emerald-600 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+            By Date Range
+          </button>
+          <button onClick={() => setMode('number')}
+            className={`flex-1 py-2 transition-colors ${mode === 'number' ? 'bg-emerald-600 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+            By Invoice #
+          </button>
+        </div>
+
+        {mode === 'date' ? (
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">From date</label>
+              <input type="date" value={startDate} max={todayStr} onChange={e => setStartDate(e.target.value)} className={inp} />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">To date</label>
+              <input type="date" value={endDate} max={todayStr} onChange={e => setEndDate(e.target.value)} className={inp} />
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">From Invoice #</label>
+              <input type="number" min="1" value={startInv} onChange={e => setStartInv(e.target.value)} placeholder="e.g. 1" className={inp} />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">To Invoice #</label>
+              <input type="number" min="1" value={endInv} onChange={e => setEndInv(e.target.value)} placeholder="e.g. 100" className={inp} />
+            </div>
+          </div>
+        )}
+
+        <button onClick={download} disabled={loading}
+          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2">
+          {loading ? <><RefreshCw size={14} className="animate-spin" /> Generating…</> : <><Download size={14} /> Download Excel (.csv)</>}
+        </button>
+        <p className="text-[10px] text-center text-gray-400 mt-2">Only Finalized invoices are included. Opens in Excel / Numbers / Google Sheets.</p>
+      </div>
+    </div>
+  );
+}
 
 const DATE_FILTERS = [
   { label: 'All Time', value: '' },
@@ -55,6 +161,7 @@ export default function InvoiceList() {
   const [missingHuid, setMissingHuid] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminMenuRef = useRef(null);
+  const [showExport, setShowExport] = useState(false);
 
   // Close admin menu on outside click
   useEffect(() => {
@@ -142,6 +249,13 @@ export default function InvoiceList() {
           <button onClick={() => navigate('/pos')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors">
             <Plus size={16} /> New Invoice
           </button>
+          {user?.role === 'admin' && (
+            <button onClick={() => setShowExport(true)}
+              className="flex items-center gap-1.5 border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl text-sm font-semibold transition-colors"
+              title="Export to Excel">
+              <Download size={15} /> Excel
+            </button>
+          )}
           {user?.role === 'admin' && (
             <div className="relative" ref={adminMenuRef}>
               <button
@@ -367,6 +481,7 @@ export default function InvoiceList() {
       </div>
 
       <BottomNavigation />
+      {showExport && <ExportModal onClose={() => setShowExport(false)} currentFirmId={currentFirmId} />}
     </AppLayout>
   );
 }
