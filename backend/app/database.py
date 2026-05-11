@@ -385,6 +385,8 @@ async def create_database_indexes():
         # Records without firm_id are treated as "NJ" (backward-compat rule)
         # ====================================================================
         await safe_create_index(db.invoices, [("firm_id", 1), ("created_at", -1)], name="idx_invoices_firm_created")
+        # HUID search — allows regex on items[].huid without full collection scan
+        await safe_create_index(db.invoices, "items.huid", name="idx_invoices_items_huid", sparse=True)
         await safe_create_index(db.orders, [("firm_id", 1), ("created_at", -1)], name="idx_orders_firm_created")
         await safe_create_index(db.advances, [("firm_id", 1), ("customer_id", 1)], name="idx_advances_firm_customer")
         await safe_create_index(db.customer_debits, [("firm_id", 1), ("customer_id", 1)], name="idx_debits_firm_customer")
