@@ -745,41 +745,110 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               ) : periodInvoices.length === 0 ? (
                 <div className="text-center py-4 text-sm text-gray-400">No invoices in this period</div>
               ) : (
-                <div className="space-y-1 max-h-80 overflow-y-auto">
-                  <div className="text-[10px] text-gray-400 mb-2 px-1">
-                    Tick/untick to include or exclude from GST calculation. Click <strong>Recalculate</strong> to save changes.
+                {/* Invoice list header */}
+                <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-400">
+                  <span />
+                  <span>Invoice</span>
+                  <span className="text-right text-amber-600">Cash</span>
+                  <span className="text-right text-blue-600">Online</span>
+                  <span className="text-right">Total</span>
+                </div>
+                <div className="space-y-0.5 max-h-[420px] overflow-y-auto pr-0.5">
+                  <div className="text-[10px] text-gray-400 py-1 px-1">
+                    Tick/untick to include or exclude. <strong>Recalculate</strong> to save.
+                    Cash = Cash + Old Gold (incl. advance). Online = UPI/Card/Bank/Cheque (incl. advance).
                   </div>
-                  {periodInvoices.map(inv => (
-                    <div key={inv.id}
-                      className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${inv.included ? 'hover:bg-gray-50' : 'bg-gray-50 opacity-60 hover:opacity-80'}`}
-                      onClick={() => !isClosed && toggleInvoice(inv)}>
-                      <div className={`shrink-0 ${inv.included ? 'text-emerald-600' : 'text-gray-300'}`}>
-                        {inv.included ? <SquareCheck size={17} /> : <Square size={17} />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-semibold text-gray-700">
-                            {inv.invoice_number || inv.id.slice(0, 8)}
-                          </span>
-                          {inv.is_extra && (
-                            <span className="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold">ADDED</span>
-                          )}
-                          {!inv.included && (
-                            <span className="text-[9px] bg-gray-200 text-gray-500 px-1.5 py-0.5 rounded font-semibold">EXCLUDED</span>
+                  {periodInvoices.map(inv => {
+                    const hasDue = (inv.balance_due || 0) > 0.5;
+                    const cashAmt = inv.cash_received || 0;
+                    const onlineAmt = inv.online_received || 0;
+                    const total = inv.grand_total || 0;
+                    return (
+                      <div key={inv.id}
+                        className={`rounded-xl border transition-all cursor-pointer ${
+                          inv.included
+                            ? 'border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/30'
+                            : 'border-gray-100 bg-gray-50 opacity-50 hover:opacity-70'
+                        }`}
+                        onClick={() => !isClosed && toggleInvoice(inv)}>
+                        <div className="flex items-center gap-2 px-2.5 pt-2.5 pb-1.5">
+                          {/* Checkbox */}
+                          <div className={`shrink-0 ${inv.included ? 'text-emerald-600' : 'text-gray-300'}`}>
+                            {inv.included ? <SquareCheck size={15} /> : <Square size={15} />}
+                          </div>
+
+                          {/* Invoice number + badges */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-mono font-bold text-gray-800">
+                                {inv.invoice_number || inv.id.slice(-6)}
+                              </span>
+                              {inv.is_extra && (
+                                <span className="text-[8px] bg-blue-100 text-blue-700 px-1 py-0.5 rounded font-bold">ADDED</span>
+                              )}
+                              {!inv.included && (
+                                <span className="text-[8px] bg-gray-200 text-gray-500 px-1 py-0.5 rounded font-bold">EXCL</span>
+                              )}
+                              {hasDue && (
+                                <span className="text-[8px] bg-red-100 text-red-600 px-1 py-0.5 rounded font-bold">
+                                  DUE {fmt(inv.balance_due)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-gray-400 truncate">{inv.customer_name}</div>
+                          </div>
+
+                          {/* Grand total */}
+                          <div className="text-[11px] font-bold text-gray-700 shrink-0">{fmt(total)}</div>
+
+                          {/* Remove button for extra invoices */}
+                          {!isClosed && inv.is_extra && (
+                            <button
+                              onClick={e => { e.stopPropagation(); removeExtraInvoice(inv); }}
+                              className="text-red-400 hover:text-red-600 shrink-0 ml-0.5" title="Remove">
+                              <X size={11} />
+                            </button>
                           )}
                         </div>
-                        <div className="text-[10px] text-gray-400 truncate">{inv.customer_name}</div>
+
+                        {/* Cash / Online payment bar */}
+                        {(cashAmt > 0 || onlineAmt > 0) && (
+                          <div className="px-2.5 pb-2">
+                            <div className="flex items-center gap-3 text-[10px]">
+                              {cashAmt > 0 && (
+                                <span className="flex items-center gap-1 text-amber-700 font-semibold">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                  Cash {fmt(cashAmt)}
+                                </span>
+                              )}
+                              {onlineAmt > 0 && (
+                                <span className="flex items-center gap-1 text-blue-700 font-semibold">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                                  Online {fmt(onlineAmt)}
+                                </span>
+                              )}
+                              {inv.advance_amount > 0 && (
+                                <span className="text-gray-400 italic">
+                                  (incl. ₹{Math.round(inv.advance_amount / 1000)}K adv)
+                                </span>
+                              )}
+                            </div>
+                            {/* Visual proportion bar */}
+                            {(cashAmt > 0 || onlineAmt > 0) && (() => {
+                              const total2 = cashAmt + onlineAmt;
+                              const cashPct = Math.round((cashAmt / total2) * 100);
+                              return (
+                                <div className="flex h-1 rounded-full overflow-hidden mt-1 bg-gray-100">
+                                  {cashPct > 0 && <div className="bg-amber-400" style={{ width: `${cashPct}%` }} />}
+                                  {cashPct < 100 && <div className="bg-blue-400 flex-1" />}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-xs font-bold text-gray-700 shrink-0">{fmt(inv.grand_total)}</div>
-                      {!isClosed && inv.is_extra && (
-                        <button
-                          onClick={e => { e.stopPropagation(); removeExtraInvoice(inv); }}
-                          className="text-red-400 hover:text-red-600 shrink-0" title="Remove from period">
-                          <X size={12} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
