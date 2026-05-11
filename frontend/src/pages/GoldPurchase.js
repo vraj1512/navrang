@@ -745,6 +745,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               ) : periodInvoices.length === 0 ? (
                 <div className="text-center py-4 text-sm text-gray-400">No invoices in this period</div>
               ) : (
+                <>
                 {/* Invoice list header */}
                 <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-gray-100 text-[9px] font-bold uppercase tracking-wider text-gray-400">
                   <span />
@@ -850,6 +851,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
                     );
                   })}
                 </div>
+                </>
               )}
             </div>
           )}
