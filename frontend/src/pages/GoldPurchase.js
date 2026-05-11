@@ -789,12 +789,31 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               <div className="text-center py-8 text-sm text-gray-400">No invoices in this period</div>
             ) : (
               <>
-              {/* Live totals banner */}
+              {/* Live totals + Net GST banner */}
               {liveSnap && (
-                <div className="grid grid-cols-3 gap-2 mb-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
-                  <div><div className="text-gray-400">Cash (incl. adv)</div><div className="font-bold text-amber-700">{fmt(liveSnap.total_cash)}</div></div>
-                  <div><div className="text-gray-400">Online (incl. adv)</div><div className="font-bold text-blue-700">{fmt(liveSnap.total_online)}</div></div>
-                  <div><div className="text-gray-400">Output GST</div><div className="font-bold text-purple-700">{fmt(liveSnap.output_gst)}</div></div>
+                <div className="mb-3 space-y-2">
+                  {/* Cash / Online / Output GST */}
+                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                    <div><div className="text-gray-400">Cash (incl. adv)</div><div className="font-bold text-amber-700">{fmt(liveSnap.total_cash)}</div></div>
+                    <div><div className="text-gray-400">Online (incl. adv)</div><div className="font-bold text-blue-700">{fmt(liveSnap.total_online)}</div></div>
+                    <div><div className="text-gray-400">Output GST</div><div className="font-bold text-purple-700">{fmt(liveSnap.output_gst)}</div></div>
+                  </div>
+                  {/* Net GST Payable — live, updates with every tick */}
+                  <div className={`rounded-xl p-3 text-white flex items-center justify-between ${liveNetGst > 0 ? 'bg-gradient-to-r from-orange-600 to-red-600' : 'bg-gradient-to-r from-emerald-600 to-emerald-700'}`}>
+                    <div>
+                      <div className="text-[9px] font-bold uppercase tracking-wider opacity-80">Net GST Payable · LIVE</div>
+                      <div className="text-2xl font-extrabold leading-tight">{fmt(liveNetGst)}</div>
+                      <div className="text-[10px] opacity-80 mt-0.5">
+                        Output {fmt(liveSnap.output_gst)} − Input {fmt(s.input_gst_total)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 ml-4">
+                      <div className="text-[9px] opacity-70 uppercase tracking-wide">Input GST</div>
+                      <div className="text-lg font-bold">{fmt(s.input_gst_total)}</div>
+                      <div className="text-[9px] opacity-70 mt-1 uppercase tracking-wide">Invoices</div>
+                      <div className="text-lg font-bold">{liveSnap.invoice_count}</div>
+                    </div>
+                  </div>
                 </div>
               )}
               <div className="text-[10px] text-gray-400 mb-2">
