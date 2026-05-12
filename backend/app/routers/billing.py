@@ -501,8 +501,10 @@ async def list_invoices(
     date_to: Optional[str] = None,
     has_balance: bool = Query(False, description="Only return invoices with outstanding balance_due > 0"),
     missing_huid: bool = Query(False, description="Only return finalized invoices with items netweight>2g and no HUID (BIS compliance check). Excludes items containing 'copper' or 'jadtar'."),
-    limit: int = Query(50, le=200),
+    limit: int = Query(15, le=10000),   # le=10000 supports "All" mode
     skip: int = Query(0, ge=0),
+    sort_by: Optional[str] = Query("invoice_number", description="Field to sort by: invoice_number|created_at|customer_name|grand_total|balance_due"),
+    sort_order: Optional[str] = Query("desc", description="asc or desc"),
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
@@ -556,7 +558,16 @@ async def list_invoices(
             "description": {"$not": {"$regex": "copper|jadtar", "$options": "i"}},
             "sub_description": {"$not": {"$regex": "copper|jadtar", "$options": "i"}},
         }}})
-    cursor = database.db.invoices.find(query).sort("invoice_number", -1).skip(skip).limit(limit)
+    _SORT_FIELDS = {
+        "invoice_number": "invoice_number",
+        "created_at":     "created_at",
+        "customer_name":  "customer_name",
+        "grand_total":    "grand_total",
+        "balance_due":    "balance_due",
+    }
+    _sort_field = _SORT_FIELDS.get(sort_by or "invoice_number", "invoice_number")
+    _sort_dir   = 1 if (sort_order or "desc") == "asc" else -1
+    cursor = database.db.invoices.find(query).sort(_sort_field, _sort_dir).skip(skip).limit(limit)
     results = []
     async for doc in cursor:
         results.append({
