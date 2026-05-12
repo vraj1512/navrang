@@ -309,6 +309,11 @@ export default function InvoiceList() {
   const adminMenuRef = useRef(null);
   const [showExport, setShowExport] = useState(false);
   const [showCaPack, setShowCaPack] = useState(false);
+  // Sorting
+  const [sortBy, setSortBy]       = useState('invoice_number');
+  const [sortOrder, setSortOrder] = useState('desc');
+  // Page size: 0 = "All"
+  const [pageSize, setPageSize]   = useState(15);
 
   // Close admin menu on outside click
   useEffect(() => {
@@ -319,7 +324,6 @@ export default function InvoiceList() {
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, [adminMenuOpen]);
-  const PAGE_SIZE = 30;
 
   const pageRef = useRef(0);
   const reqIdRef = useRef(0);
@@ -328,8 +332,10 @@ export default function InvoiceList() {
     const myReqId = ++reqIdRef.current;
     try {
       setLoading(true);
-      const skip = pageRef.current * PAGE_SIZE;
-      let url = `/invoices?limit=${PAGE_SIZE}&skip=${skip}&firm_id=${currentFirmId}`;
+      const effectiveLimit = pageSize === 0 ? 10000 : pageSize;
+      const skip = pageSize === 0 ? 0 : pageRef.current * pageSize;
+      let url = `/invoices?limit=${effectiveLimit}&skip=${skip}&firm_id=${currentFirmId}`;
+      url += `&sort_by=${sortBy}&sort_order=${sortOrder}`;
       if (statusFilter) url += `&status=${statusFilter}`;
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
       if (missingHuid) url += `&missing_huid=true`;
@@ -349,13 +355,13 @@ export default function InvoiceList() {
     } finally {
       if (myReqId === reqIdRef.current) setLoading(false);
     }
-  }, [statusFilter, search, dateFilter, customFrom, customTo, currentFirmId, missingHuid]);
+  }, [statusFilter, search, dateFilter, customFrom, customTo, currentFirmId, missingHuid, sortBy, sortOrder, pageSize]);
 
-  // Single effect — fires whenever page, filters, or search change
+  // Single effect — fires whenever page, filters, search, or sort change
   useEffect(() => {
     pageRef.current = page;
     fetchInvoices();
-  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId, missingHuid]); // eslint-disable-line
+  }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId, missingHuid, sortBy, sortOrder, pageSize]); // eslint-disable-line
 
   // Debounced search — reset to page 0 on new search query (triggers the effect above)
   const isSearchMount = useRef(true);
@@ -365,7 +371,18 @@ export default function InvoiceList() {
     return () => clearTimeout(t);
   }, [search]); // eslint-disable-line
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  // Toggle sort: same field flips asc/desc; new field defaults to desc
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder(o => o === 'desc' ? 'asc' : 'desc');
+    } else {
+      setSortBy(field);
+      setSortOrder('desc');
+    }
+    setPage(0);
+  };
+
+  const totalPages = pageSize === 0 ? 1 : Math.ceil(total / pageSize);
 
   // Count by status from current results (approximate)
   const counts = invoices.reduce((acc, inv) => {
@@ -601,6 +618,62 @@ export default function InvoiceList() {
           </div>
         )}
 
+        {/* ── Sort + Page-size toolbar ── */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1 mb-1">
+          {/* Sort controls */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-1">Sort:</span>
+            {[
+              { key: 'invoice_number', label: 'Invoice #' },
+              { key: 'created_at',     label: 'Date'      },
+              { key: 'customer_name',  label: 'Customer'  },
+              { key: 'grand_total',    label: 'Amount'    },
+              { key: 'balance_due',    label: 'Balance'   },
+            ].map(({ key, label }) => {
+              const active = sortBy === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => handleSort(key)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                    active
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-gray-600 border-gray-200 hover:border-emerald-400 hover:text-emerald-700'
+                  }`}
+                >
+                  {label}
+                  {active ? (
+                    sortOrder === 'desc'
+                      ? <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 19 19 12"/></svg>
+                      : <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 5 5 12"/></svg>
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.4"><path d="M12 19V5"/><polyline points="5 12 12 19 19 12"/></svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Page-size selector */}
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-1">Show:</span>
+            {[15, 20, 40, 50, 100, 0].map(n => (
+              <button
+                key={n}
+                onClick={() => { setPageSize(n); setPage(0); }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                  pageSize === n
+                    ? 'bg-slate-700 text-white border-slate-700'
+                    : 'bg-white text-gray-600 border-gray-200 hover:border-slate-400'
+                }`}
+              >
+                {n === 0 ? 'All' : n}
+              </button>
+            ))}
+            <span className="text-[10px] text-gray-400 ml-1">of {total}</span>
+          </div>
+        </div>
+
         {/* Invoice list */}
         {invoices.length > 0 && (
           <div className="flex flex-col gap-2.5">
@@ -610,26 +683,50 @@ export default function InvoiceList() {
           </div>
         )}
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-3 mt-6">
+        {/* Pagination — hidden when showing All */}
+        {pageSize !== 0 && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
             <button
-              onClick={() => setPage(p => Math.max(0, p - 1))}
-              disabled={page === 0}
-              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <span className="text-sm text-gray-500">
-              Page {page + 1} of {totalPages}
+              onClick={() => setPage(0)} disabled={page === 0}
+              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-30 hover:bg-gray-50"
+            >«</button>
+            <button
+              onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-30 hover:bg-gray-50"
+            >← Prev</button>
+
+            {/* Page number buttons — show window around current page */}
+            {Array.from({ length: totalPages }, (_, i) => i)
+              .filter(i => i === 0 || i === totalPages - 1 || Math.abs(i - page) <= 2)
+              .reduce((acc, i, idx, arr) => {
+                if (idx > 0 && arr[idx - 1] !== i - 1) acc.push('…');
+                acc.push(i);
+                return acc;
+              }, [])
+              .map((item, idx) =>
+                item === '…'
+                  ? <span key={`e${idx}`} className="text-gray-400 text-xs px-1">…</span>
+                  : <button key={item} onClick={() => setPage(item)}
+                      className={`w-8 h-8 rounded-lg text-xs font-semibold border transition-colors ${
+                        item === page
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'border-gray-200 hover:bg-gray-50 text-gray-600'
+                      }`}>
+                      {item + 1}
+                    </button>
+              )}
+
+            <button
+              onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-30 hover:bg-gray-50"
+            >Next →</button>
+            <button
+              onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1}
+              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-30 hover:bg-gray-50"
+            >»</button>
+            <span className="text-xs text-gray-400 ml-1">
+              {page * pageSize + 1}–{Math.min((page + 1) * pageSize, total)} of {total}
             </span>
-            <button
-              onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
-              disabled={page >= totalPages - 1}
-              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 disabled:opacity-40"
-            >
-              Next
-            </button>
           </div>
         )}
       </div>
