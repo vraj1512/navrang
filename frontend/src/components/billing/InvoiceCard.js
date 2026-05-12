@@ -15,7 +15,9 @@ const STATUS = {
 };
 const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
-export default function InvoiceCard({ invoice, onRefresh }) {
+export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
+  // Local patch — updates this card in place without a list re-fetch
+  const patchLocal = (patch) => onUpdateInvoice?.(invoice.id, patch);
   const navigate = useNavigate();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -267,8 +269,9 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
-                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                  const newIso = newDate + 'T00:00:00+05:30';
+                  put(`/invoices/${invoice.id}`, { created_at: newIso })
+                    .then(() => { toast.success('Date updated'); patchLocal({ created_at: newIso }); })
                     .catch(() => toast.error('Failed to update'));
                 }
               }} />}
@@ -277,7 +280,7 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                   const n = prompt('New invoice number:', invoice.invoice_number || '');
                   if (n && n.trim()) {
                     put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
-                      .then(() => { toast.success('Invoice number updated'); onRefresh?.(); })
+                      .then(() => { toast.success('Invoice number updated'); patchLocal({ invoice_number: n.trim() }); })
                       .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));
                   }
                 }} />
@@ -286,7 +289,6 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                 <Btn icon={Link2} label="Swap #" color="blue" onClick={async () => {
                   const raw = prompt('Invoice number to swap with (e.g. 5 or 0012 or NJ/1/INV/0012):');
                   if (!raw) return;
-                  // Resolve short input: "5" → "NJ/1/INV/0005", "0012" → "NJ/1/INV/0012"
                   const trimmed = raw.trim();
                   const candidates = /^\d+$/.test(trimmed)
                     ? [`NJ/1/INV/${trimmed.padStart(4,'0')}`, `NJ/1/INV/${trimmed.padStart(6,'0')}`]
@@ -298,9 +300,13 @@ export default function InvoiceCard({ invoice, onRefresh }) {
                     if (!target) { toast.error(`Invoice ${trimmed} not found`); return; }
                     if (!window.confirm(`Swap ${invoice.invoice_number} ↔ ${target.invoice_number}?`)) return;
                     const { post } = await import('../../utils/api');
+                    const oldNumber = invoice.invoice_number;
+                    const targetNumber = target.invoice_number;
                     await post(`/invoices/swap-numbers?invoice_id_a=${invoice.id}&invoice_id_b=${target.id}`, {});
-                    toast.success(`Swapped: ${invoice.invoice_number} ↔ ${target.invoice_number}`);
-                    onRefresh?.();
+                    toast.success(`Swapped: ${oldNumber} ↔ ${targetNumber}`);
+                    // Update both cards in place — no list re-fetch, sort/page unchanged
+                    patchLocal({ invoice_number: targetNumber });
+                    onUpdateInvoice?.(target.id, { invoice_number: oldNumber });
                   } catch(e) {
                     toast.error(e?.response?.data?.detail || 'Swap failed');
                   }
@@ -316,8 +322,9 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
-                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                  const newIso = newDate + 'T00:00:00+05:30';
+                  put(`/invoices/${invoice.id}`, { created_at: newIso })
+                    .then(() => { toast.success('Date updated'); patchLocal({ created_at: newIso }); })
                     .catch(() => toast.error('Failed to update'));
                 }
               }} />}
@@ -343,8 +350,9 @@ export default function InvoiceCard({ invoice, onRefresh }) {
               {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  put(`/invoices/${invoice.id}`, { created_at: newDate + 'T00:00:00+05:30' })
-                    .then(() => { toast.success('Date updated'); onRefresh?.(); })
+                  const newIso = newDate + 'T00:00:00+05:30';
+                  put(`/invoices/${invoice.id}`, { created_at: newIso })
+                    .then(() => { toast.success('Date updated'); patchLocal({ created_at: newIso }); })
                     .catch(() => toast.error('Failed to update'));
                 }
               }} />}

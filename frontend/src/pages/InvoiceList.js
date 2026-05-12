@@ -371,6 +371,11 @@ export default function InvoiceList() {
     return () => clearTimeout(t);
   }, [search]); // eslint-disable-line
 
+  // Patch a single invoice in local state — no re-fetch needed
+  const handleUpdateInvoice = useCallback((id, patch) => {
+    setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, ...patch } : inv));
+  }, []);
+
   // Toggle sort: same field flips asc/desc; new field defaults to desc
   const handleSort = (field) => {
     if (sortBy === field) {
@@ -678,7 +683,7 @@ export default function InvoiceList() {
         {invoices.length > 0 && (
           <div className="flex flex-col gap-2.5">
             {invoices.map(inv => (
-              <InvoiceCard key={inv.id} invoice={inv} onRefresh={fetchInvoices} />
+              <InvoiceCard key={inv.id} invoice={inv} onRefresh={fetchInvoices} onUpdateInvoice={handleUpdateInvoice} />
             ))}
           </div>
         )}
