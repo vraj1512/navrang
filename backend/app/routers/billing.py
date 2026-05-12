@@ -2073,6 +2073,7 @@ async def get_invoice_html(
         return ""
     ctx["navrang_logo_b64"] = _read_b64("navrang-logo.png")
     ctx["bis_logo_b64"] = _read_b64("bis-logo.png")
+    ctx["stamp_b64"] = _read_b64("stamp-authority.png")
 
     env = Environment(loader=FileSystemLoader(template_dir))
     template = env.get_template(template_file)
