@@ -1,0 +1,224 @@
+"""
+Shared invoice HTML renderer.
+Used by both the /invoices/{id}/html endpoint and the bulk ZIP export.
+"""
+import os
+import base64
+from jinja2 import Environment, FileSystemLoader
+
+_TEMPLATE_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
+)
+_ASSETS_DIR = os.path.join(_TEMPLATE_DIR, "assets")
+
+
+def _read_b64(filename: str) -> str:
+    path = os.path.join(_ASSETS_DIR, filename)
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    return ""
+
+
+def _fmt_inr(n) -> str:
+    if n is None:
+        return "0.00"
+    return f"{float(n):,.2f}"
+
+
+def _fmt_num(n) -> str:
+    if n is None:
+        return "0"
+    val = float(n)
+    return f"{int(val):,}" if val == int(val) else f"{val:,.2f}"
+
+
+def _num_to_words(n: float) -> str:
+    ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+            'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+            'Seventeen', 'Eighteen', 'Nineteen']
+    tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+    n = int(round(abs(float(n or 0))))
+    if n == 0:
+        return "Zero"
+
+    def two(num):
+        return ones[num] if num < 20 else tens[num // 10] + ('' if num % 10 == 0 else ' ' + ones[num % 10])
+
+    def three(num):
+        return (ones[num // 100] + ' Hundred' + ('' if num % 100 == 0 else ' and ' + two(num % 100))) if num >= 100 else two(num)
+
+    parts = []
+    for limit, label in [(10000000, 'Crore'), (100000, 'Lakh'), (1000, 'Thousand')]:
+        if n >= limit:
+            parts.append(two(n // limit) + f' {label}')
+            n %= limit
+    if n > 0:
+        parts.append(three(n))
+    return 'Rupees ' + ' '.join(parts) + ' Only'
+
+
+def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
+    """
+    Render an invoice dict as a self-contained HTML string using the existing
+    Jinja2 templates. Logos are embedded as base64 so the file is printable offline.
+
+    show_full_pii: if False, mask all but last 4 digits of Aadhar/PAN (for staff).
+    """
+    from datetime import datetime as _dt
+
+    # ── Date ──
+    raw_date = invoice.get("created_at", "")
+    try:
+        date_obj = _dt.fromisoformat(str(raw_date).replace('Z', '+00:00'))
+        invoice_date = date_obj.strftime('%d %B %Y')
+    except Exception:
+        invoice_date = str(raw_date)[:10] if raw_date else "—"
+
+    # ── Customer display name ──
+    prefix = invoice.get("customer_prefix", "")
+    name = invoice.get("customer_name", "")
+    business_name = invoice.get("customer_business_name", "")
+    invoice_gstin = invoice.get("customer_gstin", "")
+    is_b2b = bool(invoice_gstin and business_name)
+    customer_display_name = business_name.upper() if is_b2b else (f"{prefix} {name}".strip() if prefix else name)
+
+    # ── Father name / GSTIN line ──
+    father_name_raw = invoice.get("customer_father_name", "")
+    father_name = ""
+    if father_name_raw and not is_b2b:
+        p = (invoice.get("customer_prefix", "") or "").lower().strip().rstrip(".")
+        prefix_map = {"smt": "W/o", "mrs": "W/o", "shrimati": "W/o", "श्रीमती": "W/o",
+                      "mr": "S/o", "shri": "S/o", "श्री": "S/o", "kumar": "S/o"}
+        rel = prefix_map.get(p, "")
+        father_name = f"{rel} {father_name_raw}".strip() if rel else father_name_raw
+    if is_b2b:
+        father_name = f"GSTIN: {invoice_gstin}"
+        if name and name.upper() != business_name.upper():
+            father_name = f"GSTIN: {invoice_gstin} · Contact: {name}"
+
+    # ── Address ──
+    raw_parts = [invoice.get(k, "") for k in
+                 ("customer_address", "customer_village", "customer_city",
+                  "customer_state", "customer_pincode")]
+    seen: set = set()
+    addr_parts = []
+    for p in raw_parts:
+        p = (p or "").strip()
+        if p and p.lower() not in seen:
+            addr_parts.append(p)
+            seen.add(p.lower())
+    customer_address_full = ", ".join(addr_parts)
+
+    # ── Items ──
+    items_data = []
+    total_qty = total_gross = total_net = total_making = subtotal_raw = 0.0
+    for item in (invoice.get("items") or []):
+        qty = item.get("qty", 1) or 1
+        gross = float(item.get("gross_weight", 0) or 0)
+        net = float(item.get("net_weight", 0) or 0)
+        rate = float(item.get("metal_rate", 0) or 0)
+        making = float(item.get("making_charge_amount", 0) or 0)
+        metal_val = float(item.get("metal_value", 0) or 0)
+        addons_total = float(item.get("addons_total", 0) or 0)
+        pre_tax = metal_val + making + addons_total
+        addons_formatted = []
+        for addon in (item.get("addons") or []):
+            amt = float(addon.get("amount", 0) or 0)
+            label = addon.get("label") or addon.get("addon_type", "")
+            qty_a = addon.get("quantity", "")
+            rate_a = addon.get("rate", "")
+            calc_text = f"{qty_a} × ₹ {rate_a}" if qty_a and rate_a else "flat charge"
+            addons_formatted.append({"label": label, "addon_type": addon.get("addon_type", ""),
+                                     "calc_text": calc_text, "amount_formatted": _fmt_inr(amt)})
+        total_qty += qty
+        total_gross += gross
+        total_net += net
+        total_making += making
+        subtotal_raw += pre_tax
+        items_data.append({
+            "description": item.get("description", ""),
+            "sub_description": item.get("sub_description", ""),
+            "huid": item.get("huid", ""),
+            "qty": qty,
+            "purity": item.get("purity", "22K"),
+            "gross_weight": f"{gross:.3f}",
+            "net_weight": f"{net:.3f}",
+            "rate_per_10g": _fmt_num(rate * 10),
+            "making_formatted": _fmt_num(making),
+            "amount_formatted": _fmt_inr(pre_tax),
+            "addons": addons_formatted,
+        })
+
+    # ── Totals ──
+    grand_total = float(invoice.get("grand_total", 0) or 0)
+    discount = float(invoice.get("discount_amount", 0) or 0)
+    advance = float(invoice.get("advance_amount", 0) or 0)
+    balance_due = float(invoice.get("balance_due", 0) or 0)
+    round_off = float(invoice.get("round_off", 0) or 0)
+    tax = invoice.get("tax_details") or {}
+    cgst_total = float(tax.get("cgst_amount", 0) or 0)
+    sgst_total = float(tax.get("sgst_amount", 0) or 0)
+    if cgst_total == 0 and sgst_total == 0:
+        for item in (invoice.get("items") or []):
+            cgst_total += float(item.get("cgst_amount", 0) or 0)
+            sgst_total += float(item.get("sgst_amount", 0) or 0)
+    taxable = subtotal_raw - discount
+    total_paid = sum(float(p.get("amount", 0) or 0) for p in (invoice.get("payments") or []))
+    payments_data = [{"mode": p.get("method", p.get("mode", "")),
+                      "reference": p.get("reference_number", p.get("reference", "")),
+                      "amount_formatted": _fmt_inr(float(p.get("amount", 0) or 0))}
+                     for p in (invoice.get("payments") or [])]
+
+    # ── PII ──
+    aadhar = invoice.get("customer_aadhar", "") or ""
+    pan = invoice.get("customer_pan", "") or ""
+    if not show_full_pii:
+        if len(aadhar) >= 4:
+            aadhar = "X" * (len(aadhar) - 4) + aadhar[-4:]
+        if len(pan) >= 5:
+            pan = "X" * 5 + pan[5:]
+
+    ctx = {
+        "navrang_logo_b64": _read_b64("navrang-logo.png"),
+        "bis_logo_b64":     _read_b64("bis-logo.png"),
+        "inv": {
+            "quotation_number": invoice.get("quotation_number") or "",
+            "invoice_number":   invoice.get("invoice_number") or "DRAFT",
+            "invoice_date":     invoice_date,
+            "customer_display_name": customer_display_name,
+            "customer_father_name":  father_name,
+            "customer_address_full": customer_address_full,
+            "customer_phone":   invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
+            "customer_aadhar":  aadhar,
+            "customer_pan":     pan,
+            "line_items":       items_data,
+            "total_qty":        total_qty,
+            "total_gross":      f"{total_gross:.3f}",
+            "total_net":        f"{total_net:.3f}",
+            "total_making":     _fmt_inr(total_making),
+            "subtotal_formatted": _fmt_inr(subtotal_raw),
+            "discount_amount":  discount,
+            "discount_formatted": _fmt_inr(discount),
+            "taxable_formatted": _fmt_inr(taxable),
+            "cgst_formatted":   _fmt_inr(cgst_total),
+            "sgst_formatted":   _fmt_inr(sgst_total),
+            "round_off":        round_off,
+            "round_off_formatted": (f"+{_fmt_inr(round_off)}" if round_off >= 0 else _fmt_inr(round_off)),
+            "grand_total_formatted": _fmt_inr(grand_total),
+            "advance_amount":   advance,
+            "advance_formatted": _fmt_inr(advance),
+            "total_paid":       total_paid,
+            "total_paid_formatted": _fmt_inr(total_paid),
+            "balance_due_formatted": _fmt_inr(balance_due),
+            "is_paid":          balance_due <= 0.5,
+            "payments":         payments_data,
+            "amount_in_words":  _num_to_words(grand_total),
+            "notes":            invoice.get("notes", ""),
+            "payment_due_date": invoice.get("payment_due_date", ""),
+        },
+    }
+
+    template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
+    env = Environment(loader=FileSystemLoader(_TEMPLATE_DIR))
+    return env.get_template(template_file).render(**ctx)

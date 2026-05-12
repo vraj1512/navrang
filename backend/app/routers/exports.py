@@ -4,11 +4,11 @@ Data Export API Routes
 PHASE 4 & 5: PDF generation and CSV/Excel exports
 Supports streaming for large datasets to prevent OOM.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from fastapi.responses import Response, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from datetime import datetime
-import re
+import re, zipfile, uuid, asyncio
 from typing import Optional
 import logging
 
@@ -309,6 +309,166 @@ async def export_settlements_to_csv(
     except Exception as e:
         logging.error(f"Settlements export failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to export settlements. Please contact support if this persists.")
+
+
+# ─── Bulk Invoice ZIP (CA Pack) — NJ firm only ────────────────────────────────
+# Job state stored in Redis (shared across all 4 gunicorn workers).
+# ZIP file written to /tmp (shared filesystem on Oracle VPS).
+# Jobs auto-expire: Redis TTL = 1 h; temp files cleaned on download.
+
+import os as _os
+
+_ZIP_DIR  = "/tmp"
+_JOB_TTL  = 3600   # Redis TTL in seconds
+_NJ_FILTER = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+def _job_key(job_id: str) -> str:
+    return f"bulk_zip_job:{job_id}"
+
+def _zip_path(job_id: str) -> str:
+    return _os.path.join(_ZIP_DIR, f"navrang_bulk_{job_id}.zip")
+
+
+async def _set_job(job_id: str, data: dict):
+    from app.services.cache_service import set_cached
+    await set_cached(_job_key(job_id), data, ttl=_JOB_TTL, strip_sensitive=False, validate=False)
+
+
+async def _get_job(job_id: str) -> dict | None:
+    from app.services.cache_service import get_cached
+    return await get_cached(_job_key(job_id), validate=False)
+
+
+async def _build_invoice_zip(job_id: str, invoice_ids: list):
+    """
+    Background task: render each NJ invoice as self-contained HTML, pack into ZIP.
+    Writes ZIP to /tmp. Status tracked in Redis so all gunicorn workers can read it.
+    """
+    from app.services.invoice_renderer import render_invoice_html
+
+    total = len(invoice_ids)
+    await _set_job(job_id, {"status": "processing", "progress": 0, "total": total, "error": None})
+    try:
+        zip_file = _zip_path(job_id)
+        with zipfile.ZipFile(zip_file, "w", zipfile.ZIP_DEFLATED) as zf:
+            for i, inv_id in enumerate(invoice_ids):
+                inv = await database.db.invoices.find_one({"id": inv_id})
+                if not inv:
+                    await _set_job(job_id, {"status": "processing", "progress": i + 1, "total": total, "error": None})
+                    continue
+
+                # Render HTML in thread pool (CPU-bound Jinja2 templating)
+                # Guard None items/payments inside renderer with `or []`
+                html = await asyncio.get_running_loop().run_in_executor(
+                    None, lambda doc=inv: render_invoice_html(doc, show_full_pii=True)
+                )
+                inv_num = (inv.get("invoice_number") or inv_id[-8:]).replace("/", "_").replace(" ", "_")
+                customer = "".join(c for c in (inv.get("customer_name") or "")[:18] if c.isalnum() or c in " _")
+                filename = f"{inv_num}_{customer.strip().replace(' ', '_') or 'invoice'}.html"
+                zf.writestr(filename, html.encode("utf-8"))
+
+                await _set_job(job_id, {"status": "processing", "progress": i + 1, "total": total, "error": None})
+
+            zf.writestr(
+                "HOW_TO_PRINT.txt",
+                "PRINTING INVOICES AS PDF\n"
+                "========================\n"
+                "1. Open each .html file in Chrome or Edge\n"
+                "2. Press Ctrl+P (Cmd+P on Mac)\n"
+                "3. Destination → Save as PDF\n"
+                "4. Paper size: A4 | Margins: None\n"
+                "5. Enable 'Background graphics' checkbox\n"
+                "6. Click Save\n\n"
+                "Files are self-contained — no internet connection needed.\n"
+            )
+
+        await _set_job(job_id, {"status": "done", "progress": total, "total": total, "error": None})
+        logging.info(f"Bulk ZIP job {job_id}: {total} NJ invoices packed")
+    except Exception as e:
+        await _set_job(job_id, {"status": "error", "progress": 0, "total": total, "error": str(e)})
+        # Clean up partial ZIP on error
+        try: _os.remove(_zip_path(job_id))
+        except OSError: pass
+        logging.error(f"Bulk ZIP job {job_id} failed: {e}")
+
+
+@router.post("/exports/invoices/bulk-zip")
+async def start_bulk_invoice_zip(
+    background_tasks: BackgroundTasks,
+    start_invoice: int = Query(..., description="First invoice number (numeric part)"),
+    end_invoice:   int = Query(..., description="Last invoice number (numeric part)"),
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Queue a bulk NJ-only invoice HTML ZIP. Returns job_id. Poll GET /exports/bulk-jobs/{id}."""
+    if end_invoice < start_invoice:
+        raise HTTPException(400, "end_invoice must be >= start_invoice")
+    if end_invoice - start_invoice > 499:
+        raise HTTPException(400, "Maximum 500 invoices per export")
+
+    # NJ firm only — CA Pack is for GST filing; IE1 is tax-free
+    query = {
+        "status": "Finalized",
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _NJ_FILTER,
+        ],
+    }
+    invoices = await database.db.invoices.find(query, {"id": 1, "invoice_number": 1}).to_list(length=10000)
+
+    invoice_ids = []
+    for inv in invoices:
+        m = re.search(r'(\d+)$', inv.get("invoice_number") or "")
+        if m and start_invoice <= int(m.group(1)) <= end_invoice:
+            invoice_ids.append(inv["id"])
+
+    if not invoice_ids:
+        raise HTTPException(404, f"No finalized NJ invoices found in range #{start_invoice}–#{end_invoice}")
+
+    job_id = str(uuid.uuid4())
+    await _set_job(job_id, {"status": "queued", "progress": 0, "total": len(invoice_ids), "error": None})
+    background_tasks.add_task(_build_invoice_zip, job_id, invoice_ids)
+    return {"job_id": job_id, "total": len(invoice_ids)}
+
+
+@router.get("/exports/bulk-jobs/{job_id}")
+async def get_bulk_job_status(
+    job_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Poll status of a bulk ZIP job (Redis-backed, safe across all gunicorn workers)."""
+    job = await _get_job(job_id)
+    if not job:
+        raise HTTPException(404, "Job not found or expired (jobs expire after 1 hour)")
+    return {"job_id": job_id, "status": job["status"], "progress": job["progress"],
+            "total": job["total"], "error": job.get("error")}
+
+
+@router.get("/exports/bulk-jobs/{job_id}/download")
+async def download_bulk_zip(
+    job_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Download the completed ZIP file. Deletes the temp file after streaming."""
+    job = await _get_job(job_id)
+    if not job:
+        raise HTTPException(404, "Job not found or expired")
+    if job["status"] != "done":
+        raise HTTPException(400, f"Job is '{job['status']}' — not ready yet")
+
+    zip_file = _zip_path(job_id)
+    if not _os.path.exists(zip_file):
+        raise HTTPException(500, "ZIP file missing on server — please regenerate")
+
+    with open(zip_file, "rb") as f:
+        content = f.read()
+
+    # Clean up temp file after reading
+    try: _os.remove(zip_file)
+    except OSError: pass
+
+    filename = f"NJ_invoices_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+    return Response(content=content, media_type="application/zip",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
 
 
 # ─── Invoice GST Excel Export ──────────────────────────────────────────────────
