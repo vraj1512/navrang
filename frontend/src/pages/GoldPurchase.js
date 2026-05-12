@@ -572,7 +572,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
 
   // Prefer live (from invoice list) over stale server snapshot
   const ds = liveSnap || snap;  // ds = displaySnap
-  const liveNetGst = (ds.output_gst || snap.output_gst || 0) - (s.input_gst_total || 0);
+  const liveNetGst = ((ds.output_gst ?? snap.output_gst) ?? 0) - (s.input_gst_total ?? 0);
 
   return (
     <>

@@ -501,7 +501,7 @@ const NotificationCenter = () => {
                                           </button>
                                         ))}
                                         {isSettlement && (
-                                          <button onClick={() => downloadSettlementPDF(approval.id)} className="flex items-center gap-1 text-xs bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 px-2.5 py-1 rounded-lg font-semibold hover:bg-slate-200 dark:hover:bg-white/10">
+                                          <button onClick={() => downloadSettlementPDF(approval.data.id || approval.id)} className="flex items-center gap-1 text-xs bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 px-2.5 py-1 rounded-lg font-semibold hover:bg-slate-200 dark:hover:bg-white/10">
                                             <Download size={10} /> PDF
                                           </button>
                                         )}
