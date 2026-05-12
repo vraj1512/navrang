@@ -116,6 +116,152 @@ function ExportModal({ onClose, currentFirmId }) {
   );
 }
 
+/* ─── CA Pack (Bulk PDF ZIP) Modal ───────────────────────────────────────── */
+function CaPackModal({ onClose, currentFirmId }) {
+  const [startInv, setStartInv] = useState('');
+  const [endInv, setEndInv]     = useState('');
+  const [job, setJob]           = useState(null);   // {job_id, total, status, progress}
+  const [polling, setPolling]   = useState(false);
+  const pollRef = React.useRef(null);
+
+  const start = async () => {
+    if (!startInv || !endInv) { toast.error('Enter both invoice numbers'); return; }
+    if (parseInt(endInv) < parseInt(startInv)) { toast.error('End # must be ≥ Start #'); return; }
+    try {
+      const res = await apiClient.post(
+        `/exports/invoices/bulk-zip?start_invoice=${startInv}&end_invoice=${endInv}`
+      );
+      setJob({ job_id: res.data.job_id, total: res.data.total, status: 'queued', progress: 0 });
+      setPolling(true);
+    } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to start export'); }
+  };
+
+  // Poll every 1.5 s while processing
+  React.useEffect(() => {
+    if (!polling || !job?.job_id) return;
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await apiClient.get(`/exports/bulk-jobs/${job.job_id}`);
+        const d = res.data;
+        setJob(prev => ({ ...prev, ...d }));
+        if (d.status === 'done' || d.status === 'error') {
+          setPolling(false);
+          clearInterval(pollRef.current);
+        }
+      } catch { clearInterval(pollRef.current); setPolling(false); }
+    }, 1500);
+    return () => clearInterval(pollRef.current);
+  }, [polling, job?.job_id]);
+
+  const download = async () => {
+    try {
+      const res = await apiClient.get(`/exports/bulk-jobs/${job.job_id}/download`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/zip' }));
+      const a = document.createElement('a'); a.href = url;
+      a.download = `invoices_pack_${startInv}_to_${endInv}.zip`;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+      toast.success('Downloaded! Open HTML files in Chrome → Print → Save as PDF');
+    } catch { toast.error('Download failed'); }
+  };
+
+  const pct = job?.total ? Math.round((job.progress || 0) / job.total * 100) : 0;
+  const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 font-mono';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-1">
+          <div className="font-bold text-gray-900 text-base flex items-center gap-2">
+            <Download size={16} className="text-purple-600" /> CA Invoice Pack
+          </div>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+        <p className="text-xs text-gray-400 mb-4">
+          Generates a ZIP with every invoice in the range as a print-ready HTML file.
+          Open each file in Chrome → Print → Save as PDF. Self-contained, no internet needed.
+        </p>
+
+        {!job ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label className="text-xs font-medium text-gray-600 mb-1 block">From Invoice #</label>
+                <input type="number" min="1" value={startInv} onChange={e => setStartInv(e.target.value)}
+                  placeholder="e.g. 1" className={inp} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-600 mb-1 block">To Invoice #</label>
+                <input type="number" min="1" value={endInv} onChange={e => setEndInv(e.target.value)}
+                  placeholder="e.g. 35" className={inp} />
+              </div>
+            </div>
+            {startInv && endInv && parseInt(endInv) >= parseInt(startInv) && (
+              <div className="text-[11px] text-emerald-700 bg-emerald-50 rounded-xl px-3 py-2 mb-3 font-semibold">
+                Up to {parseInt(endInv) - parseInt(startInv) + 1} invoices will be packed
+              </div>
+            )}
+            <button onClick={start}
+              className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2">
+              <Download size={14} /> Generate ZIP in Background
+            </button>
+          </>
+        ) : (
+          <div className="space-y-4">
+            {/* Status */}
+            <div className="flex items-center gap-3">
+              <div className={`w-3 h-3 rounded-full flex-shrink-0 ${
+                job.status === 'done' ? 'bg-emerald-500' :
+                job.status === 'error' ? 'bg-red-500' :
+                'bg-blue-500 animate-pulse'
+              }`} />
+              <div>
+                <div className="text-sm font-semibold text-gray-800 capitalize">
+                  {job.status === 'queued' ? 'Queued — starting…' :
+                   job.status === 'processing' ? `Processing ${job.progress} of ${job.total} invoices…` :
+                   job.status === 'done' ? `Done! ${job.total} invoices ready` :
+                   `Error: ${job.error || 'Unknown error'}`}
+                </div>
+                {job.status !== 'done' && job.status !== 'error' && (
+                  <div className="text-xs text-gray-400">Processing in background — stay on this page</div>
+                )}
+              </div>
+            </div>
+
+            {/* Progress bar */}
+            {(job.status === 'processing' || job.status === 'done') && (
+              <div>
+                <div className="flex justify-between text-xs text-gray-500 mb-1">
+                  <span>{job.progress} / {job.total} invoices</span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="w-full bg-gray-100 rounded-full h-2">
+                  <div className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            )}
+
+            {job.status === 'done' && (
+              <button onClick={download}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2">
+                <Download size={16} /> Download ZIP ({job.total} invoices)
+              </button>
+            )}
+
+            {job.status === 'error' && (
+              <button onClick={() => setJob(null)}
+                className="w-full border border-gray-200 text-gray-600 py-2.5 rounded-xl text-sm">
+                Try Again
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const DATE_FILTERS = [
   { label: 'All Time', value: '' },
   { label: 'Today', value: 'today' },
@@ -162,6 +308,7 @@ export default function InvoiceList() {
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminMenuRef = useRef(null);
   const [showExport, setShowExport] = useState(false);
+  const [showCaPack, setShowCaPack] = useState(false);
 
   // Close admin menu on outside click
   useEffect(() => {
@@ -254,6 +401,13 @@ export default function InvoiceList() {
               className="flex items-center gap-1.5 border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl text-sm font-semibold transition-colors"
               title="Export to Excel">
               <Download size={15} /> Excel
+            </button>
+          )}
+          {user?.role === 'admin' && (
+            <button onClick={() => setShowCaPack(true)}
+              className="flex items-center gap-1.5 border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-2 rounded-xl text-sm font-semibold transition-colors"
+              title="Generate CA invoice ZIP">
+              <Download size={15} /> CA Pack
             </button>
           )}
           {user?.role === 'admin' && (
@@ -482,6 +636,7 @@ export default function InvoiceList() {
 
       <BottomNavigation />
       {showExport && <ExportModal onClose={() => setShowExport(false)} currentFirmId={currentFirmId} />}
+      {showCaPack && <CaPackModal onClose={() => setShowCaPack(false)} currentFirmId={currentFirmId} />}
     </AppLayout>
   );
 }
