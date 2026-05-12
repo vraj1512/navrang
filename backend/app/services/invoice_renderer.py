@@ -224,12 +224,9 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     return env.get_template(template_file).render(**ctx)
 
 
-# CSS injected during PDF rendering to ensure backgrounds are always printed
-# (unlike browser print where the user must tick "Background graphics")
-_PDF_CSS = """
-@page { size: A4; margin: 0; }
-* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-"""
+# WeasyPrint renders all backgrounds by default — no browser "Background graphics" switch needed.
+# Just enforce A4 page size; margins are controlled by the invoice template itself.
+_PDF_CSS = "@page { size: A4; margin: 0; }"
 
 
 def render_invoice_pdf(invoice: dict, show_full_pii: bool = True) -> bytes:
