@@ -182,6 +182,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     ctx = {
         "navrang_logo_b64": _read_b64("navrang-logo.png"),
         "bis_logo_b64":     _read_b64("bis-logo.png"),
+        "stamp_b64":        _read_b64("stamp-authority.png"),
         "inv": {
             "quotation_number": invoice.get("quotation_number") or "",
             "invoice_number":   invoice.get("invoice_number") or "DRAFT",

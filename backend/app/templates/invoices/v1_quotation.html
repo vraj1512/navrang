@@ -178,9 +178,10 @@
   .signoff{margin-top:1.2mm;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6mm;align-items:end;}
   .signoff .thanks{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;color:var(--maroon);font-size:9.6pt;line-height:1.2;}
   .signoff .thanks small{display:block;margin-top:0.6mm;font-family:'Inter Tight';font-weight:400;font-size:6.6pt;color:var(--ink-mute);letter-spacing:0.18em;text-transform:uppercase;font-style:normal;}
-  .sigbox{text-align:center;}
+  .sigbox{text-align:center;position:relative;}
   .sigbox .line{border-top:1px solid var(--ink-soft);padding-top:0.6mm;font-size:6pt;letter-spacing:0.22em;text-transform:uppercase;color:var(--ink-mute);}
   .sigbox .who{font-family:'Cormorant Garamond';font-style:italic;font-size:8pt;color:var(--ink);margin-top:0.2mm;font-weight:500;}
+  .authority-stamp{width:28mm;height:28mm;object-fit:contain;display:block;margin:0 auto -6mm;transform:rotate(-8deg);opacity:0.88;mix-blend-mode:multiply;}
   /* foot rule */
   .footrule{margin-top:1mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold-soft);padding-top:1mm;font-size:5.8pt;color:var(--ink-mute);letter-spacing:0.08em;}
   .footrule b{color:var(--ink-soft);font-weight:600;}
@@ -482,7 +483,7 @@
       <div class="who">{{ inv.customer_display_name }}</div>
     </div>
     <div class="sigbox">
-      <div style="height:9mm;"></div>
+      {% if stamp_b64 %}<img class="authority-stamp" src="{{ stamp_b64 }}" alt="Authority Stamp" />{% else %}<div style="height:9mm;"></div>{% endif %}
       <div class="line">For Navrang Jewellers</div>
       <div class="who">Authorised Signatory</div>
     </div>
