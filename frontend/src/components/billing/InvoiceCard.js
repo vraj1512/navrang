@@ -564,9 +564,23 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                           className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
                       </div>
                       <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Making ({item.making_charge_type})</div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">Making Type</div>
+                        <select value={item.making_charge_type || 'fixed'} onChange={e => updateDraftItem(idx, 'making_charge_type', e.target.value)}
+                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] bg-white focus:outline-none focus:border-blue-400">
+                          <option value="fixed">Fixed (₹)</option>
+                          <option value="per_gram">Per Gram (₹/g)</option>
+                          <option value="percent">% of Gold Value</option>
+                        </select>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 mb-0.5">
+                          Making Value
+                          {item.making_charge_type === 'per_gram' && ' (₹/g)'}
+                          {item.making_charge_type === 'percent' && ' (%)'}
+                          {(!item.making_charge_type || item.making_charge_type === 'fixed') && ' (₹)'}
+                        </div>
                         <input type="number" value={item.making_charge_value} onChange={e => updateDraftItem(idx, 'making_charge_value', e.target.value)}
-                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
+                          placeholder="0" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
                       </div>
                       <div className="flex items-end pb-1">
                         <span className="text-[10px] text-slate-500">Net: <strong>{net.toFixed(3)}g</strong> · Gold: <strong>₹{fmt(goldVal)}</strong></span>
