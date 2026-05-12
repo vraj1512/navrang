@@ -161,7 +161,7 @@ function CaPackModal({ onClose, currentFirmId }) {
       a.download = `invoices_pack_${startInv}_to_${endInv}.zip`;
       document.body.appendChild(a); a.click();
       document.body.removeChild(a); URL.revokeObjectURL(url);
-      toast.success('Downloaded! Open HTML files in Chrome → Print → Save as PDF');
+      toast.success('Downloaded! PDF invoices ready — send the ZIP to your CA.');
     } catch { toast.error('Download failed'); }
   };
 
@@ -178,8 +178,8 @@ function CaPackModal({ onClose, currentFirmId }) {
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
         <p className="text-xs text-gray-400 mb-4">
-          Generates a ZIP with every invoice in the range as a print-ready HTML file.
-          Open each file in Chrome → Print → Save as PDF. Self-contained, no internet needed.
+          Generates a ZIP of proper PDF invoices with full colours and backgrounds — ready to send directly to your CA.
+          ZIP is auto-deleted from the server after you download it.
         </p>
 
         {!job ? (

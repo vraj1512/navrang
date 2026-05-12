@@ -6,9 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 # Install system dependencies
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl git && \
-    rm -rf /var/lib/apt/lists/*
+# WeasyPrint needs Pango (text layout) + Cairo (rendering) + Liberation fonts (PDF fallback)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl git \
+    libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0 \
+    libgdk-pixbuf-2.0-0 libcairo2 libffi8 \
+    fonts-liberation fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
 RUN useradd -m -u 1000 appuser

@@ -344,7 +344,7 @@ async def _build_invoice_zip(job_id: str, invoice_ids: list):
     Background task: render each NJ invoice as self-contained HTML, pack into ZIP.
     Writes ZIP to /tmp. Status tracked in Redis so all gunicorn workers can read it.
     """
-    from app.services.invoice_renderer import render_invoice_html
+    from app.services.invoice_renderer import render_invoice_pdf
 
     total = len(invoice_ids)
     await _set_job(job_id, {"status": "processing", "progress": 0, "total": total, "error": None})
@@ -357,29 +357,24 @@ async def _build_invoice_zip(job_id: str, invoice_ids: list):
                     await _set_job(job_id, {"status": "processing", "progress": i + 1, "total": total, "error": None})
                     continue
 
-                # Render HTML in thread pool (CPU-bound Jinja2 templating)
-                # Guard None items/payments inside renderer with `or []`
-                html = await asyncio.get_running_loop().run_in_executor(
-                    None, lambda doc=inv: render_invoice_html(doc, show_full_pii=True)
+                # WeasyPrint is CPU-bound — run in thread pool so event loop stays free
+                pdf_bytes = await asyncio.get_running_loop().run_in_executor(
+                    None, lambda doc=inv: render_invoice_pdf(doc, show_full_pii=True)
                 )
                 inv_num = (inv.get("invoice_number") or inv_id[-8:]).replace("/", "_").replace(" ", "_")
                 customer = "".join(c for c in (inv.get("customer_name") or "")[:18] if c.isalnum() or c in " _")
-                filename = f"{inv_num}_{customer.strip().replace(' ', '_') or 'invoice'}.html"
-                zf.writestr(filename, html.encode("utf-8"))
+                filename = f"{inv_num}_{customer.strip().replace(' ', '_') or 'invoice'}.pdf"
+                zf.writestr(filename, pdf_bytes)
 
                 await _set_job(job_id, {"status": "processing", "progress": i + 1, "total": total, "error": None})
 
             zf.writestr(
-                "HOW_TO_PRINT.txt",
-                "PRINTING INVOICES AS PDF\n"
-                "========================\n"
-                "1. Open each .html file in Chrome or Edge\n"
-                "2. Press Ctrl+P (Cmd+P on Mac)\n"
-                "3. Destination → Save as PDF\n"
-                "4. Paper size: A4 | Margins: None\n"
-                "5. Enable 'Background graphics' checkbox\n"
-                "6. Click Save\n\n"
-                "Files are self-contained — no internet connection needed.\n"
+                "README.txt",
+                "NAVRANG JEWELLERS — INVOICE PACK\n"
+                "=================================\n"
+                f"Generated: {datetime.now().strftime('%d %B %Y %H:%M')}\n\n"
+                "Files are A4 PDF invoices ready to share with your CA.\n"
+                "Open any PDF directly in Adobe Reader, Chrome, or any PDF viewer.\n"
             )
 
         await _set_job(job_id, {"status": "done", "progress": total, "total": total, "error": None})

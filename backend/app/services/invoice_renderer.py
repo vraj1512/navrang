@@ -222,3 +222,26 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
     env = Environment(loader=FileSystemLoader(_TEMPLATE_DIR))
     return env.get_template(template_file).render(**ctx)
+
+
+# CSS injected during PDF rendering to ensure backgrounds are always printed
+# (unlike browser print where the user must tick "Background graphics")
+_PDF_CSS = """
+@page { size: A4; margin: 0; }
+* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+"""
+
+
+def render_invoice_pdf(invoice: dict, show_full_pii: bool = True) -> bytes:
+    """
+    Convert an invoice to PDF bytes using WeasyPrint.
+    Backgrounds, gradients and colours are always included — no browser setting needed.
+    The base_url is set to the template directory so embedded assets resolve correctly.
+    """
+    from weasyprint import HTML, CSS  # imported lazily so the module loads without weasyprint installed
+
+    html_content = render_invoice_html(invoice, show_full_pii=show_full_pii)
+    return (
+        HTML(string=html_content, base_url=_TEMPLATE_DIR)
+        .write_pdf(stylesheets=[CSS(string=_PDF_CSS)])
+    )
