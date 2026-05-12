@@ -229,17 +229,44 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
 # Just enforce A4 page size; margins are controlled by the invoice template itself.
 _PDF_CSS = "@page { size: A4; margin: 0; }"
 
+# ── Font/resource cache ─────────────────────────────────────────────────────
+# Google Fonts are fetched from CDN on every WeasyPrint call by default.
+# This module-level cache means the CDN is hit only ONCE per server restart;
+# all subsequent invoices in the same batch get fonts from RAM in microseconds.
+import threading as _threading
+_URL_CACHE: dict = {}
+_URL_LOCK = _threading.Lock()
+
+
+def _cached_url_fetcher(url: str) -> dict:
+    """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources."""
+    _CDN = ("fonts.googleapis.com", "fonts.gstatic.com")
+    if any(c in url for c in _CDN):
+        with _URL_LOCK:
+            if url in _URL_CACHE:
+                return _URL_CACHE[url]
+        # Cache miss — fetch from network (happens once per unique URL per process restart)
+        from weasyprint.urls import default_url_fetcher
+        try:
+            result = default_url_fetcher(url)
+        except Exception:
+            return {"string": b"", "mime_type": "text/css"}
+        with _URL_LOCK:
+            _URL_CACHE[url] = result
+        return result
+    from weasyprint.urls import default_url_fetcher
+    return default_url_fetcher(url)
+
 
 def render_invoice_pdf(invoice: dict, show_full_pii: bool = True) -> bytes:
     """
     Convert an invoice to PDF bytes using WeasyPrint.
-    Backgrounds, gradients and colours are always included — no browser setting needed.
-    The base_url is set to the template directory so embedded assets resolve correctly.
+    Fonts are cached in-process so CDN is only hit once across all invoices in a batch.
     """
     from weasyprint import HTML, CSS  # imported lazily so the module loads without weasyprint installed
 
     html_content = render_invoice_html(invoice, show_full_pii=show_full_pii)
     return (
-        HTML(string=html_content, base_url=_TEMPLATE_DIR)
+        HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)
         .write_pdf(stylesheets=[CSS(string=_PDF_CSS)])
     )
