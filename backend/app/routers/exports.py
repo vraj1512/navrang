@@ -421,19 +421,32 @@ async def start_bulk_invoice_zip(
     if end_invoice - start_invoice > 499:
         raise HTTPException(400, "Maximum 500 invoices per export")
 
-    # NJ firm only — CA Pack is for GST filing; IE1 is tax-free
+    # CA Pack rules — NJ FINALIZED invoices ONLY:
+    #   • status == "Finalized"  →  excludes quotations (Estimate), drafts, cancelled
+    #   • firm_id NJ (or legacy missing)  →  excludes IE1 (tax-free, never in GST filing)
+    #   • invoice_number set AND not IE1/* prefix  →  belt-and-suspenders against data drift
+    #   • not soft-deleted
     query = {
         "status": "Finalized",
+        "invoice_number": {"$exists": True, "$ne": None, "$not": {"$regex": "^IE1/"}},
         "$and": [
             {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
             _NJ_FILTER,
         ],
     }
-    invoices = await database.db.invoices.find(query, {"id": 1, "invoice_number": 1}).to_list(length=10000)
+    invoices = await database.db.invoices.find(query, {"id": 1, "invoice_number": 1, "firm_id": 1}).to_list(length=10000)
 
     invoice_ids = []
     for inv in invoices:
-        m = re.search(r'(\d+)$', inv.get("invoice_number") or "")
+        inv_num = inv.get("invoice_number") or ""
+        # Triple-check: reject anything that looks like an IE1 number even if it slipped past the query
+        if inv_num.startswith("IE1/"):
+            continue
+        # Reject if firm_id is explicitly set to anything other than NJ
+        firm = inv.get("firm_id")
+        if firm and firm != "NJ":
+            continue
+        m = re.search(r'(\d+)$', inv_num)
         if m and start_invoice <= int(m.group(1)) <= end_invoice:
             invoice_ids.append(inv["id"])
 
