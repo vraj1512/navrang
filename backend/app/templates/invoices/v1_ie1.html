@@ -165,7 +165,9 @@
   @page{size:A4;margin:0;}
   @media print{
     body{background:white;}
-    .sheet{width:calc(210mm - 0.2in);height:calc(297mm - 0.14in);margin:0.07in 0.1in;box-shadow:none;}
+    /* Sheet kept at 210mm × 297mm with margin 0 — non-zero margin combined
+       with WeasyPrint silently rejecting calc() caused ~10mm right-edge clip. */
+    .sheet{margin:0;box-shadow:none;}
     .toolbar{display:none!important;}
   }
   .toolbar{position:fixed;top:14px;right:14px;z-index:10;display:flex;gap:8px;background:#1A1008;color:#FFFDF7;padding:8px 10px;border-radius:999px;font-family:'Inter Tight',sans-serif;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;box-shadow:0 8px 20px rgba(0,0,0,0.25);}
