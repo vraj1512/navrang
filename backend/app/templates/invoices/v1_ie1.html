@@ -28,6 +28,7 @@
   /* ── Page ── */
   .sheet{
     width:210mm;height:297mm;
+    box-sizing:border-box;
     margin:16px auto;
     background:var(--paper);
     padding:8mm 10mm 7mm 10mm;
@@ -78,7 +79,7 @@
   .items-title h3{margin:0;font-family:'Cormorant Garamond';font-size:13pt;font-weight:700;color:var(--maroon);}
   .items-title .stats{font-size:8.5pt;letter-spacing:0.18em;text-transform:uppercase;color:var(--ink-mute);}
   .items-title .stats b{color:var(--ink);font-weight:700;}
-  table.items{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.items{width:100%;border-collapse:collapse;font-size:9.5pt;table-layout:fixed;}
   table.items thead th{
     text-align:left;font-family:'Inter Tight';font-weight:700;
     font-size:8pt;letter-spacing:0.12em;text-transform:uppercase;
