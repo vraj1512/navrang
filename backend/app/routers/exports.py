@@ -339,6 +339,45 @@ async def _get_job(job_id: str) -> dict | None:
     return await get_cached(_job_key(job_id), validate=False)
 
 
+async def _delete_job(job_id: str) -> None:
+    """Remove the Redis job entry. Best-effort — never raises."""
+    try:
+        from app.services.cache_service import invalidate_cache
+        await invalidate_cache(_job_key(job_id), validate=False)
+    except Exception as e:
+        logging.warning(f"Bulk ZIP job {job_id}: could not delete Redis entry: {e}")
+
+
+def _purge_zip_file(job_id: str) -> None:
+    """Remove the ZIP file from /tmp. Best-effort — never raises."""
+    try:
+        zp = _zip_path(job_id)
+        if _os.path.exists(zp):
+            _os.remove(zp)
+    except OSError as e:
+        logging.warning(f"Bulk ZIP job {job_id}: could not remove ZIP file: {e}")
+
+
+def _purge_stale_zips(max_age_seconds: int = 1800) -> int:
+    """Sweep /tmp for any navrang_bulk_*.zip older than max_age_seconds. Returns count removed."""
+    import time as _time
+    removed = 0
+    try:
+        for fname in _os.listdir(_ZIP_DIR):
+            if not (fname.startswith("navrang_bulk_") and fname.endswith(".zip")):
+                continue
+            fpath = _os.path.join(_ZIP_DIR, fname)
+            try:
+                if _time.time() - _os.path.getmtime(fpath) > max_age_seconds:
+                    _os.remove(fpath)
+                    removed += 1
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return removed
+
+
 async def _build_invoice_zip(job_id: str, invoice_ids: list):
     """
     Background task: render each NJ invoice as PDF and pack into ZIP.
@@ -477,7 +516,14 @@ async def download_bulk_zip(
     job_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Download the completed ZIP file. Deletes the temp file after streaming."""
+    """Download the completed ZIP file, then wipe everything from the server.
+
+    Cleanup is GUARANTEED via try/finally — runs even if the client disconnects
+    after we read the bytes, or if Redis is unreachable:
+      • the ZIP file in /tmp is deleted
+      • the Redis job entry is deleted
+      • any older stale ZIP files (>30 min) are swept too
+    """
     job = await _get_job(job_id)
     if not job:
         raise HTTPException(404, "Job not found or expired")
@@ -486,18 +532,28 @@ async def download_bulk_zip(
 
     zip_file = _zip_path(job_id)
     if not _os.path.exists(zip_file):
+        # The Redis entry is stale — clean it up so the user gets a fresh state
+        await _delete_job(job_id)
         raise HTTPException(500, "ZIP file missing on server — please regenerate")
 
-    with open(zip_file, "rb") as f:
-        content = f.read()
-
-    # Clean up temp file after reading
-    try: _os.remove(zip_file)
-    except OSError: pass
-
-    filename = f"NJ_invoices_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
-    return Response(content=content, media_type="application/zip",
-                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+    try:
+        with open(zip_file, "rb") as f:
+            content = f.read()
+        filename = f"NJ_invoices_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+        return Response(
+            content=content,
+            media_type="application/zip",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
+    finally:
+        # Wipe everything related to this job — runs even on exception/disconnect
+        _purge_zip_file(job_id)
+        await _delete_job(job_id)
+        # Opportunistic sweep — remove any other stale ZIPs left over from
+        # interrupted jobs (cancelled downloads, OOM, etc.)
+        swept = _purge_stale_zips(max_age_seconds=1800)
+        if swept:
+            logging.info(f"Bulk ZIP cleanup: removed {swept} stale ZIP file(s) from {_ZIP_DIR}")
 
 
 # ─── Invoice GST Excel Export ──────────────────────────────────────────────────
