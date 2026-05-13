@@ -159,6 +159,20 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     tax = invoice.get("tax_details") or {}
     cgst_total = float(tax.get("cgst_amount", 0) or 0)
     sgst_total = float(tax.get("sgst_amount", 0) or 0)
+
+    # Short label for HOW the advance was received — printed next to the
+    # "Less: Advance adjusted" row so the owner/CA can see at a glance whether
+    # the advance hit cash or bank.
+    _ADV_METHOD_LABELS = {
+        "Cash": "CASH",
+        "UPI": "UPI",
+        "Card": "CARD",
+        "Bank Transfer": "BANK",
+        "Cheque": "CHEQUE",
+        "Old Gold Exchange": "OLD GOLD",
+    }
+    adv_method_raw = (invoice.get("advance_payment_method") or "").strip()
+    advance_method_label = _ADV_METHOD_LABELS.get(adv_method_raw, adv_method_raw.upper() if adv_method_raw else "")
     if cgst_total == 0 and sgst_total == 0:
         for item in (invoice.get("items") or []):
             cgst_total += float(item.get("cgst_amount", 0) or 0)
@@ -209,6 +223,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             "grand_total_formatted": _fmt_inr(grand_total),
             "advance_amount":   advance,
             "advance_formatted": _fmt_inr(advance),
+            "advance_method_label": advance_method_label,
             "total_paid":       total_paid,
             "total_paid_formatted": _fmt_inr(total_paid),
             "balance_due_formatted": _fmt_inr(balance_due),
