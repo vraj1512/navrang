@@ -186,15 +186,13 @@
   /* foot rule */
   .footrule{margin-top:1mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold-soft);padding-top:1mm;font-size:5.8pt;color:var(--ink-mute);letter-spacing:0.08em;}
   .footrule b{color:var(--ink-soft);font-weight:600;}
-  /* Print — white border margin around the cream sheet:
-     0.1" (≈2.54mm) left & right · 0.07" (≈1.78mm) top & bottom */
   @page{size:A4;margin:0;}
   @media print{
     body{background:white;}
+    /* Sheet kept at 210mm × 297mm with margin 0 — non-zero margin combined
+       with WeasyPrint silently rejecting calc() caused ~10mm right-edge clip. */
     .sheet{
-      width:calc(210mm - 0.2in);
-      height:calc(297mm - 0.14in);
-      margin:0.07in 0.1in;
+      margin:0;
       box-shadow:none;
       page-break-after:avoid;
     }
