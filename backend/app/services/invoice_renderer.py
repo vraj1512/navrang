@@ -241,8 +241,27 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
 
 
 # WeasyPrint renders all backgrounds by default — no browser "Background graphics" switch needed.
-# Just enforce A4 page size; margins are controlled by the invoice template itself.
-_PDF_CSS = "@page { size: A4; margin: 0; }"
+# Hard-clamp the sheet to A4 dimensions with !important so any other rule in the
+# template (including @media print or stale calc() values) can't push it over the
+# page edge and clip the right side. Also force the items table to a safe inner
+# width (192mm = 210 − 9mm padding × 2). This is the bulletproof fix for the
+# "right edge of CA Pack PDFs gets trimmed" issue.
+_PDF_CSS = """
+@page { size: A4; margin: 0; }
+html, body { margin: 0 !important; padding: 0 !important; }
+.sheet {
+    width: 210mm !important;
+    height: 297mm !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 7mm 9mm 6mm 9mm !important;
+    overflow: hidden !important;
+    max-width: 210mm !important;
+}
+.sheet > * { max-width: 192mm !important; }
+table.items { width: 100% !important; max-width: 192mm !important; table-layout: fixed !important; }
+.summary, .totals, .pay-table, .signoff, .trust, .footrule, .masthead, .parties, .items-wrap { max-width: 192mm !important; }
+"""
 
 # ── Font/resource cache ─────────────────────────────────────────────────────
 # Google Fonts are fetched from CDN on every WeasyPrint call by default.
