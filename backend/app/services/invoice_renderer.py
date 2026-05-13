@@ -239,21 +239,34 @@ _URL_LOCK = _threading.Lock()
 
 
 def _cached_url_fetcher(url: str) -> dict:
-    """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources."""
+    """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources.
+
+    Critical: WeasyPrint may return a file_obj (open file handle) inside the result dict.
+    If we cache and return the same dict to multiple parallel threads, the first thread
+    reads and closes the file_obj; every other thread crashes with
+    "I/O operation on closed file". Fix: drain file_obj to bytes at cache-write time
+    so the cached entry is always a plain bytes string, then return a shallow dict copy
+    on each cache-hit so every caller gets its own independent dict.
+    """
     _CDN = ("fonts.googleapis.com", "fonts.gstatic.com")
     if any(c in url for c in _CDN):
         with _URL_LOCK:
             if url in _URL_CACHE:
-                return _URL_CACHE[url]
+                return dict(_URL_CACHE[url])  # fresh copy — bytes are immutable, safe to share
         # Cache miss — fetch from network (happens once per unique URL per process restart)
         from weasyprint.urls import default_url_fetcher
         try:
             result = default_url_fetcher(url)
+            # Normalise: drain file_obj → string (bytes) so result is safe for concurrent reuse
+            if result.get("file_obj") is not None:
+                content = result["file_obj"].read()
+                result = {k: v for k, v in result.items() if k != "file_obj"}
+                result["string"] = content
         except Exception:
-            return {"string": b"", "mime_type": "text/css"}
+            result = {"string": b"", "mime_type": "text/css"}
         with _URL_LOCK:
             _URL_CACHE[url] = result
-        return result
+        return dict(result)
     from weasyprint.urls import default_url_fetcher
     return default_url_fetcher(url)
 
