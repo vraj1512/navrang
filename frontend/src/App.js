@@ -22,6 +22,9 @@ const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
 const GoldPurchase = lazy(() => import("./pages/GoldPurchase"));
 const Trash = lazy(() => import("./pages/Trash"));
+const ChallanList   = lazy(() => import("./pages/ChallanList"));
+const ChallanForm   = lazy(() => import("./pages/ChallanForm"));
+const ChallanDetail = lazy(() => import("./pages/ChallanDetail"));
 const InvoiceList = lazy(() => import("./pages/InvoiceList"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -668,6 +671,32 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <GoldPurchase />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* 📦 Digital Delivery Challan (CGST Rule 55) */}
+            <Route
+              path="/challan"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <ChallanList />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/challan/new"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <ChallanForm />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/challan/:challanId"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                  <ChallanDetail />
                 </ProtectedRoute>
               }
             />

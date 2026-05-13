@@ -461,6 +461,16 @@ async def create_database_indexes():
         await safe_create_index(db.customer_debit_payments, "debit_id", name="idx_debit_payments_debit_id")
         await safe_create_index(db.customer_debit_payments, "created_at", name="idx_debit_payments_created_at")
 
+        # ====================================================================
+        # Digital Delivery Challans (CGST Rule 55)
+        # ====================================================================
+        await safe_create_index(db.challans, "id", unique=True, name="idx_challans_id")
+        await safe_create_index(db.challans, "challan_number", unique=True, sparse=True, name="idx_challans_number")
+        await safe_create_index(db.challans, [("firm_id", 1), ("created_at", -1)], name="idx_challans_firm_date")
+        await safe_create_index(db.challans, "supplier_id", sparse=True, name="idx_challans_supplier")
+        await safe_create_index(db.challans, "status", name="idx_challans_status")
+        await safe_create_index(db.challans, "delivery_token", sparse=True, name="idx_challans_token")
+
         logging.info("Database indexes created successfully")
 
     except Exception as e:
