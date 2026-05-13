@@ -443,7 +443,7 @@
 
       <div class="row grand"><span class="k">Grand Total</span><span class="v">&#8377; {{ inv.grand_total_formatted }}</span></div>
 
-      {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less : Advance adjusted</span><span class="v">&#8722; {{ inv.advance_formatted }}</span></div>{% endif %}
+      {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less : Advance adjusted{% if inv.advance_method_label %} <span style="display:inline-block;margin-left:4px;padding:0 4px;border:0.6px solid var(--gold);border-radius:2px;font-family:'Inter Tight',sans-serif;font-size:5.8pt;font-weight:600;letter-spacing:0.1em;color:var(--maroon);background:rgba(181,138,58,0.08);vertical-align:middle;">{{ inv.advance_method_label }}</span>{% endif %}</span><span class="v">&#8722; {{ inv.advance_formatted }}</span></div>{% endif %}
       {% if inv.total_paid > 0 %}<div class="row minus"><span class="k">Less : Payments received</span><span class="v">&#8722; {{ inv.total_paid_formatted }}</span></div>{% endif %}
 
       <div class="row bal"><span class="k">Balance Due</span><span class="v">&#8377; {{ inv.balance_due_formatted }}</span></div>
