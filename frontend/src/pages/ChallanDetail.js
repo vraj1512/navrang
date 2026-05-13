@@ -1,0 +1,375 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { get, put } from '../utils/api';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
+import {
+  ArrowLeft, Download, Share2, CheckCircle2, Clock, Truck,
+  Package, MapPin, Calendar, X, RefreshCw
+} from 'lucide-react';
+
+const STATUS_COLORS = {
+  open: 'bg-blue-100 text-blue-700 border-blue-200',
+  dispatched: 'bg-amber-100 text-amber-700 border-amber-200',
+  received: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  closed: 'bg-gray-100 text-gray-600 border-gray-200',
+};
+
+const STATUS_NEXT = {
+  open: 'dispatched',
+  dispatched: 'received',
+};
+
+const fmtDate = (iso) => {
+  if (!iso) return '—';
+  try { return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  catch { return iso.slice(0, 16).replace('T', ' '); }
+};
+
+const fmtWt = (v) => parseFloat(v || 0).toFixed(3);
+
+export default function ChallanDetail() {
+  const { challanId } = useParams();
+  const navigate = useNavigate();
+
+  const [challan, setChallan] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [closeForm, setCloseForm] = useState({ return_date: '', return_notes: '', items_returned: [] });
+  const [closing, setClosing] = useState(false);
+
+  const fetchChallan = async () => {
+    setLoading(true);
+    try {
+      const r = await get(`/challans/${challanId}`);
+      const c = r.data || {};
+      setChallan(c);
+      // Pre-fill close form with item stubs
+      setCloseForm(f => ({
+        ...f,
+        return_date: new Date().toISOString().split('T')[0],
+        items_returned: (c.items || []).map((item, idx) => ({
+          item_idx: idx,
+          returned_weight: item.net_weight || 0,
+          finished_description: '',
+        })),
+      }));
+    } catch {
+      toast.error('Failed to load challan');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchChallan(); }, [challanId]);
+
+  const advanceStatus = async () => {
+    const next = STATUS_NEXT[challan.status];
+    if (!next) return;
+    setUpdatingStatus(true);
+    try {
+      const r = await put(`/challans/${challanId}`, { status: next });
+      setChallan(r.data || {});
+      toast.success(`Status updated to ${next}`);
+    } catch {
+      toast.error('Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleClose = async () => {
+    setClosing(true);
+    try {
+      const r = await put(`/challans/${challanId}/close`, closeForm);
+      setChallan(r.data || {});
+      setShowCloseModal(false);
+      toast.success('Challan closed — goods received');
+    } catch (e) {
+      toast.error(e?.sanitizedMessage || 'Failed to close challan');
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  const downloadPDF = () => {
+    const url = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf`;
+    window.open(url, '_blank');
+  };
+
+  const shareWhatsApp = () => {
+    if (!challan) return;
+    const phone = challan.consignee_contact || '';
+    const pdfUrl = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf`;
+    const items = (challan.items || []).map(i => `• ${i.description} (${i.purity}) — ${fmtWt(i.net_weight)}g NW`).join('\n');
+    const msg = encodeURIComponent(
+      `Dear ${challan.consignee_name},\n\n` +
+      `Please find Delivery Challan ${challan.challan_number} dated ${new Date(challan.challan_date).toLocaleDateString('en-IN')} ` +
+      `from Navrang Jewellers.\n\n` +
+      `Purpose: ${challan.purpose}${challan.purpose_detail ? ` — ${challan.purpose_detail}` : ''}\n\n` +
+      `Items:\n${items}\n\n` +
+      `Download PDF: ${pdfUrl}\n\n` +
+      `This is a legally valid document under CGST Rule 55. Kindly confirm receipt by scanning the QR code on the PDF.\n\n` +
+      `— Navrang Jewellers, Junagadh`
+    );
+    const url = phone ? `https://wa.me/91${phone.replace(/\D/g, '')}?text=${msg}` : `https://wa.me/?text=${msg}`;
+    window.open(url, '_blank');
+  };
+
+  if (loading) {
+    return (
+      <AppLayout>
+        <div className="flex justify-center py-20">
+          <RefreshCw className="h-6 w-6 animate-spin text-amber-600" />
+        </div>
+        <BottomNavigation />
+      </AppLayout>
+    );
+  }
+
+  if (!challan) return null;
+
+  const totalNW = (challan.items || []).reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
+  const totalVal = (challan.items || []).reduce((s, i) => s + (parseFloat(i.taxable_value) || 0), 0);
+  const canAdvance = !!STATUS_NEXT[challan.status];
+  const canClose = ['dispatched', 'received'].includes(challan.status);
+
+  return (
+    <AppLayout>
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-red-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+        {/* Header */}
+        <div className="sticky top-0 z-10 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm border-b border-amber-200 dark:border-gray-700 px-4 py-3">
+          <div className="max-w-2xl mx-auto flex items-center gap-3">
+            <button onClick={() => navigate('/challan')} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-lg font-bold text-gray-900 dark:text-white font-mono">{challan.challan_number}</h1>
+              <p className="text-xs text-gray-500">{challan.consignee_name}</p>
+            </div>
+            <span className={`text-xs font-bold px-3 py-1 rounded-full border capitalize ${STATUS_COLORS[challan.status] || STATUS_COLORS.open}`}>
+              {challan.status}
+            </span>
+          </div>
+        </div>
+
+        <div className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-24">
+          {/* Action buttons */}
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={downloadPDF}
+              className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+              <Download className="h-4 w-4" /> Download PDF (3 Copies)
+            </button>
+            <button onClick={shareWhatsApp}
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+              <Share2 className="h-4 w-4" /> Share WhatsApp
+            </button>
+            {canAdvance && (
+              <button onClick={advanceStatus} disabled={updatingStatus}
+                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl disabled:opacity-50">
+                <Truck className="h-4 w-4" />
+                Mark as {STATUS_NEXT[challan.status]}
+              </button>
+            )}
+            {canClose && (
+              <button onClick={() => setShowCloseModal(true)}
+                className="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-800 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+                <CheckCircle2 className="h-4 w-4" /> Receive & Close
+              </button>
+            )}
+          </div>
+
+          {/* Summary card */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4 space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div><span className="text-xs text-gray-400">Date & Time</span><p className="font-medium dark:text-white">{fmtDate(challan.challan_date)}</p></div>
+              <div><span className="text-xs text-gray-400">Purpose</span><p className="font-medium dark:text-white">{challan.purpose}{challan.purpose_detail ? ` — ${challan.purpose_detail}` : ''}</p></div>
+              <div><span className="text-xs text-gray-400">Consignee GSTIN</span><p className="font-medium dark:text-white">{challan.consignee_gstin || '—'}</p></div>
+              <div><span className="text-xs text-gray-400">Place of Supply</span><p className="font-medium dark:text-white">{challan.place_of_supply}</p></div>
+              {challan.consignee_address && <div className="col-span-2"><span className="text-xs text-gray-400">Address</span><p className="font-medium dark:text-white text-sm">{challan.consignee_address}</p></div>}
+              {challan.expected_return_date && <div><span className="text-xs text-gray-400 flex items-center gap-1"><Calendar className="h-3 w-3" />Expected Return</span><p className="font-medium text-amber-700">{challan.expected_return_date}</p></div>}
+            </div>
+          </div>
+
+          {/* Items */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden">
+            <div className="px-4 py-3 border-b dark:border-gray-700">
+              <span className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <Package className="h-4 w-4 text-amber-600" />
+                Items — {(challan.items || []).length} · {totalNW.toFixed(3)} g NW
+              </span>
+            </div>
+            <div className="divide-y dark:divide-gray-700">
+              {(challan.items || []).map((item, idx) => (
+                <div key={idx} className="px-4 py-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-medium text-sm text-gray-900 dark:text-white">{item.description}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">{item.purity} · HSN {item.hsn}</p>
+                    </div>
+                    <div className="text-right text-xs">
+                      <p className="font-semibold text-gray-700 dark:text-gray-300">GW {fmtWt(item.gross_weight)}g</p>
+                      <p className="text-gray-500">NW {fmtWt(item.net_weight)}g</p>
+                    </div>
+                  </div>
+                  {item.taxable_value > 0 && (
+                    <p className="text-xs text-gray-400 mt-1">Taxable value: ₹{parseFloat(item.taxable_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                  )}
+                </div>
+              ))}
+              <div className="px-4 py-3 bg-amber-50 dark:bg-amber-900/20">
+                <div className="flex justify-between text-sm font-bold">
+                  <span className="text-gray-700 dark:text-gray-300">Total</span>
+                  <div className="text-right">
+                    <span className="text-gray-900 dark:text-white">{totalNW.toFixed(3)} g NW</span>
+                    {totalVal > 0 && <span className="ml-3 text-amber-700">₹{totalVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Logistics */}
+          {(challan.vehicle_number || challan.driver_name || challan.security_seal) && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4">
+              <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                <Truck className="h-4 w-4 text-amber-600" /> Logistics
+              </h3>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                {challan.vehicle_number && <div><span className="text-xs text-gray-400">Vehicle</span><p className="font-medium dark:text-white">{challan.vehicle_number}</p></div>}
+                {challan.driver_name && <div><span className="text-xs text-gray-400">Driver</span><p className="font-medium dark:text-white">{challan.driver_name}</p></div>}
+                {challan.driver_id && <div><span className="text-xs text-gray-400">DL/Aadhaar</span><p className="font-medium dark:text-white">{challan.driver_id}</p></div>}
+                {challan.transporter_gstin && <div><span className="text-xs text-gray-400">Transporter GSTIN</span><p className="font-medium dark:text-white">{challan.transporter_gstin}</p></div>}
+                {challan.security_seal && <div><span className="text-xs text-gray-400">Security Seal</span><p className="font-medium text-amber-700">{challan.security_seal}</p></div>}
+              </div>
+            </div>
+          )}
+
+          {/* Geo-tag */}
+          {challan.issue_latitude && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4 flex items-center gap-3">
+              <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
+              <div>
+                <p className="text-xs text-gray-400">Issued from (GPS)</p>
+                <p className="text-sm font-medium dark:text-white">{challan.issue_latitude.toFixed(6)}, {challan.issue_longitude?.toFixed(6)}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Reconciliation result if closed */}
+          {challan.status === 'closed' && challan.return_date && (
+            <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 rounded-2xl p-4">
+              <h3 className="font-bold text-sm text-emerald-800 dark:text-emerald-300 mb-2 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4" /> Goods Received
+              </h3>
+              <p className="text-sm text-emerald-700 dark:text-emerald-400">Return date: {challan.return_date}</p>
+              {challan.return_notes && <p className="text-sm text-emerald-600 dark:text-emerald-500 mt-1">{challan.return_notes}</p>}
+              {(challan.items_returned || []).length > 0 && (
+                <div className="mt-2 space-y-1">
+                  {challan.items_returned.map((r, i) => {
+                    const orig = (challan.items || [])[r.item_idx];
+                    const sentNW = parseFloat(orig?.net_weight || 0);
+                    const retNW = parseFloat(r.returned_weight || 0);
+                    const wastage = sentNW > 0 ? ((sentNW - retNW) / sentNW * 100).toFixed(2) : 0;
+                    return (
+                      <div key={i} className="text-xs text-emerald-700 dark:text-emerald-400">
+                        Item {r.item_idx + 1}: Sent {sentNW.toFixed(3)}g → Received {retNW.toFixed(3)}g (wastage {wastage}%)
+                        {r.finished_description && <span className="ml-2 text-emerald-600">"{r.finished_description}"</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Close/Reconcile Modal */}
+      {showCloseModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl shadow-2xl p-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-gray-900 dark:text-white">Receive & Close Challan</h3>
+              <button onClick={() => setShowCloseModal(false)}><X className="h-5 w-5 text-gray-400" /></button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Return Date *</label>
+                <input type="date" value={closeForm.return_date}
+                  onChange={e => setCloseForm(f => ({ ...f, return_date: e.target.value }))}
+                  className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Notes</label>
+                <textarea value={closeForm.return_notes}
+                  onChange={e => setCloseForm(f => ({ ...f, return_notes: e.target.value }))}
+                  rows={2} placeholder="Any notes about the return…"
+                  className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white resize-none"
+                />
+              </div>
+
+              {/* Per-item actual weight returned */}
+              {(challan.items || []).map((item, idx) => (
+                <div key={idx} className="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 space-y-2">
+                  <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+                    Item {idx + 1}: {item.description} (sent {fmtWt(item.net_weight)}g NW)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs text-gray-500 block mb-1">Returned NW (g)</label>
+                      <input type="number" step="0.001" min="0"
+                        value={closeForm.items_returned[idx]?.returned_weight ?? ''}
+                        onChange={e => setCloseForm(f => {
+                          const ir = [...f.items_returned];
+                          ir[idx] = { ...ir[idx], item_idx: idx, returned_weight: e.target.value };
+                          return { ...f, items_returned: ir };
+                        })}
+                        className="w-full px-2 py-1.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-600 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-gray-500 block mb-1">Finished goods description</label>
+                      <input type="text"
+                        value={closeForm.items_returned[idx]?.finished_description ?? ''}
+                        onChange={e => setCloseForm(f => {
+                          const ir = [...f.items_returned];
+                          ir[idx] = { ...ir[idx], item_idx: idx, finished_description: e.target.value };
+                          return { ...f, items_returned: ir };
+                        })}
+                        placeholder="e.g. 14 Payal rings"
+                        className="w-full px-2 py-1.5 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-600 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                  {closeForm.items_returned[idx]?.returned_weight && (
+                    <p className="text-xs text-amber-600">
+                      Wastage: {(parseFloat(item.net_weight) - parseFloat(closeForm.items_returned[idx].returned_weight || 0)).toFixed(3)}g
+                      ({((parseFloat(item.net_weight) - parseFloat(closeForm.items_returned[idx].returned_weight || 0)) / parseFloat(item.net_weight) * 100).toFixed(2)}%)
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              <div className="flex gap-2 pt-2">
+                <button onClick={handleClose} disabled={closing || !closeForm.return_date}
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold disabled:opacity-50">
+                  {closing ? 'Closing…' : 'Confirm Receipt & Close'}
+                </button>
+                <button onClick={() => setShowCloseModal(false)}
+                  className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:text-gray-300">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      <BottomNavigation />
+    </AppLayout>
+  );
+}

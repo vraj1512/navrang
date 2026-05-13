@@ -62,6 +62,9 @@ from .advance import router as advance_router
 # 🟡 GOLD PURCHASE / PERIOD RECONCILIATION
 from .gold_purchase import router as gold_purchase_router
 
+# 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
+from .challan import router as challan_router
+
 # 🧾 E-INVOICE (NIC GST IRP)
 from .einvoice import router as einvoice_router
 
@@ -117,6 +120,8 @@ __all__ = [
     "advance_router",
     "gold_purchase_router",
     "einvoice_router",
+    # DIGITAL DELIVERY CHALLAN
+    "challan_router",
     # APP SETTINGS
     "settings_router",
 ]

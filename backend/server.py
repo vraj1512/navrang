@@ -75,6 +75,8 @@ from app.routers import (
     gold_purchase_router,
     # 🧾 E-INVOICE (NIC GST IRP)
     einvoice_router,
+    # 📦 DIGITAL DELIVERY CHALLAN
+    challan_router,
     # ⚙️ APP SETTINGS
     settings_router,
 )
@@ -338,10 +340,13 @@ app.include_router(advance_router, prefix="/api")
 app.include_router(gold_purchase_router, prefix="/api")
 app.include_router(einvoice_router, prefix="/api")
 
+# 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
+app.include_router(challan_router, prefix="/api")
+
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")
 
-logging.info("✅ All API endpoints loaded across 35 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions)")
+logging.info("✅ All API endpoints loaded across 36 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions, Challan)")
 
 # P1 FIX: Add security headers middleware
 @app.middleware("http")
