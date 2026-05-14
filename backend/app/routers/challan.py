@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access
 from app.models.challan import (
     DigitalChallan, DigitalChallanCreate, ChallanClose, PURITY_HSN_MAP
 )
@@ -108,6 +108,7 @@ async def create_challan(
 
 @router.get("")
 async def list_challans(
+    request: Request,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     status: Optional[str] = None,
@@ -116,24 +117,21 @@ async def list_challans(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """List challans with pagination and optional filters."""
-    query: dict = {
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    }
-    if firm_id:
-        query["firm_id"] = firm_id
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    base_clauses = [
+        {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        _firm_match_clause(firm_id),
+    ]
     if status:
-        query["status"] = status
+        base_clauses.append({"status": status})
     if search:
         import re
         safe = re.escape(search.strip())
-        query["$and"] = [
-            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
-            {"$or": [
-                {"challan_number": {"$regex": safe, "$options": "i"}},
-                {"consignee_name": {"$regex": safe, "$options": "i"}},
-            ]},
-        ]
-        del query["$or"]
+        base_clauses.append({"$or": [
+            {"challan_number": {"$regex": safe, "$options": "i"}},
+            {"consignee_name": {"$regex": safe, "$options": "i"}},
+        ]})
+    query: dict = {"$and": base_clauses}
 
     total = await database.db.challans.count_documents(query)
     skip = (page - 1) * page_size
@@ -151,16 +149,32 @@ async def list_challans(
     }
 
 
+# ── Firm-isolation helper ─────────────────────────────────────────────────────
+
+def _firm_match_clause(firm_id: str) -> dict:
+    """Mongo clause that matches a doc belonging to the given firm.
+    For NJ: also matches legacy docs with firm_id absent/null."""
+    if firm_id == "IE1":
+        return {"firm_id": "IE1"}
+    return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+
 # ── Get one ───────────────────────────────────────────────────────────────────
 
 @router.get("/{challan_id}")
 async def get_challan(
     challan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     doc = await database.db.challans.find_one({
         "id": challan_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _firm_match_clause(firm_id),
+        ],
     })
     if not doc:
         raise HTTPException(404, "Challan not found")
@@ -173,8 +187,11 @@ async def get_challan(
 async def update_challan(
     challan_id: str,
     updates: dict,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     allowed = {
         "status", "vehicle_number", "driver_name", "driver_id",
         "transporter_gstin", "security_seal", "expected_return_date",
@@ -185,7 +202,13 @@ async def update_challan(
         raise HTTPException(400, "No updatable fields provided")
     clean["updated_at"] = get_ist_now_isoformat()
     result = await database.db.challans.find_one_and_update(
-        {"id": challan_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        {
+            "id": challan_id,
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                _firm_match_clause(firm_id),
+            ],
+        },
         {"$set": clean},
         return_document=True,
     )
@@ -199,10 +222,19 @@ async def update_challan(
 @router.delete("/{challan_id}")
 async def delete_challan(
     challan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     result = await database.db.challans.find_one_and_update(
-        {"id": challan_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        {
+            "id": challan_id,
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                _firm_match_clause(firm_id),
+            ],
+        },
         {"$set": {"deleted_at": get_ist_now_isoformat(), "updated_at": get_ist_now_isoformat()}},
         return_document=True,
     )
@@ -223,6 +255,7 @@ async def delete_challan(
 async def download_challan_pdf(
     request: Request,
     challan_id: str,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """Generate and download the 3-copy (Original/Duplicate/Triplicate) challan PDF."""
@@ -230,9 +263,13 @@ async def download_challan_pdf(
     from app.services.pdf_generator import generate_challan_pdf
     from app.config import Config
 
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     doc = await database.db.challans.find_one({
         "id": challan_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _firm_match_clause(firm_id),
+        ],
     })
     if not doc:
         raise HTTPException(404, "Challan not found")
@@ -278,12 +315,18 @@ async def download_challan_pdf(
 async def close_challan(
     challan_id: str,
     payload: ChallanClose,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Mark challan as closed after goods are returned. Records weight reconciliation."""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     doc = await database.db.challans.find_one({
         "id": challan_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _firm_match_clause(firm_id),
+        ],
     })
     if not doc:
         raise HTTPException(404, "Challan not found")
@@ -318,13 +361,17 @@ async def close_challan(
 
 @router.get("/stats/summary")
 async def challan_stats(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """Quick stats for the challan list header."""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     base = {
-        "firm_id": firm_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        "$and": [
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _firm_match_clause(firm_id),
+        ],
     }
     total = await database.db.challans.count_documents(base)
     open_count = await database.db.challans.count_documents({**base, "status": "open"})

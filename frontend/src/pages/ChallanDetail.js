@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { get, put } from '../utils/api';
+import { get, put, getApiFirmId, getApiFirmToken } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import {
@@ -94,15 +94,24 @@ export default function ChallanDetail() {
     }
   };
 
+  // Build firm-aware query string for window.open() PDF downloads.
+  // IE1 mode requires firm_token in the URL because cookies don't carry the
+  // X-Firm-Token header that axios normally injects.
+  const firmQuery = () => {
+    const fid = getApiFirmId();
+    const ftok = getApiFirmToken();
+    return fid === 'IE1' ? `?firm_id=IE1&firm_token=${encodeURIComponent(ftok)}` : '';
+  };
+
   const downloadPDF = () => {
-    const url = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf`;
+    const url = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf${firmQuery()}`;
     window.open(url, '_blank');
   };
 
   const shareWhatsApp = () => {
     if (!challan) return;
     const phone = challan.consignee_contact || '';
-    const pdfUrl = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf`;
+    const pdfUrl = `${process.env.REACT_APP_BACKEND_URL}/api/challans/${challanId}/pdf${firmQuery()}`;
     const items = (challan.items || []).map(i => `• ${i.description} (${i.purity}) — ${fmtWt(i.net_weight)}g NW`).join('\n');
     const msg = encodeURIComponent(
       `Dear ${challan.consignee_name},\n\n` +
@@ -114,7 +123,10 @@ export default function ChallanDetail() {
       `This is a legally valid document under CGST Rule 55. Kindly confirm receipt by scanning the QR code on the PDF.\n\n` +
       `— Navrang Jewellers, Junagadh`
     );
-    const url = phone ? `https://wa.me/91${phone.replace(/\D/g, '')}?text=${msg}` : `https://wa.me/?text=${msg}`;
+    // Normalise phone: strip non-digits, drop leading 91 if already present, then prefix 91
+    let digits = (phone || '').replace(/\D/g, '');
+    if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+    const url = digits ? `https://wa.me/91${digits}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(url, '_blank');
   };
 
