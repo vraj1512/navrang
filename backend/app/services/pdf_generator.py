@@ -3123,8 +3123,6 @@ def generate_challan_pdf(challan_data: dict, qr_url: str) -> bytes:
             ('BOX', (2,0), (3,-1), 0.8, MAROON),
             ('BACKGROUND', (0,0), (0,0), MAROON_LIGHT),
             ('BACKGROUND', (2,0), (2,0), MAROON_LIGHT),
-            ('SPAN', (0,0), (0,0)),
-            ('SPAN', (2,0), (2,0)),
             ('TOPPADDING', (0,0), (-1,-1), 3),
             ('BOTTOMPADDING', (0,0), (-1,-1), 3),
             ('LEFTPADDING', (0,0), (-1,-1), 5),
