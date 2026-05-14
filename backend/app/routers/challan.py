@@ -58,6 +58,13 @@ async def create_challan(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """Create a new delivery challan (CGST Rule 55 compliant)."""
+    # Defense-in-depth: validate the firm_id in the body against the IE1
+    # token. Middleware already gates ?firm_id=IE1 URLs, but the firm_id
+    # in the POST body needs its own check so a NJ-authenticated user
+    # cannot pollute the IE1 firm's challan series.
+    payload_firm = payload.firm_id or "NJ"
+    payload_firm = verify_firm_access(payload_firm, request)
+
     # Auto-derive HSN for each item based on purity
     items = []
     for item in payload.items:
@@ -68,7 +75,7 @@ async def create_challan(
             )
         items.append(item_dict)
 
-    challan_number = await _next_challan_number(payload.firm_id)
+    challan_number = await _next_challan_number(payload_firm)
 
     challan = DigitalChallan(
         challan_number=challan_number,
@@ -90,7 +97,7 @@ async def create_challan(
         issue_latitude=payload.issue_latitude,
         issue_longitude=payload.issue_longitude,
         issue_location_captured_at=get_ist_now_isoformat() if payload.issue_latitude else None,
-        firm_id=payload.firm_id,
+        firm_id=payload_firm,
         created_by=current_user.get("username", ""),
     )
 
@@ -274,19 +281,39 @@ async def download_challan_pdf(
     if not doc:
         raise HTTPException(404, "Challan not found")
 
-    # Generate delivery token on first PDF download (same pattern as settlements)
+    # Generate delivery token on first PDF download (same pattern as settlements).
+    # Atomic: if two parallel PDF requests race, only the first write succeeds;
+    # the second falls back to reading the now-set token. Prevents two PDFs
+    # being issued with different tokens that don't match the persisted one.
     from app.services.pdf_generator import generate_delivery_token
     delivery_token = doc.get("delivery_token")
     if not delivery_token:
-        delivery_token = generate_delivery_token()
-        await database.db.challans.update_one(
-            {"id": challan_id},
+        new_token = generate_delivery_token()
+        updated = await database.db.challans.find_one_and_update(
+            {
+                "id": challan_id,
+                "$or": [
+                    {"delivery_token": {"$exists": False}},
+                    {"delivery_token": None},
+                    {"delivery_token": ""},
+                ],
+                "$and": [_firm_match_clause(firm_id)],
+            },
             {"$set": {
-                "delivery_token": delivery_token,
+                "delivery_token": new_token,
                 "delivery_status": "pending",
                 "updated_at": get_ist_now_isoformat(),
-            }}
+            }},
+            return_document=True,
         )
+        if updated:
+            delivery_token = updated.get("delivery_token") or new_token
+        else:
+            # Race lost — another request set the token first; re-read it
+            refreshed = await database.db.challans.find_one(
+                {"id": challan_id}, {"delivery_token": 1}
+            )
+            delivery_token = (refreshed or {}).get("delivery_token") or new_token
         doc["delivery_token"] = delivery_token
 
     # Build QR URL pointing to delivery confirmation
