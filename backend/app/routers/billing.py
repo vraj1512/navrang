@@ -2063,7 +2063,7 @@ async def get_invoice_html(
             "total_qty": total_qty,
             "total_gross": f"{total_gross:.3f}",
             "total_net": f"{total_net:.3f}",
-            "total_making": fmt_inr(total_making),
+            "total_making": fmt_num(round(total_making, 2)),  # fmt_num strips .00; round fixes float drift
             "subtotal_formatted": fmt_inr(subtotal_raw),
             "discount_amount": discount,
             "discount_formatted": fmt_inr(discount),
