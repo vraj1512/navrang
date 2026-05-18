@@ -17,6 +17,29 @@ from app.models.user import UserRole
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 
+# ── Module-level base64 image cache ─────────────────────────────────────────
+# Images are read from disk and base64-encoded ONCE at first use, then served
+# from memory. Prevents 622KB+ disk I/O + CPU encoding on every invoice request.
+import os as _os
+import base64 as _b64_mod
+
+_ASSETS_DIR = _os.path.join(_os.path.dirname(__file__), "..", "templates", "invoices", "assets")
+_ASSETS_DIR = _os.path.abspath(_ASSETS_DIR)
+_IMAGE_CACHE: dict = {}
+
+def _get_logo_b64(filename: str) -> str:
+    """Return base64 data URI for an image, using module-level cache."""
+    if filename in _IMAGE_CACHE:
+        return _IMAGE_CACHE[filename]
+    path = _os.path.join(_ASSETS_DIR, filename)
+    if _os.path.exists(path):
+        with open(path, "rb") as f:
+            result = "data:image/png;base64," + _b64_mod.b64encode(f.read()).decode()
+        _IMAGE_CACHE[filename] = result
+        return result
+    _IMAGE_CACHE[filename] = ""  # cache misses too so we don't retry disk on every req
+    return ""
+
 
 class LocationCreate(BaseModel):
     city: str = Field(..., min_length=1, max_length=100)
@@ -2073,18 +2096,10 @@ async def get_invoice_html(
     else:
         template_file = "v1_editorial.html"
 
-    # Embed logo images as base64 so invoices are self-contained for print/save
-    import base64 as _b64
-    assets_dir = os.path.join(template_dir, "assets")
-    def _read_b64(filename):
-        path = os.path.join(assets_dir, filename)
-        if os.path.exists(path):
-            with open(path, "rb") as f:
-                return "data:image/png;base64," + _b64.b64encode(f.read()).decode()
-        return ""
-    ctx["navrang_logo_b64"] = _read_b64("navrang-logo.png")
-    ctx["bis_logo_b64"] = _read_b64("bis-logo.png")
-    ctx["stamp_b64"] = _read_b64("stamp-authority.png")
+    # Embed logo images as base64 — uses module-level cache, disk read only once per startup.
+    ctx["navrang_logo_b64"] = _get_logo_b64("navrang-logo.png")
+    ctx["bis_logo_b64"]     = _get_logo_b64("bis-logo.png")
+    ctx["stamp_b64"]        = _get_logo_b64("stamp-authority.png")
 
     env = Environment(loader=FileSystemLoader(template_dir))
     template = env.get_template(template_file)
