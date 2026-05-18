@@ -226,6 +226,12 @@ async def get_voucher_by_token(voucher_type: str, token: str):
     elif voucher_type == 'supplier_return':
         collection = database.db.supplier_returns
         voucher = await collection.find_one({"delivery_token": token, "deleted_at": None})
+    elif voucher_type == 'challan':
+        collection = database.db.challans
+        voucher = await collection.find_one({
+            "delivery_token": token,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        })
     else:
         return None, None
 
@@ -298,6 +304,16 @@ async def delivery_confirmation_page(
         voucher_id = voucher.get('id', '')[-6:]
         amount_info = f"Amount: {voucher.get('amount', 0):.3f} grams fine metal"
         insurance_info = f"Insurance Value: Rs. {voucher.get('insurance_value', 0):,.2f}" if voucher.get('insurance_value') else ""
+    elif voucher_type == 'challan':
+        title = "Delivery Challan — Goods Receipt"
+        recipient_name = html_escape(voucher.get('consignee_name', 'Consignee'))
+        voucher_id = html_escape(voucher.get('challan_number', voucher.get('id', '')[-6:]))
+        items = voucher.get('items') or []
+        total_nw = sum(float(i.get('net_weight', 0) or 0) for i in items)
+        purpose = html_escape(voucher.get('purpose', 'Job Work'))
+        purpose_detail = html_escape(voucher.get('purpose_detail') or '')
+        amount_info = f"Purpose: {purpose}" + (f" — {purpose_detail}" if purpose_detail else "")
+        insurance_info = f"Net Weight: {total_nw:.3f} g  |  Items: {len(items)}"
     else:  # supplier_return
         title = "Supplier Return Delivery"
         recipient_name = html_escape(voucher.get('supplier_name', 'Supplier'))
@@ -637,11 +653,8 @@ async def confirm_delivery(
     if result.modified_count == 0:
         raise HTTPException(status_code=409, detail="Delivery was already confirmed by someone else")
 
-    # Invalidate cache
-    if voucher_type == 'settlement':
-        await invalidate_cache(f"ledger:supplier:{voucher.get('supplier_id')}")
-        await invalidate_cache("ledger:*")
-    else:
+    # Invalidate cache (challan delivery has no ledger impact)
+    if voucher_type in ('settlement', 'supplier_return'):
         await invalidate_cache(f"ledger:supplier:{voucher.get('supplier_id')}")
         await invalidate_cache("ledger:*")
 

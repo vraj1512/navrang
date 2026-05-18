@@ -159,6 +159,20 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     tax = invoice.get("tax_details") or {}
     cgst_total = float(tax.get("cgst_amount", 0) or 0)
     sgst_total = float(tax.get("sgst_amount", 0) or 0)
+
+    # Short label for HOW the advance was received — printed next to the
+    # "Less: Advance adjusted" row so the owner/CA can see at a glance whether
+    # the advance hit cash or bank.
+    _ADV_METHOD_LABELS = {
+        "Cash": "CASH",
+        "UPI": "UPI",
+        "Card": "CARD",
+        "Bank Transfer": "BANK",
+        "Cheque": "CHEQUE",
+        "Old Gold Exchange": "OLD GOLD",
+    }
+    adv_method_raw = (invoice.get("advance_payment_method") or "").strip()
+    advance_method_label = _ADV_METHOD_LABELS.get(adv_method_raw, adv_method_raw.upper() if adv_method_raw else "")
     if cgst_total == 0 and sgst_total == 0:
         for item in (invoice.get("items") or []):
             cgst_total += float(item.get("cgst_amount", 0) or 0)
@@ -209,6 +223,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             "grand_total_formatted": _fmt_inr(grand_total),
             "advance_amount":   advance,
             "advance_formatted": _fmt_inr(advance),
+            "advance_method_label": advance_method_label,
             "total_paid":       total_paid,
             "total_paid_formatted": _fmt_inr(total_paid),
             "balance_due_formatted": _fmt_inr(balance_due),
@@ -226,8 +241,27 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
 
 
 # WeasyPrint renders all backgrounds by default — no browser "Background graphics" switch needed.
-# Just enforce A4 page size; margins are controlled by the invoice template itself.
-_PDF_CSS = "@page { size: A4; margin: 0; }"
+# Hard-clamp the sheet to A4 dimensions with !important so any other rule in the
+# template (including @media print or stale calc() values) can't push it over the
+# page edge and clip the right side. Also force the items table to a safe inner
+# width (192mm = 210 − 9mm padding × 2). This is the bulletproof fix for the
+# "right edge of CA Pack PDFs gets trimmed" issue.
+_PDF_CSS = """
+@page { size: A4; margin: 0; }
+html, body { margin: 0 !important; padding: 0 !important; }
+.sheet {
+    width: 210mm !important;
+    height: 297mm !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 7mm 9mm 6mm 9mm !important;
+    overflow: hidden !important;
+    max-width: 210mm !important;
+}
+.sheet > * { max-width: 192mm !important; }
+table.items { width: 100% !important; max-width: 192mm !important; table-layout: fixed !important; }
+.summary, .totals, .pay-table, .signoff, .trust, .footrule, .masthead, .parties, .items-wrap { max-width: 192mm !important; }
+"""
 
 # ── Font/resource cache ─────────────────────────────────────────────────────
 # Google Fonts are fetched from CDN on every WeasyPrint call by default.
@@ -239,21 +273,34 @@ _URL_LOCK = _threading.Lock()
 
 
 def _cached_url_fetcher(url: str) -> dict:
-    """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources."""
+    """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources.
+
+    Critical: WeasyPrint may return a file_obj (open file handle) inside the result dict.
+    If we cache and return the same dict to multiple parallel threads, the first thread
+    reads and closes the file_obj; every other thread crashes with
+    "I/O operation on closed file". Fix: drain file_obj to bytes at cache-write time
+    so the cached entry is always a plain bytes string, then return a shallow dict copy
+    on each cache-hit so every caller gets its own independent dict.
+    """
     _CDN = ("fonts.googleapis.com", "fonts.gstatic.com")
     if any(c in url for c in _CDN):
         with _URL_LOCK:
             if url in _URL_CACHE:
-                return _URL_CACHE[url]
+                return dict(_URL_CACHE[url])  # fresh copy — bytes are immutable, safe to share
         # Cache miss — fetch from network (happens once per unique URL per process restart)
         from weasyprint.urls import default_url_fetcher
         try:
             result = default_url_fetcher(url)
+            # Normalise: drain file_obj → string (bytes) so result is safe for concurrent reuse
+            if result.get("file_obj") is not None:
+                content = result["file_obj"].read()
+                result = {k: v for k, v in result.items() if k != "file_obj"}
+                result["string"] = content
         except Exception:
-            return {"string": b"", "mime_type": "text/css"}
+            result = {"string": b"", "mime_type": "text/css"}
         with _URL_LOCK:
             _URL_CACHE[url] = result
-        return result
+        return dict(result)
     from weasyprint.urls import default_url_fetcher
     return default_url_fetcher(url)
 

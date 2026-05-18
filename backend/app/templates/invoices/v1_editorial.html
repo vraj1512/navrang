@@ -35,6 +35,7 @@
   /* ------- Page (A4) — fixed height, single page ------- */
   .sheet{
     width:210mm; height:297mm;
+    box-sizing:border-box;
     margin:18px auto;
     background:var(--paper);
     position:relative;
@@ -104,7 +105,7 @@
   .items-title h3{margin:0;font-family:'Cormorant Garamond';font-weight:600;font-size:11pt;color:var(--maroon);letter-spacing:0.01em;}
   .items-title .stats{font-size:7.5pt;letter-spacing:0.22em;text-transform:uppercase;color:var(--ink-mute);}
   .items-title .stats b{color:var(--ink);font-weight:600;}
-  table.items{width:100%;border-collapse:collapse;font-size:8pt;}
+  table.items{width:100%;border-collapse:collapse;font-size:8pt;table-layout:fixed;}
   table.items thead th{text-align:left;font-family:'Inter Tight';font-weight:600;font-size:6.6pt;letter-spacing:0.16em;text-transform:uppercase;color:var(--maroon);padding:1mm 1.4mm;border-top:1.2px solid var(--maroon);border-bottom:1px solid var(--gold);background:transparent;vertical-align:bottom;white-space:nowrap;}
   table.items thead th.num{text-align:right;}
   table.items thead th.ctr{text-align:center;}
@@ -188,15 +189,15 @@
   /* foot rule */
   .footrule{margin-top:1mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold-soft);padding-top:1mm;font-size:5.8pt;color:var(--ink-mute);letter-spacing:0.08em;}
   .footrule b{color:var(--ink-soft);font-weight:600;}
-  /* Print — white border margin around the cream sheet:
-     0.1" (≈2.54mm) left & right · 0.07" (≈1.78mm) top & bottom */
   @page{size:A4;margin:0;}
   @media print{
     body{background:white;}
+    /* Sheet stays 210mm × 297mm with margin 0 — adding non-zero margin here
+       caused WeasyPrint to overflow A4 width by ~10mm (calc() values were
+       silently rejected, but the horizontal margin was applied), clipping
+       the right edge of every invoice in the CA Pack PDFs. */
     .sheet{
-      width:calc(210mm - 0.2in);
-      height:calc(297mm - 0.14in);
-      margin:0.07in 0.1in;
+      margin:0;
       box-shadow:none;
       page-break-after:avoid;
     }
@@ -331,7 +332,7 @@
           <th class="num">Gross<span class="sub">grams</span></th>
           <th class="num">Net<span class="sub">grams</span></th>
           <th class="num">Rate<span class="sub">&#8377; / 10g</span></th>
-          <th class="num">Making<span class="sub">&#8377;</span></th>
+          <th class="num">Labour<span class="sub">&#8377;</span></th>
           <th class="num">Amount<span class="sub">&#8377;</span></th>
         </tr>
       </thead>
@@ -444,7 +445,7 @@
 
       <div class="row grand"><span class="k">Grand Total</span><span class="v">&#8377; {{ inv.grand_total_formatted }}</span></div>
 
-      {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less : Advance adjusted</span><span class="v">&#8722; {{ inv.advance_formatted }}</span></div>{% endif %}
+      {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less : Advance adjusted{% if inv.advance_method_label %} <span style="display:inline-block;margin-left:4px;padding:0 4px;border:0.6px solid var(--gold);border-radius:2px;font-family:'Inter Tight',sans-serif;font-size:5.8pt;font-weight:600;letter-spacing:0.1em;color:var(--maroon);background:rgba(181,138,58,0.08);vertical-align:middle;">{{ inv.advance_method_label }}</span>{% endif %}</span><span class="v">&#8722; {{ inv.advance_formatted }}</span></div>{% endif %}
       {% if inv.total_paid > 0 %}<div class="row minus"><span class="k">Less : Payments received</span><span class="v">&#8722; {{ inv.total_paid_formatted }}</span></div>{% endif %}
 
       <div class="row bal"><span class="k">Balance Due</span><span class="v">&#8377; {{ inv.balance_due_formatted }}</span></div>
