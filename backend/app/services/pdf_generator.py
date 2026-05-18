@@ -2945,3 +2945,340 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
 
     logging.info(f"GST Invoice PDF generated: {invoice_number} ({len(pdf_bytes)} bytes)")
     return pdf_bytes
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# DIGITAL DELIVERY CHALLAN PDF — CGST Rule 55 Compliant
+# 3-copy: Original for Consignee / Duplicate for Transporter / Triplicate for Consignor
+# ══════════════════════════════════════════════════════════════════════════════
+
+def generate_challan_pdf(challan_data: dict, qr_url: str) -> bytes:
+    """
+    Generate a 3-page CGST Rule 55 Delivery Challan PDF using ReportLab.
+    Each page is a copy: Original / Duplicate / Triplicate.
+
+    Args:
+        challan_data: DigitalChallan dict from MongoDB
+        qr_url:       Full URL encoded in the QR code for delivery confirmation
+
+    Returns:
+        PDF bytes
+    """
+    from reportlab.lib.colors import HexColor
+    from reportlab.platypus import PageBreak
+
+    # ── Theme ──
+    MAROON = HexColor('#8B0000')
+    MAROON_LIGHT = HexColor('#FFF0F0')
+    COPY_COLORS = {
+        "ORIGINAL FOR CONSIGNEE": HexColor('#8B0000'),
+        "DUPLICATE FOR TRANSPORTER": HexColor('#0D4E8A'),
+        "TRIPLICATE FOR CONSIGNOR": HexColor('#1A6B3A'),
+    }
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4,
+        rightMargin=18, leftMargin=18, topMargin=18, bottomMargin=18
+    )
+    styles = getSampleStyleSheet()
+
+    def _s(name, **kw):
+        return ParagraphStyle(name, parent=styles['Normal'], **kw)
+
+    title_st  = _s('CT', fontName='Times-Bold', fontSize=22, textColor=MAROON, leading=26)
+    addr_st   = _s('CA', fontName='Helvetica', fontSize=8, alignment=TA_RIGHT, leading=11, textColor=colors.black)
+    hdr_st    = _s('CH', fontName='Helvetica-Bold', fontSize=7, textColor=MAROON)
+    val_st    = _s('CV', fontName='Helvetica', fontSize=9, textColor=colors.black, leading=11)
+    bold_val  = _s('CBV', fontName='Helvetica-Bold', fontSize=9, textColor=colors.black)
+    small_st  = _s('CS', fontName='Helvetica', fontSize=7, textColor=colors.HexColor('#555555'), leading=9)
+    terms_st  = _s('CTm', fontName='Helvetica', fontSize=6.5, textColor=MAROON, leading=9)
+
+    # ── Data extraction ──
+    challan_num  = sanitize_pdf_text(challan_data.get('challan_number', 'N/A'))
+    raw_date     = challan_data.get('challan_date', datetime.now().isoformat())
+    try:
+        dt = datetime.fromisoformat(raw_date.replace('Z', '+00:00'))
+        fmt_date = dt.strftime('%d/%m/%Y  %H:%M')
+    except Exception:
+        fmt_date = raw_date[:16] if raw_date else 'N/A'
+
+    consignor_name  = COMPANY_NAME
+    consignor_gstin = COMPANY_GST
+    consignor_addr  = sanitize_pdf_text(challan_data.get('consignor_address', COMPANY_ADDRESS), 'address')
+
+    consignee_name  = sanitize_pdf_text(challan_data.get('consignee_name', 'N/A'), 'name')
+    consignee_gstin = sanitize_pdf_text(challan_data.get('consignee_gstin') or 'N/A', 'gst_number')
+    consignee_addr  = sanitize_pdf_text(challan_data.get('consignee_address') or 'N/A', 'address')
+    consignee_ph    = sanitize_pdf_text(challan_data.get('consignee_contact') or '', 'phone')
+
+    purpose         = sanitize_pdf_text(challan_data.get('purpose', 'Job Work'))
+    purpose_detail  = sanitize_pdf_text(challan_data.get('purpose_detail') or '', 'notes')
+    place_of_supply = sanitize_pdf_text(challan_data.get('place_of_supply', 'Gujarat (24)'))
+
+    vehicle_num     = sanitize_pdf_text(challan_data.get('vehicle_number') or '—')
+    driver_name     = sanitize_pdf_text(challan_data.get('driver_name') or '—')
+    driver_id       = sanitize_pdf_text(challan_data.get('driver_id') or '—')
+    transporter_gst = sanitize_pdf_text(challan_data.get('transporter_gstin') or '—')
+    seal_num        = sanitize_pdf_text(challan_data.get('security_seal') or '—')
+    exp_return      = sanitize_pdf_text(challan_data.get('expected_return_date') or '—')
+
+    items           = challan_data.get('items') or []
+
+    # ── QR Code ──
+    qr_buf = generate_qr_code_image(qr_url, size=120)
+    qr_img = Image(qr_buf, width=2.2*cm, height=2.2*cm)
+
+    # ── Total taxable value ──
+    total_gw  = sum(sanitize_pdf_number(i.get('gross_weight', 0)) for i in items)
+    total_nw  = sum(sanitize_pdf_number(i.get('net_weight', 0)) for i in items)
+    total_val = sum(sanitize_pdf_number(i.get('taxable_value', 0)) for i in items)
+
+    def _build_copy(copy_label: str):
+        """Build one full page of the challan (one copy)."""
+        copy_color = COPY_COLORS.get(copy_label, MAROON)
+        story_part = []
+
+        # ── Company header ──
+        hdr_data = [[
+            Paragraph(COMPANY_NAME, title_st),
+            Paragraph(
+                f"<b>{COMPANY_ADDRESS}</b><br/>"
+                f"Ph: {COMPANY_PHONE}<br/>"
+                f"GSTIN: {COMPANY_GST}",
+                addr_st
+            ),
+        ]]
+        hdr_tbl = Table(hdr_data, colWidths=[3.8*inch, 3.4*inch])
+        hdr_tbl.setStyle(TableStyle([
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ]))
+        story_part.append(hdr_tbl)
+
+        # ── Challan strip ──
+        strip_para = Paragraph(
+            f"<b>DELIVERY CHALLAN — {challan_num}</b>",
+            _s('Strip', fontName='Helvetica-Bold', fontSize=11,
+               textColor=colors.white, alignment=TA_CENTER)
+        )
+        copy_para = Paragraph(
+            copy_label,
+            _s('CopyLabel', fontName='Helvetica-Bold', fontSize=9,
+               textColor=colors.white, alignment=TA_RIGHT)
+        )
+        strip_tbl = Table([[strip_para, copy_para]], colWidths=[4.5*inch, 2.7*inch])
+        strip_tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,-1), copy_color),
+            ('TOPPADDING', (0,0), (-1,-1), 5),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+            ('LEFTPADDING', (0,0), (0,0), 8),
+            ('RIGHTPADDING', (1,0), (1,0), 8),
+        ]))
+        story_part.append(strip_tbl)
+        story_part.append(Spacer(1, 4))
+
+        # ── Details grid: Challan No / Date / Place of Supply ──
+        meta_data = [[
+            Paragraph("CHALLAN NO.", hdr_st),
+            Paragraph(f"<b>{challan_num}</b>", bold_val),
+            Paragraph("DATE & TIME OF REMOVAL", hdr_st),
+            Paragraph(f"<b>{fmt_date}</b>", bold_val),
+            Paragraph("PLACE OF SUPPLY", hdr_st),
+            Paragraph(f"<b>{place_of_supply}</b>", bold_val),
+        ]]
+        meta_tbl = Table(meta_data, colWidths=[1.1*inch, 1.1*inch, 1.5*inch, 1.2*inch, 1.1*inch, 1.2*inch])
+        meta_tbl.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.5, MAROON),
+            ('BACKGROUND', (0,0), (0,0), MAROON_LIGHT),
+            ('BACKGROUND', (2,0), (2,0), MAROON_LIGHT),
+            ('BACKGROUND', (4,0), (4,0), MAROON_LIGHT),
+            ('TOPPADDING', (0,0), (-1,-1), 4),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+            ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ]))
+        story_part.append(meta_tbl)
+        story_part.append(Spacer(1, 4))
+
+        # ── Consignor / Consignee ──
+        party_data = [[
+            Paragraph("CONSIGNOR (SENDER)", hdr_st),
+            Paragraph("", hdr_st),
+            Paragraph("CONSIGNEE (RECIPIENT)", hdr_st),
+            Paragraph("", hdr_st),
+        ],[
+            Paragraph(f"<b>{consignor_name}</b>", bold_val),
+            Paragraph(f"GSTIN: {consignor_gstin}", small_st),
+            Paragraph(f"<b>{consignee_name}</b>", bold_val),
+            Paragraph(f"GSTIN: {consignee_gstin}", small_st),
+        ],[
+            Paragraph(consignor_addr, small_st),
+            Paragraph("", small_st),
+            Paragraph(consignee_addr, small_st),
+            Paragraph(f"Ph: {consignee_ph}" if consignee_ph else "", small_st),
+        ]]
+        party_tbl = Table(party_data, colWidths=[2.1*inch, 1.6*inch, 2.1*inch, 1.4*inch])
+        party_tbl.setStyle(TableStyle([
+            ('BOX', (0,0), (1,-1), 0.8, MAROON),
+            ('BOX', (2,0), (3,-1), 0.8, MAROON),
+            ('BACKGROUND', (0,0), (0,0), MAROON_LIGHT),
+            ('BACKGROUND', (2,0), (2,0), MAROON_LIGHT),
+            ('TOPPADDING', (0,0), (-1,-1), 3),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+            ('LEFTPADDING', (0,0), (-1,-1), 5),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ]))
+        story_part.append(party_tbl)
+        story_part.append(Spacer(1, 4))
+
+        # ── Purpose & Logistics ──
+        purpose_full = purpose + (f" — {purpose_detail}" if purpose_detail else "")
+        logistics_data = [[
+            Paragraph("PURPOSE OF SUPPLY", hdr_st),
+            Paragraph(f"<b>{purpose_full}</b>", bold_val),
+            Paragraph("VEHICLE NO.", hdr_st),
+            Paragraph(f"<b>{vehicle_num}</b>", bold_val),
+        ],[
+            Paragraph("DRIVER / CARRIER", hdr_st),
+            Paragraph(driver_name, val_st),
+            Paragraph("DRIVER ID (DL/AADHAAR)", hdr_st),
+            Paragraph(driver_id, val_st),
+        ],[
+            Paragraph("TRANSPORTER GSTIN", hdr_st),
+            Paragraph(transporter_gst, val_st),
+            Paragraph("SECURITY SEAL NO.", hdr_st),
+            Paragraph(seal_num, val_st),
+        ]]
+        log_tbl = Table(logistics_data, colWidths=[1.5*inch, 2.2*inch, 1.5*inch, 2.0*inch])
+        log_tbl.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.5, MAROON),
+            ('BACKGROUND', (0,0), (0,0), MAROON_LIGHT),
+            ('BACKGROUND', (2,0), (2,0), MAROON_LIGHT),
+            ('BACKGROUND', (0,1), (0,1), MAROON_LIGHT),
+            ('BACKGROUND', (2,1), (2,1), MAROON_LIGHT),
+            ('BACKGROUND', (0,2), (0,2), MAROON_LIGHT),
+            ('BACKGROUND', (2,2), (2,2), MAROON_LIGHT),
+            ('TOPPADDING', (0,0), (-1,-1), 4),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+            ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ]))
+        story_part.append(log_tbl)
+        story_part.append(Spacer(1, 4))
+
+        # ── Items table ──
+        item_header = [
+            Paragraph("S.No", hdr_st),
+            Paragraph("Description of Goods", hdr_st),
+            Paragraph("Purity / Fineness", hdr_st),
+            Paragraph("HSN", hdr_st),
+            Paragraph("GW (g)", hdr_st),
+            Paragraph("NW (g)", hdr_st),
+            Paragraph("Taxable Value (₹)", hdr_st),
+        ]
+        item_rows = [item_header]
+        for idx, item in enumerate(items, 1):
+            item_rows.append([
+                Paragraph(str(idx), val_st),
+                Paragraph(sanitize_pdf_text(item.get('description', ''), 'notes'), val_st),
+                Paragraph(sanitize_pdf_text(item.get('purity', ''), 'notes'), val_st),
+                Paragraph(str(item.get('hsn', '7113')), val_st),
+                Paragraph(f"{sanitize_pdf_number(item.get('gross_weight', 0)):.3f}", val_st),
+                Paragraph(f"{sanitize_pdf_number(item.get('net_weight', 0)):.3f}", val_st),
+                Paragraph(f"{sanitize_pdf_number(item.get('taxable_value', 0)):,.2f}", val_st),
+            ])
+        # Total row
+        item_rows.append([
+            Paragraph("", val_st),
+            Paragraph("<b>TOTAL</b>", bold_val),
+            Paragraph("", val_st),
+            Paragraph("", val_st),
+            Paragraph(f"<b>{total_gw:.3f}</b>", bold_val),
+            Paragraph(f"<b>{total_nw:.3f}</b>", bold_val),
+            Paragraph(f"<b>{total_val:,.2f}</b>", bold_val),
+        ])
+        items_tbl = Table(item_rows, colWidths=[0.35*inch, 1.9*inch, 1.0*inch, 0.5*inch, 0.7*inch, 0.7*inch, 1.05*inch])
+        items_tbl.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.5, MAROON),
+            ('BACKGROUND', (0,0), (-1,0), MAROON_LIGHT),
+            ('BACKGROUND', (0,-1), (-1,-1), MAROON_LIGHT),
+            ('ALIGN', (4,0), (-1,-1), 'RIGHT'),
+            ('TOPPADDING', (0,0), (-1,-1), 4),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+            ('LEFTPADDING', (0,0), (-1,-1), 4),
+        ]))
+        story_part.append(items_tbl)
+        story_part.append(Spacer(1, 4))
+
+        # ── Expected return date (for job work) ──
+        if purpose == "Job Work":
+            ret_data = [[
+                Paragraph("EXPECTED RETURN DATE", hdr_st),
+                Paragraph(f"<b>{exp_return}</b>", bold_val),
+                Paragraph("", hdr_st),
+                Paragraph("", val_st),
+            ]]
+            ret_tbl = Table(ret_data, colWidths=[1.5*inch, 1.5*inch, 2.0*inch, 2.2*inch])
+            ret_tbl.setStyle(TableStyle([
+                ('GRID', (0,0), (-1,-1), 0.5, MAROON),
+                ('BACKGROUND', (0,0), (0,0), MAROON_LIGHT),
+                ('TOPPADDING', (0,0), (-1,-1), 4),
+                ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+                ('LEFTPADDING', (0,0), (-1,-1), 5),
+            ]))
+            story_part.append(ret_tbl)
+            story_part.append(Spacer(1, 4))
+
+        # ── Terms ──
+        terms_lines = [
+            "1. This challan is issued under CGST Rule 55 for movement of goods without a tax invoice.",
+            "2. For job work: goods must be returned within 1 year (capital goods: 3 years) per Section 143 CGST Act.",
+            "3. This document must accompany the goods during transit. Valid only with authorized signatory.",
+            "4. Taxable value shown is the intended/insurance value for transit purposes.",
+        ]
+        for t in terms_lines:
+            story_part.append(Paragraph(t, terms_st))
+        story_part.append(Spacer(1, 6))
+
+        # ── Footer: Signature + QR ──
+        sig_block = Paragraph(
+            "<br/><br/>________________________<br/>"
+            f"<b>{COMPANY_NAME}</b><br/>Authorized Signatory",
+            _s('Sig', fontName='Helvetica', fontSize=8, alignment=TA_LEFT)
+        )
+        qr_caption = Paragraph(
+            f"<b>SCAN TO CONFIRM RECEIPT</b><br/>{challan_num}",
+            _s('QRC', fontName='Helvetica', fontSize=7, alignment=TA_CENTER, leading=9)
+        )
+        qr_cell = Table([[qr_img], [qr_caption]], colWidths=[1.2*inch])
+        qr_cell.setStyle(TableStyle([
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('TOPPADDING', (0,0), (-1,-1), 2),
+        ]))
+        footer_tbl = Table([[sig_block, qr_cell]], colWidths=[5.6*inch, 1.6*inch])
+        footer_tbl.setStyle(TableStyle([
+            ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
+            ('TOPPADDING', (0,0), (-1,-1), 4),
+        ]))
+        story_part.append(footer_tbl)
+
+        # ── Timestamp footer ──
+        story_part.append(Spacer(1, 3))
+        story_part.append(Paragraph(
+            f"Generated by Navrang ERP  ·  {challan_num}  ·  {fmt_date}  ·  {copy_label}",
+            _s('FT', fontName='Helvetica', fontSize=6, textColor=colors.grey, alignment=TA_CENTER)
+        ))
+
+        return story_part
+
+    # Build all 3 copies
+    story = []
+    for label in ["ORIGINAL FOR CONSIGNEE", "DUPLICATE FOR TRANSPORTER", "TRIPLICATE FOR CONSIGNOR"]:
+        story.extend(_build_copy(label))
+        story.append(PageBreak())
+    story = story[:-1]  # remove trailing PageBreak
+
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+    logging.info(f"Delivery Challan PDF generated: {challan_data.get('challan_number')} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes

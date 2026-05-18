@@ -339,6 +339,93 @@ async def _get_job(job_id: str) -> dict | None:
     return await get_cached(_job_key(job_id), validate=False)
 
 
+async def _delete_job(job_id: str) -> None:
+    """Remove the Redis job entry. Best-effort — never raises."""
+    try:
+        from app.services.cache_service import invalidate_cache
+        await invalidate_cache(_job_key(job_id), validate=False)
+    except Exception as e:
+        logging.warning(f"Bulk ZIP job {job_id}: could not delete Redis entry: {e}")
+
+
+def _purge_zip_file(job_id: str) -> None:
+    """Remove the ZIP file from /tmp. Best-effort — never raises."""
+    try:
+        zp = _zip_path(job_id)
+        if _os.path.exists(zp):
+            _os.remove(zp)
+    except OSError as e:
+        logging.warning(f"Bulk ZIP job {job_id}: could not remove ZIP file: {e}")
+
+
+async def _purge_stale_zips(keep_job_id: Optional[str] = None) -> int:
+    """Aggressively sweep /tmp for navrang_bulk_*.zip files left over from
+    previous jobs.
+
+    A ZIP is KEPT only if BOTH conditions hold:
+      • its filename job_id matches keep_job_id (the one currently being
+        downloaded — about to be cleaned up by the caller), OR
+      • its Redis entry exists AND status is "queued" or "processing"
+        (i.e., another job is actively building it right now).
+
+    Everything else — done/error jobs, jobs whose Redis entry has expired,
+    files with malformed names, or anything orphaned — is deleted.
+
+    Returns the number of files removed.
+    """
+    import time as _time
+    removed = 0
+    try:
+        for fname in _os.listdir(_ZIP_DIR):
+            if not (fname.startswith("navrang_bulk_") and fname.endswith(".zip")):
+                continue
+            fpath = _os.path.join(_ZIP_DIR, fname)
+
+            # Extract job_id from "navrang_bulk_{job_id}.zip"
+            try:
+                file_job_id = fname[len("navrang_bulk_"):-len(".zip")]
+            except Exception:
+                file_job_id = ""
+
+            # Skip the one we're about to clean up explicitly
+            if keep_job_id and file_job_id == keep_job_id:
+                continue
+
+            # Look up Redis status for this file's job
+            keep = False
+            if file_job_id:
+                try:
+                    job = await _get_job(file_job_id)
+                    if job and job.get("status") in ("queued", "processing"):
+                        # Job is actively running — must not delete its ZIP
+                        keep = True
+                except Exception:
+                    pass
+
+            # Last-resort safety net: don't delete files written within the
+            # last 60 seconds even if Redis says nothing — guards against a
+            # race where the build coroutine has just written the file but
+            # not yet set Redis to "done".
+            if not keep:
+                try:
+                    if _time.time() - _os.path.getmtime(fpath) < 60:
+                        keep = True
+                except OSError:
+                    pass
+
+            if keep:
+                continue
+
+            try:
+                _os.remove(fpath)
+                removed += 1
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return removed
+
+
 async def _build_invoice_zip(job_id: str, invoice_ids: list):
     """
     Background task: render each NJ invoice as PDF and pack into ZIP.
@@ -362,25 +449,48 @@ async def _build_invoice_zip(job_id: str, invoice_ids: list):
         progress  = {"done": 0}            # asyncio is single-threaded so plain dict is safe here
         results   = [None] * total         # pre-allocate to preserve invoice order in ZIP
 
+        # Per-invoice render timeout: if one invoice has a broken image URL or
+        # font fetch that hangs, the whole gather() would block forever.
+        # 60s is generous — typical invoice renders in 1–3 seconds.
+        PER_INVOICE_TIMEOUT = 60
+        failures = []  # list of (invoice_number, reason) for the README
+
         async def _render_one(idx: int, inv_id: str):
             async with semaphore:
                 inv = inv_map.get(inv_id)
+                inv_num_human = (inv.get("invoice_number") if inv else None) or inv_id[-8:]
                 if not inv:
+                    failures.append((inv_num_human, "missing in DB"))
                     progress["done"] += 1
                     await _set_job(job_id, {"status": "processing", "progress": progress["done"], "total": total, "error": None})
                     return
-                pdf_bytes = await loop.run_in_executor(
-                    None, lambda doc=inv: render_invoice_pdf(doc, show_full_pii=True)
-                )
-                inv_num  = (inv.get("invoice_number") or inv_id[-8:]).replace("/", "_").replace(" ", "_")
-                customer = "".join(c for c in (inv.get("customer_name") or "")[:18] if c.isalnum() or c in " _")
-                filename = f"{inv_num}_{customer.strip().replace(' ', '_') or 'invoice'}.pdf"
-                results[idx] = (filename, pdf_bytes)
-                progress["done"] += 1
-                await _set_job(job_id, {"status": "processing", "progress": progress["done"], "total": total, "error": None})
+                try:
+                    pdf_bytes = await asyncio.wait_for(
+                        loop.run_in_executor(
+                            None, lambda doc=inv: render_invoice_pdf(doc, show_full_pii=True)
+                        ),
+                        timeout=PER_INVOICE_TIMEOUT,
+                    )
+                    inv_num  = inv_num_human.replace("/", "_").replace(" ", "_")
+                    customer = "".join(c for c in (inv.get("customer_name") or "")[:18] if c.isalnum() or c in " _")
+                    filename = f"{inv_num}_{customer.strip().replace(' ', '_') or 'invoice'}.pdf"
+                    results[idx] = (filename, pdf_bytes)
+                except asyncio.TimeoutError:
+                    failures.append((inv_num_human, f"render timed out (>{PER_INVOICE_TIMEOUT}s)"))
+                    logging.error(f"Bulk ZIP job {job_id}: invoice {inv_num_human} timed out — skipping")
+                except Exception as e:
+                    failures.append((inv_num_human, f"render error: {e}"))
+                    logging.error(f"Bulk ZIP job {job_id}: invoice {inv_num_human} failed: {e}")
+                finally:
+                    progress["done"] += 1
+                    await _set_job(job_id, {"status": "processing", "progress": progress["done"], "total": total, "error": None})
 
-        # Run all renders concurrently (semaphore caps parallelism at 4)
-        await asyncio.gather(*[_render_one(i, inv_id) for i, inv_id in enumerate(invoice_ids)])
+        # return_exceptions=True so one bad render can never deadlock the batch.
+        # Individual failures are tracked in `failures` list and reported in the README.
+        await asyncio.gather(
+            *[_render_one(i, inv_id) for i, inv_id in enumerate(invoice_ids)],
+            return_exceptions=True,
+        )
 
         # Pack results into ZIP (order preserved by results list)
         zip_file = _zip_path(job_id)
@@ -389,14 +499,24 @@ async def _build_invoice_zip(job_id: str, invoice_ids: list):
                 if entry:
                     zf.writestr(entry[0], entry[1])
 
-            zf.writestr(
-                "README.txt",
-                "NAVRANG JEWELLERS — INVOICE PACK\n"
-                "=================================\n"
-                f"Generated: {datetime.now().strftime('%d %B %Y %H:%M')}\n\n"
-                "Files are A4 PDF invoices ready to share with your CA.\n"
-                "Open any PDF directly in Adobe Reader, Chrome, or any PDF viewer.\n"
-            )
+            successful = sum(1 for r in results if r)
+            readme_lines = [
+                "NAVRANG JEWELLERS — INVOICE PACK",
+                "=================================",
+                f"Generated: {datetime.now().strftime('%d %B %Y %H:%M')}",
+                f"Requested: {total} invoices",
+                f"Packed:    {successful} invoices",
+            ]
+            if failures:
+                readme_lines.append(f"Failed:    {len(failures)} invoices (see below)")
+                readme_lines.append("")
+                readme_lines.append("Invoices that did NOT make it into this ZIP:")
+                for num, reason in failures:
+                    readme_lines.append(f"  • {num}  —  {reason}")
+            readme_lines.append("")
+            readme_lines.append("Files are A4 PDF invoices ready to share with your CA.")
+            readme_lines.append("Open any PDF directly in Adobe Reader, Chrome, or any PDF viewer.")
+            zf.writestr("README.txt", "\n".join(readme_lines) + "\n")
 
         await _set_job(job_id, {"status": "done", "progress": total, "total": total, "error": None})
         logging.info(f"Bulk ZIP job {job_id}: {total} NJ invoices packed")
@@ -421,19 +541,32 @@ async def start_bulk_invoice_zip(
     if end_invoice - start_invoice > 499:
         raise HTTPException(400, "Maximum 500 invoices per export")
 
-    # NJ firm only — CA Pack is for GST filing; IE1 is tax-free
+    # CA Pack rules — NJ FINALIZED invoices ONLY:
+    #   • status == "Finalized"  →  excludes quotations (Estimate), drafts, cancelled
+    #   • firm_id NJ (or legacy missing)  →  excludes IE1 (tax-free, never in GST filing)
+    #   • invoice_number set AND not IE1/* prefix  →  belt-and-suspenders against data drift
+    #   • not soft-deleted
     query = {
         "status": "Finalized",
+        "invoice_number": {"$exists": True, "$ne": None, "$not": {"$regex": "^IE1/"}},
         "$and": [
             {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
             _NJ_FILTER,
         ],
     }
-    invoices = await database.db.invoices.find(query, {"id": 1, "invoice_number": 1}).to_list(length=10000)
+    invoices = await database.db.invoices.find(query, {"id": 1, "invoice_number": 1, "firm_id": 1}).to_list(length=10000)
 
     invoice_ids = []
     for inv in invoices:
-        m = re.search(r'(\d+)$', inv.get("invoice_number") or "")
+        inv_num = inv.get("invoice_number") or ""
+        # Triple-check: reject anything that looks like an IE1 number even if it slipped past the query
+        if inv_num.startswith("IE1/"):
+            continue
+        # Reject if firm_id is explicitly set to anything other than NJ
+        firm = inv.get("firm_id")
+        if firm and firm != "NJ":
+            continue
+        m = re.search(r'(\d+)$', inv_num)
         if m and start_invoice <= int(m.group(1)) <= end_invoice:
             invoice_ids.append(inv["id"])
 
@@ -442,6 +575,16 @@ async def start_bulk_invoice_zip(
 
     job_id = str(uuid.uuid4())
     await _set_job(job_id, {"status": "queued", "progress": 0, "total": len(invoice_ids), "error": None})
+
+    # Pre-job sweep — clean up any stale ZIPs from past jobs before starting this one.
+    # keep_job_id=job_id ensures we don't touch the file we're about to create.
+    try:
+        swept = await _purge_stale_zips(keep_job_id=job_id)
+        if swept:
+            logging.info(f"Bulk ZIP pre-job sweep: removed {swept} stale ZIP file(s)")
+    except Exception as e:
+        logging.warning(f"Bulk ZIP pre-job sweep failed (non-fatal): {e}")
+
     background_tasks.add_task(_build_invoice_zip, job_id, invoice_ids)
     return {"job_id": job_id, "total": len(invoice_ids)}
 
@@ -464,7 +607,14 @@ async def download_bulk_zip(
     job_id: str,
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Download the completed ZIP file. Deletes the temp file after streaming."""
+    """Download the completed ZIP file, then wipe everything from the server.
+
+    Cleanup is GUARANTEED via try/finally — runs even if the client disconnects
+    after we read the bytes, or if Redis is unreachable:
+      • the ZIP file in /tmp is deleted
+      • the Redis job entry is deleted
+      • any older stale ZIP files (>30 min) are swept too
+    """
     job = await _get_job(job_id)
     if not job:
         raise HTTPException(404, "Job not found or expired")
@@ -473,18 +623,33 @@ async def download_bulk_zip(
 
     zip_file = _zip_path(job_id)
     if not _os.path.exists(zip_file):
+        # The Redis entry is stale — clean it up so the user gets a fresh state
+        await _delete_job(job_id)
         raise HTTPException(500, "ZIP file missing on server — please regenerate")
 
-    with open(zip_file, "rb") as f:
-        content = f.read()
-
-    # Clean up temp file after reading
-    try: _os.remove(zip_file)
-    except OSError: pass
-
-    filename = f"NJ_invoices_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
-    return Response(content=content, media_type="application/zip",
-                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+    try:
+        with open(zip_file, "rb") as f:
+            content = f.read()
+        filename = f"NJ_invoices_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+        return Response(
+            content=content,
+            media_type="application/zip",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
+    finally:
+        # Wipe everything related to this job — runs even on exception/disconnect
+        _purge_zip_file(job_id)
+        await _delete_job(job_id)
+        # Opportunistic sweep — remove ALL other navrang_bulk_*.zip files
+        # whose job is not actively queued/processing (orphaned, done, error,
+        # or whose Redis entry has expired). keep_job_id=None because we've
+        # already purged our own file above.
+        try:
+            swept = await _purge_stale_zips(keep_job_id=None)
+            if swept:
+                logging.info(f"Bulk ZIP cleanup: removed {swept} stale ZIP file(s) from {_ZIP_DIR}")
+        except Exception as e:
+            logging.warning(f"Bulk ZIP cleanup sweep failed (non-fatal): {e}")
 
 
 # ─── Invoice GST Excel Export ──────────────────────────────────────────────────

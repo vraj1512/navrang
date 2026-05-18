@@ -6,6 +6,16 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 14, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-14',
+    updates: [
+      { type: 'feat', title: 'Digital Delivery Challan — Legal Document for Goods Movement', desc: 'A brand new Challan module is now available under Inventory → Challans. You can now create a proper legal delivery challan whenever you send jewellery or silver to another craftsman for job work, payment, or any other purpose. The challan captures the consignee name and GSTIN, all item details (description, purity, gross weight, net weight, HSN code auto-filled), purpose (Job Work / Payment / Sale on Approval etc.), vehicle number, driver name, driver ID, and security seal number. When you send a challan to your CA or a craftsman, it is a valid document under CGST Rule 55 — the same rule that protects goods during road transport.', commit: 'pending' },
+      { type: 'feat', title: 'Delivery Challan: 3-Copy PDF with QR Code', desc: 'Clicking Download PDF on a challan generates three copies in one PDF file — Original for Consignee, Duplicate for Transporter, and Triplicate for Navrang Jewellers. Each copy is clearly labelled in a different colour so there is no confusion at a police checkpoint. A QR code is printed on each copy — when the recipient scans it, they confirm delivery in the app, and the challan status updates automatically.', commit: 'pending' },
+      { type: 'feat', title: 'Delivery Challan: WhatsApp Share', desc: 'On the challan detail page, a "Share WhatsApp" button opens WhatsApp with a pre-written message including the challan number, item list, and PDF download link. You can send this directly to the craftsman\'s number at 2 AM without needing to find the PDF separately.', commit: 'pending' },
+      { type: 'feat', title: 'Delivery Challan: Job Work Return Tracking', desc: 'For Job Work challans you can set an Expected Return Date. When the finished goods come back — for example Swastik Jewellers returns 14 finished Payal rings — click "Receive & Close" on the challan, enter the actual weight returned per item, and the system shows the wastage percentage automatically (e.g. Sent 100g → Received 95.2g, wastage 4.8%). The challan status changes to Closed and the return is permanently recorded.', commit: 'pending' },
+    ]
+  },
   // ── May 12, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-12',
