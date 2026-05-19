@@ -730,17 +730,59 @@ async def delete_invoice(
                 )
                 logging.info(f"Restored advance {adv_id} (+{restore_amount}) after invoice {invoice_id} deleted")
     elif (existing.get("advance_amount", 0) or 0) > 0:
-        # Fallback for invoices finalized before breakdown tracking was added
-        async for adv in database.db.advances.find({"used_in_invoices": invoice_id}):
+        # Fallback: invoice has advance_amount but no advance_breakdown (pre-tracking legacy data).
+        # Behaviour depends on how many advances are referenced to avoid fabricating phantom credit.
+        legacy_advances = await database.db.advances.find(
+            {"used_in_invoices": invoice_id}
+        ).to_list(None)
+        legacy_amt = existing.get("advance_amount", 0) or 0
+        if not legacy_advances:
+            # No linked advances — advance_amount was entered manually or advance already cleaned up.
+            logging.warning(
+                f"BUG-002 skip: invoice {invoice_id} has advance_amount={legacy_amt} "
+                f"but no advances reference it in used_in_invoices. No restore performed."
+            )
+        elif len(legacy_advances) == 1:
+            # Exactly one advance — complete information, safe to restore the full amount.
+            adv = legacy_advances[0]
             await database.db.advances.update_one(
                 {"id": adv["id"]},
                 {
                     "$pull": {"used_in_invoices": invoice_id},
+                    "$inc": {"remaining_amount": legacy_amt, "used_amount": -legacy_amt},
                     "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
-                    "$inc": {"remaining_amount": existing.get("advance_amount", 0) or 0},
                 }
             )
-            logging.warning(f"Fallback restore advance {adv['id']} (no breakdown) for invoice {invoice_id}")
+            logging.info(
+                f"BUG-002 fallback restore: advance {adv['id']} (+{legacy_amt}) "
+                f"for invoice {invoice_id} (single-advance, no breakdown)."
+            )
+        else:
+            # Multiple advances, no breakdown — cannot safely apportion. Skip restore,
+            # flag each advance for manual review, and log a CRITICAL alert.
+            adv_ids = [a["id"] for a in legacy_advances]
+            logging.critical(
+                f"BUG-002 MANUAL REVIEW REQUIRED: invoice {invoice_id} has "
+                f"advance_amount={legacy_amt} split across {len(legacy_advances)} advances "
+                f"{adv_ids} but no advance_breakdown. Restore skipped to prevent phantom credit. "
+                f"Admin must manually restore correct amounts."
+            )
+            for adv in legacy_advances:
+                await database.db.advances.update_one(
+                    {"id": adv["id"]},
+                    {
+                        "$pull": {"used_in_invoices": invoice_id},
+                        "$set": {
+                            "requires_manual_review": True,
+                            "manual_review_reason": (
+                                f"Invoice {invoice_id} deleted without advance_breakdown. "
+                                f"Total advance_amount={legacy_amt} split across {adv_ids}. "
+                                f"Remaining balance may be understated — verify and correct manually."
+                            ),
+                            "updated_at": get_ist_now_isoformat(),
+                        },
+                    }
+                )
 
     # 3. Remove from connected bills
     connected = existing.get("connected_bills", [])

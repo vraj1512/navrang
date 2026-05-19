@@ -5,7 +5,9 @@ Login, logout, and user authentication endpoints
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie
 from datetime import datetime, timedelta
 from typing import Optional
+import hashlib
 import logging
+from pydantic import BaseModel
 
 # Import dependencies from app/
 from app import database
@@ -367,3 +369,53 @@ async def logout(
         logging.warning(f"Failed to update session on logout: {e}")
 
     return {"message": "Successfully logged out"}
+
+
+# ── IE1 Firm Access Verification ──────────────────────────────────────────────
+
+class FirmVerifyRequest(BaseModel):
+    passcode: str
+
+
+@router.post("/auth/verify-firm")
+@limiter.limit("3/minute")
+async def verify_firm_access(
+    request: Request,
+    body: FirmVerifyRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Verify the IE1 firm passcode server-side and return a short-lived signed token.
+
+    The frontend never receives or stores the IE1_FIRM_HASH — only this signed JWT.
+    Rate-limited to 3/minute to slow brute-force on the 6-digit passcode.
+    Requires an authenticated session (must be logged in to activate IE1).
+    """
+    expected_hash = (Config.IE1_FIRM_HASH or "").strip()
+    if not expected_hash:
+        raise HTTPException(status_code=404, detail="Firm access not configured on this server.")
+
+    input_hash = hashlib.sha256(body.passcode.encode()).hexdigest()
+
+    if input_hash != expected_hash:
+        await create_audit_log(
+            action="firm_verify_failed",
+            resource_type="authentication",
+            user=current_user,
+            details={"reason": "invalid_passcode"},
+        )
+        raise HTTPException(status_code=401, detail="Invalid firm code.")
+
+    firm_token = create_access_token(
+        data={"sub": "firm_access", "firm_id": "IE1", "type": "firm_access"},
+        expires_delta=timedelta(hours=8),
+    )
+
+    await create_audit_log(
+        action="firm_verify_success",
+        resource_type="authentication",
+        user=current_user,
+        details={"firm_id": "IE1"},
+    )
+
+    return {"firm_token": firm_token, "expires_in": 28800}
