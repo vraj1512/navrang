@@ -697,6 +697,28 @@ async def login_complete(
                 detail="User not found"
             )
 
+        # Check if user is soft-deleted
+        if user.get("deleted_at") is not None:
+            await create_audit_log(
+                action="login_failed",
+                resource_type="authentication",
+                user=user,
+                details={"reason": "user_deleted", "method": "webauthn"},
+                ip_address=request.client.host if request.client else "unknown"
+            )
+            raise HTTPException(status_code=401, detail="Incorrect username or password")
+
+        # Check if user account is disabled
+        if user.get("is_active") == False:
+            await create_audit_log(
+                action="login_failed",
+                resource_type="authentication",
+                user=user,
+                details={"reason": "account_disabled", "method": "webauthn"},
+                ip_address=request.client.host if request.client else "unknown"
+            )
+            raise HTTPException(status_code=401, detail="Incorrect username or password")
+
         # Check login time restrictions (same as password login)
         if user.get("allowed_login_start") and user.get("allowed_login_end"):
             from app.utils.datetime_utils import get_ist_now

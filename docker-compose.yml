@@ -62,7 +62,7 @@ services:
       - "127.0.0.1:8000:8000"
     env_file: .env
     environment:
-      - IE1_FIRM_HASH=ae0ea78ccd9b9f91fb3b7b282d4efadd1ec593e360fc3e1b210a6a7206575b83
+      - IE1_FIRM_HASH=${IE1_FIRM_HASH}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -82,7 +82,7 @@ services:
       dockerfile: Dockerfile
       args:
         - REACT_APP_BACKEND_URL=https://api.nj.zexus.co
-        - REACT_APP_SECOND_FIRM_HASH=ae0ea78ccd9b9f91fb3b7b282d4efadd1ec593e360fc3e1b210a6a7206575b83
+        - REACT_APP_SECOND_FIRM_HASH=${IE1_FIRM_HASH}
     container_name: nj-frontend
     restart: always
     ports:

@@ -113,7 +113,6 @@ class Config:
     # ============ SECOND FIRM (IE1) ACCESS CONTROL ============
     # SHA-256 hash of the IE1 passcode. Backend compares X-Firm-Token header against this.
     # Set to empty string to disable IE1 access entirely.
-    # Example: SHA-256 of '153426' = ae0ea78ccd9b9f91fb3b7b282d4efadd1ec593e360fc3e1b210a6a7206575b83
     IE1_FIRM_HASH: str = os.getenv('IE1_FIRM_HASH', '')
 
     @classmethod
