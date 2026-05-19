@@ -504,3 +504,1044 @@ Backend CRUD complete (`app/routers/stock.py`, `app/models/stock.py`). Frontend 
 8. **`safe_create_index` swallows IndexOptionsConflict silently** unless you go through the recreate path — when changing index options, prefer explicit `drop_index` first.
 9. **eslint-disable comments referencing unknown rules break the build** — only use rule names that are actually configured.
 10. **JSX `&&` short-circuits return a single child** — wrapping two siblings without a fragment breaks compilation.
+
+---
+
+## MongoDB Collection Schemas
+
+> Generated from `backend/app/models/` on 2026-05-19. Update when models change.
+
+### `users`
+**Source model:** `app/models/user.py` → `User`
+**Used by router:** `app/routers/auth.py`, `app/routers/users.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_users_id |
+| username | str | yes | — | idx_users_username (unique) |
+| full_name | str | yes | — | — |
+| role | Literal["admin","staff","karigar"] | yes | — | idx_users_role |
+| allowed_modules | List[str] | no | [] | — |
+| requires_approval | bool | no | True | — |
+| is_active | bool | no | True | — |
+| allowed_login_start | Optional[str] | no | None | — |
+| allowed_login_end | Optional[str] | no | None | — |
+| biometric_enabled | bool | no | False | — |
+| webauthn_credentials | List[str] | no | [] | — |
+| password_hash | str | yes (inserted manually) | — | — |
+| must_change_password | bool | no | False | — |
+| created_at | str (IST ISO) | no | get_ist_now_isoformat() | — |
+| deleted_at | Optional[str] | no | None | — |
+
+**Notes:** Soft-delete via `deleted_at`. Password is stored as bcrypt hash (`password_hash`) outside the Pydantic model.
+
+---
+
+### `customers`
+**Source model:** `app/models/customer.py` → `Customer`
+**Used by router:** `app/routers/customers.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_customers_id |
+| name | str | yes | — | idx_customers_name |
+| prefix | Optional[str] | no | None | — |
+| father_name | Optional[str] | no | None | — |
+| contact | Optional[str] | no | None | idx_customers_contact, idx_customers_contact_unique (partial: deleted_at=null) |
+| address | Optional[str] | no | None | — |
+| city | Optional[str] | no | None | — |
+| state | Optional[str] | no | None | — |
+| village | Optional[str] | no | None | — |
+| pincode | Optional[str] | no | None | — |
+| aadhar | Optional[str] | no | None | — |
+| pan | Optional[str] | no | None | — |
+| gstin | Optional[str] | no | None | — |
+| business_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_customers_created_at |
+| deleted_at | Optional[str] | no | None | — |
+
+**Notes:** Shared across firms (no `firm_id`). PII (Aadhar) is masked at API output for non-admin. Phone is unique among non-deleted customers.
+
+---
+
+### `suppliers`
+**Source model:** `app/models/supplier.py` → `Supplier`
+**Used by router:** `app/routers/suppliers.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_suppliers_id |
+| name | str | yes | — | idx_suppliers_name (unique) |
+| contact | Optional[str] | no | None | — |
+| gst_number | Optional[str] | no | None | — |
+| address | Optional[str] | no | None | — |
+| city | Optional[str] | no | None | — |
+| state | Optional[str] | no | None | — |
+| pin_code | Optional[str] | no | None | — |
+| default_wastage | Optional[dict] | no | {} | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_suppliers_created_at |
+| deleted_at | Optional[str] | no | None | — |
+
+**Notes:** Shared across firms. Name uniqueness enforced at DB level.
+
+---
+
+### `invoices`
+**Source model:** `app/models/billing.py` → `Invoice`
+**Used by router:** `app/routers/billing.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_invoices_id |
+| invoice_number | Optional[str] | no | None | idx_invoices_number (unique, partial: type=string AND status!=Cancelled) |
+| quotation_number | Optional[str] | no | None | — |
+| status | str | no | "Draft" | idx_invoices_status, idx_invoices_status_date |
+| customer_id | Optional[str] | no | None | idx_invoices_customer_id, idx_invoices_customer_active_date |
+| customer_name | str | yes | — | — |
+| customer_prefix / whatsapp / phone / address / city / state / village / pincode / aadhar / pan / father_name | Optional[str] | no | None | — |
+| items | List[InvoiceLineItem] | no | [] | idx_invoices_items_huid (sparse, on items.huid) |
+| subtotal | float | no | 0.0 | — |
+| discount_percent | Optional[float] | no | None | — |
+| discount_amount | float | no | 0.0 | — |
+| tax_details | TaxDetails (nested) | no | TaxDetails() | — |
+| old_gold_exchange | Optional[OldGoldExchange] | no | None | — |
+| grand_total | float | no | 0.0 | — |
+| round_off | float | no | 0.0 | — |
+| payments | List[PaymentDetail] | no | [] | — |
+| balance_due | float | no | 0.0 | — |
+| advance_amount | float | no | 0.0 | — |
+| advance_payment_method | Optional[str] | no | None | — |
+| advance_reference | Optional[str] | no | None | — |
+| payment_due_date | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_invoices_created_at, idx_invoices_status_date, idx_invoices_firm_created |
+| updated_at | str | no | get_ist_now_isoformat() | — |
+| created_by | Optional[str] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| connected_bills | List[str] | no | [] | — |
+| customer_gstin | Optional[str] | no | None | — |
+| customer_business_name | Optional[str] | no | None | — |
+| is_b2b | bool | no | False | — |
+| place_of_supply | Optional[str] | no | None | — |
+| place_of_supply_code | Optional[str] | no | None | — |
+| irn | Optional[str] | no | None | — |
+| ack_no | Optional[str] | no | None | — |
+| ack_date | Optional[str] | no | None | — |
+| e_invoice_signed_qr | Optional[str] | no | None | — |
+| e_invoice_status | Optional[str] | no | None | — |
+| e_invoice_generated_at | Optional[str] | no | None | — |
+| firm_id | Optional[str] | no | "NJ" | idx_invoices_firm_created |
+| deleted_at | Optional[str] | no | absent | idx_invoices_deleted_at |
+
+**Notes:** Firm-scoped (`firm_id`). Soft-delete via `deleted_at` + `status="Cancelled"`. `invoice_number` field stripped from Drafts before insert. Nested types: `InvoiceLineItem`, `ItemAddon`, `TaxDetails`, `PaymentDetail`, `OldGoldExchange`.
+
+---
+
+### `advances`
+**Source model:** `app/models/advance.py` → `AdvanceEntry`
+**Used by router:** `app/routers/advance.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_advances_id |
+| customer_id | Optional[str] | no | None | idx_advances_customer_id, advances_customer_status_idx, idx_advances_firm_customer |
+| customer_name | str | yes | — | — |
+| amount | float | yes | — | — |
+| payment_method | Literal[Cash/UPI/Card/Bank Transfer/Cheque] | no | "Cash" | — |
+| reference_number | Optional[str] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| status | Literal[Active/Used/Refunded] | no | "Active" | idx_advances_status |
+| used_in_invoices | List[str] | no | [] | — |
+| used_amount | float | no | 0.0 | — |
+| remaining_amount | float | no | 0.0 | — |
+| idempotency_key | Optional[str] | no | None | — |
+| created_by | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_advances_created_at, advances_created_at_idx |
+| updated_at | str | no | get_ist_now_isoformat() | — |
+| firm_id | Optional[str] | no | "NJ" | idx_advances_firm_customer |
+
+**Notes:** Firm-scoped. Atomic conditional update used for deductions (prevents double-spend).
+
+---
+
+### `customer_debits`
+**Source model:** `app/models/debit.py` → `CustomerDebit`
+**Used by router:** `app/routers/debits.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_customer_debits_id |
+| customer_id | str | yes | — | idx_customer_debits_customer_id, idx_debits_firm_customer |
+| customer_name | str | yes | — | — |
+| debit_amount | float | yes | — | — |
+| description | str | yes | — | — |
+| due_date | Optional[date] | no | None | idx_customer_debits_status_due |
+| follow_up_date | Optional[date] | no | None | — |
+| payment_method | Optional[str] | no | "cash" | — |
+| status | str | no | "pending" | idx_customer_debits_status, idx_customer_debits_status_due |
+| paid_amount | float | no | 0.0 | — |
+| remaining_amount | float | no | 0.0 | — |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| updated_at | Optional[str] | no | None | — |
+| firm_id | Optional[str] | no | "NJ" | idx_debits_firm_customer |
+
+**Notes:** Firm-scoped.
+
+---
+
+### `customer_debit_payments`
+**Source model:** `app/models/debit.py` → `CustomerDebitPayment`
+**Used by router:** `app/routers/debits.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_debit_payments_id |
+| debit_id | str | yes | — | idx_debit_payments_debit_id |
+| customer_id | str | yes | — | — |
+| payment_amount | float | yes | — | — |
+| payment_date | date | no | date.today() | — |
+| payment_method | str | no | "cash" | — |
+| notes | Optional[str] | no | None | — |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_debit_payments_created_at |
+| idempotency_key | Optional[str] | no | None | — |
+
+---
+
+### `installment_plans`
+**Source model:** `app/models/installment.py` → `InstallmentPlan`
+**Used by router:** `app/routers/installments.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_installment_plans_id |
+| customer_id | str | yes | — | idx_installment_plans_customer_id, idx_installments_firm_customer |
+| customer_name | str | yes | — | — |
+| total_amount | float | yes | — | — |
+| installment_amount | float | yes | — | — |
+| frequency | Literal[monthly/weekly/yearly/custom] | yes | — | — |
+| due_day | int | yes | — | — |
+| custom_interval_days | Optional[int] | no | None | — |
+| start_date | str | yes | — | — |
+| end_date | Optional[str] | no | None | — |
+| total_installments | Optional[int] | no | None | — |
+| paid_amount | float | no | 0.0 | — |
+| remaining_amount | float | no | 0.0 | — |
+| is_active | bool | no | True | — |
+| status | str | no | (derived) | idx_installment_plans_status |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| version | int | no | 1 | — |
+| firm_id | Optional[str] | no | "NJ" | idx_installments_firm_customer |
+
+**Notes:** Per CLAUDE.md: installments are customer-scoped, NOT firm-scoped at the query level — model carries `firm_id` for create-source tracking but queries don't filter on it. Optimistic locking via `version`.
+
+---
+
+### `installment_schedules`
+**Source model:** `app/models/installment.py` → `InstallmentSchedule`
+**Used by router:** `app/routers/installments.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_installment_schedules_id |
+| plan_id | str | yes | — | idx_installment_schedules_plan_id |
+| customer_id | str | yes | — | idx_installment_schedules_customer_id |
+| installment_number | int | yes | — | — |
+| due_date | str | yes | — | idx_installment_schedules_status_due |
+| due_amount | float | yes | — | — |
+| status | str | no | "pending" | idx_installment_schedules_status_due |
+| paid_amount | float | no | 0.0 | — |
+| paid_date | Optional[str] | no | None | — |
+| days_overdue | int | no | 0 | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+
+---
+
+### `installment_payments`
+**Source model:** `app/models/installment.py` → `InstallmentPayment`
+**Used by router:** `app/routers/installments.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_installment_payments_id |
+| plan_id | str | yes | — | idx_installment_payments_plan_id |
+| schedule_id | Optional[str] | no | None | — |
+| customer_id | str | yes | — | idx_installment_payments_customer_id |
+| amount | float | yes | — | — |
+| payment_date | str | yes | — | — |
+| payment_type | str | no | "regular" | — |
+| payment_method | Optional[str] | no | "cash" | — |
+| notes | Optional[str] | no | None | — |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| idempotency_key | Optional[str] | no | None | — |
+
+---
+
+### `jewellery_entries`
+**Source model:** `app/models/jewellery.py` → `JewelleryEntry`
+**Used by router:** `app/routers/jewellery.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_jewellery_id |
+| entry_date | str | no | get_ist_now_isoformat() | idx_jewellery_entry_date |
+| items | List[JewelleryItem] | yes (min 1, max 100) | — | — |
+| voucher_image | Optional[str] | no | None | — |
+| voucher_images | Optional[List[str]] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| status | str | no | "pending" | idx_jewellery_status |
+| created_at | str | no | get_ist_now_isoformat() | idx_jewellery_supplier_date |
+| created_by | Optional[str] | no | None | — |
+| created_by_name | Optional[str] | no | None | — |
+
+**Notes:** Each `JewelleryItem` has `supplier_id` (idx_jewellery_supplier_id, idx_jewellery_supplier_date). Items nested: supplier_id, supplier_name, purity, gross_weight, net_weight, wastage_percent, ghat_weight, fine_payable, extra_charges, jewellery_image(s), item_description.
+
+---
+
+### `settlements`
+**Source model:** `app/models/settlement.py` → `Settlement`
+**Used by router:** `app/routers/settlements.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_settlements_id |
+| voucher_number | Optional[str] | no | None | — |
+| supplier_id | str | yes | — | idx_settlements_supplier_id, idx_settlements_supplier_date |
+| supplier_name | str | yes | — | — |
+| settlement_date | str | no | get_ist_now_isoformat() | idx_settlements_supplier_date |
+| settlement_type | Literal[fine_metal/rate_cut/money] | yes | — | idx_settlements_type |
+| amount | float | yes | — | — |
+| rate_per_gram | Optional[float] | no | None | — |
+| cash_paid | Optional[float] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| voucher_image | Optional[str] | no | None | — |
+| voucher_pdf_url | Optional[str] | no | None | — |
+| voucher_generated_at | Optional[str] | no | None | — |
+| insurance_value | Optional[float] | no | None | — |
+| courier | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| created_by | Optional[str] | no | None | — |
+| created_by_name | Optional[str] | no | None | — |
+| version | int | no | 1 | — |
+| delivery_token | Optional[str] | no | None | — |
+| delivery_status | str | no | "pending" | — |
+| delivered_at | Optional[str] | no | None | — |
+| delivery_confirmed_by | Optional[str] | no | None | — |
+
+**Notes:** Optimistic locking via `version`. Delivery cleanup must filter `is_manual_delivery: True` to avoid wiping real records.
+
+---
+
+### `supplier_returns`
+**Source model:** `app/models/supplier_return.py` → `SupplierReturn`
+**Used by router:** `app/routers/supplier_returns.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_supplier_returns_id |
+| supplier_id | str | yes | — | idx_supplier_returns_supplier_id, idx_supplier_returns_supplier_deleted |
+| supplier_name | str | yes | — | — |
+| entry_id | str | yes | — | — |
+| entry_date | str | yes | — | — |
+| item_index | int | yes | — | — |
+| item_description | Optional[str] | no | None | — |
+| purity | float | yes | — | — |
+| gross_weight | float | yes | — | — |
+| net_weight | float | yes | — | — |
+| fine_metal_returned | float | yes | — | — |
+| return_date | str | no | get_ist_now_isoformat() | idx_supplier_returns_return_date |
+| return_reason | Literal[faulty/wrong_item/quality_issue/damage_in_transit/other] | yes | — | — |
+| return_notes | Optional[str] | no | None | — |
+| insurance_value | float | yes | — | — |
+| courier | str | yes | — | — |
+| tracking_number | Optional[str] | no | None | — |
+| voucher_pdf_url | Optional[str] | no | None | — |
+| voucher_generated_at | Optional[str] | no | None | — |
+| return_images | Optional[List[str]] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| created_by | Optional[str] | no | None | — |
+| created_by_name | Optional[str] | no | None | — |
+| status | str | no | "pending" | — |
+| acknowledged_at | Optional[str] | no | None | — |
+| acknowledged_by_supplier | Optional[bool] | no | False | — |
+| delivery_token | Optional[str] | no | None | — |
+| delivery_status | str | no | "pending" | — |
+| delivered_at | Optional[str] | no | None | — |
+| delivery_confirmed_by | Optional[str] | no | None | — |
+| deleted_at | Optional[str] | no | None | idx_supplier_returns_deleted_at, idx_supplier_returns_supplier_deleted |
+| deleted_by | Optional[str] | no | None | — |
+
+**Notes:** Soft-delete via `deleted_at`.
+
+---
+
+### `orders`
+**Source model:** `app/models/order.py` → `Order`
+**Used by router:** `app/routers/orders.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_orders_id |
+| order_number | str | yes | — | idx_orders_order_number (unique) |
+| customer_id | Optional[str] | no | None | idx_orders_customer_id |
+| customer_name | str | yes | — | — |
+| customer_phone | str | yes | — | idx_orders_customer_phone |
+| customer_address | Optional[str] | no | None | — |
+| customer_whatsapp | Optional[str] | no | None | — |
+| occasion | Optional[str] | no | None | — |
+| order_notes | Optional[str] | no | None | — |
+| special_instructions | Optional[str] | no | None | — |
+| reference_images | List[str] | no | [] | — |
+| items | List[OrderItem] | yes (1-50) | — | — |
+| total_items_count | int | no | 0 | — |
+| total_weight_grams | float | no | 0 | — |
+| total_gold_value | float | no | 0 | — |
+| total_making_charges | float | no | 0 | — |
+| total_stone_charges | float | no | 0 | — |
+| total_hallmark_charges | float | no | 0 | — |
+| total_other_charges | float | no | 0 | — |
+| discount_percent | Optional[float] | no | None | — |
+| discount_amount | float | no | 0 | — |
+| discount_reason | Optional[str] | no | None | — |
+| subtotal | float | no | 0 | — |
+| grand_total | float | no | 0 | — |
+| total_paid | float | no | 0.0 | — |
+| balance_remaining | float | no | 0.0 | — |
+| payment_percentage | float | no | 0.0 | — |
+| payment_count | int | no | 0 | — |
+| order_date | str | no | get_ist_now_isoformat() | — |
+| expected_delivery_date | str | yes | — | idx_orders_delivery_date, idx_orders_status_delivery |
+| promised_delivery_date | Optional[str] | no | None | — |
+| actual_delivery_date | Optional[str] | no | None | — |
+| status | OrderStatus | no | "booked" | idx_orders_status, idx_orders_status_delivery |
+| status_history | List[dict] | no | [] | — |
+| production_started_at | Optional[str] | no | None | — |
+| production_completed_at | Optional[str] | no | None | — |
+| all_items_ready | bool | no | False | — |
+| quality_check_passed | Optional[bool] | no | None | — |
+| quality_check_notes | Optional[str] | no | None | — |
+| delivery_scheduled_time | Optional[str] | no | None | — |
+| delivery_confirmed_at | Optional[str] | no | None | — |
+| delivery_confirmed_by | Optional[str] | no | None | — |
+| delivery_signature_image | Optional[str] | no | None | — |
+| delivery_photos | List[str] | no | [] | — |
+| delivery_notes | Optional[str] | no | None | — |
+| final_weight_verification | Optional[dict] | no | None | — |
+| customer_feedback | Optional[str] | no | None | — |
+| customer_rating | Optional[int] | no | None | — |
+| source | str | no | "manual" | — |
+| voice_recordings | List[str] | no | [] | — |
+| scanned_order_image | Optional[str] | no | None | — |
+| ai_extracted_data | Optional[dict] | no | None | — |
+| reminder_settings | dict | no | {...defaults} | — |
+| last_reminder_sent | Optional[str] | no | None | — |
+| next_reminder_date | Optional[str] | no | None | — |
+| created_by | str | yes | — | — |
+| created_by_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_orders_created_at, idx_orders_firm_created |
+| updated_at | Optional[str] | no | None | — |
+| updated_by | Optional[str] | no | None | — |
+| deleted_at | Optional[str] | no | None | — |
+| deleted_by | Optional[str] | no | None | — |
+| cancellation_reason | Optional[str] | no | None | — |
+| version | int | no | 1 | — |
+| firm_id | Optional[str] | no | "NJ" | idx_orders_firm_created |
+
+**Notes:** Firm-scoped. Soft-delete via `deleted_at`. Optimistic locking via `version`. Nested `OrderItem` has full pricing/production fields per item.
+
+---
+
+### `order_payments`
+**Source model:** `app/models/order.py` → `OrderPayment`
+**Used by router:** `app/routers/orders.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_order_payments_id |
+| order_id | str | yes | — | idx_order_payments_order_id, idx_order_payments_idempotency |
+| order_number | str | yes | — | — |
+| customer_name | str | yes | — | — |
+| customer_phone | str | yes | — | — |
+| payment_date | str | no | date.today().isoformat() | idx_order_payments_payment_date |
+| amount | float | yes | — | — |
+| payment_method | PaymentMethod | no | "cash" | — |
+| receipt_number | str | yes | — | idx_order_payments_receipt_number (unique) |
+| receipt_image | Optional[str] | no | None | — |
+| order_total | float | yes | — | — |
+| previous_paid | float | yes | — | — |
+| total_paid_after | float | yes | — | — |
+| balance_after | float | yes | — | — |
+| notes | Optional[str] | no | None | — |
+| is_gold_payment | bool | no | False | — |
+| gold_weight_grams | Optional[float] | no | None | — |
+| gold_purity | Optional[str] | no | None | — |
+| gold_rate_used | Optional[float] | no | None | — |
+| gold_value | Optional[float] | no | None | — |
+| received_by | str | yes | — | — |
+| received_by_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| pdf_generated | bool | no | False | — |
+| pdf_url | Optional[str] | no | None | — |
+| pdf_generated_at | Optional[str] | no | None | — |
+| idempotency_key | Optional[str] | no | (from Create) | idx_order_payments_idempotency (sparse unique with order_id) |
+
+---
+
+### `order_changes`
+**Source model:** `app/models/order.py` → `OrderChange`
+**Used by router:** `app/routers/orders.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_order_changes_id |
+| order_id | str | yes | — | idx_order_changes_order_id |
+| order_number | str | yes | — | — |
+| change_date | str | no | get_ist_now_isoformat() | idx_order_changes_change_date |
+| change_type | ChangeType | yes | — | — |
+| item_id | Optional[str] | no | None | — |
+| field_name | str | yes | — | — |
+| old_value | Optional[str] | no | None | — |
+| new_value | str | yes | — | — |
+| reason | Optional[str] | no | None | — |
+| requested_by | str | no | "customer" | — |
+| images | List[str] | no | [] | — |
+| voice_note | Optional[str] | no | None | — |
+| created_by | str | yes | — | — |
+| created_by_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+
+---
+
+### `order_reminders`
+**Source model:** `app/models/order.py` → `OrderReminder`
+**Used by router:** `app/routers/orders.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_order_reminders_id |
+| order_id | str | yes | — | idx_order_reminders_order_id |
+| order_number | str | yes | — | — |
+| customer_name | str | yes | — | — |
+| customer_phone | Optional[str] | no | None | — |
+| reminder_type | ReminderType | yes | — | — |
+| reminder_date | str | yes | — | idx_order_reminders_reminder_date, idx_order_reminders_status_date |
+| target | str | no | "shop" | — |
+| target_phone | Optional[str] | no | None | — |
+| message | str | yes | — | — |
+| message_gujarati | Optional[str] | no | None | — |
+| status | str | no | "pending" | idx_order_reminders_status, idx_order_reminders_status_date |
+| channel | str | no | "whatsapp" | — |
+| sent_at | Optional[str] | no | None | — |
+| acknowledged_at | Optional[str] | no | None | — |
+| retry_count | int | no | 0 | — |
+| last_error | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+
+---
+
+### `order_templates`
+**Source model:** `app/models/order_template.py` → `OrderTemplate`
+**Used by router:** `app/routers/order_templates.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_order_templates_id |
+| template_name | str | yes | — | — |
+| template_name_english | Optional[str] | no | None | — |
+| category | TemplateCategory | no | "custom" | idx_order_templates_category, idx_order_templates_category_active |
+| description | Optional[str] | no | None | — |
+| items | List[OrderTemplateItem] | yes (min 1) | — | — |
+| is_active | bool | no | True | idx_order_templates_is_active, idx_order_templates_category_active |
+| is_public | bool | no | True | idx_order_templates_is_public |
+| usage_count | int | no | 0 | — |
+| created_by_id | str | yes | — | idx_order_templates_created_by_id |
+| created_by_name | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| updated_at | Optional[str] | no | None | — |
+| deleted_at | Optional[str] | no | None | idx_order_templates_deleted_at |
+
+**Notes:** Soft-delete via `deleted_at`. Text fields sanitized for HTML/script tags.
+
+---
+
+### `gold_rates`
+**Source model:** `app/models/gold_rate.py` → `GoldRate`
+**Used by router:** `app/routers/gold_rates.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_gold_rates_id |
+| rate_date | str | yes | — | idx_gold_rates_rate_date (unique), idx_gold_rates_rate_date_desc |
+| rate_24k | float | yes | — | — |
+| rate_22k | float | yes | — | — |
+| rate_20k | Optional[float] | no | None | — |
+| rate_18k | Optional[float] | no | None | — |
+| rate_14k | Optional[float] | no | None | — |
+| silver_rate | Optional[float] | no | None | — |
+| source | str | no | "manual" | — |
+| source_reference | Optional[str] | no | None | — |
+| market_name | Optional[str] | no | "Ahmedabad" | — |
+| trend | Optional[str] | no | None | — |
+| change_from_yesterday | Optional[float] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| created_by | str | yes | — | — |
+| created_by_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| updated_at | Optional[str] | no | None | — |
+
+---
+
+### `cash_flow_users`
+**Source model:** `app/models/cash_flow.py` → `CashFlowUser`
+**Used by router:** `app/routers/cash_flow.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | — | idx_cash_flow_users_id (unique) |
+| name | str | yes | — | — |
+| description | Optional[str] | no | None | — |
+| is_active | bool | no | True | — |
+| current_balance | float | no | 0.0 | — |
+| total_in | float | no | 0.0 | — |
+| total_out | float | no | 0.0 | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_cash_flow_users_created_at |
+| updated_at | str | no | get_ist_now_isoformat() | — |
+| created_by | Optional[str] | no | None | — |
+| created_by_name | Optional[str] | no | None | — |
+
+---
+
+### `cash_flow_entries`
+**Source model:** `app/models/cash_flow.py` → `CashFlowEntry`
+**Used by router:** `app/routers/cash_flow.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | — | idx_cash_flow_entries_id (unique) |
+| user_id | str | yes | — | idx_cash_flow_entries_user_id, idx_cash_flow_entries_user_status_deleted |
+| entry_type | Literal[in/out] | yes | — | — |
+| amount | float | yes | — | — |
+| payment_method | str | no | "cash" | — |
+| reference | Optional[str] | no | None | — |
+| description | Optional[str] | no | None | — |
+| entry_date | Optional[str] | no | None | — |
+| firm_id | Optional[str] | no | "NJ" | idx_cashflow_firm_created |
+| status | str | no | "pending" | idx_cash_flow_entries_status, idx_cash_flow_entries_user_status_deleted |
+| approved_at | Optional[str] | no | None | — |
+| approved_by | Optional[str] | no | None | — |
+| approved_by_name | Optional[str] | no | None | — |
+| rejected_at | Optional[str] | no | None | — |
+| rejected_by | Optional[str] | no | None | — |
+| rejected_reason | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_cashflow_firm_created |
+| created_by | Optional[str] | no | None | — |
+| created_by_name | Optional[str] | no | None | — |
+| deleted_at | Optional[str] | no | None | idx_cash_flow_entries_deleted_at, idx_cash_flow_entries_user_status_deleted |
+
+**Notes:** Firm-scoped. Soft-delete via `deleted_at`.
+
+---
+
+### `pending_approvals`
+**Source model:** `app/models/approval.py` → `PendingApproval`
+**Used by router:** `app/routers/approvals.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_pending_approvals_id |
+| type | Literal[jewellery_entry/settlement] | yes | — | — |
+| data | dict (max 1MB) | yes | — | — |
+| submitted_by | str | yes | — | — |
+| submitted_by_name | str | yes | — | — |
+| submitted_at | str | no | get_ist_now_isoformat() | — |
+| status | ApprovalStatus | no | "pending" | idx_pending_approvals_status |
+| reviewed_by | Optional[str] | no | None | — |
+| reviewed_at | Optional[str] | no | None | — |
+| rejection_reason | Optional[str] | no | None | — |
+
+---
+
+### `module_settings`
+**Source model:** `app/models/approval.py` → `ModuleSettings`
+**Used by router:** `app/routers/modules.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| module_id | str | yes | — | — |
+| module_name | str | yes | — | — |
+| is_enabled | bool | no | True | — |
+| updated_by | str | yes | — | — |
+| updated_at | str | no | get_ist_now_isoformat() | — |
+| user_id | str | (added at insert) | — | idx_module_settings_user_id |
+
+---
+
+### `payment_reminders`
+**Source model:** `app/models/notification.py` → `PaymentReminder`
+**Used by router:** `app/routers/notifications.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_payment_reminders_id |
+| customer_id | str | yes | — | idx_payment_reminders_customer_id |
+| customer_name | str | yes | — | — |
+| installment_plan_id | Optional[str] | no | None | — |
+| due_date | str | yes | — | idx_payment_reminders_due_date |
+| amount | float | yes | — | — |
+| reminder_type | str | yes | — | — |
+| status | str | no | "pending" | idx_payment_reminders_status |
+| whatsapp_sent | bool | no | False | — |
+| push_sent | bool | no | False | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+
+---
+
+### `sales_entries`
+**Source model:** `app/models/customer.py` → `SalesEntry`
+**Used by router:** `app/routers/customers.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_sales_entries_id |
+| customer_id | str | yes | — | idx_sales_entries_customer_id |
+| customer_name | str | yes | — | — |
+| transaction_type | Literal[credit/debit] | yes | — | — |
+| amount | float | yes | — | — |
+| description | str | yes | — | — |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+
+---
+
+### `sessions`
+**Source model:** `app/models/session.py` → `UserSession`
+**Used by router:** `app/routers/sessions.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | sess_<ts> | — |
+| user_id | str | yes | — | idx_sessions_user_id |
+| username | str | yes | — | — |
+| full_name | str | yes | — | — |
+| session_token | str | yes | — | — |
+| user_agent | str | no | "" | — |
+| device_type | str | no | "unknown" | — |
+| browser | str | no | "unknown" | — |
+| os | str | no | "unknown" | — |
+| ip_address | str | no | "" | — |
+| location | str | no | "" | — |
+| login_time | str | no | utcnow().isoformat() | — |
+| last_activity | str | no | utcnow().isoformat() | — |
+| expires_at | str | yes | — | — |
+| is_active | bool | no | True | — |
+| revoked | bool | no | False | — |
+| revoke_reason | Optional[str] | no | None | — |
+| login_successful | bool | no | True | — |
+| failed_attempts | int | no | 0 | — |
+| status | str | (manual) | — | idx_sessions_status |
+| created_at | str | (manual) | — | idx_sessions_created_at |
+
+---
+
+### `webauthn_credentials`
+**Source model:** `app/models/webauthn.py` → `UserCredential`
+**Used by router:** `app/routers/webauthn.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_webauthn_credentials_id |
+| user_id | str | yes | — | idx_webauthn_credentials_user_id |
+| credential_id | str | yes | — | idx_webauthn_credentials_credential_id (unique) |
+| public_key | str | yes | — | — |
+| sign_count | int | no | 0 | — |
+| transports | List[str] | no | [] | — |
+| aaguid | Optional[str] | no | None | — |
+| credential_type | str | no | "public-key" | — |
+| device_name | Optional[str] | no | None | — |
+| created_at | str | no | get_ist_now_isoformat() | — |
+| last_used_at | Optional[str] | no | None | — |
+
+---
+
+### `webauthn_challenges`
+**Source model:** `app/models/webauthn.py` → `Challenge`
+**Used by router:** `app/routers/webauthn.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| challenge | str | yes | — | idx_webauthn_challenges_challenge (unique) |
+| user_id | str | yes | — | idx_webauthn_challenges_user_id |
+| challenge_type | str | yes | — | — |
+| created_at | datetime (UTC) | no | datetime.utcnow() | idx_webauthn_challenges_ttl (TTL 600s) |
+
+**Notes:** TTL index on `created_at` (600s) auto-deletes stale challenges. UTC required for MongoDB TTL.
+
+---
+
+### `inventory_balances`
+**Source model:** `app/models/inventory.py` → `GoldInventoryBalance`
+**Used by router:** `app/routers/inventory.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | — |
+| purity | str | yes | — | idx_inventory_balances_purity (unique) |
+| current_stock_grams | float | no | 0 | — |
+| allocated_stock_grams | float | no | 0 | — |
+| available_stock_grams | float | no | 0 | — |
+| current_rate_per_gram | float | no | 0 | — |
+| total_value | float | no | 0 | — |
+| last_updated | str | no | get_ist_now_isoformat() | idx_inventory_balances_last_updated |
+
+---
+
+### `inventory_transactions`
+**Source model:** `app/models/inventory.py` → `InventoryTransaction`
+**Used by router:** `app/routers/inventory.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_inventory_transactions_id |
+| transaction_type | TransactionType | yes | — | idx_inventory_transactions_type |
+| purity | str | yes | — | idx_inventory_transactions_purity, idx_inventory_transactions_purity_date |
+| quantity_grams | float | yes | — | — |
+| rate_per_gram | float | yes | — | — |
+| transaction_value | float | yes | — | — |
+| order_id | Optional[str] | no | None | idx_inventory_transactions_order_id |
+| order_number | Optional[str] | no | None | — |
+| supplier_id | Optional[str] | no | None | — |
+| supplier_name | Optional[str] | no | None | — |
+| reference_number | Optional[str] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| created_by_id | str | yes | — | — |
+| created_by_name | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_inventory_transactions_created_at, idx_inventory_transactions_purity_date |
+| balance_after_grams | float | no | 0 | — |
+
+---
+
+### `stock_items`
+**Source model:** `app/models/stock.py` → `StockItem`
+**Used by router:** `app/routers/stock.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | (=barcode) | idx_stock_items_id |
+| barcode | str | yes | — | idx_stock_items_barcode (unique, sparse) |
+| barcode_short | str | yes | — | — |
+| barcode_year | int | yes | — | — |
+| barcode_sequence | int | yes | — | — |
+| item_name | str | yes | — | — |
+| category | str | yes | — | — |
+| subcategory | Optional[str] | no | None | — |
+| purity | str | yes | — | idx_stock_items_status_purity |
+| touch | str | yes | — | — |
+| gross_weight_grams | float | yes | — | — |
+| net_weight_grams | float | yes | — | — |
+| stone_weight_grams | float | no | 0.0 | — |
+| melting_ghat_grams | float | no | 0.0 | — |
+| gold_rate_per_gram | float | yes | — | — |
+| making_code | str | yes | — | — |
+| making_charges | float | no | 0.0 | — |
+| diamond_charges | float | no | 0.0 | — |
+| rhodium_charges | float | no | 0.0 | — |
+| hallmark_charges | float | no | 0.0 | — |
+| other_charges | float | no | 0.0 | — |
+| other_charges_desc | Optional[str] | no | None | — |
+| huid | Optional[str] | no | None | — |
+| has_bis_hallmark | bool | no | False | — |
+| size | Optional[str] | no | None | — |
+| image_urls | List[str] | no | [] | — |
+| thumbnail_url | Optional[str] | no | None | — |
+| status | StockStatus | no | "in_stock" | idx_stock_items_status, idx_stock_items_status_purity |
+| location | StockLocation | no | "showroom" | — |
+| shelf | Optional[str] | no | None | — |
+| supplier_id | Optional[str] | no | None | idx_stock_items_supplier_id |
+| supplier_batch | Optional[str] | no | None | — |
+| po_number | Optional[str] | no | None | — |
+| notes | Optional[str] | no | None | — |
+| gold_value | float | no | 0.0 | — |
+| total_amount | float | no | 0.0 | — |
+| gst_amount | float | no | 0.0 | — |
+| customer_price | float | no | 0.0 | — |
+| invoice_id | Optional[str] | no | None | — |
+| invoice_date | Optional[str] | no | None | — |
+| customer_id | Optional[str] | no | None | — |
+| sale_price | Optional[float] | no | None | — |
+| entry_date | str | no | utcnow().isoformat() | — |
+| entered_by | str | yes | — | — |
+| last_modified | str | no | utcnow().isoformat() | — |
+| modified_by | Optional[str] | no | None | — |
+| created_at | str | (added by router) | — | idx_stock_items_created_at |
+| deleted_at | Optional[str] | (added by router) | — | idx_stock_items_deleted_at |
+
+**Notes:** `id` = `barcode` (same primary key). Soft-delete via `deleted_at`.
+
+---
+
+### `challans`
+**Source model:** `app/models/challan.py` → `DigitalChallan`
+**Used by router:** `app/routers/challan.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_challans_id |
+| challan_number | str | yes | — | idx_challans_number (unique, sparse) |
+| challan_date | str | no | get_ist_now_isoformat() | — |
+| consignor_name | str | no | "Navrang Jewellers" | — |
+| consignor_gstin | str | no | "24AAKFN2459A1ZK" | — |
+| consignor_address | str | no | (Junagadh) | — |
+| supplier_id | Optional[str] | no | None | idx_challans_supplier (sparse) |
+| consignee_name | str | yes | — | — |
+| consignee_gstin | Optional[str] | no | None | — |
+| consignee_address | Optional[str] | no | None | — |
+| consignee_contact | Optional[str] | no | None | — |
+| items | List[ChallanItem] | no | [] | — |
+| purpose | str | no | "Job Work" | — |
+| purpose_detail | Optional[str] | no | None | — |
+| vehicle_number | Optional[str] | no | None | — |
+| driver_name | Optional[str] | no | None | — |
+| driver_id | Optional[str] | no | None | — |
+| transporter_gstin | Optional[str] | no | None | — |
+| security_seal | Optional[str] | no | None | — |
+| place_of_supply | str | no | "Gujarat (24)" | — |
+| expected_return_date | Optional[str] | no | None | — |
+| status | str | no | "open" | idx_challans_status |
+| delivery_token | Optional[str] | no | None | idx_challans_token (sparse) |
+| delivery_status | str | no | "pending" | — |
+| delivered_at | Optional[str] | no | None | — |
+| delivery_confirmed_by | Optional[str] | no | None | — |
+| return_date | Optional[str] | no | None | — |
+| return_notes | Optional[str] | no | None | — |
+| items_returned | List[ChallanItemReturned] | no | [] | — |
+| issue_latitude | Optional[float] | no | None | — |
+| issue_longitude | Optional[float] | no | None | — |
+| issue_location_captured_at | Optional[str] | no | None | — |
+| firm_id | str | no | "NJ" | idx_challans_firm_date |
+| created_by | str | yes | — | — |
+| created_at | str | no | get_ist_now_isoformat() | idx_challans_firm_date |
+| updated_at | Optional[str] | no | None | — |
+| deleted_at | Optional[str] | no | None | — |
+
+**Notes:** Firm-scoped. Soft-delete via `deleted_at`.
+
+---
+
+### `audit_logs`
+**Source model:** No Pydantic model — written via `app/utils/audit.py` → `create_audit_log()`
+**Used by router:** All routers (via util)
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| id | str | yes | uuid4() | idx_audit_logs_id |
+| user_id | str | yes | — | idx_audit_logs_user_id, idx_audit_logs_user_timeline |
+| username | str | no | — | — |
+| action | str | yes | — | idx_audit_logs_action, idx_audit_logs_action_timeline |
+| resource_type | str | yes | — | idx_audit_logs_resource_type, idx_audit_logs_resource_timeline |
+| resource_id | str | yes | — | idx_audit_logs_resource_id, idx_audit_logs_resource_timeline |
+| timestamp | str | yes | get_ist_now_isoformat() | idx_audit_logs_timestamp, all *_timeline indexes |
+| details | dict | no | {} | — |
+
+**Notes:** Append-only — never updated/deleted by app code.
+
+---
+
+### `counters`
+**Source model:** None — direct dict insert
+**Used by router:** `app/routers/billing.py`, `app/routers/orders.py`
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| _id | str (e.g. "invoice_NJ", "invoice_IE1") | yes | — | idx_counters_id (unique) |
+| seq | int | yes | 0 | — |
+
+**Notes:** Per-firm sequential counter for invoice/order numbers. Atomic `$inc` used.
+
+---
+
+### `file_uploads`
+**Source model:** None — direct dict insert
+**Used by router:** `app/services/r2_service.py`, upload endpoints
+
+| Field | Type | Required | Default | Indexed |
+|---|---|---|---|---|
+| key | str (R2 object key) | yes | — | idx_file_uploads_key (unique) |
+| owner_id | str | yes | — | idx_file_uploads_owner_id |
+| ... | various | | | — |
+
+---
+
+### `bulk_whatsapp_campaigns` / `bulk_whatsapp_recipients` / `bulk_whatsapp_logs`
+**Source model:** None in models/ folder — defined inline in `app/routers/bulk_whatsapp.py`
+
+Indexes (campaigns): idx_bulk_campaigns_id (unique), idx_bulk_campaigns_status, idx_bulk_campaigns_created_at, idx_bulk_campaigns_status_date.
+Indexes (recipients): idx_bulk_recipients_id (unique), idx_bulk_recipients_campaign_id, idx_bulk_recipients_phone, idx_bulk_recipients_message_status, idx_bulk_recipients_campaign_status.
+Indexes (logs): idx_bulk_logs_id (unique), idx_bulk_logs_campaign_id, idx_bulk_logs_created_at, idx_bulk_logs_campaign_date.
+
+---
+
+### `locations`
+**Source model:** None — pincode/city reference data
+**Used by router:** `app/routers/locations.py`
+
+Indexes: idx_locations_city_pincode (compound: city, pincode).
+
+---
+
+### `reconciliation_periods` / `cash_deposits` / `supplier_purchases`
+**Source model:** `app/models/gold_purchase.py` → `ReconciliationPeriod`, `CashDeposit`, `SupplierPurchase`
+**Used by router:** `app/routers/gold_purchase.py`
+
+No dedicated indexes in database.py. Fields:
+- **ReconciliationPeriod**: id, name, start_invoice, end_invoice, start_date, end_date, buffer_percent, snapshot (nested PeriodSnapshot), status, excluded_invoice_ids, extra_invoice_ids, created_at, created_by, closed_at.
+- **CashDeposit**: id, period_id, amount, deposit_date, bank_account, reference, notes, cash_flow_entry_id, created_at, created_by.
+- **SupplierPurchase**: id, supplier_id, supplier_name, amount_paid, taxable_amount, cgst_amount, sgst_amount, total_gst, invoice_date, invoice_number, notes, period_id, created_at, created_by.
+
+---
+
+## Indexes Reference
+
+Compound and partial indexes that don't map cleanly to a single field column above:
+
+| Index Name | Collection | Definition |
+|---|---|---|
+| idx_invoices_number | invoices | `invoice_number` unique, partialFilterExpression={invoice_number: {$type: string}, status: {$ne: "Cancelled"}} — explicitly dropped+recreated on startup |
+| idx_invoices_status_date | invoices | `[(status, 1), (created_at, -1)]` |
+| idx_invoices_customer_active_date | invoices | `[(customer_id, 1), (deleted_at, 1), (created_at, -1)]` — Customer 360/ledger |
+| idx_invoices_firm_created | invoices | `[(firm_id, 1), (created_at, -1)]` |
+| idx_invoices_items_huid | invoices | `items.huid` sparse — HUID search |
+| idx_customers_contact_unique | customers | `[(contact, 1), (deleted_at, 1)]` unique, partialFilterExpression={deleted_at: null} |
+| idx_jewellery_supplier_date | jewellery_entries | `[(supplier_id, 1), (created_at, -1)]` |
+| idx_settlements_supplier_date | settlements | `[(supplier_id, 1), (created_at, -1)]` |
+| idx_customer_debits_status_due | customer_debits | `[(status, 1), (due_date, 1)]` |
+| idx_installment_schedules_status_due | installment_schedules | `[(status, 1), (due_date, 1)]` |
+| idx_orders_status_delivery | orders | `[(status, 1), (expected_delivery_date, 1)]` |
+| idx_orders_firm_created | orders | `[(firm_id, 1), (created_at, -1)]` |
+| idx_order_payments_idempotency | order_payments | `[(order_id, 1), (idempotency_key, 1)]` unique, sparse |
+| idx_order_reminders_status_date | order_reminders | `[(status, 1), (reminder_date, 1)]` |
+| idx_order_templates_category_active | order_templates | `[(category, 1), (is_active, 1)]` |
+| idx_gold_rates_rate_date_desc | gold_rates | `[(rate_date, -1)]` |
+| idx_bulk_campaigns_status_date | bulk_whatsapp_campaigns | `[(status, 1), (created_at, -1)]` |
+| idx_bulk_recipients_campaign_status | bulk_whatsapp_recipients | `[(campaign_id, 1), (message_status, 1)]` |
+| idx_bulk_logs_campaign_date | bulk_whatsapp_logs | `[(campaign_id, 1), (created_at, -1)]` |
+| idx_supplier_returns_supplier_deleted | supplier_returns | `[(supplier_id, 1), (deleted_at, 1)]` |
+| idx_inventory_transactions_purity_date | inventory_transactions | `[(purity, 1), (created_at, -1)]` |
+| idx_stock_items_status_purity | stock_items | `[(status, 1), (purity, 1)]` |
+| idx_stock_items_barcode | stock_items | `barcode` unique, sparse |
+| idx_advances_firm_customer | advances | `[(firm_id, 1), (customer_id, 1)]` |
+| advances_customer_status_idx | advances | `[(customer_id, 1), (status, 1)]` |
+| idx_debits_firm_customer | customer_debits | `[(firm_id, 1), (customer_id, 1)]` |
+| idx_installments_firm_customer | installment_plans | `[(firm_id, 1), (customer_id, 1)]` |
+| idx_cashflow_firm_created | cash_flow_entries | `[(firm_id, 1), (created_at, -1)]` |
+| idx_cash_flow_entries_user_status_deleted | cash_flow_entries | `[(user_id, 1), (status, 1), (deleted_at, 1)]` |
+| idx_challans_firm_date | challans | `[(firm_id, 1), (created_at, -1)]` |
+| idx_challans_number | challans | `challan_number` unique, sparse |
+| idx_challans_supplier | challans | `supplier_id` sparse |
+| idx_challans_token | challans | `delivery_token` sparse |
+| idx_audit_logs_resource_timeline | audit_logs | `[(resource_type, 1), (resource_id, 1), (timestamp, -1)]` |
+| idx_audit_logs_user_timeline | audit_logs | `[(user_id, 1), (timestamp, -1)]` |
+| idx_audit_logs_action_timeline | audit_logs | `[(action, 1), (timestamp, -1)]` |
+| idx_webauthn_challenges_ttl | webauthn_challenges | `created_at` with `expireAfterSeconds=600` (TTL) — drop+recreate on options change |
+| idx_locations_city_pincode | locations | `[(city, 1), (pincode, 1)]` |
