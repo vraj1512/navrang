@@ -2081,6 +2081,7 @@ async def get_invoice_html(
             "is_paid": balance_due <= 0.5,
             "payments": payments_data,
             "amount_in_words": num_to_words(grand_total),
+            "advance_method_label": invoice.get("advance_payment_method", "") or "",
             "notes": invoice.get("notes", ""),
             "payment_due_date": invoice.get("payment_due_date", ""),
         }
