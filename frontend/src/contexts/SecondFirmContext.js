@@ -1,6 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { setApiFirmId, setApiFirmToken } from '../utils/api';
-import { post } from '../utils/api';
+import { setApiFirmId, setApiFirmToken, post } from '../utils/api';
 
 const _SK = '_ie1';
 const FIRM_TOKEN_KEY = '_ie1_tok';
@@ -46,7 +45,7 @@ export const SecondFirmProvider = ({ children }) => {
   useEffect(() => {
     window.addEventListener('navrang:firm-token-expired', clearSecondFirmMode);
     return () => window.removeEventListener('navrang:firm-token-expired', clearSecondFirmMode);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line
 
   // Returns true on correct passcode, false otherwise.
   const activateSecondFirm = async (code) => {
