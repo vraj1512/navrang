@@ -82,7 +82,6 @@ services:
       dockerfile: Dockerfile
       args:
         - REACT_APP_BACKEND_URL=https://api.nj.zexus.co
-        - REACT_APP_SECOND_FIRM_HASH=${IE1_FIRM_HASH}
     container_name: nj-frontend
     restart: always
     ports:

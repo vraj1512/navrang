@@ -23,6 +23,7 @@ from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.auth_middleware import AuthenticationMiddleware
 from app.dependencies import require_role
 from app.models.user import UserRole
+from app.utils.security import decode_token
 
 # Import all routers
 from app.routers import (
@@ -149,12 +150,22 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
                         status_code=403,
                         content={"detail": "IE1 firm access is not configured on this server."},
                     )
-                # Accept token from header (API calls) or query param (browser window.open)
+                # Accept token from header (API calls) or query param (browser window.open).
+                # Token is a signed JWT issued by POST /auth/verify-firm — not the raw hash.
                 token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
-                if not token or token != expected:
+                if not token:
                     return JSONResponse(
                         status_code=403,
-                        content={"detail": "IE1 access denied: missing or invalid firm token."},
+                        content={"detail": "IE1 access denied: missing firm token."},
+                    )
+                try:
+                    payload = decode_token(token)
+                    if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
+                        raise ValueError("wrong token type")
+                except Exception:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "IE1 access denied: invalid or expired firm token."},
                     )
         return await call_next(request)
 
