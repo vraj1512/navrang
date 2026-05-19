@@ -242,7 +242,10 @@ async def record_debit_payment(
             "remaining_amount": {"$gte": payment.payment_amount}  # Atomic check: remaining >= payment
         },
         {
-            "$inc": {"paid_amount": payment.payment_amount},
+            "$inc": {
+                "paid_amount": payment.payment_amount,
+                "remaining_amount": -payment.payment_amount,
+            },
             "$set": {"updated_at": get_ist_now_isoformat()}
         },
         return_document=True  # Return updated document
@@ -277,11 +280,10 @@ async def record_debit_payment(
     new_remaining = result["debit_amount"] - new_paid_amount
     status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
 
-    # Update status and remaining amount
+    # Update status (remaining_amount already decremented atomically above)
     await database.db.customer_debits.update_one(
         {"id": debit_id},
         {"$set": {
-            "remaining_amount": max(0, new_remaining),  # Never negative
             "status": status
         }}
     )
