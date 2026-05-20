@@ -116,6 +116,7 @@ ALLOWED_HEADERS = [
     "Access-Control-Request-Headers",
     "X-Request-ID",
     "X-Firm-Token",
+    "Idempotency-Key",
 ]
 
 # ============ IE1 FIRM ACCESS MIDDLEWARE ============
