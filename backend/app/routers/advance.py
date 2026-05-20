@@ -2,7 +2,7 @@
 Advance Money Router
 Track advance payments from customers, usage against invoices, and receipt generation.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -90,7 +90,7 @@ async def list_advances(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """List all advances, optionally filtered by customer_id, status, or firm_id"""
-    query: dict = {}
+    query: dict = {"$and": [{"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}]}
     if customer_id:
         query["customer_id"] = customer_id
     if status:
@@ -99,11 +99,11 @@ async def list_advances(
     if firm_id and firm_id != "NJ":
         query["firm_id"] = firm_id
     else:
-        query["$or"] = [
+        query["$and"].append({"$or": [
             {"firm_id": "NJ"},
             {"firm_id": None},
             {"firm_id": {"$exists": False}},
-        ]
+        ]})
 
     skip = (page - 1) * page_size
     results = []
@@ -267,10 +267,16 @@ async def use_advance(
 @router.get("/advances/{advance_id}/receipt")
 async def advance_receipt_pdf(
     advance_id: str,
+    request: Request,
     current_user: dict = Depends(get_current_user),
 ):
     """Generate a simple A5 receipt PDF for an advance payment"""
-    advance = await database.db.advances.find_one({"id": advance_id})
+    firm_id = request.query_params.get("firm_id", "NJ")
+    if firm_id and firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    advance = await database.db.advances.find_one({"id": advance_id, **firm_filter})
     if not advance:
         raise HTTPException(status_code=404, detail="Advance not found")
 

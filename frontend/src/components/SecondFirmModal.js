@@ -32,6 +32,8 @@ export default function SecondFirmModal({ onClose }) {
   const [shake, setShake]     = useState(false);
   const [checking, setChecking] = useState(false);
   const shakingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => { return () => { mountedRef.current = false; }; }, []);
 
   // Try to verify on every digit change
   const tryCode = useCallback(async (code) => {
@@ -39,6 +41,7 @@ export default function SecondFirmModal({ onClose }) {
     setChecking(true);
     const fn = isSecondFirmMode ? deactivateSecondFirm : activateSecondFirm;
     const ok = await fn(code);
+    if (!mountedRef.current) return; // component unmounted while awaiting
     setChecking(false);
     if (ok) {
       onClose();

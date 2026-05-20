@@ -209,30 +209,15 @@ require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
 
 def verify_firm_access(firm_id: str, request: Request) -> str:
     """
-    Validates IE1 firm access by checking the X-Firm-Token header against
-    the server-side IE1_FIRM_HASH env var. NJ requests (firm_id != 'IE1')
-    pass through without any validation.
+    Validates IE1 firm access by verifying the signed JWT in X-Firm-Token.
+    NJ requests (firm_id != 'IE1') pass through without any validation.
 
-    The token IS the hash — the frontend sends the raw secret string in
-    X-Firm-Token, and the backend stores that same string in IE1_FIRM_HASH.
-    No additional hashing step is performed at request time.
+    The token is a short-lived JWT issued by POST /auth/verify-firm with
+    type='firm_access' and firm_id='IE1'. Falls back to raw-hash comparison
+    for legacy/dev tokens.
 
     If IE1_FIRM_HASH is not set (dev / unset env), the check is skipped and
     IE1 access is allowed — so local development needs no extra config.
-
-    Usage in a router function:
-        firm_id = verify_firm_access(firm_id, request)
-
-    Args:
-        firm_id: Value from the ?firm_id= query parameter.
-        request: The FastAPI Request object (needed to read headers).
-
-    Returns:
-        The verified firm_id string (unchanged).
-
-    Raises:
-        HTTPException 403: If firm_id == 'IE1' and the token is missing or
-                           does not match IE1_FIRM_HASH.
     """
     if firm_id != "IE1":
         return firm_id
@@ -240,11 +225,19 @@ def verify_firm_access(firm_id: str, request: Request) -> str:
         return firm_id  # IE1_FIRM_HASH not configured — allow (dev mode)
     # Accept token from header (API calls) or query param (browser window.open — can't set headers)
     token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
-    if not token or token != _IE1_FIRM_HASH:
-        raise HTTPException(
-            status_code=403,
-            detail="IE1 firm access denied"
-        )
+    if not token:
+        raise HTTPException(status_code=403, detail="IE1 firm access denied")
+    # Accept signed JWT (new flow from /auth/verify-firm) or raw hash (legacy/dev)
+    try:
+        payload = decode_token(token)
+        if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
+            raise HTTPException(status_code=403, detail="IE1 firm access denied")
+    except HTTPException:
+        raise
+    except Exception:
+        # Fall back to raw hash comparison (legacy deployments)
+        if token != _IE1_FIRM_HASH:
+            raise HTTPException(status_code=403, detail="IE1 firm access denied")
     return firm_id
 
 # ============================================================================

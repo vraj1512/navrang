@@ -169,6 +169,16 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
     onClose();
   }, [location.pathname]); // onClose is a stable callback from AppLayout — intentionally omitted
 
+  // Clear pending triple-click timer on unmount (prevents setState after unmount)
+  useEffect(() => {
+    return () => { clearTimeout(clickTimerRef.current); };
+  }, []);
+
+  // Reset accordion state when firm switches so stale section indices don't persist
+  useEffect(() => {
+    setOpenSections({});
+  }, [isSecondFirmMode]);
+
   const toggleSection = (index) => {
     setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));
   };

@@ -1399,7 +1399,7 @@ async def finalize_invoice(
         for item in existing.get("items", []):
             if item.get("barcode") and not item.get("is_unstock", False):
                 result = await database.db.stock_items.update_one(
-                    {"barcode": item["barcode"], "status": {"$ne": "sold"}},
+                    {"barcode": item["barcode"], "status": "in_stock"},
                     {"$set": {"status": "sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
                 )
                 if result.modified_count == 0:

@@ -312,7 +312,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   }
                 }} />
               )}
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {user?.role === 'admin' && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
