@@ -118,7 +118,7 @@ let _isLoggingOut = false;
 export const setLoggingOut = (val) => { _isLoggingOut = !!val; };
 
 // Auth-aware paths that should NOT redirect on 401 (caller handles it)
-const AUTH_BYPASS_PATHS = ['/auth/me', '/auth/login', '/auth/logout', '/auth/webauthn/'];
+const AUTH_BYPASS_PATHS = ['/auth/me', '/auth/login', '/auth/logout', '/auth/webauthn/', '/auth/verify-firm'];
 const isAuthBypass = (url = '') => AUTH_BYPASS_PATHS.some(p => url.includes(p));
 
 // Function to make authenticated API calls

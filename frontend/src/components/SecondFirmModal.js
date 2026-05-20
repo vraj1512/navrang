@@ -9,7 +9,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
    - No text revealing what this screen is for
 */
 
-const MAX_DOTS = 8;   // max visible dots before auto-reject
+const MAX_DOTS = 6;   // passcode is 6 digits — shake and clear if all 6 are wrong
 
 function Dot({ filled, shake }) {
   return (

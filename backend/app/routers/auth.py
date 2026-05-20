@@ -378,7 +378,7 @@ class FirmVerifyRequest(BaseModel):
 
 
 @router.post("/auth/verify-firm")
-@limiter.limit("3/minute")
+@limiter.limit("20/minute")
 async def verify_firm_access(
     request: Request,
     body: FirmVerifyRequest,
@@ -404,7 +404,7 @@ async def verify_firm_access(
             user=current_user,
             details={"reason": "invalid_passcode"},
         )
-        raise HTTPException(status_code=401, detail="Invalid firm code.")
+        raise HTTPException(status_code=400, detail="Invalid firm code.")
 
     firm_token = create_access_token(
         data={"sub": "firm_access", "firm_id": "IE1", "type": "firm_access"},
