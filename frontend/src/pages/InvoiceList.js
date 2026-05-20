@@ -527,7 +527,7 @@ export default function InvoiceList() {
           {STATUS_FILTERS.map(f => (
             <button
               key={f.label}
-              onClick={() => setStatusFilter(f.value)}
+              onClick={() => { setStatusFilter(f.value); setPage(0); }}
               className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                 statusFilter === f.value
                   ? 'bg-slate-800 text-white'

@@ -45,7 +45,10 @@ async def export_settlement_pdf(
     logging.info(f"PDF download requested for settlement_id={settlement_id} by user={current_user.get('username')}")
 
     # Get settlement data
-    settlement = await database.db.settlements.find_one({"id": settlement_id})
+    settlement = await database.db.settlements.find_one({
+        "id": settlement_id,
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+    })
     is_pending = False
 
     if not settlement:

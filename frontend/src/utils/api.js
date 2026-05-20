@@ -158,11 +158,10 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
         window.location.href = '/login?reason=expired';
       }
     }
-    if (error.response?.status === 403 && _currentFirmId === 'IE1') {
-      // Firm token expired or rejected by IE1FirmAccessMiddleware.
-      // Signal SecondFirmContext to clear IE1 mode — uses the same CustomEvent
-      // pattern as 'navrang:open-sidebar'. The owner will see the IE1 indicator
-      // disappear and can re-enter the passcode to reactivate.
+    if (error.response?.status === 403 && _currentFirmId === 'IE1'
+        && error.response?.data?.detail === 'IE1 firm access denied') {
+      // Only clear IE1 mode when the IE1FirmAccessMiddleware specifically rejects the token.
+      // Generic 403s (role/module permission denied) must NOT clear IE1 mode.
       window.dispatchEvent(new CustomEvent('navrang:firm-token-expired'));
     }
     error.sanitizedMessage = sanitizeErrorMessage(error);

@@ -317,7 +317,7 @@ export default function POS() {
   const grandTotal = Math.round(afterDiscount);
   const netPayable = Math.max(0, grandTotal - advance);
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const balanceDue = netPayable - totalPaid;
+  const balanceDue = Math.max(0, netPayable - totalPaid);
 
   // Duplicate WhatsApp check — warn if number already exists for a different customer
   const [dupCustomer, setDupCustomer] = useState(null);
@@ -1132,7 +1132,7 @@ export default function POS() {
               </div>
               <div className="lg:hidden"><Summary /></div>
               <div className="flex gap-2">
-                <button onClick={() => goStep('items')} className="py-3 px-4 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={() => !submitting && goStep('items')} disabled={submitting} className="py-3 px-4 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1 disabled:opacity-40"><ChevronLeft size={16} /> Back</button>
                 <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-amber-300 bg-amber-50 text-amber-700 rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
                   Save as Estimate
                 </button>
