@@ -6,6 +6,15 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 20, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-20',
+    updates: [
+      { type: 'fix', title: 'Multiple Security and Data Fixes', desc: 'Fixed an issue where deleting a finalized invoice was visible to staff (admin-only action). Fixed advance payment list sometimes showing old cancelled entries. Fixed invoice page jumping back to page 1 when switching between status filters. Fixed a rare case where the billing total could show a negative balance. The "Back" button during invoice generation is now correctly disabled while the invoice is being created — tapping it no longer risks creating an orphaned draft.', commit: 'a6a3bc8' },
+      { type: 'fix', title: 'Settlement PDF: Deleted Records No Longer Accessible', desc: 'A deleted settlement\'s PDF could still be downloaded by guessing the URL. Fixed — deleted settlements now return "not found" on PDF download.', commit: 'a6a3bc8' },
+      { type: 'infra', title: 'Login Security: Stricter Session Checks', desc: 'The login and session system now correctly blocks accounts that are soft-deleted or marked inactive. This prevents any edge case where a deactivated staff account could still access the app.', commit: '6ab8199' },
+    ]
+  },
   // ── May 14, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-14',
