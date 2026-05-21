@@ -332,6 +332,18 @@ const Dashboard = () => {
               </div>
             </div>
 
+            {/* Command Center shortcut */}
+            {isAdmin() && (
+              <button
+                onClick={() => navigate('/command-center')}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors text-xs font-semibold flex-shrink-0"
+                title="Live KPIs, activity, orders"
+              >
+                <LayoutGrid size={13} />
+                Command Center
+              </button>
+            )}
+
             {/* Controls */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
               {/* Search — hidden on very small screens, shown on sm+ */}
