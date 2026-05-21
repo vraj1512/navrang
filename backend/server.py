@@ -80,6 +80,8 @@ from app.routers import (
     challan_router,
     # ⚙️ APP SETTINGS
     settings_router,
+    # 🖼️ R2 IMAGE GALLERY
+    r2_images_router,
 )
 
 # Validate configuration on startup
@@ -357,6 +359,9 @@ app.include_router(challan_router, prefix="/api")
 
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")
+
+# 🖼️ R2 IMAGE GALLERY (read-only, presigned URLs, firm-scoped)
+app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
 
 logging.info("✅ All API endpoints loaded across 36 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions, Challan)")
 
