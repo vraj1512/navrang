@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { get } from '../utils/api';
+import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
 import ImageModal from '../components/ImageModal';
 import AppLayout from '../components/AppLayout';
@@ -62,9 +63,9 @@ function InvoiceGroup({ group, onImageClick }) {
         {group.images.map((img, i) => (
           <Thumbnail
             key={i}
-            presignedUrl={img.presigned_url}
+            presignedUrl={convertToApiUrl(img.image_url)}
             description={img.item_description}
-            onClick={() => onImageClick(img.presigned_url, `${group.invoice_number} — ${img.item_description || `Item ${i + 1}`}`)}
+            onClick={() => onImageClick(convertToApiUrl(img.image_url), `${group.invoice_number} — ${img.item_description || `Item ${i + 1}`}`)}
           />
         ))}
       </div>
@@ -85,9 +86,9 @@ function EntryGroup({ group, onImageClick }) {
         {group.images.map((img, i) => (
           <Thumbnail
             key={i}
-            presignedUrl={img.presigned_url}
+            presignedUrl={convertToApiUrl(img.image_url)}
             description={img.item_description}
-            onClick={() => onImageClick(img.presigned_url, `${group.supplier_name} — ${img.item_description || `Item ${i + 1}`}`)}
+            onClick={() => onImageClick(convertToApiUrl(img.image_url), `${group.supplier_name} — ${img.item_description || `Item ${i + 1}`}`)}
           />
         ))}
       </div>
