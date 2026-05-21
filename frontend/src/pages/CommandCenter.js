@@ -103,6 +103,50 @@ export default function CommandCenter() {
   const firm = currentFirmId || 'NJ';
   const firstName = (user?.full_name || user?.username || 'Admin').split(' ')[0];
 
+  /* ── greeting + weather (same as Dashboard) ── */
+  const [weather, setWeather]           = useState(null);
+  const [greeting, setGreeting]         = useState('');
+  const [greetingIcon, setGreetingIcon] = useState('');
+
+  useEffect(() => {
+    const h = new Date().getHours();
+    if (h >= 5  && h < 12) { setGreeting('Good morning');   setGreetingIcon('🌅'); }
+    else if (h >= 12 && h < 17) { setGreeting('Good afternoon'); setGreetingIcon('☀️'); }
+    else if (h >= 17 && h < 21) { setGreeting('Good evening');   setGreetingIcon('🌆'); }
+    else                         { setGreeting('Good night');     setGreetingIcon('🌙'); }
+  }, []);
+
+  useEffect(() => {
+    let lat = 21.5222, lon = 70.4579; // Junagadh default
+    const fetchWeather = async (la, lo) => {
+      try {
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code&timezone=Asia%2FKolkata&forecast_days=1`);
+        const d = await r.json();
+        const temp = Math.round(d.current.temperature_2m);
+        const code = d.current.weather_code;
+        let icon, label;
+        if      (code === 0)   { icon = '☀️';  label = 'Clear sky'; }
+        else if (code <= 3)    { icon = '⛅';  label = 'Partly cloudy'; }
+        else if (code <= 48)   { icon = '🌫️'; label = 'Foggy'; }
+        else if (code <= 67)   { icon = '🌧️'; label = 'Rainy'; }
+        else if (code <= 77)   { icon = '❄️';  label = 'Snow'; }
+        else if (code <= 82)   { icon = '🌦️'; label = 'Showers'; }
+        else if (code <= 99)   { icon = '⛈️';  label = 'Thunderstorm'; }
+        else                   { icon = '🌡️'; label = 'Cloudy'; }
+        setWeather({ temp, icon, label });
+      } catch { /* silently skip if offline */ }
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+        ()  => fetchWeather(lat, lon),
+        { timeout: 5000 }
+      );
+    } else {
+      fetchWeather(lat, lon);
+    }
+  }, []);
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
     const params = { firm_id: firm };
@@ -283,7 +327,13 @@ export default function CommandCenter() {
               </React.Fragment>
             ))}
             <div style={{ flex: 1 }} />
-            <span style={{ fontSize: 10, color: t.inkFaint, fontFamily: 'ui-monospace, monospace', flexShrink: 0 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, color: t.inkFaint, fontFamily: 'ui-monospace, monospace', flexShrink: 0 }}>
+              {weather && (
+                <span style={{ fontFamily: 'system-ui, sans-serif', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span>{weather.icon} {weather.temp}°C</span>
+                  <span style={{ color: t.rule }}>·</span>
+                </span>
+              )}
               {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -296,7 +346,7 @@ export default function CommandCenter() {
               <div style={{ flex: 1, minWidth: 260 }}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase', color: t.inkMute }}>The Daily Ledger</div>
                 <h1 className="cc-h1" style={{ margin: '5px 0 0', fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, lineHeight: 1, color: t.ink }}>
-                  Good morning, {firstName}.
+                  {greeting ? `${greeting}, ${firstName}. ${greetingIcon}` : `Welcome, ${firstName}.`}
                 </h1>
                 {loading ? (
                   <div style={{ marginTop: 10 }}><Skeleton h={14} w="80%" /></div>
