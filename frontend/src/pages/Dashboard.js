@@ -61,6 +61,53 @@ const Dashboard = () => {
     else { setShowHiddenInput(false); setHiddenCode(''); }
   };
 
+  // ── Greeting + weather ──────────────────────────────────────────────────────
+  const [weather, setWeather] = useState(null); // { temp, icon, label }
+  const [greeting, setGreeting] = useState('');
+  const [greetingIcon, setGreetingIcon] = useState('');
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5  && hour < 12) { setGreeting('Good morning');   setGreetingIcon('🌅'); }
+    else if (hour >= 12 && hour < 17) { setGreeting('Good afternoon'); setGreetingIcon('☀️'); }
+    else if (hour >= 17 && hour < 21) { setGreeting('Good evening');   setGreetingIcon('🌆'); }
+    else                               { setGreeting('Good night');     setGreetingIcon('🌙'); }
+  }, []);
+
+  useEffect(() => {
+    // Junagadh, Gujarat default — browser geolocation overrides if available
+    let lat = 21.5222, lon = 70.4579;
+    const fetchWeather = async (la, lo) => {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code&timezone=Asia%2FKolkata&forecast_days=1`;
+        const r = await fetch(url);
+        const d = await r.json();
+        const temp = Math.round(d.current.temperature_2m);
+        const code = d.current.weather_code;
+        let icon, label;
+        if (code === 0)                                 { icon = '☀️';  label = 'Clear sky'; }
+        else if (code <= 3)                             { icon = '⛅';  label = 'Partly cloudy'; }
+        else if (code <= 48)                            { icon = '🌫️'; label = 'Foggy'; }
+        else if (code <= 67)                            { icon = '🌧️'; label = 'Rainy'; }
+        else if (code <= 77)                            { icon = '❄️';  label = 'Snow'; }
+        else if (code <= 82)                            { icon = '🌦️'; label = 'Showers'; }
+        else if (code <= 99)                            { icon = '⛈️';  label = 'Thunderstorm'; }
+        else                                            { icon = '🌡️'; label = 'Cloudy'; }
+        setWeather({ temp, icon, label });
+      } catch { /* silently skip if offline */ }
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+        ()  => fetchWeather(lat, lon),
+        { timeout: 5000 }
+      );
+    } else {
+      fetchWeather(lat, lon);
+    }
+  }, []);
+  // ─────────────────────────────────────────────────────────────────────────
+
   // Role-based redirect
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -364,10 +411,17 @@ const Dashboard = () => {
               className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-tight text-gray-900 dark:text-white"
               style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
             >
-              Welcome back, {user?.full_name?.split(' ')[0] || user?.username}
+              {greeting}{greeting ? ',' : 'Welcome,'} {user?.full_name?.split(' ')[0] || user?.username} {greetingIcon}
             </h2>
-            <p className="text-[11px] sm:text-[12px] text-gray-500 dark:text-gray-400 mt-1">
-              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            <p className="text-[11px] sm:text-[12px] text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+              <span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              {weather && (
+                <span className="flex items-center gap-1">
+                  <span className="text-gray-300 dark:text-gray-600">·</span>
+                  <span>{weather.icon} {weather.temp}°C</span>
+                  <span className="hidden sm:inline text-gray-400">— {weather.label}</span>
+                </span>
+              )}
             </p>
           </div>
           {showSummary && todaySummary && (
