@@ -6,12 +6,24 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 21, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-21',
+    updates: [
+      { type: 'feat', title: 'Dashboard: Good Morning / Good Afternoon Greeting with Live Weather', desc: 'The dashboard now greets you based on the time of day — Good Morning 🌅 (5–12), Good Afternoon ☀️ (12–5), Good Evening 🌆 (5–9), Good Night 🌙 (9–5). The current temperature and weather condition (Clear / Rainy / Cloudy etc.) for your location is shown next to the date, fetched live from the internet. If location is not shared, it defaults to Junagadh weather.', commit: '7d7b395' },
+      { type: 'feat', title: 'User Management: All Modules Now Listed with Section Groups', desc: 'The permissions panel in User Management now shows every module and sub-module organised into clear sections — Billing & POS, Customers, Suppliers & Jewellery, Inventory & Stock (with individual stock sub-permissions), Orders, Finance & Cash Flow, Reports & Analytics, Hub Dashboards, and more. Each section has an "Enable all / Disable all" button so you can grant or revoke an entire area in one tap. Enabled modules are highlighted in green.', commit: 'b68103f' },
+      { type: 'fix', title: 'Passcode Screen Now Instant on Mobile and Laptop Keyboard', desc: 'The passcode entry screen was lagging — each digit you typed had to wait for the server before you could type the next one. Fixed — digits 1 through 5 are now instant (no server call), and the verification only happens once when all 6 digits are entered. Mobile taps also no longer have the 300ms browser delay.', commit: '0090b7d' },
+      { type: 'fix', title: 'Invoice Creation Was Silently Failing in Some Cases', desc: 'Generating a final invoice was sometimes failing at the last step with no clear error message. The root cause was a missing technical header that was being blocked by the server\'s security layer. Fixed — invoice finalisation now completes reliably every time.', commit: '32faaf7' },
+    ]
+  },
   // ── May 20, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-20',
     updates: [
       { type: 'fix', title: 'Multiple Security and Data Fixes', desc: 'Fixed an issue where deleting a finalized invoice was visible to staff (admin-only action). Fixed advance payment list sometimes showing old cancelled entries. Fixed invoice page jumping back to page 1 when switching between status filters. Fixed a rare case where the billing total could show a negative balance. The "Back" button during invoice generation is now correctly disabled while the invoice is being created — tapping it no longer risks creating an orphaned draft.', commit: 'a6a3bc8' },
       { type: 'fix', title: 'Settlement PDF: Deleted Records No Longer Accessible', desc: 'A deleted settlement\'s PDF could still be downloaded by guessing the URL. Fixed — deleted settlements now return "not found" on PDF download.', commit: 'a6a3bc8' },
+      { type: 'fix', title: 'Making Charge Total: No More Extra Decimal Places', desc: 'The making charge total on invoices was sometimes showing values like ₹1500.000 instead of ₹1500. Fixed — all making charge amounts now display cleanly without trailing zeros.', commit: 'f0ae7f0' },
+      { type: 'fix', title: 'Customer Debit Balance: Concurrent Update Protection', desc: 'If two staff members updated the same customer\'s udhar balance at the same moment, one update could silently overwrite the other. Fixed — balance changes now use atomic database operations so every payment is counted exactly once regardless of timing.', commit: 'ce03cb0' },
       { type: 'infra', title: 'Login Security: Stricter Session Checks', desc: 'The login and session system now correctly blocks accounts that are soft-deleted or marked inactive. This prevents any edge case where a deactivated staff account could still access the app.', commit: '6ab8199' },
     ]
   },
