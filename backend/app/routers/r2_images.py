@@ -22,7 +22,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
-from app.dependencies import require_role
+from app.dependencies import require_role, get_current_user
 from app.models.user import UserRole
 from app.services.r2_service import extract_r2_key_from_url, delete_file_from_r2, list_r2_objects
 from app.utils.audit import create_audit_log
@@ -512,3 +512,128 @@ async def delete_orphaned_image(
     )
 
     return {"deleted": True, "key": r2_key}
+
+
+# ── Image picker gallery (staff-accessible, used during live billing) ─────────
+
+async def _picker_entry_images() -> list:
+    """Walk jewellery_entries and collect all item jewellery photos.
+    Entries are firm-agnostic (shared across firms per architecture).
+    """
+    results = []
+    cursor = database.db.jewellery_entries.find(
+        {},
+        {
+            "_id": 0,
+            "items.jewellery_images": 1,
+            "items.jewellery_image": 1,
+            "items.item_description": 1,
+            "items.purity": 1,
+            "items.supplier_name": 1,
+        },
+    ).sort("entry_date", -1)
+    async for entry in cursor:
+        for item in entry.get("items", []):
+            raw_urls = list(item.get("jewellery_images") or [])
+            if not raw_urls and item.get("jewellery_image"):
+                raw_urls = [item["jewellery_image"]]
+            for raw_url in raw_urls:
+                api_url = _to_api_url(raw_url)
+                if not api_url:
+                    continue
+                desc_parts = [
+                    item.get("item_description") or "",
+                    str(item.get("purity") or ""),
+                    item.get("supplier_name") or "",
+                ]
+                description = " · ".join(p for p in desc_parts if p)
+                results.append({
+                    "image_url": api_url,
+                    "description": description or "Jewellery item",
+                    "source": "entries",
+                })
+    return results
+
+
+async def _picker_invoice_images(firm_id: str) -> list:
+    """Walk invoices (firm-scoped) and collect all line-item photos."""
+    firm_filter = _build_firm_filter(firm_id)
+    match = {
+        "$and": [
+            firm_filter,
+            _NOT_DELETED,
+            {"status": {"$ne": "Cancelled"}},
+            {"items.item_image": {"$exists": True, "$ne": None}},
+        ]
+    }
+    results = []
+    cursor = database.db.invoices.find(
+        match,
+        {
+            "_id": 0,
+            "customer_name": 1,
+            "items.item_image": 1,
+            "items.description": 1,
+            "items.purity": 1,
+        },
+    ).sort("created_at", -1)
+    async for inv in cursor:
+        customer = inv.get("customer_name", "")
+        for item in inv.get("items", []):
+            raw_url = item.get("item_image")
+            if not raw_url:
+                continue
+            api_url = _to_api_url(raw_url)
+            if not api_url:
+                continue
+            desc_parts = [
+                item.get("description") or "",
+                str(item.get("purity") or ""),
+            ]
+            description = " · ".join(p for p in desc_parts if p)
+            if customer:
+                description = f"{description} — {customer}" if description else customer
+            results.append({
+                "image_url": api_url,
+                "description": description or "Invoice item",
+                "source": "invoices",
+            })
+    return results
+
+
+@router.get("/image-picker-gallery")
+@limiter.limit("60/minute")
+async def image_picker_gallery(
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    source: str = Query("entries"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=50),
+    _: dict = Depends(get_current_user),
+):
+    """Lightweight image gallery for the inline picker during invoice creation/editing.
+
+    Returns jewellery-entry item photos (source=entries, firm-agnostic) or invoice
+    line-item photos (source=invoices, firm-scoped). Staff-accessible — no admin role
+    required. Orphaned images are intentionally excluded (expensive R2 scan is not
+    appropriate during live billing on a phone).
+    """
+    firm_id = firm_id or "NJ"
+
+    if source == "entries":
+        all_items = await _picker_entry_images()
+    elif source == "invoices":
+        all_items = await _picker_invoice_images(firm_id)
+    else:
+        raise HTTPException(status_code=422, detail="source must be 'entries' or 'invoices'")
+
+    total = len(all_items)
+    skip = (page - 1) * page_size
+    page_items = all_items[skip: skip + page_size]
+
+    return {
+        "items": page_items,
+        "total": total,
+        "page": page,
+        "has_next": (skip + page_size) < total,
+    }

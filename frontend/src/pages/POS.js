@@ -5,7 +5,7 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
   User, ShoppingBag, CreditCard, Diamond, Sparkles, Tag,
-  Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2, Camera
+  Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2, Camera, Images
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
 import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import ImagePickerModal from '../components/billing/ImagePickerModal';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -212,6 +213,7 @@ export default function POS() {
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const { user } = useAuth();
   const { currentFirmId, isSecondFirmMode } = useSecondFirm();
@@ -998,6 +1000,14 @@ export default function POS() {
                       <span>{editing.item_image ? 'Change Photo' : 'Add Photo'}</span>
                       <input type="file" accept="image/*" onChange={uploadItemImage} className="hidden" />
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => setPickerOpen(true)}
+                      className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg"
+                      title="Browse gallery"
+                    >
+                      <Images size={16} />
+                    </button>
                     {editing.item_image && (
                       <div className="relative">
                         <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="Item image" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
@@ -1155,6 +1165,15 @@ export default function POS() {
           <div className="flex-1 overflow-auto p-5"><Summary /></div>
         </div>
       </div>
+      <ImagePickerModal
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(url) => {
+          setEditing(p => ({ ...p, item_image: url }));
+          setPickerOpen(false);
+        }}
+        firmId={currentFirmId || 'NJ'}
+      />
     </div>
   );
 }

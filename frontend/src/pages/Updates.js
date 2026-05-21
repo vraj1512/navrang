@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 21, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-21',
+    updates: [
+      { type: 'feat', title: 'Attach Jewellery Photo from Gallery When Creating Invoice', desc: 'Each item in a new or existing invoice now has a "Browse Gallery" button (amber icon next to the camera). Tap it to pick any jewellery photo already saved in the system — the image attaches to that line item instantly without re-uploading. Useful when the same piece was photographed during a jewellery entry and you want it on the invoice too.', commit: 'iip001' },
+    ],
+  },
   // ── May 18–22, 2026 ──────────────────────────────────────────────────────────
   {
     date: '2026-05-22',

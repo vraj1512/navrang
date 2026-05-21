@@ -1585,6 +1585,153 @@ async def convert_to_estimate(
     return sanitize_doc(updated)
 
 
+# ── Convert Finalized Invoice → Estimate ──────────────────────────────────────
+
+@router.put("/invoices/{invoice_id}/finalized-to-estimate")
+async def convert_finalized_to_estimate(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Revert a Finalized invoice back to Estimate (pending quotation queue).
+
+    Admin-only. Full rollback:
+      1. Stock items restored to "in_stock"
+      2. Advance amounts restored (uses advance_breakdown for accuracy)
+      3. invoice_number cleared — that sequential number is permanently consumed
+         (creates a gap in the sequence; acceptable for admin correction)
+      4. Status set to Estimate with a new queue_order and quotation_number
+
+    The released invoice number CANNOT be reclaimed. Audited.
+    """
+    existing = await database.db.invoices.find_one({"id": invoice_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # Firm isolation — mirrors delete_invoice
+    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id, request)
+    inv_firm = existing.get("firm_id") or "NJ"
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+
+    if existing.get("status") != InvoiceStatus.FINALIZED.value:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only Finalized invoices can be converted to Estimate. "
+                   f"Current status: '{existing.get('status')}'.",
+        )
+
+    # 1. Un-mark stock items (restore "sold" → "in_stock") — mirrors delete_invoice
+    for item in existing.get("items", []):
+        if item.get("barcode") and not item.get("is_unstock", False):
+            await database.db.stock_items.update_one(
+                {"barcode": item["barcode"], "invoice_id": invoice_id},
+                {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}},
+            )
+
+    # 2. Restore advance money — exact mirror of delete_invoice advance logic
+    advance_breakdown = existing.get("advance_breakdown", [])
+    if advance_breakdown:
+        for entry in advance_breakdown:
+            adv_id = entry.get("advance_id")
+            restore_amount = entry.get("amount", 0)
+            if adv_id and restore_amount > 0:
+                await database.db.advances.update_one(
+                    {"id": adv_id},
+                    {
+                        "$pull": {"used_in_invoices": invoice_id},
+                        "$inc": {"remaining_amount": restore_amount, "used_amount": -restore_amount},
+                        "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
+                    },
+                )
+                logging.info(f"finalized-to-estimate: restored advance {adv_id} (+{restore_amount}) for invoice {invoice_id}")
+    elif (existing.get("advance_amount", 0) or 0) > 0:
+        # Fallback for pre-breakdown legacy invoices (single advance only)
+        legacy_advances = await database.db.advances.find(
+            {"used_in_invoices": invoice_id}
+        ).to_list(None)
+        legacy_amt = existing.get("advance_amount", 0) or 0
+        if len(legacy_advances) == 1:
+            adv = legacy_advances[0]
+            await database.db.advances.update_one(
+                {"id": adv["id"]},
+                {
+                    "$pull": {"used_in_invoices": invoice_id},
+                    "$inc": {"remaining_amount": legacy_amt, "used_amount": -legacy_amt},
+                    "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
+                },
+            )
+            logging.info(f"finalized-to-estimate (legacy): restored advance {adv['id']} (+{legacy_amt}) for invoice {invoice_id}")
+        elif len(legacy_advances) > 1:
+            logging.warning(
+                f"finalized-to-estimate {invoice_id}: multiple advances found but no advance_breakdown — "
+                f"advance restore skipped to prevent double-credit. advance_amount={legacy_amt}, "
+                f"advance_ids={[a['id'] for a in legacy_advances]}"
+            )
+
+    # 3. Get next queue_order for the Estimate queue
+    q_counter = await database.db.counters.find_one_and_update(
+        {"_id": "estimate_queue_order"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+    )
+    next_order = q_counter["sequence_value"]
+
+    # 4. Keep existing quotation_number; assign a new one if missing
+    quotation_number = existing.get("quotation_number")
+    if not quotation_number:
+        quo_counter_key = f"quotation_number_{firm_id}"
+        quo_counter = await database.db.counters.find_one_and_update(
+            {"_id": quo_counter_key},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        q_seq = quo_counter["sequence_value"]
+        quotation_number = (
+            f"IE1/QUO/{q_seq:04d}" if firm_id == "IE1" else f"NJ/1/QUO/{q_seq:04d}"
+        )
+
+    # 5. Set status → Estimate, clear invoice_number (permanently consumed)
+    old_invoice_number = existing.get("invoice_number", "")
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {
+            "$set": {
+                "status": InvoiceStatus.ESTIMATE.value,
+                "queue_order": next_order,
+                "quotation_number": quotation_number,
+                "updated_at": get_ist_now_isoformat(),
+            },
+            "$unset": {"invoice_number": ""},
+        },
+    )
+
+    updated = await database.db.invoices.find_one({"id": invoice_id})
+
+    await create_audit_log(
+        action="finalized_to_estimate",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "old_invoice_number": old_invoice_number,
+            "quotation_number": quotation_number,
+            "grand_total": existing.get("grand_total"),
+            "customer_name": existing.get("customer_name"),
+        },
+    )
+
+    return sanitize_doc(updated)
+
+
 # ── Reorder Quotation Queue ──────────────────────────────────────────────────
 
 @router.put("/invoices/queue/reorder")

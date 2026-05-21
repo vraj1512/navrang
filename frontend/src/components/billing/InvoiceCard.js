@@ -4,8 +4,9 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import ImagePickerModal from './ImagePickerModal';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -35,6 +36,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [editDiscount, setEditDiscount] = useState(false);
   const [discountDraft, setDiscountDraft] = useState({ extra: '' });
   const fileInputRefs = useRef({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerItemIdx, setPickerItemIdx] = useState(null);
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
 
@@ -178,6 +181,19 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     }
   };
 
+  // Gallery picker selection — mirrors uploadItemImage() but skips the upload step.
+  const selectGalleryImage = async (url) => {
+    if (pickerItemIdx === null || !detail?.items) return;
+    const newItems = detail.items.map((it, i) => i === pickerItemIdx ? { ...it, item_image: url } : it);
+    try {
+      await put(`/invoices/${invoice.id}`, { items: newItems });
+      setDetail(prev => ({ ...prev, items: newItems }));
+      toast.success('Photo attached from gallery');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to attach photo');
+    }
+  };
+
   const share = () => {
     // Strip firm prefix from customer-facing message — "IE1/0001" → "0001", "NJ/1/INV/0042" → "0042"
     const customerInvoiceRef = invoice.invoice_number
@@ -309,6 +325,28 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     onUpdateInvoice?.(target.id, { invoice_number: oldNumber });
                   } catch(e) {
                     toast.error(e?.response?.data?.detail || 'Swap failed');
+                  }
+                }} />
+              )}
+              {user?.role === 'admin' && (
+                <Btn icon={RotateCcw} label="→ Estimate" color="amber" loading={busy} onClick={async () => {
+                  const num = invoice.invoice_number || invoice.id?.slice(0, 8);
+                  if (!window.confirm(
+                    `Convert "${num}" back to Estimate?\n\n` +
+                    `• Invoice number ${num} will be permanently released (gap in sequence)\n` +
+                    `• Stock items will be restored to available\n` +
+                    `• Advance deductions will be reversed\n\n` +
+                    `The invoice will appear in the pending quotation queue. Continue?`
+                  )) return;
+                  setBusy(true);
+                  try {
+                    await put(`/invoices/${invoice.id}/finalized-to-estimate`, {});
+                    toast.success(`${num} moved to Estimate queue`);
+                    onRefresh?.();
+                  } catch (e) {
+                    toast.error(e?.response?.data?.detail || 'Conversion failed');
+                  } finally {
+                    setBusy(false);
                   }
                 }} />
               )}
@@ -621,6 +659,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                         ref={el => fileInputRefs.current[idx] = el}
                         onChange={e => { uploadItemImage(idx, e.target.files?.[0]); e.target.value = ''; }} />
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => { setPickerItemIdx(idx); setPickerOpen(true); }}
+                      className="p-1 text-amber-600 hover:bg-amber-50 rounded flex-shrink-0 mt-0.5"
+                      title="Browse gallery"
+                    >
+                      <Images size={12} />
+                    </button>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-slate-700 font-medium">{item.description}</span>
@@ -778,6 +824,16 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           </div>
         </div>
       )}
+      <ImagePickerModal
+        isOpen={pickerOpen}
+        onClose={() => { setPickerOpen(false); setPickerItemIdx(null); }}
+        onSelect={async (url) => {
+          setPickerOpen(false);
+          await selectGalleryImage(url);
+          setPickerItemIdx(null);
+        }}
+        firmId={invoice?.firm_id ?? 'NJ'}
+      />
     </div>
   );
 }
