@@ -1545,3 +1545,19 @@ Compound and partial indexes that don't map cleanly to a single field column abo
 | idx_audit_logs_action_timeline | audit_logs | `[(action, 1), (timestamp, -1)]` |
 | idx_webauthn_challenges_ttl | webauthn_challenges | `created_at` with `expireAfterSeconds=600` (TTL) — drop+recreate on options change |
 | idx_locations_city_pincode | locations | `[(city, 1), (pincode, 1)]` |
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues; skills use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default label vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

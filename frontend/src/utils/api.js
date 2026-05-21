@@ -159,9 +159,12 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
       }
     }
     if (error.response?.status === 403 && _currentFirmId === 'IE1'
-        && error.response?.data?.detail === 'IE1 firm access denied') {
+        && typeof error.response?.data?.detail === 'string'
+        && error.response.data.detail.startsWith('IE1 access denied')) {
       // Only clear IE1 mode when the IE1FirmAccessMiddleware specifically rejects the token.
       // Generic 403s (role/module permission denied) must NOT clear IE1 mode.
+      // Middleware returns: "IE1 access denied: missing firm token." or
+      //                     "IE1 access denied: invalid or expired firm token."
       window.dispatchEvent(new CustomEvent('navrang:firm-token-expired'));
     }
     error.sanitizedMessage = sanitizeErrorMessage(error);
