@@ -13,6 +13,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import os
+import hmac
 import logging
 
 # Import configuration and core modules
@@ -154,22 +155,28 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
                         content={"detail": "IE1 firm access is not configured on this server."},
                     )
                 # Accept token from header (API calls) or query param (browser window.open).
-                # Token is a signed JWT issued by POST /auth/verify-firm — not the raw hash.
-                token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
+                # Frontend hashes the passcode client-side (SHA-256) and sends the hash
+                # directly as the token; backend compares it to IE1_FIRM_HASH.
+                token = (request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")).strip()
                 if not token:
                     return JSONResponse(
                         status_code=403,
                         content={"detail": "IE1 access denied: missing firm token."},
                     )
-                try:
-                    payload = decode_token(token)
-                    if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
-                        raise ValueError("wrong token type")
-                except Exception:
-                    return JSONResponse(
-                        status_code=403,
-                        content={"detail": "IE1 access denied: invalid or expired firm token."},
-                    )
+                # Constant-time compare to avoid timing side-channels.
+                if not hmac.compare_digest(token, expected):
+                    # Backwards-compat: also accept a legacy signed JWT (from the
+                    # previous server-side /auth/verify-firm flow) so sessions
+                    # issued before the client-side rollout keep working.
+                    try:
+                        payload = decode_token(token)
+                        if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
+                            raise ValueError("wrong token type")
+                    except Exception:
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "IE1 access denied: invalid or expired firm token."},
+                        )
         return await call_next(request)
 
 
