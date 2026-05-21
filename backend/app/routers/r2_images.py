@@ -1,33 +1,40 @@
 """
-R2 Image Manager — Read-Only Gallery Endpoints
+R2 Image Manager — Gallery + Storage-Management Endpoints
 
-GET /r2/invoice-images   — jewellery photos from invoice line items, firm-scoped
-GET /r2/entry-images     — voucher photos from jewellery entries
+GET  /r2/invoice-images    — jewellery photos from invoice line items, firm-scoped
+GET  /r2/entry-images      — voucher/item photos from jewellery entries (NJ only)
+GET  /r2/voucher-images    — settlement voucher images + supplier-return photos
+GET  /r2/stats             — image counts per category (for the Linked overview tab)
+GET  /r2/orphaned-images   — R2 objects not referenced in any DB document (expensive scan)
+DELETE /r2/orphaned-images/{key} — delete a single orphaned R2 object
 
-Images are returned as /api/images/{key} paths, which the frontend converts to
-full URLs via convertToApiUrl(). The existing /api/images/{key} proxy endpoint
-in files.py handles presigning internally — this is the same path used by
-notifications, approvals, ledger, and invoices throughout the app.
+Images are returned as /api/images/{key} paths which the frontend converts to
+full URLs via convertToApiUrl(). The /api/images/{key} proxy in files.py handles
+presigning — same path used by invoices, ledger, and notifications throughout.
 """
 import logging
 import math
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 
 from app import database
 from app.dependencies import require_role
 from app.models.user import UserRole
-from app.services.r2_service import extract_r2_key_from_url
+from app.services.r2_service import extract_r2_key_from_url, delete_file_from_r2, list_r2_objects
+from app.utils.audit import create_audit_log
 
 router = APIRouter()
 
-# NJ fallback filter — matches explicit "NJ", null, or missing firm_id (legacy docs)
+# ── Firm helpers ───────────────────────────────────────────────────────────────
+
 _NJ_FIRM_OR = [
     {"firm_id": "NJ"},
     {"firm_id": None},
     {"firm_id": {"$exists": False}},
 ]
+
+_NOT_DELETED = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
 
 
 def _build_firm_filter(firm_id: str) -> dict:
@@ -37,10 +44,7 @@ def _build_firm_filter(firm_id: str) -> dict:
 
 
 def _to_api_url(raw_url: str) -> Optional[str]:
-    """Convert a stored R2 value (key or full URL) to the /api/images/{key} path.
-    The frontend's convertToApiUrl() turns this into a full authenticated URL.
-    Returns None for empty/unparseable values — callers skip those.
-    """
+    """Convert a stored R2 value (key or full URL) to the /api/images/{key} path."""
     if not raw_url:
         return None
     try:
@@ -49,6 +53,77 @@ def _to_api_url(raw_url: str) -> Optional[str]:
     except Exception as exc:
         logging.warning(f"r2_images: key extraction failed for '{raw_url}': {exc}")
         return None
+
+
+def _normalize_key(raw: str) -> Optional[str]:
+    """Return a bare R2 object key from any image reference format.
+
+    Handles:
+      • Full R2 URLs:     https://pub-xxx.r2.dev/uploads/foo.jpg  → uploads/foo.jpg
+      • API proxy paths:  /api/images/uploads/foo.jpg             → uploads/foo.jpg
+      • Bare keys:        uploads/foo.jpg                         → uploads/foo.jpg
+    """
+    if not raw:
+        return None
+    if raw.startswith("/api/images/"):
+        return raw[len("/api/images/"):]
+    try:
+        return extract_r2_key_from_url(raw) or None
+    except Exception:
+        return None
+
+
+# ── Collect all DB-referenced R2 keys (used by orphaned scan) ─────────────────
+
+async def _collect_all_referenced_keys() -> set:
+    """Walk every collection that stores R2 image URLs and return the set of
+    normalised object keys currently referenced in the database."""
+    keys: set = set()
+
+    def _add(url: str) -> None:
+        k = _normalize_key(url)
+        if k:
+            keys.add(k)
+
+    # Invoices — item_image on each line item
+    async for inv in database.db.invoices.find(_NOT_DELETED, {"items": 1, "_id": 0}):
+        for item in inv.get("items", []):
+            _add(item.get("item_image", ""))
+
+    # Jewellery entries — single image + images array
+    async for entry in database.db.jewellery_entries.find({}, {"items": 1, "_id": 0}):
+        for item in entry.get("items", []):
+            _add(item.get("jewellery_image", ""))
+            for url in item.get("jewellery_images") or []:
+                _add(url)
+
+    # Settlements — voucher_image
+    async for s in database.db.settlements.find(
+        {}, {"voucher_image": 1, "voucher_images": 1, "_id": 0}
+    ):
+        _add(s.get("voucher_image", ""))
+        for url in s.get("voucher_images") or []:
+            _add(url)
+
+    # Supplier returns — return_images[]
+    async for r in database.db.supplier_returns.find(
+        _NOT_DELETED, {"return_images": 1, "_id": 0}
+    ):
+        for url in r.get("return_images") or []:
+            _add(url)
+
+    # Orders — reference_images[], delivery_photos[], delivery_signature_image
+    async for order in database.db.orders.find(
+        _NOT_DELETED,
+        {"reference_images": 1, "delivery_photos": 1, "delivery_signature_image": 1, "_id": 0},
+    ):
+        for url in order.get("reference_images") or []:
+            _add(url)
+        for url in order.get("delivery_photos") or []:
+            _add(url)
+        _add(order.get("delivery_signature_image", ""))
+
+    return keys
 
 
 # ── Invoice images ────────────────────────────────────────────────────────────
@@ -60,9 +135,8 @@ async def list_invoice_images(
     page_size: int = Query(20, ge=1, le=100),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Return invoices that have at least one line item with a jewellery photo,
-    grouped by invoice. Returns /api/images/{key} paths for use with
-    convertToApiUrl() on the frontend. Firm-scoped (NJ / IE1).
+    """Invoices that have at least one line item with a jewellery photo.
+    Firm-scoped: NJ sees NJ invoices, IE1 sees IE1 invoices.
     """
     firm_id = firm_id or "NJ"
     firm_filter = _build_firm_filter(firm_id)
@@ -70,7 +144,7 @@ async def list_invoice_images(
     match = {
         "$and": [
             firm_filter,
-            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            _NOT_DELETED,
             {"status": {"$ne": "Cancelled"}},
             {
                 "items": {
@@ -111,13 +185,11 @@ async def list_invoice_images(
             images.append({
                 "item_description": item.get("description", ""),
                 "purity": item.get("purity", ""),
-                "image_url": api_url,          # /api/images/{key}
+                "image_url": api_url,
                 "r2_key": extract_r2_key_from_url(raw_url),
             })
-
         if not images:
             continue
-
         raw_date = inv.get("created_at", "")
         items_out.append({
             "invoice_id": inv.get("id", ""),
@@ -146,30 +218,15 @@ async def list_entry_images(
     page_size: int = Query(20, ge=1, le=100),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Return jewellery entries that have at least one voucher/item photo,
-    grouped by entry. Jewellery entries are NJ-only (suppliers deliver to NJ
-    only per business rules) — no firm_id filter applied.
+    """Jewellery entries that have at least one voucher/item photo.
+    Entries are NJ-only (suppliers deliver to NJ per business rules).
     """
     match = {
         "items": {
             "$elemMatch": {
                 "$or": [
-                    {
-                        "jewellery_image": {
-                            "$exists": True,
-                            "$ne": None,
-                            "$ne": "",
-                            "$type": "string",
-                        }
-                    },
-                    {
-                        "jewellery_images": {
-                            "$exists": True,
-                            "$ne": None,
-                            "$type": "array",
-                            "$not": {"$size": 0},
-                        }
-                    },
+                    {"jewellery_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+                    {"jewellery_images": {"$exists": True, "$ne": None, "$type": "array", "$not": {"$size": 0}}},
                 ]
             }
         }
@@ -195,7 +252,6 @@ async def list_entry_images(
             raw_urls: list = item.get("jewellery_images") or []
             if not raw_urls and item.get("jewellery_image"):
                 raw_urls = [item["jewellery_image"]]
-
             for raw_url in raw_urls:
                 api_url = _to_api_url(raw_url)
                 if api_url is None:
@@ -204,14 +260,12 @@ async def list_entry_images(
                     "item_description": item.get("item_description", ""),
                     "supplier_name": item.get("supplier_name", ""),
                     "purity": str(item.get("purity", "")),
-                    "image_url": api_url,      # /api/images/{key}
+                    "image_url": api_url,
                     "r2_key": extract_r2_key_from_url(raw_url),
                 })
-
         if not images:
             continue
-
-        supplier = entry.get("items", [{}])[0].get("supplier_name", "") if entry.get("items") else ""
+        supplier = (entry.get("items") or [{}])[0].get("supplier_name", "")
         items_out.append({
             "entry_id": entry.get("id", ""),
             "entry_date": str(entry.get("entry_date", ""))[:10],
@@ -226,3 +280,205 @@ async def list_entry_images(
         "page_size": page_size,
         "total_pages": total_pages,
     }
+
+
+# ── Voucher images (settlements + supplier returns) ───────────────────────────
+
+@router.get("/voucher-images")
+async def list_voucher_images(
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Recent settlement voucher images and supplier-return photos.
+    Settlements and returns are supplier-global (no firm_id), so all records
+    are returned regardless of the active firm. Returns up to 50 of each.
+    """
+    # Settlements with a voucher_image
+    s_cursor = (
+        database.db.settlements
+        .find(
+            {"voucher_image": {"$exists": True, "$ne": None, "$ne": ""}},
+            {"_id": 0, "id": 1, "supplier_name": 1, "settlement_date": 1,
+             "voucher_number": 1, "voucher_image": 1, "voucher_images": 1},
+        )
+        .sort("settlement_date", -1)
+        .limit(50)
+    )
+    raw_settlements = await s_cursor.to_list(length=50)
+
+    settlements_out = []
+    for s in raw_settlements:
+        raw_urls = s.get("voucher_images") or []
+        if not raw_urls and s.get("voucher_image"):
+            raw_urls = [s["voucher_image"]]
+        images = []
+        for url in raw_urls:
+            api_url = _to_api_url(url)
+            if api_url:
+                images.append({"image_url": api_url, "label": "Voucher"})
+        if not images:
+            continue
+        settlements_out.append({
+            "settlement_id": s.get("id", ""),
+            "supplier_name": s.get("supplier_name", ""),
+            "settlement_date": str(s.get("settlement_date", ""))[:10],
+            "voucher_number": s.get("voucher_number", ""),
+            "images": images,
+        })
+
+    # Supplier returns with return_images
+    r_cursor = (
+        database.db.supplier_returns
+        .find(
+            {
+                **_NOT_DELETED,
+                "return_images": {"$exists": True, "$ne": None, "$not": {"$size": 0}},
+            },
+            {"_id": 0, "id": 1, "supplier_name": 1, "return_date": 1, "return_images": 1},
+        )
+        .sort("return_date", -1)
+        .limit(50)
+    )
+    raw_returns = await r_cursor.to_list(length=50)
+
+    returns_out = []
+    for r in raw_returns:
+        images = []
+        for i, url in enumerate(r.get("return_images") or []):
+            api_url = _to_api_url(url)
+            if api_url:
+                images.append({"image_url": api_url, "label": f"Photo {i + 1}"})
+        if not images:
+            continue
+        returns_out.append({
+            "return_id": r.get("id", ""),
+            "supplier_name": r.get("supplier_name", ""),
+            "return_date": str(r.get("return_date", ""))[:10],
+            "images": images,
+        })
+
+    return {
+        "settlements": settlements_out,
+        "supplier_returns": returns_out,
+        "total_settlements": len(settlements_out),
+        "total_returns": len(returns_out),
+    }
+
+
+# ── Stats (Linked overview tab) ───────────────────────────────────────────────
+
+@router.get("/stats")
+async def get_r2_stats(
+    firm_id: Optional[str] = Query("NJ"),
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Image counts per category. Used by the Linked overview tab to show totals
+    at a glance without loading every image. Invoice count is firm-scoped;
+    others are global (no firm_id on those collections).
+    """
+    firm_id = firm_id or "NJ"
+    firm_filter = _build_firm_filter(firm_id)
+
+    invoice_match = {
+        "$and": [
+            firm_filter,
+            _NOT_DELETED,
+            {"status": {"$ne": "Cancelled"}},
+            {"items": {"$elemMatch": {
+                "item_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}
+            }}},
+        ]
+    }
+    entry_match = {
+        "items": {"$elemMatch": {"$or": [
+            {"jewellery_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+            {"jewellery_images": {"$exists": True, "$ne": None, "$type": "array", "$not": {"$size": 0}}},
+        ]}}
+    }
+
+    invoice_count = await database.db.invoices.count_documents(invoice_match)
+    entry_count = await database.db.jewellery_entries.count_documents(entry_match)
+    settlement_count = await database.db.settlements.count_documents(
+        {"voucher_image": {"$exists": True, "$ne": None, "$ne": ""}}
+    )
+    return_count = await database.db.supplier_returns.count_documents({
+        **_NOT_DELETED,
+        "return_images": {"$exists": True, "$ne": None, "$not": {"$size": 0}},
+    })
+
+    return {
+        "invoice_images": invoice_count,
+        "entry_images": entry_count,
+        "settlement_images": settlement_count,
+        "return_images": return_count,
+        "total": invoice_count + entry_count + settlement_count + return_count,
+        "firm_id": firm_id,
+    }
+
+
+# ── Orphaned images scan ──────────────────────────────────────────────────────
+
+@router.get("/orphaned-images")
+async def list_orphaned_images(
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Compare the R2 bucket listing against all DB references and return files
+    that have no corresponding database record.
+
+    This is an expensive operation — it lists every object in the R2 bucket
+    and does a full walk of all image-bearing collections. Admin-only, on-demand.
+    """
+    # Collect all R2 objects and all DB references concurrently
+    import asyncio as _asyncio
+    r2_objects, referenced_keys = await _asyncio.gather(
+        list_r2_objects(),
+        _collect_all_referenced_keys(),
+    )
+
+    orphaned = []
+    for obj in r2_objects:
+        key = obj["key"]
+        if key not in referenced_keys:
+            size = obj["size"]
+            orphaned.append({
+                "key": key,
+                "size": size,
+                "size_mb": round(size / (1024 * 1024), 3),
+                "last_modified": obj["last_modified"],
+                "image_url": f"/api/images/{key}",
+            })
+
+    # Newest orphans first
+    orphaned.sort(key=lambda x: x["last_modified"], reverse=True)
+    total_size = sum(o["size"] for o in orphaned)
+
+    return {
+        "orphaned": orphaned,
+        "total_r2_files": len(r2_objects),
+        "total_referenced": len(referenced_keys),
+        "total_orphaned": len(orphaned),
+        "total_size_mb": round(total_size / (1024 * 1024), 2),
+    }
+
+
+@router.delete("/orphaned-images/{r2_key:path}")
+async def delete_orphaned_image(
+    r2_key: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Permanently delete a single orphaned file from R2.
+    The caller (frontend) is responsible for confirming the key is actually
+    orphaned before calling this. Deletion is audited.
+    """
+    success = delete_file_from_r2(r2_key)
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to delete file from R2.")
+
+    await create_audit_log(
+        action="delete",
+        resource_type="r2_file",
+        resource_id=r2_key,
+        user=current_user,
+        details={"type": "orphaned_cleanup", "key": r2_key},
+    )
+
+    return {"deleted": True, "key": r2_key}

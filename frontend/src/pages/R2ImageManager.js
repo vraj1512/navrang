@@ -2,19 +2,58 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
-import { get } from '../utils/api';
+import { get, del } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
 import ImageModal from '../components/ImageModal';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
-import { RefreshCw, Image, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  RefreshCw, Image, Sparkles, ChevronLeft, ChevronRight,
+  FileText, Link2, AlertTriangle, Trash2, HardDrive,
+  Package, RotateCcw, Database, CheckCircle,
+} from 'lucide-react';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
+
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-// ── sub-components ────────────────────────────────────────────────────────────
+const fmtBytes = (bytes) => {
+  if (!bytes) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const TABS = [
+  { id: 'invoices', label: 'Invoice Images', Icon: Image },
+  { id: 'entries',  label: 'Entry Images',   Icon: Sparkles },
+  { id: 'vouchers', label: 'Voucher Images',  Icon: FileText },
+  { id: 'linked',   label: 'Linked',          Icon: Link2 },
+  { id: 'orphaned', label: 'Orphaned',         Icon: AlertTriangle },
+];
+
+// ── shared sub-components ─────────────────────────────────────────────────────
+
+function Spinner({ label = 'Loading…' }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
+      <RefreshCw size={28} className="animate-spin" />
+      <span className="text-sm">{label}</span>
+    </div>
+  );
+}
+
+function Empty({ label, hint, firmId }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400 dark:text-slate-500">
+      <Image size={36} className="opacity-40" />
+      <p className="text-sm font-medium">No {label} found{firmId ? ` for ${firmId}` : ''}</p>
+      {hint && <p className="text-xs text-center">{hint}</p>}
+    </div>
+  );
+}
 
 function Thumbnail({ presignedUrl, description, onClick }) {
   const [errored, setErrored] = useState(false);
@@ -47,6 +86,21 @@ function Thumbnail({ presignedUrl, description, onClick }) {
   );
 }
 
+function ImageGrid({ images, getLabel, onImageClick }) {
+  return (
+    <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+      {images.map((img, i) => (
+        <Thumbnail
+          key={i}
+          presignedUrl={convertToApiUrl(img.image_url)}
+          description={getLabel(img, i)}
+          onClick={() => onImageClick(convertToApiUrl(img.image_url), getLabel(img, i))}
+        />
+      ))}
+    </div>
+  );
+}
+
 function InvoiceGroup({ group, onImageClick }) {
   return (
     <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
@@ -59,16 +113,11 @@ function InvoiceGroup({ group, onImageClick }) {
         </div>
         <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group.invoice_date)}</span>
       </div>
-      <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-        {group.images.map((img, i) => (
-          <Thumbnail
-            key={i}
-            presignedUrl={convertToApiUrl(img.image_url)}
-            description={img.item_description}
-            onClick={() => onImageClick(convertToApiUrl(img.image_url), `${group.invoice_number} — ${img.item_description || `Item ${i + 1}`}`)}
-          />
-        ))}
-      </div>
+      <ImageGrid
+        images={group.images}
+        getLabel={(img, i) => `${group.invoice_number} — ${img.item_description || `Item ${i + 1}`}`}
+        onImageClick={onImageClick}
+      />
     </div>
   );
 }
@@ -77,21 +126,57 @@ function EntryGroup({ group, onImageClick }) {
   return (
     <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
-        <div className="min-w-0">
-          <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group.supplier_name || 'Unknown Supplier'}</span>
-        </div>
+        <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group.supplier_name || 'Unknown Supplier'}</span>
         <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group.entry_date)}</span>
       </div>
-      <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-        {group.images.map((img, i) => (
-          <Thumbnail
-            key={i}
-            presignedUrl={convertToApiUrl(img.image_url)}
-            description={img.item_description}
-            onClick={() => onImageClick(convertToApiUrl(img.image_url), `${group.supplier_name} — ${img.item_description || `Item ${i + 1}`}`)}
-          />
-        ))}
+      <ImageGrid
+        images={group.images}
+        getLabel={(img, i) => `${group.supplier_name} — ${img.item_description || `Item ${i + 1}`}`}
+        onImageClick={onImageClick}
+      />
+    </div>
+  );
+}
+
+function VoucherGroup({ group, dateKey, nameKey, onImageClick }) {
+  return (
+    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
+        <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group[nameKey] || '—'}</span>
+        <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group[dateKey])}</span>
       </div>
+      <ImageGrid
+        images={group.images}
+        getLabel={(img, i) => `${group[nameKey]} — ${img.label || `Image ${i + 1}`}`}
+        onImageClick={onImageClick}
+      />
+    </div>
+  );
+}
+
+function VoucherSection({ title, Icon, items, nameKey, dateKey, onImageClick }) {
+  if (!items || items.length === 0) {
+    return (
+      <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
+        No {title.toLowerCase()} with images found.
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 px-1">
+        <Icon size={12} />
+        {title}
+      </h3>
+      {items.map((group, i) => (
+        <VoucherGroup
+          key={i}
+          group={group}
+          nameKey={nameKey}
+          dateKey={dateKey}
+          onImageClick={onImageClick}
+        />
+      ))}
     </div>
   );
 }
@@ -107,15 +192,64 @@ function Pagination({ page, totalPages, onPrev, onNext }) {
       >
         <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
       </button>
-      <span className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-        {page} / {totalPages}
-      </span>
+      <span className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">{page} / {totalPages}</span>
       <button
         onClick={onNext}
         disabled={page >= totalPages}
         className="p-2 rounded-lg border border-slate-200 dark:border-white/10 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
       >
         <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
+      </button>
+    </div>
+  );
+}
+
+function StatCard({ icon: Icon, label, count, colorClass, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 text-left hover:border-emerald-400 dark:hover:border-emerald-500 hover:shadow-sm transition-all w-full"
+    >
+      <div className={`w-10 h-10 rounded-xl grid place-items-center flex-shrink-0 ${colorClass}`}>
+        <Icon size={18} className="text-white" />
+      </div>
+      <div>
+        <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">{count ?? '—'}</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">{label}</p>
+      </div>
+    </button>
+  );
+}
+
+function OrphanedRow({ item, deleting, onDelete, onView }) {
+  return (
+    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+      <button
+        onClick={onView}
+        className="w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden bg-slate-100 dark:bg-white/5 hover:opacity-80 transition-opacity"
+        title="Preview"
+      >
+        <img
+          src={convertToApiUrl(item.image_url)}
+          alt={item.key}
+          loading="lazy"
+          className="w-full h-full object-cover"
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+        />
+      </button>
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate" title={item.key}>{item.key}</p>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{fmtBytes(item.size)} · {fmtDate(item.last_modified)}</p>
+      </div>
+      <button
+        onClick={onDelete}
+        disabled={deleting}
+        title="Delete from R2"
+        className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-40 flex-shrink-0"
+      >
+        {deleting
+          ? <RefreshCw size={14} className="animate-spin" />
+          : <Trash2 size={14} />}
       </button>
     </div>
   );
@@ -128,50 +262,157 @@ export default function R2ImageManager() {
   const { isAdmin } = useAuth();
   const { currentFirmId, isSecondFirmMode } = useSecondFirm();
 
-  const [tab, setTab] = useState('invoices');   // 'invoices' | 'entries'
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState([]);
+  const [tab, setTab] = useState('invoices');
+  const [pages, setPages] = useState({ invoices: 1, entries: 1 });
+
+  // Paginated gallery tabs (invoices, entries)
+  const [galleryData, setGalleryData] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
 
+  // Vouchers tab
+  const [voucherData, setVoucherData] = useState(null);
+  const [voucherLoading, setVoucherLoading] = useState(false);
+
+  // Linked tab (stats)
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+
+  // Orphaned tab
+  const [orphaned, setOrphaned] = useState(null);   // null = scan not run yet
+  const [orphanedLoading, setOrphanedLoading] = useState(false);
+  const [deletingKeys, setDeletingKeys] = useState(new Set());
+
+  // Modal
   const [modalUrl, setModalUrl] = useState(null);
   const [modalTitle, setModalTitle] = useState('');
 
   // Access guard
   useEffect(() => {
-    if (!isAdmin()) {
-      toast.error('Admin access required.');
-      navigate('/dashboard');
-    }
+    if (!isAdmin()) { toast.error('Admin access required.'); navigate('/dashboard'); }
   }, []); // eslint-disable-line
 
-  const fetchData = useCallback(async () => {
+  const setTabPage = (t, p) => setPages(prev => ({ ...prev, [t]: p }));
+  const page = pages[tab] || 1;
+
+  // ── fetchers ────────────────────────────────────────────────────────────────
+
+  const fetchGallery = useCallback(async () => {
+    if (tab !== 'invoices' && tab !== 'entries') return;
     setLoading(true);
     try {
       const endpoint = tab === 'invoices' ? '/r2/invoice-images' : '/r2/entry-images';
       const res = await get(endpoint, { params: { page, page_size: 20 } });
       const d = res.data;
-      setData(d.items || []);
+      setGalleryData(d.items || []);
       setTotalPages(d.total_pages || 1);
       setTotal(d.total || 0);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load images');
-      setData([]);
+      setGalleryData([]);
     } finally {
       setLoading(false);
     }
   }, [tab, page, currentFirmId]); // eslint-disable-line
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const fetchVouchers = useCallback(async () => {
+    if (tab !== 'vouchers') return;
+    setVoucherLoading(true);
+    try {
+      const res = await get('/r2/voucher-images');
+      setVoucherData(res.data);
+    } catch {
+      toast.error('Failed to load voucher images');
+    } finally {
+      setVoucherLoading(false);
+    }
+  }, [tab]);
 
-  // Reset page when tab or firm changes
-  useEffect(() => { setPage(1); }, [tab, currentFirmId]);
+  const fetchStats = useCallback(async () => {
+    if (tab !== 'linked') return;
+    setStatsLoading(true);
+    try {
+      const res = await get('/r2/stats');
+      setStats(res.data);
+    } catch {
+      toast.error('Failed to load stats');
+    } finally {
+      setStatsLoading(false);
+    }
+  }, [tab, currentFirmId]); // eslint-disable-line
+
+  const runOrphanedScan = async () => {
+    setOrphanedLoading(true);
+    setOrphaned(null);
+    try {
+      const res = await get('/r2/orphaned-images');
+      setOrphaned(res.data);
+    } catch {
+      toast.error('Scan failed — check R2 credentials.');
+    } finally {
+      setOrphanedLoading(false);
+    }
+  };
+
+  const deleteOrphaned = async (key) => {
+    setDeletingKeys(prev => new Set([...prev, key]));
+    try {
+      await del(`/r2/orphaned-images/${key}`);
+      toast.success('Deleted from R2');
+      setOrphaned(prev => prev ? {
+        ...prev,
+        orphaned: prev.orphaned.filter(o => o.key !== key),
+        total_orphaned: prev.total_orphaned - 1,
+        total_size_mb: +(prev.total_size_mb - (prev.orphaned.find(o => o.key === key)?.size_mb || 0)).toFixed(2),
+      } : null);
+    } catch {
+      toast.error('Delete failed');
+    } finally {
+      setDeletingKeys(prev => { const s = new Set(prev); s.delete(key); return s; });
+    }
+  };
+
+  // ── effects ─────────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (tab === 'invoices' || tab === 'entries') fetchGallery();
+  }, [fetchGallery]);
+
+  useEffect(() => {
+    if (tab === 'vouchers') fetchVouchers();
+  }, [fetchVouchers]);
+
+  useEffect(() => {
+    if (tab === 'linked') fetchStats();
+  }, [fetchStats]);
+
+  // Reset page counters when firm switches
+  useEffect(() => { setPages({ invoices: 1, entries: 1 }); }, [currentFirmId]);
 
   const openModal = (url, title) => { setModalUrl(url); setModalTitle(title); };
   const closeModal = () => { setModalUrl(null); setModalTitle(''); };
+
+  const refreshCurrent = () => {
+    if (tab === 'invoices' || tab === 'entries') fetchGallery();
+    else if (tab === 'vouchers') fetchVouchers();
+    else if (tab === 'linked') fetchStats();
+    else if (tab === 'orphaned') runOrphanedScan();
+  };
+
+  const isAnyLoading = loading || voucherLoading || statsLoading || orphanedLoading;
+
+  const headerSub = () => {
+    if (tab === 'invoices' || tab === 'entries') {
+      return loading ? 'Loading…' : `${total} record${total !== 1 ? 's' : ''} with images`;
+    }
+    if (tab === 'orphaned' && orphaned) {
+      return `${orphaned.total_orphaned} orphaned · ${orphaned.total_size_mb} MB`;
+    }
+    return 'Cloudflare R2 storage';
+  };
+
+  // ── render ───────────────────────────────────────────────────────────────────
 
   return (
     <AppLayout>
@@ -182,44 +423,39 @@ export default function R2ImageManager() {
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 grid place-items-center flex-shrink-0">
-                <Image className="w-5 h-5 text-white" />
+                <HardDrive className="w-5 h-5 text-white" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight">R2 Image Gallery</h1>
+                  <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight">R2 Image Manager</h1>
                   {isSecondFirmMode ? (
                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30">IE1</span>
                   ) : (
                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400">NJ</span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  {loading ? 'Loading…' : `${total} record${total !== 1 ? 's' : ''} with images`}
-                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{headerSub()}</p>
               </div>
             </div>
             <button
-              onClick={fetchData}
-              disabled={loading}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors disabled:opacity-40"
+              onClick={refreshCurrent}
+              disabled={isAnyLoading}
               title="Refresh"
+              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors disabled:opacity-40"
             >
-              <RefreshCw size={16} className={`text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw size={16} className={`text-slate-500 ${isAnyLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6">
-          <div className="max-w-5xl mx-auto flex gap-0">
-            {[
-              { id: 'invoices', label: 'Invoice Images', Icon: Image },
-              { id: 'entries',  label: 'Entry Images',   Icon: Sparkles },
-            ].map(({ id, label, Icon }) => (
+        {/* Tab bar — horizontally scrollable on mobile */}
+        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 overflow-x-auto">
+          <div className="max-w-5xl mx-auto flex gap-0 min-w-max">
+            {TABS.map(({ id, label, Icon }) => (
               <button
                 key={id}
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
                   tab === id
                     ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
                     : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
@@ -227,6 +463,12 @@ export default function R2ImageManager() {
               >
                 <Icon size={14} />
                 {label}
+                {/* Red badge on Orphaned tab when scan shows orphans */}
+                {id === 'orphaned' && orphaned?.total_orphaned > 0 && (
+                  <span className="ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400">
+                    {orphaned.total_orphaned}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -235,48 +477,228 @@ export default function R2ImageManager() {
         {/* Content */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 space-y-4">
 
-          {loading && (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
-              <RefreshCw size={28} className="animate-spin" />
-              <span className="text-sm">Loading images…</span>
-            </div>
-          )}
-
-          {!loading && data.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400 dark:text-slate-500">
-              <Image size={36} className="opacity-40" />
-              <p className="text-sm font-medium">No images found for {currentFirmId}</p>
-              <p className="text-xs">Images are attached to {tab === 'invoices' ? 'invoice line items' : 'jewellery entry items'}</p>
-            </div>
-          )}
-
-          {!loading && data.length > 0 && (
+          {/* ── Invoice Images ── */}
+          {tab === 'invoices' && (
             <>
-              {tab === 'invoices'
-                ? data.map((group) => (
-                    <InvoiceGroup key={group.invoice_id} group={group} onImageClick={openModal} />
-                  ))
-                : data.map((group) => (
-                    <EntryGroup key={group.entry_id} group={group} onImageClick={openModal} />
-                  ))
-              }
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onPrev={() => setPage((p) => Math.max(1, p - 1))}
-                onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-              />
+              {loading && <Spinner />}
+              {!loading && galleryData.length === 0 && (
+                <Empty label="invoice images" hint="Images are attached to invoice line items" firmId={currentFirmId} />
+              )}
+              {!loading && galleryData.length > 0 && (
+                <>
+                  {galleryData.map((g) => <InvoiceGroup key={g.invoice_id} group={g} onImageClick={openModal} />)}
+                  <Pagination
+                    page={page} totalPages={totalPages}
+                    onPrev={() => setTabPage('invoices', page - 1)}
+                    onNext={() => setTabPage('invoices', page + 1)}
+                  />
+                </>
+              )}
             </>
           )}
+
+          {/* ── Entry Images ── */}
+          {tab === 'entries' && (
+            <>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 px-1">
+                Jewellery entries are shared across firms — showing all suppliers.
+              </p>
+              {loading && <Spinner />}
+              {!loading && galleryData.length === 0 && (
+                <Empty label="entry images" hint="Images are attached to jewellery entry items" />
+              )}
+              {!loading && galleryData.length > 0 && (
+                <>
+                  {galleryData.map((g) => <EntryGroup key={g.entry_id} group={g} onImageClick={openModal} />)}
+                  <Pagination
+                    page={page} totalPages={totalPages}
+                    onPrev={() => setTabPage('entries', page - 1)}
+                    onNext={() => setTabPage('entries', page + 1)}
+                  />
+                </>
+              )}
+            </>
+          )}
+
+          {/* ── Voucher Images ── */}
+          {tab === 'vouchers' && (
+            <>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 px-1">
+                Settlement vouchers and supplier return photos — shared across firms. Showing recent 50 of each.
+              </p>
+              {voucherLoading && <Spinner />}
+              {!voucherLoading && voucherData && (
+                <div className="space-y-8">
+                  <VoucherSection
+                    title="Settlement Vouchers"
+                    Icon={Package}
+                    items={voucherData.settlements}
+                    nameKey="supplier_name"
+                    dateKey="settlement_date"
+                    onImageClick={openModal}
+                  />
+                  <VoucherSection
+                    title="Supplier Returns"
+                    Icon={RotateCcw}
+                    items={voucherData.supplier_returns}
+                    nameKey="supplier_name"
+                    dateKey="return_date"
+                    onImageClick={openModal}
+                  />
+                </div>
+              )}
+              {!voucherLoading && !voucherData && (
+                <Empty label="voucher images" hint="Settlement vouchers and return images appear here" />
+              )}
+            </>
+          )}
+
+          {/* ── Linked (Stats Overview) ── */}
+          {tab === 'linked' && (
+            <>
+              {statsLoading && <Spinner label="Loading stats…" />}
+              {!statsLoading && stats && (
+                <div className="space-y-4">
+                  <p className="text-[12px] text-slate-500 dark:text-slate-400 px-1">
+                    Images linked to database records for <span className="font-semibold">{currentFirmId}</span>.
+                    Invoice count is firm-scoped; voucher and entry counts are shared.
+                  </p>
+
+                  {/* Stat cards — click to jump to the relevant tab */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <StatCard icon={Image}     label="Invoice Images"       count={stats.invoice_images}    colorClass="bg-emerald-600" onClick={() => setTab('invoices')} />
+                    <StatCard icon={Sparkles}  label="Entry Images"         count={stats.entry_images}      colorClass="bg-blue-600"    onClick={() => setTab('entries')} />
+                    <StatCard icon={Package}   label="Settlement Vouchers"  count={stats.settlement_images} colorClass="bg-violet-600"  onClick={() => setTab('vouchers')} />
+                    <StatCard icon={RotateCcw} label="Return Photos"        count={stats.return_images}     colorClass="bg-orange-600"  onClick={() => setTab('vouchers')} />
+                  </div>
+
+                  {/* Total */}
+                  <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-5 flex items-center gap-4">
+                    <Database size={20} className="text-slate-400 flex-shrink-0" />
+                    <div>
+                      <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{stats.total}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Total images linked in the database</p>
+                    </div>
+                  </div>
+
+                  {/* Orphaned callout */}
+                  <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-4 flex items-start gap-3">
+                    <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Check for orphaned files</p>
+                      <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+                        Files in R2 not linked to any record waste storage space. Run an orphaned scan to find and remove them.
+                      </p>
+                      <button
+                        onClick={() => setTab('orphaned')}
+                        className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400 underline underline-offset-2"
+                      >
+                        Go to Orphaned tab →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── Orphaned Images ── */}
+          {tab === 'orphaned' && (
+            <div className="space-y-4">
+
+              {/* Not scanned yet */}
+              {orphaned === null && !orphanedLoading && (
+                <div className="flex flex-col items-center justify-center py-20 gap-4 text-slate-400 dark:text-slate-500">
+                  <HardDrive size={40} className="opacity-40" />
+                  <p className="text-sm font-medium">No scan run yet</p>
+                  <p className="text-xs text-center max-w-xs">
+                    Lists every file in the R2 bucket and compares it against all database references.
+                    May take a few seconds for large buckets.
+                  </p>
+                  <button
+                    onClick={runOrphanedScan}
+                    className="mt-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-colors"
+                  >
+                    Run Orphaned Scan
+                  </button>
+                </div>
+              )}
+
+              {/* Scanning */}
+              {orphanedLoading && (
+                <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
+                  <RefreshCw size={28} className="animate-spin" />
+                  <span className="text-sm">Scanning R2 bucket…</span>
+                  <span className="text-xs text-center max-w-xs text-slate-400">
+                    Listing all bucket files and comparing against every database reference.
+                  </span>
+                </div>
+              )}
+
+              {/* Results */}
+              {!orphanedLoading && orphaned && (
+                <>
+                  {/* Summary row */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-4 text-center">
+                      <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">{orphaned.total_r2_files}</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Total in R2</p>
+                    </div>
+                    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-4 text-center">
+                      <p className="text-xl font-bold text-emerald-600 tabular-nums">{orphaned.total_referenced}</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Linked in DB</p>
+                    </div>
+                    <div className={`border rounded-xl p-4 text-center ${orphaned.total_orphaned > 0 ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20' : 'bg-white dark:bg-white/[0.03] border-slate-200 dark:border-white/10'}`}>
+                      <p className={`text-xl font-bold tabular-nums ${orphaned.total_orphaned > 0 ? 'text-red-600' : 'text-slate-900 dark:text-white'}`}>
+                        {orphaned.total_orphaned}
+                      </p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Orphaned · {orphaned.total_size_mb} MB</p>
+                    </div>
+                  </div>
+
+                  {/* All clean */}
+                  {orphaned.total_orphaned === 0 && (
+                    <div className="flex flex-col items-center py-12 gap-3 text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle size={36} />
+                      <p className="text-sm font-semibold">All R2 files are linked — no orphans found!</p>
+                      <button onClick={runOrphanedScan} className="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1 mt-1">
+                        <RefreshCw size={10} /> Re-scan
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Orphaned file list */}
+                  {orphaned.total_orphaned > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                          {orphaned.orphaned.length} orphaned file{orphaned.orphaned.length !== 1 ? 's' : ''}
+                        </p>
+                        <button onClick={runOrphanedScan} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center gap-1">
+                          <RefreshCw size={10} /> Re-scan
+                        </button>
+                      </div>
+                      {orphaned.orphaned.map((item) => (
+                        <OrphanedRow
+                          key={item.key}
+                          item={item}
+                          deleting={deletingKeys.has(item.key)}
+                          onDelete={() => deleteOrphaned(item.key)}
+                          onView={() => openModal(convertToApiUrl(item.image_url), item.key)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
         </div>
       </div>
 
       {modalUrl && (
-        <ImageModal
-          imageUrl={modalUrl}
-          title={modalTitle}
-          onClose={closeModal}
-        />
+        <ImageModal imageUrl={modalUrl} title={modalTitle} onClose={closeModal} />
       )}
 
       <BottomNavigation />
