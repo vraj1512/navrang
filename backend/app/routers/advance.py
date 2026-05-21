@@ -90,20 +90,23 @@ async def list_advances(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """List all advances, optionally filtered by customer_id, status, or firm_id"""
-    query: dict = {"$and": [{"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}]}
+    conditions: list = [
+        {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+    ]
     if customer_id:
-        query["customer_id"] = customer_id
+        conditions.append({"customer_id": customer_id})
     if status:
-        query["status"] = status
+        conditions.append({"status": status})
     # Firm filter: NJ includes legacy records with no firm_id
     if firm_id and firm_id != "NJ":
-        query["firm_id"] = firm_id
+        conditions.append({"firm_id": firm_id})
     else:
-        query["$and"].append({"$or": [
+        conditions.append({"$or": [
             {"firm_id": "NJ"},
             {"firm_id": None},
             {"firm_id": {"$exists": False}},
         ]})
+    query: dict = {"$and": conditions}
 
     skip = (page - 1) * page_size
     results = []
