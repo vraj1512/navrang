@@ -12,11 +12,14 @@ Images are returned as /api/images/{key} paths which the frontend converts to
 full URLs via convertToApiUrl(). The /api/images/{key} proxy in files.py handles
 presigning — same path used by invoices, ledger, and notifications throughout.
 """
+import asyncio
 import logging
 import math
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app import database
 from app.dependencies import require_role
@@ -25,6 +28,10 @@ from app.services.r2_service import extract_r2_key_from_url, delete_file_from_r2
 from app.utils.audit import create_audit_log
 
 router = APIRouter()
+
+# Rate limiter — same pattern as auth.py. Shared Redis storage if REDIS_URL is set;
+# falls back to in-memory (acceptable since these are admin-only endpoints).
+limiter = Limiter(key_func=get_remote_address)
 
 # ── Firm helpers ───────────────────────────────────────────────────────────────
 
@@ -62,13 +69,23 @@ def _normalize_key(raw: str) -> Optional[str]:
       • Full R2 URLs:     https://pub-xxx.r2.dev/uploads/foo.jpg  → uploads/foo.jpg
       • API proxy paths:  /api/images/uploads/foo.jpg             → uploads/foo.jpg
       • Bare keys:        uploads/foo.jpg                         → uploads/foo.jpg
+
+    Returns None for unrecognised formats (R2-SEC-004): an unrecognised URL means
+    we cannot confirm the file is unreferenced, so we skip it rather than risk
+    classifying a live image as orphaned and allowing it to be deleted.
     """
     if not raw:
         return None
     if raw.startswith("/api/images/"):
         return raw[len("/api/images/"):]
     try:
-        return extract_r2_key_from_url(raw) or None
+        key = extract_r2_key_from_url(raw)
+        # If extraction returned the original full URL unchanged, parsing failed.
+        # Treat as unknown — return None so the caller skips it safely.
+        if key and key.startswith("http"):
+            logging.warning(f"r2_images: unrecognised URL format, skipping: {raw!r}")
+            return None
+        return key or None
     except Exception:
         return None
 
@@ -418,7 +435,9 @@ async def get_r2_stats(
 # ── Orphaned images scan ──────────────────────────────────────────────────────
 
 @router.get("/orphaned-images")
+@limiter.limit("1/minute")   # R2-SEC-002: expensive — full R2 bucket list + 5-collection DB walk
 async def list_orphaned_images(
+    request: Request,          # required by slowapi rate limiter
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Compare the R2 bucket listing against all DB references and return files
@@ -426,10 +445,10 @@ async def list_orphaned_images(
 
     This is an expensive operation — it lists every object in the R2 bucket
     and does a full walk of all image-bearing collections. Admin-only, on-demand.
+    Rate-limited to 1/minute to prevent DoS via repeated full-bucket scans.
     """
     # Collect all R2 objects and all DB references concurrently
-    import asyncio as _asyncio
-    r2_objects, referenced_keys = await _asyncio.gather(
+    r2_objects, referenced_keys = await asyncio.gather(
         list_r2_objects(),
         _collect_all_referenced_keys(),
     )
@@ -461,14 +480,25 @@ async def list_orphaned_images(
 
 
 @router.delete("/orphaned-images/{r2_key:path}")
+@limiter.limit("20/minute")   # R2-SEC-003: prevent rapid-fire scripted deletion
 async def delete_orphaned_image(
+    request: Request,           # required by slowapi rate limiter
     r2_key: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Permanently delete a single orphaned file from R2.
-    The caller (frontend) is responsible for confirming the key is actually
-    orphaned before calling this. Deletion is audited.
-    """
+    """Permanently delete a single orphaned file from R2. Deletion is audited."""
+    # R2-SEC-001: verify this key is not referenced in any DB record before
+    # deleting. Prevents permanent loss of live invoice/entry/settlement images
+    # via crafted requests or stale scan results. Full DB walk is acceptable here
+    # because this is admin-only and on-demand (not a hot path).
+    referenced = await _collect_all_referenced_keys()
+    if r2_key in referenced:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete: file is referenced in a database record. "
+                   "Re-run the orphaned scan to get an up-to-date list.",
+        )
+
     success = delete_file_from_r2(r2_key)
     if not success:
         raise HTTPException(status_code=500, detail="Failed to delete file from R2.")
