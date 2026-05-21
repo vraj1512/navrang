@@ -4,6 +4,7 @@ Cloudflare R2 File Storage Service
 Manages file uploads to Cloudflare R2 (S3-compatible object storage).
 """
 
+import asyncio
 import boto3
 from botocore.config import Config as BotoConfig  # 🚨 P1 FIX: For timeout configuration
 import logging
@@ -254,3 +255,34 @@ def extract_r2_key_from_url(file_url: str) -> str:
             return file_url  # Return as-is if parsing fails
     
     return parts[1]
+
+
+async def list_r2_objects() -> list[dict]:
+    """List every object in the R2 bucket.
+
+    Runs the synchronous boto3 paginator in a thread-pool so it doesn't block
+    the FastAPI event loop. Returns a list of dicts with `key`, `size` (bytes),
+    and `last_modified` (ISO-8601 string). Returns [] on any error so callers
+    can degrade gracefully.
+    """
+    try:
+        client = get_r2_client()
+        bucket = Config.R2_BUCKET_NAME
+
+        def _paginate() -> list[dict]:
+            result: list[dict] = []
+            paginator = client.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=bucket):
+                for obj in page.get("Contents", []):
+                    result.append({
+                        "key": obj["Key"],
+                        "size": obj["Size"],
+                        "last_modified": obj["LastModified"].isoformat(),
+                    })
+            return result
+
+        return await asyncio.to_thread(_paginate)
+
+    except Exception as exc:
+        logging.error(f"list_r2_objects failed: {exc}")
+        return []
