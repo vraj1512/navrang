@@ -54,44 +54,104 @@ const UserManagement = () => {
   });
 
   // Available modules for assignment - Readable IDs
-  const availableModules = [
-    { id: 'suppliers', name: 'Supplier Management', description: 'Manage suppliers & karigars' },
-    { id: 'jewellery', name: 'Jewellery Entry', description: 'Add jewellery entries' },
-    { id: 'settlements', name: 'Settlement Form', description: 'Create settlements' },
-    { id: 'ledger', name: 'Ledger View', description: 'View balances & entries' },
-    { id: 'purge', name: 'Purge Module', description: 'Archive settled accounts' },
-    { id: 'customers', name: 'Customer Management', description: 'Customer CR/DR management' },
-    { id: 'installments', name: 'Customer Installments', description: 'Installment plans & reminders' },
-    { id: 'orders', name: 'Order Management', description: 'Create & manage orders' },
-    { id: 'inventory', name: 'Gold Inventory', description: 'Track gold stock & transactions' },
-    { id: 'reports', name: 'Reports & Analytics', description: 'Business reports & analytics' },
-    { id: 'cash_flow', name: 'Cash Flow', description: 'Track money across accounts' },
-    // Hub Dashboards
-    { id: 'admin_hub', name: 'Admin Hub', description: 'Admin dashboard & system metrics' },
-    { id: 'finance_hub', name: 'Finance Hub', description: 'Financial metrics, collections, receivables' },
-    { id: 'order_hub', name: 'Order Hub', description: 'Order tracking & delivery schedules' },
-    { id: 'operations_hub', name: 'Operations Hub', description: 'Production metrics, inventory, supplier status' },
-    { id: 'analytics_hub', name: 'Analytics Hub', description: 'Business analytics & revenue' },
-    { id: 'system_hub', name: 'System Hub', description: 'System health, database, backups' },
-    { id: 'order_hub_manager', name: 'Order Hub Manager', description: 'Comprehensive order management view' },
-    // AI & Security
-    { id: 'ai_services', name: 'AI Services', description: 'Voice recognition & image scanning' },
-    { id: 'biometric_auth', name: 'Biometric Auth', description: 'WebAuthn face/touch ID setup' },
-    // Data & Media
-    { id: 'image_manager', name: 'R2 Image Manager', description: 'Cloud image management' },
-    { id: 'data_management', name: 'Data Management', description: 'Database entry management' },
-    // Customer Portal
-    { id: 'customer_portal', name: 'Customer Portal', description: 'Public order tracking page' },
-    // Communication
-    { id: 'whatsapp_integration', name: 'WhatsApp Integration', description: 'Automated messaging & receipts' },
-    { id: 'notification_center', name: 'Notification Center', description: 'Approval management hub' },
-    { id: 'payment_reminders', name: 'Payment Reminders', description: 'Automated payment scheduling' },
-    // Exports
-    { id: 'export_center', name: 'Export Center', description: 'Data export & reports' },
-    { id: 'voucher_generator', name: 'Voucher Generator', description: 'Payment receipt generation' },
-    // Dashboard Features
-    { id: 'today_summary', name: "Today's Summary KPI", description: 'Show daily sales, pending amounts on dashboard' },
+  const MODULE_GROUPS = [
+    {
+      group: 'Billing & POS',
+      modules: [
+        { id: 'pos',     name: 'POS — Create Invoices',   description: 'Access point-of-sale to create new invoices' },
+        { id: 'billing', name: 'Billing — View All Invoices', description: 'Search, print, edit and manage invoices' },
+      ],
+    },
+    {
+      group: 'Customers',
+      modules: [
+        { id: 'customers',        name: 'Customer Management',      description: 'Add, edit and view customer records' },
+        { id: 'customer_finance', name: '↳ Customer Finance',        description: 'Debits + installments combined view' },
+        { id: 'installments',     name: '↳ Installment Plans',       description: 'Create & track installment schedules' },
+      ],
+    },
+    {
+      group: 'Suppliers & Jewellery',
+      modules: [
+        { id: 'suppliers',   name: 'Supplier Management', description: 'Add, edit suppliers & karigars' },
+        { id: 'jewellery',   name: 'Jewellery Entry',     description: 'Add incoming jewellery stock entries' },
+        { id: 'settlements', name: 'Settlement Form',     description: 'Create supplier gold/money settlements' },
+        { id: 'ledger',      name: 'Ledger View',         description: 'View supplier balances & entry history' },
+      ],
+    },
+    {
+      group: 'Inventory & Stock',
+      modules: [
+        { id: 'inventory',       name: 'Gold Inventory (Full)',     description: 'Full inventory read + write (legacy gate)' },
+        { id: 'inventory_read',  name: '↳ Inventory — View Only',  description: 'View stock levels, no edits' },
+        { id: 'inventory_write', name: '↳ Inventory — Edit / Add', description: 'Create and update stock records' },
+        { id: 'stock_read',      name: 'Stock — View',             description: 'Browse physical stock items & barcodes' },
+        { id: 'stock_write',     name: 'Stock — Add / Edit',       description: 'Add and edit tagged stock items' },
+        { id: 'stock_audit',     name: 'Stock — Audit',            description: 'Run stock audits & reconciliation' },
+        { id: 'stock_import',    name: 'Stock — Bulk Import',      description: 'Import stock in bulk via CSV' },
+        { id: 'stock_print',     name: 'Stock — Print Labels',     description: 'Print Zebra barcode labels' },
+        { id: 'stock_delete',    name: 'Stock — Delete',           description: 'Soft-delete stock items' },
+      ],
+    },
+    {
+      group: 'Orders',
+      modules: [
+        { id: 'orders', name: 'Order Management', description: 'Create, track and manage customer orders' },
+      ],
+    },
+    {
+      group: 'Finance & Cash Flow',
+      modules: [
+        { id: 'cash_flow',      name: 'Cash Flow (Full)',      description: 'Add entries, approve, view all accounts' },
+        { id: 'cash_flow_read', name: '↳ Cash Flow — View Only', description: 'View cash flow only, no mutations' },
+        { id: 'purge',          name: 'Archive / Purge',       description: 'Archive settled supplier accounts' },
+      ],
+    },
+    {
+      group: 'Reports & Analytics',
+      modules: [
+        { id: 'reports',          name: 'Reports (Full Legacy)',         description: 'All business reports (legacy gate)' },
+        { id: 'reports_full',     name: '↳ Reports — All Organisation', description: 'See all-staff reports and totals' },
+        { id: 'reports_my_only',  name: '↳ Reports — Own Data Only',    description: 'See only own invoices & commissions' },
+        { id: 'today_summary',    name: "Today's Summary KPI",          description: 'Daily sales & pending totals on dashboard' },
+        { id: 'export_center',    name: 'Export Centre',                 description: 'Download CSV / PDF data exports' },
+        { id: 'voucher_generator',name: 'Voucher Generator',             description: 'Generate payment receipt vouchers' },
+      ],
+    },
+    {
+      group: 'Hub Dashboards',
+      modules: [
+        { id: 'admin_hub',        name: 'Admin Hub',            description: 'Admin dashboard & system metrics' },
+        { id: 'finance_hub',      name: 'Finance Hub',          description: 'Financial metrics, collections, receivables' },
+        { id: 'order_hub',        name: 'Order Hub',            description: 'Order tracking & delivery schedules' },
+        { id: 'order_hub_manager',name: 'Order Hub (Manager)',  description: 'Full order management & karigar view' },
+        { id: 'operations_hub',   name: 'Operations Hub',       description: 'Production metrics, inventory, supplier status' },
+        { id: 'analytics_hub',    name: 'Analytics Hub',        description: 'Business analytics & revenue trends' },
+        { id: 'system_hub',       name: 'System Hub',           description: 'System health, DB, backups (admin-grade)' },
+      ],
+    },
+    {
+      group: 'System & Admin',
+      modules: [
+        { id: 'audit_logs_view',    name: 'Audit Logs',              description: 'View system-wide audit trail' },
+        { id: 'notification_center',name: 'Notification Centre',     description: 'Approval management & system alerts' },
+        { id: 'payment_reminders',  name: 'Payment Reminders',       description: 'Automated payment scheduling' },
+        { id: 'data_management',    name: 'Data Management',         description: 'Database entry management tools' },
+        { id: 'image_manager',      name: 'Image Manager',           description: 'Cloud image library (R2)' },
+        { id: 'biometric_auth',     name: 'Biometric Login Setup',   description: 'Register face / fingerprint login on device' },
+        { id: 'ai_services',        name: 'AI Services',             description: 'Voice recognition & image scanning for orders' },
+      ],
+    },
+    {
+      group: 'Communication',
+      modules: [
+        { id: 'whatsapp_integration', name: 'WhatsApp Integration', description: 'Automated messages & receipts via WhatsApp' },
+        { id: 'customer_portal',      name: 'Customer Portal',      description: 'Public order tracking page for customers' },
+      ],
+    },
   ];
+  // Flat list kept for compatibility with toggleModuleForUser
+  const availableModules = MODULE_GROUPS.flatMap(g => g.modules);
 
   const validatePasswordStrength = (password) => {
     const errors = [];
@@ -628,31 +688,81 @@ const UserManagement = () => {
 
               {/* Module Assignment */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
-                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Module Access</h4>
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">Module Access</h4>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  Select which modules this user can access. Admin users always have full access.
+                  Select which modules this user can access. Admin users always have full access to everything.
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {availableModules.map((module) => (
-                    <label key={module.id} className="flex items-start p-3 border dark:border-gray-600 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700">
-                      <input
-                        type="checkbox"
-                        checked={userPermissions.allowed_modules?.includes(module.id) || false}
-                        onChange={() => toggleModuleForUser(module.id)}
-                        disabled={editingPermissions?.role === 'admin'}
-                        className="mr-3 mt-1"
-                      />
-                      <div>
-                        <div className="font-medium text-gray-900 dark:text-gray-100">{module.name}</div>
-                        <div className="text-sm text-gray-600 dark:text-gray-400">{module.description}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                {editingPermissions?.role === 'admin' && (
-                  <p className="text-sm text-amber-600 dark:text-amber-400 mt-2 font-medium">
-                    Admin users have access to all modules automatically.
+                {editingPermissions?.role === 'admin' ? (
+                  <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
+                    Admin users have access to all modules automatically — no toggles needed.
                   </p>
+                ) : (
+                  <div className="space-y-5">
+                    {MODULE_GROUPS.map((group) => {
+                      const groupIds = group.modules.map(m => m.id);
+                      const allOn = groupIds.every(id => userPermissions.allowed_modules?.includes(id));
+                      const someOn = groupIds.some(id => userPermissions.allowed_modules?.includes(id));
+                      return (
+                        <div key={group.group}>
+                          {/* Section header with Select All toggle */}
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              {group.group}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const enabled = userPermissions.allowed_modules || [];
+                                const next = allOn
+                                  ? enabled.filter(id => !groupIds.includes(id))
+                                  : [...new Set([...enabled, ...groupIds])];
+                                setUserPermissions(prev => ({ ...prev, allowed_modules: next }));
+                              }}
+                              className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
+                                allOn
+                                  ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                                  : someOn
+                                    ? 'bg-amber-100 text-amber-600 hover:bg-amber-200'
+                                    : 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200'
+                              }`}
+                            >
+                              {allOn ? 'Disable all' : 'Enable all'}
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {group.modules.map((module) => {
+                              const isOn = userPermissions.allowed_modules?.includes(module.id) || false;
+                              return (
+                                <label
+                                  key={module.id}
+                                  className={`flex items-start p-2.5 border rounded-lg cursor-pointer transition-colors ${
+                                    isOn
+                                      ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-600'
+                                      : 'border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isOn}
+                                    onChange={() => toggleModuleForUser(module.id)}
+                                    className="mr-2.5 mt-0.5 accent-emerald-600"
+                                  />
+                                  <div>
+                                    <div className={`text-sm font-medium ${isOn ? 'text-emerald-800 dark:text-emerald-200' : 'text-gray-900 dark:text-gray-100'}`}>
+                                      {module.name}
+                                    </div>
+                                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                      {module.description}
+                                    </div>
+                                  </div>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 

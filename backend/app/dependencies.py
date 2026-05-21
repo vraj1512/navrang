@@ -287,7 +287,36 @@ MODULE_CUSTOMER_FINANCE = "customer_finance"  # debits + installments combined v
 MODULE_AUDIT_LOGS_VIEW = "audit_logs_view"
 MODULE_TODAY_SUMMARY = "today_summary"
 
-# Comprehensive list — keep in sync with frontend `UserManagement.js` modules array.
+# Stock module (physical item tracking — barcode-level)
+MODULE_STOCK_READ   = "stock_read"
+MODULE_STOCK_WRITE  = "stock_write"
+MODULE_STOCK_AUDIT  = "stock_audit"
+MODULE_STOCK_IMPORT = "stock_import"
+MODULE_STOCK_PRINT  = "stock_print"
+MODULE_STOCK_DELETE = "stock_delete"
+
+# Hub dashboards (frontend-gated)
+MODULE_ADMIN_HUB        = "admin_hub"
+MODULE_FINANCE_HUB      = "finance_hub"
+MODULE_ORDER_HUB        = "order_hub"
+MODULE_ORDER_HUB_MANAGER = "order_hub_manager"
+MODULE_OPERATIONS_HUB   = "operations_hub"
+MODULE_ANALYTICS_HUB    = "analytics_hub"
+MODULE_SYSTEM_HUB       = "system_hub"
+
+# Utility / communication modules (frontend-gated)
+MODULE_NOTIFICATION_CENTER = "notification_center"
+MODULE_PAYMENT_REMINDERS   = "payment_reminders"
+MODULE_DATA_MANAGEMENT     = "data_management"
+MODULE_IMAGE_MANAGER       = "image_manager"
+MODULE_BIOMETRIC_AUTH      = "biometric_auth"
+MODULE_AI_SERVICES         = "ai_services"
+MODULE_WHATSAPP            = "whatsapp_integration"
+MODULE_CUSTOMER_PORTAL     = "customer_portal"
+MODULE_EXPORT_CENTER       = "export_center"
+MODULE_VOUCHER_GENERATOR   = "voucher_generator"
+
+# Comprehensive list — keep in sync with frontend UserManagement.js MODULE_GROUPS.
 ALL_MODULE_IDS = frozenset([
     MODULE_SUPPLIERS, MODULE_JEWELLERY, MODULE_SETTLEMENTS, MODULE_LEDGER,
     MODULE_PURGE, MODULE_CUSTOMERS, MODULE_INSTALLMENTS,
@@ -296,6 +325,16 @@ ALL_MODULE_IDS = frozenset([
     MODULE_POS, MODULE_BILLING,
     MODULE_CASH_FLOW, MODULE_CASH_FLOW_READ, MODULE_CUSTOMER_FINANCE,
     MODULE_AUDIT_LOGS_VIEW, MODULE_TODAY_SUMMARY,
+    MODULE_STOCK_READ, MODULE_STOCK_WRITE, MODULE_STOCK_AUDIT,
+    MODULE_STOCK_IMPORT, MODULE_STOCK_PRINT, MODULE_STOCK_DELETE,
+    MODULE_ADMIN_HUB, MODULE_FINANCE_HUB, MODULE_ORDER_HUB,
+    MODULE_ORDER_HUB_MANAGER, MODULE_OPERATIONS_HUB,
+    MODULE_ANALYTICS_HUB, MODULE_SYSTEM_HUB,
+    MODULE_NOTIFICATION_CENTER, MODULE_PAYMENT_REMINDERS,
+    MODULE_DATA_MANAGEMENT, MODULE_IMAGE_MANAGER,
+    MODULE_BIOMETRIC_AUTH, MODULE_AI_SERVICES,
+    MODULE_WHATSAPP, MODULE_CUSTOMER_PORTAL,
+    MODULE_EXPORT_CENTER, MODULE_VOUCHER_GENERATOR,
 ])
 
 # Module-based access dependencies with readable names.
