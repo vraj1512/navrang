@@ -64,7 +64,12 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     When no match is found we create a new record.
     """
     import uuid as _uuid
-    contact = (inv.get("customer_whatsapp") or "").strip()
+    # Use WhatsApp as the canonical contact. Store None (not "") when absent so the
+    # partial unique index (which only covers non-empty strings) is never triggered
+    # for phone-less customers — preventing DuplicateKeyError when multiple customers
+    # are created without a WhatsApp number.
+    raw_whatsapp = (inv.get("customer_whatsapp") or "").strip()
+    contact: Optional[str] = raw_whatsapp if raw_whatsapp else None
     name = (inv.get("customer_name") or "").strip()
     if not contact and not name:
         return None
@@ -80,11 +85,16 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
         "business_name": inv.get("customer_business_name") or None,
     }
 
+    # Search by contact (phone) when available, otherwise by name.
+    # Never search by contact=None — that would match all phone-less customers.
     search = {"contact": contact, "deleted_at": None} if contact else {"name": name, "deleted_at": None}
     existing = await database.db.customers.find_one(search)
     if existing:
         # Only update non-empty address fields — never overwrite name
         safe_update = {k: v for k, v in update_fields.items() if v}
+        # Update contact if invoice has a phone and existing record has none
+        if contact and not existing.get("contact"):
+            safe_update["contact"] = contact
         if safe_update:
             await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
         return str(existing.get("id") or existing.get("_id", ""))
@@ -93,7 +103,7 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
             "id": str(_uuid.uuid4()),
             "name": name,
             "father_name": inv.get("customer_father_name") or "",
-            "contact": contact,
+            "contact": contact,      # None when no WhatsApp — safely excluded from unique index
             "aadhar": inv.get("customer_aadhar") or "",
             "pan": inv.get("customer_pan") or "",
             "prefix": inv.get("customer_prefix") or "",
