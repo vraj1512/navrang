@@ -86,6 +86,7 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
         "pincode": inv.get("customer_pincode") or "",
         "gstin": inv.get("customer_gstin") or None,
         "business_name": inv.get("customer_business_name") or None,
+        "community": inv.get("customer_community") or None,
     }
 
     # Search by contact (phone) when available, otherwise by name.

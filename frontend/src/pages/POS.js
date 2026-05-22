@@ -73,8 +73,9 @@ const EMPTY_ITEM = {
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
-  gstin: '', business_name: '',
+  gstin: '', business_name: '', community: '',
 };
+const COMMUNITIES = ['Hindu', 'Muslim', 'Vora', 'Other'];
 
 // GSTIN format: 2 digits state + 5 letters PAN + 4 digits + 1 letter + 1 alphanumeric + Z + 1 alphanumeric
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -377,6 +378,7 @@ export default function POS() {
       pan: '',      // DO NOT pre-fill masked PAN
       gstin: c.gstin || '',
       business_name: c.business_name || '',
+      community: c.community || '',
     });
     if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
     setSelectedCustomerId(c.id);
@@ -503,6 +505,7 @@ export default function POS() {
         customer_state: customer.state || null, customer_village: customer.village || null,
         customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+        customer_community: customer.community || null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: isSecondFirmMode
@@ -564,6 +567,7 @@ export default function POS() {
         customer_state: customer.state || null, customer_village: customer.village || null,
         customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
         customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+        customer_community: customer.community || null,
         items: buildItems(),
         subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
         tax_details: isSecondFirmMode
@@ -802,6 +806,31 @@ export default function POS() {
                     )}
                   </div>
                   {customerType === 'individual' && <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />}
+                  {/* Community / Religion — dropdown with free-text fallback for "Other" */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">Community / Religion</label>
+                    <select
+                      value={['Hindu','Muslim','Vora'].includes(customer.community) ? customer.community : customer.community ? 'Other' : ''}
+                      onChange={e => setCustomer(p => ({ ...p, community: e.target.value === 'Other' ? '_other_' : e.target.value }))}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
+                    >
+                      <option value="">Select (Optional)</option>
+                      <option value="Hindu">Hindu</option>
+                      <option value="Muslim">Muslim</option>
+                      <option value="Vora">Vora</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    {/* Text input appears when "Other" selected or community already has a custom value */}
+                    {(customer.community === '_other_' || (!['Hindu','Muslim','Vora','','_other_',null,undefined].includes(customer.community))) && (
+                      <input
+                        autoFocus={customer.community === '_other_'}
+                        value={customer.community === '_other_' ? '' : (customer.community || '')}
+                        onChange={e => setCustomer(p => ({ ...p, community: e.target.value }))}
+                        placeholder="Type community / religion..."
+                        className="mt-1.5 w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 bg-emerald-50"
+                      />
+                    )}
+                  </div>
                   <div>
                     <Input label="WhatsApp Number" value={customer.whatsapp} onChange={e => { setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) })); }} error={errors.whatsapp} maxLength={10} inputMode="numeric" placeholder="Optional" />
                     {dupCustomer && (
