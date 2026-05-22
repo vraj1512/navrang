@@ -103,7 +103,7 @@ async def create_customer(
 async def get_customers(
     request: Request,
     page: int = 1,
-    page_size: int = 50,
+    page_size: int = 500,
     search: str = None,
     include_deleted: bool = False,
     has_pending: bool = False,
