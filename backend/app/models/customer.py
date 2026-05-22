@@ -27,6 +27,8 @@ class Customer(BaseModel):
     # documents with empty/invalid gstin can still be read out of the DB.
     gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
+    # Community / religion — free-text with suggested options (Hindu / Muslim / Vora / custom)
+    community: Optional[str] = Field(None, max_length=100)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -52,6 +54,7 @@ class CustomerCreate(BaseModel):
     # empty strings before our validator gets a chance to coerce them to None.
     gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
+    community: Optional[str] = Field(None, max_length=100)
 
     @validator('contact', pre=True)
     def validate_contact(cls, v):

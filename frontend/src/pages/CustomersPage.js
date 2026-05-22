@@ -9,6 +9,7 @@ import BottomNavigation from '../components/BottomNavigation';
 const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
 const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
+const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Vora'];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -32,6 +33,7 @@ function EditForm({ customer, onSave, onCancel, saving }) {
     pan: customer.pan || '',
     gstin: customer.gstin || '',
     business_name: customer.business_name || '',
+    community: customer.community || '',
   });
 
   const f = (field, val) => setForm(p => ({ ...p, [field]: val }));
@@ -51,6 +53,30 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       {/* Father name */}
       <input value={form.father_name} onChange={e => f('father_name', e.target.value)}
         placeholder="Father's name (S/o)" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+
+      {/* Community / Religion */}
+      <div>
+        <select
+          value={PRESET_COMMUNITIES.includes(form.community) ? form.community : form.community ? 'Other' : ''}
+          onChange={e => f('community', e.target.value === 'Other' ? '_other_' : e.target.value)}
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
+        >
+          <option value="">Community / Religion (Optional)</option>
+          <option value="Hindu">Hindu</option>
+          <option value="Muslim">Muslim</option>
+          <option value="Vora">Vora</option>
+          <option value="Other">Other</option>
+        </select>
+        {(form.community === '_other_' || (!PRESET_COMMUNITIES.includes(form.community) && form.community !== '' && form.community !== '_other_')) && (
+          <input
+            autoFocus={form.community === '_other_'}
+            value={form.community === '_other_' ? '' : form.community}
+            onChange={e => f('community', e.target.value)}
+            placeholder="Type community / religion..."
+            className="mt-1.5 w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 bg-emerald-50"
+          />
+        )}
+      </div>
 
       {/* Phone */}
       <input value={form.contact} onChange={e => f('contact', e.target.value.replace(/\D/g, '').slice(0, 10))}
@@ -218,6 +244,7 @@ export default function CustomersPage() {
                         {c.name}
                       </div>
                       {c.father_name && <div className="text-xs text-gray-500">S/o {c.father_name}</div>}
+                      {c.community && <div className="text-[10px] text-gray-400">{c.community}</div>}
                       {c.contact && (
                         <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
                           <Phone size={10} /> {c.contact}
