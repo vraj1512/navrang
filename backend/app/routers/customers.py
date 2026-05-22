@@ -174,12 +174,20 @@ async def get_customers(
     else:
         inv_firm_filter = {"firm_id": firm_id}
 
-    # Invoice totals: match by customer_id OR by name/phone (older invoices), scoped to firm
+    # Invoice totals: match by customer_id OR by name/phone (older invoices), scoped to firm.
+    # IMPORTANT: use $and to combine inv_firm_filter (which contains its own $or) with the
+    # customer-match $or — spreading **inv_firm_filter directly into the $match dict causes
+    # Python to silently overwrite the firm $or with the customer $or (same dict key),
+    # making the firm filter ineffective and leaking cross-firm invoice totals.
     inv_pipeline = [
-        {"$match": {"status": "Finalized", **inv_firm_filter, "$or": [
-            {"customer_id": {"$in": cust_ids}},
-            {"customer_name": {"$in": cust_names}},
-            {"customer_whatsapp": {"$in": cust_phones}},
+        {"$match": {"$and": [
+            {"status": "Finalized"},
+            inv_firm_filter,
+            {"$or": [
+                {"customer_id": {"$in": cust_ids}},
+                {"customer_name": {"$in": cust_names}},
+                {"customer_whatsapp": {"$in": cust_phones}},
+            ]},
         ]}},
         {"$group": {"_id": {"cid": "$customer_id", "name": "$customer_name", "phone": "$customer_whatsapp"},
                     "total": {"$sum": "$grand_total"}, "count": {"$sum": 1}}}
