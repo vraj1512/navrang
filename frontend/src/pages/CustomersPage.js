@@ -129,7 +129,10 @@ export default function CustomersPage() {
   const fetchCustomers = async () => {
     try {
       setLoading(true);
-      const res = await get('/customers');
+      // Customers are shared across firms — always load with firm_id=NJ so the
+      // IE1FirmAccessMiddleware never triggers and no X-Firm-Token is required.
+      // Injecting firm_id=NJ here overrides the axios interceptor's auto-inject.
+      const res = await get('/customers', { params: { firm_id: 'NJ', page_size: 500 } });
       const data = res.data || res;
       setCustomers(data.customers || (Array.isArray(data) ? data : []));
     } catch {

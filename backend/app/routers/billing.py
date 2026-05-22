@@ -64,12 +64,15 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     When no match is found we create a new record.
     """
     import uuid as _uuid
-    # Use WhatsApp as the canonical contact. Store None (not "") when absent so the
-    # partial unique index (which only covers non-empty strings) is never triggered
-    # for phone-less customers — preventing DuplicateKeyError when multiple customers
-    # are created without a WhatsApp number.
-    raw_whatsapp = (inv.get("customer_whatsapp") or "").strip()
-    contact: Optional[str] = raw_whatsapp if raw_whatsapp else None
+    # Use WhatsApp as canonical contact, fall back to customer_phone if absent.
+    # Store None (not "") so the partial unique index (covers only non-empty strings)
+    # is never triggered for phone-less customers — prevents DuplicateKeyError when
+    # multiple customers are created without any phone number.
+    raw_contact = (
+        (inv.get("customer_whatsapp") or "").strip()
+        or (inv.get("customer_phone") or "").strip()
+    )
+    contact: Optional[str] = raw_contact if raw_contact else None
     name = (inv.get("customer_name") or "").strip()
     if not contact and not name:
         return None
