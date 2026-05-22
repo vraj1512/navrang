@@ -93,8 +93,12 @@ def _normalize_key(raw: str) -> Optional[str]:
 # ── Collect all DB-referenced R2 keys (used by orphaned scan) ─────────────────
 
 async def _collect_all_referenced_keys() -> set:
-    """Walk every collection that stores R2 image URLs and return the set of
-    normalised object keys currently referenced in the database."""
+    """Walk EVERY collection that stores R2 image or PDF URLs and return the
+    set of normalised object keys currently referenced in the database.
+
+    If a key is missing here, the corresponding R2 file will appear in the
+    Orphaned tab even though it is legitimately linked to a record.
+    """
     keys: set = set()
 
     def _add(url: str) -> None:
@@ -102,43 +106,89 @@ async def _collect_all_referenced_keys() -> set:
         if k:
             keys.add(k)
 
-    # Invoices — item_image on each line item
+    # ── Invoices ──────────────────────────────────────────────────────────────
+    # item_image: one photo per line item (attached during billing/edit)
     async for inv in database.db.invoices.find(_NOT_DELETED, {"items": 1, "_id": 0}):
         for item in inv.get("items", []):
             _add(item.get("item_image", ""))
 
-    # Jewellery entries — single image + images array
-    async for entry in database.db.jewellery_entries.find({}, {"items": 1, "_id": 0}):
+    # ── Jewellery entries ─────────────────────────────────────────────────────
+    # Entry-level: voucher_image / voucher_images  (uploaded when creating entry)
+    # Item-level:  jewellery_image / jewellery_images (per-piece photos)
+    async for entry in database.db.jewellery_entries.find(
+        {},
+        {"voucher_image": 1, "voucher_images": 1, "items": 1, "_id": 0},
+    ):
+        _add(entry.get("voucher_image", ""))
+        for url in entry.get("voucher_images") or []:
+            _add(url)
         for item in entry.get("items", []):
             _add(item.get("jewellery_image", ""))
             for url in item.get("jewellery_images") or []:
                 _add(url)
 
-    # Settlements — voucher_image
+    # ── Settlements ───────────────────────────────────────────────────────────
+    # voucher_image / voucher_images: photos of the physical voucher
+    # voucher_pdf_url: generated PDF stored in R2 (was missing — caused false orphans)
     async for s in database.db.settlements.find(
-        {}, {"voucher_image": 1, "voucher_images": 1, "_id": 0}
+        {}, {"voucher_image": 1, "voucher_images": 1, "voucher_pdf_url": 1, "_id": 0}
     ):
         _add(s.get("voucher_image", ""))
         for url in s.get("voucher_images") or []:
             _add(url)
+        _add(s.get("voucher_pdf_url", ""))   # ← was missing
 
-    # Supplier returns — return_images[]
+    # ── Supplier returns ──────────────────────────────────────────────────────
+    # return_images: photos of the returned pieces
+    # voucher_pdf_url: generated return document PDF (was missing)
     async for r in database.db.supplier_returns.find(
-        _NOT_DELETED, {"return_images": 1, "_id": 0}
+        _NOT_DELETED, {"return_images": 1, "voucher_pdf_url": 1, "_id": 0}
     ):
         for url in r.get("return_images") or []:
             _add(url)
+        _add(r.get("voucher_pdf_url", ""))   # ← was missing
 
-    # Orders — reference_images[], delivery_photos[], delivery_signature_image
+    # ── Orders ────────────────────────────────────────────────────────────────
+    # reference_images, delivery_photos, delivery_signature_image: already present
+    # scanned_order_image: scan of hand-written order sheet (was missing)
+    # items[].design_images: per-item design reference photos (was missing)
     async for order in database.db.orders.find(
         _NOT_DELETED,
-        {"reference_images": 1, "delivery_photos": 1, "delivery_signature_image": 1, "_id": 0},
+        {
+            "reference_images": 1,
+            "delivery_photos": 1,
+            "delivery_signature_image": 1,
+            "scanned_order_image": 1,   # ← was missing
+            "items": 1,                  # ← design_images per item was missing
+            "_id": 0,
+        },
     ):
         for url in order.get("reference_images") or []:
             _add(url)
         for url in order.get("delivery_photos") or []:
             _add(url)
         _add(order.get("delivery_signature_image", ""))
+        _add(order.get("scanned_order_image", ""))           # ← was missing
+        for item in order.get("items") or []:
+            for url in item.get("design_images") or []:
+                _add(url)                                    # ← was missing
+
+    # ── Order payments ────────────────────────────────────────────────────────
+    # receipt_image: photo of cash/cheque receipt (was missing)
+    # pdf_url:       generated Jama Chitti (payment receipt) PDF (was missing)
+    async for pmt in database.db.order_payments.find(
+        {}, {"receipt_image": 1, "pdf_url": 1, "_id": 0}
+    ):
+        _add(pmt.get("receipt_image", ""))   # ← was missing
+        _add(pmt.get("pdf_url", ""))         # ← was missing
+
+    # ── Order changes ─────────────────────────────────────────────────────────
+    # images[]: change-documentation photos attached to order change requests (was missing)
+    async for chg in database.db.order_changes.find(
+        {}, {"images": 1, "_id": 0}
+    ):
+        for url in chg.get("images") or []:
+            _add(url)                        # ← was missing
 
     return keys
 
