@@ -445,12 +445,19 @@ async def create_database_indexes():
         await safe_create_index(db.orders, "customer_id", name="idx_orders_customer_id")
 
         # 🚨 CRITICAL: Customer phone uniqueness (prevents duplicate identity)
+        # partialFilterExpression: only enforce uniqueness when contact is a NON-EMPTY
+        # string AND the record is not soft-deleted.  Customers created without a
+        # WhatsApp number get contact=None (null) and are excluded, allowing many
+        # "no-phone" customers to coexist without a DuplicateKeyError on insert.
         await safe_create_index(
             db.customers,
             [("contact", 1), ("deleted_at", 1)],
             unique=True,
             name="idx_customers_contact_unique",
-            partialFilterExpression={"deleted_at": None}
+            partialFilterExpression={
+                "deleted_at": None,
+                "contact": {"$type": "string", "$gt": ""},
+            }
         )
 
         # Counters collection (invoice number generation)
