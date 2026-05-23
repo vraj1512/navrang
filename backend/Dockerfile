@@ -15,12 +15,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install mongodump (MongoDB Database Tools) for the Backup Now button.
-# MongoDB's apt repo does NOT publish mongodb-database-tools for Debian arm64,
-# so we download the official .deb directly from MongoDB's CDN.
-ARG MONGODB_TOOLS_VERSION=100.10.0
+# MongoDB only publishes arm64 .debs for ubuntu (no debian arm64 build at all).
+# Ubuntu 22.04 is binary-compatible with Debian 12 (glibc 2.36+), so the
+# ubuntu2204 .deb runs fine on python:3.11-slim-bookworm.
+# Verified URL existence: see https://downloads.mongodb.org/tools/db/release.json
+ARG MONGODB_TOOLS_VERSION=100.17.0
 RUN ARCH=$(dpkg --print-architecture) \
     && case "$ARCH" in \
-         arm64) TOOLS_DEB="mongodb-database-tools-debian12-arm64-${MONGODB_TOOLS_VERSION}.deb" ;; \
+         arm64) TOOLS_DEB="mongodb-database-tools-ubuntu2204-arm64-${MONGODB_TOOLS_VERSION}.deb" ;; \
          amd64) TOOLS_DEB="mongodb-database-tools-debian12-x86_64-${MONGODB_TOOLS_VERSION}.deb" ;; \
          *) echo "Unsupported architecture: $ARCH" && exit 1 ;; \
        esac \
