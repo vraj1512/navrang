@@ -411,7 +411,7 @@ export default function InvoiceList() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search HUID, name, invoice #..."
+              placeholder="Search HUID (or HUID1,HUID2), name, invoice #..."
               className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-64 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
             />
           </div>
@@ -513,7 +513,7 @@ export default function InvoiceList() {
                 autoFocus
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Search HUID, name, invoice #, WhatsApp..."
+                placeholder="Search HUID (or HUID1,HUID2), name, invoice #, WhatsApp..."
                 className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </div>

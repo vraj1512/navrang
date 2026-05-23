@@ -87,6 +87,12 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
         "gstin": inv.get("customer_gstin") or None,
         "business_name": inv.get("customer_business_name") or None,
         "community": inv.get("customer_community") or None,
+        # KYC fields: only updated when staff explicitly types them in POS.
+        # POS leaves aadhar/pan/father_name blank when loading an existing customer,
+        # so a non-empty value here means the staff entered it fresh this visit.
+        "aadhar": inv.get("customer_aadhar") or None,
+        "pan": inv.get("customer_pan") or None,
+        "father_name": inv.get("customer_father_name") or None,
     }
 
     # Search by contact (phone) when available, otherwise by name.
@@ -467,7 +473,14 @@ async def search_invoices(
     current_user: dict = Depends(get_current_user)
 ):
     """Search invoices for bill connection"""
-    safe_q = re.escape(q.strip())
+    raw_q = q.strip()
+    safe_q = re.escape(raw_q)
+    # HUID multi-code: comma-split so each part is searched independently
+    huid_parts_q = [p.strip() for p in raw_q.split(',') if p.strip()]
+    huid_clauses_q = [
+        {"items": {"$elemMatch": {"huid": {"$regex": re.escape(p), "$options": "i"}}}}
+        for p in huid_parts_q
+    ]
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
         firm_clause = {"firm_id": "IE1"}
@@ -480,7 +493,7 @@ async def search_invoices(
             {"$or": [
                 {"invoice_number": {"$regex": safe_q, "$options": "i"}},
                 {"customer_name": {"$regex": safe_q, "$options": "i"}},
-                {"items": {"$elemMatch": {"huid": {"$regex": safe_q, "$options": "i"}}}},
+                *huid_clauses_q,
             ]},
             firm_clause,
         ],
@@ -557,13 +570,21 @@ async def list_invoices(
     if status:
         query["status"] = status
     if search:
-        safe_q = re.escape(search.strip())
-        huid_clause = {"items": {"$elemMatch": {"huid": {"$regex": safe_q, "$options": "i"}}}}
+        raw = search.strip()
+        safe_q = re.escape(raw)
+        # HUID multi-code support: split on commas so "YMWMGI,ZCRU7I" (or
+        # "YMWMGI, ZCRU7I" with spaces) matches whichever HUID code is stored
+        # in items[].huid — regardless of spacing around the comma separator.
+        huid_parts = [p.strip() for p in raw.split(',') if p.strip()]
+        huid_clauses = [
+            {"items": {"$elemMatch": {"huid": {"$regex": re.escape(p), "$options": "i"}}}}
+            for p in huid_parts
+        ]
         search_clause = {"$or": [
             {"invoice_number": {"$regex": safe_q, "$options": "i"}},
             {"customer_name": {"$regex": safe_q, "$options": "i"}},
             {"customer_whatsapp": {"$regex": safe_q, "$options": "i"}},
-            huid_clause,
+            *huid_clauses,
             {"items": {"$elemMatch": {"description": {"$regex": safe_q, "$options": "i"}}}},
         ]}
         query["$and"] = [soft_delete_clause, search_clause, firm_clause]
