@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 23, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-23',
+    updates: [
+      { type: 'feat', title: 'HUID Manager', desc: 'New module to record and search Hallmark Unique IDs for hallmarked gold items. Staff can add entries from any device; admin can edit and delete. Category autocomplete keeps naming consistent.', commit: 'ddb92a1' },
+    ],
+  },
   // ── May 21, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-21',
