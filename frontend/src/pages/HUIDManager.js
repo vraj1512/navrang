@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { get, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { Tag, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const PURITY_LABELS = { '916': '916 (22K)', '833': '833 (20K)', '750': '750 (18K)' };
