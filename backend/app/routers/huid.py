@@ -25,7 +25,7 @@ limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 @limiter.limit("120/minute")
 async def list_huid_entries(
     request: Request,
@@ -78,7 +78,7 @@ async def list_categories(
     return categories
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 @limiter.limit("30/minute")
 async def create_huid_entry(
     request: Request,
