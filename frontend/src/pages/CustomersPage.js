@@ -9,7 +9,7 @@ import BottomNavigation from '../components/BottomNavigation';
 const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
 const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
-const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Vora'];
+const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh'];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -64,7 +64,12 @@ function EditForm({ customer, onSave, onCancel, saving }) {
           <option value="">Community / Religion (Optional)</option>
           <option value="Hindu">Hindu</option>
           <option value="Muslim">Muslim</option>
+          <option value="Jain">Jain</option>
           <option value="Vora">Vora</option>
+          <option value="Patidar">Patidar</option>
+          <option value="Patel">Patel</option>
+          <option value="Christian">Christian</option>
+          <option value="Sikh">Sikh</option>
           <option value="Other">Other</option>
         </select>
         {(form.community === '_other_' || (!PRESET_COMMUNITIES.includes(form.community) && form.community !== '' && form.community !== '_other_')) && (

@@ -75,7 +75,7 @@ const EMPTY_CUSTOMER = {
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
   gstin: '', business_name: '', community: '',
 };
-const COMMUNITIES = ['Hindu', 'Muslim', 'Vora', 'Other'];
+const COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh', 'Other'];
 
 // GSTIN format: 2 digits state + 5 letters PAN + 4 digits + 1 letter + 1 alphanumeric + Z + 1 alphanumeric
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -470,7 +470,7 @@ export default function POS() {
   // Clamp to non-negative — prevents floating-point rounding producing -0.002 etc.
   const nn = v => Math.max(0, parseFloat(v) || 0);
   const buildItems = () => items.map(i => ({
-    description: i.description, sub_description: i.sub_description, huid: i.huid,
+    description: i.description, sub_description: i.sub_description, huid: isSecondFirmMode ? null : i.huid,
     qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
     gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
     metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
@@ -810,18 +810,23 @@ export default function POS() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">Community / Religion</label>
                     <select
-                      value={['Hindu','Muslim','Vora'].includes(customer.community) ? customer.community : customer.community ? 'Other' : ''}
+                      value={['Hindu','Muslim','Jain','Vora','Patidar','Patel','Christian','Sikh'].includes(customer.community) ? customer.community : customer.community ? 'Other' : ''}
                       onChange={e => setCustomer(p => ({ ...p, community: e.target.value === 'Other' ? '_other_' : e.target.value }))}
                       className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
                     >
                       <option value="">Select (Optional)</option>
                       <option value="Hindu">Hindu</option>
                       <option value="Muslim">Muslim</option>
+                      <option value="Jain">Jain</option>
                       <option value="Vora">Vora</option>
+                      <option value="Patidar">Patidar</option>
+                      <option value="Patel">Patel</option>
+                      <option value="Christian">Christian</option>
+                      <option value="Sikh">Sikh</option>
                       <option value="Other">Other</option>
                     </select>
                     {/* Text input appears when "Other" selected or community already has a custom value */}
-                    {(customer.community === '_other_' || (!['Hindu','Muslim','Vora','','_other_',null,undefined].includes(customer.community))) && (
+                    {(customer.community === '_other_' || (!['Hindu','Muslim','Jain','Vora','Patidar','Patel','Christian','Sikh','','_other_',null,undefined].includes(customer.community))) && (
                       <input
                         autoFocus={customer.community === '_other_'}
                         value={customer.community === '_other_' ? '' : (customer.community || '')}
@@ -1017,11 +1022,15 @@ export default function POS() {
                       </div>
                     </div>
                   </div>
-                  {/* HUID */}
-                  <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}
-                    onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
-                    placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
-                  {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
+                  {/* HUID — only for NJ firm (IE1 invoices don't carry BIS hallmark codes) */}
+                  {!isSecondFirmMode && (
+                    <>
+                      <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}
+                        onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
+                        placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
+                      {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
+                    </>
+                  )}
                   {/* Item Image */}
                   <div className="flex items-center gap-3">
                     <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-all text-xs text-slate-500">
@@ -1069,7 +1078,7 @@ export default function POS() {
                       <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-slate-100 text-slate-600 border border-slate-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
                       <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g</div>
                       {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
-                      {it.huid && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
+                      {it.huid && !isSecondFirmMode && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
                     <div className="flex items-center gap-2 ml-3">
                       <div className="text-right">
