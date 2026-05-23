@@ -10,7 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-23',
     updates: [
-      { type: 'feat', title: 'HUID Manager: Purity Buttons + Date Format', desc: 'Purity is now selected by tapping a button (916 · 22K / 833 · 20K / 750 · 18K) — no more dropdown. Dates in the list now show as DD-MM-YYYY.', commit: '45009f7' },
+      { type: 'feat', title: 'HUID Manager: Redesigned to Match App Style', desc: 'HUID Manager now looks and feels like the Invoices and Customers pages — white cards, clean borders, consistent buttons. Purity is tapped as a button (no dropdown), centre is tapped as a button, and dates show as DD-MM-YYYY.', commit: 'bf1d705' },
       { type: 'feat', title: 'HUID Manager: Light/Dark Mode + Command Center Shortcut', desc: 'HUID Manager now follows the same light/dark theme as the main dashboard — tap the moon/sun icon to switch. A quick-access tile has also been added to the Command Center so admin can open it in one tap.', commit: 'a366783' },
       { type: 'feat', title: 'HUID Manager: Hallmarking Centre + Mobile Cards', desc: 'HUID entries now include the hallmarking centre — tap VAB, SHREEJI, or Other to record which centre stamped the item. The whole page is redesigned as mobile-first cards (like the Approvals page) so staff at the hallmarking centre can use it comfortably on their phone.', commit: '84d52e4' },
       { type: 'feat', title: 'HUID Manager', desc: 'New module to record and search Hallmark Unique IDs for hallmarked gold items. Staff can add entries from any device; admin can edit and delete. Category autocomplete keeps naming consistent.', commit: 'ddb92a1' },
