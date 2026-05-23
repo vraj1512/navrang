@@ -14,6 +14,7 @@ class HUIDEntry(BaseModel):
     weight_grams: float
     purity: Literal["916", "833", "750"]
     category: str
+    centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = None  # hallmarking centre
     issue_date: str                        # "YYYY-MM-DD"
     notes: Optional[str] = None
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
@@ -34,6 +35,7 @@ class HUIDEntryCreate(BaseModel):
     weight_grams: float = Field(..., gt=0)
     purity: Literal["916", "833", "750"]
     category: str = Field(..., min_length=1, max_length=100)
+    centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = None
     issue_date: str
     notes: Optional[str] = Field(None, max_length=500)
 
@@ -54,6 +56,7 @@ class HUIDEntryUpdate(BaseModel):
     weight_grams: Optional[float] = Field(None, gt=0)
     purity: Optional[Literal["916", "833", "750"]] = None
     category: Optional[str] = Field(None, min_length=1, max_length=100)
+    centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = None
     issue_date: Optional[str] = None
     notes: Optional[str] = Field(None, max_length=500)
 
