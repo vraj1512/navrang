@@ -1,36 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { get, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-
-/* ─── Design tokens — mirrors CommandCenter tok() ────────────────────────── */
-function tok(mode) {
-  if (mode === 'dark') return {
-    bg: '#0F172A', card: '#1E293B', cardBorder: 'rgba(255,255,255,.07)',
-    rule: 'rgba(255,255,255,.08)', ruleSoft: 'rgba(255,255,255,.04)',
-    ink: '#F8FAFC', inkSoft: '#CBD5E1', inkMute: '#94A3B8', inkFaint: '#64748B',
-    accent: '#10B981', accentSoft: 'rgba(16,185,129,.12)',
-    amber: '#FBBF24', amberSoft: 'rgba(245,158,11,.15)',
-    danger: '#F87171', dangerSoft: 'rgba(248,113,113,.12)',
-    blue: '#60A5FA', blueSoft: 'rgba(96,165,250,.15)',
-    input: '#0F172A', inputBorder: 'rgba(255,255,255,.10)',
-    headerBg: 'rgba(15,23,42,.95)',
-    mono: '#34D399',
-  };
-  return {
-    bg: '#F1F5F9', card: '#FFFFFF', cardBorder: '#E2E8F0',
-    rule: '#E2E8F0', ruleSoft: '#F8FAFC',
-    ink: '#0F172A', inkSoft: '#374151', inkMute: '#64748B', inkFaint: '#94A3B8',
-    accent: '#059669', accentSoft: '#ECFDF5',
-    amber: '#D97706', amberSoft: '#FFFBEB',
-    danger: '#DC2626', dangerSoft: '#FEF2F2',
-    blue: '#2563EB', blueSoft: '#EFF6FF',
-    input: '#FFFFFF', inputBorder: '#D1D5DB',
-    headerBg: 'rgba(241,245,249,.95)',
-    mono: '#047857',
-  };
-}
 
 const PURITY_LABELS = { '916': '916 · 22K', '833': '833 · 20K', '750': '750 · 18K' };
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
@@ -50,19 +23,51 @@ const EMPTY_FORM = {
   huid: '', weight_grams: '', purity: '', category: '', centre: '', issue_date: getTodayDate(), notes: '',
 };
 
+/* ── Purity pill buttons (amber when selected) ────────────────────────────── */
+function PurityButtons({ value, onChange }) {
+  return (
+    <div className="flex gap-2 flex-wrap">
+      {[['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(value === v ? '' : v)}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
+            value === v
+              ? 'bg-amber-500 border-amber-500 text-white'
+              : 'bg-white border-gray-200 text-gray-700 hover:border-amber-300'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ── Centre pill buttons (emerald when selected) ──────────────────────────── */
+function CentreButtons({ value, onChange }) {
+  return (
+    <div className="flex gap-2 flex-wrap">
+      {CENTRES.map(c => (
+        <button
+          key={c}
+          type="button"
+          onClick={() => onChange(value === c ? '' : c)}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
+            value === c
+              ? 'bg-emerald-600 border-emerald-600 text-white'
+              : 'bg-white border-gray-200 text-gray-700 hover:border-emerald-300'
+          }`}
+        >
+          {CENTRE_LABELS[c]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function HUIDManager() {
-  /* ── Theme ──────────────────────────────────────────────────────────────── */
-  const [mode, setMode] = useState(() => {
-    try { return localStorage.getItem('cc_theme') || 'light'; } catch { return 'light'; }
-  });
-  const t = tok(mode);
-
-  function toggleMode() {
-    const next = mode === 'dark' ? 'light' : 'dark';
-    setMode(next);
-    try { localStorage.setItem('cc_theme', next); } catch {}
-  }
-
   /* ── Data state ─────────────────────────────────────────────────────────── */
   const [entries, setEntries] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -72,23 +77,23 @@ export default function HUIDManager() {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [formErrors, setFormErrors] = useState({});
 
-  // Category autocomplete
+  /* Category autocomplete */
   const [catSuggestions, setCatSuggestions] = useState([]);
   const [showCatDrop, setShowCatDrop] = useState(false);
   const [catHighlight, setCatHighlight] = useState(-1);
   const catRef = useRef(null);
 
-  // Filters
+  /* Filters */
   const [search, setSearch] = useState('');
   const [filterPurity, setFilterPurity] = useState('All');
   const [filterCategory, setFilterCategory] = useState('All');
   const [filterCentre, setFilterCentre] = useState('All');
 
-  // Pagination
+  /* Pagination */
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
 
-  // Edit / delete
+  /* Edit / delete */
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -252,102 +257,44 @@ export default function HUIDManager() {
 
   useEffect(() => { setPage(1); }, [search, filterPurity, filterCategory, filterCentre]);
 
-  /* ── Shared input style ─────────────────────────────────────────────────── */
-  const inputStyle = {
-    width: '100%', background: t.input, border: `1px solid ${t.inputBorder}`,
-    borderRadius: 12, padding: '10px 12px', fontSize: 14, color: t.ink,
-    outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
-  };
-  const labelStyle = { fontSize: 11, fontWeight: 600, color: t.inkMute, marginBottom: 4, display: 'block', textTransform: 'uppercase', letterSpacing: '0.08em' };
-  const errStyle = { fontSize: 11, color: t.danger, marginTop: 3 };
-  const cardStyle = { background: t.card, border: `1px solid ${t.cardBorder}`, borderRadius: 16, overflow: 'hidden' };
-  const btnPrimary = { background: t.accent, color: '#fff', border: 'none', borderRadius: 12, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
-  const btnSecondary = { background: t.ruleSoft, color: t.ink, border: `1px solid ${t.cardBorder}`, borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', flex: 1 };
-
-  /* ── Purity pill buttons ─────────────────────────────────────────────────── */
-  function PurityButtons({ value, onChange }) {
-    return (
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onChange(value === v ? '' : v)}
-            style={{
-              padding: '8px 16px', borderRadius: 12, fontSize: 13, fontWeight: 600,
-              cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
-              background: value === v ? t.amber : t.ruleSoft,
-              color: value === v ? (mode === 'dark' ? '#1F1300' : '#1F1300') : t.inkSoft,
-              border: `1.5px solid ${value === v ? t.amber : t.cardBorder}`,
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  /* ── Centre pill buttons ────────────────────────────────────────────────── */
-  function CentreButtons({ value, onChange }) {
-    return (
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {CENTRES.map(c => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => onChange(value === c ? '' : c)}
-            style={{
-              padding: '8px 16px', borderRadius: 12, fontSize: 13, fontWeight: 600,
-              cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
-              background: value === c ? t.accent : t.ruleSoft,
-              color: value === c ? '#fff' : t.inkSoft,
-              border: `1.5px solid ${value === c ? t.accent : t.cardBorder}`,
-            }}
-          >
-            {CENTRE_LABELS[c]}
-          </button>
-        ))}
-      </div>
-    );
-  }
+  /* ── Shared input class ─────────────────────────────────────────────────── */
+  const inp = 'border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 w-full bg-white';
+  const lbl = 'text-xs font-medium text-gray-500 mb-1 block';
+  const err = 'text-xs text-red-500 mt-1';
 
   /* ── Render ─────────────────────────────────────────────────────────────── */
   return (
     <AppLayout>
-      <div style={{ background: t.bg, minHeight: '100vh', fontFamily: '"Space Grotesk", system-ui, sans-serif', color: t.ink }}>
+      <div className="bg-gray-50 min-h-screen">
 
-        {/* Sticky header */}
-        <div style={{ position: 'sticky', top: 0, zIndex: 10, background: t.headerBg, backdropFilter: 'blur(8px)', borderBottom: `1px solid ${t.rule}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 20 }}>🏷</span>
-          <span style={{ fontWeight: 700, fontSize: 17 }}>HUID Manager</span>
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: t.inkMute }}>{entries.length} entries</span>
-          {/* Theme toggle */}
-          <button
-            onClick={toggleMode}
-            title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            style={{ background: t.ruleSoft, border: `1px solid ${t.cardBorder}`, borderRadius: 8, padding: '5px 10px', color: t.inkMute, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}
-          >
-            {mode === 'dark' ? '☀' : '☾'}
-          </button>
+        {/* ── Desktop header ── */}
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+          <div>
+            <h1 className="font-bold text-gray-900 text-xl">HUID Manager</h1>
+            <p className="text-sm text-gray-500">{entries.length} entries</p>
+          </div>
         </div>
 
-        <div style={{ padding: 16, maxWidth: 640, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* ── Mobile header ── */}
+        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
+          <span className="font-bold text-gray-900 text-base">HUID Manager</span>
+          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{entries.length} entries</span>
+        </div>
+
+        <div className="px-4 py-4 pb-24 md:pb-8 max-w-2xl mx-auto space-y-4">
 
           {/* ── Add Form ── */}
-          <div style={cardStyle}>
-            <div style={{ padding: '12px 16px', borderBottom: `1px solid ${t.rule}` }}>
-              <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em', color: t.accent }}>
-                Add New Entry
-              </span>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+            <div className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+              🏷 Add New Entry
             </div>
-            <form onSubmit={handleAdd} style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <form onSubmit={handleAdd} className="space-y-4">
 
               {/* HUID + Weight */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={labelStyle}>HUID Number *</label>
-                  <div style={{ position: 'relative' }}>
+                  <label className={lbl}>HUID Number *</label>
+                  <div className="relative">
                     <input
                       value={form.huid}
                       onChange={e => {
@@ -357,16 +304,16 @@ export default function HUIDManager() {
                       }}
                       maxLength={6}
                       placeholder="AB1234"
-                      style={{ ...inputStyle, paddingRight: 36, fontFamily: 'monospace', fontWeight: 700 }}
+                      className={`${inp} pr-9 font-mono font-bold`}
                     />
-                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 10, color: t.inkFaint }}>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
                       {form.huid.length}/6
                     </span>
                   </div>
-                  {formErrors.huid && <p style={errStyle}>{formErrors.huid}</p>}
+                  {formErrors.huid && <p className={err}>{formErrors.huid}</p>}
                 </div>
                 <div>
-                  <label style={labelStyle}>Weight (g) *</label>
+                  <label className={lbl}>Weight (g) *</label>
                   <input
                     type="number" step="0.001" min="0.001"
                     value={form.weight_grams}
@@ -375,15 +322,15 @@ export default function HUIDManager() {
                       if (formErrors.weight_grams) setFormErrors(prev => ({ ...prev, weight_grams: null }));
                     }}
                     placeholder="5.250"
-                    style={inputStyle}
+                    className={inp}
                   />
-                  {formErrors.weight_grams && <p style={errStyle}>{formErrors.weight_grams}</p>}
+                  {formErrors.weight_grams && <p className={err}>{formErrors.weight_grams}</p>}
                 </div>
               </div>
 
               {/* Purity */}
               <div>
-                <label style={labelStyle}>Purity *</label>
+                <label className={lbl}>Purity *</label>
                 <PurityButtons
                   value={form.purity}
                   onChange={v => {
@@ -391,33 +338,33 @@ export default function HUIDManager() {
                     if (formErrors.purity) setFormErrors(prev => ({ ...prev, purity: null }));
                   }}
                 />
-                {formErrors.purity && <p style={errStyle}>{formErrors.purity}</p>}
+                {formErrors.purity && <p className={err}>{formErrors.purity}</p>}
               </div>
 
               {/* Date */}
               <div>
-                <label style={labelStyle}>Date *</label>
+                <label className={lbl}>Date *</label>
                 <input
                   type="date"
                   value={form.issue_date}
                   onChange={e => setForm(prev => ({ ...prev, issue_date: e.target.value }))}
-                  style={{ ...inputStyle, colorScheme: mode === 'dark' ? 'dark' : 'light' }}
+                  className={inp}
                 />
-                {formErrors.issue_date && <p style={errStyle}>{formErrors.issue_date}</p>}
+                {formErrors.issue_date && <p className={err}>{formErrors.issue_date}</p>}
               </div>
 
               {/* Hallmarking Centre */}
               <div>
-                <label style={labelStyle}>Hallmarking Centre</label>
+                <label className={lbl}>Hallmarking Centre</label>
                 <CentreButtons
                   value={form.centre}
                   onChange={v => setForm(prev => ({ ...prev, centre: v }))}
                 />
               </div>
 
-              {/* Category */}
-              <div ref={catRef} style={{ position: 'relative' }}>
-                <label style={labelStyle}>Category *</label>
+              {/* Category with autocomplete */}
+              <div ref={catRef} className="relative">
+                <label className={lbl}>Category *</label>
                 <input
                   value={form.category}
                   onChange={e => handleCatInput(e.target.value)}
@@ -425,16 +372,18 @@ export default function HUIDManager() {
                   onFocus={() => { if (form.category.trim() && catSuggestions.length) setShowCatDrop(true); }}
                   placeholder="Rings, Chains, Bangles..."
                   autoComplete="off"
-                  style={inputStyle}
+                  className={inp}
                 />
-                {formErrors.category && <p style={errStyle}>{formErrors.category}</p>}
+                {formErrors.category && <p className={err}>{formErrors.category}</p>}
                 {showCatDrop && catSuggestions.length > 0 && (
-                  <ul style={{ position: 'absolute', zIndex: 20, width: '100%', background: t.card, border: `1px solid ${t.cardBorder}`, borderRadius: 12, marginTop: 4, maxHeight: 144, overflowY: 'auto', boxShadow: '0 8px 24px rgba(0,0,0,.18)', listStyle: 'none', padding: 4, margin: 0 }}>
+                  <ul className="absolute z-20 w-full bg-white border border-gray-200 rounded-xl mt-1 max-h-40 overflow-y-auto shadow-lg list-none p-1 m-0">
                     {catSuggestions.map((cat, i) => (
                       <li
                         key={cat}
                         onMouseDown={() => selectCat(cat)}
-                        style={{ padding: '8px 12px', cursor: 'pointer', borderRadius: 8, fontSize: 13, background: i === catHighlight ? t.accent : 'transparent', color: i === catHighlight ? '#fff' : t.ink }}
+                        className={`px-3 py-2 cursor-pointer text-sm rounded-lg ${
+                          i === catHighlight ? 'bg-emerald-600 text-white' : 'hover:bg-gray-50 text-gray-800'
+                        }`}
                       >
                         {cat}
                       </li>
@@ -445,77 +394,90 @@ export default function HUIDManager() {
 
               {/* Notes */}
               <div>
-                <label style={labelStyle}>Notes (optional)</label>
+                <label className={lbl}>Notes (optional)</label>
                 <input
                   value={form.notes}
                   onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
                   placeholder="Optional notes..."
-                  style={inputStyle}
+                  className={inp}
                 />
               </div>
 
-              <button type="submit" disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>
-                <span style={{ fontSize: 16 }}>+</span>
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                <Plus size={16} />
                 {saving ? 'Adding...' : 'Add HUID Entry'}
               </button>
             </form>
           </div>
 
           {/* ── Filter bar ── */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="bg-white border border-gray-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
             {/* Search */}
-            <div style={{ position: 'relative' }}>
-              <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: t.inkMute, fontSize: 14 }}>🔍</span>
+            <div className="relative">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search HUID number..."
-                style={{ ...inputStyle, paddingLeft: 36 }}
+                className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
               />
             </div>
-            {/* Purity filter buttons */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+
+            {/* Purity filter pills */}
+            <div className="flex gap-2 flex-wrap">
               {[['All', 'All Purities'], ['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
                 <button
                   key={v}
                   type="button"
                   onClick={() => setFilterPurity(v)}
-                  style={{
-                    padding: '7px 14px', borderRadius: 10, fontSize: 12, fontWeight: 600,
-                    cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
-                    background: filterPurity === v ? t.amber : t.ruleSoft,
-                    color: filterPurity === v ? '#1F1300' : t.inkSoft,
-                    border: `1.5px solid ${filterPurity === v ? t.amber : t.cardBorder}`,
-                  }}
+                  className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                    filterPurity === v
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                  }`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            {/* Filter selects */}
-            <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
-              {[
-                { val: filterCentre, set: setFilterCentre, opts: [['All', 'All Centres'], ['VAB', 'VAB'], ['SHREEJI', 'SHREEJI'], ['OTHER', 'Other']] },
-              ].map((f, i) => (
-                <select key={i} value={f.val} onChange={e => f.set(e.target.value)} style={{ ...inputStyle, width: 'auto', flexShrink: 0, padding: '8px 10px', appearance: 'auto' }}>
-                  {f.opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
+
+            {/* Centre filter pills */}
+            <div className="flex gap-2 flex-wrap">
+              {[['All', 'All Centres'], ['VAB', 'VAB'], ['SHREEJI', 'SHREEJI'], ['OTHER', 'Other']].map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setFilterCentre(v)}
+                  className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                    filterCentre === v
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
-              <select
-                value={filterCategory}
-                onChange={e => setFilterCategory(e.target.value)}
-                style={{ ...inputStyle, width: 'auto', flexShrink: 0, padding: '8px 10px', appearance: 'auto' }}
-              >
-                <option value="All">All Categories</option>
-                {categories.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
             </div>
+
+            {/* Category select */}
+            <select
+              value={filterCategory}
+              onChange={e => setFilterCategory(e.target.value)}
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 bg-white w-full"
+            >
+              <option value="All">All Categories</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
 
           {/* ── Loading ── */}
           {loading && (
-            <div style={{ textAlign: 'center', padding: '48px 0', color: t.inkMute, fontSize: 14 }}>
-              Loading HUID entries...
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <span className="text-sm">Loading HUID entries...</span>
             </div>
           )}
 
@@ -523,112 +485,158 @@ export default function HUIDManager() {
           {!loading && (
             <>
               {visible.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '48px 0', color: t.inkMute, fontSize: 14 }}>
+                <div className="text-center py-20 text-gray-400 text-sm">
                   {entries.length === 0
                     ? 'No HUID entries yet. Add your first entry above.'
                     : 'No entries match your filters.'}
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="space-y-2">
                   {visible.map(entry => (
-                    <div key={entry.id} style={cardStyle}>
+                    <div key={entry.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
 
                       {editingId === entry.id && isAdmin ? (
                         /* ── Edit card ── */
-                        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: t.inkMute }}>
+                        <div className="p-4 bg-gray-50 space-y-3">
+                          <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                             Editing {entry.huid}
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <label style={labelStyle}>Weight (g)</label>
-                              <input type="number" step="0.001" min="0.001" value={editForm.weight_grams} onChange={e => setEditForm(p => ({ ...p, weight_grams: e.target.value }))} style={inputStyle} />
+                              <label className={lbl}>Weight (g)</label>
+                              <input
+                                type="number" step="0.001" min="0.001"
+                                value={editForm.weight_grams}
+                                onChange={e => setEditForm(p => ({ ...p, weight_grams: e.target.value }))}
+                                className={inp}
+                              />
                             </div>
-                            <div style={{ gridColumn: 'span 2' }}>
-                              <label style={labelStyle}>Purity</label>
+                            <div className="col-span-2">
+                              <label className={lbl}>Purity</label>
                               <PurityButtons
                                 value={editForm.purity}
                                 onChange={v => setEditForm(p => ({ ...p, purity: v }))}
                               />
                             </div>
                             <div>
-                              <label style={labelStyle}>Category</label>
-                              <input value={editForm.category} onChange={e => setEditForm(p => ({ ...p, category: e.target.value }))} style={inputStyle} />
+                              <label className={lbl}>Category</label>
+                              <input
+                                value={editForm.category}
+                                onChange={e => setEditForm(p => ({ ...p, category: e.target.value }))}
+                                className={inp}
+                              />
                             </div>
                             <div>
-                              <label style={labelStyle}>Date</label>
-                              <input type="date" value={editForm.issue_date} onChange={e => setEditForm(p => ({ ...p, issue_date: e.target.value }))} style={{ ...inputStyle, colorScheme: mode === 'dark' ? 'dark' : 'light' }} />
+                              <label className={lbl}>Date</label>
+                              <input
+                                type="date"
+                                value={editForm.issue_date}
+                                onChange={e => setEditForm(p => ({ ...p, issue_date: e.target.value }))}
+                                className={inp}
+                              />
                             </div>
                           </div>
                           <div>
-                            <label style={labelStyle}>Hallmarking Centre</label>
-                            <CentreButtons value={editForm.centre} onChange={v => setEditForm(p => ({ ...p, centre: v }))} />
+                            <label className={lbl}>Hallmarking Centre</label>
+                            <CentreButtons
+                              value={editForm.centre}
+                              onChange={v => setEditForm(p => ({ ...p, centre: v }))}
+                            />
                           </div>
                           <div>
-                            <label style={labelStyle}>Notes</label>
-                            <input value={editForm.notes} onChange={e => setEditForm(p => ({ ...p, notes: e.target.value }))} style={inputStyle} />
+                            <label className={lbl}>Notes</label>
+                            <input
+                              value={editForm.notes}
+                              onChange={e => setEditForm(p => ({ ...p, notes: e.target.value }))}
+                              className={inp}
+                            />
                           </div>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button onClick={() => saveEdit(entry.id)} style={{ ...btnSecondary, background: t.accent, color: '#fff', border: 'none' }}>Save</button>
-                            <button onClick={cancelEdit} style={btnSecondary}>Cancel</button>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => saveEdit(entry.id)}
+                              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm transition-colors"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={cancelEdit}
+                              className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium py-2 rounded-xl text-sm transition-colors"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </div>
 
                       ) : deleteConfirm === entry.id ? (
                         /* ── Delete confirm ── */
-                        <div style={{ padding: 16, background: t.dangerSoft, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 13, color: t.danger, flex: 1 }}>
+                        <div className="p-4 bg-red-50 flex items-center gap-3 flex-wrap">
+                          <span className="text-sm text-red-700 flex-1">
                             Delete HUID <strong>{entry.huid}</strong>?
                           </span>
-                          <button onClick={() => confirmDelete(entry.id)} style={{ background: t.danger, color: '#fff', border: 'none', borderRadius: 10, padding: '7px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          <button
+                            onClick={() => confirmDelete(entry.id)}
+                            className="bg-red-500 hover:bg-red-600 text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
+                          >
                             Delete
                           </button>
-                          <button onClick={() => setDeleteConfirm(null)} style={btnSecondary}>
+                          <button
+                            onClick={() => setDeleteConfirm(null)}
+                            className="border border-gray-200 text-gray-600 hover:bg-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                          >
                             Cancel
                           </button>
                         </div>
 
                       ) : (
                         /* ── View card ── */
-                        <div style={{ padding: 16 }}>
+                        <div className="p-4">
                           {/* Top: HUID + badges */}
-                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 18, color: t.mono, letterSpacing: '0.08em' }}>
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <span className="font-mono font-bold text-emerald-600 text-lg tracking-wide">
                               {entry.huid}
                             </span>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                              <span style={{ background: t.amberSoft, color: t.amber, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
+                            <div className="flex gap-1.5 flex-wrap justify-end">
+                              <span className="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full text-xs font-semibold">
                                 {PURITY_LABELS[entry.purity] || entry.purity}
                               </span>
                               {entry.centre && (
-                                <span style={{ background: t.blueSoft, color: t.blue, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
+                                <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full text-xs font-semibold">
                                   {CENTRE_LABELS[entry.centre] || entry.centre}
                                 </span>
                               )}
                             </div>
                           </div>
+
                           {/* Middle: weight · category · date */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 13 }}>
-                            <span style={{ fontWeight: 700, color: t.ink }}>{entry.weight_grams}g</span>
-                            <span style={{ color: t.inkFaint }}>·</span>
-                            <span style={{ color: t.inkSoft }}>{entry.category}</span>
-                            <span style={{ color: t.inkFaint }}>·</span>
-                            <span style={{ color: t.inkMute, fontSize: 12 }}>{fmtDate(entry.issue_date)}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-gray-900 text-sm">{entry.weight_grams}g</span>
+                            <span className="text-gray-300">·</span>
+                            <span className="text-gray-500 text-sm">{entry.category}</span>
+                            <span className="text-gray-300">·</span>
+                            <span className="text-gray-400 text-xs">{fmtDate(entry.issue_date)}</span>
                           </div>
+
                           {/* Notes */}
                           {entry.notes && (
-                            <p style={{ fontSize: 12, color: t.inkMute, marginTop: 6, fontStyle: 'italic' }}>
+                            <p className="text-xs text-gray-400 italic mt-1.5">
                               {entry.notes.length > 80 ? entry.notes.slice(0, 80) + '…' : entry.notes}
                             </p>
                           )}
+
                           {/* Admin actions */}
                           {isAdmin && (
-                            <div style={{ display: 'flex', gap: 8, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${t.rule}` }}>
-                              <button onClick={() => startEdit(entry)} style={{ ...btnSecondary, flex: 'unset', padding: '6px 14px', fontSize: 12 }}>
-                                ✎ Edit
+                            <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
+                              <button
+                                onClick={() => startEdit(entry)}
+                                className="text-gray-400 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                              >
+                                <Pencil size={12} /> Edit
                               </button>
-                              <button onClick={() => setDeleteConfirm(entry.id)} style={{ ...btnSecondary, flex: 'unset', padding: '6px 14px', fontSize: 12, color: t.danger, borderColor: t.danger + '44' }}>
-                                🗑 Delete
+                              <button
+                                onClick={() => setDeleteConfirm(entry.id)}
+                                className="text-gray-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                              >
+                                <Trash2 size={12} /> Delete
                               </button>
                             </div>
                           )}
@@ -639,23 +647,23 @@ export default function HUIDManager() {
                 </div>
               )}
 
-              {/* Pagination */}
+              {/* ── Pagination ── */}
               {totalPages > 1 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '8px 0' }}>
+                <div className="flex items-center justify-center gap-4 py-4">
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    style={{ background: t.ruleSoft, border: `1px solid ${t.cardBorder}`, borderRadius: 10, padding: '8px 14px', color: t.ink, cursor: page === 1 ? 'not-allowed' : 'pointer', opacity: page === 1 ? 0.35 : 1, fontFamily: 'inherit', fontSize: 16 }}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
                   >
-                    ‹
+                    <ChevronLeft size={15} /> Prev
                   </button>
-                  <span style={{ fontSize: 13, color: t.inkMute }}>Page {page} of {totalPages}</span>
+                  <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
                   <button
                     onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    style={{ background: t.ruleSoft, border: `1px solid ${t.cardBorder}`, borderRadius: 10, padding: '8px 14px', color: t.ink, cursor: page === totalPages ? 'not-allowed' : 'pointer', opacity: page === totalPages ? 0.35 : 1, fontFamily: 'inherit', fontSize: 16 }}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
                   >
-                    ›
+                    Next <ChevronRight size={15} />
                   </button>
                 </div>
               )}
