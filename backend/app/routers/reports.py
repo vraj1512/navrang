@@ -7,10 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import datetime, timedelta
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now, IST
 from typing import Optional
+from collections import defaultdict
 import logging
 
 from app import database
-from app.dependencies import require_report_access
+from app.dependencies import require_report_access, require_role
+from app.models.user import UserRole
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -353,3 +355,124 @@ async def get_payment_collection_report(
     except Exception as e:
         logging.error(f"Payment collection report failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate report. Please contact support if this persists.")
+
+
+@router.get("/reports/staff-invoice-report")
+@limiter.limit("60/minute")
+async def get_staff_invoice_report(
+    request: Request,
+    period: str = "month",  # "today" | "week" | "month" | "all"
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Admin-only: invoice counts and totals broken down by staff member and firm (NJ vs IE1)."""
+    try:
+        now_ist = datetime.now(IST)
+
+        if period == "today":
+            from_dt = now_ist.replace(hour=0, minute=0, second=0, microsecond=0)
+        elif period == "week":
+            from_dt = now_ist - timedelta(days=7)
+        elif period == "month":
+            from_dt = now_ist.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        else:  # "all"
+            from_dt = None
+
+        from_str = from_dt.isoformat() if from_dt else None
+
+        # Build match stage
+        match_stage = {
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                {"status": {"$ne": "Cancelled"}},
+            ]
+        }
+        if from_str:
+            match_stage["$and"].append({"created_at": {"$gte": from_str}})
+
+        # Aggregate by (created_by, firm)
+        pipeline = [
+            {"$match": match_stage},
+            {"$group": {
+                "_id": {
+                    "created_by": "$created_by",
+                    "firm": {
+                        "$cond": {
+                            "if": {"$eq": ["$firm_id", "IE1"]},
+                            "then": "IE1",
+                            "else": "NJ",
+                        }
+                    },
+                },
+                "count": {"$sum": 1},
+                "total_amount": {"$sum": "$grand_total"},
+                "finalized": {"$sum": {"$cond": [{"$eq": ["$status", "Finalized"]}, 1, 0]}},
+            }},
+            {"$sort": {"_id.created_by": 1}},
+        ]
+
+        cursor = database.db.invoices.aggregate(pipeline)
+        agg_rows = await cursor.to_list(length=None)
+
+        # Build user lookup dict (id or username → {username, full_name, role})
+        users_cursor = database.db.users.find(
+            {"deleted_at": None},
+            {"_id": 1, "username": 1, "full_name": 1, "role": 1},
+        )
+        users_list = await users_cursor.to_list(length=None)
+        user_map = {}
+        for u in users_list:
+            uid = str(u.get("_id", ""))
+            uname = u.get("username", "")
+            info = {
+                "username": uname,
+                "full_name": u.get("full_name", uname or uid),
+                "role": u.get("role", "staff"),
+            }
+            if uid:
+                user_map[uid] = info
+            if uname:
+                user_map[uname] = info
+
+        # Pivot into per-staff rows
+        staff_data = defaultdict(lambda: {
+            "nj": {"count": 0, "total": 0.0, "finalized": 0},
+            "ie1": {"count": 0, "total": 0.0, "finalized": 0},
+        })
+
+        for row in agg_rows:
+            cb = row["_id"].get("created_by") or "unknown"
+            firm = row["_id"].get("firm", "NJ").lower()  # "nj" or "ie1"
+            staff_data[cb][firm]["count"] += row["count"]
+            staff_data[cb][firm]["total"] += round(row["total_amount"], 2)
+            staff_data[cb][firm]["finalized"] += row["finalized"]
+
+        result_rows = []
+        for cb, data in staff_data.items():
+            user_info = user_map.get(cb, {"username": cb, "full_name": cb, "role": "staff"})
+            total_count = data["nj"]["count"] + data["ie1"]["count"]
+            total_amount = round(data["nj"]["total"] + data["ie1"]["total"], 2)
+            result_rows.append({
+                "created_by": cb,
+                "username": user_info["username"],
+                "full_name": user_info["full_name"],
+                "role": user_info["role"],
+                "nj": data["nj"],
+                "ie1": data["ie1"],
+                "total_count": total_count,
+                "total_amount": total_amount,
+            })
+
+        # Sort by total count descending
+        result_rows.sort(key=lambda r: r["total_count"], reverse=True)
+
+        return {
+            "period": period,
+            "from_date": from_str,
+            "rows": result_rows,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Staff invoice report failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate staff invoice report.")
