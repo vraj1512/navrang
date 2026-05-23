@@ -14,10 +14,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
-# Install mongodump (MongoDB Database Tools) for the Backup Now button
-RUN curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | gpg --dearmor -o /usr/share/keyrings/mongodb-server-8.0.gpg \
-    && echo "deb [ arch=arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/debian bookworm/mongodb-org/8.0 main" > /etc/apt/sources.list.d/mongodb-org-8.0.list \
-    && apt-get update && apt-get install -y --no-install-recommends mongodb-database-tools \
+# Install mongodump (MongoDB Database Tools) for the Backup Now button.
+# MongoDB's apt repo does NOT publish mongodb-database-tools for Debian arm64,
+# so we download the official .deb directly from MongoDB's CDN.
+ARG MONGODB_TOOLS_VERSION=100.10.0
+RUN ARCH=$(dpkg --print-architecture) \
+    && case "$ARCH" in \
+         arm64) TOOLS_DEB="mongodb-database-tools-debian12-arm64-${MONGODB_TOOLS_VERSION}.deb" ;; \
+         amd64) TOOLS_DEB="mongodb-database-tools-debian12-x86_64-${MONGODB_TOOLS_VERSION}.deb" ;; \
+         *) echo "Unsupported architecture: $ARCH" && exit 1 ;; \
+       esac \
+    && curl -fsSL "https://fastdl.mongodb.org/tools/db/${TOOLS_DEB}" -o /tmp/mongo-tools.deb \
+    && apt-get update && apt-get install -y --no-install-recommends /tmp/mongo-tools.deb \
+    && rm /tmp/mongo-tools.deb \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
