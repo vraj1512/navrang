@@ -478,6 +478,18 @@ async def create_database_indexes():
         await safe_create_index(db.challans, "status", name="idx_challans_status")
         await safe_create_index(db.challans, "delivery_token", sparse=True, name="idx_challans_token")
 
+        # HUID entries collection
+        await safe_create_index(db.huid_entries, "id", unique=True, name="idx_huid_entries_id")
+        await safe_create_index(
+            db.huid_entries, "huid", unique=True, name="idx_huid_entries_huid",
+            partialFilterExpression={"deleted_at": None}
+        )
+        await safe_create_index(db.huid_entries, "purity", name="idx_huid_entries_purity")
+        await safe_create_index(db.huid_entries, "category", name="idx_huid_entries_category")
+        await safe_create_index(db.huid_entries, "issue_date", name="idx_huid_entries_issue_date")
+        await safe_create_index(db.huid_entries, "created_at", name="idx_huid_entries_created_at")
+        await safe_create_index(db.huid_entries, "deleted_at", name="idx_huid_entries_deleted_at")
+
         logging.info("Database indexes created successfully")
 
     except Exception as e:
