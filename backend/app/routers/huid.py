@@ -78,6 +78,20 @@ async def list_categories(
     return categories
 
 
+@router.get("/check/{huid}")
+async def check_huid_exists(
+    huid: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+):
+    """Check if a HUID already exists among non-deleted entries. Used for real-time duplicate detection."""
+    normalized = huid.upper()
+    existing = await database.db.huid_entries.find_one(
+        {"huid": normalized, "deleted_at": None},
+        {"_id": 0, "id": 1},
+    )
+    return {"exists": existing is not None, "huid": normalized}
+
+
 @router.post("", status_code=201)
 @limiter.limit("30/minute")
 async def create_huid_entry(
