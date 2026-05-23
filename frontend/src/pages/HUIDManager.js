@@ -40,6 +40,12 @@ function getTodayDate() {
   return new Date().toISOString().split('T')[0];
 }
 
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}-${m}-${y}`;
+}
+
 const EMPTY_FORM = {
   huid: '', weight_grams: '', purity: '', category: '', centre: '', issue_date: getTodayDate(), notes: '',
 };
@@ -258,6 +264,30 @@ export default function HUIDManager() {
   const btnPrimary = { background: t.accent, color: '#fff', border: 'none', borderRadius: 12, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
   const btnSecondary = { background: t.ruleSoft, color: t.ink, border: `1px solid ${t.cardBorder}`, borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', flex: 1 };
 
+  /* ── Purity pill buttons ─────────────────────────────────────────────────── */
+  function PurityButtons({ value, onChange }) {
+    return (
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {[['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => onChange(value === v ? '' : v)}
+            style={{
+              padding: '8px 16px', borderRadius: 12, fontSize: 13, fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
+              background: value === v ? t.amber : t.ruleSoft,
+              color: value === v ? (mode === 'dark' ? '#1F1300' : '#1F1300') : t.inkSoft,
+              border: `1.5px solid ${value === v ? t.amber : t.cardBorder}`,
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   /* ── Centre pill buttons ────────────────────────────────────────────────── */
   function CentreButtons({ value, onChange }) {
     return (
@@ -351,35 +381,29 @@ export default function HUIDManager() {
                 </div>
               </div>
 
-              {/* Purity + Date */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={labelStyle}>Purity *</label>
-                  <select
-                    value={form.purity}
-                    onChange={e => {
-                      setForm(prev => ({ ...prev, purity: e.target.value }));
-                      if (formErrors.purity) setFormErrors(prev => ({ ...prev, purity: null }));
-                    }}
-                    style={{ ...inputStyle, appearance: 'auto' }}
-                  >
-                    <option value="">Select purity</option>
-                    <option value="916">916 (22K)</option>
-                    <option value="833">833 (20K)</option>
-                    <option value="750">750 (18K)</option>
-                  </select>
-                  {formErrors.purity && <p style={errStyle}>{formErrors.purity}</p>}
-                </div>
-                <div>
-                  <label style={labelStyle}>Date *</label>
-                  <input
-                    type="date"
-                    value={form.issue_date}
-                    onChange={e => setForm(prev => ({ ...prev, issue_date: e.target.value }))}
-                    style={{ ...inputStyle, colorScheme: mode === 'dark' ? 'dark' : 'light' }}
-                  />
-                  {formErrors.issue_date && <p style={errStyle}>{formErrors.issue_date}</p>}
-                </div>
+              {/* Purity */}
+              <div>
+                <label style={labelStyle}>Purity *</label>
+                <PurityButtons
+                  value={form.purity}
+                  onChange={v => {
+                    setForm(prev => ({ ...prev, purity: v }));
+                    if (formErrors.purity) setFormErrors(prev => ({ ...prev, purity: null }));
+                  }}
+                />
+                {formErrors.purity && <p style={errStyle}>{formErrors.purity}</p>}
+              </div>
+
+              {/* Date */}
+              <div>
+                <label style={labelStyle}>Date *</label>
+                <input
+                  type="date"
+                  value={form.issue_date}
+                  onChange={e => setForm(prev => ({ ...prev, issue_date: e.target.value }))}
+                  style={{ ...inputStyle, colorScheme: mode === 'dark' ? 'dark' : 'light' }}
+                />
+                {formErrors.issue_date && <p style={errStyle}>{formErrors.issue_date}</p>}
               </div>
 
               {/* Hallmarking Centre */}
@@ -449,10 +473,28 @@ export default function HUIDManager() {
                 style={{ ...inputStyle, paddingLeft: 36 }}
               />
             </div>
+            {/* Purity filter buttons */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[['All', 'All Purities'], ['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setFilterPurity(v)}
+                  style={{
+                    padding: '7px 14px', borderRadius: 10, fontSize: 12, fontWeight: 600,
+                    cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
+                    background: filterPurity === v ? t.amber : t.ruleSoft,
+                    color: filterPurity === v ? '#1F1300' : t.inkSoft,
+                    border: `1.5px solid ${filterPurity === v ? t.amber : t.cardBorder}`,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {/* Filter selects */}
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
               {[
-                { val: filterPurity, set: setFilterPurity, opts: [['All', 'All Purities'], ['916', '916 (22K)'], ['833', '833 (20K)'], ['750', '750 (18K)']] },
                 { val: filterCentre, set: setFilterCentre, opts: [['All', 'All Centres'], ['VAB', 'VAB'], ['SHREEJI', 'SHREEJI'], ['OTHER', 'Other']] },
               ].map((f, i) => (
                 <select key={i} value={f.val} onChange={e => f.set(e.target.value)} style={{ ...inputStyle, width: 'auto', flexShrink: 0, padding: '8px 10px', appearance: 'auto' }}>
@@ -502,13 +544,12 @@ export default function HUIDManager() {
                               <label style={labelStyle}>Weight (g)</label>
                               <input type="number" step="0.001" min="0.001" value={editForm.weight_grams} onChange={e => setEditForm(p => ({ ...p, weight_grams: e.target.value }))} style={inputStyle} />
                             </div>
-                            <div>
+                            <div style={{ gridColumn: 'span 2' }}>
                               <label style={labelStyle}>Purity</label>
-                              <select value={editForm.purity} onChange={e => setEditForm(p => ({ ...p, purity: e.target.value }))} style={{ ...inputStyle, appearance: 'auto' }}>
-                                <option value="916">916 (22K)</option>
-                                <option value="833">833 (20K)</option>
-                                <option value="750">750 (18K)</option>
-                              </select>
+                              <PurityButtons
+                                value={editForm.purity}
+                                onChange={v => setEditForm(p => ({ ...p, purity: v }))}
+                              />
                             </div>
                             <div>
                               <label style={labelStyle}>Category</label>
@@ -572,7 +613,7 @@ export default function HUIDManager() {
                             <span style={{ color: t.inkFaint }}>·</span>
                             <span style={{ color: t.inkSoft }}>{entry.category}</span>
                             <span style={{ color: t.inkFaint }}>·</span>
-                            <span style={{ color: t.inkMute, fontSize: 12 }}>{entry.issue_date}</span>
+                            <span style={{ color: t.inkMute, fontSize: 12 }}>{fmtDate(entry.issue_date)}</span>
                           </div>
                           {/* Notes */}
                           {entry.notes && (
