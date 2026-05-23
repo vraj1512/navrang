@@ -51,11 +51,27 @@ def _build_firm_filter(firm_id: str) -> dict:
 
 
 def _to_api_url(raw_url: str) -> Optional[str]:
-    """Convert a stored R2 value (key or full URL) to the /api/images/{key} path."""
+    """Convert a stored R2 value (key or full URL) to the /api/images/{key} path.
+
+    Three stored formats are handled:
+      • /api/images/{key}          — new format (returned by /upload since security fix)
+      • https://pub-xxx.r2.dev/key — standard R2 public URL
+      • https://custom.domain/key  — custom CDN domain (older records)
+    """
     if not raw_url:
         return None
+    # New-format: images uploaded via /upload already return "/api/images/{key}".
+    # Wrapping again would produce "/api/images//api/images/..." (broken double path).
+    if raw_url.startswith("/api/images/"):
+        return raw_url
     try:
         key = extract_r2_key_from_url(raw_url)
+        # If extraction failed (custom domain / unrecognised HTTPS format), fall back
+        # to urlparse path extraction so older records remain accessible in the gallery.
+        if key and key.startswith("http"):
+            from urllib.parse import urlparse
+            bare = urlparse(key).path.lstrip("/")
+            return f"/api/images/{bare}" if bare else None
         return f"/api/images/{key}" if key else None
     except Exception as exc:
         logging.warning(f"r2_images: key extraction failed for '{raw_url}': {exc}")
@@ -68,11 +84,11 @@ def _normalize_key(raw: str) -> Optional[str]:
     Handles:
       • Full R2 URLs:     https://pub-xxx.r2.dev/uploads/foo.jpg  → uploads/foo.jpg
       • API proxy paths:  /api/images/uploads/foo.jpg             → uploads/foo.jpg
+      • Custom domain:    https://images.nj.zexus.co/foo.jpg      → foo.jpg
       • Bare keys:        uploads/foo.jpg                         → uploads/foo.jpg
 
-    Returns None for unrecognised formats (R2-SEC-004): an unrecognised URL means
-    we cannot confirm the file is unreferenced, so we skip it rather than risk
-    classifying a live image as orphaned and allowing it to be deleted.
+    Returns None only when we truly cannot extract a key and it would be unsafe
+    to classify the file as unreferenced (R2-SEC-004).
     """
     if not raw:
         return None
@@ -80,9 +96,15 @@ def _normalize_key(raw: str) -> Optional[str]:
         return raw[len("/api/images/"):]
     try:
         key = extract_r2_key_from_url(raw)
-        # If extraction returned the original full URL unchanged, parsing failed.
-        # Treat as unknown — return None so the caller skips it safely.
+        # If extraction returned the original full URL unchanged, the URL uses a
+        # custom domain (e.g. https://images.nj.zexus.co/...) that extract_r2_key
+        # doesn't recognise. Fall back to urlparse path extraction to avoid
+        # classifying legitimately-linked images as orphaned (false positives).
         if key and key.startswith("http"):
+            from urllib.parse import urlparse
+            bare = urlparse(key).path.lstrip("/")
+            if bare:
+                return bare
             logging.warning(f"r2_images: unrecognised URL format, skipping: {raw!r}")
             return None
         return key or None
@@ -189,6 +211,24 @@ async def _collect_all_referenced_keys() -> set:
     ):
         for url in chg.get("images") or []:
             _add(url)                        # ← was missing
+
+    # ── Pending approvals ─────────────────────────────────────────────────────
+    # Voucher and jewellery-item photos uploaded during staff approval submissions
+    # live only in this collection until the approval is actioned (approved →
+    # images move to jewellery_entries; rejected → images deleted by cleanup_rejected
+    # in approvals.py). PENDING approvals are not covered by any other scan,
+    # so omitting this caused their images to appear as orphaned.
+    async for approval in database.db.pending_approvals.find(
+        {}, {"data.voucher_image": 1, "data.voucher_images": 1, "data.items": 1, "_id": 0}
+    ):
+        data = approval.get("data") or {}
+        _add(data.get("voucher_image", ""))
+        for url in data.get("voucher_images") or []:
+            _add(url)
+        for item in data.get("items") or []:
+            _add(item.get("jewellery_image", ""))
+            for url in item.get("jewellery_images") or []:
+                _add(url)
 
     return keys
 
