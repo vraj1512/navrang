@@ -74,6 +74,9 @@ from .settings import router as settings_router
 # 🖼️ R2 IMAGE GALLERY
 from .r2_images import router as r2_images_router
 
+# 🏅 HUID MANAGER
+from .huid import router as huid_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -129,4 +132,6 @@ __all__ = [
     "settings_router",
     # R2 IMAGE GALLERY
     "r2_images_router",
+    # HUID MANAGER
+    "huid_router",
 ]
