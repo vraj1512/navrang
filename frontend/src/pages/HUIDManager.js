@@ -88,6 +88,9 @@ export default function HUIDManager() {
   const [filterPurity, setFilterPurity] = useState('All');
   const [filterCategory, setFilterCategory] = useState('All');
   const [filterCentre, setFilterCentre] = useState('All');
+  const [filterWeight, setFilterWeight] = useState('');
+  const [filterWeightOp, setFilterWeightOp] = useState('');   // '<' | '=' | '>'
+  const [sortOrder, setSortOrder] = useState('weight_asc');   // 'weight_asc' | 'weight_desc' | 'date_desc'
 
   /* Pagination */
   const [page, setPage] = useState(1);
@@ -247,17 +250,32 @@ export default function HUIDManager() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  /* ── Filter + paginate ──────────────────────────────────────────────────── */
+  /* ── Filter + sort + paginate ───────────────────────────────────────────── */
+  const wVal = parseFloat(filterWeight);
   const filtered = entries
     .filter(e => filterPurity === 'All' || e.purity === filterPurity)
     .filter(e => filterCategory === 'All' || e.category === filterCategory)
     .filter(e => filterCentre === 'All' || e.centre === filterCentre)
-    .filter(e => (e.huid || '').includes(search.toUpperCase()));
+    .filter(e => (e.huid || '').includes(search.toUpperCase()))
+    .filter(e => {
+      if (!filterWeightOp || !filterWeight || isNaN(wVal)) return true;
+      const w = parseFloat(e.weight_grams);
+      if (filterWeightOp === '<') return w < wVal;
+      if (filterWeightOp === '>') return w > wVal;
+      if (filterWeightOp === '=') return Math.abs(w - wVal) < 0.001;
+      return true;
+    });
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sorted = [...filtered].sort((a, b) => {
+    if (sortOrder === 'weight_asc')  return a.weight_grams - b.weight_grams;
+    if (sortOrder === 'weight_desc') return b.weight_grams - a.weight_grams;
+    return (b.issue_date || '').localeCompare(a.issue_date || ''); // date_desc
+  });
 
-  useEffect(() => { setPage(1); }, [search, filterPurity, filterCategory, filterCentre]);
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const visible = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  useEffect(() => { setPage(1); }, [search, filterPurity, filterCategory, filterCentre, filterWeight, filterWeightOp, sortOrder]);
 
   /* ── Shared input class ─────────────────────────────────────────────────── */
   const inp = 'border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 w-full bg-white';
@@ -474,6 +492,80 @@ export default function HUIDManager() {
               <option value="All">All Categories</option>
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
+
+            {/* Weight filter */}
+            <div>
+              <p className="text-xs font-medium text-gray-500 mb-2">Filter by Weight (g)</p>
+              <div className="flex items-center gap-2">
+                {/* Operator buttons */}
+                {[['<', 'Less than'], ['=', 'Equal to'], ['>', 'More than']].map(([op, title]) => (
+                  <button
+                    key={op}
+                    type="button"
+                    title={title}
+                    onClick={() => setFilterWeightOp(filterWeightOp === op ? '' : op)}
+                    className={`w-10 h-10 rounded-xl text-base font-bold border transition-colors flex-shrink-0 ${
+                      filterWeightOp === op
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-white border-gray-200 text-gray-500 hover:border-emerald-300'
+                    }`}
+                  >
+                    {op}
+                  </button>
+                ))}
+                {/* Weight input */}
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={filterWeight}
+                  onChange={e => setFilterWeight(e.target.value)}
+                  placeholder="e.g. 5.000"
+                  className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
+                />
+                {/* Clear weight filter */}
+                {(filterWeight || filterWeightOp) && (
+                  <button
+                    type="button"
+                    onClick={() => { setFilterWeight(''); setFilterWeightOp(''); }}
+                    className="text-xs text-gray-400 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              {filterWeightOp && filterWeight && !isNaN(parseFloat(filterWeight)) && (
+                <p className="text-xs text-emerald-600 mt-1.5 font-medium">
+                  Showing entries {filterWeightOp === '<' ? 'lighter than' : filterWeightOp === '>' ? 'heavier than' : 'exactly'} {parseFloat(filterWeight).toFixed(3)}g
+                  {' '}— {filtered.length} result{filtered.length !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+
+            {/* Sort order */}
+            <div>
+              <p className="text-xs font-medium text-gray-500 mb-2">Sort by Weight</p>
+              <div className="flex gap-2 flex-wrap">
+                {[
+                  ['weight_asc',  '1g → 100g', '↑'],
+                  ['weight_desc', '100g → 1g', '↓'],
+                  ['date_desc',   'Newest first', '📅'],
+                ].map(([val, label, icon]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setSortOrder(val)}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                      sortOrder === val
+                        ? 'bg-slate-800 text-white'
+                        : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span>{icon}</span> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* ── Loading ── */}
