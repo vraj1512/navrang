@@ -4,6 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ---
 
+## ⚠️ MANDATORY DEPLOYMENT WORKFLOW — NEVER SKIP
+
+**ALL code changes MUST follow this exact sequence:**
+
+1. **Make changes locally** on Mac (in `/Users/vrajanandpara/Documents/GitHub/navrang`)
+2. **Validate** — run `ast.parse` on any `.py` file, brace-balance check on any `.js` file
+3. **Commit locally** — `git commit -m "..."`
+4. **User pushes to GitHub** — `git push` (Claude cannot push; safety hook blocks it)
+5. **Pull on Oracle VPS** — `ssh -i ~/Downloads/ssh-key-2026-03-22.key ubuntu@140.245.215.236`
+   ```bash
+   cd ~/navrang && git pull
+   ```
+6. **Build and deploy on VPS** — frontend-only or full depending on what changed:
+   ```bash
+   # Frontend-only change:
+   docker compose build --no-cache frontend && docker compose up -d
+   # Backend-only change:
+   docker compose build --no-cache backend && docker compose up -d
+   # Both changed:
+   docker compose build --no-cache && docker compose up -d
+   ```
+7. **Verify** — `docker compose logs --tail=50 backend` to confirm no startup errors
+
+**VPS SSH access:** `ssh -i ~/Downloads/ssh-key-2026-03-22.key ubuntu@140.245.215.236`
+**MongoDB container:** `nj-mongodb` (NOT `nj-mongo`)
+**DB name:** `navratna_production` (from `MONGO_URL` in `~/navrang/.env`)
+
+---
+
 ## ⚠️ PRODUCTION SAFETY — READ BEFORE EVERY CHANGE
 
 **This app is LIVE with real gold (~₹8+ crore) and real money transactions. Every git push goes directly to production. There is no staging environment.**

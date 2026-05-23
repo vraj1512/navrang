@@ -111,8 +111,10 @@ export default function HUIDManager() {
         get('/huid-entries', { params: { page_size: 500 } }),
         get('/huid-entries/categories'),
       ]);
-      setEntries(entriesRes.entries || []);
-      setCategories(Array.isArray(catsRes) ? catsRes : []);
+      const eData = entriesRes.data || entriesRes;
+      const cData = catsRes.data || catsRes;
+      setEntries(eData.entries || []);
+      setCategories(Array.isArray(cData) ? cData : []);
     } catch {
       toast.error('Failed to load HUID entries');
     } finally {
@@ -149,8 +151,8 @@ export default function HUIDManager() {
         issue_date: form.issue_date,
         notes: form.notes.trim() || null,
       };
-      const created = await post('/huid-entries', payload);
-      const newEntry = created.data || created;
+      const createdRes = await post('/huid-entries', payload);
+      const newEntry = createdRes.data || createdRes;
       setEntries(prev => [newEntry, ...prev]);
       if (payload.category && !categories.includes(payload.category))
         setCategories(prev => [...prev, payload.category].sort());
@@ -187,8 +189,8 @@ export default function HUIDManager() {
         issue_date: editForm.issue_date,
         notes: editForm.notes || null,
       };
-      const res = await put(`/huid-entries/${id}`, payload);
-      const updated = res.data || res;
+      const updatedRes = await put(`/huid-entries/${id}`, payload);
+      const updated = updatedRes.data || updatedRes;
       setEntries(prev => prev.map(e => e.id === id ? { ...e, ...updated } : e));
       setEditingId(null);
       toast.success('Entry updated');
