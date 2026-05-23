@@ -92,6 +92,8 @@ const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 // 💰 Cash Flow Module
 const CashFlow = lazy(() => import("./pages/CashFlow"));
 
+const StaffInvoiceReport = lazy(() => import("./pages/StaffInvoiceReport"));
+
 // 🚚 Parcel Delivery Module
 const ParcelDelivery = lazy(() => import("./pages/ParcelDelivery"));
 
@@ -398,6 +400,16 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['reports']}>
                   <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Staff Invoice Report - Admin Only */}
+            <Route
+              path="/staff-report"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <StaffInvoiceReport />
                 </ProtectedRoute>
               }
             />

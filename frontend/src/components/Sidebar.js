@@ -93,7 +93,14 @@ const navConfig = [
       { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
     ],
   },
-  { label: 'Reports', icon: BarChart2, path: '/reports', module: 'reports' },
+  {
+    label: 'Reports',
+    icon: BarChart2,
+    children: [
+      { label: 'Overview', icon: BarChart2, path: '/reports', module: 'reports' },
+      { label: 'Staff Invoices', icon: Users, path: '/staff-report', adminOnly: true },
+    ],
+  },
   { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
   { label: 'Settings', icon: Settings, path: '/settings' },
