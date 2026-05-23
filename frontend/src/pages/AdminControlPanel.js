@@ -39,13 +39,16 @@ export default function AdminControlPanel() {
     if (!window.confirm('Create a backup now? This may take a few moments depending on data size.')) return;
     setBackingUp(true);
     try {
-      await post('/system/backup', {});
-      toast.success('Backup created successfully');
+      const resp = await post('/system/backup', {});
+      const d = resp.data || {};
+      const label = d.size_mb != null ? ` (${d.size_mb} MB)` : '';
+      toast.success(`Backup saved${label} — ${d.filename || ''}`);
       // refresh metrics
       const r = await get('/system/health').catch(() => ({ data: {} }));
       setMetrics(r.data || {});
-    } catch {
-      toast.error('Failed to create backup');
+    } catch (err) {
+      const detail = err?.response?.data?.detail || 'Failed to create backup';
+      toast.error(detail);
     } finally {
       setBackingUp(false);
     }

@@ -268,45 +268,50 @@ async def system_health_metrics(_: dict = Depends(require_role([UserRole.ADMIN])
 
 @router.post("/system/backup")
 async def create_system_backup(
-    background_tasks: BackgroundTasks,
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
-    Trigger a database backup (mongodump).
-    Runs in background to avoid blocking.
+    Trigger a database backup via mongodump.
+    Runs synchronously so the frontend gets the real outcome (success + file size, or error).
     """
     import subprocess
     import os
+    from fastapi import HTTPException
+    from app.config import Config
 
-    backup_dir = os.path.join(os.path.dirname(__file__), "..", "..", "backups")
+    backup_dir = "/app/backups"
     os.makedirs(backup_dir, exist_ok=True)
 
     timestamp = get_ist_now().strftime("%Y%m%d_%H%M%S")
-    backup_path = os.path.join(backup_dir, f"backup_{timestamp}")
+    archive_name = f"navrang-{timestamp}.gz"
+    backup_path = os.path.join(backup_dir, archive_name)
 
-    def run_backup():
-        try:
-            from app.config import Config
-            mongo_url = Config.MONGO_URL
-            db_name = Config.DB_NAME
+    cmd = [
+        "mongodump",
+        f"--uri={Config.MONGO_URL}",
+        f"--archive={backup_path}",
+        "--gzip",
+    ]
 
-            cmd = [
-                "mongodump",
-                f"--uri={mongo_url}",
-                f"--db={db_name}",
-                f"--out={backup_path}"
-            ]
-            subprocess.run(cmd, timeout=300, capture_output=True, check=True)
-            logging.info(f"Backup completed: {backup_path}")
-        except FileNotFoundError:
-            logging.warning("mongodump not found — backup skipped (install mongo-tools)")
-        except Exception as e:
-            logging.error(f"Backup failed: {e}")
-
-    background_tasks.add_task(run_backup)
-
-    return {
-        "message": "Backup started",
-        "backup_path": backup_path,
-        "timestamp": get_ist_now_isoformat()
-    }
+    try:
+        subprocess.run(cmd, timeout=300, capture_output=True, text=True, check=True)
+        size_mb = round(os.path.getsize(backup_path) / (1024 * 1024), 2)
+        logging.info(f"Backup completed: {backup_path} ({size_mb} MB)")
+        return {
+            "message": "Backup created successfully",
+            "filename": archive_name,
+            "size_mb": size_mb,
+            "timestamp": get_ist_now_isoformat(),
+        }
+    except FileNotFoundError:
+        logging.error("mongodump not found in container")
+        raise HTTPException(status_code=500, detail="mongodump not found — rebuild the backend container")
+    except subprocess.CalledProcessError as e:
+        err = (e.stderr or "")[:300]
+        logging.error(f"Backup failed: {err}")
+        raise HTTPException(status_code=500, detail=f"Backup failed: {err}")
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Backup timed out after 5 minutes")
+    except Exception as e:
+        logging.error(f"Backup error: {e}")
+        raise HTTPException(status_code=500, detail="Backup failed unexpectedly")
