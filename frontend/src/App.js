@@ -81,6 +81,7 @@ const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
 // 🏦 Inventory
 const GoldInventory = lazy(() => import("./pages/GoldInventory"));
+const HUIDManager = lazy(() => import("./pages/HUIDManager"));
 
 // 🔧 Admin Tools - NEW MODULES
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
@@ -559,6 +560,16 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['inventory']}>
                   <GoldInventory />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* HUID Manager */}
+            <Route
+              path="/huid-manager"
+              element={
+                <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['huid']}>
+                  <HUIDManager />
                 </ProtectedRoute>
               }
             />

@@ -33,6 +33,7 @@ import {
   ShieldCheck,
   Calculator,
   Truck,
+  Tag,
 } from 'lucide-react';
 
 // Sidebar nav — restored to owner-curated layout (commit 834a5b6).
@@ -89,6 +90,7 @@ const navConfig = [
       { label: 'Ledger', icon: BookOpen, path: '/ledger', module: 'ledger' },
       { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement', module: 'settlements' },
       { label: 'Returns', icon: RotateCcw, path: '/supplier-returns', module: 'settlements' },
+      { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
     ],
   },
   { label: 'Reports', icon: BarChart2, path: '/reports', module: 'reports' },
