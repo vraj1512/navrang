@@ -24,9 +24,9 @@ const EMPTY_FORM = {
 };
 
 /* ── Purity pill buttons (amber when selected) ────────────────────────────── */
-function PurityButtons({ value, onChange }) {
+function PurityButtons({ value, onChange, disabled = false }) {
   return (
-    <div className="flex gap-2 flex-wrap">
+    <div className={`flex gap-2 flex-wrap ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
       {[['916', '916 · 22K'], ['833', '833 · 20K'], ['750', '750 · 18K']].map(([v, label]) => (
         <button
           key={v}
@@ -46,9 +46,9 @@ function PurityButtons({ value, onChange }) {
 }
 
 /* ── Centre pill buttons (emerald when selected) ──────────────────────────── */
-function CentreButtons({ value, onChange }) {
+function CentreButtons({ value, onChange, disabled = false }) {
   return (
-    <div className="flex gap-2 flex-wrap">
+    <div className={`flex gap-2 flex-wrap ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
       {CENTRES.map(c => (
         <button
           key={c}
@@ -73,6 +73,10 @@ export default function HUIDManager() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  /* HUID duplicate detection */
+  const [huidStatus, setHuidStatus] = useState(null); // null | 'checking' | 'new' | 'duplicate'
+  const huidCheckTimer = useRef(null);
 
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [formErrors, setFormErrors] = useState({});
@@ -250,6 +254,9 @@ export default function HUIDManager() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Cleanup HUID check timer on unmount
+  useEffect(() => () => clearTimeout(huidCheckTimer.current), []);
+
   /* ── Filter + sort + paginate ───────────────────────────────────────────── */
   const wVal = parseFloat(filterWeight);
   const filtered = entries
@@ -278,7 +285,11 @@ export default function HUIDManager() {
   useEffect(() => { setPage(1); }, [search, filterPurity, filterCategory, filterCentre, filterWeight, filterWeightOp, sortOrder]);
 
   /* ── Shared input class ─────────────────────────────────────────────────── */
+  // All fields except HUID are locked until HUID is confirmed as new
+  const fieldsLocked = huidStatus !== 'new';
+
   const inp = 'border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 w-full bg-white';
+  const inpLocked = `${inp} opacity-40 bg-gray-50 cursor-not-allowed`;
   const lbl = 'text-xs font-medium text-gray-500 mb-1 block';
   const err = 'text-xs text-red-500 mt-1';
 
@@ -321,6 +332,23 @@ export default function HUIDManager() {
                         const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
                         setForm(prev => ({ ...prev, huid: v }));
                         if (formErrors.huid) setFormErrors(prev => ({ ...prev, huid: null }));
+
+                        // Reset check state on every change
+                        setHuidStatus(null);
+                        clearTimeout(huidCheckTimer.current);
+
+                        if (v.length === 6) {
+                          setHuidStatus('checking');
+                          huidCheckTimer.current = setTimeout(async () => {
+                            try {
+                              const res = await get(`/huid-entries/check/${v}`);
+                              const d = res.data || res;
+                              setHuidStatus(d.exists ? 'duplicate' : 'new');
+                            } catch {
+                              setHuidStatus(null); // silent fail — let user proceed
+                            }
+                          }, 400);
+                        }
                       }}
                       maxLength={6}
                       placeholder="AB1234"
@@ -330,6 +358,22 @@ export default function HUIDManager() {
                       {form.huid.length}/6
                     </span>
                   </div>
+                  {/* Duplicate check status */}
+                  {huidStatus === 'checking' && (
+                    <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                      <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-300 border-t-emerald-500 animate-spin" />
+                      Checking...
+                    </p>
+                  )}
+                  {huidStatus === 'new' && (
+                    <p className="text-xs text-emerald-600 font-semibold mt-1">✓ New — ready to add</p>
+                  )}
+                  {huidStatus === 'duplicate' && (
+                    <p className="text-xs text-red-500 font-semibold mt-1">✗ Already exists in system</p>
+                  )}
+                  {!huidStatus && form.huid.length > 0 && form.huid.length < 6 && (
+                    <p className="text-xs text-gray-400 mt-1">Enter all 6 characters to continue</p>
+                  )}
                   {formErrors.huid && <p className={err}>{formErrors.huid}</p>}
                 </div>
                 <div>
@@ -337,12 +381,13 @@ export default function HUIDManager() {
                   <input
                     type="number" step="0.001" min="0.001"
                     value={form.weight_grams}
+                    disabled={fieldsLocked}
                     onChange={e => {
                       setForm(prev => ({ ...prev, weight_grams: e.target.value }));
                       if (formErrors.weight_grams) setFormErrors(prev => ({ ...prev, weight_grams: null }));
                     }}
                     placeholder="5.250"
-                    className={inp}
+                    className={fieldsLocked ? inpLocked : inp}
                   />
                   {formErrors.weight_grams && <p className={err}>{formErrors.weight_grams}</p>}
                 </div>
@@ -353,6 +398,7 @@ export default function HUIDManager() {
                 <label className={lbl}>Purity *</label>
                 <PurityButtons
                   value={form.purity}
+                  disabled={fieldsLocked}
                   onChange={v => {
                     setForm(prev => ({ ...prev, purity: v }));
                     if (formErrors.purity) setFormErrors(prev => ({ ...prev, purity: null }));
@@ -367,8 +413,9 @@ export default function HUIDManager() {
                 <input
                   type="date"
                   value={form.issue_date}
+                  disabled={fieldsLocked}
                   onChange={e => setForm(prev => ({ ...prev, issue_date: e.target.value }))}
-                  className={inp}
+                  className={fieldsLocked ? inpLocked : inp}
                 />
                 {formErrors.issue_date && <p className={err}>{formErrors.issue_date}</p>}
               </div>
@@ -378,6 +425,7 @@ export default function HUIDManager() {
                 <label className={lbl}>Hallmarking Centre</label>
                 <CentreButtons
                   value={form.centre}
+                  disabled={fieldsLocked}
                   onChange={v => setForm(prev => ({ ...prev, centre: v }))}
                 />
               </div>
@@ -387,12 +435,13 @@ export default function HUIDManager() {
                 <label className={lbl}>Category *</label>
                 <input
                   value={form.category}
-                  onChange={e => handleCatInput(e.target.value)}
+                  disabled={fieldsLocked}
+                  onChange={e => !fieldsLocked && handleCatInput(e.target.value)}
                   onKeyDown={handleCatKeyDown}
-                  onFocus={() => { if (form.category.trim() && catSuggestions.length) setShowCatDrop(true); }}
+                  onFocus={() => { if (!fieldsLocked && form.category.trim() && catSuggestions.length) setShowCatDrop(true); }}
                   placeholder="Rings, Chains, Bangles..."
                   autoComplete="off"
-                  className={inp}
+                  className={fieldsLocked ? inpLocked : inp}
                 />
                 {formErrors.category && <p className={err}>{formErrors.category}</p>}
                 {showCatDrop && catSuggestions.length > 0 && (
@@ -417,15 +466,16 @@ export default function HUIDManager() {
                 <label className={lbl}>Notes (optional)</label>
                 <input
                   value={form.notes}
+                  disabled={fieldsLocked}
                   onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
                   placeholder="Optional notes..."
-                  className={inp}
+                  className={fieldsLocked ? inpLocked : inp}
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || fieldsLocked}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 <Plus size={16} />
