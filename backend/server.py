@@ -83,6 +83,8 @@ from app.routers import (
     settings_router,
     # 🖼️ R2 IMAGE GALLERY
     r2_images_router,
+    # 🏅 HUID MANAGER
+    huid_router,
 )
 
 # Validate configuration on startup
@@ -369,6 +371,9 @@ app.include_router(settings_router, prefix="/api")
 
 # 🖼️ R2 IMAGE GALLERY (read-only, presigned URLs, firm-scoped)
 app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
+
+# 🏅 HUID MANAGER
+app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
 
 logging.info("✅ All API endpoints loaded across 36 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions, Challan)")
 
