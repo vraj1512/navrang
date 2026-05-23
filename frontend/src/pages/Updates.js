@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-23',
     updates: [
+      { type: 'feat', title: 'HUID Manager: Light/Dark Mode + Command Center Shortcut', desc: 'HUID Manager now follows the same light/dark theme as the main dashboard — tap the moon/sun icon to switch. A quick-access tile has also been added to the Command Center so admin can open it in one tap.', commit: 'a366783' },
       { type: 'feat', title: 'HUID Manager: Hallmarking Centre + Mobile Cards', desc: 'HUID entries now include the hallmarking centre — tap VAB, SHREEJI, or Other to record which centre stamped the item. The whole page is redesigned as mobile-first cards (like the Approvals page) so staff at the hallmarking centre can use it comfortably on their phone.', commit: '84d52e4' },
       { type: 'feat', title: 'HUID Manager', desc: 'New module to record and search Hallmark Unique IDs for hallmarked gold items. Staff can add entries from any device; admin can edit and delete. Category autocomplete keeps naming consistent.', commit: 'ddb92a1' },
     ],
