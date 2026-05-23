@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-23',
     updates: [
+      { type: 'fix', title: 'HUID Manager: Entries Disappearing After Reload', desc: 'Fixed a bug where all HUID entries disappeared when the page was refreshed — they were saved correctly but the page was not reading them back. All existing entries are now visible again.', commit: 'd10477d' },
       { type: 'feat', title: 'HUID Manager: Redesigned to Match App Style', desc: 'HUID Manager now looks and feels like the Invoices and Customers pages — white cards, clean borders, consistent buttons. Purity is tapped as a button (no dropdown), centre is tapped as a button, and dates show as DD-MM-YYYY.', commit: 'bf1d705' },
       { type: 'feat', title: 'HUID Manager: Light/Dark Mode + Command Center Shortcut', desc: 'HUID Manager now follows the same light/dark theme as the main dashboard — tap the moon/sun icon to switch. A quick-access tile has also been added to the Command Center so admin can open it in one tap.', commit: 'a366783' },
       { type: 'feat', title: 'HUID Manager: Hallmarking Centre + Mobile Cards', desc: 'HUID entries now include the hallmarking centre — tap VAB, SHREEJI, or Other to record which centre stamped the item. The whole page is redesigned as mobile-first cards (like the Approvals page) so staff at the hallmarking centre can use it comfortably on their phone.', commit: '84d52e4' },
