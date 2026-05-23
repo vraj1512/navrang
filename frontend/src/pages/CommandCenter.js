@@ -630,12 +630,13 @@ export default function CommandCenter() {
                   <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.16em', color: t.inkMute, marginBottom: 10 }}>Quick Actions</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
                     {[
-                      { label: 'POS',         icon: '₹',  color: t.accent,   path: '/pos'           },
-                      { label: 'New Order',   icon: '+',  color: t.blue,     path: '/orders/new'    },
-                      { label: 'Advance',     icon: '◈',  color: t.amber,    path: '/advance-money' },
-                      { label: 'Settlement',  icon: '⇄',  color: t.accent,   path: '/settlement'    },
-                      { label: 'Customers',   icon: '👥', color: t.blue,     path: '/customers'     },
-                      { label: 'Reports',     icon: '📊', color: t.inkMute,  path: '/reports'       },
+                      { label: 'POS',          icon: '₹',  color: t.accent,   path: '/pos'           },
+                      { label: 'New Order',    icon: '+',  color: t.blue,     path: '/orders/new'    },
+                      { label: 'Advance',      icon: '◈',  color: t.amber,    path: '/advance-money' },
+                      { label: 'Settlement',   icon: '⇄',  color: t.accent,   path: '/settlement'    },
+                      { label: 'Customers',    icon: '👥', color: t.blue,     path: '/customers'     },
+                      { label: 'Reports',      icon: '📊', color: t.inkMute,  path: '/reports'       },
+                      { label: 'HUID Manager', icon: '🏷',  color: t.accent,   path: '/huid-manager'  },
                     ].map(q => (
                       <button key={q.label} onClick={() => navigate(q.path)} style={{
                         display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px',
