@@ -8,10 +8,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install system dependencies
 # WeasyPrint needs Pango (text layout) + Cairo (rendering) + Liberation fonts (PDF fallback)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl git \
+    curl git gnupg \
     libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0 \
     libgdk-pixbuf-2.0-0 libcairo2 libffi8 \
     fonts-liberation fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install mongodump (MongoDB Database Tools) for the Backup Now button
+RUN curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | gpg --dearmor -o /usr/share/keyrings/mongodb-server-8.0.gpg \
+    && echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/debian bookworm/mongodb-org/8.0 main" > /etc/apt/sources.list.d/mongodb-org-8.0.list \
+    && apt-get update && apt-get install -y --no-install-recommends mongodb-database-tools \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
@@ -28,6 +34,9 @@ RUN pip install --upgrade pip && \
 
 # Copy application code
 COPY . .
+
+# Pre-create backups dir so the named volume inherits appuser ownership
+RUN mkdir -p /app/backups
 
 # Set ownership
 RUN chown -R appuser:appuser /app
