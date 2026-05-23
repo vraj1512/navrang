@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-05-23',
     updates: [
+      { type: 'feat', title: 'Invoice Search: Find Any HUID in Multi-Code Items', desc: 'Items with qty 2 or 3 (earrings, tops, pendants) store multiple HUID codes separated by commas — e.g. YMWMGI,ZCRU7I. You can now search for any one of those codes and the invoice will appear. Also works if you paste the full pair like YMWMGI,ZCRU7I or YMWMGI, ZCRU7I (with a space) — the search splits each code automatically.', commit: 'pending' },
       { type: 'feat', title: 'HUID Manager: No-Duplicate Check', desc: 'When adding a new HUID, the app now checks the database in the background as you type. After entering all 6 characters it shows a green "New — ready to add" badge if the code is unused, or a red "Already exists" warning if it is already registered. All other fields stay locked until the HUID is confirmed as new, preventing accidental duplicates.', commit: '5c79036' },
       { type: 'feat', title: 'HUID Manager: Weight Filter + Sort by Weight', desc: 'Filter HUID entries by weight — tap < (lighter than), = (exact), or > (heavier than), then type a gram value. Sort entries from 1g to 100g, heaviest first, or newest first. Result count shows instantly as you filter.', commit: 'dadfcc4' },
       { type: 'fix', title: 'HUID Manager: Entries Disappearing After Reload', desc: 'Fixed a bug where all HUID entries disappeared when the page was refreshed — they were saved correctly but the page was not reading them back. All existing entries are now visible again.', commit: 'd10477d' },
