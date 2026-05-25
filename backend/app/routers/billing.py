@@ -2177,6 +2177,22 @@ async def get_invoice_html(
             seen.add(p.lower())
     customer_address_full = ", ".join(addr_parts)
 
+    # ── Purity display helper — e.g. "22K" → "22K (916)" ──
+    _KARAT_FINENESS = {24: 999, 22: 916, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
+
+    def _purity_display(raw: str) -> str:
+        """Append fineness number in brackets: '22K' → '22K (916)'."""
+        if not raw:
+            return raw
+        import re as _re
+        m = _re.match(r"(\d+)\s*[Kk][Tt]?", str(raw).strip())
+        if m:
+            k = int(m.group(1))
+            fin = _KARAT_FINENESS.get(k)
+            if fin:
+                return f"{k}K ({fin})"
+        return raw  # pass-through for anything that doesn't match (e.g. "Silver")
+
     # ── Items ──
     items_data = []
     total_qty = 0
@@ -2222,7 +2238,7 @@ async def get_invoice_html(
             "sub_description": item.get("sub_description", ""),
             "huid": item.get("huid", ""),
             "qty": qty,
-            "purity": item.get("purity", "22K"),
+            "purity": _purity_display(item.get("purity", "22K")),
             "gross_weight": f"{gross:.3f}",
             "net_weight": f"{net:.3f}",
             "rate_per_10g": fmt_num(rate * 10),

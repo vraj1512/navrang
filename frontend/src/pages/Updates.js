@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── May 25, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-25',
+    updates: [
+      { type: 'feat', title: 'Invoice: Purity Column Now Shows Fineness Number', desc: 'The Purity column on printed invoices now shows the fineness number in brackets alongside the karat — e.g. 22K (916), 20K (833), 18K (750). Makes it instantly clear to the customer what metal purity they are buying, matching BIS hallmark standards.', commit: 'pending' },
+    ]
+  },
   // ── May 23, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-23',
