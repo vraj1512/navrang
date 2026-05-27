@@ -56,9 +56,15 @@ export const SecondFirmProvider = ({ children }) => {
 
   // When the backend middleware rejects the firm token (expired / rotated),
   // api.js fires this event so React state is cleared without a page reload.
+  // Also listen for `navrang:user-logged-in` — fresh login (same or new device)
+  // must always start in NJ; only the staff who know the passcode can re-enter IE1.
   useEffect(() => {
     window.addEventListener('navrang:firm-token-expired', clearSecondFirmMode);
-    return () => window.removeEventListener('navrang:firm-token-expired', clearSecondFirmMode);
+    window.addEventListener('navrang:user-logged-in', clearSecondFirmMode);
+    return () => {
+      window.removeEventListener('navrang:firm-token-expired', clearSecondFirmMode);
+      window.removeEventListener('navrang:user-logged-in', clearSecondFirmMode);
+    };
   }, []); // eslint-disable-line
 
   // ── Activation: hash the entered code client-side, compare against env hash ──

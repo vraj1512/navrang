@@ -559,7 +559,7 @@ export default function R2ImageManager() {
               )}
               {!loading && galleryData.length > 0 && (
                 <>
-                  {galleryData.map((g) => <InvoiceGroup key={g.invoice_id} group={g} onImageClick={openModal} />)}
+                  {galleryData.map((g) => <InvoiceGroup key={`inv-p${page}-${g.invoice_id}`} group={g} onImageClick={openModal} />)}
                   <Pagination
                     page={page} totalPages={totalPages}
                     onPrev={() => setTabPage('invoices', page - 1)}
@@ -582,7 +582,7 @@ export default function R2ImageManager() {
               )}
               {!loading && galleryData.length > 0 && (
                 <>
-                  {galleryData.map((g) => <EntryGroup key={g.entry_id} group={g} onImageClick={openModal} />)}
+                  {galleryData.map((g) => <EntryGroup key={`ent-p${page}-${g.entry_id}`} group={g} onImageClick={openModal} />)}
                   <Pagination
                     page={page} totalPages={totalPages}
                     onPrev={() => setTabPage('entries', page - 1)}
