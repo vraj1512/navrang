@@ -310,17 +310,26 @@ export default function R2ImageManager() {
   const fetchGallery = useCallback(async () => {
     if (tab !== 'invoices' && tab !== 'entries') return;
     setLoading(true);
+    setGalleryData([]);                                  // ❶ wipe stale data immediately
     try {
       const endpoint = tab === 'invoices' ? '/r2/invoice-images' : '/r2/entry-images';
       const params = { page, page_size: 20 };
       // Supplier filter only applies to entries (invoices don't carry supplier_id at item level)
       if (tab === 'entries' && supplierFilter) params.supplier_id = supplierFilter;
+      // ❷ DEBUG — remove these console.logs once the pagination bug is confirmed fixed
+      console.log('[R2Gallery] fetch', { endpoint, params });
       const res = await get(endpoint, { params });
       const d = res.data;
+      console.log('[R2Gallery] response', {
+        endpoint, page: d.page, total: d.total, total_pages: d.total_pages,
+        item_count: (d.items || []).length,
+        first_ids: (d.items || []).slice(0, 3).map(i => i.entry_id || i.invoice_id),
+      });
       setGalleryData(d.items || []);
       setTotalPages(d.total_pages || 1);
       setTotal(d.total || 0);
-    } catch {
+    } catch (err) {
+      console.error('[R2Gallery] fetch error', err);
       toast.error('Failed to load images');
       setGalleryData([]);
     } finally {

@@ -343,14 +343,24 @@ async def list_entry_images(
     total_pages = max(1, math.ceil(total / page_size))
     skip = (page - 1) * page_size
 
+    # Sort by entry_date AND _id as tiebreaker so pagination is deterministic even
+    # when many entries share the same date (otherwise skip/limit can return overlapping
+    # items across pages, which looks like "images don't change" in the UI).
     cursor = (
         database.db.jewellery_entries
         .find(match, {"_id": 0})
-        .sort("entry_date", -1)
+        .sort([("entry_date", -1), ("id", -1)])
         .skip(skip)
         .limit(page_size)
     )
     raw_entries = await cursor.to_list(length=page_size)
+
+    # DEBUG — remove after pagination bug confirmed fixed in production
+    logging.info(
+        f"[r2/entry-images] page={page} page_size={page_size} supplier_id={supplier_id} "
+        f"total={total} returned={len(raw_entries)} "
+        f"first_ids={[e.get('id', '')[:8] for e in raw_entries[:3]]}"
+    )
 
     items_out = []
     for entry in raw_entries:
