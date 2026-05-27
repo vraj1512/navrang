@@ -132,12 +132,35 @@ async def upload_file(
             # Customer photos may contain location data that could reveal home addresses
             clean_image = Image.new(image.mode, image.size)
             clean_image.putdata(list(image.getdata()))
-            
+
+            # COMPRESSION: resize to max 1920 px (longest edge) + quality 85.
+            # Invoices/POS/jewellery photos look identical at this setting and shrink
+            # to ~30-50% of the original size. Helps R2 storage costs and mobile bandwidth.
+            MAX_EDGE = 1920
+            w, h = clean_image.size
+            if max(w, h) > MAX_EDGE:
+                if w >= h:
+                    new_w = MAX_EDGE
+                    new_h = int(round(h * (MAX_EDGE / w)))
+                else:
+                    new_h = MAX_EDGE
+                    new_w = int(round(w * (MAX_EDGE / h)))
+                clean_image = clean_image.resize((new_w, new_h), Image.LANCZOS)
+
             output_buffer = io.BytesIO()
             img_format = 'JPEG' if file.content_type in ['image/jpeg', 'image/jpg'] else 'PNG' if file.content_type == 'image/png' else 'WEBP'
-            clean_image.save(output_buffer, format=img_format, quality=95)
+            if img_format == 'JPEG':
+                # JPEG must be RGB — convert if needed (e.g., RGBA from screenshots)
+                if clean_image.mode != 'RGB':
+                    clean_image = clean_image.convert('RGB')
+                clean_image.save(output_buffer, format='JPEG', quality=85, optimize=True, progressive=True)
+            elif img_format == 'PNG':
+                clean_image.save(output_buffer, format='PNG', optimize=True)
+            else:
+                clean_image.save(output_buffer, format='WEBP', quality=85, method=6)
+            compressed_size_mb = len(output_buffer.getvalue()) / (1024 * 1024)
             file_content = output_buffer.getvalue()
-            logging.info(f"EXIF metadata stripped from uploaded image")
+            logging.info(f"Image compressed: {actual_size_mb:.2f}MB → {compressed_size_mb:.2f}MB ({img_format}, max edge {MAX_EDGE}px)")
 
         except HTTPException:
             raise
