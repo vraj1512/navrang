@@ -2177,21 +2177,28 @@ async def get_invoice_html(
             seen.add(p.lower())
     customer_address_full = ", ".join(addr_parts)
 
-    # ── Purity display helper — e.g. "22K" → "22K (916)" ──
+    # ── Purity display helper — e.g. "22K" → "22K (916)", "20ct" → "20K (833)", "750" → "18K (750)" ──
     _KARAT_FINENESS = {24: 999, 22: 916, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
+    _FINENESS_TO_KARAT = {v: k for k, v in _KARAT_FINENESS.items()}
 
     def _purity_display(raw: str) -> str:
-        """Append fineness number in brackets: '22K' → '22K (916)'."""
+        """Normalize purity to '22K (916)' form. Accepts: 22K, 22k, 22Kt, 22 KT, 20ct, 18 CT, plain 22, fineness 916."""
         if not raw:
             return raw
         import re as _re
-        m = _re.match(r"(\d+)\s*[Kk][Tt]?", str(raw).strip())
+        s = str(raw).strip()
+        # Skip if already formatted (contains parens)
+        if "(" in s and ")" in s:
+            return s
+        # Karat / ct notation OR plain digit string
+        m = _re.match(r"^(\d+)\s*(?:[KkCc][Tt]?)?\s*$", s)
         if m:
-            k = int(m.group(1))
-            fin = _KARAT_FINENESS.get(k)
-            if fin:
-                return f"{k}K ({fin})"
-        return raw  # pass-through for anything that doesn't match (e.g. "Silver")
+            n = int(m.group(1))
+            if n in _KARAT_FINENESS:
+                return f"{n}K ({_KARAT_FINENESS[n]})"
+            if n in _FINENESS_TO_KARAT:  # stored as fineness e.g. "916"
+                return f"{_FINENESS_TO_KARAT[n]}K ({n})"
+        return raw  # pass-through for anything else (e.g. "Silver", "Diamond")
 
     # ── Items ──
     items_data = []

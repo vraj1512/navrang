@@ -6,11 +6,15 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
-  // ── May 25, 2026 ─────────────────────────────────────────────────────────────
+  // ── May 27, 2026 ─────────────────────────────────────────────────────────────
   {
-    date: '2026-05-25',
+    date: '2026-05-27',
     updates: [
-      { type: 'feat', title: 'Invoice: Purity Column Now Shows Fineness Number', desc: 'The Purity column on printed invoices now shows the fineness number in brackets alongside the karat — e.g. 22K (916), 20K (833), 18K (750). Makes it instantly clear to the customer what metal purity they are buying, matching BIS hallmark standards.', commit: 'pending' },
+      { type: 'feat', title: 'Invoice Purity: Now Shows All Karatages with Fineness', desc: 'The Purity column on printed invoices now shows the karat with the fineness number in brackets — 22K (916), 20K (833), 18K (750), 14K (585), 24K (999). Also handles every common notation in the database — "20ct", "22kt", plain "22", or even when the value is stored as just the fineness "916". Matches BIS hallmark standards exactly.', commit: 'pending' },
+      { type: 'fix', title: 'Image Gallery: Pictures Now Refresh When You Change Pages', desc: 'In the R2 Image Manager, clicking "next page" was showing the previous page\'s images because the gallery was reusing the same image slots. Fixed — every image now has its own unique key so changing pages forces a clean reload of new pictures.', commit: 'pending' },
+      { type: 'fix', title: 'Mobile Search: Enter Key on Phone Keyboard Now Works', desc: 'In HUID Manager and Invoice List, pressing the Enter/Go button on the mobile keyboard did nothing — the keyboard just stayed open. Fixed — Enter now closes the keyboard cleanly. Also added the proper "Search" key hint to the on-screen keyboard so it shows a Search button instead of generic Return.', commit: 'pending' },
+      { type: 'feat', title: 'Image Manager: Filter Entry & Voucher Images by Supplier', desc: 'In the R2 Image Manager, the Entry Images and Voucher Images tabs now have a Supplier dropdown at the top. Pick a supplier and you only see their photos (jewellery entries, settlements, and supplier returns). Pick "All suppliers" to see everything. Makes it easy to find specific supplier\'s photos out of thousands.', commit: 'pending' },
+      { type: 'feat', title: 'Duplicate Image Detection: Find Photos Saved Twice', desc: 'New "Duplicates" tab in R2 Image Manager — finds images that are byte-for-byte identical even if they have different filenames (the same way iPhone Photos detects duplicates). Every new upload now records a fingerprint (MD5 hash) so the system can group identical copies. Older uploads are not fingerprinted and will not appear in the report — only newly uploaded photos will.', commit: 'pending' },
     ]
   },
   // ── May 23, 2026 ─────────────────────────────────────────────────────────────

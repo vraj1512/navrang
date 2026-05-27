@@ -296,6 +296,8 @@ async def create_database_indexes():
         # File uploads collection (for ownership tracking)
         await safe_create_index(db.file_uploads, "key", unique=True, name="idx_file_uploads_key")
         await safe_create_index(db.file_uploads, "owner_id", name="idx_file_uploads_owner_id")
+        # MD5 hash for exact-bytes duplicate detection (iPhone-Photos-style dedup)
+        await safe_create_index(db.file_uploads, "md5", name="idx_file_uploads_md5")
 
         # WebAuthn credentials collection
         await safe_create_index(db.webauthn_credentials, "id", unique=True, name="idx_webauthn_credentials_id")

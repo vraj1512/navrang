@@ -11,7 +11,7 @@ import BottomNavigation from '../components/BottomNavigation';
 import {
   RefreshCw, Image, Sparkles, ChevronLeft, ChevronRight,
   FileText, Link2, AlertTriangle, Trash2, HardDrive,
-  Package, RotateCcw, Database, CheckCircle,
+  Package, RotateCcw, Database, CheckCircle, Copy,
 } from 'lucide-react';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -27,11 +27,12 @@ const fmtBytes = (bytes) => {
 };
 
 const TABS = [
-  { id: 'invoices', label: 'Invoice Images', Icon: Image },
-  { id: 'entries',  label: 'Entry Images',   Icon: Sparkles },
-  { id: 'vouchers', label: 'Voucher Images',  Icon: FileText },
-  { id: 'linked',   label: 'Linked',          Icon: Link2 },
-  { id: 'orphaned', label: 'Orphaned',         Icon: AlertTriangle },
+  { id: 'invoices',   label: 'Invoice Images', Icon: Image },
+  { id: 'entries',    label: 'Entry Images',   Icon: Sparkles },
+  { id: 'vouchers',   label: 'Voucher Images', Icon: FileText },
+  { id: 'duplicates', label: 'Duplicates',     Icon: Copy },
+  { id: 'linked',     label: 'Linked',         Icon: Link2 },
+  { id: 'orphaned',   label: 'Orphaned',       Icon: AlertTriangle },
 ];
 
 // ── shared sub-components ─────────────────────────────────────────────────────
@@ -91,7 +92,7 @@ function ImageGrid({ images, getLabel, onImageClick }) {
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
       {images.map((img, i) => (
         <Thumbnail
-          key={i}
+          key={img.image_url || `${img.invoice_id || img.entry_id || 'img'}-${i}`}
           presignedUrl={convertToApiUrl(img.image_url)}
           description={getLabel(img, i)}
           onClick={() => onImageClick(convertToApiUrl(img.image_url), getLabel(img, i))}
@@ -170,7 +171,7 @@ function VoucherSection({ title, Icon, items, nameKey, dateKey, onImageClick }) 
       </h3>
       {items.map((group, i) => (
         <VoucherGroup
-          key={i}
+          key={group.id || `${group[nameKey] || 'g'}-${group[dateKey] || ''}-${i}`}
           group={group}
           nameKey={nameKey}
           dateKey={dateKey}
@@ -284,6 +285,14 @@ export default function R2ImageManager() {
   const [orphanedLoading, setOrphanedLoading] = useState(false);
   const [deletingKeys, setDeletingKeys] = useState(new Set());
 
+  // Duplicates tab
+  const [duplicates, setDuplicates] = useState(null); // null = not loaded
+  const [duplicatesLoading, setDuplicatesLoading] = useState(false);
+
+  // Supplier filter (applies to entries + vouchers tabs)
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierFilter, setSupplierFilter] = useState(''); // '' = all suppliers
+
   // Modal
   const [modalUrl, setModalUrl] = useState(null);
   const [modalTitle, setModalTitle] = useState('');
@@ -303,7 +312,10 @@ export default function R2ImageManager() {
     setLoading(true);
     try {
       const endpoint = tab === 'invoices' ? '/r2/invoice-images' : '/r2/entry-images';
-      const res = await get(endpoint, { params: { page, page_size: 20 } });
+      const params = { page, page_size: 20 };
+      // Supplier filter only applies to entries (invoices don't carry supplier_id at item level)
+      if (tab === 'entries' && supplierFilter) params.supplier_id = supplierFilter;
+      const res = await get(endpoint, { params });
       const d = res.data;
       setGalleryData(d.items || []);
       setTotalPages(d.total_pages || 1);
@@ -314,18 +326,42 @@ export default function R2ImageManager() {
     } finally {
       setLoading(false);
     }
-  }, [tab, page, currentFirmId]); // eslint-disable-line
+  }, [tab, page, currentFirmId, supplierFilter]); // eslint-disable-line
 
   const fetchVouchers = useCallback(async () => {
     if (tab !== 'vouchers') return;
     setVoucherLoading(true);
     try {
-      const res = await get('/r2/voucher-images');
+      const params = {};
+      if (supplierFilter) params.supplier_id = supplierFilter;
+      const res = await get('/r2/voucher-images', { params });
       setVoucherData(res.data);
     } catch {
       toast.error('Failed to load voucher images');
     } finally {
       setVoucherLoading(false);
+    }
+  }, [tab, supplierFilter]);
+
+  const fetchSuppliers = useCallback(async () => {
+    try {
+      const res = await get('/r2/suppliers');
+      setSuppliers(res.data.suppliers || []);
+    } catch {
+      // non-fatal — supplier filter just stays empty
+    }
+  }, []);
+
+  const fetchDuplicates = useCallback(async () => {
+    if (tab !== 'duplicates') return;
+    setDuplicatesLoading(true);
+    try {
+      const res = await get('/r2/duplicates');
+      setDuplicates(res.data);
+    } catch {
+      toast.error('Failed to load duplicate report');
+    } finally {
+      setDuplicatesLoading(false);
     }
   }, [tab]);
 
@@ -387,8 +423,15 @@ export default function R2ImageManager() {
     if (tab === 'linked') fetchStats();
   }, [fetchStats]);
 
-  // Reset page counters when firm switches
-  useEffect(() => { setPages({ invoices: 1, entries: 1 }); }, [currentFirmId]);
+  useEffect(() => {
+    if (tab === 'duplicates') fetchDuplicates();
+  }, [fetchDuplicates]);
+
+  // Load supplier list once on mount (for the filter dropdown on entries + vouchers tabs)
+  useEffect(() => { fetchSuppliers(); }, [fetchSuppliers]);
+
+  // Reset page counters when firm switches OR supplier filter changes (so user goes back to page 1)
+  useEffect(() => { setPages({ invoices: 1, entries: 1 }); }, [currentFirmId, supplierFilter]);
 
   const openModal = (url, title) => { setModalUrl(url); setModalTitle(title); };
   const closeModal = () => { setModalUrl(null); setModalTitle(''); };
@@ -398,9 +441,10 @@ export default function R2ImageManager() {
     else if (tab === 'vouchers') fetchVouchers();
     else if (tab === 'linked') fetchStats();
     else if (tab === 'orphaned') runOrphanedScan();
+    else if (tab === 'duplicates') fetchDuplicates();
   };
 
-  const isAnyLoading = loading || voucherLoading || statsLoading || orphanedLoading;
+  const isAnyLoading = loading || voucherLoading || statsLoading || orphanedLoading || duplicatesLoading;
 
   const headerSub = () => {
     if (tab === 'invoices' || tab === 'entries') {
@@ -473,6 +517,35 @@ export default function R2ImageManager() {
             ))}
           </div>
         </div>
+
+        {/* Supplier filter — only on entries + vouchers tabs */}
+        {(tab === 'entries' || tab === 'vouchers') && suppliers.length > 0 && (
+          <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-3">
+            <div className="max-w-5xl mx-auto flex items-center gap-3">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex-shrink-0">
+                Supplier
+              </label>
+              <select
+                value={supplierFilter}
+                onChange={(e) => setSupplierFilter(e.target.value)}
+                className="flex-1 max-w-xs px-3 py-1.5 border border-slate-200 dark:border-white/10 rounded-lg text-sm bg-white dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
+              >
+                <option value="">All suppliers</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              {supplierFilter && (
+                <button
+                  onClick={() => setSupplierFilter('')}
+                  className="text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline underline-offset-2"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Content */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 space-y-4">
@@ -551,6 +624,61 @@ export default function R2ImageManager() {
                 <Empty label="voucher images" hint="Settlement vouchers and return images appear here" />
               )}
             </>
+          )}
+
+          {/* ── Duplicates ── */}
+          {tab === 'duplicates' && (
+            <div className="space-y-4">
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 px-1">
+                Files with identical content (same bytes, possibly different filenames). Only counts uploads made
+                after the hash was enabled — older uploads have no hash and will not appear here.
+              </p>
+              {duplicatesLoading && <Spinner label="Scanning for duplicates…" />}
+              {!duplicatesLoading && duplicates && duplicates.groups?.length === 0 && (
+                <div className="flex flex-col items-center py-12 gap-3 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle size={36} />
+                  <p className="text-sm font-semibold">No duplicates found.</p>
+                </div>
+              )}
+              {!duplicatesLoading && duplicates && duplicates.groups?.length > 0 && (
+                <>
+                  <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-3 text-xs text-amber-800 dark:text-amber-300">
+                    <span className="font-semibold">{duplicates.total_groups}</span> duplicate group{duplicates.total_groups !== 1 ? 's' : ''} found.
+                  </div>
+                  <div className="space-y-3">
+                    {duplicates.groups.map((g) => (
+                      <div
+                        key={g.md5}
+                        className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden"
+                      >
+                        <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-mono text-slate-400">MD5</span>
+                            <span className="ml-2 font-mono text-[11px] text-slate-700 dark:text-slate-300 break-all">{g.md5}</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-red-600 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded">
+                            {g.count} copies
+                          </span>
+                        </div>
+                        <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                          {g.files.map((f) => (
+                            <Thumbnail
+                              key={f.key}
+                              presignedUrl={`/api/images/${f.key}`}
+                              description={`${f.key} · ${fmtBytes(f.size_bytes)}`}
+                              onClick={() => openModal(`/api/images/${f.key}`, f.key)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {!duplicatesLoading && !duplicates && (
+                <Empty label="duplicate scan results" hint="Open the Duplicates tab to scan" />
+              )}
+            </div>
           )}
 
           {/* ── Linked (Stats Overview) ── */}
