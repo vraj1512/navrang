@@ -5,8 +5,13 @@ import { setApiFirmId, setApiFirmToken } from '../utils/api';
 // The hash is baked into the Docker build via REACT_APP_SECOND_FIRM_HASH build arg.
 const FIRM_HASH = process.env.REACT_APP_SECOND_FIRM_HASH || '';
 
-const _SK           = '_ie1';        // localStorage key for active flag
-const FIRM_TOKEN_KEY = '_ie1_tok';   // localStorage key for the firm token
+// IE1 flags live in sessionStorage (not localStorage) so closing the browser tab /
+// app always wipes them — the next open always lands in NJ. Page-refresh (F5) inside
+// the same tab still keeps IE1 active, so accidental refresh doesn't kick the user
+// out. Only staff who know the passcode can re-enter via the triple-click flow.
+const _SK            = '_ie1';        // sessionStorage key for active flag
+const FIRM_TOKEN_KEY = '_ie1_tok';   // sessionStorage key for the firm token
+const _store         = (typeof window !== 'undefined' && window.sessionStorage) || null;
 
 const _encode = () => btoa('_nj_ie1_' + Date.now().toString(36));
 const _decode = (v) => { try { return atob(v || '').includes('_nj_ie1_'); } catch { return false; } };
@@ -35,20 +40,27 @@ export const useSecondFirm = () => {
 };
 
 export const SecondFirmProvider = ({ children }) => {
-  // Initialise from localStorage — survives mobile app backgrounding.
+  // Initialise from sessionStorage — IE1 state lasts only as long as the tab is open.
   // Also seed api.js synchronously so the first API call carries the right firm_id.
   const [active, setActive] = useState(() => {
-    const stored = _decode(localStorage.getItem(_SK));
+    const stored = _store ? _decode(_store.getItem(_SK)) : false;
     // The firm token IS the hash value (backend middleware compares X-Firm-Token === IE1_FIRM_HASH).
-    const token = stored ? (localStorage.getItem(FIRM_TOKEN_KEY) || FIRM_HASH) : '';
+    const token = stored && _store ? (_store.getItem(FIRM_TOKEN_KEY) || FIRM_HASH) : '';
     setApiFirmId(stored ? 'IE1' : 'NJ');
     setApiFirmToken(token);
     return stored;
   });
 
   const clearSecondFirmMode = () => {
-    localStorage.removeItem(_SK);
-    localStorage.removeItem(FIRM_TOKEN_KEY);
+    if (_store) {
+      _store.removeItem(_SK);
+      _store.removeItem(FIRM_TOKEN_KEY);
+    }
+    // Also wipe the legacy localStorage keys in case an older build wrote them there.
+    try {
+      localStorage.removeItem(_SK);
+      localStorage.removeItem(FIRM_TOKEN_KEY);
+    } catch { /* ignore quota / private browsing */ }
     setActive(false);
     setApiFirmId('NJ');
     setApiFirmToken('');
@@ -73,8 +85,10 @@ export const SecondFirmProvider = ({ children }) => {
     if (!FIRM_HASH) return false;
     const inputHash = await _hashInput(code);
     if (inputHash === FIRM_HASH) {
-      localStorage.setItem(_SK, _encode());
-      localStorage.setItem(FIRM_TOKEN_KEY, FIRM_HASH);  // token = the hash itself
+      if (_store) {
+        _store.setItem(_SK, _encode());
+        _store.setItem(FIRM_TOKEN_KEY, FIRM_HASH);  // token = the hash itself
+      }
       setActive(true);
       setApiFirmId('IE1');
       setApiFirmToken(FIRM_HASH);
@@ -88,8 +102,10 @@ export const SecondFirmProvider = ({ children }) => {
     if (!FIRM_HASH) return false;
     const inputHash = await _hashInput(code);
     if (inputHash === FIRM_HASH) {
-      localStorage.removeItem(_SK);
-      localStorage.removeItem(FIRM_TOKEN_KEY);
+      if (_store) {
+        _store.removeItem(_SK);
+        _store.removeItem(FIRM_TOKEN_KEY);
+      }
       setActive(false);
       setApiFirmId('NJ');
       setApiFirmToken('');
