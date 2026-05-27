@@ -323,21 +323,21 @@ async def list_invoice_images(
 async def list_entry_images(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    supplier_id: Optional[str] = Query(None, description="Filter by supplier_id (optional)"),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Jewellery entries that have at least one voucher/item photo.
     Entries are NJ-only (suppliers deliver to NJ per business rules).
+    Pass supplier_id to restrict to entries containing items from a specific supplier.
     """
-    match = {
-        "items": {
-            "$elemMatch": {
-                "$or": [
-                    {"jewellery_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
-                    {"jewellery_images": {"$exists": True, "$ne": None, "$type": "array", "$not": {"$size": 0}}},
-                ]
-            }
-        }
-    }
+    item_match_or = [
+        {"jewellery_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+        {"jewellery_images": {"$exists": True, "$ne": None, "$type": "array", "$not": {"$size": 0}}},
+    ]
+    elem_match: dict = {"$or": item_match_or}
+    if supplier_id:
+        elem_match["supplier_id"] = supplier_id
+    match = {"items": {"$elemMatch": elem_match}}
 
     total = await database.db.jewellery_entries.count_documents(match)
     total_pages = max(1, math.ceil(total / page_size))
@@ -356,6 +356,8 @@ async def list_entry_images(
     for entry in raw_entries:
         images = []
         for item in entry.get("items", []):
+            if supplier_id and item.get("supplier_id") != supplier_id:
+                continue
             raw_urls: list = item.get("jewellery_images") or []
             if not raw_urls and item.get("jewellery_image"):
                 raw_urls = [item["jewellery_image"]]
@@ -372,7 +374,14 @@ async def list_entry_images(
                 })
         if not images:
             continue
-        supplier = (entry.get("items") or [{}])[0].get("supplier_name", "")
+        # If filtering by supplier, label the group with that supplier's name (not the first item's)
+        if supplier_id:
+            supplier = next(
+                (it.get("supplier_name", "") for it in entry.get("items", []) if it.get("supplier_id") == supplier_id),
+                "",
+            )
+        else:
+            supplier = (entry.get("items") or [{}])[0].get("supplier_name", "")
         items_out.append({
             "entry_id": entry.get("id", ""),
             "entry_date": str(entry.get("entry_date", ""))[:10],
@@ -393,17 +402,23 @@ async def list_entry_images(
 
 @router.get("/voucher-images")
 async def list_voucher_images(
+    supplier_id: Optional[str] = Query(None, description="Filter by supplier_id (optional)"),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Recent settlement voucher images and supplier-return photos.
     Settlements and returns are supplier-global (no firm_id), so all records
     are returned regardless of the active firm. Returns up to 50 of each.
+    Pass supplier_id to restrict to a specific supplier.
     """
+    settlement_match: dict = {"voucher_image": {"$exists": True, "$ne": None, "$ne": ""}}
+    if supplier_id:
+        settlement_match["supplier_id"] = supplier_id
+
     # Settlements with a voucher_image
     s_cursor = (
         database.db.settlements
         .find(
-            {"voucher_image": {"$exists": True, "$ne": None, "$ne": ""}},
+            settlement_match,
             {"_id": 0, "id": 1, "supplier_name": 1, "settlement_date": 1,
              "voucher_number": 1, "voucher_image": 1, "voucher_images": 1},
         )
@@ -433,13 +448,16 @@ async def list_voucher_images(
         })
 
     # Supplier returns with return_images
+    returns_match: dict = {
+        **_NOT_DELETED,
+        "return_images": {"$exists": True, "$ne": None, "$not": {"$size": 0}},
+    }
+    if supplier_id:
+        returns_match["supplier_id"] = supplier_id
     r_cursor = (
         database.db.supplier_returns
         .find(
-            {
-                **_NOT_DELETED,
-                "return_images": {"$exists": True, "$ne": None, "$not": {"$size": 0}},
-            },
+            returns_match,
             {"_id": 0, "id": 1, "supplier_name": 1, "return_date": 1, "return_images": 1},
         )
         .sort("return_date", -1)
@@ -727,3 +745,146 @@ async def image_picker_gallery(
         "page": page,
         "has_next": (skip + page_size) < total,
     }
+
+
+# ── Supplier list (for filter dropdown) ───────────────────────────────────────
+
+@router.get("/suppliers")
+async def list_image_suppliers(
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Distinct suppliers that have at least one entry-image, voucher image,
+    or supplier-return image. Used to populate the image-manager filter dropdown.
+    Returns [{id, name}] sorted by name.
+    """
+    supplier_ids: set = set()
+
+    # Suppliers appearing in jewellery entries with images
+    entry_ids = await database.db.jewellery_entries.distinct(
+        "items.supplier_id",
+        {
+            "items": {
+                "$elemMatch": {
+                    "$or": [
+                        {"jewellery_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+                        {"jewellery_images": {"$exists": True, "$ne": None, "$type": "array", "$not": {"$size": 0}}},
+                    ]
+                }
+            }
+        },
+    )
+    supplier_ids.update([x for x in entry_ids if x])
+
+    # Suppliers appearing in settlements with a voucher image
+    sett_ids = await database.db.settlements.distinct(
+        "supplier_id",
+        {"voucher_image": {"$exists": True, "$ne": None, "$ne": ""}},
+    )
+    supplier_ids.update([x for x in sett_ids if x])
+
+    # Suppliers appearing in supplier returns with images
+    ret_ids = await database.db.supplier_returns.distinct(
+        "supplier_id",
+        {**_NOT_DELETED, "return_images": {"$exists": True, "$ne": None, "$not": {"$size": 0}}},
+    )
+    supplier_ids.update([x for x in ret_ids if x])
+
+    if not supplier_ids:
+        return {"suppliers": []}
+
+    cursor = database.db.suppliers.find(
+        {"id": {"$in": list(supplier_ids)}, **_NOT_DELETED},
+        {"_id": 0, "id": 1, "name": 1},
+    ).sort("name", 1)
+    suppliers = await cursor.to_list(length=500)
+    return {"suppliers": suppliers}
+
+
+# ── Duplicate-image detection (exact bytes via MD5) ──────────────────────────
+
+def _key_from_image_url(image_url: str) -> Optional[str]:
+    """Pull the R2 key out of an /api/images/{key} path, full R2 URL, or bare key."""
+    if not image_url:
+        return None
+    s = image_url.strip()
+    if s.startswith("/api/images/"):
+        return s[len("/api/images/"):]
+    if s.startswith("http"):
+        return extract_r2_key_from_url(s)
+    return s
+
+
+@router.get("/duplicate-check")
+async def duplicate_check(
+    image_url: str = Query(..., description="image_url, /api/images/key, or raw R2 key"),
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Find other uploaded files with the same MD5 (exact byte-for-byte duplicates).
+    Returns the source file's hash + every other file_uploads record sharing it
+    (excluding the source itself). Empty list = no duplicates.
+    """
+    key = _key_from_image_url(image_url)
+    if not key:
+        raise HTTPException(status_code=422, detail="Could not extract R2 key from image_url")
+
+    source = await database.db.file_uploads.find_one({"key": key}, {"_id": 0})
+    if not source:
+        raise HTTPException(status_code=404, detail="File not found in upload registry")
+
+    md5 = source.get("md5")
+    if not md5:
+        return {
+            "source": source,
+            "md5": None,
+            "duplicates": [],
+            "count": 0,
+            "note": "Source file was uploaded before MD5 hashing was enabled. Re-upload to enable dedup.",
+        }
+
+    dup_cursor = database.db.file_uploads.find(
+        {"md5": md5, "key": {"$ne": key}},
+        {"_id": 0},
+    ).limit(200)
+    duplicates = await dup_cursor.to_list(length=200)
+    return {
+        "source": source,
+        "md5": md5,
+        "duplicates": duplicates,
+        "count": len(duplicates),
+    }
+
+
+@router.get("/duplicates")
+async def list_all_duplicates(
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Group every uploaded file by MD5; return only groups with 2+ files.
+    Sorted by group size (largest first). For the Duplicates tab in R2ImageManager.
+    """
+    pipeline = [
+        {"$match": {"md5": {"$exists": True, "$ne": None}}},
+        {"$group": {
+            "_id": "$md5",
+            "count": {"$sum": 1},
+            "files": {"$push": {
+                "key": "$key",
+                "owner_id": "$owner_id",
+                "uploaded_at": "$uploaded_at",
+                "content_type": "$content_type",
+                "size_bytes": "$size_bytes",
+            }},
+        }},
+        {"$match": {"count": {"$gte": 2}}},
+        {"$sort": {"count": -1}},
+        {"$limit": 200},
+    ]
+    cursor = database.db.file_uploads.aggregate(pipeline)
+    groups_raw = await cursor.to_list(length=200)
+    groups = []
+    for g in groups_raw:
+        groups.append({
+            "md5": g["_id"],
+            "count": g["count"],
+            "files": g["files"],
+        })
+    return {"groups": groups, "total_groups": len(groups)}

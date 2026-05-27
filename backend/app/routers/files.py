@@ -4,6 +4,7 @@ Cloudflare R2 storage management for images
 """
 from fastapi import APIRouter, Depends, HTTPException, Request, File, UploadFile
 from datetime import datetime, timezone
+import hashlib
 import logging
 import re
 import os
@@ -166,13 +167,15 @@ async def upload_file(
                 detail="Failed to upload file to cloud storage. Please check R2 credentials."
             )
 
-        # Track file ownership in database
+        # Track file ownership + content hash (MD5) for duplicate detection
+        md5_hash = hashlib.md5(file_content).hexdigest()
         await database.db.file_uploads.insert_one({
             "key": unique_filename,
             "owner_id": current_user.get("id"),
             "uploaded_at": datetime.now(timezone.utc),
             "content_type": file.content_type,
-            "size_bytes": len(file_content)
+            "size_bytes": len(file_content),
+            "md5": md5_hash,
         })
 
         # SECURITY FIX: Return API URL instead of direct R2 URL
