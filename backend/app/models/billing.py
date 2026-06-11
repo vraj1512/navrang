@@ -62,6 +62,12 @@ class InvoiceLineItem(BaseModel):
     stone_charge: float = Field(default=0.0, ge=0)
     other_charges: float = Field(default=0.0, ge=0)
     total_value_before_tax: float = Field(default=0.0, ge=0)
+    # Ghat / customer wastage — charged on top of net weight
+    # wastage_type: "percent" (e.g. 2.5% of NW) | "fixed" (e.g. 0.300g flat) | None (no ghat)
+    wastage_type: Optional[str] = None
+    wastage_percent: float = Field(default=0.0, ge=0)   # holds % value OR fixed grams depending on type
+    wastage_weight: float = Field(default=0.0, ge=0)    # computed extra grams added to billing
+    billable_weight: float = Field(default=0.0, ge=0)   # net_weight + wastage_weight (used for metal_value)
     huid: Optional[str] = None
     huid_exempt: bool = False  # BIS-exempt (e.g. silver, copper alloy, jadtar) — excluded from missing-HUID compliance check
     is_unstock: bool = False  # off-book item, don't track in inventory
