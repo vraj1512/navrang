@@ -356,6 +356,7 @@
           <td></td>
           <td colspan="8">
             {% if item.huid %}<span class="pill solid">HUID&nbsp;{{ item.huid }}</span>{% endif %}
+            {% if item.ghat_label %}<span class="pill" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">Ghat&nbsp;{{ item.ghat_label }}</span>{% endif %}
             {% if item.addons %}
             <div class="addons-wrap">
               {% for addon in item.addons %}

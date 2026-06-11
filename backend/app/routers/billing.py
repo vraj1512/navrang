@@ -2216,9 +2216,12 @@ async def get_invoice_html(
         making = float(item.get("making_charge_amount", 0) or 0)
         metal_val = float(item.get("metal_value", 0) or 0)
         addons_total = float(item.get("addons_total", 0) or 0)
+        ghat_type = item.get("ghat_type")
+        ghat_value = float(item.get("ghat_value", 0) or 0)
+        ghat_amount = float(item.get("ghat_amount", 0) or 0)
 
-        # Subtotal = metal + making + addons (before tax)
-        pre_tax = metal_val + making + addons_total
+        # Subtotal = metal + ghat + making + addons (before tax)
+        pre_tax = metal_val + ghat_amount + making + addons_total
 
         addons_formatted = []
         for addon in item.get("addons", []):
@@ -2240,6 +2243,14 @@ async def get_invoice_html(
         total_making += making
         subtotal_raw += pre_tax
 
+        # Ghat label shown on invoice (e.g. "0.200g × ₹7,000 = ₹1,400" or "₹1,400 flat")
+        ghat_label = ""
+        if ghat_amount > 0:
+            if ghat_type == "weight":
+                ghat_label = f"{ghat_value:.3f}g × ₹{fmt_num(rate)} = ₹{fmt_inr(ghat_amount)}"
+            elif ghat_type == "amount":
+                ghat_label = f"₹{fmt_inr(ghat_amount)} flat"
+
         items_data.append({
             "description": item.get("description", ""),
             "sub_description": item.get("sub_description", ""),
@@ -2252,6 +2263,8 @@ async def get_invoice_html(
             "making_formatted": fmt_num(making),
             "amount_formatted": fmt_inr(pre_tax),
             "addons": addons_formatted,
+            "ghat_label": ghat_label,
+            "ghat_amount_formatted": fmt_inr(ghat_amount) if ghat_amount > 0 else "",
         })
 
     # ── Totals ──
