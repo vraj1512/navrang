@@ -313,15 +313,17 @@
 
     <table class="items">
       <colgroup>
-        <col style="width:7mm">
+        <col style="width:6mm">
         <col>
-        <col style="width:14mm">
+        <col style="width:12mm">
+        <col style="width:9mm">
         <col style="width:13mm">
-        <col style="width:14mm">
-        <col style="width:14mm">
-        <col style="width:18mm">
+        <col style="width:12mm">
+        <col style="width:13mm">
+        <col style="width:13mm">
         <col style="width:16mm">
-        <col style="width:22mm">
+        <col style="width:14mm">
+        <col style="width:20mm">
       </colgroup>
       <thead>
         <tr>
@@ -330,7 +332,9 @@
           <th class="ctr">Purity</th>
           <th class="ctr">Qty</th>
           <th class="num">Gross<span class="sub">grams</span></th>
+          <th class="num">Less<span class="sub">grams</span></th>
           <th class="num">Net<span class="sub">grams</span></th>
+          <th class="num">Ghat</th>
           <th class="num">Rate<span class="sub">&#8377; / 10g</span></th>
           <th class="num">Labour<span class="sub">&#8377;</span></th>
           <th class="num">Amount<span class="sub">&#8377;</span></th>
@@ -347,16 +351,17 @@
           <td class="ctr">{{ item.purity }}</td>
           <td class="ctr">{{ item.qty }}</td>
           <td class="num">{{ item.gross_weight }}</td>
+          <td class="num">{{ item.less_weight }}</td>
           <td class="num">{{ item.net_weight }}</td>
+          <td class="num">{{ item.ghat_display }}</td>
           <td class="num">{{ item.rate_per_10g }}</td>
           <td class="num">{{ item.making_formatted }}</td>
           <td class="num">{{ item.amount_formatted }}</td>
         </tr>
         <tr class="sub-row">
           <td></td>
-          <td colspan="8">
+          <td colspan="10">
             {% if item.huid %}<span class="pill solid">HUID&nbsp;{{ item.huid }}</span>{% endif %}
-            {% if item.ghat_label %}<span class="pill" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">Ghat&nbsp;{{ item.ghat_label }}</span>{% endif %}
             {% if item.addons %}
             <div class="addons-wrap">
               {% for addon in item.addons %}
@@ -375,7 +380,9 @@
           <td class="ctr">—</td>
           <td class="ctr num">{{ inv.total_qty }}</td>
           <td class="num">{{ inv.total_gross }}</td>
+          <td class="num"></td>
           <td class="num">{{ inv.total_net }}</td>
+          <td class="num"></td>
           <td class="num"></td>
           <td class="num">{{ inv.total_making }}</td>
           <td class="num">{{ inv.subtotal_formatted }}</td>
