@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jun 11, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-11',
+    updates: [
+      { type: 'feat', title: 'Ghat on Bills: Add by Weight or Fixed Amount', desc: 'Each item in a bill now has a Ghat row. Tap "g" to enter grams — the app multiplies by the metal rate and adds it to the taxable amount. Tap "₹" to enter a fixed rupee amount directly. The ghat appears in the live item preview, on the item card, and is printed on the invoice PDF. If a customer has a default ghat saved on their profile, it auto-fills when you select them.', commit: 'pending' },
+    ],
+  },
   // ── May 27, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-27',

@@ -2211,6 +2211,7 @@ async def get_invoice_html(
     for item in invoice.get("items", []):
         qty = item.get("qty", 1) or 1
         gross = float(item.get("gross_weight", 0) or 0)
+        less = float(item.get("less_weight", 0) or 0)
         net = float(item.get("net_weight", 0) or 0)
         rate = float(item.get("metal_rate", 0) or 0)
         making = float(item.get("making_charge_amount", 0) or 0)
@@ -2243,13 +2244,13 @@ async def get_invoice_html(
         total_making += making
         subtotal_raw += pre_tax
 
-        # Ghat label shown on invoice (e.g. "0.200g × ₹7,000 = ₹1,400" or "₹1,400 flat")
-        ghat_label = ""
-        if ghat_amount > 0:
-            if ghat_type == "weight":
-                ghat_label = f"{ghat_value:.3f}g × ₹{fmt_num(rate)} = ₹{fmt_inr(ghat_amount)}"
-            elif ghat_type == "amount":
-                ghat_label = f"₹{fmt_inr(ghat_amount)} flat"
+        # Ghat column — shows raw input value (grams or ₹), no formula
+        if ghat_type == "weight" and ghat_value > 0:
+            ghat_display = f"{ghat_value:.3f}g"
+        elif ghat_type == "amount" and ghat_amount > 0:
+            ghat_display = f"₹{fmt_inr(ghat_amount)}"
+        else:
+            ghat_display = "—"
 
         items_data.append({
             "description": item.get("description", ""),
@@ -2258,13 +2259,13 @@ async def get_invoice_html(
             "qty": qty,
             "purity": _purity_display(item.get("purity", "22K")),
             "gross_weight": f"{gross:.3f}",
+            "less_weight": f"{less:.3f}" if less > 0 else "—",
             "net_weight": f"{net:.3f}",
+            "ghat_display": ghat_display,
             "rate_per_10g": fmt_num(rate * 10),
             "making_formatted": fmt_num(making),
             "amount_formatted": fmt_inr(pre_tax),
             "addons": addons_formatted,
-            "ghat_label": ghat_label,
-            "ghat_amount_formatted": fmt_inr(ghat_amount) if ghat_amount > 0 else "",
         })
 
     # ── Totals ──
