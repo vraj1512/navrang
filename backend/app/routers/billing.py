@@ -468,11 +468,13 @@ async def create_draft_invoice(
 
 @router.get("/invoices/search")
 async def search_invoices(
-    q: str = Query(..., min_length=1, description="Search by invoice number or customer name"),
+    q: Optional[str] = Query(None, description="Search by invoice number or customer name"),
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
     """Search invoices for bill connection"""
+    if not q or not q.strip():
+        return []
     raw_q = q.strip()
     safe_q = re.escape(raw_q)
     # HUID multi-code: comma-split so each part is searched independently

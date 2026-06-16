@@ -64,6 +64,10 @@ const CustomerInstallments = () => {
 
   // ============ INLINE MODAL STATES ============
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
+  const [addCustomerTab, setAddCustomerTab] = useState('pick'); // 'pick' | 'create'
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryResults, setDirectoryResults] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
   const [showEditCustomerModal, setShowEditCustomerModal] = useState(false);
   const [showAddPlanModal, setShowAddPlanModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -174,6 +178,29 @@ const CustomerInstallments = () => {
     setCurrentPage(1);
   };
 
+  const searchDirectory = async (q) => {
+    setDirectorySearch(q);
+    if (!q.trim()) { setDirectoryResults([]); return; }
+    try {
+      setDirectoryLoading(true);
+      const params = new URLSearchParams({ page: '1', page_size: '20', search: q });
+      const res = await get(`/customers?${params.toString()}`);
+      const list = res.data.customers || res.data.items || res.data || [];
+      setDirectoryResults(list);
+    } catch {
+      setDirectoryResults([]);
+    } finally {
+      setDirectoryLoading(false);
+    }
+  };
+
+  const handlePickExistingCustomer = async (customer) => {
+    setShowAddCustomerModal(false);
+    setDirectorySearch('');
+    setDirectoryResults([]);
+    await handleCustomerSelect(customer);
+  };
+
   const fetchCustomerData = async (customerId) => {
     try {
       const [plansResponse, balanceResponse] = await Promise.all([
@@ -262,11 +289,14 @@ const CustomerInstallments = () => {
 
     try {
       const response = await post('/customers', customerForm);
-      setCustomers([...customers, response.data]);
       setCustomerForm({ name: '', contact: '', address: '' });
       setShowAddCustomerModal(false);
       toast.success('Customer added successfully');
       await fetchCustomers();
+      // Immediately open the new customer's detail view so a plan can be created
+      if (response.data) {
+        await handleCustomerSelect(response.data);
+      }
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to add customer');
     }
@@ -1288,7 +1318,7 @@ const CustomerInstallments = () => {
                 </div>
               </div>
               <button
-                onClick={() => setShowAddCustomerModal(true)}
+                onClick={() => { setAddCustomerTab('pick'); setDirectorySearch(''); setDirectoryResults([]); setShowAddCustomerModal(true); }}
                 className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D4A843] to-[#B8860B] flex items-center justify-center shadow-md shadow-[#D4A843]/20"
               >
                 <Plus className="w-5 h-5 text-white" />
@@ -1429,54 +1459,120 @@ const CustomerInstallments = () => {
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddCustomerModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
-            {/* Handle bar */}
+          <div className="absolute inset-0 bg-black/60" onClick={() => { setShowAddCustomerModal(false); setDirectorySearch(''); setDirectoryResults([]); }} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
-            <div className="px-5 pb-2 pt-2">
+            <div className="px-5 pt-2 pb-3">
               <h3 className="text-[17px] font-bold text-[#1A1A1A]">Add Customer</h3>
+              {/* Tabs */}
+              <div className="flex gap-1 mt-3 bg-[#F8F6F2] rounded-xl p-1">
+                <button
+                  onClick={() => setAddCustomerTab('pick')}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-all ${addCustomerTab === 'pick' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                >
+                  Pick from Directory
+                </button>
+                <button
+                  onClick={() => setAddCustomerTab('create')}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-all ${addCustomerTab === 'create' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                >
+                  Create New
+                </button>
+              </div>
             </div>
-            <form onSubmit={handleAddCustomer} className="px-5 pb-8 space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
-                <input
-                  type="text"
-                  value={customerForm.name}
-                  onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
-                  required
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
-                  placeholder="Customer name"
-                />
+
+            {/* TAB: Pick Existing */}
+            {addCustomerTab === 'pick' && (
+              <div className="px-5 pb-8 space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={directorySearch}
+                    onChange={(e) => searchDirectory(e.target.value)}
+                    placeholder="Search customer name or phone..."
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  />
+                </div>
+                {directoryLoading && (
+                  <div className="flex justify-center py-6">
+                    <div className="w-6 h-6 rounded-full border-2 border-[#E5E1DB] border-t-[#D4A843] animate-spin" />
+                  </div>
+                )}
+                {!directoryLoading && directorySearch && directoryResults.length === 0 && (
+                  <p className="text-center text-[13px] text-[#9CA3AF] py-6">No customers found</p>
+                )}
+                {!directoryLoading && !directorySearch && (
+                  <p className="text-center text-[13px] text-[#9CA3AF] py-6">Type a name or phone to search</p>
+                )}
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {directoryResults.map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => handlePickExistingCustomer(c)}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#F8F6F2] hover:bg-[#F0EDE7] transition-colors text-left"
+                    >
+                      <div
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0"
+                        style={{ background: `linear-gradient(135deg, ${getAvatarGradient(c.name)[0]}, ${getAvatarGradient(c.name)[1]})` }}
+                      >
+                        {c.name?.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-[#1A1A1A] truncate">{c.name}</p>
+                        {c.contact && <p className="text-[12px] text-[#6B7280]">{c.contact}</p>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
-                <input
-                  type="text"
-                  value={customerForm.contact}
-                  onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
-                  placeholder="Phone number"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
-                <input
-                  type="text"
-                  value={customerForm.address}
-                  onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
-                  placeholder="Address"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
-              >
-                Add Customer
-              </button>
-            </form>
+            )}
+
+            {/* TAB: Create New */}
+            {addCustomerTab === 'create' && (
+              <form onSubmit={handleAddCustomer} className="px-5 pb-8 space-y-4">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
+                  <input
+                    type="text"
+                    value={customerForm.name}
+                    onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="Customer name"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
+                  <input
+                    type="text"
+                    value={customerForm.contact}
+                    onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="Phone number"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
+                  <input
+                    type="text"
+                    value={customerForm.address}
+                    onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    placeholder="Address"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                >
+                  Add Customer
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}
