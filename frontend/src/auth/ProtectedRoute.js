@@ -29,10 +29,13 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
   }
 
   // Check role requirements
+  // 'manager' has the same route access as 'staff' (module-based access controls what they can actually do)
+  const effectiveRole = user?.role === 'manager' ? 'staff' : user?.role;
+
   if (requiredRoles) {
     const hasRequiredRole = Array.isArray(requiredRoles)
-      ? requiredRoles.includes(user?.role)
-      : user?.role === requiredRoles;
+      ? requiredRoles.includes(effectiveRole)
+      : effectiveRole === requiredRoles;
 
     if (!hasRequiredRole) {
       return (
