@@ -316,6 +316,7 @@ MODULE_WHATSAPP            = "whatsapp_integration"
 MODULE_CUSTOMER_PORTAL     = "customer_portal"
 MODULE_EXPORT_CENTER       = "export_center"
 MODULE_VOUCHER_GENERATOR   = "voucher_generator"
+MODULE_APPROVALS_MANAGE    = "approvals_manage"  # view + approve pending entries (non-admin trusted user)
 
 # Comprehensive list — keep in sync with frontend UserManagement.js MODULE_GROUPS.
 ALL_MODULE_IDS = frozenset([
@@ -336,6 +337,7 @@ ALL_MODULE_IDS = frozenset([
     MODULE_BIOMETRIC_AUTH, MODULE_AI_SERVICES,
     MODULE_WHATSAPP, MODULE_CUSTOMER_PORTAL,
     MODULE_EXPORT_CENTER, MODULE_VOUCHER_GENERATOR,
+    MODULE_APPROVALS_MANAGE,
 ])
 
 # Module-based access dependencies with readable names.
@@ -361,6 +363,7 @@ require_audit_logs_view = require_module_access(MODULE_AUDIT_LOGS_VIEW, [UserRol
 require_inventory_read = require_module_access(MODULE_INVENTORY_READ, [UserRole.ADMIN])
 require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRole.ADMIN])
 require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
+require_approvals_access = require_module_access(MODULE_APPROVALS_MANAGE, [UserRole.ADMIN])
 
 
 # ============================================================================

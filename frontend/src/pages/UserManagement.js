@@ -102,9 +102,10 @@ const UserManagement = () => {
     {
       group: 'Finance & Cash Flow',
       modules: [
-        { id: 'cash_flow',      name: 'Cash Flow (Full)',      description: 'Add entries, approve, view all accounts' },
-        { id: 'cash_flow_read', name: '↳ Cash Flow — View Only', description: 'View cash flow only, no mutations' },
-        { id: 'purge',          name: 'Archive / Purge',       description: 'Archive settled supplier accounts' },
+        { id: 'cash_flow',         name: 'Cash Flow (Full)',          description: 'Add entries, approve, view all accounts' },
+        { id: 'cash_flow_read',    name: '↳ Cash Flow — View Only',  description: 'View cash flow only, no mutations' },
+        { id: 'purge',             name: 'Archive / Purge',          description: 'Archive settled supplier accounts' },
+        { id: 'approvals_manage',  name: 'Approve Entries',          description: 'View and approve pending jewellery/settlement submissions' },
       ],
     },
     {
