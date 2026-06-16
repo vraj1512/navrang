@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jun 16, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-16',
+    updates: [
+      { type: 'feat', title: 'Trusted User Can Now View and Approve Pending Entries', desc: 'A new permission called "Approve Entries" can be given to any staff account. Once enabled, that person can see the pending approvals list and approve or reject jewellery entries and settlements — without needing full admin access. Assign it from User Management → Finance & Cash Flow → Approve Entries.', commit: 'pending' },
+    ],
+  },
   // ── Jun 11, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-06-11',

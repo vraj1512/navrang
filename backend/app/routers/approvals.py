@@ -16,7 +16,7 @@ from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role, require_ledger_access, require_admin_or_staff
+from app.dependencies import require_role, require_admin_or_staff, require_approvals_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -154,9 +154,9 @@ async def get_pending_approvals(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
-    current_user: dict = Depends(require_ledger_access)
+    current_user: dict = Depends(require_approvals_access)
 ):
-    """Get pending approvals with pagination (Admin or users with Ledger View access)"""
+    """Get pending approvals with pagination (Admin or users with approvals_manage module)"""
     query = {"status": status} if status else {}
     result = await paginate_results(
         collection=database.db.pending_approvals,
@@ -176,9 +176,9 @@ async def get_pending_approvals(
 async def approve_entry(
     request: Request,
     approval_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
-    """Approve a pending entry (Admin only)"""
+    """Approve a pending entry (Admin or users with approvals_manage module)"""
     try:
         approval = await database.db.pending_approvals.find_one({"id": approval_id})
         if not approval:
@@ -331,7 +331,7 @@ async def approve_entry(
 async def bulk_approve_entries(
     request: Request,
     approval_ids: List[str],
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Bulk approve multiple pending entries (Admin only)
@@ -520,7 +520,7 @@ async def edit_and_approve_entry(
     request: Request,
     approval_id: str,
     updated_data: dict,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Edit a pending entry and approve it in one step (Admin only)
@@ -773,7 +773,7 @@ async def edit_and_approve_entry(
 async def reject_entry(
     approval_id: str,
     rejection_data: dict,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Reject a pending entry (Admin only)
