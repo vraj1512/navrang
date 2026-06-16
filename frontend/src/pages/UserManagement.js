@@ -412,9 +412,20 @@ const UserManagement = () => {
   const getRoleBadgeColor = (role) => {
     switch (role) {
       case 'admin': return 'bg-red-100 text-red-800 border-red-200';
+      case 'manager': return 'bg-purple-100 text-purple-800 border-purple-200';
       case 'staff': return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'karigar': return 'bg-green-100 text-green-800 border-green-200';
       default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  const getRoleLabel = (role) => {
+    switch (role) {
+      case 'admin': return 'ADMIN';
+      case 'manager': return 'MANAGER';
+      case 'staff': return 'STAFF';
+      case 'karigar': return 'KARIGAR';
+      default: return (role || 'UNKNOWN').toUpperCase();
     }
   };
 
@@ -509,6 +520,7 @@ const UserManagement = () => {
                   >
                     <option value="karigar">Karigar</option>
                     <option value="staff">Staff</option>
+                    <option value="manager">Manager (Middle Admin)</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
@@ -564,7 +576,7 @@ const UserManagement = () => {
                   </div>
                   <div className="flex gap-2">
                     <div className={`px-2 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(userData.role)}`}>
-                      {userData.role.toUpperCase()}
+                      {getRoleLabel(userData.role)}
                     </div>
                     {userData.is_active === false && (
                       <div className="px-2 py-1 rounded-full text-xs font-medium border bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600">
@@ -658,6 +670,53 @@ const UserManagement = () => {
             </div>
 
             <div className="space-y-6">
+              {/* Role Selector */}
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">User Role</h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                  Controls what this user can access. You cannot change your own role.
+                </p>
+                {editingPermissions?.id === user?.id ? (
+                  <p className="text-sm text-amber-600 font-medium">You cannot change your own role.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {[
+                      { value: 'admin', label: 'Admin', color: 'red', desc: 'Full access to everything — user management, financials, all modules.' },
+                      { value: 'manager', label: 'Manager (Middle Admin)', color: 'purple', desc: 'Elevated staff — you choose exactly which modules they can access.' },
+                      { value: 'staff', label: 'Staff', color: 'blue', desc: 'Standard employee — only selected modules below are accessible.' },
+                      { value: 'karigar', label: 'Karigar', color: 'amber', desc: 'Workshop worker — can only see their own assigned orders.' },
+                    ].map(({ value, label, color, desc }) => {
+                      const isSelected = (userPermissions.role || editingPermissions?.role) === value;
+                      return (
+                        <label
+                          key={value}
+                          className={`flex items-start p-2.5 border rounded-lg cursor-pointer transition-colors ${
+                            isSelected
+                              ? `border-${color}-400 bg-${color}-50 dark:bg-${color}-900/20 dark:border-${color}-600`
+                              : 'border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="userRole"
+                            value={value}
+                            checked={isSelected}
+                            onChange={() => setUserPermissions(prev => ({ ...prev, role: value }))}
+                            className="mr-2.5 mt-0.5"
+                          />
+                          <div>
+                            <div className={`text-sm font-medium ${isSelected ? `text-${color}-800 dark:text-${color}-200` : 'text-gray-900 dark:text-gray-100'}`}>
+                              {label}
+                            </div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{desc}</div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Approval Setting */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Approval Requirement</h4>
@@ -693,7 +752,7 @@ const UserManagement = () => {
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   Select which modules this user can access. Admin users always have full access to everything.
                 </p>
-                {editingPermissions?.role === 'admin' ? (
+                {(userPermissions.role || editingPermissions?.role) === 'admin' ? (
                   <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
                     Admin users have access to all modules automatically — no toggles needed.
                   </p>

@@ -12,6 +12,7 @@ const UPDATES = [
     updates: [
       { type: 'feat', title: 'Trusted User Can Now View and Approve Pending Entries', desc: 'A new permission called "Approve Entries" can be given to any staff account. Once enabled, that person can see the pending approvals list and approve or reject jewellery entries and settlements — without needing full admin access. Assign it from User Management → Finance & Cash Flow → Approve Entries.', commit: 'pending' },
       { type: 'fix', title: 'Installments: Can Now Pick Any Customer from Directory', desc: 'The + button in Installments & Udhar now opens two tabs: "Pick from Directory" (search and select any existing customer instantly) and "Create New" (add a brand-new customer and jump straight to their profile). Previously you could only create new customers here, making it impossible to start a plan for someone already in the system.', commit: 'pending' },
+      { type: 'feat', title: 'User Role Can Now Be Changed', desc: 'In User Management → Edit Permissions, you can now change a person\'s role (Karigar, Staff, Manager, Admin) without creating a new account. Also added a new "Manager" role — same as Staff but you can grant them as many module permissions as you like, making it easy to give a senior person access to almost everything without giving full Admin.', commit: 'pending' },
     ],
   },
   // ── Jun 11, 2026 ─────────────────────────────────────────────────────────────
