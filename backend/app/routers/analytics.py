@@ -532,7 +532,7 @@ async def get_health_score(
 
     except Exception as e:
         logging.error(f"Error calculating health score: {e}")
-        return {"score": 85}
+        return cached or {"score": 85}
 
 
 @router.get("/analytics/pending-counts")
@@ -582,7 +582,7 @@ async def get_pending_counts(
 
     except Exception as e:
         logging.error(f"Error fetching pending counts: {e}")
-        return {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
+        return cached or {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
 
 
 @router.get("/analytics/admin-metrics")
@@ -701,7 +701,7 @@ async def get_finance_metrics(
 
     except Exception as e:
         logging.error(f"Error fetching finance metrics: {e}")
-        return {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
+        return cached or {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
 
 
 @router.get("/analytics/operations-metrics")
@@ -764,7 +764,7 @@ async def get_operations_metrics(
 
     except Exception as e:
         logging.error(f"Error fetching operations metrics: {e}")
-        return {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
+        return cached or {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
 
 
 @router.get("/analytics/order-metrics")
@@ -864,7 +864,7 @@ async def get_order_metrics(
 
     except Exception as e:
         logging.error(f"Error fetching order metrics: {e}")
-        return {
+        return cached or {
             "total": 0, "today": 0, "pending": 0, "in_progress": 0,
             "completed_today": 0, "avg_time": 0,
             "by_purity": [], "karigar_count": 0, "overdue_count": 0

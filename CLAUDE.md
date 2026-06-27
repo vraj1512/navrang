@@ -381,6 +381,19 @@ All records use UUID strings (`str(uuid.uuid4())`), stored in field `id`, not Mo
 ### Caching
 Redis cache via `cache_service.py`. Always invalidate `"ledger:*"` after any settlement/jewellery-entry mutation. Cache keys are sanitized (SHA-256 for user input). TTL: 1800s global ledger, 3600s per-supplier.
 
+**Analytics/dashboard endpoints are cached** (`analytics.py`) so HomeDashboard + hub dashboards stop re-scanning collections on every load/poll:
+- `dashboard-metrics` 120s, `sales-trend`/`top-suppliers` 300s
+- Hub endpoints 60s: `health-score`, `pending-counts`, `finance-metrics`, `operations-metrics`, `order-metrics`
+- **Firm-scoped endpoints MUST put `firm_id` in the cache key** (e.g. `f"analytics:health_score:{firm_id}"`) — a static key would leak NJ↔IE1 financial data across firms. `operations-metrics` has no `firm_id` param → static key is safe.
+- Cache get/set wraps ONLY the success path; the `except` fallback returns `cached or {defaults}` (stale-but-real beats hardcoded zeroes on a transient DB error). 60s staleness is fine for a dashboard; the notification bell badge polls separately and is NOT cached.
+
+### PWA Service Worker
+`frontend/public/service-worker.js` — registered by `src/utils/notifications.js`. **Conservative by design (live financial app):**
+- Cache-first ONLY for immutable content-hashed build assets (`/static/`, hashed `.js/.css/.woff2/.png…`) → faster PWA reopens on phones.
+- **NEVER caches HTML/navigations** (always network → new deploys + auth/firm state always fresh) and **NEVER touches the API** (backend is a different origin `api.nj.zexus.co`; also hard-guards same-origin `/api`). No risk of stale invoices/balances/gold rates.
+- Non-GET always bypassed. Also handles `notificationclick` (focus/open tab) for push notifications.
+- **Rollback:** delete the file + the `register()` call in `notifications.js`, or bump `CACHE_NAME` and ship an `unregister()` build, then rebuild frontend.
+
 ### Rate Limiting
 Via `slowapi`. Global default: 600/min. Per-endpoint limits defined in each router. Finance endpoints: 10/min aggregations, 2/min exports.
 
