@@ -105,7 +105,7 @@ const StaffDashboard = () => {
   // so stats/activity reflect the active firm instead of staying stale.
   useEffect(() => {
     fetchStaffData();
-  }, [currentFirmId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentFirmId]);
 
   const fetchStaffData = async () => {
     try {
