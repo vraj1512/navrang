@@ -487,6 +487,17 @@ async def create_order(
         }
     )
 
+    # Notify admins of the new order (in-app + push). Post-commit, best-effort.
+    try:
+        from app.utils.notify import notify_admins
+        await notify_admins(
+            title="New order created",
+            body=f"Order {order.order_number} for {order.customer_name} — ₹{order.grand_total:,.0f}",
+            url="/orders", ntype="order", tag="order",
+        )
+    except Exception as e:
+        logging.warning(f"order create notify failed: {e}")
+
     # 📱 Send WhatsApp order confirmation (AFTER transaction commits)
     try:
         from app.services.whatsapp_service import (
@@ -1472,6 +1483,17 @@ async def record_payment(
         }
     )
 
+    # Notify admins of the order payment (in-app + push). Best-effort.
+    try:
+        from app.utils.notify import notify_admins
+        await notify_admins(
+            title="Order payment received",
+            body=f"Order {order['order_number']}: ₹{payment_amount:,.0f} received (receipt {receipt_number}).",
+            url="/orders", ntype="order_payment", tag="order_payment",
+        )
+    except Exception as e:
+        logging.warning(f"order payment notify failed: {e}")
+
     logging.info(
         "Payment ₹%s recorded for order %s - Receipt: %s",
         payment_amount,
@@ -1637,6 +1659,19 @@ async def update_order_status(
     )
 
     logging.info(f"Order {order['order_number']} status changed: {old_status} → {new_status.value}")
+
+    # Notify admins when an order becomes ready or delivered (in-app + push).
+    if new_status.value in ["ready", "delivered"]:
+        try:
+            from app.utils.notify import notify_admins
+            _verb = "ready for pickup" if new_status.value == "ready" else "delivered"
+            await notify_admins(
+                title=f"Order {_verb}",
+                body=f"Order {order['order_number']} for {order['customer_name']} is {_verb}.",
+                url="/orders", ntype="order", tag="order",
+            )
+        except Exception as e:
+            logging.warning(f"order status notify failed: {e}")
 
     # 📱 Send WhatsApp status update notification for key statuses
     if new_status.value in ["ready", "delivered"]:

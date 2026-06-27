@@ -63,3 +63,31 @@ async def notify_admins(title: str, body: str = "", url: str = "/",
             await notify_user(admin.get("id"), title, body, url, ntype, tag)
     except Exception as e:
         logging.warning(f"notify_admins failed: {e}")
+
+
+async def notify_username(username: str, title: str, body: str = "", url: str = "/",
+                          ntype: str = "general", tag: str = "") -> None:
+    """Notify a single user looked up by username. Best-effort, never raises."""
+    if not username:
+        return
+    try:
+        u = await database.db.users.find_one(
+            {"username": username, "deleted_at": None}, {"id": 1}
+        )
+        if u and u.get("id"):
+            await notify_user(u["id"], title, body, url, ntype, tag)
+    except Exception as e:
+        logging.warning(f"notify_username failed: {e}")
+
+
+async def notify_roles(roles: list, title: str, body: str = "", url: str = "/",
+                       ntype: str = "general", tag: str = "") -> None:
+    """Notify every active user with one of the given roles. Never raises."""
+    try:
+        users = await database.db.users.find(
+            {"role": {"$in": roles}, "is_active": True, "deleted_at": None}, {"id": 1}
+        ).to_list(length=200)
+        for u in users:
+            await notify_user(u.get("id"), title, body, url, ntype, tag)
+    except Exception as e:
+        logging.warning(f"notify_roles failed: {e}")
