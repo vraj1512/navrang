@@ -688,9 +688,10 @@ async def get_customer_360(
             ).sort("created_at", -1).limit(50):
                 invoices.append(_inv_doc(doc))
 
-    # Get advances
+    # Get advances (bounded — no real customer has 200+ advance entries; guards
+    # against an unbounded cursor scan on this hot Customer-360 endpoint)
     advances = []
-    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1):
+    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1).limit(200):
         advances.append({
             "id": doc.get("id", ""),
             "amount": doc.get("amount", 0),

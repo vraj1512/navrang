@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jun 27, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-27',
+    updates: [
+      { type: 'fix', title: 'Staff Dashboard: Correct Numbers & Live Refresh', desc: 'Fixed the Staff home screen. The bottom stat card now shows real "Pending Deliveries" instead of a box that was always stuck on 0. The dashboard numbers and recent activity now refresh automatically when you switch views, and bad date stamps no longer show "Invalid Date".', commit: 'pending' },
+    ]
+  },
   // ── Jun 16, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-06-16',

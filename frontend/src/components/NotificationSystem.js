@@ -11,6 +11,9 @@ const NotificationSystem = () => {
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const audioRef = useRef(null);
   const intervalRef = useRef(null);
+  // Mirror count in a ref so fetchNotificationCount stays stable (no count in
+  // deps) — otherwise the 10s interval was torn down + recreated every tick.
+  const notificationCountRef = useRef(0);
 
   // Notification sound (WhatsApp-style ting)
   const playNotificationSound = () => {
@@ -27,17 +30,18 @@ const NotificationSystem = () => {
       const response = await apiClient.get('/approvals/count');
       const newCount = response.data.count;
 
-      // Play sound if count increased
-      if (newCount > notificationCount && notificationCount !== 0) {
+      // Play sound if count increased (compare against ref, not stale state)
+      if (newCount > notificationCountRef.current && notificationCountRef.current !== 0) {
         playNotificationSound();
       }
 
+      notificationCountRef.current = newCount;
       setNotificationCount(newCount);
     } catch (error) {
       console.error('Error fetching notification count:', error);
       // Don't show error toast - just silently fail
     }
-  }, [isAdmin, notificationCount]);
+  }, [isAdmin]);
 
   // Fetch pending approvals details
   const fetchPendingApprovals = async () => {
