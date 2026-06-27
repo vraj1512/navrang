@@ -101,10 +101,11 @@ const StaffDashboard = () => {
     navigate('/login');
   };
 
-  // Fetch staff-specific data
+  // Fetch staff-specific data — refetch when firm switches (NJ <-> IE1)
+  // so stats/activity reflect the active firm instead of staying stale.
   useEffect(() => {
     fetchStaffData();
-  }, []);
+  }, [currentFirmId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchStaffData = async () => {
     try {
@@ -332,8 +333,8 @@ const StaffDashboard = () => {
             <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayOrders}</p>
           </Card>
           <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Settlements</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingSettlements}</p>
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (deliveryStatus.pending?.total || 0)}</p>
           </Card>
         </div>
 
@@ -515,12 +516,14 @@ const StaffDashboard = () => {
                           </p>
                         </div>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-8">
-                          {new Date(activity.date).toLocaleString('en-IN', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
+                          {activity.date && !isNaN(new Date(activity.date))
+                            ? new Date(activity.date).toLocaleString('en-IN', {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })
+                            : ''}
                         </p>
                       </div>
                     );

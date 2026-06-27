@@ -489,6 +489,10 @@ async def get_health_score(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Business health score for HomeDashboard"""
+    cache_key = f"analytics:health_score:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         score = 85  # Base score
 
@@ -522,7 +526,9 @@ async def get_health_score(
             score -= 5
 
         score = max(0, min(100, score))
-        return {"score": score}
+        result = {"score": score}
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error calculating health score: {e}")
@@ -535,6 +541,10 @@ async def get_pending_counts(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Pending counts across modules for HomeDashboard"""
+    cache_key = f"analytics:pending_counts:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         # Build firm filter
         if firm_id == "NJ":
@@ -561,12 +571,14 @@ async def get_pending_counts(
                     if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
                         overdue += 1
 
-        return {
+        result = {
             "orders": orders_pending,
             "operations": pending_approvals,
             "finance": overdue,
             "admin": pending_approvals
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching pending counts: {e}")
@@ -614,6 +626,10 @@ async def get_finance_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Finance hub dashboard metrics"""
+    cache_key = f"analytics:finance_metrics:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -672,7 +688,7 @@ async def get_finance_metrics(
                 else:
                     cash_flow -= e.get("amount", 0)
 
-        return {
+        result = {
             "today_collections": today_collections,
             "pending_receivables": pending_receivables,
             "overdue_installments": overdue,
@@ -680,6 +696,8 @@ async def get_finance_metrics(
             "today_reminders": today_reminders,
             "cash_flow": cash_flow
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching finance metrics: {e}")
@@ -691,6 +709,10 @@ async def get_operations_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Operations hub dashboard metrics"""
+    cache_key = "analytics:operations_metrics"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -729,7 +751,7 @@ async def get_operations_metrics(
                 {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None}
             )
 
-        return {
+        result = {
             "pending_entries": pending_entries,
             "today_production": today_production,
             "inventory_level": inventory_level,
@@ -737,6 +759,8 @@ async def get_operations_metrics(
             "today_settlements": today_settlements,
             "pending_returns": pending_returns
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching operations metrics: {e}")
@@ -749,6 +773,10 @@ async def get_order_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Order hub dashboard metrics"""
+    cache_key = f"analytics:order_metrics:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -820,7 +848,7 @@ async def get_order_metrics(
         karigar_result = await database.db.orders.aggregate(karigar_pipeline).to_list(1)
         karigar_count = karigar_result[0].get("karigar_count", 0) if karigar_result else 0
 
-        return {
+        result = {
             "total": total,
             "today": today,
             "pending": pending,
@@ -831,6 +859,8 @@ async def get_order_metrics(
             "karigar_count": karigar_count,
             "overdue_count": overdue_count
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching order metrics: {e}")
