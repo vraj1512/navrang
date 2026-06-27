@@ -11,13 +11,27 @@ from enum import Enum
 
 
 class StockStatus(str, Enum):
-    """Stock item status lifecycle"""
-    IN_STOCK = "in_stock"
-    SOLD = "sold"
-    RESERVED = "reserved"
-    ON_APPROVAL = "on_approval"
-    RETURNED = "returned"
-    DAMAGED = "damaged"
+    """
+    Stock item status lifecycle.
+
+    New supplier piece:
+      pending_hallmark → sent_for_hallmarking → in_stock → sold | reserved | on_approval | damaged
+    Import (Online Munim / already hallmarked):
+      starts directly as in_stock
+
+    Terminal / special:
+      returned   — transient after customer return; system flips to in_stock on completion
+      melted     — admin-only; releases HUID to library
+    """
+    PENDING_HALLMARK = "pending_hallmark"       # New piece, waiting to go to BIS centre
+    SENT_FOR_HALLMARKING = "sent_for_hallmarking"  # Dispatched to VAB/Shreeji
+    IN_STOCK = "in_stock"                       # On shelf, ready to sell
+    RESERVED = "reserved"                       # Held for a specific customer
+    ON_APPROVAL = "on_approval"                 # With customer for trial; not yet sold
+    SOLD = "sold"                               # Invoice finalised
+    RETURNED = "returned"                       # Came back from customer (transient → in_stock)
+    DAMAGED = "damaged"                         # Bent/broken; needs repair or melt
+    MELTED = "melted"                           # Piece destroyed; HUID released to library
 
 
 class StockLocation(str, Enum):
@@ -39,15 +53,16 @@ class StockItemBase(BaseModel):
     # Gold Details
     purity: str = Field(..., description="Gold purity e.g. '22K', '18K', '20K'")
     touch: str = Field(..., description="Touch/purity number e.g. '916', '833', '750'")
-    gross_weight_grams: float = Field(..., ge=0, description="Total weight including stones")
-    net_weight_grams: float = Field(..., ge=0, description="Gold weight excluding stones")
-    stone_weight_grams: float = Field(0.0, ge=0, description="Weight of stones/diamonds")
-    melting_ghat_grams: float = Field(0.0, ge=0, description="Melting loss during manufacturing")
+    gross_weight_grams: float = Field(..., ge=0, description="Total weight as shown on the scale (required)")
+    less_weight_grams: float = Field(0.0, ge=0, description="Stones, diamonds, meenakari, fitting parts combined (optional)")
+    packaging_weight_grams: float = Field(0.0, ge=0, description="Thread, box, fastener — non-piece materials (optional)")
+    melting_ghat_grams: float = Field(0.0, ge=0, description="Gold dust/powder lost during casting, charged by some suppliers (optional)")
+    net_weight_grams: float = Field(0.0, ge=0, description="Auto-calculated: gross - less - packaging - melting_ghat. Pure gold weight.")
 
-    # Pricing (Locked at Entry)
-    gold_rate_per_gram: float = Field(..., gt=0, description="Day's gold rate when entered")
+    # Making Charges (fixed shop decisions — locked at stock entry)
+    # Gold rate is NOT stored here. It is fetched live at POS (today's rate).
     making_code: str = Field(..., description="Making charge code e.g. 'AJ9.5', 'SK800'")
-    making_charges: float = Field(0.0, ge=0, description="Calculated making charges")
+    making_charges: float = Field(0.0, ge=0, description="Making charge amount (per gram / flat / % — see making_code)")
     diamond_charges: float = Field(0.0, ge=0, description="Diamond setting charges")
     rhodium_charges: float = Field(0.0, ge=0, description="Rhodium plating charges")
     hallmark_charges: float = Field(0.0, ge=0, description="BIS hallmarking charges")
@@ -66,7 +81,7 @@ class StockItemBase(BaseModel):
     thumbnail_url: Optional[str] = Field(None, description="Thumbnail image URL")
 
     # Status & Location
-    status: StockStatus = Field(StockStatus.IN_STOCK, description="Current status")
+    status: StockStatus = Field(StockStatus.PENDING_HALLMARK, description="Current status. Default is pending_hallmark for new supplier pieces. Import tool sets in_stock directly.")
     location: StockLocation = Field(StockLocation.SHOWROOM, description="Physical location")
     shelf: Optional[str] = Field(None, description="Shelf/location code e.g. 'A-15'")
 
@@ -88,17 +103,10 @@ class StockItem(StockItemBase):
     """Complete stock item with system-generated fields"""
 
     # Identity (auto-generated)
-    id: str = Field(..., description="Primary key - same as barcode")
-    barcode: str = Field(..., description="Full barcode e.g. 'NAV-26-00013321'")
-    barcode_short: str = Field(..., description="Short code for manual entry e.g. '00013321'")
-    barcode_year: int = Field(..., description="Year part of barcode e.g. 26")
-    barcode_sequence: int = Field(..., description="Sequence number e.g. 13321")
-
-    # Calculated Pricing
-    gold_value: float = Field(0.0, description="net_weight x gold_rate")
-    total_amount: float = Field(0.0, description="Sum of all charges before GST")
-    gst_amount: float = Field(0.0, description="GST at 3%")
-    customer_price: float = Field(0.0, description="Final price including GST")
+    # id = str(tag_number) — tag number IS the record ID and the number on the physical label.
+    # POS lookup: db.stock_items.find_one({"tag_number": 1058})
+    id: str = Field(..., description="Primary key — str(tag_number). e.g. '1058'.")
+    tag_number: int = Field(..., description="Short integer on the physical tag (e.g. 1058). Primary POS lookup field. id = str(tag_number).")
 
     # Sale Info (populated when sold)
     invoice_id: Optional[str] = Field(None, description="Invoice number when sold")
@@ -115,22 +123,18 @@ class StockItem(StockItemBase):
     class Config:
         json_schema_extra = {
             "example": {
-                "id": "NAV-26-00013321",
-                "barcode": "NAV-26-00013321",
-                "barcode_short": "00013321",
-                "barcode_year": 26,
-                "barcode_sequence": 13321,
+                "id": "13229",
+                "tag_number": 13229,
                 "item_name": "22K Necklace Set with Ruby",
                 "category": "Necklace Set",
                 "subcategory": "Wedding Collection",
                 "purity": "22K",
                 "touch": "916",
                 "gross_weight_grams": 15.550,
-                "net_weight_grams": 15.450,
-                "stone_weight_grams": 0.100,
+                "less_weight_grams": 0.100,
+                "packaging_weight_grams": 0.0,
                 "melting_ghat_grams": 0.0,
-                "gold_rate_per_gram": 7200.0,
-                "gold_value": 111240.0,
+                "net_weight_grams": 15.450,
                 "making_code": "AJ9.5",
                 "making_charges": 10519.0,
                 "diamond_charges": 150.0,
@@ -138,15 +142,12 @@ class StockItem(StockItemBase):
                 "hallmark_charges": 350.0,
                 "other_charges": 0.0,
                 "other_charges_desc": None,
-                "total_amount": 122354.0,
-                "gst_amount": 3670.62,
-                "customer_price": 126024.62,
                 "huid": "ABC123",
                 "has_bis_hallmark": True,
                 "size": None,
                 "image_urls": [],
                 "thumbnail_url": None,
-                "status": "in_stock",
+                "status": "pending_hallmark",
                 "location": "showroom",
                 "shelf": "A-15",
                 "supplier_id": "SUP001",
@@ -173,10 +174,10 @@ class StockItemUpdate(BaseModel):
     purity: Optional[str] = None
     touch: Optional[str] = None
     gross_weight_grams: Optional[float] = None
-    net_weight_grams: Optional[float] = None
-    stone_weight_grams: Optional[float] = None
+    less_weight_grams: Optional[float] = None
+    packaging_weight_grams: Optional[float] = None
     melting_ghat_grams: Optional[float] = None
-    gold_rate_per_gram: Optional[float] = None
+    net_weight_grams: Optional[float] = None
     making_code: Optional[str] = None
     making_charges: Optional[float] = None
     diamond_charges: Optional[float] = None
@@ -201,14 +202,12 @@ class StockItemUpdate(BaseModel):
 class StockItemSummary(BaseModel):
     """Lightweight stock item for lists and lookups"""
     id: str
-    barcode: str
-    barcode_short: str
+    tag_number: int
     item_name: str
     category: str
     purity: str
     gross_weight_grams: float
     net_weight_grams: float
-    customer_price: float
     status: StockStatus
     location: StockLocation
     huid: Optional[str]
@@ -224,10 +223,8 @@ class StockListResponse(BaseModel):
     total_pages: int
 
 
-class BarcodeGenerateResponse(BaseModel):
-    """Response from barcode generation"""
-    barcode: str
-    barcode_short: str
-    barcode_year: int
-    barcode_sequence: int
+class TagNumberGenerateResponse(BaseModel):
+    """Response from tag number generation"""
+    tag_number: int
+    id: str
     message: str
