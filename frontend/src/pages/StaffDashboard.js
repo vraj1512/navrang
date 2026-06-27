@@ -101,52 +101,52 @@ const StaffDashboard = () => {
     navigate('/login');
   };
 
-  // Fetch staff-specific data
+  // Fetch staff-specific data — refetch when firm switches (NJ <-> IE1)
+  // so stats/activity reflect the active firm instead of staying stale.
   useEffect(() => {
     fetchStaffData();
-  }, []);
+  }, [currentFirmId]);
 
   const fetchStaffData = async () => {
-    try {
-      setLoading(true);
+    setLoading(true);
+    const today = new Date().toISOString().split('T')[0];
 
-      // Fetch pending approvals count
-      try {
-        const approvalsRes = await get('/approvals/count');
-        setStats(prev => ({ ...prev, pendingApprovals: approvalsRes.data?.count || 0 }));
-      } catch (e) {
-      }
+    // Run all independent fetches CONCURRENTLY instead of one-after-another.
+    // On the staff Android phones this was a 6-request waterfall — each await
+    // blocked the next — which dominated the slow first screen. Promise.all
+    // fires them together; each updates its own slice of state as it resolves.
+    const tasks = [];
 
-      // Fetch today's jewellery entries count
-      try {
-        const today = new Date().toISOString().split('T')[0];
-        const entriesRes = await get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`);
-        setStats(prev => ({ ...prev, todayEntries: entriesRes.data?.total || 0 }));
-      } catch (e) {
-      }
+    tasks.push(
+      get('/approvals/count')
+        .then(r => setStats(prev => ({ ...prev, pendingApprovals: r.data?.count || 0 })))
+        .catch(() => {})
+    );
 
-      // Fetch today's orders count
-      try {
-        const today = new Date().toISOString().split('T')[0];
-        const ordersRes = await get(`/orders?start_date=${today}&end_date=${today}&page_size=1`);
-        setStats(prev => ({ ...prev, todayOrders: ordersRes.data?.total || 0 }));
-      } catch (e) {
-      }
+    tasks.push(
+      get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`)
+        .then(r => setStats(prev => ({ ...prev, todayEntries: r.data?.total || 0 })))
+        .catch(() => {})
+    );
 
-      // Fetch recent activity
-      try {
-        const activityRes = await get('/analytics/recent-activity', { params: { limit: 5, firm_id: currentFirmId } });
-        setRecentActivity(activityRes.data?.activity || []);
-      } catch (e) {
-      }
+    tasks.push(
+      get(`/orders?start_date=${today}&end_date=${today}&page_size=1`)
+        .then(r => setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })))
+        .catch(() => {})
+    );
 
-      // Fetch today's KPI (if user has permission)
-      if (showKPI) {
-        try {
-          const [statsRes, metricsRes] = await Promise.all([
-            get('/billing/today-stats', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
-            get('/analytics/dashboard-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
-          ]);
+    tasks.push(
+      get('/analytics/recent-activity', { params: { limit: 5, firm_id: currentFirmId } })
+        .then(r => setRecentActivity(r.data?.activity || []))
+        .catch(() => {})
+    );
+
+    if (showKPI) {
+      tasks.push(
+        Promise.all([
+          get('/billing/today-stats', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
+          get('/analytics/dashboard-metrics', { params: { firm_id: currentFirmId } }).catch(() => ({ data: {} })),
+        ]).then(([statsRes, metricsRes]) => {
           const s2 = statsRes.data || statsRes || {};
           const m2 = metricsRes.data || metricsRes || {};
           setTodaySummary({
@@ -155,23 +155,23 @@ const StaffDashboard = () => {
             cashPending: m2.total_cash_pending || 0,
             finePending: m2.total_fine_pending || 0,
           });
-        } catch {} // eslint-disable-line
-      }
+        }).catch(() => {})
+      );
+    }
 
-      // Fetch delivery status
-      try {
-        setLoadingDelivery(true);
-        const deliveryRes = await get('/delivery/status');
-        setDeliveryStatus(deliveryRes.data || {
+    setLoadingDelivery(true);
+    tasks.push(
+      get('/delivery/status')
+        .then(r => setDeliveryStatus(r.data || {
           pending: { settlements: [], supplier_returns: [], total: 0 },
           recently_delivered: { settlements: [], supplier_returns: [] }
-        });
-      } catch (e) {
-        console.error('Error fetching delivery status:', e);
-      } finally {
-        setLoadingDelivery(false);
-      }
+        }))
+        .catch(e => console.error('Error fetching delivery status:', e))
+        .finally(() => setLoadingDelivery(false))
+    );
 
+    try {
+      await Promise.all(tasks);
     } catch (error) {
       console.error('Error fetching staff data:', error);
     } finally {
@@ -332,8 +332,8 @@ const StaffDashboard = () => {
             <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayOrders}</p>
           </Card>
           <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Settlements</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingSettlements}</p>
+            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (deliveryStatus.pending?.total || 0)}</p>
           </Card>
         </div>
 
@@ -515,12 +515,14 @@ const StaffDashboard = () => {
                           </p>
                         </div>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-8">
-                          {new Date(activity.date).toLocaleString('en-IN', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
+                          {activity.date && !isNaN(new Date(activity.date))
+                            ? new Date(activity.date).toLocaleString('en-IN', {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })
+                            : ''}
                         </p>
                       </div>
                     );

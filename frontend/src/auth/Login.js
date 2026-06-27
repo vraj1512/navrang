@@ -49,6 +49,8 @@ const Login = () => {
         const result = await loginBiometricDiscoverable();
         if (result.success) {
           await loginWithBiometric(result.user);
+          // Fresh login must always start in NJ — drop any stale IE1 state.
+          window.dispatchEvent(new CustomEvent('navrang:user-logged-in'));
           toast.success(`Welcome back, ${result.user.full_name}!`);
           return; // redirect will happen via isAuthenticated
         }
@@ -102,6 +104,10 @@ const Login = () => {
       const user = result.user;
       setLoggedInUser(user);
 
+      // Fresh login must always start in NJ firm — drop any stale IE1 state.
+      // Only staff with the passcode can re-enter IE1 via the hidden triple-click flow.
+      window.dispatchEvent(new CustomEvent('navrang:user-logged-in'));
+
       // If biometric supported and not yet enrolled on this device -> show enrollment prompt
       const hasBeenPrompted = localStorage.getItem('biometric_setup_prompted') === 'true';
       const alreadyRegistered = localStorage.getItem('device_lock_registered') === 'true';
@@ -134,6 +140,8 @@ const Login = () => {
 
     if (result.success) {
       await loginWithBiometric(result.user);
+      // Fresh login must always start in NJ — drop any stale IE1 state.
+      window.dispatchEvent(new CustomEvent('navrang:user-logged-in'));
       toast.success(`Welcome back, ${result.user.full_name}!`);
     } else if (!result.cancelled) {
       toast.error(result.error || 'Device lock authentication failed. Please use password.');

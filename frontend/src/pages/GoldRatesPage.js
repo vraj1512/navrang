@@ -70,7 +70,14 @@ export default function GoldRatesPage() {
           setCurrentRate(data.rate_22k || 6850);
         }
       })
-      .catch(() => toast.error('Failed to load gold rates'));
+      .catch((err) => {
+        if (err?.response?.status === 404) {
+          // No rate entered yet — normal for a fresh account, don't show error
+          setTodayRate(null);
+        } else {
+          toast.error('Failed to load gold rates');
+        }
+      });
   }, []);
 
   const handleUpdate = async () => {

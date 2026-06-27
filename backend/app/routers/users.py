@@ -324,11 +324,23 @@ async def update_user_permissions(
 
     old_modules = existing_user.get("allowed_modules", [])
     old_approval = existing_user.get("requires_approval", True)
+    old_role = existing_user.get("role", "staff")
+
+    # Prevent admin from demoting themselves (could lock out the system)
+    if permissions.role and permissions.role != old_role and user_id == current_user.get("id"):
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+
+    # Validate role value
+    valid_roles = {"admin", "manager", "staff", "karigar"}
+    if permissions.role and permissions.role not in valid_roles:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {', '.join(sorted(valid_roles))}")
 
     update_data = {
         "allowed_modules": permissions.allowed_modules,
         "requires_approval": permissions.requires_approval
     }
+    if permissions.role and permissions.role != old_role:
+        update_data["role"] = permissions.role
 
     # Add login time restrictions if provided
     if permissions.allowed_login_start is not None:
@@ -367,6 +379,8 @@ async def update_user_permissions(
             "new_modules": permissions.allowed_modules,
             "old_requires_approval": old_approval,
             "new_requires_approval": permissions.requires_approval,
+            "old_role": old_role,
+            "new_role": update_data.get("role", old_role),
             "updated_by": current_user.get("username")
         }
     )
@@ -387,6 +401,7 @@ async def get_user_permissions(
         "user_id": user_id,
         "username": user["username"],
         "full_name": user["full_name"],
+        "role": user.get("role", "staff"),
         "allowed_modules": user.get("allowed_modules", []),
         "requires_approval": user.get("requires_approval", True),
         "allowed_login_start": user.get("allowed_login_start"),

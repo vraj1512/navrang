@@ -62,6 +62,13 @@ class InvoiceLineItem(BaseModel):
     stone_charge: float = Field(default=0.0, ge=0)
     other_charges: float = Field(default=0.0, ge=0)
     total_value_before_tax: float = Field(default=0.0, ge=0)
+    # Ghat — extra charge added to taxable subtotal (GST applies)
+    # ghat_type: "weight" → ghat_value grams × metal_rate = ghat_amount
+    #            "amount" → ghat_value rupees directly = ghat_amount
+    #            None     → no ghat
+    ghat_type: Optional[str] = None
+    ghat_value: float = Field(default=0.0, ge=0)    # grams OR rupees depending on ghat_type
+    ghat_amount: float = Field(default=0.0, ge=0)   # computed ₹ ghat (always rupees, taxable)
     huid: Optional[str] = None
     huid_exempt: bool = False  # BIS-exempt (e.g. silver, copper alloy, jadtar) — excluded from missing-HUID compliance check
     is_unstock: bool = False  # off-book item, don't track in inventory

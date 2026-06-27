@@ -190,7 +190,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const isAdmin = () => hasRole('admin');
-  const isStaff = () => hasRole(['admin', 'staff']);
+  const isStaff = () => hasRole(['admin', 'staff', 'manager']);
   const isKarigar = () => hasRole('karigar');
 
   const hasModuleAccess = (moduleId) => {

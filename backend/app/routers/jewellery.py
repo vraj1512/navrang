@@ -88,6 +88,16 @@ async def create_jewellery_entry(
                 submitted_by_name=current_user["full_name"]
             )
             await database.db.pending_approvals.insert_one(approval.dict())
+            # Notify admins (in-app feed + push). Best-effort — never block submit.
+            try:
+                from app.utils.notify import notify_admins
+                await notify_admins(
+                    title="New approval pending",
+                    body=f"Jewellery entry from {approval.submitted_by_name} needs your approval.",
+                    url="/notifications", ntype="approval", tag="approval",
+                )
+            except Exception as e:
+                logging.warning(f"jewellery approval notify failed: {e}")
             return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
 
         # Admin can create directly - set status to "approved" automatically

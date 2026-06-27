@@ -11,6 +11,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 class UserRole(str, Enum):
     """User role enumeration"""
     ADMIN = "admin"
+    MANAGER = "manager"
     STAFF = "staff"
     KARIGAR = "karigar"
 
@@ -91,6 +92,7 @@ class UserPermissionsUpdate(BaseModel):
     """User permissions update model"""
     allowed_modules: List[str]
     requires_approval: bool
+    role: Optional[str] = None  # admin / staff / karigar — optional so old clients still work
     allowed_login_start: Optional[str] = None
     allowed_login_end: Optional[str] = None
 

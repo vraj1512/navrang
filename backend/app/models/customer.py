@@ -29,6 +29,11 @@ class Customer(BaseModel):
     business_name: Optional[str] = Field(None, max_length=200)
     # Community / religion — free-text with suggested options (Hindu / Muslim / Vora / custom)
     community: Optional[str] = Field(None, max_length=100)
+    # Default ghat per purity — auto-applied when billing this customer
+    # Format: {"22K": {"type": "weight", "value": 0.2}, "18K": {"type": "amount", "value": 500}}
+    # type "weight": ghat_amount = value grams × metal_rate  (taxable)
+    # type "amount": ghat_amount = value rupees directly      (taxable)
+    default_wastage: Optional[dict] = Field(default=None)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -55,6 +60,8 @@ class CustomerCreate(BaseModel):
     gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
     community: Optional[str] = Field(None, max_length=100)
+    # Default ghat — same format as Customer.default_wastage
+    default_wastage: Optional[dict] = Field(default=None)
 
     @validator('contact', pre=True)
     def validate_contact(cls, v):
