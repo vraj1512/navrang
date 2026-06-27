@@ -665,6 +665,16 @@ async def delete_installment_payment(
             }
 
             await database.db.pending_approvals.insert_one(approval_data)
+            # Notify admins (in-app feed + push). Best-effort — never block submit.
+            try:
+                from app.utils.notify import notify_admins
+                await notify_admins(
+                    title="New approval pending",
+                    body=f"Payment deletion request from {approval_data['submitted_by_name']} needs your approval.",
+                    url="/notifications", ntype="approval", tag="approval",
+                )
+            except Exception as e:
+                logging.warning(f"installment deletion approval notify failed: {e}")
             return {
                 "message": "Payment deletion request submitted for admin approval",
                 "approval_id": approval_data["id"],

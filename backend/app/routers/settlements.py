@@ -129,6 +129,16 @@ async def create_settlement(
                 submitted_by_name=current_user["full_name"]
             )
             await database.db.pending_approvals.insert_one(approval.dict())
+            # Notify admins (in-app feed + push). Best-effort — never block submit.
+            try:
+                from app.utils.notify import notify_admins
+                await notify_admins(
+                    title="New approval pending",
+                    body=f"Settlement from {approval.submitted_by_name} needs your approval.",
+                    url="/notifications", ntype="approval", tag="approval",
+                )
+            except Exception as e:
+                logging.warning(f"settlement approval notify failed: {e}")
             return ApprovalResponse(message="Settlement submitted for admin approval", approval_id=approval.id)
 
         # SECURITY FIX: Atomic transaction for settlement creation

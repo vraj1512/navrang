@@ -105,6 +105,16 @@ async def create_supplier_return(
                 submitted_by_name=current_user["full_name"]
             )
             await database.db.pending_approvals.insert_one(approval.dict())
+            # Notify admins (in-app feed + push). Best-effort — never block submit.
+            try:
+                from app.utils.notify import notify_admins
+                await notify_admins(
+                    title="New approval pending",
+                    body=f"Supplier return from {approval.submitted_by_name} needs your approval.",
+                    url="/notifications", ntype="approval", tag="approval",
+                )
+            except Exception as e:
+                logging.warning(f"supplier return approval notify failed: {e}")
             return ApprovalResponse(
                 message="Supplier return submitted for admin approval",
                 approval_id=approval.id
