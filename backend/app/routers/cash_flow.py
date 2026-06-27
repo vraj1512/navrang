@@ -343,6 +343,18 @@ async def create_cash_flow_entry(
 
     await database.db.cash_flow_entries.insert_one(entry_dict)
 
+    # Notify admins when a staff entry needs approval (in-app + push). Best-effort.
+    if entry_dict.get("status") == "pending":
+        try:
+            from app.utils.notify import notify_admins
+            await notify_admins(
+                title="Cash flow entry pending",
+                body=f"₹{entry_dict.get('amount', 0):,.0f} entry needs your approval.",
+                url="/cash-flow", ntype="cash_flow", tag="cash_flow",
+            )
+        except Exception as e:
+            logging.warning(f"cash flow notify failed: {e}")
+
     # If approved, recalculate balance
     if entry_dict["status"] == "approved":
         await recalculate_user_balance(entry_data.user_id)

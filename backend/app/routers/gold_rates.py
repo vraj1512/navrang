@@ -197,6 +197,18 @@ async def create_gold_rate(
 
     await database.db.gold_rates.insert_one(gold_rate.dict())
 
+    # Notify all staff of the new gold rate (in-app + push). Best-effort.
+    try:
+        from app.utils.notify import notify_roles
+        await notify_roles(
+            ["admin", "staff", "karigar"],
+            title="Gold rate updated",
+            body=f"22K ₹{gold_rate.rate_22k:,.0f} · 24K ₹{gold_rate.rate_24k:,.0f}",
+            url="/gold-rates", ntype="gold_rate", tag="gold_rate",
+        )
+    except Exception as e:
+        logging.warning(f"gold rate notify failed: {e}")
+
     await invalidate_cache("gold_rate:*")
     await invalidate_cache("dashboard:*")
 

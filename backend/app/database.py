@@ -133,6 +133,12 @@ async def create_database_indexes():
         await safe_create_index(db.users, "username", unique=True, name="idx_users_username")
         await safe_create_index(db.users, "role", name="idx_users_role")
 
+        # Notification feed + web-push subscriptions (push feature — additive)
+        await safe_create_index(db.notifications, "id", unique=True, name="idx_notifications_id")
+        await safe_create_index(db.notifications, [("user_id", 1), ("created_at", -1)], name="idx_notifications_user_created")
+        await safe_create_index(db.push_subscriptions, "endpoint", unique=True, name="idx_push_subscriptions_endpoint")
+        await safe_create_index(db.push_subscriptions, "user_id", name="idx_push_subscriptions_user_id")
+
         # Customers collection
         await safe_create_index(db.customers, "id", unique=True, name="idx_customers_id")
         await safe_create_index(db.customers, "name", name="idx_customers_name")
@@ -296,6 +302,8 @@ async def create_database_indexes():
         # File uploads collection (for ownership tracking)
         await safe_create_index(db.file_uploads, "key", unique=True, name="idx_file_uploads_key")
         await safe_create_index(db.file_uploads, "owner_id", name="idx_file_uploads_owner_id")
+        # MD5 hash for exact-bytes duplicate detection (iPhone-Photos-style dedup)
+        await safe_create_index(db.file_uploads, "md5", name="idx_file_uploads_md5")
 
         # WebAuthn credentials collection
         await safe_create_index(db.webauthn_credentials, "id", unique=True, name="idx_webauthn_credentials_id")

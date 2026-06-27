@@ -138,6 +138,10 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
     config.data = data;
   }
 
+  if (opts.params) {
+    config.params = { ...opts.params };
+  }
+
   if (opts.signal) {
     config.signal = opts.signal;
   }

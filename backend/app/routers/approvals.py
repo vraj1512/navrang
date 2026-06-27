@@ -16,7 +16,7 @@ from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role, require_ledger_access, require_admin_or_staff
+from app.dependencies import require_role, require_admin_or_staff, require_approvals_access
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -147,6 +147,25 @@ async def submit_for_approval(
         }
     )
 
+    # Notify all admins (in-app feed + push). Best-effort — never block submit.
+    try:
+        from app.utils.notify import notify_user
+        type_label = "Settlement" if approval.type == "settlement" else "Jewellery entry"
+        admins = await database.db.users.find(
+            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+        ).to_list(length=50)
+        for admin in admins:
+            await notify_user(
+                admin.get("id"),
+                title="New approval pending",
+                body=f"{type_label} from {approval.submitted_by_name} needs your approval.",
+                url="/notifications",
+                ntype="approval",
+                tag="approval",
+            )
+    except Exception as e:
+        logging.warning(f"approval notify failed: {e}")
+
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
 @router.get("/approvals")
@@ -154,9 +173,9 @@ async def get_pending_approvals(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
-    current_user: dict = Depends(require_ledger_access)
+    current_user: dict = Depends(require_approvals_access)
 ):
-    """Get pending approvals with pagination (Admin or users with Ledger View access)"""
+    """Get pending approvals with pagination (Admin or users with approvals_manage module)"""
     query = {"status": status} if status else {}
     result = await paginate_results(
         collection=database.db.pending_approvals,
@@ -176,9 +195,9 @@ async def get_pending_approvals(
 async def approve_entry(
     request: Request,
     approval_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
-    """Approve a pending entry (Admin only)"""
+    """Approve a pending entry (Admin or users with approvals_manage module)"""
     try:
         approval = await database.db.pending_approvals.find_one({"id": approval_id})
         if not approval:
@@ -318,6 +337,18 @@ async def approve_entry(
             }
         )
 
+        try:
+            from app.utils.notify import notify_username
+            _t = "settlement" if approval.get("type") == "settlement" else "jewellery entry"
+            await notify_username(
+                approval.get("submitted_by"),
+                title="Approval approved",
+                body=f"Your {_t} was approved.",
+                url="/notifications", ntype="approval", tag="approval",
+            )
+        except Exception as e:
+            logging.warning(f"approve notify failed: {e}")
+
         return {"message": "Entry approved and processed"}
     except HTTPException:
         raise
@@ -331,7 +362,7 @@ async def approve_entry(
 async def bulk_approve_entries(
     request: Request,
     approval_ids: List[str],
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Bulk approve multiple pending entries (Admin only)
@@ -520,7 +551,7 @@ async def edit_and_approve_entry(
     request: Request,
     approval_id: str,
     updated_data: dict,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Edit a pending entry and approve it in one step (Admin only)
@@ -773,7 +804,7 @@ async def edit_and_approve_entry(
 async def reject_entry(
     approval_id: str,
     rejection_data: dict,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_approvals_access)
 ):
     """
     Reject a pending entry (Admin only)
@@ -839,6 +870,18 @@ async def reject_entry(
             "images_deleted": cleanup_result["deleted"]
         }
     )
+
+    try:
+        from app.utils.notify import notify_username
+        _t = "settlement" if (update_result or {}).get("type") == "settlement" else "jewellery entry"
+        await notify_username(
+            (update_result or {}).get("submitted_by"),
+            title="Approval rejected",
+            body=f"Your {_t} was rejected.",
+            url="/notifications", ntype="approval", tag="approval",
+        )
+    except Exception as e:
+        logging.warning(f"reject notify failed: {e}")
 
     return {
         "message": "Entry rejected",

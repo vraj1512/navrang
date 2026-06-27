@@ -36,7 +36,16 @@ async def get_dashboard_metrics(
         - Total suppliers count
         - Recent activity summary
     """
-    # 🚨 MEDIUM FIX #3: Audit log for analytics access (financial data)
+    # Cache check FIRST — on a cache hit, skip the audit-log DB write entirely
+    # (this endpoint fires on every dashboard load; writing an audit row on cache
+    # hits was a Mongo write per page-load for no benefit).
+    cache_key = "analytics:dashboard_metrics"
+    cached_result = await get_cached(cache_key)
+    if cached_result:
+        logging.info("✓ Cache hit for dashboard metrics")
+        return cached_result
+
+    # 🚨 MEDIUM FIX #3: Audit log for analytics access (financial data) — only on miss
     await create_audit_log(
         action="analytics_accessed",
         resource_type="analytics",
@@ -44,12 +53,6 @@ async def get_dashboard_metrics(
         user=current_user,
         details={"endpoint": "dashboard_metrics", "accessed_by": current_user.get("username")}
     )
-    # Cache for 2 minutes
-    cache_key = "analytics:dashboard_metrics"
-    cached_result = await get_cached(cache_key)
-    if cached_result:
-        logging.info("✓ Cache hit for dashboard metrics")
-        return cached_result
 
     try:
         # 1. Calculate total fine and cash pending (from ledger aggregation)
@@ -441,6 +444,10 @@ async def get_recent_activity(
     Returns:
         Combined list of recent entries and settlements
     """
+    cache_key = f"analytics:recent_activity:{limit}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         # Get recent entries
         entries_cursor = database.db.jewellery_entries.find().sort("created_at", -1).limit(limit)
@@ -476,7 +483,9 @@ async def get_recent_activity(
         # Sort by date
         activity.sort(key=lambda x: x['date'], reverse=True)
 
-        return {"activity": activity[:limit]}
+        result = {"activity": activity[:limit]}
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching recent activity: {e}")
@@ -489,6 +498,10 @@ async def get_health_score(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Business health score for HomeDashboard"""
+    cache_key = f"analytics:health_score:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         score = 85  # Base score
 
@@ -522,11 +535,13 @@ async def get_health_score(
             score -= 5
 
         score = max(0, min(100, score))
-        return {"score": score}
+        result = {"score": score}
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error calculating health score: {e}")
-        return {"score": 85}
+        return cached or {"score": 85}
 
 
 @router.get("/analytics/pending-counts")
@@ -535,6 +550,10 @@ async def get_pending_counts(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Pending counts across modules for HomeDashboard"""
+    cache_key = f"analytics:pending_counts:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         # Build firm filter
         if firm_id == "NJ":
@@ -561,16 +580,18 @@ async def get_pending_counts(
                     if inst.get('status') == 'pending' and inst.get('due_date', '') < today:
                         overdue += 1
 
-        return {
+        result = {
             "orders": orders_pending,
             "operations": pending_approvals,
             "finance": overdue,
             "admin": pending_approvals
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching pending counts: {e}")
-        return {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
+        return cached or {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
 
 
 @router.get("/analytics/admin-metrics")
@@ -614,6 +635,10 @@ async def get_finance_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Finance hub dashboard metrics"""
+    cache_key = f"analytics:finance_metrics:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -672,7 +697,7 @@ async def get_finance_metrics(
                 else:
                     cash_flow -= e.get("amount", 0)
 
-        return {
+        result = {
             "today_collections": today_collections,
             "pending_receivables": pending_receivables,
             "overdue_installments": overdue,
@@ -680,10 +705,12 @@ async def get_finance_metrics(
             "today_reminders": today_reminders,
             "cash_flow": cash_flow
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching finance metrics: {e}")
-        return {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
+        return cached or {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
 
 
 @router.get("/analytics/operations-metrics")
@@ -691,6 +718,10 @@ async def get_operations_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Operations hub dashboard metrics"""
+    cache_key = "analytics:operations_metrics"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -729,7 +760,7 @@ async def get_operations_metrics(
                 {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None}
             )
 
-        return {
+        result = {
             "pending_entries": pending_entries,
             "today_production": today_production,
             "inventory_level": inventory_level,
@@ -737,10 +768,12 @@ async def get_operations_metrics(
             "today_settlements": today_settlements,
             "pending_returns": pending_returns
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching operations metrics: {e}")
-        return {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
+        return cached or {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
 
 
 @router.get("/analytics/order-metrics")
@@ -749,6 +782,10 @@ async def get_order_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Order hub dashboard metrics"""
+    cache_key = f"analytics:order_metrics:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -820,7 +857,7 @@ async def get_order_metrics(
         karigar_result = await database.db.orders.aggregate(karigar_pipeline).to_list(1)
         karigar_count = karigar_result[0].get("karigar_count", 0) if karigar_result else 0
 
-        return {
+        result = {
             "total": total,
             "today": today,
             "pending": pending,
@@ -831,10 +868,12 @@ async def get_order_metrics(
             "karigar_count": karigar_count,
             "overdue_count": overdue_count
         }
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching order metrics: {e}")
-        return {
+        return cached or {
             "total": 0, "today": 0, "pending": 0, "in_progress": 0,
             "completed_today": 0, "avg_time": 0,
             "by_purity": [], "karigar_count": 0, "overdue_count": 0

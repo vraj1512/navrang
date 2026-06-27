@@ -2,6 +2,9 @@ import React, { useEffect, useState, Suspense, lazy } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
+import UpdateGate from "./components/UpdateGate";
+import NotificationCards from "./components/NotificationCards";
+import NotificationsRuntime from "./components/NotificationsRuntime";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ModalProvider } from "./components/ModalManager";
 import { PanicProvider } from "./contexts/PanicContext";
@@ -103,9 +106,6 @@ const ParcelDelivery = lazy(() => import("./pages/ParcelDelivery"));
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
-// OneSignal App ID from environment variable
-const ONESIGNAL_APP_ID = process.env.REACT_APP_ONESIGNAL_APP_ID;
-
 // Redirects "/" based on role: admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard
 function HomeRedirect() {
   const { user } = useAuth();
@@ -128,29 +128,6 @@ function App() {
     return () => window.removeEventListener('biometric-prompt-needed', handleBiometricPrompt);
   }, []);
 
-  // Initialize OneSignal when app loads using native Web SDK
-  useEffect(() => {
-    // Silent initialization - only log important info
-    if (ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== 'your-onesignal-app-id-here') {
-      // Use OneSignalDeferred pattern (recommended by OneSignal for web)
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.init({
-            appId: ONESIGNAL_APP_ID,
-            allowLocalhostAsSecureOrigin: true,
-            serviceWorkerParam: { scope: '/' },
-            serviceWorkerPath: 'OneSignalSDKWorker.js',
-          });
-
-        } catch (error) {
-          // Silently fail - OneSignal errors are usually service worker issues
-          // Notifications still work on mobile apps even if web service worker fails
-          console.warn('⚠️ OneSignal web initialization skipped (notifications work on mobile)');
-        }
-      });
-    }
-  }, []);
   return (
     <ErrorBoundary>
       <div className="App">
@@ -787,6 +764,9 @@ function App() {
               }
             }}
           />
+          <UpdateGate />
+          <NotificationCards />
+          <NotificationsRuntime />
         </BrowserRouter>
 
         {/* 🔐 Biometric Setup Modal - Mounted at app root */}

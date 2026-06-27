@@ -6,6 +6,46 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jun 27, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-27',
+    updates: [
+      { type: 'feat', title: 'Notifications: Alerts, Sound & Auto-Update', desc: 'New notification system. You can now get phone alerts (with a notification card and sound) for things like new pending approvals — even when the app is closed — once you tap "Turn on" on the alerts prompt. While the app is open, a small card slides in at the top with a ting sound. The app also now tells you "New version ready — tap Update" whenever a new build is deployed, so you are never stuck on an old slow version (your work is never interrupted — it only updates when you tap). The old notification service that never worked has been removed. No money figures change.', commit: 'pending' },
+      { type: 'infra', title: 'App Speed Round 2: Smaller, Compressed, Parallel', desc: 'Bigger speed pass. The server now compresses all data it sends to your phone (bills, customer lists, ledgers download much smaller — big difference on mobile data and slow networks). The Staff home screen used to load its six pieces one after another; now they all load at the same time, so it appears much faster. Removed another unused library from the app download. The home dashboard no longer writes a tracking record on every single open, and the "recent activity" list is now reused for a minute instead of recalculated every time. No numbers or money figures change — only speed.', commit: 'pending' },
+      { type: 'infra', title: 'App Speed: Faster Loading & Less Lag', desc: 'Made the whole app lighter and quicker. Removed a large unused chart library and an extra logo file that were making the app download slower on phones. The app now keeps its files saved on your phone so it reopens much faster the next time (your live numbers — bills, balances, gold rate — are always fetched fresh, never saved/stale). The notification bell and the home dashboard cards were doing too much background work; they now reuse recent results for up to a minute, so the dashboard and bell feel snappier and use less mobile data. No numbers or money figures change — only speed.', commit: 'pending' },
+      { type: 'fix', title: 'Staff Dashboard: Correct Numbers & Live Refresh', desc: 'Fixed the Staff home screen. The bottom stat card now shows real "Pending Deliveries" instead of a box that was always stuck on 0. The dashboard numbers and recent activity now refresh automatically when you switch views, and bad date stamps no longer show "Invalid Date".', commit: 'pending' },
+    ]
+  },
+  // ── Jun 16, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-16',
+    updates: [
+      { type: 'feat', title: 'Trusted User Can Now View and Approve Pending Entries', desc: 'A new permission called "Approve Entries" can be given to any staff account. Once enabled, that person can see the pending approvals list and approve or reject jewellery entries and settlements — without needing full admin access. Assign it from User Management → Finance & Cash Flow → Approve Entries.', commit: 'pending' },
+      { type: 'fix', title: 'Installments: Can Now Pick Any Customer from Directory', desc: 'The + button in Installments & Udhar now opens two tabs: "Pick from Directory" (search and select any existing customer instantly) and "Create New" (add a brand-new customer and jump straight to their profile). Previously you could only create new customers here, making it impossible to start a plan for someone already in the system.', commit: 'pending' },
+      { type: 'feat', title: 'User Role Can Now Be Changed', desc: 'In User Management → Edit Permissions, you can now change a person\'s role (Karigar, Staff, Manager, Admin) without creating a new account. Also added a new "Manager" role — same as Staff but you can grant them as many module permissions as you like, making it easy to give a senior person access to almost everything without giving full Admin.', commit: 'pending' },
+    ],
+  },
+  // ── Jun 11, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-11',
+    updates: [
+      { type: 'feat', title: 'Ghat on Bills: Add by Weight or Fixed Amount', desc: 'Each item in a bill now has a Ghat row. Tap "g" to enter grams — the app multiplies by the metal rate and adds it to the taxable amount. Tap "₹" to enter a fixed rupee amount directly. The ghat appears in the live item preview, on the item card, and is printed on the invoice PDF. If a customer has a default ghat saved on their profile, it auto-fills when you select them.', commit: 'pending' },
+    ],
+  },
+  // ── May 27, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-05-27',
+    updates: [
+      { type: 'fix', title: 'Login Always Starts in Main Firm Now', desc: 'Whenever anyone signs in — fresh login, after an idle auto-logout, or signing in on a new phone or the same iPad — the app now always opens in the main firm. Additionally, the firm-switch state only lasts for the current browser tab / app session: if you close the app and reopen it, you are back in the main firm even if Remember Me kept you signed in. Page refresh (F5) inside the same tab still keeps the switched firm so accidental refresh does not log you out. Only staff who know the passcode can switch over via the hidden flow in the sidebar.', commit: 'pending' },
+      { type: 'feat', title: 'Image Compression: Photos Uploaded to POS & Invoices Are Now Smaller', desc: 'Every photo uploaded — POS item images, finalized invoice item photos, jewellery entry photos, settlement vouchers, supplier returns — is now automatically resized to a maximum of 1920 pixels and re-encoded with high-quality compression. Typical result: a 4 MB phone photo becomes ~700 KB without any visible loss in quality. Saves storage costs, loads faster on phones, and uses less mobile data when staff browse photos.', commit: 'pending' },
+      { type: 'fix', title: 'R2 Image Manager: Entry Images Now Actually Refresh on Page Change', desc: 'The earlier fix was not enough — when clicking the next-page arrow on Entry Images, the page counter updated but the same photos kept showing. Now every image group also tracks the page number in its identity, so React is forced to completely reload all photos when the page changes. No more stuck thumbnails.', commit: 'pending' },
+      { type: 'feat', title: 'Invoice Purity: Now Shows All Karatages with Fineness', desc: 'The Purity column on printed invoices now shows the karat with the fineness number in brackets — 22K (916), 20K (833), 18K (750), 14K (585), 24K (999). Also handles every common notation in the database — "20ct", "22kt", plain "22", or even when the value is stored as just the fineness "916". Matches BIS hallmark standards exactly.', commit: 'pending' },
+      { type: 'fix', title: 'Image Gallery: Pictures Now Refresh When You Change Pages', desc: 'In the R2 Image Manager, clicking "next page" was showing the previous page\'s images because the gallery was reusing the same image slots. Fixed — every image now has its own unique key so changing pages forces a clean reload of new pictures.', commit: 'pending' },
+      { type: 'fix', title: 'Mobile Search: Enter Key on Phone Keyboard Now Works', desc: 'In HUID Manager and Invoice List, pressing the Enter/Go button on the mobile keyboard did nothing — the keyboard just stayed open. Fixed — Enter now closes the keyboard cleanly. Also added the proper "Search" key hint to the on-screen keyboard so it shows a Search button instead of generic Return.', commit: 'pending' },
+      { type: 'feat', title: 'Image Manager: Filter Entry & Voucher Images by Supplier', desc: 'In the R2 Image Manager, the Entry Images and Voucher Images tabs now have a Supplier dropdown at the top. Pick a supplier and you only see their photos (jewellery entries, settlements, and supplier returns). Pick "All suppliers" to see everything. Makes it easy to find specific supplier\'s photos out of thousands.', commit: 'pending' },
+      { type: 'feat', title: 'Duplicate Image Detection: Find Photos Saved Twice', desc: 'New "Duplicates" tab in R2 Image Manager — finds images that are byte-for-byte identical even if they have different filenames (the same way iPhone Photos detects duplicates). Every new upload now records a fingerprint (MD5 hash) so the system can group identical copies. Older uploads are not fingerprinted and will not appear in the report — only newly uploaded photos will.', commit: 'pending' },
+    ]
+  },
   // ── May 23, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-05-23',

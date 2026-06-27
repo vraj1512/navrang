@@ -227,17 +227,21 @@
       <h3>Particulars of Jewellery</h3>
       <div class="stats"><b>{{ inv.line_items|length }}</b> Items</div>
     </div>
+    {% set ns = namespace(has_ghat=false) %}
+    {% for item in inv.line_items %}{% if item.ghat_display != '—' %}{% set ns.has_ghat = true %}{% endif %}{% endfor %}
     <table class="items">
       <colgroup>
-        <col style="width:7mm">
+        <col style="width:6mm">
         <col>
-        <col style="width:14mm">
         <col style="width:12mm">
-        <col style="width:15mm">
-        <col style="width:15mm">
-        <col style="width:18mm">
-        <col style="width:17mm">
-        <col style="width:22mm">
+        <col style="width:9mm">
+        <col style="width:13mm">
+        <col style="width:12mm">
+        <col style="width:13mm">
+        {% if ns.has_ghat %}<col style="width:13mm">{% endif %}
+        <col style="width:16mm">
+        <col style="width:14mm">
+        <col style="width:20mm">
       </colgroup>
       <thead>
         <tr>
@@ -246,7 +250,9 @@
           <th class="ctr">Purity</th>
           <th class="ctr">Qty</th>
           <th class="num">Gross<span class="sub">grams</span></th>
+          <th class="num">Less<span class="sub">grams</span></th>
           <th class="num">Net<span class="sub">grams</span></th>
+          {% if ns.has_ghat %}<th class="num">Ghat</th>{% endif %}
           <th class="num">Rate<span class="sub">₹/10g</span></th>
           <th class="num">Labour<span class="sub">₹</span></th>
           <th class="num">Amount<span class="sub">₹</span></th>
@@ -263,14 +269,16 @@
           <td class="ctr">{{ item.purity }}</td>
           <td class="ctr">{{ item.qty }}</td>
           <td class="num">{{ item.gross_weight }}</td>
+          <td class="num">{{ item.less_weight }}</td>
           <td class="num">{{ item.net_weight }}</td>
+          {% if ns.has_ghat %}<td class="num">{{ item.ghat_display }}</td>{% endif %}
           <td class="num">{{ item.rate_per_10g }}</td>
           <td class="num">{{ item.making_formatted }}</td>
           <td class="num">{{ item.amount_formatted }}</td>
         </tr>
         <tr class="sub-row">
           <td></td>
-          <td colspan="8">
+          <td colspan="{{ 10 if ns.has_ghat else 9 }}">
             {% if item.huid %}<span class="pill solid">HUID&nbsp;{{ item.huid }}</span>{% endif %}
             {% if item.addons %}
             <div class="addons-wrap">
@@ -288,7 +296,9 @@
           <td class="ctr">—</td>
           <td class="ctr num">{{ inv.total_qty }}</td>
           <td class="num">{{ inv.total_gross }}</td>
+          <td class="num"></td>
           <td class="num">{{ inv.total_net }}</td>
+          {% if ns.has_ghat %}<td class="num"></td>{% endif %}
           <td class="num"></td>
           <td class="num">{{ inv.total_making }}</td>
           <td class="num">{{ inv.subtotal_formatted }}</td>

@@ -492,6 +492,10 @@ export default function HUIDManager() {
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }}
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
                 placeholder="Search HUID number..."
                 className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
               />

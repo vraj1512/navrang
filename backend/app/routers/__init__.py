@@ -12,6 +12,7 @@ from .installments import router as installments_router
 from .debits import router as debits_router
 from .reminders import router as reminders_router
 from .notifications import router as notifications_router
+from .push import router as push_router
 from .suppliers import router as suppliers_router
 from .files import router as files_router
 from .jewellery import router as jewellery_router

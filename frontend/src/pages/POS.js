@@ -69,6 +69,7 @@ const EMPTY_ITEM = {
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
+  ghat_type: null, ghat_value: '', ghat_amount: 0,
 };
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
@@ -99,12 +100,17 @@ const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisga
 function calcItem(item, taxMode = 'cgst_sgst') {
   const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
   const metalValue = nw * rate;
+  // Ghat — added to taxable subtotal (GST applies on ghat too)
+  // "weight": ghat_value grams × metal_rate  |  "amount": ghat_value rupees directly
+  let ghatAmt = 0;
+  if (item.ghat_type === 'weight') ghatAmt = (parseFloat(item.ghat_value) || 0) * rate;
+  else if (item.ghat_type === 'amount') ghatAmt = parseFloat(item.ghat_value) || 0;
   let makingAmt = 0; const mr = parseFloat(item.making_charge_rate) || 0;
   if (item.making_charge_type === 'Fixed') makingAmt = mr;
   else if (item.making_charge_type === '/g') makingAmt = mr * nw;
   else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
-  const sub = metalValue + makingAmt + addonsTotal;
+  const sub = metalValue + ghatAmt + makingAmt + addonsTotal;
   let cgst = 0, sgst = 0, igst = 0;
   if (taxMode === 'igst') {
     igst = sub * 0.03;
@@ -113,7 +119,7 @@ function calcItem(item, taxMode = 'cgst_sgst') {
     sgst = sub * 0.015;
   }
   // taxMode === 'none': all stay 0 (IE1 firm — no GST)
-  return { ...item, metal_value: metalValue, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
+  return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
@@ -214,6 +220,7 @@ export default function POS() {
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+  const [customerDefaultGhat, setCustomerDefaultGhat] = useState({});
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const { user } = useAuth();
@@ -268,6 +275,18 @@ export default function POS() {
       setEditing(p => ({ ...p, metal_rate: String(rate) }));
     }
   }, [editing.purity, goldRates]); // eslint-disable-line
+
+  // Auto-apply customer default ghat when purity changes on new items
+  useEffect(() => {
+    if (editIdx !== null) return; // don't override ghat on existing item edits
+    if (!editing.purity) return;
+    const def = customerDefaultGhat[editing.purity];
+    if (def) {
+      setEditing(p => ({ ...p, ghat_type: def.type, ghat_value: String(def.value) }));
+    } else {
+      setEditing(p => ({ ...p, ghat_type: null, ghat_value: '' }));
+    }
+  }, [editing.purity, customerDefaultGhat]); // eslint-disable-line
 
   // Auto-draft save — saves form state every 10 seconds, restores on page reload
   const { clearDraft } = useAutoDraft(
@@ -382,8 +401,9 @@ export default function POS() {
     });
     if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
     setSelectedCustomerId(c.id);
+    setCustomerDefaultGhat(c.default_wastage || {});
     setErrors({});
-    toast.success(`Loaded ${c.name}`);
+    toast.success(`Loaded ${c.name}${Object.keys(c.default_wastage || {}).length ? ' · Ghat defaults loaded' : ''}`);
   };
 
   // Barcode
@@ -482,6 +502,7 @@ export default function POS() {
       weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
     })),
     addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: 0,
+    ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
     cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
     total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
     is_unstock: i.is_unstock || false, item_image: i.item_image || null, barcode: i.barcode || null,
@@ -953,7 +974,8 @@ export default function POS() {
                   const lastRate = items.length > 0 ? String(items[items.length - 1].metal_rate || '') : '';
                   const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
                   const defaultRate = purityMap[lastPurity] ? String(purityMap[lastPurity]) : lastRate;
-                  setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate });
+                  const defGhat = customerDefaultGhat[lastPurity] || {};
+                  setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate, ghat_type: defGhat.type || null, ghat_value: defGhat.value ? String(defGhat.value) : '' });
                   setEditIdx(null); setShowForm(true);
                 }}
                   className="w-full border-2 border-emerald-300 border-dashed rounded-xl py-3 text-emerald-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors">
@@ -972,6 +994,33 @@ export default function POS() {
                     <Input label="Gross Wt (g)" required type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} />
                     <Input label="Less Wt (g)" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} />
                     <div><label className="block text-xs font-medium text-slate-500 mb-1">Net Wt <span className="text-emerald-500 text-[10px]">auto</span></label><div className="border-2 border-emerald-200 bg-emerald-50 rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-800">{editing.net_weight || '0.000'}</div></div>
+                  </div>
+                  {/* Ghat */}
+                  <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider whitespace-nowrap">Ghat</span>
+                    <div className="flex border border-amber-300 rounded-md overflow-hidden">
+                      <button type="button"
+                        onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'weight' ? null : 'weight', ghat_value: '' }))}
+                        className={`px-2.5 py-1 text-[11px] font-bold transition-all ${editing.ghat_type === 'weight' ? 'bg-amber-500 text-white' : 'bg-white text-amber-700 hover:bg-amber-100'}`}>g</button>
+                      <button type="button"
+                        onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'amount' ? null : 'amount', ghat_value: '' }))}
+                        className={`px-2.5 py-1 text-[11px] font-bold border-l border-amber-300 transition-all ${editing.ghat_type === 'amount' ? 'bg-amber-500 text-white' : 'bg-white text-amber-700 hover:bg-amber-100'}`}>₹</button>
+                    </div>
+                    {editing.ghat_type ? (
+                      <input type="number" step={editing.ghat_type === 'weight' ? '0.001' : '1'}
+                        value={editing.ghat_value}
+                        onChange={e => setEditing(p => ({ ...p, ghat_value: e.target.value }))}
+                        placeholder={editing.ghat_type === 'weight' ? '0.000 g' : '0 ₹'}
+                        className="w-24 border border-amber-300 rounded-md px-2 py-1 text-xs focus:outline-none focus:border-amber-500 bg-white" />
+                    ) : (
+                      <span className="text-[10px] text-amber-600 italic">None — tap g or ₹ to add</span>
+                    )}
+                    {editing.ghat_type && parseFloat(editing.ghat_value) > 0 && parseFloat(editing.metal_rate) > 0 && (() => {
+                      const rate = parseFloat(editing.metal_rate) || 0;
+                      const val = parseFloat(editing.ghat_value) || 0;
+                      const amt = editing.ghat_type === 'weight' ? val * rate : val;
+                      return <span className="text-[10px] font-semibold text-amber-700 ml-auto whitespace-nowrap">= ₹{fmtINR(amt)} <span className="font-normal opacity-70">(taxable)</span></span>;
+                    })()}
                   </div>
                   {/* Making */}
                   <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-emerald-400 min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
@@ -1060,6 +1109,7 @@ export default function POS() {
                     <div className="bg-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
                       <div className="flex flex-wrap gap-x-3 text-[10px] text-slate-400">
                         <span>Metal: ₹{fmtINR(p.metal_value)}</span>
+                        {p.ghat_amount > 0 && <span className="text-amber-400">Ghat: ₹{fmtINR(p.ghat_amount)}</span>}
                         {p.making_charge_amount > 0 && <span>Making: ₹{fmtINR(p.making_charge_amount)}</span>}
                         {p.addons_total > 0 && <span>Addons: ₹{fmtINR(p.addons_total)}</span>}
                         {!isSecondFirmMode && <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>}
@@ -1076,7 +1126,7 @@ export default function POS() {
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-slate-100 text-slate-600 border border-slate-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
-                      <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g</div>
+                      <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g{it.ghat_type && it.ghat_amount > 0 ? <span className="text-amber-500"> · Ghat:₹{fmtINR(it.ghat_amount)}{it.ghat_type === 'weight' ? ` (${parseFloat(it.ghat_value||0).toFixed(3)}g)` : ''}</span> : null}</div>
                       {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
                       {it.huid && !isSecondFirmMode && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
