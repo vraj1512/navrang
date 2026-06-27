@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-06-27',
     updates: [
+      { type: 'infra', title: 'App Speed: Faster Loading & Less Lag', desc: 'Made the whole app lighter and quicker. Removed a large unused chart library and an extra logo file that were making the app download slower on phones. The app now keeps its files saved on your phone so it reopens much faster the next time (your live numbers — bills, balances, gold rate — are always fetched fresh, never saved/stale). The notification bell and the home dashboard cards were doing too much background work; they now reuse recent results for up to a minute, so the dashboard and bell feel snappier and use less mobile data. No numbers or money figures change — only speed.', commit: 'pending' },
       { type: 'fix', title: 'Staff Dashboard: Correct Numbers & Live Refresh', desc: 'Fixed the Staff home screen. The bottom stat card now shows real "Pending Deliveries" instead of a box that was always stuck on 0. The dashboard numbers and recent activity now refresh automatically when you switch views, and bad date stamps no longer show "Invalid Date".', commit: 'pending' },
     ]
   },
