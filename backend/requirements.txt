@@ -139,3 +139,4 @@ yarl==1.22.0
 zipp==3.23.0
 weasyprint==62.3
 pydyf==0.10.0
+pywebpush==2.0.3

@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import apiClient from '../utils/api';
+import { initSoundUnlock, playNotificationSound } from '../utils/sound';
+import { ensurePushSubscription, pushSupported } from '../utils/push';
+
+/**
+ * NotificationsRuntime — drives the in-app notification experience:
+ *   - unlocks the WebAudio "ting" on first gesture
+ *   - silently re-subscribes to push if permission was already granted
+ *   - polls the per-user feed; on a genuinely new item, plays the ting and
+ *     fires a `nj_notify_card` event (rendered by <NotificationCards/>)
+ *   - shows a one-time "Turn on alerts" prompt
+ *
+ * Additive + defensive: all network calls are caught; failure is silent and
+ * never affects the rest of the app.
+ */
+
+const POLL_MS = 20000;
+const PROMPT_DISMISS_KEY = 'nj_push_prompt_dismissed';
+
+const NotificationsRuntime = () => {
+  const { user } = useAuth();
+  const seenRef = useRef(new Set());
+  const initializedRef = useRef(false);
+  const [showPrompt, setShowPrompt] = useState(false);
+
+  // Unlock sound once, regardless of auth.
+  useEffect(() => {
+    initSoundUnlock();
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+
+    // Silent re-subscribe if the user already granted permission before.
+    if (pushSupported() && Notification.permission === 'granted') {
+      ensurePushSubscription({ requestPermission: false }).catch(() => {});
+    }
+
+    // Decide whether to show the enable-alerts prompt.
+    if (
+      pushSupported() &&
+      Notification.permission === 'default' &&
+      localStorage.getItem(PROMPT_DISMISS_KEY) !== '1'
+    ) {
+      setShowPrompt(true);
+    }
+
+    const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
+      let items = [];
+      try {
+        const res = await apiClient.get('/notifications/feed', { params: { limit: 20 } });
+        items = (res.data && res.data.items) || [];
+      } catch {
+        return;
+      }
+      if (cancelled) return;
+
+      // First pass: seed the seen-set so we don't ting for pre-existing items.
+      if (!initializedRef.current) {
+        items.forEach((it) => seenRef.current.add(it.id));
+        initializedRef.current = true;
+        return;
+      }
+
+      // Newest-first; surface unseen+unread items oldest→newest so the newest
+      // ends up on top of the card stack.
+      const fresh = items.filter((it) => it.id && !seenRef.current.has(it.id));
+      fresh.reverse().forEach((it) => {
+        seenRef.current.add(it.id);
+        if (it.read) return;
+        playNotificationSound();
+        window.dispatchEvent(
+          new CustomEvent('nj_notify_card', {
+            detail: { id: it.id, title: it.title, body: it.body, url: it.url || '/' },
+          })
+        );
+      });
+    };
+
+    poll();
+    const interval = setInterval(poll, POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') poll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user]);
+
+  const enableAlerts = async () => {
+    setShowPrompt(false);
+    try {
+      await ensurePushSubscription({ requestPermission: true });
+    } catch {
+      /* denied — nothing to do */
+    }
+  };
+
+  const dismissPrompt = () => {
+    setShowPrompt(false);
+    try {
+      localStorage.setItem(PROMPT_DISMISS_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (!showPrompt) return null;
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 'max(1rem, calc(env(safe-area-inset-bottom) + 4.5rem))',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 2147482000,
+        width: 'min(420px, calc(100vw - 1.5rem))',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: '12px 14px',
+        borderRadius: 14,
+        background: '#111827',
+        color: '#fff',
+        boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+      }}
+    >
+      <span style={{ fontSize: 20 }}>🔔</span>
+      <span style={{ flex: 1, fontSize: 13, lineHeight: 1.3 }}>
+        Turn on alerts to get approval, order & payment notifications — even when the app is closed.
+      </span>
+      <button
+        onClick={enableAlerts}
+        style={{
+          border: 'none',
+          background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+          color: '#fff',
+          fontWeight: 700,
+          fontSize: 13,
+          padding: '7px 12px',
+          borderRadius: 10,
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Turn on
+      </button>
+      <button
+        onClick={dismissPrompt}
+        aria-label="Dismiss"
+        style={{ border: 'none', background: 'transparent', color: '#9ca3af', fontSize: 16, cursor: 'pointer' }}
+      >
+        ✕
+      </button>
+    </div>
+  );
+};
+
+export default NotificationsRuntime;

@@ -89,6 +89,12 @@ class Config:
     ONESIGNAL_REST_API_KEY: Optional[str] = os.getenv('ONESIGNAL_REST_API_KEY')
     ONESIGNAL_ENABLED: bool = False  # Will be determined during validation
 
+    # ============ WEB PUSH (VAPID) — self-hosted PWA push ============
+    # If keys are unset, web push is simply disabled (all send calls no-op).
+    VAPID_PUBLIC_KEY: Optional[str] = os.getenv('VAPID_PUBLIC_KEY')
+    VAPID_PRIVATE_KEY: Optional[str] = os.getenv('VAPID_PRIVATE_KEY')
+    VAPID_SUBJECT: str = os.getenv('VAPID_SUBJECT', 'mailto:vraj@strixlab.ai')
+
     # ============ ERROR MONITORING ============
     SENTRY_DSN: Optional[str] = os.getenv('SENTRY_DSN')
     ENVIRONMENT: str = os.getenv('ENVIRONMENT', 'production')

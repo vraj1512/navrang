@@ -147,6 +147,25 @@ async def submit_for_approval(
         }
     )
 
+    # Notify all admins (in-app feed + push). Best-effort — never block submit.
+    try:
+        from app.utils.notify import notify_user
+        type_label = "Settlement" if approval.type == "settlement" else "Jewellery entry"
+        admins = await database.db.users.find(
+            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+        ).to_list(length=50)
+        for admin in admins:
+            await notify_user(
+                admin.get("id"),
+                title="New approval pending",
+                body=f"{type_label} from {approval.submitted_by_name} needs your approval.",
+                url="/notifications",
+                ntype="approval",
+                tag="approval",
+            )
+    except Exception as e:
+        logging.warning(f"approval notify failed: {e}")
+
     return {"message": "Submitted for approval", "approval_id": approval.id}
 
 @router.get("/approvals")
