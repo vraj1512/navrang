@@ -337,6 +337,18 @@ async def approve_entry(
             }
         )
 
+        try:
+            from app.utils.notify import notify_username
+            _t = "settlement" if approval.get("type") == "settlement" else "jewellery entry"
+            await notify_username(
+                approval.get("submitted_by"),
+                title="Approval approved",
+                body=f"Your {_t} was approved.",
+                url="/notifications", ntype="approval", tag="approval",
+            )
+        except Exception as e:
+            logging.warning(f"approve notify failed: {e}")
+
         return {"message": "Entry approved and processed"}
     except HTTPException:
         raise
@@ -858,6 +870,18 @@ async def reject_entry(
             "images_deleted": cleanup_result["deleted"]
         }
     )
+
+    try:
+        from app.utils.notify import notify_username
+        _t = "settlement" if (update_result or {}).get("type") == "settlement" else "jewellery entry"
+        await notify_username(
+            (update_result or {}).get("submitted_by"),
+            title="Approval rejected",
+            body=f"Your {_t} was rejected.",
+            url="/notifications", ntype="approval", tag="approval",
+        )
+    except Exception as e:
+        logging.warning(f"reject notify failed: {e}")
 
     return {
         "message": "Entry rejected",
