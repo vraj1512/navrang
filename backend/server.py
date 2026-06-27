@@ -213,6 +213,12 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 # call becomes the outermost layer (first to see requests, last to see responses).
 # CORS must be outermost so it adds headers to ALL responses, including early-return
 # 403s from IE1FirmAccessMiddleware and CSRFMiddleware.
+# GZipMiddleware is added FIRST (innermost, closest to the route) so it compresses
+# the large JSON list payloads (invoices/customers/orders/ledger) before the outer
+# layers pass them through — major mobile speed win on the shared VPS. minimum_size
+# avoids wasting CPU compressing tiny responses.
+from fastapi.middleware.gzip import GZipMiddleware
+app.add_middleware(GZipMiddleware, minimum_size=512)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(IE1FirmAccessMiddleware)

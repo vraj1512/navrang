@@ -36,7 +36,16 @@ async def get_dashboard_metrics(
         - Total suppliers count
         - Recent activity summary
     """
-    # 🚨 MEDIUM FIX #3: Audit log for analytics access (financial data)
+    # Cache check FIRST — on a cache hit, skip the audit-log DB write entirely
+    # (this endpoint fires on every dashboard load; writing an audit row on cache
+    # hits was a Mongo write per page-load for no benefit).
+    cache_key = "analytics:dashboard_metrics"
+    cached_result = await get_cached(cache_key)
+    if cached_result:
+        logging.info("✓ Cache hit for dashboard metrics")
+        return cached_result
+
+    # 🚨 MEDIUM FIX #3: Audit log for analytics access (financial data) — only on miss
     await create_audit_log(
         action="analytics_accessed",
         resource_type="analytics",
@@ -44,12 +53,6 @@ async def get_dashboard_metrics(
         user=current_user,
         details={"endpoint": "dashboard_metrics", "accessed_by": current_user.get("username")}
     )
-    # Cache for 2 minutes
-    cache_key = "analytics:dashboard_metrics"
-    cached_result = await get_cached(cache_key)
-    if cached_result:
-        logging.info("✓ Cache hit for dashboard metrics")
-        return cached_result
 
     try:
         # 1. Calculate total fine and cash pending (from ledger aggregation)
@@ -441,6 +444,10 @@ async def get_recent_activity(
     Returns:
         Combined list of recent entries and settlements
     """
+    cache_key = f"analytics:recent_activity:{limit}"
+    cached = await get_cached(cache_key)
+    if cached:
+        return cached
     try:
         # Get recent entries
         entries_cursor = database.db.jewellery_entries.find().sort("created_at", -1).limit(limit)
@@ -476,7 +483,9 @@ async def get_recent_activity(
         # Sort by date
         activity.sort(key=lambda x: x['date'], reverse=True)
 
-        return {"activity": activity[:limit]}
+        result = {"activity": activity[:limit]}
+        await set_cached(cache_key, result, ttl=60)
+        return result
 
     except Exception as e:
         logging.error(f"Error fetching recent activity: {e}")
