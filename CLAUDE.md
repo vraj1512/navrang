@@ -393,6 +393,25 @@ Redis cache via `cache_service.py`. Always invalidate `"ledger:*"` after any set
 - **NEVER caches HTML/navigations** (always network → new deploys + auth/firm state always fresh) and **NEVER touches the API** (backend is a different origin `api.nj.zexus.co`; also hard-guards same-origin `/api`). No risk of stale invoices/balances/gold rates.
 - Non-GET always bypassed. Also handles `notificationclick` (focus/open tab) for push notifications.
 - **Rollback:** delete the file + the `register()` call in `notifications.js`, or bump `CACHE_NAME` and ship an `unregister()` build, then rebuild frontend.
+- The SW also handles `push` (closed-app notifications) + `notificationclick`. See Notifications below.
+
+### Notifications & Web Push (self-hosted VAPID)
+**OneSignal was removed** (never worked — never subscribed/tagged users, and CSP blocked its CDN script). Replaced with self-hosted Web Push (VAPID + `pywebpush`), same model as the gattuwala app.
+
+- **Backend:**
+  - `app/utils/push.py` → `send_web_push_to_user(user_id, title, body, url, tag)` — lazy-imports `pywebpush`, **no-op if VAPID keys unset or lib missing**, never raises, auto-prunes dead (404/410) subscriptions.
+  - `app/utils/notify.py` → `notify_user(user_id, title, body, url, ntype, tag)` — writes a per-user `notifications` doc **and** fires push. Fully swallowed; a notification failure can never break the business write that triggered it. Always call it wrapped in try/except at the call site too.
+  - `app/routers/push.py` → `GET /push/vapid-public-key`, `POST /push/subscribe`, `POST /push/unsubscribe`, `GET /notifications/feed`, `GET /notifications/feed/unread-count`, `POST /notifications/feed/mark-read`.
+  - New collections (additive, never financial): `notifications` (per-user feed, `read` flag) + `push_subscriptions` (one doc per device, keyed by `endpoint`). Indexes in `database.py`.
+  - Triggers wired: **new approval submitted → notify all admins** (`approvals.py`). Add more triggers by calling `notify_user(...)` (wrapped in try/except) — do NOT add them inside invoice-finalize / advance-deduct without a rollback-safe review.
+- **Frontend:**
+  - `utils/push.js` → `ensurePushSubscription({requestPermission})` (subscribe + register device), `pushSupported()`.
+  - `utils/sound.js` → synthesized WebAudio "ting" (`playNotificationSound`, `initSoundUnlock`) — replaces the two duplicated base64 WAVs going forward.
+  - `components/NotificationCards.js` → WhatsApp-style in-app toast stack (listens for `nj_notify_card` CustomEvent).
+  - `components/NotificationsRuntime.js` → polls `/notifications/feed` every 20s, plays ting + fires card on new items, silent re-subscribe if already granted, shows the one-time "Turn on alerts" prompt. Mounted in `App.js` (inside AuthProvider + BrowserRouter).
+  - `components/UpdateGate.js` → polls build-stamped `/VERSION` (60s + on focus/online); on change shows a **manual** "New version ready — Update" toast that clears caches + reloads. Never auto-reloads (never interrupt a half-typed bill). Loop-safe (baseline captured once at load).
+- **iOS caveat:** web push only works when the PWA is installed to the Home Screen (Apple requirement).
+- **Keys:** set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` in backend `.env`. The gattuwala app on the same VPS already has a keypair — copy those 3 values to reuse it. Frontend pulls the public key from `/push/vapid-public-key` (no frontend env var needed).
 
 ### Rate Limiting
 Via `slowapi`. Global default: 600/min. Per-endpoint limits defined in each router. Finance endpoints: 10/min aggregations, 2/min exports.
@@ -444,6 +463,7 @@ The `is_manual_delivery: True` flag is set ONLY on stubs created via `POST /deli
 - Required: `MONGO_URL`, `DB_NAME`, `JWT_SECRET_KEY`, `R2_*` (bucket, account_id, access_key, secret_key, public_url), `CORS_ORIGINS`
 - Required for delivery: `DELIVERY_BASE_URL=https://nj.zexus.co`
 - Required for IE1: `IE1_FIRM_HASH` (raw SHA-256 hex). If empty/unset, IE1 mode allowed without token check (dev only)
+- Optional for web push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push is disabled/no-op if unset). Reuse the gattuwala keypair on the same VPS.
 - Optional: `REDIS_URL`, `SENTRY_DSN`, `OPENAI_API_KEY`, `GOOGLE_*`
 
 **Frontend** (`frontend/.env` / build args):

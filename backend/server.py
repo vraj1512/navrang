@@ -38,6 +38,7 @@ from app.routers import (
     debits_router,
     reminders_router,
     notifications_router,
+    push_router,
     suppliers_router,
     files_router,
     jewellery_router,
@@ -320,6 +321,7 @@ app.include_router(installments_router, prefix="/api")
 app.include_router(debits_router, prefix="/api")
 app.include_router(reminders_router, prefix="/api")
 app.include_router(notifications_router, prefix="/api")
+app.include_router(push_router, prefix="/api")
 app.include_router(suppliers_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(jewellery_router, prefix="/api")

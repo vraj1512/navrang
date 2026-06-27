@@ -1,0 +1,126 @@
+"""
+Web Push subscriptions + in-app notification feed.
+
+All endpoints are additive and touch only the new `push_subscriptions` and
+`notifications` collections — never any financial record.
+
+Paths (mounted under /api):
+  GET  /push/vapid-public-key      -> public key for the browser to subscribe
+  POST /push/subscribe             -> store this device's PushSubscription
+  POST /push/unsubscribe           -> remove a device's subscription
+  GET  /notifications/feed         -> this user's recent notifications
+  GET  /notifications/feed/unread-count
+  POST /notifications/feed/mark-read   (body: {ids: [...]} or {all: true})
+"""
+import logging
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from app import database
+from app.config import Config
+from app.dependencies import get_current_user
+from app.utils.datetime_utils import get_ist_now_isoformat
+
+router = APIRouter()
+
+
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str
+    keys: PushKeys
+
+
+class MarkReadIn(BaseModel):
+    ids: Optional[List[str]] = None
+    all: bool = False
+
+
+@router.get("/push/vapid-public-key")
+async def get_vapid_public_key():
+    """Public VAPID key for the browser's pushManager.subscribe(). Empty string
+    if push is not configured — the frontend treats that as 'push disabled'."""
+    return {"public_key": Config.VAPID_PUBLIC_KEY or ""}
+
+
+@router.post("/push/subscribe")
+async def subscribe(sub: PushSubscriptionIn, current_user: dict = Depends(get_current_user)):
+    """Upsert this device's subscription, keyed by endpoint (idempotent)."""
+    user_id = current_user.get("id")
+    now = get_ist_now_isoformat()
+    try:
+        await database.db.push_subscriptions.update_one(
+            {"endpoint": sub.endpoint},
+            {"$set": {
+                "endpoint": sub.endpoint,
+                "user_id": user_id,
+                "keys": {"p256dh": sub.keys.p256dh, "auth": sub.keys.auth},
+                "updated_at": now,
+            }, "$setOnInsert": {"created_at": now}},
+            upsert=True,
+        )
+        return {"ok": True}
+    except Exception as e:
+        logging.error(f"push subscribe failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save subscription")
+
+
+@router.post("/push/unsubscribe")
+async def unsubscribe(sub: dict, current_user: dict = Depends(get_current_user)):
+    endpoint = sub.get("endpoint")
+    if not endpoint:
+        return {"ok": True}
+    try:
+        await database.db.push_subscriptions.delete_one({"endpoint": endpoint})
+    except Exception as e:
+        logging.warning(f"push unsubscribe failed: {e}")
+    return {"ok": True}
+
+
+@router.get("/notifications/feed")
+async def get_feed(limit: int = 30, current_user: dict = Depends(get_current_user)):
+    """This user's recent notifications, newest first."""
+    user_id = current_user.get("id")
+    limit = max(1, min(limit, 100))
+    try:
+        docs = await database.db.notifications.find(
+            {"user_id": user_id}, {"_id": 0}
+        ).sort("created_at", -1).to_list(length=limit)
+        return {"items": docs}
+    except Exception as e:
+        logging.error(f"notifications feed failed: {e}")
+        return {"items": []}
+
+
+@router.get("/notifications/feed/unread-count")
+async def unread_count(current_user: dict = Depends(get_current_user)):
+    user_id = current_user.get("id")
+    try:
+        count = await database.db.notifications.count_documents(
+            {"user_id": user_id, "read": False}
+        )
+        return {"count": count}
+    except Exception as e:
+        logging.warning(f"unread-count failed: {e}")
+        return {"count": 0}
+
+
+@router.post("/notifications/feed/mark-read")
+async def mark_read(payload: MarkReadIn, current_user: dict = Depends(get_current_user)):
+    user_id = current_user.get("id")
+    try:
+        query = {"user_id": user_id, "read": False}
+        if not payload.all:
+            if not payload.ids:
+                return {"updated": 0}
+            query["id"] = {"$in": payload.ids}
+        res = await database.db.notifications.update_many(query, {"$set": {"read": True}})
+        return {"updated": res.modified_count}
+    except Exception as e:
+        logging.error(f"mark-read failed: {e}")
+        return {"updated": 0}

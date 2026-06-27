@@ -85,6 +85,31 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// Web Push → show a WhatsApp-style notification card even when the app is
+// fully closed. Payload (JSON) is sent by the backend: {title, body, url, tag}.
+// silent:false lets the OS play its default notification sound; vibrate adds
+// the buzz. This works closed because the browser wakes this SW on push.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { title: 'Navrang Jewellers', body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || 'Navrang Jewellers';
+  const options = {
+    body: data.body || '',
+    icon: '/logo192.png',
+    badge: '/logo192.png',
+    tag: data.tag || 'navrang',
+    renotify: true,
+    silent: false,
+    vibrate: [120, 60, 120],
+    data: { url: data.url || '/' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 // Notification click → focus an existing tab or open the target URL.
 // (notifications.js shows notifications via this registration.)
 self.addEventListener('notificationclick', (event) => {
