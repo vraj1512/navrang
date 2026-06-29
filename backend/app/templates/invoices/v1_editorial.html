@@ -449,8 +449,12 @@
       <div class="row sub"><span class="k">Metal &amp; making subtotal</span><span class="v">{{ inv.subtotal_formatted }}</span></div>
       {% if inv.discount_amount > 0 %}<div class="row minus"><span class="k">Trade discount</span><span class="v">&#8722; {{ inv.discount_formatted }}</span></div>{% endif %}
       <div class="row"><span class="k">Taxable value</span><span class="v">{{ inv.taxable_formatted }}</span></div>
+      {% if inv.is_igst %}
+      <div class="row sub"><span class="k">IGST @ {{ '%.2f'|format(inv.igst_percent) }}%</span><span class="v">{{ inv.igst_formatted }}</span></div>
+      {% else %}
       <div class="row sub"><span class="k">CGST @ 1.50%</span><span class="v">{{ inv.cgst_formatted }}</span></div>
       <div class="row sub"><span class="k">SGST @ 1.50%</span><span class="v">{{ inv.sgst_formatted }}</span></div>
+      {% endif %}
       {% if inv.round_off != 0 %}<div class="row sub"><span class="k">Round-off</span><span class="v">{{ inv.round_off_formatted }}</span></div>{% endif %}
 
       <div class="row grand"><span class="k">Grand Total</span><span class="v">&#8377; {{ inv.grand_total_formatted }}</span></div>
