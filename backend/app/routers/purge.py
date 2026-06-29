@@ -786,7 +786,12 @@ async def permanent_delete_one(
     if not record:
         raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
 
-    await coll.delete_one({"id": record_id})
+    # Delete using the SAME guard (still soft-deleted + same firm), not id alone.
+    # Closes a race where another admin restores the record between the find and
+    # the delete — without this, a freshly-restored LIVE record could be wiped.
+    result = await coll.delete_one(query)
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=409, detail="Record was restored or already removed. Refresh and try again.")
 
     return {"message": "Permanently deleted", "id": record_id, "collection": collection}
 

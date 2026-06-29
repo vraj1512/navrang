@@ -314,6 +314,17 @@ async def update_settlement(
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
+        # BUGFIX: SettlementCreate carries NO delivery / version / date fields, so
+        # the reconstructed Settlement(**create) fills them with model DEFAULTS
+        # (delivery_status="pending", tokens/dates → None, version=1,
+        # settlement_date=now). $set-ing those would WIPE live delivery-tracking
+        # (token, delivered_at, confirmed_by) and reset settlement_date on every
+        # edit. Preserve the existing values — these fields are mutated only by
+        # their own dedicated flows (delivery confirmation, voucher generation).
+        for _protected in ("settlement_date", "voucher_number", "version",
+                           "delivery_token", "delivery_status", "delivered_at",
+                           "delivery_confirmed_by"):
+            update_data.pop(_protected, None)
         new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 

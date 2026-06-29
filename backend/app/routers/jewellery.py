@@ -108,6 +108,23 @@ async def create_jewellery_entry(
         entry_dict["created_by_name"] = current_user["full_name"]
         await database.db.jewellery_entries.insert_one(entry_dict)
 
+        # Audit log (mandatory after every financial mutation). Best-effort —
+        # a logging failure must never break the gold-stock entry write.
+        try:
+            await create_audit_log(
+                action="jewellery_entry_created",
+                resource_type="jewellery_entry",
+                resource_id=entry_obj.id,
+                user=current_user,
+                details={
+                    "entry_date": entry_dict.get("entry_date"),
+                    "supplier_ids": list(set(item.supplier_id for item in entry_obj.items)),
+                    "item_count": len(entry_obj.items),
+                },
+            )
+        except Exception as _audit_err:
+            logging.warning(f"jewellery create audit log failed: {_audit_err}")
+
         # Update entry_obj to return correct status
         entry_obj.status = "approved"
 
@@ -178,7 +195,7 @@ async def get_jewellery_entry(
 async def update_jewellery_entry(
     entry_id: str,
     entry: JewelleryEntryCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     try:
         result = await database.db.jewellery_entries.find_one({"id": entry_id})
@@ -224,6 +241,13 @@ async def update_jewellery_entry(
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
+        # BUGFIX: JewelleryEntryCreate has no status/creator fields, so the
+        # reconstructed JewelleryEntry carries DEFAULTS (status="pending",
+        # created_by=None). $set-ing those would UN-APPROVE an approved entry and
+        # wipe the original creator on every admin edit. Preserve them.
+        update_data.pop('status', None)
+        update_data.pop('created_by', None)
+        update_data.pop('created_by_name', None)
         new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 
@@ -260,6 +284,22 @@ async def update_jewellery_entry(
         for supplier_id in all_affected_suppliers:
             await invalidate_cache(f"ledger:supplier:{supplier_id}")
         await invalidate_cache("ledger:*")
+
+        # Audit log (mandatory after every financial mutation). Best-effort.
+        try:
+            await create_audit_log(
+                action="jewellery_entry_updated",
+                resource_type="jewellery_entry",
+                resource_id=entry_id,
+                user=current_user,
+                details={
+                    "entry_date": update_data.get("entry_date"),
+                    "supplier_ids": list(new_supplier_ids),
+                    "item_count": len(entry_obj.items),
+                },
+            )
+        except Exception as _audit_err:
+            logging.warning(f"jewellery update audit log failed: {_audit_err}")
 
         # Return the already-updated entry from find_one_and_update
         return JewelleryEntry(**update_result)
