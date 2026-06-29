@@ -772,7 +772,7 @@ async def permanent_delete_one(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
-    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries"}
 
     coll = database.db[collection]
     query = {"id": record_id, "deleted_at": {"$ne": None}}
@@ -804,7 +804,7 @@ async def restore_record(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
-    FIRM_SCOPED_COLLECTIONS = {"orders", "cash_flow_entries"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries"}
 
     coll = database.db[collection]
     query = {"id": record_id, "deleted_at": {"$ne": None}}

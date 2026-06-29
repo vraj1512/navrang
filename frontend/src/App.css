@@ -65,6 +65,23 @@ html {
 /* Prevent double-tap zoom on interactive elements */
 button, a { touch-action: manipulation; }
 
+/* Native-feel press physics on touch devices */
+button, [role="button"], a { transition: transform 0.12s ease; }
+
+@media (hover: none) and (pointer: coarse) {
+  button:active, [role="button"]:active, a:active, .pressable:active { transform: scale(0.97); }
+}
+
+/* Reduced-motion accessibility guard */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* 🎨 Phase 1: Custom Scrollbar - Emerald Theme */
 ::-webkit-scrollbar {
   width: 10px;

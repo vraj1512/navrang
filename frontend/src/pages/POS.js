@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { makingBillableWeight } from '../utils/makingWeight';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
   ScanLine, ChevronLeft, ChevronRight, ArrowRight, FileText,
@@ -107,7 +108,7 @@ function calcItem(item, taxMode = 'cgst_sgst') {
   else if (item.ghat_type === 'amount') ghatAmt = parseFloat(item.ghat_value) || 0;
   let makingAmt = 0; const mr = parseFloat(item.making_charge_rate) || 0;
   if (item.making_charge_type === 'Fixed') makingAmt = mr;
-  else if (item.making_charge_type === '/g') makingAmt = mr * nw;
+  else if (item.making_charge_type === '/g') makingAmt = mr * makingBillableWeight(nw);
   else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
   const sub = metalValue + ghatAmt + makingAmt + addonsTotal;
@@ -639,7 +640,7 @@ export default function POS() {
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
     window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };

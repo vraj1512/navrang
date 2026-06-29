@@ -5,6 +5,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import {
   Home, Users, IndianRupee, BarChart3, Menu,
 } from 'lucide-react';
+import { hapticFeedback } from '../utils/mobileUtils';
 
 /**
  * BottomNavigation – Navrang ERP mobile bottom tab bar.
@@ -45,12 +46,12 @@ const BottomNavigation = () => {
   };
 
   const handleNav = (path) => {
-    if (navigator.vibrate) navigator.vibrate(10);
+    hapticFeedback.light();
     navigate(path);
   };
 
   const openSidebar = () => {
-    if (navigator.vibrate) navigator.vibrate(10);
+    hapticFeedback.light();
     window.dispatchEvent(new CustomEvent('navrang:open-sidebar'));
   };
 
