@@ -218,7 +218,8 @@ async def get_supplier_return(
 ):
     """Get a specific supplier return by ID"""
     try:
-        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        # Exclude soft-deleted returns (deleted_at:None matches missing-or-null).
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
@@ -255,7 +256,8 @@ async def update_supplier_return(
     - return_notes
     """
     try:
-        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        # Exclude soft-deleted returns — a deleted return must not be mutated.
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
@@ -528,7 +530,8 @@ async def generate_return_pdf(
         from fastapi.concurrency import run_in_threadpool
         from datetime import datetime
 
-        supplier_return = await database.db.supplier_returns.find_one({"id": return_id})
+        # Exclude soft-deleted returns from PDF regeneration.
+        supplier_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
@@ -553,7 +556,7 @@ async def generate_return_pdf(
                 {"$set": {
                     "delivery_token": delivery_token,
                     "delivery_status": "pending",
-                    "voucher_generated_at": datetime.now().isoformat()
+                    "voucher_generated_at": get_ist_now_isoformat()
                 }}
             )
             logging.info(f"Saved delivery token for supplier return {return_id}")

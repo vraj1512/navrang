@@ -274,7 +274,7 @@ async def get_period_detail(period_id: str, _: dict = Depends(require_role([User
 
     # Deposits
     deposits = []
-    async for d in database.db.cash_deposits.find({"period_id": period_id}).sort("deposit_date", 1):
+    async for d in database.db.cash_deposits.find({"period_id": period_id, "deleted_at": None}).sort("deposit_date", 1):
         deposits.append(_strip_id(d))
     deposited_total = sum(d.get("amount", 0) for d in deposits)
 
@@ -414,8 +414,14 @@ async def delete_period(period_id: str, current_user: dict = Depends(require_rol
     period = await database.db.reconciliation_periods.find_one({"id": period_id})
     if not period:
         raise HTTPException(404, "Period not found")
-    # Cascade: deposits associated to this period are deleted; supplier purchases are unlinked (period_id = None)
-    await database.db.cash_deposits.delete_many({"period_id": period_id})
+    # Cascade: deposits soft-deleted (financial records must never be hard-dropped);
+    # supplier purchases are unlinked (period_id = None). The linked cash_flow_entries
+    # are intentionally left intact — they are the real ledger and the money was
+    # deposited regardless of this analysis period.
+    await database.db.cash_deposits.update_many(
+        {"period_id": period_id},
+        {"$set": {"deleted_at": get_ist_now_isoformat()}},
+    )
     await database.db.supplier_purchases.update_many(
         {"period_id": period_id}, {"$set": {"period_id": None}}
     )

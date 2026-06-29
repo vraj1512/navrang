@@ -474,8 +474,11 @@ async def approve_cash_flow_entry(
 
     now = get_ist_now_isoformat()
 
-    await database.db.cash_flow_entries.update_one(
-        {"id": entry_id},
+    # ATOMIC GUARD: only approve if STILL pending. Prevents a double-approve race
+    # (two admins / a retry) from re-running the balance recalc on an entry that
+    # was already approved or rejected in the gap after the read above.
+    approve_result = await database.db.cash_flow_entries.update_one(
+        {"id": entry_id, "status": "pending"},
         {
             "$set": {
                 "status": "approved",
@@ -485,6 +488,8 @@ async def approve_cash_flow_entry(
             }
         }
     )
+    if approve_result.matched_count == 0:
+        raise HTTPException(status_code=409, detail="Entry was just approved or rejected by someone else. Please refresh.")
 
     # Recalculate user balance
     await recalculate_user_balance(entry["user_id"])
@@ -524,8 +529,9 @@ async def reject_cash_flow_entry(
 
     now = get_ist_now_isoformat()
 
-    await database.db.cash_flow_entries.update_one(
-        {"id": entry_id},
+    # ATOMIC GUARD: only reject if STILL pending (mirror of approve guard).
+    reject_result = await database.db.cash_flow_entries.update_one(
+        {"id": entry_id, "status": "pending"},
         {
             "$set": {
                 "status": "rejected",
@@ -536,6 +542,8 @@ async def reject_cash_flow_entry(
             }
         }
     )
+    if reject_result.matched_count == 0:
+        raise HTTPException(status_code=409, detail="Entry was just approved or rejected by someone else. Please refresh.")
 
     # Audit log
     await create_audit_log(

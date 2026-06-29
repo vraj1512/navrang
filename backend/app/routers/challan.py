@@ -45,7 +45,10 @@ async def _next_challan_number(firm_id: str = "NJ") -> str:
         return_document=True,
     )
     seq = counter["sequence_value"]
-    return f"NJ/DC/{year}/{seq:03d}"
+    # Firm-correct prefix: NJ → "NJ/DC/...", IE1 → "IE1/DC/...". The counter above
+    # is already per-firm (counter_key includes firm_id), so sequences never
+    # collide. Previously hardcoded "NJ" mislabeled IE1 challans as NJ.
+    return f"{firm_id}/DC/{year}/{seq:03d}"
 
 
 # ── Create ────────────────────────────────────────────────────────────────────
