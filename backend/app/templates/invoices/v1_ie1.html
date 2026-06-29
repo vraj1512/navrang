@@ -227,8 +227,8 @@
       <h3>Particulars of Jewellery</h3>
       <div class="stats"><b>{{ inv.line_items|length }}</b> Items</div>
     </div>
-    {% set ns = namespace(has_ghat=false) %}
-    {% for item in inv.line_items %}{% if item.ghat_display != '—' %}{% set ns.has_ghat = true %}{% endif %}{% endfor %}
+    {% set ns = namespace(has_ghat=false, has_less=false) %}
+    {% for item in inv.line_items %}{% if item.ghat_display != '—' %}{% set ns.has_ghat = true %}{% endif %}{% if item.less_weight != '—' %}{% set ns.has_less = true %}{% endif %}{% endfor %}
     <table class="items">
       <colgroup>
         <col style="width:6mm">
@@ -236,7 +236,7 @@
         <col style="width:12mm">
         <col style="width:9mm">
         <col style="width:13mm">
-        <col style="width:12mm">
+        {% if ns.has_less %}<col style="width:12mm">{% endif %}
         <col style="width:13mm">
         {% if ns.has_ghat %}<col style="width:13mm">{% endif %}
         <col style="width:16mm">
@@ -250,7 +250,7 @@
           <th class="ctr">Purity</th>
           <th class="ctr">Qty</th>
           <th class="num">Gross<span class="sub">grams</span></th>
-          <th class="num">Less<span class="sub">grams</span></th>
+          {% if ns.has_less %}<th class="num">Less<span class="sub">grams</span></th>{% endif %}
           <th class="num">Net<span class="sub">grams</span></th>
           {% if ns.has_ghat %}<th class="num">Ghat</th>{% endif %}
           <th class="num">Rate<span class="sub">₹/10g</span></th>
@@ -269,7 +269,7 @@
           <td class="ctr">{{ item.purity }}</td>
           <td class="ctr">{{ item.qty }}</td>
           <td class="num">{{ item.gross_weight }}</td>
-          <td class="num">{{ item.less_weight }}</td>
+          {% if ns.has_less %}<td class="num">{{ item.less_weight }}</td>{% endif %}
           <td class="num">{{ item.net_weight }}</td>
           {% if ns.has_ghat %}<td class="num">{{ item.ghat_display }}</td>{% endif %}
           <td class="num">{{ item.rate_per_10g }}</td>
@@ -278,7 +278,7 @@
         </tr>
         <tr class="sub-row">
           <td></td>
-          <td colspan="{{ 10 if ns.has_ghat else 9 }}">
+          <td colspan="{{ (10 if ns.has_ghat else 9) - (0 if ns.has_less else 1) }}">
             {% if item.huid %}<span class="pill solid">HUID&nbsp;{{ item.huid }}</span>{% endif %}
             {% if item.addons %}
             <div class="addons-wrap">
@@ -296,7 +296,7 @@
           <td class="ctr">—</td>
           <td class="ctr num">{{ inv.total_qty }}</td>
           <td class="num">{{ inv.total_gross }}</td>
-          <td class="num"></td>
+          {% if ns.has_less %}<td class="num"></td>{% endif %}
           <td class="num">{{ inv.total_net }}</td>
           {% if ns.has_ghat %}<td class="num"></td>{% endif %}
           <td class="num"></td>
