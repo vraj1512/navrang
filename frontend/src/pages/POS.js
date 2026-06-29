@@ -510,6 +510,7 @@ export default function POS() {
 
   // Checkout
   const checkout = async () => {
+    if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
@@ -572,6 +573,7 @@ export default function POS() {
 
   // Save as Estimate (for GST Queue — finalize later)
   const saveEstimate = async () => {
+    if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
@@ -631,7 +633,12 @@ export default function POS() {
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
     window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
   };
-  const openCert = i => { if (finalInvoice?.id) window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}`, '_blank'); };
+  const openCert = i => {
+    if (!finalInvoice?.id) return;
+    const fid = getApiFirmId(), ftok = getApiFirmToken();
+    const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+    window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
+  };
   const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };

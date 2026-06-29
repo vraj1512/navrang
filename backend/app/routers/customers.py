@@ -390,8 +390,8 @@ async def update_customer(
                 "fields_changed":   list(invoice_kyc_set.keys()),
             }
         )
-    except Exception:
-        pass  # Don't fail the customer update if audit logging fails
+    except Exception as e:
+        logging.warning("audit log failed: %s", e, exc_info=True)  # Don't fail the customer update if audit logging fails
 
     return Customer(**update_result)
 

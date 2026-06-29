@@ -732,7 +732,7 @@ async def login_complete(
             if not (start_time <= current_time_str <= end_time):
                 raise HTTPException(
                     status_code=403,
-                    detail=f"Login not allowed at this time. Allowed hours: {start_time} - {end_time} IST"
+                    detail="Login not available at this time."
                 )
 
         # Create access token

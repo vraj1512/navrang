@@ -76,7 +76,10 @@ async def unsubscribe(sub: dict, current_user: dict = Depends(get_current_user))
     if not endpoint:
         return {"ok": True}
     try:
-        await database.db.push_subscriptions.delete_one({"endpoint": endpoint})
+        # Scope to the current user so one user can't delete another device's sub.
+        await database.db.push_subscriptions.delete_one(
+            {"endpoint": endpoint, "user_id": current_user.get("id")}
+        )
     except Exception as e:
         logging.warning(f"push unsubscribe failed: {e}")
     return {"ok": True}

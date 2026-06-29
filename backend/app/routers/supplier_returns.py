@@ -184,7 +184,7 @@ async def get_supplier_returns(
     - return_reason: Filter by reason (faulty, wrong_item, etc.)
     """
     try:
-        query = {}
+        query = {"deleted_at": None}
 
         if supplier_id:
             query["supplier_id"] = supplier_id
@@ -467,13 +467,13 @@ async def get_supplier_entries(
         entries = await database.db.jewellery_entries.find({
             "items.supplier_id": supplier_id,
             "status": {"$ne": "deleted"}  # Exclude deleted entries
-        }).sort("entry_date", -1).to_list(None)
+        }).sort("entry_date", -1).to_list(length=1000)
 
         # 🚨 CRITICAL: Get all existing returns to mark already-returned items
         existing_returns = await database.db.supplier_returns.find({
             "supplier_id": supplier_id,
             "deleted_at": None  # Only count non-deleted returns
-        }).to_list(None)
+        }).to_list(length=1000)
 
         # Create a set of (entry_id, item_index) tuples for already-returned items
         returned_items = {

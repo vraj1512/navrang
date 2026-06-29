@@ -6,10 +6,10 @@ Tracks all user actions for security and compliance.
 
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Optional
 
 from ..database import get_database
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 async def create_audit_log(
@@ -48,7 +48,7 @@ async def create_audit_log(
 
         audit_entry = {
             "id": str(uuid.uuid4()),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": get_ist_now_isoformat(),
             "action": action,
             "resource_type": resource_type,
             "resource_id": resource_id,
@@ -70,4 +70,4 @@ async def create_audit_log(
 
     except Exception as e:
         # Never fail the main operation due to audit logging error
-        logging.error(f"Failed to create audit log for {action}: {str(e)}")
+        logging.error(f"Failed to create audit log for {action}: {str(e)}", exc_info=True)

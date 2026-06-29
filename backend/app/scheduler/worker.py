@@ -78,35 +78,35 @@ async def setup_scheduler() -> AsyncIOScheduler:
 
     scheduler.add_job(
         update_overdue_statuses,
-        CronTrigger(hour=2, minute=0),
+        CronTrigger(hour=2, minute=0, timezone='Asia/Kolkata'),
         id="update_overdue",
         replace_existing=True
     )
 
     scheduler.add_job(
         create_payment_reminders,
-        CronTrigger(hour="*/6"),
+        CronTrigger(hour="*/6", timezone='Asia/Kolkata'),
         id="create_reminders",
         replace_existing=True
     )
 
     scheduler.add_job(
         send_pending_notifications,
-        CronTrigger(hour="*"),
+        CronTrigger(hour="*", timezone='Asia/Kolkata'),
         id="send_notifications",
         replace_existing=True
     )
 
     scheduler.add_job(
         process_order_reminders,
-        CronTrigger(hour=8, minute=0),
+        CronTrigger(hour=8, minute=0, timezone='Asia/Kolkata'),
         id="order_reminders",
         replace_existing=True
     )
 
     scheduler.add_job(
         cleanup_old_cache,
-        CronTrigger(hour=3, minute=0),
+        CronTrigger(hour=3, minute=0, timezone='Asia/Kolkata'),
         id="cache_cleanup",
         replace_existing=True
     )
@@ -121,7 +121,7 @@ async def setup_scheduler() -> AsyncIOScheduler:
     # Run every hour: delete delivery entries delivered more than 72 hours ago
     scheduler.add_job(
         cleanup_delivered_entries,
-        CronTrigger(hour="*", minute=0),
+        CronTrigger(hour="*", minute=0, timezone='Asia/Kolkata'),
         id="cleanup_delivered_entries",
         replace_existing=True
     )
@@ -161,12 +161,8 @@ async def main():
     logging.info("Scheduler started with %s jobs", len(scheduler.get_jobs()))
 
     try:
-        consecutive_failures = 0
-        max_backoff_seconds = 30
-
         while True:
             await refresh_lock()
-            consecutive_failures = 0  # Reset on successful refresh
             await asyncio.sleep(LOCK_TTL_SECONDS / 2)
     except asyncio.CancelledError:
         logging.info("Scheduler worker cancelled")
