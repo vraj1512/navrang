@@ -216,33 +216,44 @@ async def create_payment_reminders():
 
     try:
         today = date.today()
-        target_date = (today + timedelta(days=3)).isoformat()
+        # Query the per-installment SCHEDULE rows (the real due-data). The plan
+        # header has no `status`/`next_payment_date` fields — the old query matched
+        # nothing, so reminders never got created. Bound the window on BOTH sides
+        # so the first run doesn't create a flood of reminders for ancient overdue
+        # installments (only recently-due + upcoming).
+        window_start = (today - timedelta(days=2)).isoformat()
+        window_end = (today + timedelta(days=3)).isoformat()
 
-        plans = await db.installment_plans.find({
-            "status": "active",
-            "next_payment_date": {"$lte": target_date}
-        }).to_list(None)
+        schedules = await db.installment_schedules.find({
+            "status": {"$in": ["pending", "overdue", "partial"]},
+            "due_date": {"$gte": window_start, "$lte": window_end},
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        }).to_list(500)
 
         created_count = 0
         skipped_count = 0
 
-        for plan in plans:
-            # 🔒 MEDIUM FIX: Use atomic creation to prevent duplicates
-            reminder_id = str(uuid.uuid4())
+        for sch in schedules:
+            plan = await db.installment_plans.find_one({"id": sch.get("plan_id")})
+            if not plan or not plan.get("is_active", True):
+                skipped_count += 1
+                continue
+
+            # Dedupe per SCHEDULE — each installment is a distinct due event.
             duplicate_check = {
-                "customer_id": plan["customer_id"],
-                "plan_id": plan["id"],
-                "due_date": plan["next_payment_date"],
-                "status": "pending"
+                "schedule_id": sch["id"],
+                "status": {"$in": ["pending", "sent"]},
             }
 
             reminder_data = {
-                "id": reminder_id,
-                "customer_id": plan["customer_id"],
-                "customer_name": plan["customer_name"],
-                "plan_id": plan["id"],
-                "amount_due": plan["installment_amount"],
-                "due_date": plan["next_payment_date"],
+                "id": str(uuid.uuid4()),
+                "schedule_id": sch["id"],
+                "customer_id": sch.get("customer_id") or plan.get("customer_id"),
+                "customer_name": plan.get("customer_name", ""),
+                "plan_id": sch.get("plan_id"),
+                "installment_plan_id": sch.get("plan_id"),  # used by plan-delete guard
+                "amount_due": sch.get("due_amount", 0),
+                "due_date": sch.get("due_date"),
                 "reminder_type": "installment",
                 "status": "pending",
                 "retry_count": 0,
@@ -257,7 +268,6 @@ async def create_payment_reminders():
 
             if was_created:
                 created_count += 1
-                logging.info("Created reminder for customer %s", plan.get("customer_name"))
             else:
                 skipped_count += 1
 
@@ -412,9 +422,11 @@ async def process_order_reminders():
 
 @with_job_lock("send_pending_notifications", ttl=180)
 async def send_pending_notifications():
-    """Send pending payment reminder notifications via OneSignal."""
-    from app.services.notification_service import send_onesignal_notification
+    """Send pending installment payment reminders to shop admins (in-app + push).
 
+    Customers are not app users, so the reminder goes to the SHOP (admins) — one
+    summary notification per run — so staff can follow up. (OneSignal removed.)
+    """
     job_name = "send_pending_notifications"
     ist = pytz.timezone('Asia/Kolkata')
     current_hour = datetime.now(ist).hour
@@ -431,84 +443,42 @@ async def send_pending_notifications():
             "sent_at": {"$exists": False}
         }).limit(50).to_list(None)
 
-        if not Config.ONESIGNAL_ENABLED:
-            logging.warning("OneSignal not configured, skipping notifications")
+        if not reminders:
+            logging.info("[AUDIT:END] Job=%s no pending reminders", job_name)
             return
 
-        sent_count = 0
-        failed_count = 0
-        skipped_count = 0
+        # Notify the SHOP (admins) — one summary push per run, not one-per-reminder,
+        # to avoid notification spam. Best-effort; never raises.
+        if len(reminders) == 1:
+            r = reminders[0]
+            body = (f"{r.get('customer_name','')}: ₹{r.get('amount_due',0)} "
+                    f"installment due {r.get('due_date','')}")
+        else:
+            body = f"{len(reminders)} installment payments due — tap to review."
 
-        for reminder in reminders:
-            try:
-                retry_count = reminder.get("retry_count", 0)
-                if retry_count >= 3:
-                    await db.payment_reminders.update_one(
-                        {"id": reminder["id"]},
-                        {"$set": {"status": "failed"}}
-                    )
-                    failed_count += 1
-                    continue
+        try:
+            from app.utils.notify import notify_admins
+            await notify_admins(
+                title="Installment payments due",
+                body=body,
+                url="/customer-installments",
+                ntype="payment_reminder",
+                tag="payment_reminder",
+            )
+        except Exception as e:
+            logging.warning("notify_admins (payment reminders) failed: %s", e)
 
-                message = (
-                    f"Payment reminder: ₹{reminder['amount_due']} due on {reminder['due_date']} "
-                    f"for {reminder['customer_name']}"
-                )
-
-                success = await send_onesignal_notification(
-                    message=message,
-                    title="Payment Reminder",
-                    data={
-                        "type": "payment_reminder",
-                        "reminder_id": reminder["id"],
-                        "customer_id": reminder["customer_id"]
-                    }
-                )
-
-                if success:
-                    await db.payment_reminders.update_one(
-                        {"id": reminder["id"], "status": "pending"},
-                        {"$set": {
-                            "status": "sent",
-                            "sent_at": get_ist_now_isoformat(),
-                            "retry_count": retry_count
-                        }}
-                    )
-                    sent_count += 1
-                    logging.info("Sent notification for reminder %s", reminder["id"])
-                else:
-                    new_retry_count = retry_count + 1
-                    status = "failed" if new_retry_count >= 3 else "pending"
-
-                    await db.payment_reminders.update_one(
-                        {"id": reminder["id"]},
-                        {"$set": {
-                            "status": status,
-                            "retry_count": new_retry_count,
-                            "last_retry_at": get_ist_now_isoformat()
-                        }}
-                    )
-                    if status == "failed":
-                        failed_count += 1
-                    else:
-                        skipped_count += 1
-                    logging.warning(
-                        "Failed to send reminder %s. Attempt %s/3",
-                        reminder["id"],
-                        new_retry_count
-                    )
-
-            except Exception as exc:
-                logging.error(
-                    "[AUDIT:ERROR] Job=%s reminder_id=%s error=%s",
-                    job_name,
-                    reminder.get("id"),
-                    exc
-                )
+        # Mark these reminders sent so they aren't re-notified next run.
+        ids = [r["id"] for r in reminders if r.get("id")]
+        if ids:
+            await db.payment_reminders.update_many(
+                {"id": {"$in": ids}, "status": "pending"},
+                {"$set": {"status": "sent", "sent_at": get_ist_now_isoformat()}}
+            )
 
         logging.info(
-            "[AUDIT:END] Job=%s collection=payment_reminders sent=%d failed=%d skipped=%d",
-            job_name, sent_count, failed_count, skipped_count
+            "[AUDIT:END] Job=%s collection=payment_reminders summary_sent_for=%d",
+            job_name, len(ids)
         )
 
     except Exception as exc:
