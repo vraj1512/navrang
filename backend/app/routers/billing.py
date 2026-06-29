@@ -1477,6 +1477,17 @@ async def finalize_invoice(
                 await database.db.advances.insert_one(new_advance)
                 active_advances.append(new_advance)
                 logging.info(f"Auto-created advance {new_advance['id']} for ₹{shortfall} via {advance_pm} (invoice {invoice_number})")
+                # Audit the auto-created advance (a money record). Wrapped so an
+                # audit failure can never break finalize.
+                try:
+                    await create_audit_log(
+                        action="create", resource_type="advance",
+                        resource_id=new_advance["id"], user=current_user,
+                        details={"amount": shortfall, "source": "pos_inline",
+                                 "invoice_number": invoice_number, "auto_created": True},
+                    )
+                except Exception as _audit_err:
+                    logging.warning(f"audit log for auto-advance failed: {_audit_err}")
 
             remaining_to_deduct = advance_amount
             for adv in active_advances:
@@ -1517,7 +1528,7 @@ async def finalize_invoice(
             actual_deducted = advance_amount - remaining_to_deduct
             breakdown_update: dict = {"advance_breakdown": advance_breakdown}
             paid_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
-            corrected_balance = max(0, existing.get("grand_total", 0) - paid_total - actual_deducted)
+            corrected_balance = round(max(0, existing.get("grand_total", 0) - paid_total - actual_deducted), 2)
             breakdown_update["advance_amount"] = actual_deducted
             breakdown_update["balance_due"] = corrected_balance
             await database.db.invoices.update_one(
@@ -1887,7 +1898,10 @@ async def get_connected_bills(
         return []
 
     connected = []
-    async for doc in database.db.invoices.find({"id": {"$in": connected_ids}}):
+    async for doc in database.db.invoices.find({
+        "id": {"$in": connected_ids},
+        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+    }):
         connected.append({
             "id": doc.get("id", ""),
             "invoice_number": doc.get("invoice_number", ""),

@@ -561,7 +561,8 @@ Backend CRUD complete (`app/routers/stock.py`, `app/models/stock.py`). Frontend 
 3. **CORS middleware ordering** — must be added LAST (outermost) for early-return 403s to carry CORS headers.
 4. **Drafts must NOT store `invoice_number: null`** — pop the field before insert; the partial filter excludes documents where the field is absent.
 5. **Finalize lock must use `$nin: [Finalized, Finalizing]`** — `$ne: Finalized` lets stuck `Finalizing` records re-increment the counter.
-6. **Customer-scoped data (installments, debits) is NOT firm-scoped** — IE1 user must see the same customer's NJ installments. Only invoices/orders/advances/cash_flow_entries have `firm_id` filtering.
+6. **Customer-scoped data (installments, debits) is NOT firm-scoped** — IE1 user must see the same customer's NJ installments. Invoices/orders/cash_flow_entries have `firm_id` filtering.
+   - **Advances are deliberately CROSS-FIRM (owner decision).** Although the `advances` collection carries a `firm_id` field, an advance may be used in EITHER firm's billing (the operator decides at billing time). So: Customer-360 shows ALL of a customer's advances regardless of firm (no `firm_id` filter on that read), and the finalize advance-deduction is intentionally NOT firm-scoped. Do NOT "fix" these by adding a `firm_id` filter — it breaks the owner's workflow.
 7. **Delivery cleanup needs `is_manual_delivery: True`** — without it, real settlement/return records get deleted.
 8. **`safe_create_index` swallows IndexOptionsConflict silently** unless you go through the recreate path — when changing index options, prefer explicit `drop_index` first.
 9. **eslint-disable comments referencing unknown rules break the build** — only use rule names that are actually configured.

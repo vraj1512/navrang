@@ -689,9 +689,11 @@ async def get_customer_360(
                 invoices.append(_inv_doc(doc))
 
     # Get advances (bounded — no real customer has 200+ advance entries; guards
-    # against an unbounded cursor scan on this hot Customer-360 endpoint)
+    # against an unbounded cursor scan on this hot Customer-360 endpoint).
+    # NOT firm-scoped on purpose: advances are usable across both firms (decided
+    # at billing time), so Customer-360 shows the customer's full advance picture.
     advances = []
-    async for doc in database.db.advances.find({"customer_id": customer_id, **inv_firm_filter}).sort("created_at", -1).limit(200):
+    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1).limit(200):
         advances.append({
             "id": doc.get("id", ""),
             "amount": doc.get("amount", 0),
