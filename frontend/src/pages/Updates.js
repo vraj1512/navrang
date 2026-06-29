@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-06-29',
     updates: [
+      { type: 'feat', title: 'Stock Items: Browse, Add & Print Tags', desc: 'New "Stock Items" screen under Inventory. You can now see every individual tagged item in one list, search by name / HUID / tag number, and filter by status (in stock, sold, with karigar, etc.) or location (showroom, vault). Add a new item with its weights and charges — the app auto-calculates net weight and gives it the next tag number. Each item has buttons to edit, change status, download its label for the Zebra tag printer, and delete (deleted items go to Trash, and anything already sold is protected from deletion). Scanning a tag at billing already pulls the item in automatically.', commit: 'pending' },
       { type: 'infra', title: 'Extra Safety Checks Before Any Update Goes Live', desc: 'Added an automatic safety gate. Every time the app code changes, the system now runs a set of money-math checks (rounding, the making-charge weight rule, discounts, and GST state codes) and rebuilds the whole app before the change is allowed to reach your shop. If anything is broken, the update is blocked instead of going live — protecting against billing mistakes slipping in. Nothing changes in how you use the app; updates just got safer.', commit: 'pending' },
     ],
   },
