@@ -1,10 +1,20 @@
 # Navrang Jewellers - Backup & Disaster Recovery
 
-> **Status (audit, 2026-04-30): no automated MongoDB backups are running.**
-> A `mongodb-backup` Docker volume is declared in `docker-compose.yml` but
-> nothing writes to it. R2 stores images and PDFs — it does **not** back up
-> the database. This document is the manual playbook until automation is
-> turned on.
+> **Status (verified on VPS, 2026-06-29): nightly backups ARE running.**
+> The root crontab on the Oracle VPS runs the §3 line nightly at 20:30 UTC
+> (2 AM IST). Daily gzip dumps land in `/var/backups/navrang/YYYYMMDD/`.
+> R2 stores images and PDFs — it does **not** back up the database; these
+> mongodump archives are the DB safety net.
+>
+> **If the cron is ever lost** (VPS rebuild, crontab wipe), re-install it with
+> one idempotent command:
+> ```bash
+> bash ~/navrang/backend/scripts/setup_backup_cron.sh
+> ```
+>
+> **Still open:** (1) the quarterly restore drill in §6 has never been run —
+> a backup you have never restored is not yet a proven backup; (2) confirm the
+> `UPLOAD_TO_R2=1` offsite copy is actually succeeding (check the log).
 
 ---
 
