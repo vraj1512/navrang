@@ -955,6 +955,93 @@ async def update_draft_invoice(
     if disc is not None and sub > 0 and disc > sub:
         raise HTTPException(status_code=400, detail=f"Discount (₹{disc:,.2f}) cannot exceed subtotal (₹{sub:,.2f})")
 
+    # ── BUG-035: grand_total tamper guard (FINALIZED invoices only) ──────────
+    # Admins may edit finalized invoices. Without this, the client's grand_total
+    # is trusted verbatim, so a ₹1,00,000 bill could be hand-typed down to ₹5.
+    # We do NOT recompute the total — production carries 3 legacy pricing
+    # conventions (POS tax-inclusive item.total_value, edit-path pre-tax
+    # subtotal + tax, and an older tax-inclusive subtotal), so a strict recompute
+    # would silently CHANGE correct totals. Instead we REJECT only a grand_total
+    # that is grossly inconsistent with the invoice's own items/discount/tax.
+    # The accept-band is deliberately wide (every known convention, ±10%) so no
+    # legitimate edit is ever blocked; it only catches catastrophic fat-finger /
+    # tampering. Fires ONLY when grand_total actually changes. Fails OPEN on any
+    # internal error (a buggy guard must never break a real save).
+    if existing.get("status") == InvoiceStatus.FINALIZED.value and "grand_total" in clean:
+        try:
+            new_gt = float(clean.get("grand_total") or 0)
+            old_gt = float(existing.get("grand_total") or 0)
+            if abs(new_gt - old_gt) > 0.5:  # only validate a genuine change
+                eff = {**existing, **clean}  # merged view → tracks new discount/items
+                eitems = [it for it in (eff.get("items") or []) if isinstance(it, dict)]
+                disc = float(eff.get("discount_amount") or 0)
+                ro = float(eff.get("round_off") or 0)
+                td = eff.get("tax_details") or {}
+                td_tax = float(td.get("total_tax") or 0)
+                sub = float(eff.get("subtotal") or 0)
+                sum_full = sum(float(it.get("total_value") or 0) for it in eitems)
+                sum_tvbt = sum(float(it.get("total_value_before_tax") or 0) for it in eitems)
+                item_tax = sum(
+                    float(it.get("cgst_amount") or 0) + float(it.get("sgst_amount") or 0)
+                    + float(it.get("igst_amount") or 0) for it in eitems
+                )
+                ogx = 0.0
+                _ogx = eff.get("old_gold_exchange")
+                if isinstance(_ogx, dict):
+                    ogx = float(_ogx.get("exchange_value") or 0)
+                # Every plausible "what grand_total should be" seen in production:
+                refs = [
+                    sum_full - disc + ro,                 # POS: item.total_value tax-inclusive
+                    sum_tvbt - disc + item_tax + ro,      # edit-path: pre-tax + per-item tax
+                    sum_tvbt - disc + td_tax + ro,        # pre-tax + invoice tax
+                    sub - disc + td_tax + ro,             # subtotal field + invoice tax
+                    sub - disc + ro,                      # subtotal already tax-inclusive
+                ]
+                refs += [r - ogx for r in refs if ogx > 0]  # allow old-gold exchange reduction (>0 also rejects NaN/inf)
+                refs = [r for r in refs if r > 0]
+                if refs:  # only enforce when a real reference is computable
+                    hi = max(refs)
+                    # Drop spurious tiny references that come from missing item
+                    # fields (e.g. an invoice with no total_value_before_tax),
+                    # which would otherwise collapse the band floor toward ₹0 and
+                    # let a catastrophic edit slip through. Genuine conventions for
+                    # one invoice cluster within ~tax% of each other near `hi`.
+                    refs = [r for r in refs if r >= 0.5 * hi]
+                    lo = min(refs)
+                    tol = max(100.0, 0.10 * hi)           # wide band: never block legit edits
+                    if new_gt < lo - tol or new_gt > hi + tol:
+                        logging.warning(
+                            "[BUG-035] Blocked grand_total edit on %s by %s: %s -> %s (expected ~%.0f-%.0f)",
+                            existing.get("invoice_number"), current_user.get("username"),
+                            old_gt, new_gt, lo, hi,
+                        )
+                        try:
+                            await create_audit_log(
+                                action="blocked_grand_total_edit", resource_type="invoice",
+                                resource_id=invoice_id, user=current_user,
+                                details={
+                                    "invoice_number": existing.get("invoice_number"),
+                                    "old_grand_total": old_gt,
+                                    "attempted_grand_total": new_gt,
+                                    "expected_min": round(lo, 2),
+                                    "expected_max": round(hi, 2),
+                                },
+                            )
+                        except Exception:
+                            pass
+                        raise HTTPException(
+                            status_code=400,
+                            detail=(
+                                f"Grand total ₹{new_gt:,.0f} doesn't match this bill's items "
+                                f"(expected about ₹{lo:,.0f}). Re-check the amount, or edit the "
+                                f"items/discount instead of typing the total."
+                            ),
+                        )
+        except HTTPException:
+            raise
+        except Exception as _guard_err:  # guard must never break a legitimate save
+            logging.warning("[BUG-035] grand_total guard skipped (non-fatal): %s", _guard_err)
+
     clean["updated_at"] = get_ist_now_isoformat()
 
     try:
