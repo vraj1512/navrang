@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle, Info, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import { get, put } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { pushSupported, ensurePushSubscription } from '../utils/push';
 
 const BILLING_SETTINGS = [
   { label: 'GST Rate', value: '3%', path: null, amber: false, info: 'GST is fixed at 3% for gold jewellery (HSN 7113). CGST 1.5% + SGST 1.5%.' },
@@ -73,6 +74,86 @@ function SettingsSection({ title, rows, navigate }) {
   );
 }
 
+// Device-level notification control. The auto-prompt only appears once and not
+// at all on iOS-in-Safari; this gives every user a reliable manual way to turn
+// alerts on, plus the right guidance when blocked or needing PWA install.
+function NotificationSettings() {
+  const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+
+  const computeStatus = () => {
+    if (!pushSupported()) return 'unsupported';
+    if (isIos && !isStandalone) return 'ios-install';
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') return 'on';
+    if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return 'blocked';
+    return 'off';
+  };
+
+  const [status, setStatus] = useState(computeStatus());
+  const [busy, setBusy] = useState(false);
+
+  const meta = {
+    on:           { text: 'On for this device',                 color: 'text-emerald-600', btn: 'Re-check',  btnCls: 'bg-gray-100 text-gray-700' },
+    off:          { text: 'Off — tap to turn on',               color: 'text-gray-500',    btn: 'Turn on',   btnCls: 'bg-amber-600 text-white' },
+    blocked:      { text: 'Blocked in browser settings',        color: 'text-red-500',     btn: 'How to fix', btnCls: 'bg-gray-100 text-gray-700' },
+    'ios-install':{ text: 'iPhone/iPad: install the app first', color: 'text-blue-500',    btn: 'How',       btnCls: 'bg-gray-100 text-gray-700' },
+    unsupported:  { text: 'Not supported on this browser',      color: 'text-gray-400',    btn: '',          btnCls: '' },
+  }[status];
+
+  const onClick = async () => {
+    if (status === 'unsupported') return;
+    if (status === 'ios-install') {
+      toast.info('On iPhone/iPad: open the site in Safari → Share → "Add to Home Screen". Open that app icon, then come back here and tap Turn on.');
+      return;
+    }
+    if (status === 'blocked') {
+      toast.info('Notifications are blocked. Open your browser/site settings → Notifications → Allow for this site, then tap Turn on again.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const ok = await ensurePushSubscription({ requestPermission: true });
+      try { localStorage.removeItem('nj_push_prompt_dismissed'); } catch { /* ignore */ }
+      if (ok) { setStatus('on'); toast.success('Notifications enabled on this device'); }
+      else {
+        const denied = typeof Notification !== 'undefined' && Notification.permission === 'denied';
+        setStatus(denied ? 'blocked' : 'off');
+        toast.error(denied ? 'Permission was blocked' : 'Could not enable — permission not granted');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-4">
+      <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">Notifications</div>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Bell size={18} className="text-amber-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-gray-800">Alerts on this device</div>
+              <div className={`text-xs ${meta.color}`}>{meta.text}</div>
+            </div>
+          </div>
+          {meta.btn && (
+            <button
+              onClick={onClick}
+              disabled={busy}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap disabled:opacity-50 ${meta.btnCls}`}
+            >
+              {busy ? '…' : meta.btn}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -109,6 +190,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Sections */}
+        <NotificationSettings />
         <SettingsSection title="Billing" rows={BILLING_SETTINGS} navigate={navigate} />
         <SettingsSection title="Rates" rows={RATE_SETTINGS} navigate={navigate} />
         <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />

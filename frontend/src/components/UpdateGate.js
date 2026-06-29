@@ -16,7 +16,7 @@ import { toast } from 'sonner';
  *    prebuild). No backend dependency.
  */
 
-const POLL_MS = 60000;
+const POLL_MS = 30000; // match sibling app cadence — ask within ~30s of a deploy
 const TOAST_ID = 'nj-update-available';
 
 async function fetchVersion() {
