@@ -148,12 +148,15 @@ async def update_overdue_statuses():
         installment_count = result.modified_count
         logging.info("Updated %s overdue installment plans", installment_count)
 
+        # CustomerDebit model uses `status` (pending/partial/paid/overdue), not
+        # `payment_status`/`fully_paid` — the old field names never matched, so
+        # debits never auto-marked overdue. Exclude already-paid/overdue.
         result = await db.customer_debits.update_many(
             {
-                "payment_status": {"$ne": "fully_paid"},
+                "status": {"$nin": ["paid", "overdue"]},
                 "due_date": {"$lt": today}
             },
-            {"$set": {"payment_status": "overdue"}}
+            {"$set": {"status": "overdue"}}
         )
         debit_count = result.modified_count
         logging.info("Updated %s overdue customer debits", debit_count)
