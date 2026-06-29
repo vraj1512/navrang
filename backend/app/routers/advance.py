@@ -61,7 +61,17 @@ async def create_advance(
         updated_at=get_ist_now_isoformat(),
     )
     entry_dict = entry.model_dump()
-    await database.db.advances.insert_one(entry_dict)
+    try:
+        await database.db.advances.insert_one(entry_dict)
+    except Exception as e:
+        # If the unique idempotency index rejects a concurrent double-tap, return
+        # the advance that won the race (idempotent replay) instead of a 500.
+        from pymongo.errors import DuplicateKeyError
+        if isinstance(e, DuplicateKeyError) and data.idempotency_key:
+            existing = await database.db.advances.find_one({"idempotency_key": data.idempotency_key})
+            if existing:
+                return sanitize_doc(existing)
+        raise
     await create_audit_log(
         action="create",
         resource_type="advance",

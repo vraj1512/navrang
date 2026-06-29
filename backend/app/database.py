@@ -408,6 +408,11 @@ async def create_database_indexes():
         await safe_create_index(db.advances, "created_at", name="idx_advances_created_at")
         await safe_create_index(db.advances, [("customer_id", 1), ("status", 1)], name="advances_customer_status_idx")
         await safe_create_index(db.advances, [("created_at", -1)], name="advances_created_at_idx")
+        # Idempotency uniqueness — partialFilterExpression on string type so the many
+        # advances with idempotency_key absent/null don't collide (MongoDB sparse alone
+        # still indexes nulls). Dupe-scan on prod confirmed 0 existing string keys, so
+        # this builds safely. Stops a double-tap from creating two advances.
+        await safe_create_index(db.advances, "idempotency_key", unique=True, name="idx_advances_idempotency", partialFilterExpression={"idempotency_key": {"$type": "string"}})
 
         # Cash flow users collection
         await safe_create_index(db.cash_flow_users, "id", unique=True, name="idx_cash_flow_users_id")
