@@ -11,6 +11,13 @@ RUN npm ci --legacy-peer-deps
 # Accept build-time env vars (injected from docker-compose build args)
 ARG REACT_APP_BACKEND_URL
 ARG REACT_APP_SECOND_FIRM_HASH
+# Build stamp for the in-app "New version" prompt. The repo's .git is NOT in this
+# build context (context is ./frontend), so `git rev-parse` inside the container
+# cannot work — it always wrote "unknown", so /VERSION never changed and the
+# update prompt never fired. We stamp build/VERSION AFTER the build instead:
+# the GIT_SHA passed from compose if present, else a build timestamp (always
+# unique per build, so every deploy is detectable).
+ARG GIT_SHA=
 ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
 ENV REACT_APP_SECOND_FIRM_HASH=$REACT_APP_SECOND_FIRM_HASH
 
@@ -18,7 +25,10 @@ ENV REACT_APP_SECOND_FIRM_HASH=$REACT_APP_SECOND_FIRM_HASH
 COPY . .
 
 # Build without source maps (prevents source code exposure in production)
-RUN GENERATE_SOURCEMAP=false npm run build
+RUN GENERATE_SOURCEMAP=false npm run build \
+ && if [ -n "$GIT_SHA" ]; then printf '%s' "$GIT_SHA" > build/VERSION; \
+    else date -u +%Y%m%d%H%M%S > build/VERSION; fi \
+ && echo "VERSION stamped: $(cat build/VERSION)"
 
 # Production stage
 FROM nginx:alpine
