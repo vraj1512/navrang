@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jun 29, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-06-29',
+    updates: [
+      { type: 'infra', title: 'Extra Safety Checks Before Any Update Goes Live', desc: 'Added an automatic safety gate. Every time the app code changes, the system now runs a set of money-math checks (rounding, the making-charge weight rule, discounts, and GST state codes) and rebuilds the whole app before the change is allowed to reach your shop. If anything is broken, the update is blocked instead of going live — protecting against billing mistakes slipping in. Nothing changes in how you use the app; updates just got safer.', commit: 'pending' },
+    ],
+  },
   // ── Jun 27, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-06-27',
