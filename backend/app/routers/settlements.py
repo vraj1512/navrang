@@ -166,7 +166,11 @@ async def create_settlement(
             # Log and fall back to non-transactional insert
             logging.warning(f"Transaction failed (may be standalone MongoDB): {str(tx_error)}")
             logging.info(f"Falling back to non-transactional settlement insert")
-            await database.db.settlements.insert_one(settlement_dict)
+            # Guard against a double-insert: if the transaction actually committed
+            # before raising, the doc already exists — don't insert a duplicate.
+            existing = await database.db.settlements.find_one({"id": settlement_dict["id"]})
+            if not existing:
+                await database.db.settlements.insert_one(settlement_dict)
 
         # Invalidate ledger cache for this supplier (outside transaction)
         # Note: Cache invalidation happens after DB commit for safety
