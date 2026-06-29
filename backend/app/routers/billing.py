@@ -1942,6 +1942,8 @@ async def download_invoice_pdf(
     tax = invoice.get("tax_details", {})
     cgst_total = tax.get("cgst_amount", 0.0)
     sgst_total = tax.get("sgst_amount", 0.0)
+    igst_total = tax.get("igst_amount", 0.0)  # inter-state: one IGST line, not CGST+SGST
+    igst_percent = tax.get("igst_percent", 0.0)
     grand_total = invoice.get("grand_total", 0.0)
     advance_amount = invoice.get("advance_amount", 0) or 0
     paid_amount = sum(p.get("amount", 0) for p in invoice.get("payments", []))
@@ -2018,13 +2020,17 @@ async def download_invoice_pdf(
                 "addons_total": item.get("addons_total", 0.0),
                 "cgst_amount": item.get("cgst_amount", 0.0),
                 "sgst_amount": item.get("sgst_amount", 0.0),
-                "total_value": item.get("total_value_before_tax", 0.0) + item.get("cgst_amount", 0.0) + item.get("sgst_amount", 0.0),
+                "igst_amount": item.get("igst_amount", 0.0),
+                "total_value": item.get("total_value_before_tax", 0.0) + item.get("cgst_amount", 0.0) + item.get("sgst_amount", 0.0) + item.get("igst_amount", 0.0),
             }
             for item in invoice.get("items", [])
         ],
         "subtotal": invoice.get("subtotal", 0.0),
         "cgst_total": cgst_total,
         "sgst_total": sgst_total,
+        "igst_total": igst_total,
+        "igst_percent": igst_percent,
+        "is_igst": igst_total > 0,
         "grand_total": grand_total,
         "discount_amount": invoice.get("discount_amount", 0),
         "round_off": round(grand_total) - grand_total,
@@ -2299,6 +2305,12 @@ async def get_invoice_html(
             cgst_total += float(item.get("cgst_amount", 0) or 0)
             sgst_total += float(item.get("sgst_amount", 0) or 0)
 
+    # Inter-state sales use IGST (one combined line) instead of CGST+SGST. The data
+    # stores it in tax_details.igst_amount; show it when present.
+    igst_total = float(tax.get("igst_amount", 0) or 0)
+    igst_percent = float(tax.get("igst_percent", 0) or 0)
+    is_igst = igst_total > 0
+
     taxable = subtotal_raw - discount
     total_paid = sum(float(p.get("amount", 0) or 0) for p in invoice.get("payments", []))
 
@@ -2347,6 +2359,9 @@ async def get_invoice_html(
             "taxable_formatted": fmt_inr(taxable),
             "cgst_formatted": fmt_inr(cgst_total),
             "sgst_formatted": fmt_inr(sgst_total),
+            "igst_formatted": fmt_inr(igst_total),
+            "igst_percent": igst_percent,
+            "is_igst": is_igst,
             "round_off": round_off,
             "round_off_formatted": (f"+{fmt_inr(round_off)}" if round_off >= 0 else fmt_inr(round_off)),
             "grand_total_formatted": fmt_inr(grand_total),

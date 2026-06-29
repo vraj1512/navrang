@@ -2107,6 +2107,9 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     subtotal = safe_num(invoice_data.get('subtotal'))
     cgst_total = safe_num(invoice_data.get('cgst_total'))
     sgst_total = safe_num(invoice_data.get('sgst_total'))
+    igst_total = safe_num(invoice_data.get('igst_total'))
+    igst_percent = safe_num(invoice_data.get('igst_percent'))
+    is_igst = bool(invoice_data.get('is_igst')) or igst_total > 0
     grand_total = safe_num(invoice_data.get('grand_total'))
     round_off = safe_num(invoice_data.get('round_off'), allow_negative=True)
     discount_amount = safe_num(invoice_data.get('discount_amount'))
@@ -2492,6 +2495,7 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         stone_other = stone_charge + other_charges
         sgst_amt = safe_num(item.get('sgst_amount'))
         cgst_amt = safe_num(item.get('cgst_amount'))
+        igst_amt = safe_num(item.get('igst_amount'))
         item_total = safe_num(item.get('total_value'))
 
         sum_qty += qty
@@ -2573,8 +2577,8 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
                 detail_parts.append(f"Metal: Rs.{fmt_ind(metal_value)}")
             if stone_other > 0:
                 detail_parts.append(f"Stone+Other: Rs.{fmt_ind(stone_other)}")
-            if sgst_amt > 0:
-                detail_parts.append(f"GST: Rs.{fmt_ind(sgst_amt + cgst_amt)}")
+            if sgst_amt > 0 or cgst_amt > 0 or igst_amt > 0:
+                detail_parts.append(f"GST: Rs.{fmt_ind(sgst_amt + cgst_amt + igst_amt)}")
             sub_text = " | ".join(parts)
             if detail_parts:
                 sub_text += "   " + " | ".join(detail_parts)
@@ -2800,8 +2804,12 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
     if total_addons_amt > 0:
         summary_line("Addon Charges:", f"Rs. {fmt_ind(total_addons_amt)}")
 
-    summary_line("CGST (1.50%):", f"Rs. {fmt_ind(cgst_total)}")
-    summary_line("SGST (1.50%):", f"Rs. {fmt_ind(sgst_total)}")
+    if is_igst:
+        # Inter-state sale → single IGST line (CGST+SGST are zero here).
+        summary_line(f"IGST ({igst_percent:.2f}%):", f"Rs. {fmt_ind(igst_total)}")
+    else:
+        summary_line("CGST (1.50%):", f"Rs. {fmt_ind(cgst_total)}")
+        summary_line("SGST (1.50%):", f"Rs. {fmt_ind(sgst_total)}")
 
     if round_off != 0:
         summary_line("Round Off:", f"Rs. {fmt_ind(round_off)}")
