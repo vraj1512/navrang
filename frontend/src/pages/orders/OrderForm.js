@@ -13,6 +13,7 @@ import VoiceRecorder from '../../components/ai/VoiceRecorder';
 import OrderScanner from '../../components/ai/OrderScanner';
 import useAutoDraft from '../../hooks/useAutoDraft';
 import { useAuth } from '../../contexts/AuthContext';
+import { makingBillableWeight } from '../../utils/makingWeight';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
   ArrowLeft,
@@ -438,7 +439,7 @@ const OrderForm = () => {
     const weight = parseFloat(currentItem.estimated_weight_grams) || 0;
     const rate = parseFloat(currentItem.locked_gold_rate) || 0;
     const makingCharges = currentItem.making_charge_type === 'per_gram'
-      ? weight * (parseFloat(currentItem.making_rate_per_gram) || 0)
+      ? makingBillableWeight(weight) * (parseFloat(currentItem.making_rate_per_gram) || 0)
       : parseFloat(currentItem.making_charges) || 0;
     const stoneCharges = parseFloat(currentItem.stone_charges) || 0;
     const itemTotal = (weight * rate) + makingCharges + stoneCharges;

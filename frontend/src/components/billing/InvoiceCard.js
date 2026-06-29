@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import ImagePickerModal from './ImagePickerModal';
+import { makingBillableWeight } from '../../utils/makingWeight';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -49,7 +50,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     const goldValue = net * rate;
     const mcVal = parseFloat(item.making_charge_value) || 0;
     let making = 0;
-    if (item.making_charge_type === 'per_gram') making = net * mcVal;
+    if (item.making_charge_type === 'per_gram') making = makingBillableWeight(net) * mcVal;
     else if (item.making_charge_type === 'percent') making = goldValue * mcVal / 100;
     else making = mcVal;
     const addons = parseFloat(item.addons_total) || 0;
