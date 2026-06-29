@@ -40,9 +40,16 @@ const NotificationsRuntime = () => {
     }
 
     // Decide whether to show the enable-alerts prompt.
+    // iOS web push only works once the PWA is installed to the Home Screen
+    // (Apple requirement) — don't nag iOS users who haven't installed.
+    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
     if (
       pushSupported() &&
       Notification.permission === 'default' &&
+      !(isIos && !isStandalone) &&
       localStorage.getItem(PROMPT_DISMISS_KEY) !== '1'
     ) {
       setShowPrompt(true);
