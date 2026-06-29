@@ -2290,6 +2290,44 @@ async def get_invoice_html(
             "addons": addons_formatted,
         })
 
+    # ── Dynamic purity declaration for the T&C buy-back clause ──
+    # Templates pre-print the primary purity 916 (22K). Based on the purities of
+    # the POS items on THIS invoice:
+    #   - all items 916/22K          → primary shown, blank gets a green tick
+    #   - only other purities        → primary struck through, others written in
+    #   - mix of 916/22K + others    → primary kept, others also written in
+    #   - 3+ purities                → all the others listed
+    # Non-gold items (Silver/Diamond) carry no karat and are ignored here.
+    def _purity_to_karat(raw):
+        if not raw:
+            return None
+        m = re.search(r"(\d+)", str(raw))
+        if not m:
+            return None
+        n = int(m.group(1))
+        if n in _KARAT_FINENESS:
+            return n
+        if n in _FINENESS_TO_KARAT:  # stored as fineness e.g. 916
+            return _FINENESS_TO_KARAT[n]
+        return None
+
+    _karats_present = []
+    for _it in invoice.get("items", []):
+        _k = _purity_to_karat(_it.get("purity"))
+        if _k and _k not in _karats_present:
+            _karats_present.append(_k)
+    _extras = sorted([k for k in _karats_present if k != 22], reverse=True)
+    _has_primary = 22 in _karats_present
+    _has_gold = len(_karats_present) > 0
+    purity_decl = {
+        "has_gold": _has_gold,
+        "primary_struck": _has_gold and not _has_primary,
+        "all_primary": _has_primary and not _extras,
+        "extra_fineness": ", ".join(str(_KARAT_FINENESS[k]) for k in _extras),
+        "extra_karat": ", ".join(f"{k}K" for k in _extras),
+        "extra_combined": ", ".join(f"{_KARAT_FINENESS[k]} ({k}K)" for k in _extras),
+    }
+
     # ── Totals ──
     grand_total = float(invoice.get("grand_total", 0) or 0)
     discount = float(invoice.get("discount_amount", 0) or 0)
@@ -2390,6 +2428,7 @@ async def get_invoice_html(
         template_file = "v1_editorial.html"
 
     # Embed logo images as base64 — uses module-level cache, disk read only once per startup.
+    ctx["purity_decl"] = purity_decl
     ctx["navrang_logo_b64"] = _get_logo_b64("navrang-logo.png")
     ctx["bis_logo_b64"]     = _get_logo_b64("bis-logo.png")
     ctx["stamp_b64"]        = _get_logo_b64("stamp-authority.png")
