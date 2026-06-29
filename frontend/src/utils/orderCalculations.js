@@ -7,6 +7,8 @@
  * @module utils/orderCalculations
  */
 
+import { makingBillableWeight } from './makingWeight';
+
 /**
  * Item types available for jewellery orders
  */
@@ -105,7 +107,7 @@ export function calculateMakingCharges(item) {
   const weight = parseFloat(item.estimated_weight_grams) || 0;
 
   if (item.making_charge_type === 'per_gram') {
-    return weight * (parseFloat(item.making_rate_per_gram) || 0);
+    return makingBillableWeight(weight) * (parseFloat(item.making_rate_per_gram) || 0);
   }
 
   return parseFloat(item.making_charges_fixed) || parseFloat(item.making_charges) || 0;
