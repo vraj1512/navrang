@@ -109,7 +109,7 @@ async def send_delivery_reminders():
         query = {
             "deleted_at": None,
             "status": {"$in": ["ready", "in_progress"]},
-            "delivery_date": {
+            "expected_delivery_date": {
                 "$gte": tomorrow_start.isoformat(),
                 "$lt": tomorrow_end.isoformat()
             }
@@ -144,7 +144,7 @@ async def send_delivery_reminders():
                 reminder_data = {
                     "order_number": order["order_number"],
                     "customer_name": order["customer_name"],
-                    "delivery_date": order.get("delivery_date", "Tomorrow"),
+                    "delivery_date": order.get("expected_delivery_date", "Tomorrow"),
                     "balance_amount": order.get("balance_remaining", 0)
                 }
 
@@ -238,7 +238,7 @@ async def send_payment_reminders():
                     "order_number": order["order_number"],
                     "customer_name": order["customer_name"],
                     "balance_amount": order.get("balance_remaining", 0),
-                    "delivery_date": order.get("delivery_date", "Soon")
+                    "delivery_date": order.get("expected_delivery_date", "Soon")
                 }
 
                 message = format_payment_reminder_message(reminder_data)
@@ -293,7 +293,7 @@ async def send_overdue_delivery_alerts():
         query = {
             "deleted_at": None,
             "status": {"$nin": ["delivered", "cancelled"]},
-            "delivery_date": {"$lt": today_start.isoformat()}
+            "expected_delivery_date": {"$lt": today_start.isoformat()}
         }
 
         orders = await database.db.orders.find(query).to_list(None)
@@ -314,7 +314,7 @@ async def send_overdue_delivery_alerts():
                     continue
 
                 # Calculate days overdue
-                delivery_date = datetime.fromisoformat(order["delivery_date"])
+                delivery_date = datetime.fromisoformat(order["expected_delivery_date"])
                 days_overdue = (now - delivery_date).days
 
                 # Send alert every 2 days
