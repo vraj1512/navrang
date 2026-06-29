@@ -347,7 +347,7 @@
           <li>સ્પ્રેડલ, છોલ, પરસેવો તથા પ્રદુષિત વાતાવરણને લીધે દાગીના કાળા અથવા લાલ થઇ જવાની શકયતા છે તેની ગ્રાહક મિત્રોએ નોંધ લેવા વિનંતિ.</li>
           <li>દાગીનો પરત દેવા આવો ત્યારે બીલ સાથે લાવવું ફરજીયાત છે. બીલ વગર દાગીના પરત લેવામાં આવશે નહી અને તેના પૈસા ચેકથી ચુકવવામાં આવશે.</li>
           <li>દાગીનો મેલ-ઘટ-મજુર-નંગ-મોતી કાપીને જ પરત લેવામાં આવશે, દાગીનાની વળતરની કોઇ ગેરેંટી આપવામાં આવતી નથી</li>
-          <li>વેચેલો માલ 916 GOLD/ _______ માં છે. પરત આપતી વખતે બીલ રજુ કર્યે બીલમાં લખેલ મજૂરી તથા ટેક્ષ કાપી સોનાના 22K/ _________ ના ચાલુ બજાર ભાવે પૈસા પરત આપવામાં આવશે.</li>
+          <li>વેચેલો માલ {% if purity_decl.primary_struck %}<s>916 GOLD</s>{% else %}916 GOLD{% endif %}/{% if purity_decl.all_primary %} <span style="color:#15803d;font-weight:700;">&#10003;</span>{% elif purity_decl.extra_fineness %} {{ purity_decl.extra_fineness }}{% else %} _______{% endif %} માં છે. પરત આપતી વખતે બીલ રજુ કર્યે બીલમાં લખેલ મજૂરી તથા ટેક્ષ કાપી સોનાના {% if purity_decl.primary_struck %}<s>22K</s>{% else %}22K{% endif %}/{% if purity_decl.all_primary %} <span style="color:#15803d;font-weight:700;">&#10003;</span>{% elif purity_decl.extra_karat %} {{ purity_decl.extra_karat }}{% else %} _________{% endif %} ના ચાલુ બજાર ભાવે પૈસા પરત આપવામાં આવશે.</li>
         </ol>
       </div>
     </div>

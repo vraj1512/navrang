@@ -437,6 +437,7 @@
       <div class="terms">
         <ol>
           <li><b>Hallmark guarantee</b> — Every piece is BIS hallmarked with HUID. Purity guaranteed at point of sale.</li>
+          {% if purity_decl.has_gold %}<li><b>Purity sold</b> — Goods sold as {% if purity_decl.primary_struck %}<s>916 (22K)</s>{% else %}916 (22K){% endif %}{% if purity_decl.extra_combined %}{% if not purity_decl.primary_struck %} &amp;{% endif %} {{ purity_decl.extra_combined }}{% endif %}{% if purity_decl.all_primary %} <span style="color:#15803d;font-weight:700;">&#10003;</span>{% endif %} gold; bought back at prevailing market rate of the same purity, less making &amp; tax.</li>{% endif %}
           <li><b>Buy-back &amp; exchange</b> — Sold pieces accepted at prevailing Market rate less melting/wastage charges (max 8%). Stones not refundable.</li>
           <li><b>Repairs</b> — Free polishing &amp; minor repairs for life of jewellery, on production of this invoice.</li>
           <li><b>Jurisdiction</b> — All disputes subject to Junagadh jurisdiction only. E. &amp; O.E.</li>
