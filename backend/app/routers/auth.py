@@ -85,37 +85,6 @@ async def login(request: Request, response: Response, user_data: UserLogin):
             detail="Incorrect username or password"
         )
 
-    # NEW: Check login time restrictions (if set)
-    if user and user.get("allowed_login_start") and user.get("allowed_login_end"):
-        from app.utils.datetime_utils import get_ist_now
-
-        current_ist = get_ist_now()
-        current_time_str = current_ist.strftime('%H:%M')
-
-        start_time = user.get("allowed_login_start")
-        end_time = user.get("allowed_login_end")
-
-        # Check if current time is within allowed range
-        if not (start_time <= current_time_str <= end_time):
-            # AUDIT LOG: Failed login attempt (outside allowed hours)
-            await create_audit_log(
-                action="login_failed",
-                resource_type="authentication",
-                user=user,
-                details={
-                    "reason": "outside_allowed_hours",
-                    "current_time": current_time_str,
-                    "allowed_hours": f"{start_time} - {end_time}"
-                },
-                ip_address=client_ip
-            )
-            # BUG 2 FIX: Do NOT reveal allowed hours in error message.
-            # Leaking schedule info lets attackers know when staff aren't present.
-            raise HTTPException(
-                status_code=403,
-                detail="Login not available at this time. Please contact admin."
-            )
-
     _DUMMY_HASH = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW"
     if not user or not verify_password(user_data.password, user.get("password_hash", _DUMMY_HASH) if user else _DUMMY_HASH):
         if not user:
@@ -132,6 +101,32 @@ async def login(request: Request, response: Response, user_data: UserLogin):
             status_code=401,
             detail="Incorrect username or password"
         )
+
+    # Login time restrictions — checked AFTER password verification so an attacker
+    # without the correct password can't use the 403 to discover which usernames
+    # exist or what their allowed hours are (username-enumeration fix). user is
+    # guaranteed authenticated here.
+    if user.get("allowed_login_start") and user.get("allowed_login_end"):
+        from app.utils.datetime_utils import get_ist_now
+        current_time_str = get_ist_now().strftime('%H:%M')
+        start_time = user.get("allowed_login_start")
+        end_time = user.get("allowed_login_end")
+        if not (start_time <= current_time_str <= end_time):
+            await create_audit_log(
+                action="login_failed",
+                resource_type="authentication",
+                user=user,
+                details={
+                    "reason": "outside_allowed_hours",
+                    "current_time": current_time_str,
+                    "allowed_hours": f"{start_time} - {end_time}"
+                },
+                ip_address=client_ip
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="Login not available at this time. Please contact admin."
+            )
 
     # Check if user has MFA enabled
     mfa_required = user.get("mfa_enabled", False)
