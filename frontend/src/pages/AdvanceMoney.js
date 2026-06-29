@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
-import { get, post, put } from '../utils/api';
+import { get, post, put, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -134,7 +134,10 @@ export default function AdvanceMoney() {
   };
 
   const openReceipt = (adv) => {
-    window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt`, '_blank');
+    const ftok = getApiFirmToken();
+    const fid = getApiFirmId();
+    const q = (fid && fid !== 'NJ') ? `?firm_id=${fid}&firm_token=${ftok}` : '';
+    window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt${q}`, '_blank');
   };
 
   // KPIs

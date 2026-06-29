@@ -150,7 +150,7 @@ def require_role(allowed_roles: List[UserRole]):
         if user_role not in [role.value for role in allowed_roles]:
             raise HTTPException(
                 status_code=403,
-                detail=f"Insufficient permissions. Required roles: {[r.value for r in allowed_roles]}"
+                detail="Access denied."
             )
         return current_user
 
@@ -192,7 +192,7 @@ def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole
         # Access denied
         raise HTTPException(
             status_code=403,
-            detail=f"Insufficient permissions. Required: {module_id} module access or roles {[r.value for r in (fallback_roles or [])]}"
+            detail="Access denied."
         )
 
     return module_dependency

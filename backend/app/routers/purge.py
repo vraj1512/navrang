@@ -691,7 +691,7 @@ _TRASH_COLLECTION_META = {
     "orders":           ("Order",           "order_number",   "customer_name",  None),
     "cash_flow_entries": ("Cash Flow",      "description",    "amount",         "type"),
     "order_templates":  ("Order Template",  "name",           None,             None),
-    "supplier_returns": ("Supplier Return", "return_number",  "supplier_name",  None),
+    "supplier_returns": ("Supplier Return", "supplier_name",  "id",             None),
 }
 
 

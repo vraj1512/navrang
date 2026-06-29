@@ -9,7 +9,7 @@ Features:
 - Module access control
 """
 
-from fastapi import APIRouter, HTTPException, Request, Depends
+from fastapi import APIRouter, HTTPException, Request, Depends, Query
 from typing import Optional
 import logging
 import uuid
@@ -391,7 +391,7 @@ async def list_cash_flow_entries(
     end_date: Optional[str] = None,
     firm_id: Optional[str] = "NJ",
     page: int = 1,
-    page_size: int = 50,
+    page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(get_current_user)
 ):
     """List cash flow entries with filters"""

@@ -692,7 +692,9 @@ async def get_finance_metrics(
                 {"created_at": {"$gte": today_start}, **firm_filter}
             ).to_list(None)
             for e in entries:
-                if e.get("type") == "IN":
+                # CashFlowEntry uses field `entry_type` with values "in"/"out"
+                # (was checking a non-existent "type"=="IN" → everything counted as outflow).
+                if e.get("entry_type") == "in":
                     cash_flow += e.get("amount", 0)
                 else:
                     cash_flow -= e.get("amount", 0)
