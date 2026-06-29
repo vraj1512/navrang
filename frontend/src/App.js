@@ -84,6 +84,8 @@ const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
 // 🏦 Inventory
 const GoldInventory = lazy(() => import("./pages/GoldInventory"));
+const StockList = lazy(() => import("./pages/StockList"));
+const StockEntry = lazy(() => import("./pages/StockEntry"));
 const HUIDManager = lazy(() => import("./pages/HUIDManager"));
 
 // 🔧 Admin Tools - NEW MODULES
@@ -549,6 +551,32 @@ function App() {
               element={
                 <ProtectedRoute requiredModules={['inventory']}>
                   <GoldInventory />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Stock Items (individual tagged stock) */}
+            <Route
+              path="/stock"
+              element={
+                <ProtectedRoute requiredModules={['inventory_read']}>
+                  <StockList />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/stock/new"
+              element={
+                <ProtectedRoute requiredModules={['inventory_write']}>
+                  <StockEntry />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/stock/:tagNumber/edit"
+              element={
+                <ProtectedRoute requiredModules={['inventory_write']}>
+                  <StockEntry />
                 </ProtectedRoute>
               }
             />
