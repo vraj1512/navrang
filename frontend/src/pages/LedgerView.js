@@ -339,6 +339,25 @@ const LedgerView = () => {
     }
   };
 
+  // Supplier gold STATEMENT (passbook) — opens the printable PDF inline so it
+  // can be printed and ticked line-by-line against the supplier's diary.
+  const downloadStatementPDF = async () => {
+    if (!selectedSupplierId) return;
+    try {
+      const response = await apiClient.get(`/ledger/supplier/${selectedSupplierId}/statement.pdf`, {
+        responseType: 'blob'
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      toast.success("Statement ready — print or save");
+    } catch (error) {
+      console.error("Error opening statement:", error);
+      toast.error("Failed to generate statement");
+    }
+  };
+
   const handleEditEntry = (entry) => {
     // Check if this is a pending approval entry
     if (entry.isPendingApproval) {
@@ -742,6 +761,14 @@ const LedgerView = () => {
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   <span className="hidden sm:inline ml-1 text-sm font-medium">Excel</span>
+                </button>
+                <button
+                  onClick={downloadStatementPDF}
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-700 hover:to-red-800 text-white transition-all shadow-lg"
+                  title="Gold Statement PDF — for diary tally"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span className="hidden sm:inline ml-1 text-sm font-medium">Statement</span>
                 </button>
               </div>
             )}

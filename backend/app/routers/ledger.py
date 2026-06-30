@@ -2,8 +2,11 @@
 Ledger API Routes
 Supplier ledger with fine metal and cash tracking
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
-from typing import List
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi.responses import Response
+from fastapi.concurrency import run_in_threadpool
+from typing import List, Optional
+from datetime import datetime
 import logging
 
 # Import dependencies from app/
@@ -12,6 +15,7 @@ from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
 from app.dependencies import require_ledger_access
 from app.services.cache_service import get_cached, set_cached
+from app.services.pdf_generator import generate_supplier_statement_pdf
 from app.utils.audit import create_audit_log
 
 # Rate limiter (same pattern as settlements.py)
@@ -478,3 +482,152 @@ async def get_supplier_ledger(
     except Exception as e:
         logging.error(f"Error calculating supplier ledger for {supplier_id}: {e}")
         raise HTTPException(status_code=500, detail="Failed to calculate supplier ledger. Please contact support if this persists.")
+
+
+@router.get("/ledger/supplier/{supplier_id}/statement.pdf")
+async def supplier_statement_pdf(
+    supplier_id: str,
+    from_date: Optional[str] = Query(None, alias="from", description="YYYY-MM-DD inclusive"),
+    to_date: Optional[str] = Query(None, alias="to", description="YYYY-MM-DD inclusive"),
+    _: dict = Depends(require_ledger_access),
+):
+    """
+    Printable supplier gold STATEMENT (passbook) — every gold-in entry and every
+    gold-out settlement/return in one chronological list with a running fine
+    balance, for reconciling against the supplier's handwritten diary.
+
+    Read-only. Mirrors the same fine-balance maths as GET /ledger/supplier/{id}
+    (fine = entries.fine_payable − settlements(fine_metal+rate_cut) − returns)
+    so the closing balance matches the dashboard. Optional ?from=&to= (YYYY-MM-DD)
+    narrows the period; transactions before `from` roll into the opening balance.
+    """
+    supplier = await database.db.suppliers.find_one({"id": supplier_id})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    if '_id' in supplier:
+        del supplier['_id']
+
+    def _f(x):
+        """Safe float — bad/None/non-numeric field never 500s the statement."""
+        try:
+            return float(x or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    # each txn: {date, ref, particulars, purity, gross, net, fine_in, fine_out, cash_delta}
+    txns = []
+
+    # Gold IN — jewellery entries (one row per entry, items aggregated)
+    entries = await database.db.jewellery_entries.find({
+        "items.supplier_id": supplier_id, "status": {"$ne": "deleted"}
+    }).to_list(50000)
+    for e in entries:
+        items = [it for it in e.get("items", []) if it.get("supplier_id") == supplier_id]
+        if not items:
+            continue
+        gross = sum(_f(it.get("gross_weight")) for it in items)
+        net = sum(_f(it.get("net_weight")) for it in items)
+        fine = sum(_f(it.get("fine_payable")) for it in items)
+        cash_in = sum(_f(it.get("extra_charges")) for it in items)
+        purities = {str(it.get("purity")) for it in items if it.get("purity") not in (None, "", 0, "0")}
+        purity = next(iter(purities)) if len(purities) == 1 else ("Mixed" if purities else "")
+        descs = [str(it.get("item_description") or it.get("item_type") or "Item") for it in items]
+        particulars = "; ".join(descs[:3]) + (f" +{len(descs) - 3} more" if len(descs) > 3 else "")
+        txns.append({"date": str(e.get("entry_date") or e.get("created_at") or ""),
+                     "ref": f"E-{e['id'][-6:]}", "particulars": particulars or "Gold received",
+                     "purity": purity, "gross": gross, "net": net, "fine_in": fine, "fine_out": 0.0,
+                     "cash_delta": cash_in})
+
+    # Gold OUT — settlements
+    setts = await database.db.settlements.find({
+        "supplier_id": supplier_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+    }).to_list(50000)
+    for s in setts:
+        st = s.get("settlement_type")
+        d = str(s.get("settlement_date") or s.get("created_at") or "")
+        if st in ("fine_metal", "rate_cut"):
+            amt = _f(s.get("amount"))
+            cdelta = 0.0
+            if st == "rate_cut":
+                rate = _f(s.get("rate_per_gram"))
+                cdelta = amt * rate - _f(s.get("cash_paid"))
+                part = f"Rate-cut {amt:g}g @ Rs.{rate:g}/g"
+            else:
+                part = "Fine metal settled"
+            txns.append({"date": d, "ref": f"S-{s['id'][-6:]}", "particulars": part,
+                         "purity": "", "gross": 0.0, "net": 0.0, "fine_in": 0.0, "fine_out": amt,
+                         "cash_delta": cdelta})
+        elif st == "money":
+            cash = _f(s.get("cash_paid")) or _f(s.get("amount"))
+            txns.append({"date": d, "ref": f"S-{s['id'][-6:]}", "particulars": f"Cash payment Rs.{cash:,.2f}",
+                         "purity": "", "gross": 0.0, "net": 0.0, "fine_in": 0.0, "fine_out": 0.0,
+                         "cash_delta": -cash})
+
+    # Gold OUT — supplier returns (fine returned)
+    rets = await database.db.supplier_returns.find({
+        "supplier_id": supplier_id, "deleted_at": None
+    }).to_list(50000)
+    for r in rets:
+        fr = _f(r.get("fine_metal_returned"))
+        reason = str(r.get("return_reason", "") or "").replace("_", " ")
+        txns.append({"date": str(r.get("return_date") or r.get("created_at") or ""),
+                     "ref": f"RV-{r['id'][-6:]}", "particulars": f"Item returned ({reason})".strip(),
+                     "purity": str(r.get("purity", "") or ""), "gross": _f(r.get("gross_weight")),
+                     "net": _f(r.get("net_weight")), "fine_in": 0.0, "fine_out": fr, "cash_delta": 0.0})
+
+    # Chronological (ISO date strings sort lexically)
+    txns.sort(key=lambda t: t["date"])
+
+    def _bucket(dstr):
+        day = (dstr or "")[:10]
+        if not day:
+            return "in"  # undated record → show it, never silently fold into opening
+        if from_date and day < from_date:
+            return "before"
+        if to_date and day > to_date:
+            return "after"
+        return "in"
+
+    opening = round(sum((t["fine_in"] - t["fine_out"]) for t in txns if _bucket(t["date"]) == "before"), 3)
+    running = opening
+    shown, total_in, total_out, cin, cout, cash_pending = [], 0.0, 0.0, 0, 0, 0.0
+    for t in txns:
+        if _bucket(t["date"]) != "in":
+            continue
+        running = round(running + t["fine_in"] - t["fine_out"], 3)
+        cash_pending += t.get("cash_delta", 0.0)  # cash respects the same date filter as fine
+        total_in += t["fine_in"]
+        total_out += t["fine_out"]
+        if t["fine_in"] > 0:
+            cin += 1
+        if t["fine_out"] > 0:
+            cout += 1
+        day = (t["date"] or "")[:10]
+        try:
+            disp = datetime.strptime(day, "%Y-%m-%d").strftime("%d/%m/%Y")
+        except Exception:
+            disp = day
+        shown.append({**t, "date": disp, "balance": running})
+
+    summary = {"opening": opening, "closing": running, "total_in": round(total_in, 3),
+               "total_out": round(total_out, 3), "count_in": cin, "count_out": cout,
+               "cash_pending": round(cash_pending, 2)}
+    if from_date or to_date:
+        label = f"{from_date or 'start'} to {to_date or 'today'}"
+    else:
+        label = "All time"
+
+    try:
+        pdf_bytes = await run_in_threadpool(
+            generate_supplier_statement_pdf, supplier, shown, summary, {"label": label}
+        )
+    except Exception as ex:
+        logging.error(f"Supplier statement PDF failed for {supplier_id}: {ex}")
+        raise HTTPException(status_code=500, detail="Failed to generate statement PDF.")
+
+    safe_name = "".join(c for c in str(supplier.get("name", "supplier")) if c.isalnum() or c in " -_").strip().replace(" ", "_") or "supplier"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"inline; filename=statement_{safe_name}.pdf"},
+    )

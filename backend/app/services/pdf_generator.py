@@ -14,8 +14,8 @@ import re
 import secrets
 import os
 from datetime import datetime
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import inch, cm
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.units import inch, cm, mm
 from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -308,6 +308,108 @@ COMPANY_GST = "24AAKFN2459A1ZK"
 THEME_COLOR = colors.HexColor('#8B0000')  # Dark Red/Maroon
 LIGHT_THEME_COLOR = colors.HexColor('#FFF5F5')
 BORDER_COLOR = colors.HexColor('#8B0000')
+
+
+def generate_supplier_statement_pdf(supplier_data: dict, rows: list, summary: dict, period: dict) -> bytes:
+    """
+    Supplier gold STATEMENT (passbook) — chronological fine-metal tally for
+    reconciling against a supplier's handwritten diary. Read-only; no DB writes.
+
+    rows: list of dicts with keys:
+        date (str dd/mm/yyyy), ref, particulars, purity, gross, net,
+        fine_in (float), fine_out (float), balance (float)
+    summary: opening, closing, total_in, total_out, count_in, count_out, cash_pending
+    period: label (str)
+    Returns: pdf_bytes
+    """
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf, pagesize=landscape(A4),
+        leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
+        title=f"Supplier Statement - {supplier_data.get('name', '')}",
+    )
+    styles = getSampleStyleSheet()
+    cell_style = ParagraphStyle('stCell', parent=styles['Normal'], fontSize=7.5, leading=9)
+    title_style = ParagraphStyle('stTitle', parent=styles['Title'], fontSize=15, textColor=THEME_COLOR, spaceAfter=1)
+    h_style = ParagraphStyle('stH', parent=styles['Normal'], fontSize=10.5, spaceAfter=2)
+    sub_style = ParagraphStyle('stSub', parent=styles['Normal'], fontSize=8.5, textColor=colors.HexColor('#555555'), leading=12)
+
+    def g(x):
+        try:
+            return f"{float(x):,.3f}"
+        except Exception:
+            return "0.000"
+
+    elems = [Paragraph(COMPANY_NAME, title_style),
+             Paragraph("Supplier Gold Statement &mdash; Fine Metal Tally", h_style)]
+    sup_line = f"<b>Supplier:</b> {sanitize_pdf_text(supplier_data.get('name', ''), 'name')}"
+    if supplier_data.get('contact'):
+        sup_line += f" &nbsp;&middot;&nbsp; <b>Contact:</b> {sanitize_pdf_text(str(supplier_data.get('contact')), 'phone')}"
+    if supplier_data.get('gst_number'):
+        sup_line += f" &nbsp;&middot;&nbsp; <b>GST:</b> {sanitize_pdf_text(str(supplier_data.get('gst_number')), 'gst_number')}"
+    elems.append(Paragraph(sup_line, sub_style))
+    elems.append(Paragraph(
+        f"<b>Period:</b> {sanitize_pdf_text(str(period.get('label', 'All time')), 'description')}"
+        f" &nbsp;&middot;&nbsp; <b>Generated:</b> {datetime.now().strftime('%d/%m/%Y %H:%M')}", sub_style))
+    elems.append(Spacer(1, 4 * mm))
+
+    header = ["Date", "Ref", "Particulars", "Purity", "Gross (g)", "Net (g)",
+              "Fine In (+g)", "Fine Out (-g)", "Balance (g)"]
+    data = [header]
+    data.append(["", "", Paragraph("<b>Opening balance</b>", cell_style), "", "", "", "", "", g(summary.get('opening', 0))])
+    for r in rows:
+        data.append([
+            r.get('date', ''),
+            r.get('ref', ''),
+            Paragraph(sanitize_pdf_text(str(r.get('particulars', '') or ''), 'description'), cell_style),
+            str(r.get('purity', '') or ''),
+            g(r['gross']) if r.get('gross') else '',
+            g(r['net']) if r.get('net') else '',
+            g(r['fine_in']) if r.get('fine_in') else '',
+            g(r['fine_out']) if r.get('fine_out') else '',
+            g(r.get('balance', 0)),
+        ])
+    data.append(["", "", Paragraph(f"<b>Totals</b> ({summary.get('count_in', 0)} in, {summary.get('count_out', 0)} out)", cell_style),
+                 "", "", "", g(summary.get('total_in', 0)), g(summary.get('total_out', 0)), ""])
+    data.append(["", "", Paragraph("<b>Closing balance (fine owed to supplier)</b>", cell_style),
+                 "", "", "", "", "", g(summary.get('closing', 0))])
+
+    col_widths = [22 * mm, 22 * mm, 69 * mm, 16 * mm, 22 * mm, 22 * mm, 24 * mm, 24 * mm, 26 * mm]
+    tbl = Table(data, colWidths=col_widths, repeatRows=1)
+    tbl.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), THEME_COLOR),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 8),
+        ('FONTSIZE', (0, 1), (-1, -1), 7.5),
+        ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
+        ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d9c9a8')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ROWBACKGROUNDS', (0, 2), (-1, -3), [colors.white, colors.HexColor('#fbf7ee')]),
+        ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#eef3ff')),
+        ('BACKGROUND', (0, -2), (-1, -2), colors.HexColor('#fff3cd')),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#e7f5e9')),
+        ('FONTNAME', (0, -2), (-1, -1), 'Helvetica-Bold'),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    elems.append(tbl)
+    elems.append(Spacer(1, 4 * mm))
+
+    note = ("Fine balance = Gold received (entries) &minus; Fine settled &minus; Fine returned. "
+            "A positive closing balance is fine gold still owed to the supplier; a negative "
+            "balance means the supplier has been over-settled.")
+    if summary.get('cash_pending'):
+        note += f" Cash balance (separate): Rs.{float(summary.get('cash_pending', 0)):,.2f}."
+    elems.append(Paragraph(note, sub_style))
+    elems.append(Spacer(1, 9 * mm))
+    elems.append(Paragraph(
+        "Verified against supplier diary by: ____________________ &nbsp;&nbsp; Date: __________ "
+        "&nbsp;&nbsp; Supplier sign: ____________________", sub_style))
+
+    doc.build(elems)
+    buf.seek(0)
+    return buf.getvalue()
 
 
 def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pending: bool = False, delivery_token: str = None) -> tuple:
