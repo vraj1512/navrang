@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-06-30',
     updates: [
+      { type: 'feat', title: 'Admin Tool: Re-issue a Saved Draft / Estimate', desc: 'Admins now get a one-tap tool on any saved draft or estimate to re-issue it cleanly — the GST is recalculated automatically and a fresh estimate number is assigned where needed. Finalized bills are never touched. Always glance at the bill in POS before finalizing.', commit: 'pending' },
       { type: 'feat', title: 'E-Invoice Bills Now Print the IRN + Government QR', desc: 'After you generate an e-invoice (IRN) for a B2B bill on the GST portal and save the signed details back, printing that bill now shows the official e-Invoice strip — the IRN number, Ack No, Ack Date, and the government signed QR code — on a dedicated copy of the regular bill design. Normal (non e-invoiced) bills print exactly as before, nothing changes for them.', commit: 'pending' },
       { type: 'fix', title: 'Background Data-Safety Hardening', desc: 'Several quiet safety fixes: editing a supplier settlement no longer accidentally clears its delivery tracking or date; editing a stock-in (jewellery) entry no longer un-approves it or loses who entered it; cash approvals can no longer be double-counted if two people click at once; deleted supplier-returns stay hidden; and a few records that were being permanently removed are now safely kept. No change to how you use the app.', commit: 'pending' },
     ],

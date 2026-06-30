@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2, User, Plus,
-  AlertCircle, Phone, CheckCircle, X, Printer, Share2 } from 'lucide-react';
+  AlertCircle, Phone, CheckCircle, X, Printer, Share2, ArrowLeftRight } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -107,7 +107,7 @@ function CollectModal({ invoice, onClose, onDone }) {
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function GSTQueue() {
   const navigate = useNavigate();
-  const { currentFirmId } = useSecondFirm();
+  const { currentFirmId, ie1Aware } = useSecondFirm();
   const { user } = useAuth();
   const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
@@ -190,6 +190,28 @@ export default function GSTQueue() {
       fetchQueue();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to finalize');
+    } finally { setBusy(null); }
+  };
+
+  // Move an estimate between firm series (NJ ↔ IE1). → NJ adds 3% GST, → IE1 strips it.
+  // Backend reissues the quotation number under the target firm + recomputes totals.
+  const convertFirm = async (item) => {
+    const target = item.firm_id === 'IE1' ? 'NJ' : 'IE1';
+    const taxMsg = target === 'NJ' ? '3% GST will be ADDED' : 'GST will be REMOVED (tax-free)';
+    if (!window.confirm(
+      `Move this estimate to ${target}?\n\n` +
+      `• ${taxMsg}\n` +
+      `• A new ${target} quotation number is issued\n` +
+      `• Bill design switches to ${target}\n\n` +
+      `Check the bill in POS before finalizing.`
+    )) return;
+    setBusy(item.id);
+    try {
+      await put(`/invoices/${item.id}/convert-firm`, {});
+      toast.success(`Moved to ${target} — review tax in POS`);
+      fetchQueue();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Move failed');
     } finally { setBusy(null); }
   };
 
@@ -430,6 +452,12 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                         <Trash2 size={11} /> {removingId === item.id ? 'Deleting...' : 'Delete'}
                       </button>
+                      {user?.role === 'admin' && ie1Aware && (
+                        <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
+                          className="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          <ArrowLeftRight size={11} /> {item.firm_id === 'IE1' ? 'Move to NJ' : 'Move to IE1'}
+                        </button>
+                      )}
                       {item.customer_id && (
                         <button onClick={(e) => { e.stopPropagation(); navigate(`/customer/${item.customer_id}`); }}
                           className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">

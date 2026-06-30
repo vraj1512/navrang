@@ -11,6 +11,9 @@ const FIRM_HASH = process.env.REACT_APP_SECOND_FIRM_HASH || '';
 // out. Only staff who know the passcode can re-enter via the triple-click flow.
 const _SK            = '_ie1';        // sessionStorage key for active flag
 const FIRM_TOKEN_KEY = '_ie1_tok';   // sessionStorage key for the firm token
+const _AWARE_KEY     = '_ie1_seen';  // sessionStorage: operator unlocked IE1 at least once this session
+                                     // — gates the firm-convert button so non-IE1 admins never see IE1 exists.
+                                     // Survives switching back to NJ (so NJ→IE1 convert stays available); cleared on login.
 const _store         = (typeof window !== 'undefined' && window.sessionStorage) || null;
 
 const _encode = () => btoa('_nj_ie1_' + Date.now().toString(36));
@@ -51,6 +54,13 @@ export const SecondFirmProvider = ({ children }) => {
     return stored;
   });
 
+  // IE1-awareness: true once the operator has entered the passcode this session.
+  // Used ONLY to decide whether to show the firm-convert button — never grants data access.
+  const [ie1Aware, setIe1Aware] = useState(() => {
+    if (!_store) return false;
+    return _store.getItem(_AWARE_KEY) === '1' || _decode(_store.getItem(_SK));
+  });
+
   const clearSecondFirmMode = () => {
     if (_store) {
       _store.removeItem(_SK);
@@ -71,11 +81,18 @@ export const SecondFirmProvider = ({ children }) => {
   // Also listen for `navrang:user-logged-in` — fresh login (same or new device)
   // must always start in NJ; only the staff who know the passcode can re-enter IE1.
   useEffect(() => {
+    // Fresh login (same or new device) must wipe IE1 awareness too — a different
+    // staff member logging into the same tab must not inherit the owner's awareness.
+    const onLogin = () => {
+      clearSecondFirmMode();
+      try { if (_store) _store.removeItem(_AWARE_KEY); } catch { /* ignore */ }
+      setIe1Aware(false);
+    };
     window.addEventListener('navrang:firm-token-expired', clearSecondFirmMode);
-    window.addEventListener('navrang:user-logged-in', clearSecondFirmMode);
+    window.addEventListener('navrang:user-logged-in', onLogin);
     return () => {
       window.removeEventListener('navrang:firm-token-expired', clearSecondFirmMode);
-      window.removeEventListener('navrang:user-logged-in', clearSecondFirmMode);
+      window.removeEventListener('navrang:user-logged-in', onLogin);
     };
   }, []); // eslint-disable-line
 
@@ -92,6 +109,8 @@ export const SecondFirmProvider = ({ children }) => {
       setActive(true);
       setApiFirmId('IE1');
       setApiFirmToken(FIRM_HASH);
+      try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
+      setIe1Aware(true);
       _clearDraftsForFirm('NJ');
       return true;
     }
@@ -119,6 +138,7 @@ export const SecondFirmProvider = ({ children }) => {
     <SecondFirmContext.Provider value={{
       isSecondFirmMode: active,
       currentFirmId: active ? 'IE1' : 'NJ',
+      ie1Aware,
       activateSecondFirm,
       deactivateSecondFirm,
       clearSecondFirmMode,

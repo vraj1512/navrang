@@ -4,8 +4,9 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images, ArrowLeftRight } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
 import { makingBillableWeight } from '../../utils/makingWeight';
 
@@ -22,6 +23,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const patchLocal = (patch) => onUpdateInvoice?.(invoice.id, patch);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { ie1Aware } = useSecondFirm();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -120,6 +122,25 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       toast.success('Finalized!'); onRefresh?.();
     }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
+  };
+  // Move a draft/estimate between firm series (NJ ↔ IE1). Target = opposite firm.
+  // → NJ adds 3% GST, → IE1 strips GST. Backend recomputes totals; review in POS.
+  const convertFirm = async () => {
+    const target = invoice.firm_id === 'IE1' ? 'NJ' : 'IE1';
+    const taxMsg = target === 'NJ' ? '3% GST will be ADDED' : 'GST will be REMOVED (tax-free)';
+    if (!window.confirm(
+      `Move this ${(invoice.status || '').toLowerCase()} to ${target}?\n\n` +
+      `• ${taxMsg}\n` +
+      `• Bill design switches to ${target}\n\n` +
+      `Check the bill in POS before finalizing.`
+    )) return;
+    setBusy(true);
+    try {
+      await put(`/invoices/${invoice.id}/convert-firm`, {});
+      toast.success(`Moved to ${target} — review tax in POS`);
+      onRefresh?.();
+    }
+    catch (e) { toast.error(e?.response?.data?.detail || 'Move failed'); } finally { setBusy(false); }
   };
   const convert = async () => {
     setBusy(true);
@@ -358,6 +379,9 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
+              {user?.role === 'admin' && ie1Aware && (
+                <Btn icon={ArrowLeftRight} label={invoice.firm_id === 'IE1' ? 'Move to NJ' : 'Move to IE1'} color="amber" loading={busy} onClick={convertFirm}/>
+              )}
               {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
