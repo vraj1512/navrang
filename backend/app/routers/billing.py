@@ -2456,9 +2456,30 @@ async def get_invoice_html(
         if len(pan) >= 5:
             pan = "X" * 5 + pan[5:]
 
+    # ── e-Invoice (IRP) QR + IRN — only on B2B invoices already e-invoiced ──
+    einv_irn = invoice.get("irn") or ""
+    einv_qr_b64 = ""
+    if einv_irn and invoice.get("e_invoice_signed_qr"):
+        try:
+            import qrcode as _qrcode, io as _eio, base64 as _eb64
+            from qrcode.image.pil import PilImage as _PilImage
+            _qr = _qrcode.QRCode(error_correction=_qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
+            _qr.add_data(invoice["e_invoice_signed_qr"])
+            _qr.make(fit=True)
+            _qimg = _qr.make_image(image_factory=_PilImage)
+            _qbuf = _eio.BytesIO()
+            _qimg.save(_qbuf, format="PNG")
+            einv_qr_b64 = _eb64.b64encode(_qbuf.getvalue()).decode()
+        except Exception as _qerr:
+            logging.warning(f"e-invoice QR render failed for {invoice.get('invoice_number')}: {_qerr}")
+
     # ── Template context ──
     ctx = {
         "inv": {
+            "irn": einv_irn,
+            "ack_no": invoice.get("ack_no") or "",
+            "ack_date": invoice.get("ack_date") or "",
+            "e_invoice_qr_b64": einv_qr_b64,
             # For quotation format use the quotation_number; never show "DRAFT" on a quotation.
             "quotation_number": invoice.get("quotation_number") or "",
             "invoice_number": (
@@ -2511,6 +2532,10 @@ async def get_invoice_html(
         template_file = "v1_quotation.html"
     elif invoice.get("firm_id") == "IE1":
         template_file = "v1_ie1.html"
+    elif invoice.get("irn"):
+        # NJ B2B invoice already e-invoiced → print the IRN/QR clone of the NJ
+        # template. Normal (non-e-invoiced) bills keep using v1_editorial.html.
+        template_file = "v1_einvoice.html"
     else:
         template_file = "v1_editorial.html"
 
