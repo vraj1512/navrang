@@ -1720,6 +1720,181 @@ async def convert_to_estimate(
     return sanitize_doc(updated)
 
 
+# ── Convert Invoice between firm series (NJ ↔ IE1) ────────────────────────────
+
+def _convert_firm_money(inv: dict, target_firm: str) -> dict:
+    """Rebuild per-item GST + invoice totals for the target firm.
+
+    target == "NJ"  → add 3% GST (CGST 1.5% + SGST 1.5%, intra-state default).
+    target == "IE1" → strip all GST (IE1 is tax-free / no HSN).
+
+    Rebuilt from each line item's TRUE pre-tax base (`total_value_before_tax`),
+    NOT from the ambiguous invoice-level `subtotal` — see BUG-035. This mirrors
+    the POS `calcItem`/totals math exactly. Raises ValueError on any
+    inconsistency so the caller can bail without mutating money.
+    """
+    items = inv.get("items", []) or []
+    add_gst = target_firm == "NJ"
+    new_items: list = []
+    gross = 0.0
+    cgst_sum = 0.0
+    sgst_sum = 0.0
+    for raw in items:
+        it = dict(raw)
+        base = it.get("total_value_before_tax")
+        if base is None:
+            base = (
+                float(it.get("metal_value") or 0)
+                + float(it.get("ghat_amount") or 0)
+                + float(it.get("making_charge_amount") or 0)
+                + float(it.get("addons_total") or 0)
+            )
+        base = round(float(base or 0), 2)
+        if base < 0:
+            raise ValueError("negative item base")
+        cgst = round(base * 0.015, 2) if add_gst else 0.0
+        sgst = round(base * 0.015, 2) if add_gst else 0.0
+        it["cgst_amount"] = cgst
+        it["sgst_amount"] = sgst
+        it["igst_amount"] = 0.0  # convert defaults to intra-state/none; operator sets IGST in POS if needed
+        it["total_value_before_tax"] = base
+        it["total_value"] = round(base + cgst + sgst, 2)
+        gross += it["total_value"]
+        cgst_sum += cgst
+        sgst_sum += sgst
+        new_items.append(it)
+
+    gross = round(gross, 2)
+    disc_pct = inv.get("discount_percent")
+    if disc_pct:
+        discount = round(gross * float(disc_pct) / 100.0, 2)
+    else:
+        discount = round(float(inv.get("discount_amount") or 0), 2)
+    discount = max(0.0, min(discount, gross))
+    after_discount = max(0.0, gross - discount)
+    # Half-up rounding to match JS Math.round (POS). Python round() is banker's
+    # rounding (X.5 → nearest even), which would diverge by ₹1 on exact X.50 totals.
+    # after_discount is always >= 0 here, so int(x + 0.5) is exact half-up parity.
+    grand_total = float(int(after_discount + 0.5))  # POS: Math.round(afterDiscount)
+    round_off = round(grand_total - after_discount, 2)
+    subtotal = round(
+        sum(i["total_value"] - i["cgst_amount"] - i["sgst_amount"] for i in new_items), 2
+    )
+    if items and grand_total <= 0:
+        raise ValueError("non-positive grand_total")
+
+    paid = sum(float(p.get("amount") or 0) for p in (inv.get("payments") or []))
+    advance = float(inv.get("advance_amount") or 0)
+    balance_due = round(max(0.0, grand_total - advance - paid), 2)
+
+    return {
+        "items": new_items,
+        "subtotal": subtotal,
+        "discount_amount": discount,
+        "tax_details": {
+            "cgst_percent": 1.5 if add_gst else 0,
+            "cgst_amount": round(cgst_sum, 2),
+            "sgst_percent": 1.5 if add_gst else 0,
+            "sgst_amount": round(sgst_sum, 2),
+            "igst_percent": 0,
+            "igst_amount": 0.0,
+            "total_tax": round(cgst_sum + sgst_sum, 2),
+        },
+        "grand_total": grand_total,
+        "round_off": round_off,
+        "balance_due": balance_due,
+    }
+
+
+@router.put("/invoices/{invoice_id}/convert-firm")
+async def convert_invoice_firm(
+    invoice_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Move a Draft/Estimate invoice between firm series (NJ ↔ IE1).
+
+    Admin-only. Target firm = opposite of the invoice's current firm.
+    Recomputes GST: → NJ adds 3% (CGST+SGST); → IE1 strips tax.
+    Hard-blocked on Finalized invoices (they hold a locked, sequential
+    invoice_number — moving firms would corrupt the number series). No
+    invoice counter is touched here, so there is zero series-corruption risk.
+    """
+    existing = await database.db.invoices.find_one({"id": invoice_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    status = existing.get("status")
+    if status not in (InvoiceStatus.DRAFT.value, InvoiceStatus.ESTIMATE.value):
+        raise HTTPException(status_code=400, detail="Only drafts/estimates can change firm")
+
+    source_firm = existing.get("firm_id") or "NJ"
+    target_firm = "NJ" if source_firm == "IE1" else "IE1"
+
+    # Recompute money for the target firm. Any inconsistency → bail, money untouched.
+    try:
+        money = _convert_firm_money(existing, target_firm)
+    except Exception as _e:  # noqa: BLE001 — bail safely on any recompute issue
+        logging.warning("[convert-firm] recompute failed on %s: %s", invoice_id, _e)
+        raise HTTPException(
+            status_code=422,
+            detail="Could not recompute totals — open in POS, re-save, then retry",
+        )
+
+    set_fields = {"firm_id": target_firm, "updated_at": get_ist_now_isoformat(), **money}
+
+    # Atomic guarded flip — a concurrent finalize/convert can't race past this.
+    firm_guard = (
+        {"firm_id": "IE1"}
+        if source_firm == "IE1"
+        else {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    )
+    result = await database.db.invoices.find_one_and_update(
+        {"id": invoice_id, "status": status, **firm_guard},
+        {"$set": set_fields},
+        return_document=True,
+    )
+    if not result:
+        raise HTTPException(status_code=409, detail="Invoice changed — refresh and retry")
+
+    # Estimates carry a firm-prefixed quotation_number — reissue under the target counter.
+    # Done AFTER the guarded flip succeeds, so a lost race never leaks a counter value.
+    old_quotation = existing.get("quotation_number")
+    new_quotation = None
+    if status == InvoiceStatus.ESTIMATE.value:
+        q_counter_key = f"quotation_number_{target_firm}"
+        q_counter = await database.db.counters.find_one_and_update(
+            {"_id": q_counter_key},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        q_seq = q_counter["sequence_value"]
+        new_quotation = (
+            f"IE1/QUO/{q_seq:04d}" if target_firm == "IE1" else f"NJ/1/QUO/{q_seq:04d}"
+        )
+        await database.db.invoices.update_one(
+            {"id": invoice_id},
+            {"$set": {"quotation_number": new_quotation, "updated_at": get_ist_now_isoformat()}},
+        )
+        result["quotation_number"] = new_quotation
+
+    await create_audit_log(
+        action="convert_firm",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "from_firm": source_firm,
+            "to_firm": target_firm,
+            "status": status,
+            "old_quotation_number": old_quotation,
+            "new_quotation_number": new_quotation,
+            "old_grand_total": existing.get("grand_total"),
+            "new_grand_total": money.get("grand_total"),
+        },
+    )
+    return sanitize_doc(result)
+
+
 # ── Convert Finalized Invoice → Estimate ──────────────────────────────────────
 
 @router.put("/invoices/{invoice_id}/finalized-to-estimate")
