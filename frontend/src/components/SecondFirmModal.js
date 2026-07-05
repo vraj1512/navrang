@@ -26,8 +26,10 @@ const KEYS = [
   ['cancel','0','⌫'],
 ];
 
-export default function SecondFirmModal({ onClose }) {
-  const { isSecondFirmMode, activateSecondFirm, deactivateSecondFirm } = useSecondFirm();
+// mode: 'switch' (default) = activate/deactivate IE1 firm.
+//       'reveal'          = verify passcode then reveal NJ→IE1 convert button WITHOUT switching firm.
+export default function SecondFirmModal({ onClose, mode = 'switch' }) {
+  const { isSecondFirmMode, activateSecondFirm, deactivateSecondFirm, revealConvert } = useSecondFirm();
   const [digits, setDigits] = useState('');
   const [shake, setShake]   = useState(false);
   const [checking, setChecking] = useState(false);
@@ -35,12 +37,12 @@ export default function SecondFirmModal({ onClose }) {
   // Refs so the stable keyboard listener always reads the latest values
   const mountedRef  = useRef(true);
   const stateRef    = useRef({ digits: '', checking: false, shaking: false });
-  const contextRef  = useRef({ isSecondFirmMode, activateSecondFirm, deactivateSecondFirm, onClose });
+  const contextRef  = useRef({ isSecondFirmMode, activateSecondFirm, deactivateSecondFirm, revealConvert, onClose, mode });
 
   useEffect(() => { return () => { mountedRef.current = false; }; }, []);
 
   // Keep contextRef fresh every render (avoids stale closures without re-adding listeners)
-  contextRef.current = { isSecondFirmMode, activateSecondFirm, deactivateSecondFirm, onClose };
+  contextRef.current = { isSecondFirmMode, activateSecondFirm, deactivateSecondFirm, revealConvert, onClose, mode };
 
   // Called only when all MAX_DOTS digits are entered
   const submit = async (code) => {
@@ -48,8 +50,10 @@ export default function SecondFirmModal({ onClose }) {
     stateRef.current.checking = true;
     setChecking(true);
 
-    const { isSecondFirmMode: ie1, activateSecondFirm: activate, deactivateSecondFirm: deactivate } = contextRef.current;
-    const ok = await (ie1 ? deactivate(code) : activate(code));
+    const { isSecondFirmMode: ie1, activateSecondFirm: activate, deactivateSecondFirm: deactivate, revealConvert: reveal, mode: m } = contextRef.current;
+    const ok = m === 'reveal'
+      ? await reveal(code)
+      : await (ie1 ? deactivate(code) : activate(code));
 
     if (!mountedRef.current) return;
     stateRef.current.checking = false;

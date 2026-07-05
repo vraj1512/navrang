@@ -61,13 +61,20 @@ export const SecondFirmProvider = ({ children }) => {
     return _store.getItem(_AWARE_KEY) === '1' || _decode(_store.getItem(_SK));
   });
 
-  // Reveal the NJ→IE1 convert button WITHOUT switching firm. Triggered by a hidden
-  // triple-click on the invoices/estimates page (admin-only button, so no IE1 leak to
-  // staff). Lets the owner move an NJ estimate to IE1 while staying in NJ view — no
-  // more activate→deactivate dance. IE1→NJ button shows on its own (already in IE1).
-  const unlockConvert = () => {
-    try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
-    setIe1Aware(true);
+  // Reveal the NJ→IE1 convert button WITHOUT switching firm — passcode-gated.
+  // Triggered by a hidden triple-click on the invoices/estimates page which opens the
+  // PIN pad; the SAME IE1 passcode must be entered. On match we set ie1Aware only (no
+  // firm switch), so the owner can move an NJ estimate to IE1 while staying in NJ view
+  // — no activate→deactivate dance. IE1→NJ button shows on its own (already in IE1).
+  const revealConvert = async (code) => {
+    if (!FIRM_HASH) return false;
+    const inputHash = await _hashInput(code);
+    if (inputHash === FIRM_HASH) {
+      try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
+      setIe1Aware(true);
+      return true;
+    }
+    return false;
   };
 
   const clearSecondFirmMode = () => {
@@ -148,7 +155,7 @@ export const SecondFirmProvider = ({ children }) => {
       isSecondFirmMode: active,
       currentFirmId: active ? 'IE1' : 'NJ',
       ie1Aware,
-      unlockConvert,
+      revealConvert,
       activateSecondFirm,
       deactivateSecondFirm,
       clearSecondFirmMode,
