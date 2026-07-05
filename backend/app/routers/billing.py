@@ -1671,19 +1671,27 @@ async def convert_to_estimate(
     else:
         if inv_firm == "IE1":
             raise HTTPException(status_code=404, detail="Invoice not found")
-    if existing.get("status") not in [InvoiceStatus.DRAFT.value]:
-        raise HTTPException(status_code=400, detail="Only draft invoices can become estimates")
+    # Accept Draft (first conversion) OR Estimate (idempotent re-save from POS resume).
+    # Rejecting an already-Estimate here used to 400 on every re-save, and the frontend's
+    # older demote-to-Draft-first workaround could strand the invoice as a Draft if this
+    # call failed. Finalized/Cancelled/Finalizing are still not eligible.
+    if existing.get("status") not in [InvoiceStatus.DRAFT.value, InvoiceStatus.ESTIMATE.value]:
+        raise HTTPException(status_code=400, detail="Only draft or estimate invoices can be queued")
 
     # BUG 10 FIX: Use atomic counter for queue_order instead of MAX query.
     # Two concurrent to-estimate requests would both see the same "last" and
     # assign the same queue_order, making two estimates appear at the same position.
-    counter = await database.db.counters.find_one_and_update(
-        {"_id": "estimate_queue_order"},
-        {"$inc": {"sequence_value": 1}},
-        upsert=True,
-        return_document=True,
-    )
-    next_order = counter["sequence_value"]
+    # Idempotent: keep the existing queue position when re-saving an Estimate so it
+    # doesn't jump to the end of the pending queue each time it's edited.
+    next_order = existing.get("queue_order")
+    if next_order is None:
+        counter = await database.db.counters.find_one_and_update(
+            {"_id": "estimate_queue_order"},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        next_order = counter["sequence_value"]
 
     # Assign a quotation number from a firm-specific counter.
     # Format: NJ/1/QUO/0001 (NJ) or IE1/QUO/0001 (IE1)

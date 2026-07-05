@@ -615,7 +615,11 @@ export default function POS() {
         advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
         payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
-        balance_due: balanceDue, notes: notes || null, status: 'Draft',
+        balance_due: balanceDue, notes: notes || null,
+        // NOTE: deliberately NOT sending status here. On a fresh bill POST /draft forces
+        // "Draft" server-side; on resume the PUT would otherwise DEMOTE an existing
+        // Estimate back to Draft — and if the /to-estimate call below then failed, the
+        // invoice would be stuck as a Draft (the "Save as Estimate saved a draft" bug).
         firm_id: currentFirmId,
       };
       let invoiceId = resumeId;
