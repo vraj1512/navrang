@@ -379,8 +379,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
-              {user?.role === 'admin' && ie1Aware && (
-                <Btn icon={ArrowLeftRight} label={invoice.firm_id === 'IE1' ? 'Move to NJ' : 'Move to IE1'} color="amber" loading={busy} onClick={convertFirm}/>
+              {/* IE1→NJ: always visible (you're already viewing IE1). NJ→IE1: hidden
+                  behind the triple-click reveal so only owner/admin who know the gesture see it. */}
+              {user?.role === 'admin' && invoice.firm_id === 'IE1' && (
+                <Btn icon={ArrowLeftRight} label="Move to NJ" color="amber" loading={busy} onClick={convertFirm}/>
+              )}
+              {user?.role === 'admin' && invoice.firm_id !== 'IE1' && ie1Aware && (
+                <Btn icon={ArrowLeftRight} label="Move to IE1" color="amber" loading={busy} onClick={convertFirm}/>
               )}
               {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));

@@ -8,6 +8,7 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import InvoiceCard from '../components/billing/InvoiceCard';
+import ConvertRevealTap from '../components/billing/ConvertRevealTap';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 
@@ -402,7 +403,7 @@ export default function InvoiceList() {
       {/* Desktop header */}
       <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
         <div>
-          <h1 className="font-bold text-gray-900 text-xl">Invoices</h1>
+          <h1 className="font-bold text-gray-900 text-xl"><ConvertRevealTap>Invoices</ConvertRevealTap></h1>
           <p className="text-sm text-gray-500">{total} total records</p>
         </div>
         <div className="flex items-center gap-3">
