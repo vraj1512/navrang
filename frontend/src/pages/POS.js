@@ -251,12 +251,18 @@ export default function POS() {
       });
       if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
-        setItems(inv.items.map(i => ({
+        // Re-run each saved line through calcItem() so metal_value / making / ghat / tax /
+        // total_value are recomputed. Without this the spread drops them (DB stores
+        // total_value_before_tax, UI reads total_value) and every item shows ₹0 until
+        // manually re-edited. The [taxMode] recalc effect below is only a backstop that
+        // fires on tax-mode change, not on items load — so compute here at load time.
+        setItems(inv.items.map(i => calcItem({
           ...EMPTY_ITEM, ...i,
           gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
           net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
           making_charge_rate: String(i.making_charge_rate || ''),
-        })));
+          ghat_value: i.ghat_value != null ? String(i.ghat_value) : '',
+        }, taxMode)));
       }
       if (inv.discount_amount) setDiscountAmt(String(inv.discount_amount));
       if (inv.discount_percent) { setDiscountMode('percent'); setDiscountPct(String(inv.discount_percent)); }

@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 05, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-05',
+    updates: [
+      { type: 'fix', title: 'Resuming a Saved Draft/Estimate No Longer Shows ₹0', desc: 'When you re-opened a saved draft or estimate with "Continue", every item was showing ₹0 and you had to re-edit each product one by one to get the amounts back. Fixed — the amounts, making charges, ghat and GST now load correctly the moment you continue, so you can review and finalize straight away.', commit: 'pending' },
+    ],
+  },
   // ── Jun 30, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-06-30',

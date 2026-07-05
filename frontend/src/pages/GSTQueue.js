@@ -5,6 +5,7 @@ import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2
   AlertCircle, Phone, CheckCircle, X, Printer, Share2, ArrowLeftRight } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import ConvertRevealTap from '../components/billing/ConvertRevealTap';
 import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -247,7 +248,7 @@ export default function GSTQueue() {
       <div className="flex border-b border-gray-200 bg-white">
         <button onClick={() => setTab('estimates')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-gray-500 hover:text-gray-700'}`}>
-          Pending Estimates {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
+          <ConvertRevealTap>Pending Estimates</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
         </button>
         <button onClick={() => setTab('outstanding')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-red-500 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -452,10 +453,17 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                         <Trash2 size={11} /> {removingId === item.id ? 'Deleting...' : 'Delete'}
                       </button>
-                      {user?.role === 'admin' && ie1Aware && (
+                      {/* IE1→NJ always shows; NJ→IE1 only after the hidden triple-click reveal */}
+                      {user?.role === 'admin' && item.firm_id === 'IE1' && (
                         <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
                           className="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
-                          <ArrowLeftRight size={11} /> {item.firm_id === 'IE1' ? 'Move to NJ' : 'Move to IE1'}
+                          <ArrowLeftRight size={11} /> Move to NJ
+                        </button>
+                      )}
+                      {user?.role === 'admin' && item.firm_id !== 'IE1' && ie1Aware && (
+                        <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
+                          className="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          <ArrowLeftRight size={11} /> Move to IE1
                         </button>
                       )}
                       {item.customer_id && (
