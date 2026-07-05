@@ -18,7 +18,7 @@ Endpoints:
 
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
-from app.database import db
+from app import database
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.models.order_template import (
@@ -64,7 +64,7 @@ async def create_template(
         template_dict = template_data.model_dump() if hasattr(template_data, 'model_dump') else template_data.dict()
 
         # Insert into database
-        await db.order_templates.insert_one(template_dict)
+        await database.db.order_templates.insert_one(template_dict)
 
         logging.info(f"Order template created: {template_data.id} by {current_user['full_name']}")
 
@@ -126,7 +126,7 @@ async def list_templates(
             filter_query["$or"] = access_conditions
 
         # Fetch templates
-        templates = await db.order_templates.find(filter_query).sort("created_at", -1).to_list(None)
+        templates = await database.db.order_templates.find(filter_query).sort("created_at", -1).to_list(None)
 
         # Convert to list items
         template_list = []
@@ -163,7 +163,7 @@ async def get_template(
 ):
     """Get a specific order template"""
     try:
-        template = await db.order_templates.find_one({
+        template = await database.db.order_templates.find_one({
             "id": template_id,
             "deleted_at": None
         })
@@ -196,7 +196,7 @@ async def update_template(
     """Update an order template (owner or admin only)"""
     try:
         # Find template
-        template = await db.order_templates.find_one({
+        template = await database.db.order_templates.find_one({
             "id": template_id,
             "deleted_at": None
         })
@@ -232,13 +232,13 @@ async def update_template(
         update_data["updated_at"] = get_ist_now_isoformat()
 
         # Update database
-        await db.order_templates.update_one(
+        await database.db.order_templates.update_one(
             {"id": template_id},
             {"$set": update_data}
         )
 
         # Fetch updated template
-        updated_template = await db.order_templates.find_one({"id": template_id})
+        updated_template = await database.db.order_templates.find_one({"id": template_id})
 
         logging.info(f"Template updated: {template_id} by {current_user['full_name']}")
 
@@ -263,7 +263,7 @@ async def delete_template(
     """Delete an order template (soft delete, owner or admin only)"""
     try:
         # Find template
-        template = await db.order_templates.find_one({
+        template = await database.db.order_templates.find_one({
             "id": template_id,
             "deleted_at": None
         })
@@ -276,7 +276,7 @@ async def delete_template(
             raise HTTPException(status_code=403, detail="Only template creator or admin can delete")
 
         # Soft delete
-        await db.order_templates.update_one(
+        await database.db.order_templates.update_one(
             {"id": template_id},
             {"$set": {
                 "deleted_at": get_ist_now_isoformat(),
@@ -310,7 +310,7 @@ async def increment_usage(
     """
     try:
         # Increment usage count
-        result = await db.order_templates.update_one(
+        result = await database.db.order_templates.update_one(
             {"id": template_id, "deleted_at": None},
             {"$inc": {"usage_count": 1}}
         )
