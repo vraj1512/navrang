@@ -12,6 +12,7 @@ const UPDATES = [
     updates: [
       { type: 'fix', title: 'Resuming a Saved Draft/Estimate No Longer Shows ₹0', desc: 'When you re-opened a saved draft or estimate with "Continue", every item was showing ₹0 and you had to re-edit each product one by one to get the amounts back. Fixed — the amounts, making charges, ghat and GST now load correctly the moment you continue, so you can review and finalize straight away.', commit: 'pending' },
       { type: 'fix', title: '"Save as Estimate" No Longer Slips Back to Draft', desc: 'When you opened an existing estimate, changed something and pressed "Save as Estimate" again, it could quietly fall back to a Draft and stop showing in Pending Bills. Fixed — re-saving keeps it as an estimate in the pending queue (and in the same position), so it stays ready to finalize.', commit: 'pending' },
+      { type: 'fix', title: 'CA Pack ZIP Now Contains the Actual Invoice PDFs', desc: 'The bulk "CA Pack" download was producing a ZIP with only a README and none of the invoice PDFs inside. Every PDF was silently failing to build. Fixed — the pack now generates and includes all the A4 invoice PDFs for the selected range, ready to hand to your accountant.', commit: 'pending' },
     ],
   },
   // ── Jun 30, 2026 ─────────────────────────────────────────────────────────────

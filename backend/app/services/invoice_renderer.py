@@ -3,8 +3,48 @@ Shared invoice HTML renderer.
 Used by both the /invoices/{id}/html endpoint and the bulk ZIP export.
 """
 import os
+import re
 import base64
 from jinja2 import Environment, FileSystemLoader
+
+# Karat → fineness map for the buy-back purity declaration (matches billing.py).
+_KARAT_FINENESS = {24: 999, 22: 916, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
+_FINENESS_TO_KARAT = {v: k for k, v in _KARAT_FINENESS.items()}
+
+
+def _purity_to_karat(raw):
+    if not raw:
+        return None
+    m = re.search(r"(\d+)", str(raw))
+    if not m:
+        return None
+    n = int(m.group(1))
+    if n in _KARAT_FINENESS:
+        return n
+    if n in _FINENESS_TO_KARAT:  # stored as fineness e.g. 916
+        return _FINENESS_TO_KARAT[n]
+    return None
+
+
+def _build_purity_decl(invoice: dict) -> dict:
+    """Build the purity_decl block the invoice templates reference on the buy-back
+    T&C line. Kept in sync with billing.py's inline version."""
+    karats_present = []
+    for it in invoice.get("items", []) or []:
+        k = _purity_to_karat(it.get("purity"))
+        if k and k not in karats_present:
+            karats_present.append(k)
+    extras = sorted([k for k in karats_present if k != 22], reverse=True)
+    has_primary = 22 in karats_present
+    has_gold = len(karats_present) > 0
+    return {
+        "has_gold": has_gold,
+        "primary_struck": has_gold and not has_primary,
+        "all_primary": has_primary and not extras,
+        "extra_fineness": ", ".join(str(_KARAT_FINENESS[k]) for k in extras),
+        "extra_karat": ", ".join(f"{k}K" for k in extras),
+        "extra_combined": ", ".join(f"{_KARAT_FINENESS[k]} ({k}K)" for k in extras),
+    }
 
 _TEMPLATE_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
@@ -177,6 +217,14 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
         for item in (invoice.get("items") or []):
             cgst_total += float(item.get("cgst_amount", 0) or 0)
             sgst_total += float(item.get("sgst_amount", 0) or 0)
+    # Inter-state (IGST) — one combined line instead of CGST+SGST. Mirrors billing.py.
+    igst_total = float(tax.get("igst_amount", 0) or 0)
+    igst_percent = float(tax.get("igst_percent", 0) or 0)
+    is_igst = igst_total > 0
+    # Purity declaration block for the buy-back T&C line (template refs purity_decl.*).
+    # Must be built here too — without it the shared renderer (bulk CA-pack ZIP) throws
+    # "'purity_decl' is undefined" and every invoice PDF fails. Mirrors billing.py.
+    purity_decl = _build_purity_decl(invoice)
     taxable = subtotal_raw - discount
     total_paid = sum(float(p.get("amount", 0) or 0) for p in (invoice.get("payments") or []))
     payments_data = [{"mode": p.get("method", p.get("mode", "")),
@@ -197,6 +245,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
         "navrang_logo_b64": _read_b64("navrang-logo.png"),
         "bis_logo_b64":     _read_b64("bis-logo.png"),
         "stamp_b64":        _read_b64("stamp-authority.png"),
+        "purity_decl":      purity_decl,
         "inv": {
             "quotation_number": invoice.get("quotation_number") or "",
             "invoice_number":   invoice.get("invoice_number") or "DRAFT",
@@ -218,6 +267,9 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             "taxable_formatted": _fmt_inr(taxable),
             "cgst_formatted":   _fmt_inr(cgst_total),
             "sgst_formatted":   _fmt_inr(sgst_total),
+            "igst_formatted":   _fmt_inr(igst_total),
+            "igst_percent":     igst_percent,
+            "is_igst":          is_igst,
             "round_off":        round_off,
             "round_off_formatted": (f"+{_fmt_inr(round_off)}" if round_off >= 0 else _fmt_inr(round_off)),
             "grand_total_formatted": _fmt_inr(grand_total),
