@@ -100,7 +100,8 @@ services:
       - nj-network
     healthcheck:
       # busybox wget ships in nginx:alpine; --spider = no body download
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+      # 127.0.0.1 (not localhost): nginx listens IPv4 only; localhost can resolve to IPv6 ::1 -> refused
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
       timeout: 10s
       retries: 3
