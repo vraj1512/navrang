@@ -50,10 +50,10 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     const net = Math.max(0, gross - less);
     const rate = parseFloat(item.metal_rate) || 0;
     const goldValue = net * rate;
-    const mcVal = parseFloat(item.making_charge_value) || 0;
+    const mcVal = parseFloat(item.making_charge_rate) || 0;
     let making = 0;
-    if (item.making_charge_type === 'per_gram') making = makingBillableWeight(net) * mcVal;
-    else if (item.making_charge_type === 'percent') making = goldValue * mcVal / 100;
+    if (item.making_charge_type === '/g') making = makingBillableWeight(net) * mcVal;
+    else if (item.making_charge_type === '%') making = goldValue * mcVal / 100;
     else making = mcVal;
     const addons = parseFloat(item.addons_total) || 0;
     return { ...item, net_weight: parseFloat(net.toFixed(3)), gold_value: goldValue, making_charge_amount: making, total_price: goldValue + making + addons };
@@ -65,8 +65,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       gross_weight: it.gross_weight || '',
       less_weight: it.less_weight || it.stone_weight || '',
       metal_rate: it.metal_rate || '',
-      making_charge_type: it.making_charge_type || 'fixed',
-      making_charge_value: it.making_charge_value || '',
+      making_charge_type: it.making_charge_type || 'Fixed',
+      making_charge_rate: it.making_charge_rate ?? '',
       addons_total: it.addons_total || 0,
     }));
     setDraftItems(items);
@@ -633,21 +633,21 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                       </div>
                       <div>
                         <div className="text-[9px] text-slate-400 mb-0.5">Making Type</div>
-                        <select value={item.making_charge_type || 'fixed'} onChange={e => updateDraftItem(idx, 'making_charge_type', e.target.value)}
+                        <select value={item.making_charge_type || 'Fixed'} onChange={e => updateDraftItem(idx, 'making_charge_type', e.target.value)}
                           className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] bg-white focus:outline-none focus:border-blue-400">
-                          <option value="fixed">Fixed (₹)</option>
-                          <option value="per_gram">Per Gram (₹/g)</option>
-                          <option value="percent">% of Gold Value</option>
+                          <option value="Fixed">Fixed (₹)</option>
+                          <option value="/g">Per Gram (₹/g)</option>
+                          <option value="%">% of Gold Value</option>
                         </select>
                       </div>
                       <div>
                         <div className="text-[9px] text-slate-400 mb-0.5">
                           Making Value
-                          {item.making_charge_type === 'per_gram' && ' (₹/g)'}
-                          {item.making_charge_type === 'percent' && ' (%)'}
-                          {(!item.making_charge_type || item.making_charge_type === 'fixed') && ' (₹)'}
+                          {item.making_charge_type === '/g' && ' (₹/g)'}
+                          {item.making_charge_type === '%' && ' (%)'}
+                          {(!item.making_charge_type || item.making_charge_type === 'Fixed') && ' (₹)'}
                         </div>
-                        <input type="number" value={item.making_charge_value} onChange={e => updateDraftItem(idx, 'making_charge_value', e.target.value)}
+                        <input type="number" value={item.making_charge_rate} onChange={e => updateDraftItem(idx, 'making_charge_rate', e.target.value)}
                           placeholder="0" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
                       </div>
                       <div className="flex items-end pb-1">
