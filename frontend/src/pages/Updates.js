@@ -11,6 +11,7 @@ const UPDATES = [
     date: '2026-07-06',
     updates: [
       { type: 'fix', title: 'Editing Items on a Finalized Bill No Longer Zeroes Making Charges', desc: 'When an admin used "Edit Items" on an already-finalized bill and saved (e.g. after changing the purity), the making charge silently reset to ₹0 on save — the edit screen was reading the wrong internal field, so it always looked blank. Fixed — the making charge now loads and saves correctly, whatever else you change on that item.', commit: 'pending' },
+      { type: 'infra', title: 'Server Health Monitor Reads the App Correctly Again', desc: 'The automatic "is the app alive?" internal check was pinging the wrong address and always reporting a false alarm, even though the app was working perfectly. Corrected the address it checks — no change you will see, just cleaner monitoring behind the scenes.', commit: 'pending' },
     ],
   },
   // ── Jul 05, 2026 ─────────────────────────────────────────────────────────────
