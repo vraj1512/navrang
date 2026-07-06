@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 06, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-06',
+    updates: [
+      { type: 'fix', title: 'Editing Items on a Finalized Bill No Longer Zeroes Making Charges', desc: 'When an admin used "Edit Items" on an already-finalized bill and saved (e.g. after changing the purity), the making charge silently reset to ₹0 on save — the edit screen was reading the wrong internal field, so it always looked blank. Fixed — the making charge now loads and saves correctly, whatever else you change on that item.', commit: 'pending' },
+    ],
+  },
   // ── Jul 05, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-05',
