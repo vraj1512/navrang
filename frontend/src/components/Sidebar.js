@@ -198,25 +198,25 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       {/* Sidebar — fixed drawer on mobile, permanent on desktop */}
       <aside
         className={[
-          'flex flex-col bg-[#1E293B] text-white flex-shrink-0',
-          // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar (h-14 = 56px)
-          'fixed inset-y-0 left-0 z-50 w-72 pb-16',
+          'flex flex-col bg-white text-[#1F1612] flex-shrink-0',
+          // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar
+          'fixed inset-y-0 left-0 z-50 w-72 pb-24',
           'transition-transform duration-300 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full',
           // Desktop: permanent sidebar, no bottom nav so remove the padding
-          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0',
+          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0 md:border-r md:border-[#F0E8D6]',
         ].join(' ')}
       >
         {/* Logo row — close button on mobile */}
-        <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10 flex-shrink-0">
-          <span className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-[#F0E8D6] flex-shrink-0">
+          <span className="w-9 h-9 rounded-xl bg-[#5C0E1B] flex items-center justify-center text-[#EBDCB6] font-bold text-sm flex-shrink-0 border border-[#B58A3A]">
             NJ
           </span>
-          <span className="font-semibold text-sm leading-tight flex-1">
+          <span className="font-semibold text-sm leading-tight flex-1 text-[#1F1612]">
             {isSecondFirmMode ? (
               <span>
                 IE1 Firm
-                <span className="ml-1.5 text-[9px] font-bold text-amber-400 bg-amber-400/20 px-1.5 py-0.5 rounded-full align-middle">
+                <span className="ml-1.5 text-[9px] font-bold text-[#9C7530] bg-[#EBDCB6] px-1.5 py-0.5 rounded-full align-middle">
                   ACTIVE
                 </span>
               </span>
@@ -227,7 +227,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           {/* Close button — mobile only */}
           <button
             onClick={onClose}
-            className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors -mr-1"
+            className="md:hidden p-1.5 rounded-lg text-[#9A8674] hover:text-[#1F1612] hover:bg-[#FBF8F1] transition-colors -mr-1"
             aria-label="Close menu"
           >
             <X size={18} />
@@ -244,10 +244,10 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                 <div key={index}>
                   <button
                     onClick={() => toggleSection(index)}
-                    className={`w-full flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                    className={`w-full flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       hasActiveChild
-                        ? 'bg-emerald-600/20 text-emerald-400'
-                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                        ? 'bg-[#5C0E1B]/10 text-[#5C0E1B]'
+                        : 'text-[#5C4A3F] hover:bg-[#FBF8F1] hover:text-[#1F1612]'
                     }`}
                   >
                     <item.icon size={16} />
@@ -259,7 +259,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                   </button>
 
                   {isOpenSection && (
-                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-2">
+                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-[#F0E8D6] pl-2">
                       {item.children.map(child => {
                         const isActive = childIsActive(child, location.pathname);
                         return (
@@ -268,8 +268,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                             to={child.path}
                             className={`flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
                               isActive
-                                ? 'bg-emerald-600 text-white'
-                                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                                ? 'bg-[#5C0E1B] text-[#EBDCB6]'
+                                : 'text-[#9A8674] hover:bg-[#FBF8F1] hover:text-[#5C4A3F]'
                             }`}
                           >
                             <child.icon size={13} />
@@ -291,10 +291,10 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#5C0E1B] text-[#EBDCB6]'
+                    : 'text-[#5C4A3F] hover:bg-[#FBF8F1] hover:text-[#1F1612]'
                 } ${item.mobileOnly ? 'md:hidden' : ''}`}
               >
                 <item.icon size={16} />
@@ -305,13 +305,13 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         </nav>
 
         {/* Trash */}
-        <div className="px-2 pb-2 border-t border-white/10 pt-2 flex-shrink-0">
+        <div className="px-2 pb-2 border-t border-[#F0E8D6] pt-2 flex-shrink-0">
           <Link
             to="/trash"
-            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
               location.pathname === '/trash'
-                ? 'bg-red-600 text-white'
-                : 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                ? 'bg-[#8A1414] text-white'
+                : 'text-[#9A8674] hover:bg-[#FBF8F1] hover:text-[#8A1414]'
             }`}
           >
             <Trash2 size={16} />
@@ -327,7 +327,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           <span
             className={[
               'text-[10px] font-mono transition-colors',
-              isSecondFirmMode ? 'text-amber-400 font-bold' : 'text-slate-400',
+              isSecondFirmMode ? 'text-[#9C7530] font-bold' : 'text-[#9A8674]',
             ].join(' ')}
           >
             {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
