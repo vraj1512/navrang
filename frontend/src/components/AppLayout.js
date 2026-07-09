@@ -18,7 +18,7 @@ export default function AppLayout({ children }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-[#FAFBFC]">
+    <div className="flex min-h-screen bg-[#F7F4EF]">
       {/* Backdrop — mobile only, closes drawer on tap */}
       {sidebarOpen && (
         <div
@@ -29,8 +29,8 @@ export default function AppLayout({ children }) {
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* pb-16 reserves space for the bottom nav bar on mobile */}
-      <main className="flex-1 min-w-0 overflow-auto pb-16 md:pb-0">
+      {/* pb-24 reserves space for the floating bottom nav bar on mobile */}
+      <main className="flex-1 min-w-0 overflow-auto pb-24 md:pb-0">
         {children}
       </main>
 
