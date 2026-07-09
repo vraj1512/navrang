@@ -20,6 +20,12 @@ code {
         monospace;
 }
 
+/* ── app-wide mobile snappiness (PWA + web): kill 300ms tap delay + grey tap flash, momentum scroll ── */
+* { -webkit-tap-highlight-color: transparent; }
+button, a, [role="button"], input, select, textarea, label { touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+main { -webkit-overflow-scrolling: touch; }
+
 
 
 @layer base {

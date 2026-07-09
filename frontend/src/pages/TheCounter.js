@@ -216,6 +216,9 @@ const STYLES = `
   .tc-root .lists-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
   .tc-root .lists-grid>*{margin-top:16px;}
 }
+/* off-screen cards skip paint — smoother scroll on phones */
+.tc-root .panel,.tc-root .stat,.tc-root .rate-card{content-visibility:auto;contain-intrinsic-size:auto 160px;}
+.tc-root button,.tc-root .row{ -webkit-tap-highlight-color:transparent;touch-action:manipulation; }
 `;
 
 /* ── small building blocks ── */

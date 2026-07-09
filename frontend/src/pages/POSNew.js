@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { makingBillableWeight } from '../utils/makingWeight';
@@ -6,10 +6,10 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
   AlertTriangle, Info, Link2, Share2, Pencil, Images,
+  ShoppingBag, TrendingUp, Wallet,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import CustomerMini360 from '../components/billing/CustomerMini360';
 import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
 import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
@@ -262,11 +262,11 @@ const STYLES = `
 .posx .addchip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--rule); background:var(--card); color:var(--ink-soft); font-weight:600; font-size:12px; padding:8px 12px; border-radius:10px; cursor:pointer; transition:.16s var(--ease); font-family:inherit; }
 .posx .addchip:hover{ border-color:var(--gold); color:var(--gold-deep); background:var(--card-2); }
 .posx .addchip svg{ width:13px; height:13px; } .posx .addchip.more{ border-style:dashed; }
-.posx .addonitem{ display:grid; grid-template-columns:1.3fr .8fr .9fr 1fr 28px; gap:8px; align-items:center; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--rule-soft); margin-bottom:8px; }
+.posx .addonitem{ display:grid; grid-template-columns:1.3fr .7fr .8fr .8fr .9fr 28px; gap:6px; align-items:center; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--rule-soft); margin-bottom:8px; }
 .posx .addonitem input{ font-size:12.5px; padding:9px 10px; border-radius:9px; border:1.5px solid var(--rule); background:var(--card); font-family:inherit; width:100%; }
 .posx .addonitem input.mono{ font-family:'JetBrains Mono',monospace; }
 .posx .addonitem .axo{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; display:flex; align-items:center; justify-content:center; } .posx .addonitem .axo:hover{ color:var(--red); } .posx .addonitem .axo svg{ width:15px; height:15px; }
-.posx .addonlabels{ display:grid; grid-template-columns:1.3fr .8fr .9fr 1fr 28px; gap:8px; padding:0 10px 2px; }
+.posx .addonlabels{ display:grid; grid-template-columns:1.3fr .7fr .8fr .8fr .9fr 28px; gap:6px; padding:0 10px 2px; }
 .posx .addonlabels span{ font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
 .posx .photoslot{ display:flex; align-items:center; gap:12px; padding:12px; border-radius:13px; border:1.5px dashed var(--rule); background:var(--card-2); cursor:pointer; margin-top:6px; }
 .posx .photoslot:hover{ border-color:var(--gold); }
@@ -389,6 +389,35 @@ const STYLES = `
 .posx .donelink .dli{ width:36px; height:36px; border-radius:11px; flex:none; background:var(--gold-soft); color:var(--gold-deep); display:flex; align-items:center; justify-content:center; } .posx .donelink .dli svg{ width:17px; height:17px; }
 .posx .donelink .dlt{ font-weight:600; font-size:13.5px; color:var(--ink); } .posx .donelink .dls{ font-size:11.5px; color:var(--ink-mute); margin-top:2px; }
 .posx .donelink .dlx{ margin-left:auto; color:var(--ink-mute); } .posx .donelink .dlx svg{ width:16px; height:16px; }
+
+/* customer history card */
+.posx .histcard{ padding:15px 16px; }
+.posx .histtiles{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px; }
+.posx .histtiles .ht{ text-align:center; background:var(--card-2); border:1px solid var(--rule-soft); border-radius:13px; padding:11px 6px; }
+.posx .histtiles .ht svg{ width:16px; height:16px; color:var(--gold-deep); margin:0 auto 5px; display:block; }
+.posx .histtiles .hv{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:14px; color:var(--ink); }
+.posx .histtiles .hv.amber{ color:var(--gold-deep); }
+.posx .histtiles .hl{ font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-mute); margin-top:3px; font-weight:600; }
+.posx .histrecent{ margin-top:11px; padding-top:11px; border-top:1px solid var(--rule-soft); }
+.posx .histrecent .hrk{ font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.posx .histrecent .hrrow{ display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-soft); margin-top:4px; }
+.posx .histrecent .hrv{ font-weight:600; color:var(--ink); }
+
+/* scan add button + rail line */
+.posx .scanadd{ border:0; background:var(--gold-soft); color:var(--gold-deep); font-weight:700; font-size:12px; padding:8px 14px; border-radius:10px; cursor:pointer; flex:none; font-family:inherit; display:flex; align-items:center; }
+.posx .scanadd:hover{ background:var(--gold); color:#241608; }
+.posx .rail .rline .lk{ font-size:11.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%; }
+.posx .rail .rline{ padding:5px 0; }
+
+/* ===== mobile responsiveness / snappiness ===== */
+.posx button, .posx a, .posx input, .posx select, .posx textarea, .posx .stepseg, .posx .row, .posx .resrow, .posx .itemcard, .posx .donelink, .posx .checkrow, .posx .photoslot{ -webkit-tap-highlight-color:transparent; }
+.posx button, .posx .stepseg, .posx .checkrow, .posx .photoslot, .posx .addchip, .posx .advchip{ touch-action:manipulation; }
+/* off-screen cards skip paint — big scroll win on long bills */
+.posx .card, .posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
+/* step content fade — cheap, GPU */
+@keyframes posxstep{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+.posx .stepcontent > *{ animation:posxstep .22s var(--ease) both; }
+@media (prefers-reduced-motion:reduce){ .posx .stepcontent > *{ animation:none; } }
 `;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -429,6 +458,8 @@ export default function POSNew() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [scanMsg, setScanMsg] = useState(null);
   const [todayStat, setTodayStat] = useState(null);
+  const [mini360, setMini360] = useState(null);
+  const [otherComm, setOtherComm] = useState(false);
 
   // customer search
   const [searchQ, setSearchQ] = useState('');
@@ -440,7 +471,6 @@ export default function POSNew() {
 
   const { user } = useAuth();
   const { currentFirmId, isSecondFirmMode } = useSecondFirm();
-  const isAdmin = user?.role === 'admin';
 
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
@@ -452,6 +482,19 @@ export default function POSNew() {
   useEffect(() => {
     get('/billing/today-stats').then(r => setTodayStat(r.data || r)).catch(() => {});
   }, []);
+
+  // Customer history + advance prefill (same behaviour as CustomerMini360)
+  useEffect(() => {
+    if (!selectedCustomerId) { setMini360(null); return; }
+    let cancelled = false;
+    get(`/billing/customer-mini360/${selectedCustomerId}`).then(r => {
+      if (cancelled) return;
+      const d = r.data || r;
+      setMini360(d);
+      if (d.advance_balance > 0) { setAdvanceAvailable(d.advance_balance); setAdvanceAmount(String(d.advance_balance)); }
+    }).catch(() => { if (!cancelled) setMini360(null); });
+    return () => { cancelled = true; };
+  }, [selectedCustomerId]); // eslint-disable-line
 
   // Close search dropdown on outside click
   useEffect(() => {
@@ -724,12 +767,19 @@ export default function POSNew() {
     if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
     if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
     if (parseFloat(c.net_weight) <= 0) { toast.error('Net weight must be > 0'); return; }
-    if (editIdx !== null) { setItems(p => p.map((x, i) => i === editIdx ? c : x)); toast.success('Updated'); }
-    else { setItems(p => [...p, c]); toast.success('Added'); }
-    setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false);
+    if (editIdx !== null) {
+      setItems(p => p.map((x, i) => i === editIdx ? c : x));
+      setEditing({ ...EMPTY_ITEM }); toast.success('Updated');
+    } else {
+      setItems(p => [...p, c]);
+      // carry purity / rate / making to the next line (fast multi-item bills)
+      setEditing({ ...EMPTY_ITEM, purity: c.purity, metal_rate: c.metal_rate, making_charge_type: c.making_charge_type, making_charge_rate: c.making_charge_rate });
+      toast.success('Added');
+    }
+    setEditIdx(null); setShowForm(false);
   };
-  const editItem = (i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); };
-  const rmItem = (i) => setItems(p => p.filter((_, j) => j !== i));
+  const editItem = useCallback((i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); }, [items]);
+  const rmItem = useCallback((i) => setItems(p => p.filter((_, j) => j !== i)), []);
 
   // Payments (verbatim)
   const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
@@ -847,6 +897,13 @@ export default function POSNew() {
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
     window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
   };
+  const shareWhatsApp = () => {
+    const f = finalInvoice || {};
+    const amt = fmtINR(f.grand_total != null ? f.grand_total : grandTotal);
+    const txt = `${isSecondFirmMode ? 'Estimate' : 'Invoice'} ${f.invoice_number || ''}\nNavrang Jewellers\n${f.customer_name || customer.name}\nTotal: ₹${amt}`;
+    if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
+    else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
+  };
   const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
@@ -860,6 +917,87 @@ export default function POSNew() {
   const totalNet = items.reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
   const railBalance = netPayable - totalPaid;
   const railBalRounded = Math.round(railBalance);
+
+  // Memoized item list — skips re-render while typing in the item editor
+  const itemsListEl = useMemo(() => (
+    items.length === 0 ? (
+      <div className="card"><div className="empty">
+        <div className="ring"><Diamond /></div>
+        <div className="et">No items yet</div>
+        <div className="es">Scan a tag or add an item manually above to start the bill.</div>
+      </div></div>
+    ) : items.map((it, i) => (
+      <div className="itemcard" key={i}>
+        <div className="ith">{it.item_image ? <img src={it.item_image} alt="" /> : <Diamond />}</div>
+        <div className="iti">
+          <div className="itn">{it.description}{it.qty > 1 && <span className="wtag"> ×{it.qty}</span>}</div>
+          {it.sub_description && <div className="itsub">{it.sub_description}</div>}
+          <div className="itmeta">
+            <span className="ptag">{it.purity}</span>
+            <span className="wtag">{parseFloat(it.net_weight || 0).toFixed(3)} g net</span>
+            {it.is_unstock && <span className="obtag">Off-book</span>}
+            {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
+          </div>
+        </div>
+        <div className="itr">
+          <div className="itt">₹{fmtINR(it.total_value)}</div>
+          <div className="itacts">
+            <button className="minibtn" onClick={() => editItem(i)}><Pencil /></button>
+            <button className="minibtn del" onClick={() => rmItem(i)}><Trash2 /></button>
+          </div>
+        </div>
+      </div>
+    ))
+  ), [items, isSecondFirmMode, editItem, rmItem]);
+
+  // Memoized total rail — no dependency on `editing`, so item-editor typing never re-renders it
+  const railEl = useMemo(() => (
+    <div className="rail">
+      <div className="rh">
+        <span className="rt">{docLabel}</span>
+        <span className="rc">{items.length === 0 ? 'Draft' : `${items.length} item${items.length === 1 ? '' : 's'}`}</span>
+      </div>
+      {items.length === 0 ? (
+        <>
+          <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>0</span></div>
+          <div className="emptyrail">Add items and the bill builds up here — live.</div>
+        </>
+      ) : (
+        <>
+          {items.map((it, i) => (
+            <div className="line rline" key={i}><span className="lk">{it.description}{it.qty > 1 ? ` ×${it.qty}` : ''}</span><span className="lv">₹{fmtINR(it.total_value)}</span></div>
+          ))}
+          <div className="divr" />
+          <div className="line"><span className="lk">Subtotal <small>pre-tax</small></span><span className="lv">₹{fmtINR(subtotal)}</span></div>
+          {!isSecondFirmMode && (taxMode === 'igst' ? (
+            <div className="line"><span className="lk">IGST 3% <small>inter-state</small></span><span className="lv">₹{fmtINR(igstT)}</span></div>
+          ) : (
+            <>
+              <div className="line"><span className="lk">CGST 1.5%</span><span className="lv">₹{fmtINR(cgstT)}</span></div>
+              <div className="line"><span className="lk">SGST 1.5%</span><span className="lv">₹{fmtINR(sgstT)}</span></div>
+            </>
+          ))}
+          {discount > 0 && <div className="line"><span className="lk">Discount</span><span className="lv minus">−₹{fmtINR(discount)}</span></div>}
+          {Math.abs(roundOff) >= 0.005 && <div className="line"><span className="lk">Round-off</span><span className="lv">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span></div>}
+          <div className="divr" />
+          <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>{fmtINR(grandTotal)}</span></div>
+          {advance > 0 && (
+            <>
+              <div className="line"><span className="lk">Advance paid</span><span className="lv minus">−₹{fmtINR(advance)}</span></div>
+              <div className="netpay"><span className="nk">Net payable</span><span className="nv">₹{fmtINR(netPayable)}</span></div>
+            </>
+          )}
+          {step === 'payment' && (railBalRounded > 0 ? (
+            <div className="bal due"><span className="bk">Balance due</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
+          ) : railBalRounded < 0 ? (
+            <div className="bal cr"><span className="bk">Advance CR</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
+          ) : totalPaid > 0 ? (
+            <div className="bal zero"><span className="bk">Settled in full</span><span className="bv">₹0</span></div>
+          ) : null)}
+        </>
+      )}
+    </div>
+  ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
 
   // ═══ DONE SCREEN ═══
   if (step === 'done') {
@@ -895,16 +1033,18 @@ export default function POSNew() {
                 </div>
                 <div className="doneacts">
                   <button className="btn btn-gold" onClick={openPDF}><Printer />Print</button>
-                  <button className="btn btn-outline" onClick={openPDF}><Share2 />Share</button>
+                  <button className="btn btn-outline" onClick={shareWhatsApp}><Share2 />Share</button>
                   <button className="btn btn-wine full3" onClick={reset}><Plus />New bill</button>
                 </div>
               </div>
               <div className="donelinks">
-                <button className="donelink" onClick={() => openCert(0)}>
-                  <span className="dli"><FileText /></span>
-                  <div><div className="dlt">Per-item certificates</div><div className="dls">Hallmark / diamond certs for each piece</div></div>
-                  <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
-                </button>
+                {items.map((it, i) => (
+                  <button className="donelink" key={i} onClick={() => openCert(i)}>
+                    <span className="dli"><FileText /></span>
+                    <div><div className="dlt">Certificate · {it.description}</div><div className="dls">{it.purity} · {parseFloat(it.net_weight || 0).toFixed(3)} g</div></div>
+                    <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                  </button>
+                ))}
                 <button className="donelink" onClick={() => setShowConnect(s => !s)}>
                   <span className="dli"><Link2 /></span>
                   <div><div className="dlt">Connect another bill</div><div className="dls">Club with an existing invoice for {(customer.name || 'this customer').split(' ')[0]}</div></div>
@@ -952,13 +1092,6 @@ export default function POSNew() {
   return (
     <div className="posx">
       <style>{STYLES}</style>
-
-      {/* hidden — fetches advance balance and prefills advanceAmount, exactly like POS.js */}
-      {selectedCustomerId && (
-        <div style={{ display: 'none' }}>
-          <CustomerMini360 customerId={selectedCustomerId} onAdvanceFound={(amt) => { setAdvanceAvailable(amt); setAdvanceAmount(amt.toString()); }} />
-        </div>
-      )}
 
       <header className="apphead">
         <button className="iconbtn press" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft /></button>
@@ -1022,6 +1155,25 @@ export default function POSNew() {
                 </div>
               </div>
 
+              {mini360?.found && (
+                <div className="card histcard">
+                  <span className="lbl gold">Customer history</span>
+                  <div className="histtiles">
+                    <div className="ht"><ShoppingBag /><div className="hv">{mini360.purchase_count || 0}</div><div className="hl">Purchases</div></div>
+                    <div className="ht"><TrendingUp /><div className="hv">₹{fmtINR(mini360.total_purchases)}</div><div className="hl">Lifetime</div></div>
+                    <div className="ht"><Wallet /><div className={`hv${mini360.advance_balance > 0 ? ' amber' : ''}`}>₹{fmtINR(mini360.advance_balance)}</div><div className="hl">Advance</div></div>
+                  </div>
+                  {mini360.recent_invoices?.length > 0 && (
+                    <div className="histrecent">
+                      <span className="hrk">Recent</span>
+                      {mini360.recent_invoices.map((inv, i) => (
+                        <div className="hrrow" key={i}><span>{inv.invoice_number} · {inv.items_count} items</span><span className="hrv">₹{fmtINR(inv.grand_total)}</span></div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="card">
                 <div className="sec-h">
                   <h3>Customer details</h3>
@@ -1083,10 +1235,12 @@ export default function POSNew() {
                     <div className="grid2">
                       <div className="field"><label>Father's name</label><input value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Father / husband" /></div>
                       <div className="field"><label>Community</label>
-                        <select value={customer.community} onChange={e => setCustomer(p => ({ ...p, community: e.target.value }))}>
+                        <select value={otherComm ? 'Other' : customer.community}
+                          onChange={e => { const v = e.target.value; if (v === 'Other') { setOtherComm(true); setCustomer(p => ({ ...p, community: '' })); } else { setOtherComm(false); setCustomer(p => ({ ...p, community: v })); } }}>
                           <option value="">Select</option>
                           {COMMUNITIES.map(x => <option key={x} value={x}>{x}</option>)}
                         </select>
+                        {otherComm && <input style={{ marginTop: 8 }} value={customer.community} onChange={e => setCustomer(p => ({ ...p, community: e.target.value }))} placeholder="Type community" />}
                       </div>
                     </div>
                   </>
@@ -1126,23 +1280,21 @@ export default function POSNew() {
                   </div>
                 </div>
 
-                {/* role gate — Aadhaar/PAN admin only */}
-                {customerType !== 'firm' && (isAdmin ? (
+                {/* KYC — Aadhaar/PAN available to all roles (staff make bills too) */}
+                {customerType !== 'firm' && (
                   <div className="grid2">
                     <div className={`field${errors.aadhar ? ' err' : ''}`}>
-                      <label>Aadhaar <span className="adm">Admin</span></label>
+                      <label>Aadhaar</label>
                       <input className="mono" maxLength={14} value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value }))} placeholder="12-digit" />
                       {errors.aadhar && <div className="ferr"><AlertTriangle />{errors.aadhar}</div>}
                     </div>
                     <div className={`field${errors.pan ? ' err' : ''}`}>
-                      <label>PAN <span className="adm">Admin</span></label>
+                      <label>PAN</label>
                       <input className="mono" maxLength={10} value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase() }))} placeholder="ABCDE1234F" />
                       {errors.pan && <div className="ferr"><AlertTriangle />{errors.pan}</div>}
                     </div>
                   </div>
-                ) : (
-                  <div className="banner amber"><Info /><div>Aadhaar &amp; PAN are hidden for staff. Ask an admin to record KYC.</div></div>
-                ))}
+                )}
               </div>
             </>
           )}
@@ -1163,6 +1315,7 @@ export default function POSNew() {
                 <div className="scanbox">
                   <ScanLine />
                   <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan tag · NAV-26-xxxxxxxx" />
+                  <button type="submit" className="scanadd" disabled={scanning}>{scanning ? <span className="spinner" style={{ borderTopColor: 'var(--gold-deep)' }} /> : 'Add'}</button>
                 </div>
               </form>
               {scanMsg && <div className="ferr" style={{ margin: '-6px 2px 12px', color: scanMsg.ok ? 'var(--green)' : 'var(--red)' }}>{scanMsg.ok ? <CheckCircle style={{ width: 14, height: 14 }} /> : <AlertTriangle />}{scanMsg.text}</div>}
@@ -1229,12 +1382,13 @@ export default function POSNew() {
                   </div>
                   {editing.addons.length > 0 && (
                     <>
-                      <div className="addonlabels"><span>Charge</span><span>Qty</span><span>Weight</span><span>Amount ₹</span><span /></div>
+                      <div className="addonlabels"><span>Charge</span><span>Qty</span><span>Weight</span><span>Rate</span><span>Amount ₹</span><span /></div>
                       {editing.addons.map((a, i) => (
                         <div className="addonitem" key={i}>
                           <input value={a.label} onChange={e => updateAddon(i, 'label', e.target.value)} placeholder="Charge" />
                           <input className="mono" type="number" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="1" />
                           <input className="mono" type="number" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="0.000" />
+                          <input className="mono" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="0" />
                           <input className="mono" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="0" />
                           <button className="axo" onClick={() => rmAddon(i)}><X /></button>
                         </div>
@@ -1270,34 +1424,7 @@ export default function POSNew() {
               </div>
 
               <div className="sec-h"><h3 style={{ fontSize: 15 }}>Items in this bill</h3><span className="hint">{items.length} item{items.length === 1 ? '' : 's'}</span></div>
-              {items.length === 0 ? (
-                <div className="card"><div className="empty">
-                  <div className="ring"><Diamond /></div>
-                  <div className="et">No items yet</div>
-                  <div className="es">Scan a tag or add an item manually above to start the bill.</div>
-                </div></div>
-              ) : items.map((it, i) => (
-                <div className="itemcard" key={i}>
-                  <div className="ith">{it.item_image ? <img src={it.item_image} alt="" /> : <Diamond />}</div>
-                  <div className="iti">
-                    <div className="itn">{it.description}{it.qty > 1 && <span className="wtag"> ×{it.qty}</span>}</div>
-                    {it.sub_description && <div className="itsub">{it.sub_description}</div>}
-                    <div className="itmeta">
-                      <span className="ptag">{it.purity}</span>
-                      <span className="wtag">{parseFloat(it.net_weight || 0).toFixed(3)} g net</span>
-                      {it.is_unstock && <span className="obtag">Off-book</span>}
-                      {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
-                    </div>
-                  </div>
-                  <div className="itr">
-                    <div className="itt">₹{fmtINR(it.total_value)}</div>
-                    <div className="itacts">
-                      <button className="minibtn" onClick={() => editItem(i)}><Pencil /></button>
-                      <button className="minibtn del" onClick={() => rmItem(i)}><Trash2 /></button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+              {itemsListEl}
             </>
           )}
 
@@ -1368,49 +1495,9 @@ export default function POSNew() {
           )}
         </div>
 
-        {/* ───────── RUNNING TOTAL RAIL ───────── */}
+        {/* ───────── RUNNING TOTAL RAIL (memoized) ───────── */}
         <div className="railwrap">
-          <div className="rail">
-            <div className="rh">
-              <span className="rt">{docLabel}</span>
-              <span className="rc">{items.length === 0 ? 'Draft' : `${items.length} item${items.length === 1 ? '' : 's'}`}</span>
-            </div>
-            {items.length === 0 ? (
-              <>
-                <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>0</span></div>
-                <div className="emptyrail">Add items and the bill builds up here — live.</div>
-              </>
-            ) : (
-              <>
-                <div className="line"><span className="lk">Subtotal <small>pre-tax</small></span><span className="lv">₹{fmtINR(subtotal)}</span></div>
-                {!isSecondFirmMode && (taxMode === 'igst' ? (
-                  <div className="line"><span className="lk">IGST 3% <small>inter-state</small></span><span className="lv">₹{fmtINR(igstT)}</span></div>
-                ) : (
-                  <>
-                    <div className="line"><span className="lk">CGST 1.5%</span><span className="lv">₹{fmtINR(cgstT)}</span></div>
-                    <div className="line"><span className="lk">SGST 1.5%</span><span className="lv">₹{fmtINR(sgstT)}</span></div>
-                  </>
-                ))}
-                {discount > 0 && <div className="line"><span className="lk">Discount</span><span className="lv minus">−₹{fmtINR(discount)}</span></div>}
-                {Math.abs(roundOff) >= 0.005 && <div className="line"><span className="lk">Round-off</span><span className="lv">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span></div>}
-                <div className="divr" />
-                <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>{fmtINR(grandTotal)}</span></div>
-                {advance > 0 && (
-                  <>
-                    <div className="line"><span className="lk">Advance paid</span><span className="lv minus">−₹{fmtINR(advance)}</span></div>
-                    <div className="netpay"><span className="nk">Net payable</span><span className="nv">₹{fmtINR(netPayable)}</span></div>
-                  </>
-                )}
-                {step === 'payment' && (railBalRounded > 0 ? (
-                  <div className="bal due"><span className="bk">Balance due</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
-                ) : railBalRounded < 0 ? (
-                  <div className="bal cr"><span className="bk">Advance CR</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
-                ) : totalPaid > 0 ? (
-                  <div className="bal zero"><span className="bk">Settled in full</span><span className="bv">₹0</span></div>
-                ) : null)}
-              </>
-            )}
-          </div>
+          {railEl}
         </div>
 
         {/* ───────── STICKY CTA ───────── */}
