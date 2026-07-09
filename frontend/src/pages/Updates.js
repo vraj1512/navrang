@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-07-09',
     updates: [
+      { type: 'feat', title: 'New Home Dashboard — Fresh Modern Look', desc: 'The admin home screen has a brand-new modern design: your day\'s sales up top in one bold card, quick tiles for bills, cash due, fine gold and pending estimates, live 22K/18K rates, plus recent bills, pending estimates and workshop orders — all with softer cards and a warmer, premium look. Same numbers, same buttons (New Bill, Take Advance) — only the look changed. The old screen is still reachable at /command-center-old if ever needed.', commit: 'pending' },
       { type: 'fix', title: 'PAN & Aadhar Now Auto-Fill When Selecting an Existing Customer', desc: 'When you searched and selected a customer in billing, the PAN and Aadhar fields were always coming up blank — you had to type them in again every time. Fixed — both fields now load automatically from the saved customer record as soon as you pick the customer.', commit: 'pending' },
     ],
   },

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Counter · Navrang Jewellers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F4EF;
+  --card:#FFFFFF;
+  --card-2:#FBF8F1;
+  --ink:#1F1612;
+  --ink-soft:#5C4A3F;
+  --ink-mute:#9A8674;
+  --wine:#5C0E1B;
+  --wine-soft:#7A1F2E;
+  --gold:#B58A3A;
+  --gold-deep:#9C7530;
+  --gold-soft:#EBDCB6;
+  --rule:#E7DCC6;
+  --rule-soft:#F0E8D6;
+  --red:#8A1414;
+  --green:#1F6A3F;
+  --sh:0 6px 20px rgba(60,40,20,.06);
+  --sh-soft:0 4px 14px rgba(84,52,18,.06);
+  --sh-lg:0 12px 34px rgba(60,40,20,.10);
+  --sh-wine:0 14px 34px rgba(92,14,27,.26);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --r:18px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--wine);text-decoration:none;}
+a:hover{color:var(--wine-soft);}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;}
+.lbl{ font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.lbl.gold{ color:var(--gold-deep); }
+
+/* reveal / micro-interactions */
+.reveal{ opacity:0; transform:translateY(14px); transition:opacity .5s var(--ease), transform .5s var(--ease); }
+.reveal.in{ opacity:1; transform:none; }
+@media (prefers-reduced-motion:reduce){ .reveal{opacity:1;transform:none;} }
+.press{ transition:transform .18s var(--ease); }
+.press:active{ transform:scale(.975); }
+
+.shell{ min-height:100vh; }
+.sidebar{ display:none; }
+
+/* ============ TOPBAR ============ */
+.topbar{ padding:16px 18px 6px; display:flex; align-items:center; gap:12px; }
+.brand{ display:flex; align-items:center; gap:11px; min-width:0; }
+.brand .logo{ width:44px; height:44px; border-radius:13px; flex:none; background:var(--card); box-shadow:var(--sh); display:flex; align-items:center; justify-content:center; padding:5px; }
+.brand .logo img{ width:100%; height:100%; object-fit:contain; }
+.brand .nm{ font-weight:700; font-size:16px; color:var(--ink); letter-spacing:-.01em; white-space:nowrap; }
+.brand .sub{ font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-mute); margin-top:3px; display:flex; align-items:center; gap:6px; font-weight:600; }
+.firm-chip{ font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:600; color:var(--wine); border:1px solid var(--rule); border-radius:6px; padding:1px 5px; letter-spacing:.06em; }
+.topbar .spacer{ flex:1; }
+.circ-btn{ width:44px; height:44px; border-radius:50%; flex:none; border:0; background:var(--card); box-shadow:var(--sh); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--wine); position:relative; }
+.circ-btn:hover,.circ-btn.is-hover{ background:var(--card-2); }
+.circ-btn svg{ width:20px; height:20px; }
+.circ-btn .badge{ position:absolute; top:9px; right:10px; width:7px; height:7px; border-radius:50%; background:var(--gold); border:1.5px solid var(--card); }
+.avatar-btn{ width:44px; height:44px; border-radius:50%; flex:none; cursor:pointer; background:var(--wine); color:var(--gold-soft); box-shadow:var(--sh); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; border:2px solid var(--gold); }
+
+/* ============ MAIN ============ */
+main{ padding:8px 18px 128px; max-width:1360px; margin:0 auto; }
+.display{ font-weight:700; font-size:32px; line-height:1.02; letter-spacing:-.02em; margin:12px 0 4px; color:var(--ink-mute); }
+.display .em{ color:var(--ink); }
+.subgreet{ font-size:13px; color:var(--ink-soft); margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.subgreet .dotsep{ color:var(--rule); }
+
+/* segmented pills */
+.seg{ display:inline-flex; gap:4px; padding:5px; background:var(--rule-soft); border-radius:999px; margin:0 0 16px; }
+.seg button{ border:0; background:transparent; cursor:pointer; font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:12.5px; color:var(--ink-soft); padding:9px 18px; border-radius:999px; transition:background .2s var(--ease), color .2s var(--ease); }
+.seg button.active{ background:var(--wine); color:var(--gold-soft); box-shadow:0 3px 8px rgba(92,14,27,.24); }
+
+/* ---- DARK HERO CARD (the one dark card) ---- */
+.hero{
+  position:relative; overflow:hidden; border-radius:24px;
+  background:var(--wine); color:#F3E6CC; box-shadow:var(--sh-wine);
+  padding:24px 22px 22px;
+}
+.hero::before{ content:""; position:absolute; top:-40%; right:-20%; width:80%; height:120%;
+  background:radial-gradient(circle at center, rgba(181,138,58,.34), rgba(181,138,58,0) 62%); pointer-events:none; }
+.hero > *{ position:relative; z-index:1; }
+.hero .htop{ display:flex; justify-content:space-between; align-items:center; }
+.hero .htop .lbl{ color:#D9BE8E; }
+.hero .live{ display:inline-flex; align-items:center; gap:6px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#8FE0B0; font-weight:700; background:rgba(143,224,176,.12); padding:5px 10px; border-radius:999px; }
+.hero .live .dot{ width:6px; height:6px; border-radius:50%; background:#8FE0B0; animation:pulse 2s infinite; }
+@keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(143,224,176,.5);} 70%{box-shadow:0 0 0 6px rgba(143,224,176,0);} 100%{box-shadow:0 0 0 0 rgba(143,224,176,0);} }
+.hero .big{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:44px; line-height:1; letter-spacing:-.02em; color:#FFF7E8; margin:14px 0 6px; }
+.hero .big .cur{ font-size:26px; color:var(--gold); margin-right:2px; }
+.hero .subline{ font-size:12.5px; color:#D9C6A6; }
+.hero .subline b{ color:#FFF7E8; font-weight:600; }
+.hero .subline .up{ color:#8FE0B0; font-weight:600; }
+.actions{ display:flex; gap:11px; margin-top:20px; }
+.btn{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14.5px; border-radius:14px; padding:15px 18px; cursor:pointer; border:1.5px solid transparent; display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:52px; transition:background .2s var(--ease), transform .18s var(--ease), border-color .2s; }
+.btn svg{ width:18px; height:18px; }
+.btn:active{ transform:scale(.975); }
+.btn-gold{ flex:1.3; background:var(--gold); color:#241608; box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 8px 18px rgba(150,110,40,.34); }
+.btn-gold:hover,.btn-gold.is-hover{ background:#C79A46; }
+.btn-gold.is-pressed{ transform:scale(.975); }
+.btn-ghost-on-wine{ flex:1; background:transparent; color:#F3E6CC; border-color:rgba(243,230,204,.35); }
+.btn-ghost-on-wine:hover,.btn-ghost-on-wine.is-hover{ background:rgba(243,230,204,.1); }
+.btn-outline{ background:var(--card); color:var(--wine); border-color:var(--rule); }
+.btn-outline:hover,.btn-outline.is-hover{ background:var(--card-2); border-color:var(--wine); }
+
+/* ---- CHUNKY STAT TILES ---- */
+.stats{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+.stat{ background:var(--card); border-radius:16px; box-shadow:var(--sh); padding:15px 15px 14px; }
+.stat .sh{ display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
+.stat .ic{ width:34px; height:34px; border-radius:11px; flex:none; background:var(--gold-soft); color:var(--gold-deep); display:flex; align-items:center; justify-content:center; }
+.stat .ic svg{ width:17px; height:17px; }
+.stat .val{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:26px; line-height:1; color:var(--ink); white-space:nowrap; }
+.stat .val .cur{ font-size:16px; color:var(--wine); }
+.stat .val.red{ color:var(--red); }
+.stat .val.red .cur{ color:var(--red); }
+.stat .cap{ font-size:11px; color:var(--ink-mute); margin-top:7px; font-weight:500; }
+.stat .cap .up{ color:var(--green); font-weight:600; }
+.stat .cap .down{ color:var(--red); font-weight:600; }
+
+/* ---- GOLD RATE STRIP ---- */
+.rate-card{ margin-top:12px; background:var(--card); border-radius:16px; box-shadow:var(--sh); padding:15px 18px; display:flex; align-items:center; gap:16px; }
+.rate-card .rmain{ display:flex; align-items:baseline; gap:8px; margin-top:5px; }
+.rate-card .rv{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:22px; color:var(--ink); }
+.rate-card .rv small{ font-size:11px; color:var(--ink-mute); font-weight:500; }
+.rate-card .rd{ font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; }
+.rate-card .rd.up{ color:var(--green); }
+.rate-card .rd.down{ color:var(--red); }
+.rate-card .sep{ width:1px; align-self:stretch; background:var(--rule); margin:3px 0; }
+.rate-card .updated{ margin-left:auto; font-size:9.5px; color:var(--ink-mute); text-align:right; letter-spacing:.03em; line-height:1.5; }
+
+/* ---- ALERT BAR ---- */
+.alertbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; padding:14px 16px; border-radius:16px; background:#F4E9D3; border:1px solid var(--rule); font-size:12.5px; color:var(--ink-soft); }
+.alertbar .ai{ color:var(--gold-deep); flex:none; display:flex; }
+.alertbar .ai svg{ width:19px; height:19px; }
+.alertbar a{ font-weight:600; }
+.alertbar a:hover{ text-decoration:underline; }
+.alertbar .sep{ color:var(--rule); }
+.alertbar .more{ margin-left:auto; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-mute); }
+@media (max-width:520px){ .alertbar .more{ display:none; } }
+
+/* ---- PANEL ---- */
+.panel{ background:var(--card); border-radius:22px; box-shadow:var(--sh); margin-top:12px; overflow:hidden; }
+.panel-h{ display:flex; align-items:center; justify-content:space-between; padding:18px 20px 12px; }
+.panel-h h3{ margin:0; font-weight:700; font-size:18px; color:var(--ink); letter-spacing:-.01em; }
+.panel-h .cnt{ font-size:11.5px; color:var(--ink-mute); }
+.panel-h .cnt b{ color:var(--ink); font-weight:600; }
+.panel-h .link{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; font-weight:600; color:var(--wine); background:var(--rule-soft); padding:7px 13px; border-radius:999px; }
+.panel-h .link:hover{ background:var(--rule); }
+.panel-body{ padding:0 20px 16px; }
+
+/* ---- FEATURED PIECE (product hero — ref-style) ---- */
+.feature{ position:relative; border-radius:20px; overflow:hidden; margin:4px 20px 0; background:linear-gradient(180deg,#FBF7EF,#EFE7D6); aspect-ratio:1/1; }
+.feature img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.brackets i{ position:absolute; width:30px; height:30px; border:2.5px solid var(--gold); z-index:3; pointer-events:none; }
+.brackets .tl{ top:14px; left:14px; border-right:0; border-bottom:0; border-radius:7px 0 0 0; }
+.brackets .tr{ top:14px; right:14px; border-left:0; border-bottom:0; border-radius:0 7px 0 0; }
+.brackets .bl{ bottom:14px; left:14px; border-right:0; border-top:0; border-radius:0 0 0 7px; }
+.brackets .br{ bottom:14px; right:14px; border-left:0; border-top:0; border-radius:0 0 7px 0; }
+.feat-tag{ position:absolute; top:14px; left:50%; transform:translateX(-50%); z-index:4; background:rgba(31,22,18,.72); color:var(--gold-soft); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; font-weight:600; padding:5px 11px; border-radius:999px; pointer-events:none; }
+.feat-head{ text-align:center; padding:18px 20px 2px; }
+.feat-head .nm{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:24px; color:var(--ink); letter-spacing:-.01em; }
+.feat-head .wt{ font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--ink-mute); margin-top:5px; }
+.feat-head .price{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:23px; color:var(--wine); margin-top:9px; }
+.feat-head .price .cur{ color:var(--gold-deep); font-size:15px; margin-right:1px; }
+.feat-stats{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:11px; padding:16px 20px 8px; }
+.fstat{ background:var(--card-2); border:1px solid var(--rule-soft); border-radius:16px; padding:15px 6px 13px; text-align:center; box-shadow:var(--sh-soft); }
+.fstat .fi{ width:36px; height:36px; margin:0 auto 9px; border-radius:12px; display:flex; align-items:center; justify-content:center; }
+.fstat .fi svg{ width:19px; height:19px; }
+.fstat .fi.gold{ background:var(--gold-soft); color:var(--gold-deep); }
+.fstat .fi.wine{ background:rgba(92,14,27,.08); color:var(--wine); }
+.fstat .fi.olive{ background:rgba(31,106,63,.10); color:var(--green); }
+.fstat .fv{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px; color:var(--ink); }
+.fstat .fl{ font-size:10.5px; color:var(--ink-mute); margin-top:3px; }
+
+/* recent pieces horizontal scroll */
+.recent{ display:flex; gap:12px; overflow-x:auto; padding:8px 20px 16px; scrollbar-width:none; }
+.recent::-webkit-scrollbar{ display:none; }
+.rp{ flex:none; width:96px; }
+.rp .ph{ width:96px; height:96px; border-radius:14px; overflow:hidden; position:relative; background:var(--card-2); }
+.rp .ph img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.rp .rn{ font-size:11px; font-weight:600; color:var(--ink); margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rp .rw{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-mute); margin-top:2px; }
+
+/* ---- ARC GAUGE ---- */
+.gauge-wrap{ display:flex; align-items:center; gap:18px; padding:6px 4px 8px; }
+.gauge{ position:relative; width:132px; height:132px; flex:none; }
+.gauge svg{ width:100%; height:100%; display:block; }
+.gauge .center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.gauge .center .pct{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:28px; color:var(--ink); }
+.gauge .center .pl{ font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.gauge-meta .gm-big{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:20px; color:var(--wine); }
+.gauge-meta .gm-sub{ font-size:12px; color:var(--ink-soft); margin-top:4px; }
+.gauge-meta .gm-note{ font-size:11px; color:var(--ink-mute); margin-top:10px; line-height:1.5; }
+
+/* ---- PROGRESS BARS (workshop / orders) ---- */
+.prog{ padding:4px 0; }
+.prog + .prog{ margin-top:14px; }
+.prog .ph{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+.prog .pn{ font-weight:600; font-size:13px; color:var(--ink); }
+.prog .pn small{ color:var(--ink-mute); font-weight:500; font-size:11px; }
+.prog .pv{ font-family:'JetBrains Mono',monospace; font-weight:600; font-size:12px; color:var(--gold-deep); }
+.prog .track{ height:10px; border-radius:6px; background:var(--rule-soft); overflow:hidden; }
+.prog .track i{ display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,var(--gold-deep),var(--gold)); transition:width .8s var(--ease); }
+
+/* ---- LEDGER ROWS ---- */
+.row{ display:flex; align-items:center; gap:13px; padding:13px 14px; border-radius:15px; cursor:pointer; border:1.5px solid transparent; transition:background .2s var(--ease), transform .18s var(--ease); user-select:none; }
+.row + .row{ margin-top:2px; }
+.row:hover,.row.is-hover{ background:var(--card-2); }
+.row:active{ transform:scale(.99); }
+.row.is-active{ background:var(--card-2); border-color:var(--wine); }
+.avatar{ width:44px; height:44px; border-radius:14px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:var(--wine); }
+.row .info{ flex:1; min-width:0; }
+.row .info .top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.row .info .name{ font-weight:600; font-size:14px; color:var(--ink); }
+.row .info .no{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-mute); margin-top:3px; }
+.row .amt-wrap{ text-align:right; flex:none; }
+.row .amt{ font-family:'JetBrains Mono',monospace; font-weight:600; font-size:14px; color:var(--ink); }
+.row .amt.red{ color:var(--red); }
+.tag{ font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:600; padding:3px 7px; border-radius:6px; letter-spacing:.04em; text-transform:uppercase; border:1px solid var(--rule); white-space:nowrap; background:var(--bg); }
+.tag.k22{ color:var(--wine); }
+.tag.k18{ color:var(--ink-soft); }
+.tag.est{ color:var(--gold-deep); background:var(--gold-soft); border-color:transparent; }
+.state{ font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; margin-top:4px; }
+.state.paid{ color:var(--green); }
+.state.due{ color:var(--red); }
+.state.est{ color:var(--gold-deep); }
+
+/* ---- EMPTY STATE ---- */
+.empty{ display:flex; flex-direction:column; align-items:center; text-align:center; padding:26px 16px 22px; color:var(--ink-mute); }
+.empty .ring{ width:56px; height:56px; border-radius:50%; border:1.5px dashed var(--rule); display:flex; align-items:center; justify-content:center; color:var(--gold); margin-bottom:14px; }
+.empty .ring svg{ width:26px; height:26px; }
+.empty .et{ font-weight:700; font-size:16px; color:var(--ink-soft); }
+.empty .es{ font-size:12px; margin-top:5px; }
+.empty .ea{ margin-top:16px; }
+.empty .ea .btn{ min-height:44px; padding:11px 18px; font-size:13px; }
+
+/* ---- SKELETON ---- */
+.skel-row{ display:flex; align-items:center; gap:13px; padding:13px 14px; }
+.sk{ background:linear-gradient(90deg,var(--rule-soft) 25%,#F6EFDD 50%,var(--rule-soft) 75%); background-size:200% 100%; animation:shimmer 1.3s infinite; border-radius:8px; }
+@keyframes shimmer{ 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+.sk.av{ width:44px; height:44px; border-radius:14px; flex:none; }
+.sk.l1{ height:12px; width:52%; }
+.sk.l2{ height:10px; width:32%; margin-top:8px; }
+.sk.amt{ height:13px; width:70px; }
+
+/* ---- INLINE ERROR ---- */
+.mini{ background:var(--card); border-radius:18px; box-shadow:var(--sh); padding:16px 18px; margin-top:12px; }
+.mini .err{ display:flex; align-items:center; gap:8px; margin-top:8px; color:var(--red); font-size:12.5px; font-weight:500; }
+.mini .err svg{ width:16px; height:16px; flex:none; }
+.mini .err a{ color:var(--red); font-weight:700; text-decoration:underline; }
+
+/* ---- PAYMENT MIX ---- */
+.pm-row{ margin-bottom:15px; }
+.pm-row:last-child{ margin-bottom:2px; }
+.pm-head{ display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:7px; }
+.pm-head .k{ color:var(--ink-soft); font-weight:600; }
+.pm-head .v{ font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--ink); }
+.pm-bar{ height:10px; background:var(--rule-soft); border-radius:6px; overflow:hidden; }
+.pm-bar i{ display:block; height:100%; border-radius:6px; transition:width .8s var(--ease); }
+
+/* ---- FLOATING BOTTOM NAV ---- */
+.bottomnav{ position:fixed; left:14px; right:14px; bottom:14px; z-index:40; background:var(--card); border-radius:24px; box-shadow:var(--sh-lg); display:flex; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); }
+.nav-item{ flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px; border:0; background:transparent; cursor:pointer; color:var(--ink-mute); border-radius:16px; transition:color .18s var(--ease); }
+.nav-item svg{ width:23px; height:23px; }
+.nav-item .nl{ font-size:9.5px; letter-spacing:.03em; font-weight:600; }
+.nav-item.active{ color:var(--gold-deep); }
+.nav-item:active{ transform:scale(.96); }
+.nav-item.pos{ margin-top:-22px; }
+.nav-item.pos .pos-fab{ width:56px; height:56px; border-radius:20px; background:var(--wine); display:flex; align-items:center; justify-content:center; color:var(--gold-soft); box-shadow:0 10px 22px rgba(92,14,27,.4); margin-bottom:2px; border:3px solid var(--card); }
+.nav-item.pos.active .pos-fab{ background:var(--gold); color:#241608; box-shadow:0 10px 22px rgba(150,110,40,.4); }
+.nav-item.pos .pos-fab svg{ width:25px; height:25px; }
+.nav-item.pos .nl{ color:var(--gold-deep); }
+.nav-item.pos:active .pos-fab{ transform:translateY(2px); }
+
+/* ============ DESKTOP ============ */
+body.is-desktop .shell{ display:grid; grid-template-columns:250px 1fr; }
+body.is-desktop .bottomnav{ display:none; }
+body.is-desktop .sidebar{ display:flex; flex-direction:column; gap:3px; position:sticky; top:0; height:100vh; align-self:start; background:var(--card); border-right:1px solid var(--rule-soft); padding:22px 16px; }
+body.is-desktop .sidebar .sb-brand{ display:flex; align-items:center; gap:11px; padding:4px 8px 18px; border-bottom:1px solid var(--rule-soft); margin-bottom:14px; }
+body.is-desktop .sidebar .sb-brand .logo{ width:46px; height:46px; border-radius:14px; background:var(--card-2); display:flex; align-items:center; justify-content:center; padding:6px; flex:none; }
+body.is-desktop .sidebar .sb-brand .logo img{ width:100%; height:100%; object-fit:contain; }
+body.is-desktop .sidebar .sb-brand .nm{ font-weight:700; font-size:17px; color:var(--ink); line-height:1; letter-spacing:-.01em; }
+body.is-desktop .sidebar .sb-brand .sub{ font-size:9px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-mute); margin-top:4px; font-weight:600; }
+body.is-desktop .sb-item{ display:flex; align-items:center; gap:13px; padding:12px 14px; border-radius:14px; color:var(--ink-soft); font-weight:600; font-size:14px; cursor:pointer; transition:background .18s var(--ease); }
+body.is-desktop .sb-item svg{ width:20px; height:20px; flex:none; }
+body.is-desktop .sb-item:hover{ background:var(--card-2); }
+body.is-desktop .sb-item.active{ background:var(--wine); color:var(--gold-soft); box-shadow:0 6px 16px rgba(92,14,27,.22); }
+body.is-desktop .sb-item.active svg{ color:var(--gold); }
+body.is-desktop .sb-foot{ margin-top:auto; font-size:10.5px; color:var(--ink-mute); letter-spacing:.05em; padding:14px 10px 0; border-top:1px solid var(--rule-soft); line-height:1.6; }
+body.is-desktop .sb-foot b{ color:var(--ink-soft); font-weight:600; }
+
+body.is-desktop .topbar{ padding:26px 34px 4px; }
+body.is-desktop main{ padding:8px 34px 44px; }
+body.is-desktop .display{ font-size:40px; }
+body.is-desktop .top-grid{ display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:stretch; }
+body.is-desktop .stats{ grid-template-columns:1fr 1fr; gap:14px; margin-top:0; height:100%; }
+body.is-desktop .stat{ display:flex; flex-direction:column; justify-content:center; }
+body.is-desktop .hero .big{ font-size:40px; }
+body.is-desktop .mid-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; align-items:start; }
+body.is-desktop .mid-grid > *{ margin-top:16px; }
+body.is-desktop .lists-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; align-items:start; }
+body.is-desktop .lists-grid > *{ margin-top:16px; }
+
+.desk-only{ display:none; }
+body.is-desktop .desk-only{ display:block; }
+body.is-desktop .mob-only{ display:none; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ DESKTOP SIDEBAR ============ -->
+  <aside class="sidebar" data-screen-label="Sidebar Nav">
+    <div class="sb-brand">
+      <div class="logo"><img src="assets/navrang-logo.png" alt="Navrang Jewellers"></div>
+      <div>
+        <div class="nm">Navrang Jewellers</div>
+        <div class="sub">The Counter</div>
+      </div>
+    </div>
+    <div class="sb-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 11 L12 4 L20 11"/><path d="M6 10 V20 H18 V10"/></svg>Home</div>
+    <div class="sb-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8 V16 M8 12 H16"/></svg>Billing · POS</div>
+    <div class="sb-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="3.4"/><path d="M5.5 19 C5.5 15.5 8.5 14 12 14 C15.5 14 18.5 15.5 18.5 19"/></svg>Customers</div>
+    <div class="sb-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 L21 12 L12 21 L3 12 Z"/><path d="M12 7 L17 12 L12 17 L7 12 Z"/></svg>Orders</div>
+    <div class="sb-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20 V4"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+    <div class="sb-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/></svg>More</div>
+    <div class="sb-foot">Signed in · <b>V. Anandpara</b><br>Firm NJ · Counter 1 · Junagadh</div>
+  </aside>
+
+  <div>
+  <!-- ============ TOPBAR ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"><img src="assets/navrang-logo.png" alt="Navrang"></div>
+      <div>
+        <div class="nm">Navrang Jewellers</div>
+        <div class="sub">The Counter <span class="firm-chip">NJ</span></div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <button class="circ-btn press" aria-label="Notifications"><span class="badge"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 9 a6 6 0 0 1 12 0 c0 5 2 6 2 6 H4 s2-1 2-6"/><path d="M10 20 a2 2 0 0 0 4 0"/></svg></button>
+    <button class="avatar-btn press" aria-label="Vraj Anandpara">V</button>
+  </header>
+
+  <main>
+    <div class="eyebrow mob-only lbl" style="margin-top:6px;">Wednesday, 9 July 2026</div>
+    <div class="eyebrow desk-only lbl" style="margin-top:6px;">The Counter · Wednesday, 9 July 2026</div>
+    <h1 class="display">Good afternoon, <span class="em">Vraj</span></h1>
+    <div class="subgreet">Junagadh showroom <span class="dotsep">·</span> Counter 1 open since 10:30 AM</div>
+
+    <div class="seg" id="periodSeg">
+      <button class="active">Today</button>
+      <button>This Week</button>
+      <button>This Month</button>
+    </div>
+
+    <div class="top-grid">
+      <!-- DARK HERO CARD -->
+      <section class="hero reveal" data-screen-label="Today Hero">
+        <div class="htop">
+          <div class="lbl">Today's Sales · Counter 1</div>
+          <div class="live"><span class="dot"></span>Live</div>
+        </div>
+        <div class="big"><span class="cur">₹</span>15,82,562</div>
+        <div class="subline"><b>4 bills</b> · 3 finalised · 1 estimate · <span class="up">▲ 12%</span> vs yesterday</div>
+        <div class="actions">
+          <button class="btn btn-gold" id="newBill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 5 V19 M5 12 H19"/></svg>
+            New Bill
+          </button>
+          <button class="btn btn-ghost-on-wine" id="takeAdv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 v13 M7 11 l5 5 5-5"/><path d="M5 20 H19"/></svg>
+            Take Advance
+          </button>
+        </div>
+      </section>
+
+      <!-- STAT TILES -->
+      <section class="stats">
+        <div class="stat reveal">
+          <div class="sh"><span class="lbl">Bills Today</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 8 H16 M8 12 H16 M8 16 H13"/></svg></span></div>
+          <div class="val">4</div>
+          <div class="cap"><span class="up">▲ 1</span> vs yesterday</div>
+        </div>
+        <div class="stat reveal">
+          <div class="sh"><span class="lbl">Cash Due</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg></span></div>
+          <div class="val red"><span class="cur">₹</span>1,77,500</div>
+          <div class="cap">from 3 customers</div>
+        </div>
+        <div class="stat reveal">
+          <div class="sh"><span class="lbl">Fine Due</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8 L18 8 L21 13 L12 21 L3 13 Z"/><path d="M9 8 L12 21 L15 8"/></svg></span></div>
+          <div class="val">642.18<span class="cur"> g</span></div>
+          <div class="cap">fine gold · 4 suppliers</div>
+        </div>
+        <div class="stat reveal">
+          <div class="sh"><span class="lbl">Estimates</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8 v4 l3 2"/></svg></span></div>
+          <div class="val">3</div>
+          <div class="cap">awaiting finalise</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- GOLD RATE STRIP -->
+    <section class="rate-card reveal" data-screen-label="Gold Rate">
+      <div>
+        <div class="lbl gold">22K · 916</div>
+        <div class="rmain"><span class="rv">₹7,142<small>/g</small></span><span class="rd up">▲ 18</span></div>
+      </div>
+      <div class="sep"></div>
+      <div>
+        <div class="lbl gold">18K · 750</div>
+        <div class="rmain"><span class="rv">₹5,843<small>/g</small></span><span class="rd down">▼ 6</span></div>
+      </div>
+      <div class="updated">Locked 11:02 AM<br>by V. Anandpara</div>
+    </section>
+
+    <!-- ALERT BAR -->
+    <div class="alertbar reveal">
+      <span class="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 L22 20 H2 Z"/><path d="M12 10 V14 M12 17 h.01"/></svg></span>
+      <a href="#">3 estimates awaiting finalisation</a>
+      <span class="sep">·</span>
+      <a href="#">2 undelivered parcels</a>
+      <span class="more">Review now →</span>
+    </div>
+
+    <div class="mid-grid">
+      <!-- FEATURED PIECE (3D image slot) -->
+      <section class="panel reveal" data-screen-label="Top Sale Piece">
+        <div class="panel-h">
+          <h3>Top sale today</h3>
+          <div class="cnt">NJ/1/INV/0847</div>
+        </div>
+        <div class="feat-head">
+          <div class="nm">Rajwadi Bridal Set</div>
+          <div class="wt">66.180 g net · sold to Meera Pandya</div>
+          <div class="price"><span class="cur">₹</span>5,61,184</div>
+        </div>
+        <div class="feat-stats">
+          <div class="fstat">
+            <div class="fi gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 L21 9 L12 21 L3 9 Z"/><path d="M3 9 H21"/></svg></div>
+            <div class="fv">60.18 g</div>
+            <div class="fl">Fine wt</div>
+          </div>
+          <div class="fstat">
+            <div class="fi wine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M10 9 h3 a2 2 0 0 1 0 4 h-3 M10 13 h4 M10 9 v6"/></svg></div>
+            <div class="fv">₹42,118</div>
+            <div class="fl">Making</div>
+          </div>
+          <div class="fstat">
+            <div class="fi olive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3 h12 v18 l-3-2 -3 2 -3-2 -3 2 z"/><path d="M9 8 H15 M9 12 H14"/></svg></div>
+            <div class="fv">₹16,835</div>
+            <div class="fl">GST 3%</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DAILY TARGET ARC GAUGE -->
+      <section class="panel reveal" data-screen-label="Daily Target">
+        <div class="panel-h">
+          <h3>Daily target</h3>
+          <div class="cnt">9 Jul</div>
+        </div>
+        <div class="panel-body">
+          <div class="gauge-wrap">
+            <div class="gauge">
+              <svg viewBox="0 0 132 132">
+                <circle cx="66" cy="66" r="56" fill="none" stroke="var(--rule-soft)" stroke-width="13" stroke-linecap="round" stroke-dasharray="264 351.9" transform="rotate(135 66 66)"></circle>
+                <circle id="gaugeVal" cx="66" cy="66" r="56" fill="none" stroke="var(--gold)" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 351.9" transform="rotate(135 66 66)"></circle>
+              </svg>
+              <div class="center"><span class="pct">79%</span><span class="pl">of target</span></div>
+            </div>
+            <div class="gauge-meta">
+              <div class="gm-big">₹15.8 L</div>
+              <div class="gm-sub">of ₹20.0 L target</div>
+              <div class="gm-note">₹4.18 L to go ·<br>2 hrs of counter left</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- IN THE WORKSHOP (progress bars) -->
+      <section class="panel reveal" data-screen-label="Workshop Orders">
+        <div class="panel-h">
+          <h3>In the workshop</h3>
+          <a class="link" href="#">Orders</a>
+        </div>
+        <div class="panel-body">
+          <div class="prog">
+            <div class="ph"><span class="pn">Patel bridal set <small>· Ketan</small></span><span class="pv">60%</span></div>
+            <div class="track"><i style="width:60%"></i></div>
+          </div>
+          <div class="prog">
+            <div class="ph"><span class="pn">Mehta kada pair <small>· Milan</small></span><span class="pv">85%</span></div>
+            <div class="track"><i style="width:85%"></i></div>
+          </div>
+          <div class="prog">
+            <div class="ph"><span class="pn">Desai mangalsutra <small>· Sonu</small></span><span class="pv">30%</span></div>
+            <div class="track"><i style="width:30%"></i></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="lists-grid">
+      <!-- TODAY'S BILLS -->
+      <section class="panel reveal" data-screen-label="Todays Bills">
+        <div class="panel-h">
+          <h3>Today's bills</h3>
+          <a class="link" href="#">View all</a>
+        </div>
+        <div class="panel-body" id="billsBody">
+          <div class="row" tabindex="0">
+            <div class="avatar">M</div>
+            <div class="info"><div class="top"><span class="name">Meera Pandya</span><span class="tag k22">22K</span></div><div class="no">NJ/1/INV/0847 · 2:41 PM</div></div>
+            <div class="amt-wrap"><div class="amt">₹9,41,422</div><div class="state paid">Finalised</div></div>
+          </div>
+          <div class="row" tabindex="0">
+            <div class="avatar">R</div>
+            <div class="info"><div class="top"><span class="name">Rakesh Patel</span><span class="tag k22">22K</span></div><div class="no">NJ/1/INV/0848 · 3:08 PM</div></div>
+            <div class="amt-wrap"><div class="amt">₹2,18,900</div><div class="state paid">Finalised</div></div>
+          </div>
+          <div class="row" tabindex="0">
+            <div class="avatar">A</div>
+            <div class="info"><div class="top"><span class="name">Anjali Shah</span><span class="tag k18">18K</span><span class="tag est">EST</span></div><div class="no">NJ/1/EST/0122 · 4:22 PM</div></div>
+            <div class="amt-wrap"><div class="amt red">₹20,000</div><div class="state est">Estimate</div></div>
+          </div>
+          <div class="row" tabindex="0">
+            <div class="avatar">K</div>
+            <div class="info"><div class="top"><span class="name">Kiran Mehta</span><span class="tag k22">22K</span></div><div class="no">NJ/1/INV/0850 · 5:03 PM</div></div>
+            <div class="amt-wrap"><div class="amt">₹3,58,040</div><div class="state paid">Finalised</div></div>
+          </div>
+          <div class="skel-row" id="skelRow" title="Syncing new bill…">
+            <div class="sk av"></div>
+            <div class="info"><div class="sk l1"></div><div class="sk l2"></div></div>
+            <div class="sk amt"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CASH DUE -->
+      <section class="panel reveal" data-screen-label="Cash Due">
+        <div class="panel-h">
+          <h3>Cash due · customers</h3>
+          <div class="cnt"><b style="color:var(--red)">₹1,77,500</b></div>
+        </div>
+        <div class="panel-body">
+          <div class="row" tabindex="0">
+            <div class="avatar">D</div>
+            <div class="info"><div class="top"><span class="name">Dilip Trivedi</span></div><div class="no">NJ/ORD/26/0298 · due 12 Jul</div></div>
+            <div class="amt-wrap"><div class="amt red">₹1,15,000</div><div class="state due">Owed</div></div>
+          </div>
+          <div class="row" tabindex="0">
+            <div class="avatar">H</div>
+            <div class="info"><div class="top"><span class="name">Hina Desai</span></div><div class="no">NJ/ORD/26/0305 · due 18 Jul</div></div>
+            <div class="amt-wrap"><div class="amt red">₹42,500</div><div class="state due">Owed</div></div>
+          </div>
+          <div class="row" tabindex="0">
+            <div class="avatar">A</div>
+            <div class="info"><div class="top"><span class="name">Anjali Shah</span></div><div class="no">NJ/1/EST/0122 · today</div></div>
+            <div class="amt-wrap"><div class="amt red">₹20,000</div><div class="state due">Owed</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT STACK: advances empty + payment mix + inline error -->
+      <div>
+        <section class="panel reveal" data-screen-label="Advances Taken" style="margin-top:0;">
+          <div class="panel-h"><h3>Advances taken</h3><div class="cnt">Today · <b>₹0</b></div></div>
+          <div class="panel-body">
+            <div class="empty">
+              <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10 H21"/></svg></div>
+              <div class="et">No advances taken today</div>
+              <div class="es">Booking advances against orders show up here.</div>
+              <div class="ea"><button class="btn btn-outline" id="takeAdv2">Record an advance</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel reveal" data-screen-label="Payment Mix">
+          <div class="panel-h"><h3>Payment mix</h3><div class="cnt">Today</div></div>
+          <div class="panel-body">
+            <div style="padding-top:6px;">
+              <div class="pm-row"><div class="pm-head"><span class="k">UPI</span><span class="v">₹8,20,000</span></div><div class="pm-bar"><i style="width:52%;background:var(--wine);"></i></div></div>
+              <div class="pm-row"><div class="pm-head"><span class="k">Cash</span><span class="v">₹4,91,842</span></div><div class="pm-bar"><i style="width:31%;background:var(--wine-soft);"></i></div></div>
+              <div class="pm-row"><div class="pm-head"><span class="k">Card</span><span class="v">₹1,50,720</span></div><div class="pm-bar"><i style="width:10%;background:var(--gold);"></i></div></div>
+              <div class="pm-row"><div class="pm-head"><span class="k">Advance adj.</span><span class="v">₹1,20,000</span></div><div class="pm-bar"><i style="width:7%;background:var(--ink-mute);"></i></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- INLINE ERROR STATE -->
+        <div class="mini reveal">
+          <span class="lbl">Cash in hand · today</span>
+          <div class="err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7 v6 M12 16 h.01"/></svg>Couldn't load cash-flow. <a href="#" id="retryCf">Retry</a></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+  </div>
+</div>
+
+<!-- ============ FLOATING BOTTOM NAV ============ -->
+<nav class="bottomnav">
+  <button class="nav-item active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11 L12 4 L20 11"/><path d="M6 10 V20 H18 V10"/></svg>
+    <span class="nl">Home</span>
+  </button>
+  <button class="nav-item pos" id="posBtn">
+    <span class="pos-fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9 h16 l-1.4 9 a1 1 0 0 1-1 .9 H6.4 a1 1 0 0 1-1-.9 Z"/><path d="M8 9 V7 a4 4 0 0 1 8 0 v2"/></svg></span>
+    <span class="nl">POS</span>
+  </button>
+  <button class="nav-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="3.4"/><path d="M5.5 19 C5.5 15.5 8.5 14 12 14 C15.5 14 18.5 15.5 18.5 19"/></svg>
+    <span class="nl">Customers</span>
+  </button>
+  <button class="nav-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20 V4"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>
+    <span class="nl">Reports</span>
+  </button>
+  <button class="nav-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/></svg>
+    <span class="nl">Menu</span>
+  </button>
+</nav>
+
+<script>
+  function applyLayout(){
+    var w = window.__forceWidth || window.innerWidth;
+    document.body.classList.toggle('is-desktop', w >= 960);
+  }
+  applyLayout();
+  window.addEventListener('resize', applyLayout);
+
+  // Stagger fade-in
+  window.addEventListener('load', function(){
+    var els = document.querySelectorAll('.reveal');
+    els.forEach(function(el,i){ setTimeout(function(){ el.classList.add('in'); }, 60 + i*45); });
+  });
+
+  // Arc gauge fill (79% of the 270 deg / 264-length arc)
+  setTimeout(function(){
+    var g = document.getElementById('gaugeVal');
+    if(g) g.setAttribute('stroke-dasharray', (264*0.79).toFixed(1) + ' 351.9');
+  }, 400);
+
+  // Period segmented control
+  document.querySelectorAll('#periodSeg button').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('#periodSeg button').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+    });
+  });
+
+  // Row selection
+  function wireRow(r){
+    r.addEventListener('click', function(){
+      var was = r.classList.contains('is-active');
+      r.closest('.panel-body').querySelectorAll('.row').forEach(function(x){ x.classList.remove('is-active'); });
+      if(!was) r.classList.add('is-active');
+    });
+  }
+  document.querySelectorAll('.row').forEach(wireRow);
+
+  // Bottom nav switch
+  document.querySelectorAll('.bottomnav .nav-item').forEach(function(n){
+    n.addEventListener('click', function(){
+      document.querySelectorAll('.bottomnav .nav-item').forEach(function(x){ x.classList.remove('active'); });
+      n.classList.add('active');
+    });
+  });
+
+  // Inline error retry -> skeleton demo
+  var retry = document.getElementById('retryCf');
+  if(retry) retry.addEventListener('click', function(e){ e.preventDefault(); retry.textContent='Retrying…'; });
+
+  // Skeleton resolves into a real row
+  setTimeout(function(){
+    var sk = document.getElementById('skelRow');
+    if(!sk) return;
+    var row = document.createElement('div');
+    row.className='row'; row.tabIndex=0;
+    row.innerHTML='<div class="avatar">S</div>'+
+      '<div class="info"><div class="top"><span class="name">Sanjay Shah</span><span class="tag k22">22K</span></div>'+
+      '<div class="no">NJ/1/INV/0851 · 5:47 PM</div></div>'+
+      '<div class="amt-wrap"><div class="amt">₹1,02,300</div><div class="state paid">Finalised</div></div>';
+    sk.replaceWith(row);
+    wireRow(row);
+  }, 4200);
+</script>
+</body>
+</html>
