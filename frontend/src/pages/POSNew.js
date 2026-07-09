@@ -267,6 +267,15 @@ const STYLES = `
 .posx .addonitem input.mono{ font-family:'JetBrains Mono',monospace; }
 .posx .addonitem .axo{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; display:flex; align-items:center; justify-content:center; } .posx .addonitem .axo:hover{ color:var(--red); } .posx .addonitem .axo svg{ width:15px; height:15px; }
 .posx .addonlabels{ display:grid; grid-template-columns:1.3fr .7fr .8fr .8fr .9fr 28px; gap:6px; padding:0 10px 2px; }
+.posx .addonrow{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--rule-soft); margin-bottom:8px; }
+.posx .addonrow input{ font-size:12.5px; padding:8px 10px; border-radius:9px; border:1.5px solid var(--rule); background:var(--card); font-family:inherit; }
+.posx .addonrow input.mono{ font-family:'JetBrains Mono',monospace; }
+.posx .addonrow input:focus{ outline:0; border-color:var(--gold); box-shadow:0 0 0 3px rgba(181,138,58,.12); }
+.posx .addonrow .alabel{ flex:1 1 96px; min-width:88px; font-weight:600; color:var(--gold-deep); }
+.posx .addonrow .ain{ width:66px; flex:none; text-align:center; }
+.posx .addonrow .aamt{ flex:1 1 96px; min-width:90px; font-weight:700; }
+.posx .addonrow .axo{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; display:flex; align-items:center; margin-left:auto; }
+.posx .addonrow .axo:hover{ color:var(--red); } .posx .addonrow .axo svg{ width:16px; height:16px; }
 .posx .addonlabels span{ font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
 .posx .photoslot{ display:flex; align-items:center; gap:12px; padding:12px; border-radius:13px; border:1.5px dashed var(--rule); background:var(--card-2); cursor:pointer; margin-top:6px; }
 .posx .photoslot:hover{ border-color:var(--gold); }
@@ -388,7 +397,13 @@ const STYLES = `
 .posx .donelink:last-child{ border-bottom:0; } .posx .donelink:hover{ background:var(--card-2); }
 .posx .donelink .dli{ width:36px; height:36px; border-radius:11px; flex:none; background:var(--gold-soft); color:var(--gold-deep); display:flex; align-items:center; justify-content:center; } .posx .donelink .dli svg{ width:17px; height:17px; }
 .posx .donelink .dlt{ font-weight:600; font-size:13.5px; color:var(--ink); } .posx .donelink .dls{ font-size:11.5px; color:var(--ink-mute); margin-top:2px; }
-.posx .donelink .dlx{ margin-left:auto; color:var(--ink-mute); } .posx .donelink .dlx svg{ width:16px; height:16px; }
+.posx .donelink .dlx{ margin-left:auto; flex:none; color:var(--ink-mute); } .posx .donelink .dlx svg{ width:16px; height:16px; }
+.posx .donetitle.mono{ font-family:'JetBrains Mono',monospace; font-size:18px; letter-spacing:0; }
+.posx .donesec{ margin-top:18px; }
+.posx .donelabel{ display:block; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; padding:0 4px 8px; }
+.posx .donesec .donelinks{ margin-top:0; }
+.posx .donelink .dlm{ flex:1; min-width:0; }
+.posx .donelink .dlt, .posx .donelink .dls{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 /* customer history card */
 .posx .histcard{ padding:15px 16px; }
@@ -460,6 +475,7 @@ export default function POSNew() {
   const [todayStat, setTodayStat] = useState(null);
   const [mini360, setMini360] = useState(null);
   const [otherComm, setOtherComm] = useState(false);
+  const [pincodeLocs, setPincodeLocs] = useState([]);
 
   // customer search
   const [searchQ, setSearchQ] = useState('');
@@ -683,16 +699,29 @@ export default function POSNew() {
     setStep('items');
   };
 
-  // pincode autofill
+  // pincode autofill — /billing/pincode/{pin} returns an ARRAY of post offices
   const onPincode = (val) => {
     const pin = val.replace(/\D/g, '').slice(0, 6);
     setCustomer(p => ({ ...p, pincode: pin }));
     if (pin.length === 6) {
       get(`/billing/pincode/${pin}`).then(r => {
-        const d = r.data || r;
-        setCustomer(p => ({ ...p, city: d.city || p.city, village: d.village || d.district || p.village, state: d.state || p.state }));
-      }).catch(() => {});
+        const locs = r.data || r;
+        if (!Array.isArray(locs) || locs.length === 0) { setPincodeLocs([]); return; }
+        setPincodeLocs(locs); // all post offices/villages for this pincode → picklist on the Village field
+        const loc = locs[0];
+        const city = loc.city || loc.district || '';
+        // strip H.O/S.O/B.O/City suffixes so "Junagadh H.O" reads as the city, not a village
+        const norm = s => (s || '').toLowerCase().replace(/\s*(h\.o|s\.o|b\.o|city|rural)\.?$/, '').trim();
+        const village = (loc.village && norm(loc.village) !== norm(city) && norm(loc.village) !== norm(loc.district)) ? loc.village : '';
+        setCustomer(p => ({ ...p, pincode: pin, city, village, state: loc.state || p.state || 'Gujarat' }));
+        toast.success(`${locs.length} area${locs.length === 1 ? '' : 's'} · ${village || city}, ${loc.district || ''}`);
+      }).catch(() => setPincodeLocs([]));
     }
+  };
+  // pick any village for the entered pincode (datalist)
+  const onVillage = (v) => {
+    const loc = pincodeLocs.find(l => l.village === v);
+    setCustomer(p => ({ ...p, village: v, ...(loc ? { city: loc.city || loc.district || p.city, state: loc.state || p.state } : {}) }));
   };
   const onCity = (val) => {
     setCustomer(p => ({ ...p, city: val, village: getDistrictForCity(val) || p.village }));
@@ -1023,7 +1052,7 @@ export default function POSNew() {
               <div className="donehero">
                 <div className="donecheck"><CheckCircle /></div>
                 <div className="donek">{isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated'}</div>
-                <div className="donetitle">{isSecondFirmMode ? 'Estimate' : 'Invoice'} {f.invoice_number || ''}</div>
+                <div className="donetitle mono">{f.invoice_number || (isSecondFirmMode ? 'Estimate' : 'Invoice')}</div>
                 <div className="doneno">{f.customer_name || customer.name} · {items.length} item{items.length === 1 ? '' : 's'} · {totalNet.toFixed(3)} g net</div>
                 <div className="donetot"><span className="cur">₹</span>{fmtINR(f.grand_total != null ? f.grand_total : grandTotal)}</div>
                 <div>
@@ -1037,19 +1066,27 @@ export default function POSNew() {
                   <button className="btn btn-wine full3" onClick={reset}><Plus />New bill</button>
                 </div>
               </div>
-              <div className="donelinks">
-                {items.map((it, i) => (
-                  <button className="donelink" key={i} onClick={() => openCert(i)}>
-                    <span className="dli"><FileText /></span>
-                    <div><div className="dlt">Certificate · {it.description}</div><div className="dls">{it.purity} · {parseFloat(it.net_weight || 0).toFixed(3)} g</div></div>
+              <div className="donesec">
+                <span className="donelabel">Documents</span>
+                <div className="donelinks">
+                  {items.map((it, i) => (
+                    <button className="donelink" key={i} onClick={() => openCert(i)}>
+                      <span className="dli"><FileText /></span>
+                      <div className="dlm"><div className="dlt">Certificate · {it.description}</div><div className="dls">{it.purity} · {parseFloat(it.net_weight || 0).toFixed(3)} g net</div></div>
+                      <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                    </button>
+                  ))}
+                  <button className="donelink" onClick={() => setShowConnect(s => !s)}>
+                    <span className="dli"><Link2 /></span>
+                    <div className="dlm"><div className="dlt">Connect another bill</div><div className="dls">Club with an existing invoice for {(customer.name || 'this customer').split(' ')[0]}</div></div>
                     <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
                   </button>
-                ))}
-                <button className="donelink" onClick={() => setShowConnect(s => !s)}>
-                  <span className="dli"><Link2 /></span>
-                  <div><div className="dlt">Connect another bill</div><div className="dls">Club with an existing invoice for {(customer.name || 'this customer').split(' ')[0]}</div></div>
-                  <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
-                </button>
+                  <button className="donelink" onClick={() => navigate('/invoices')}>
+                    <span className="dli"><FileText /></span>
+                    <div className="dlm"><div className="dlt">All invoices</div><div className="dls">See today's bills and history</div></div>
+                    <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                  </button>
+                </div>
               </div>
               {showConnect && (
                 <div className="card" style={{ marginTop: 12 }}>
@@ -1261,7 +1298,10 @@ export default function POSNew() {
 
                 <div className="field"><label>Address</label><input value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} placeholder="House / street" /></div>
                 <div className="grid2">
-                  <div className="field"><label>Village / town</label><input value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} placeholder="Area" /></div>
+                  <div className="field"><label>Village / town{pincodeLocs.length > 1 ? <span className="fhint" style={{ marginLeft: 6 }}>· {pincodeLocs.length} areas</span> : null}</label>
+                    <input list="posx-villages" value={customer.village} onChange={e => onVillage(e.target.value)} placeholder="Area" />
+                    {pincodeLocs.length > 0 && <datalist id="posx-villages">{[...new Set(pincodeLocs.map(l => l.village).filter(Boolean))].map(v => <option key={v} value={v} />)}</datalist>}
+                  </div>
                   <div className={`field${errors.pincode ? ' err' : ''}`}>
                     <label>Pincode</label>
                     <input className="mono" type="tel" inputMode="numeric" maxLength={6} value={customer.pincode} onChange={e => onPincode(e.target.value)} placeholder="6 digits" />
@@ -1380,21 +1420,19 @@ export default function POSNew() {
                       {moreOpen && <div className="morepop">{ADDON_MORE.map(t => <button key={t} onClick={() => addAddon(t)}>{t}</button>)}</div>}
                     </div>
                   </div>
-                  {editing.addons.length > 0 && (
-                    <>
-                      <div className="addonlabels"><span>Charge</span><span>Qty</span><span>Weight</span><span>Rate</span><span>Amount ₹</span><span /></div>
-                      {editing.addons.map((a, i) => (
-                        <div className="addonitem" key={i}>
-                          <input value={a.label} onChange={e => updateAddon(i, 'label', e.target.value)} placeholder="Charge" />
-                          <input className="mono" type="number" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="1" />
-                          <input className="mono" type="number" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="0.000" />
-                          <input className="mono" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="0" />
-                          <input className="mono" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="0" />
-                          <button className="axo" onClick={() => rmAddon(i)}><X /></button>
-                        </div>
-                      ))}
-                    </>
-                  )}
+                  {editing.addons.map((a, i) => {
+                    const c = ADDON_TYPES.find(t => t.type === a.addon_type) || ADDON_TYPES.find(t => t.type === 'Other');
+                    return (
+                      <div className="addonrow" key={i}>
+                        <input className="alabel" value={a.label ?? a.addon_type} onChange={e => updateAddon(i, 'label', e.target.value)} title="Rename — prints on the invoice" />
+                        {c.hasQty && <input className="mono ain" type="number" min="1" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="Qty" />}
+                        {c.hasWeight && <input className="mono ain" type="number" step="0.001" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="Wt g" />}
+                        {(c.hasWeight || c.hasQty) && <input className="mono ain" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="Rate" />}
+                        <input className="mono aamt" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="₹ Amount" />
+                        <button className="axo" onClick={() => rmAddon(i)}><X /></button>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {!isSecondFirmMode && (
