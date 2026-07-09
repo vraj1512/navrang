@@ -11,7 +11,8 @@ body {
         "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #FAFBFC;
+    background-color: #FDFAF3;
+    font-feature-settings: "tnum";
 }
 
 code {
@@ -23,71 +24,71 @@ code {
 
 @layer base {
   :root {
-        /* 🎨 Phase 1: Emerald & Gold Color Palette (LuxeLoom Inspired) */
+        /* Editorial Gold — mirrors the invoice PDF identity (v1_editorial.html) */
 
         /* Backgrounds */
-        --background: 0 0% 100%;  /* Pure white */
-        --foreground: 215 25% 27%;  /* Slate-700 for text */
+        --background: 42 68% 97%;  /* #FDFAF3 - warm paper cream */
+        --foreground: 19 27% 10%;  /* #1F1612 - ink */
 
         /* Cards */
-        --card: 0 0% 100%;
-        --card-foreground: 215 25% 27%;
+        --card: 42 68% 97%;
+        --card-foreground: 19 27% 10%;
 
         /* Popovers */
-        --popover: 0 0% 100%;
-        --popover-foreground: 215 25% 27%;
+        --popover: 42 68% 97%;
+        --popover-foreground: 19 27% 10%;
 
-        /* Primary: Emerald Green (LuxeLoom inspired) */
-        --primary: 160 84% 39%;  /* #059669 - Emerald 600 */
-        --primary-foreground: 0 0% 100%;
+        /* Primary: Maroon */
+        --primary: 350 74% 21%;  /* #5C0E1B */
+        --primary-foreground: 42 68% 97%;
 
-        /* Secondary: Amber/Gold (Jewelry aesthetic) */
-        --secondary: 45 93% 47%;  /* #F59E0B - Amber 500 */
-        --secondary-foreground: 26 83% 14%;  /* Dark brown for contrast */
+        /* Secondary: Gold */
+        --secondary: 39 51% 47%;  /* #B58A3A */
+        --secondary-foreground: 19 27% 10%;
 
         /* Muted (subtle backgrounds) */
-        --muted: 220 13% 96%;  /* Slate-100 */
-        --muted-foreground: 215 16% 47%;  /* Slate-500 */
+        --muted: 43 49% 92%;  /* #F4EEDF - paper edge */
+        --muted-foreground: 26 15% 47%;  /* #8A7565 - ink mute */
 
         /* Accent (interactive elements) */
-        --accent: 142 76% 96%;  /* Emerald-50 */
-        --accent-foreground: 160 84% 39%;
+        --accent: 43 49% 92%;
+        --accent-foreground: 350 74% 21%;
 
         /* Destructive/Error */
-        --destructive: 0 72% 51%;  /* Red-600 */
-        --destructive-foreground: 0 0% 100%;
+        --destructive: 0 75% 31%;  /* #8A1414 - balance-due red */
+        --destructive-foreground: 42 68% 97%;
 
         /* Success */
-        --success: 142 76% 36%;  /* Green-600 */
-        --success-foreground: 0 0% 100%;
+        --success: 146 55% 27%;  /* #1F6A3F - paid green */
+        --success-foreground: 42 68% 97%;
 
         /* Warning */
-        --warning: 38 92% 50%;  /* Orange-500 */
-        --warning-foreground: 0 0% 100%;
+        --warning: 39 51% 47%;  /* gold, reused for warning */
+        --warning-foreground: 19 27% 10%;
 
         /* Info */
-        --info: 199 89% 48%;  /* Blue-600 */
-        --info-foreground: 0 0% 100%;
+        --info: 199 89% 30%;
+        --info-foreground: 42 68% 97%;
 
         /* Borders & Inputs */
-        --border: 220 13% 91%;  /* Slate-200 */
-        --input: 220 13% 91%;
-        --ring: 160 84% 39%;  /* Emerald focus ring */
+        --border: 40 39% 76%;  /* #D9C9A8 - rule */
+        --input: 40 39% 76%;
+        --ring: 350 74% 21%;  /* maroon focus ring */
 
-        /* Chart Colors (emerald/gold theme) */
-        --chart-1: 160 84% 39%;  /* Emerald */
-        --chart-2: 45 93% 47%;   /* Amber */
-        --chart-3: 199 89% 48%;  /* Blue */
-        --chart-4: 262 83% 58%;  /* Purple */
-        --chart-5: 0 72% 51%;    /* Red */
+        /* Chart Colors */
+        --chart-1: 350 74% 21%;  /* maroon */
+        --chart-2: 39 51% 47%;   /* gold */
+        --chart-3: 146 55% 27%;  /* paid green */
+        --chart-4: 26 15% 47%;   /* ink mute */
+        --chart-5: 0 75% 31%;    /* balance red */
 
         --radius: 0.875rem;  /* 14px – matches card design spec */
 
         /* Navrang brand CSS vars */
-        --color-primary: #059669;
-        --color-sidebar: #1E293B;
-        --color-amber: #D97706;
-        --app-bg: #FAFBFC;
+        --color-primary: #5C0E1B;
+        --color-sidebar: #5C0E1B;
+        --color-amber: #B58A3A;
+        --app-bg: #FDFAF3;
     }
 
   .dark {

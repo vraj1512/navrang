@@ -1,0 +1,151 @@
+# Navrang Jewellers ERP — App Design System (Modern Luxe)
+
+> Goal: a MODERN, award-tier jewellery ERP app. Soft rounded cards, big numbers,
+> soft warm shadows, generous whitespace — in the family of premium consumer
+> app UIs — but with a warm cream + gold + deep-wine luxury palette that reads
+> unmistakably as a high-end jeweller, not a generic SaaS/fintech dashboard.
+> NOTE: the printed invoice PDF is a SEPARATE editorial design and is NOT
+> governed by this file. This system is for the APP screens only.
+
+## 1. Visual Theme & Atmosphere
+
+Warm, premium, modern. Think the soft-card, big-number, generous-whitespace
+language of top consumer apps (the reference mockups: a nutrition app, a
+furniture store, an HR/hiring app — all soft rounded cards, big headline
+numbers, soft shadows, warm neutral fields) — but skinned in a jeweller's
+palette: cream field, gold as the signature accent (it's a gold shop — gold is
+the brand, not a decoration), deep wine/maroon as the luxury "dark card" and
+primary-button color where those references use black. The result should feel
+expensive, calm, and tactile — cards you want to tap — never neon, never
+glassmorphism-for-its-own-sake, never a cold blue/teal fintech look.
+
+## 2. Color Palette & Roles
+
+| Token | Hex | Role |
+|---|---|---|
+| `bg` | `#F7F4EF` | App background — warm off-white, never stark white |
+| `surface` | `#FFFFFF` | Card background |
+| `surface-sunk` | `#F1ECE3` | Inset/sunken areas, track backgrounds, secondary chips |
+| `ink` | `#1F1612` | Primary text |
+| `ink-soft` | `#5C4A3F` | Secondary text |
+| `ink-mute` | `#8A7565` | Labels, captions, placeholder |
+| `gold` | `#B58A3A` | PRIMARY accent — active states, highlights, gold data, key icons |
+| `gold-soft` | `#E9D9B4` | Gold tint fills (chips, selected pills, gauge tracks) |
+| `wine` | `#5C0E1B` | Dark contrast cards + primary buttons (where refs use black) |
+| `wine-soft` | `#7A1F2E` | Wine hover/pressed |
+| `line` | `#ECE5DA` | Hairline borders, dividers (very subtle on cream) |
+| `owed` | `#8A1414` | Money owed / overdue / destructive |
+| `paid` | `#1F6A3F` | Paid / settled / positive |
+
+**Rules:**
+- Gold is the ONE signature accent. Do not add blue/teal/purple as accents.
+- Only two semantic colors beyond gold/wine: `owed` red and `paid` green.
+- No rainbow per-category coloring. Categorize with icons + ink-tone, not hue.
+- Dark cards use `wine` (or near-black warm `#241A16` for a secondary dark) —
+  never pure `#000` and never cool slate/navy.
+
+## 3. Typography Rules
+
+- **Headlines & big numbers:** a bold geometric sans — Space Grotesk (already
+  loaded) or Inter Tight at 600–700. Big, confident hero figures (today's
+  sales, balances) like the reference mockups' large numerals. Tight tracking.
+- **Body / UI:** Inter Tight, 400/500/600.
+- **Data / mono:** JetBrains Mono — invoice numbers (NJ/1/INV/0847), weights
+  (grams), gold rates (₹7,142/g), HUID codes, phone numbers. Always
+  `font-variant-numeric: tabular-nums` in lists/tables.
+- Sentence case for headers, not Title Case. Small uppercase wide-tracked
+  labels (0.08–0.14em) for eyebrows/section labels, in ink-mute or gold.
+- No serif in the app (serif belongs to the separate invoice PDF, not here).
+
+## 4. Component Stylings
+
+- **Cards:** white `surface`, radius 20–24px, soft WARM shadow
+  (e.g. `0 6px 20px rgba(60,40,20,0.06), 0 2px 6px rgba(60,40,20,0.04)`),
+  no hard border (or a 1px `line` only when on white-on-white). Generous inner
+  padding (20–24px). This soft rounded card is the primary building block.
+- **Hero / dark cards:** `wine` background, cream text, gold accents — used for
+  the single most important stat or the primary CTA card (like the black hero
+  cards in the references). One per screen, max two.
+- **Buttons:** primary = `wine` fill, cream text, radius 12–14px, soft shadow,
+  pressed = `wine-soft` + slight scale(0.98). Secondary = `surface` with `line`
+  border, ink text. Gold reserved for ONE hero action per screen, not every
+  button. All buttons: 200ms transition, real hover + pressed states.
+- **Stat chips / mini metrics:** small rounded pills or squircles (radius
+  10–12px) on `surface-sunk` or `gold-soft`, icon + big value + small label —
+  like the carbs/fats/sugar chips and the match-rate rows in the references.
+- **Progress / gauges:** rounded-cap bars and arc gauges, `gold` fill on
+  `surface-sunk`/`gold-soft` track — like the reference security-status gauge.
+- **Pills / filters / tabs:** fully rounded, selected = `wine` or `gold-soft`
+  fill, unselected = `surface` with `line`.
+- **Lists / rows:** avatar/icon squircle + name + value right-aligned in mono;
+  soft row hover (`surface-sunk`); no heavy table rules — whitespace separates.
+- **Icons:** one consistent stroke weight, ink or gold, no multicolor icon
+  sets, no literal emoji in product chrome.
+- **Badges:** small rounded, `gold-soft`/`ink` for neutral, `owed`/`paid` tints
+  for money states. No bright saturated default badge colors.
+
+## 5. Layout Principles
+
+- Phone-first: design at 375px, then scale to tablet/desktop. Staff live on
+  Android phones mid-transaction; desktop is the owner's iMac.
+- Generous whitespace and big touch targets (44px+). Airy, not dense —
+  premium apps breathe. (Data-heavy tables can be denser, but default airy.)
+- Big hero number/card at top of each screen (the day's key figure), then
+  soft-card groups below. KPI-at-top hierarchy like modern dashboards.
+- Rounded soft cards in flexible grids; avoid rigid 3-equal-column feature
+  rows — mix card sizes (one wide hero + smaller stat chips).
+- Desktop max content width ~1200–1440px, centered.
+- Mobile bottom nav (Home / POS / Customers / Reports / Menu), fully rounded
+  active pill in gold-soft or wine. Desktop = left rail at md+.
+
+## 6. Depth & Elevation
+
+- Soft WARM shadows (brown-tinted, low opacity), never pure-black or cool.
+- Elevation scale: flat card (small soft shadow) → raised (modal/dropdown,
+  larger soft shadow) → hero/dark card (wine, its own presence). 2–3 steps.
+- Subtle: a faint warm radial glow behind a hero number or a barely-there
+  grain on the background is fine; keep under ~4% opacity. No glassmorphism
+  blur, no neon glow.
+
+## 7. Do's and Don'ts
+
+**Do:**
+- Soft rounded cards, big confident numbers, generous whitespace, gold accent,
+  wine dark cards — the modern-luxe signature.
+- Real states on every screen: hover, pressed, loading skeleton, empty, error.
+- Real data shapes: NJ/1/INV/0847, 22K/18K, ₹7,142/g, Gujarati customer names
+  (Patel, Shah, Mehta), realistic amounts.
+- Tabular mono numerals in any list/table of figures.
+
+**Don't:**
+- No emerald green, no cool slate/navy, no blue/teal/purple accents, no purple
+  AI-gradients, no neon, no glassmorphism blur.
+- No rainbow per-category colors.
+- No pure white background (use warm `#F7F4EF`) or pure black dark cards
+  (use `wine`).
+- No serif headlines in the app.
+- No lorem ipsum, no "Acme Corp" names, no AI clichés (Elevate/Seamless/etc.).
+- No `#` dead links, no `window.alert()` errors.
+
+## 8. Responsive Behavior
+
+- Breakpoints: 375–428px phones (primary), ~768px tablet, ~1200px+ desktop.
+- Mobile: bottom tab bar (5 items), soft-card stacks, big touch targets, iOS
+  safe-area padding respected.
+- Tables convert to stacked soft-card rows on mobile, not horizontal scroll.
+- Cards reflow from multi-column (desktop) to single-column (phone).
+
+## 9. Agent Prompt Guide
+
+When generating APP screens for this system:
+- Always use the section-2 tokens exactly; gold is the signature accent, wine
+  is the dark/primary color, background is warm cream `#F7F4EF`.
+- The build stack is React + Tailwind + shadcn/ui — favor patterns that map to
+  shadcn Card/Button/Dialog/Table primitives for clean code handoff.
+- The vibe test: does it look like a premium modern app (soft cards, big
+  numbers, warm luxury palette) that a jeweller would be proud to hand staff —
+  and could win a best-ERP-design award — WITHOUT looking like a generic
+  fintech/SaaS template? If it looks cold, blue, or startup-generic, it's wrong.
+- Domain: jewellery ERP — POS billing, invoice list, customer + supplier gold
+  ledgers, orders, advances/installments, cash flow, dashboards. Users: shop
+  owner + staff, on phones mid-sale, many times a day.

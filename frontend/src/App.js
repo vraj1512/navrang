@@ -32,6 +32,7 @@ const InvoiceList = lazy(() => import("./pages/InvoiceList"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const TheCounter = lazy(() => import("./pages/TheCounter"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
 
@@ -159,6 +160,16 @@ function App() {
             {/* Command Center — full-screen admin dashboard */}
             <Route
               path="/command-center"
+              element={
+                <ProtectedRoute requiredRoles={['admin']}>
+                  <TheCounter />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Old Command Center — kept as instant rollback (admin only) */}
+            <Route
+              path="/command-center-old"
               element={
                 <ProtectedRoute requiredRoles={['admin']}>
                   <CommandCenter />
