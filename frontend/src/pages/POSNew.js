@@ -250,6 +250,7 @@ const STYLES = `
 .posx .scanbox svg{ width:20px; height:20px; color:var(--gold-deep); flex:none; }
 .posx .scanbox input{ border:0; background:transparent; font-family:'JetBrains Mono',monospace; font-size:14px; padding:14px 0; width:100%; }
 .posx .scanbox input:focus{ outline:0; }
+.posx .scanbox.err{ border-color:var(--red); background:#FBEDED; }
 
 /* item editor */
 .posx .calcrow{ display:flex; align-items:center; justify-content:space-between; padding:11px 13px; border-radius:12px; background:var(--sunk); margin-bottom:11px; }
@@ -478,6 +479,7 @@ export default function POSNew() {
   const [mini360, setMini360] = useState(null);
   const [otherComm, setOtherComm] = useState(false);
   const [pincodeLocs, setPincodeLocs] = useState([]);
+  const [itemErrors, setItemErrors] = useState({});
 
   // customer search
   const [searchQ, setSearchQ] = useState('');
@@ -683,8 +685,8 @@ export default function POSNew() {
       whatsapp: c.contact || '', phone: '', address: c.address || '',
       city: c.city || '', state: c.state || 'Gujarat', village: c.village || '',
       pincode: c.pincode || '',
-      aadhar: user?.role === 'admin' ? (c.aadhar || '') : '',
-      pan: user?.role === 'admin' ? (c.pan || '') : '',
+      aadhar: c.aadhar || '',
+      pan: c.pan || '',
       gstin: c.gstin || '', business_name: c.business_name || '', community: c.community || '',
     });
     if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
@@ -794,10 +796,13 @@ export default function POSNew() {
   // Items (verbatim)
   const saveItem = () => {
     const c = calcItem(editing, taxMode);
-    if (!c.description.trim()) { toast.error('Enter item name'); return; }
-    if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
-    if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
-    if (parseFloat(c.net_weight) <= 0) { toast.error('Net weight must be > 0'); return; }
+    const ie = {};
+    if (!c.description.trim()) ie.description = 'Item name required';
+    if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) ie.gross_weight = 'Gross weight required';
+    if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) ie.metal_rate = 'Rate required';
+    if (parseFloat(c.net_weight) <= 0) ie.net_weight = 'Net must be > 0';
+    setItemErrors(ie);
+    if (Object.keys(ie).length) { toast.error('Fix the highlighted item fields'); return; }
     if (editIdx !== null) {
       setItems(p => p.map((x, i) => i === editIdx ? c : x));
       setEditing({ ...EMPTY_ITEM }); toast.success('Updated');
@@ -807,9 +812,9 @@ export default function POSNew() {
       setEditing({ ...EMPTY_ITEM, purity: c.purity, metal_rate: c.metal_rate, making_charge_type: c.making_charge_type, making_charge_rate: c.making_charge_rate });
       toast.success('Added');
     }
-    setEditIdx(null); setShowForm(false);
+    setEditIdx(null); setShowForm(false); setItemErrors({});
   };
-  const editItem = useCallback((i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); }, [items]);
+  const editItem = useCallback((i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); setItemErrors({}); }, [items]);
   const rmItem = useCallback((i) => setItems(p => p.filter((_, j) => j !== i)), []);
 
   // Payments (verbatim)
@@ -935,7 +940,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -1187,6 +1192,16 @@ export default function POSNew() {
                       placeholder="Find customer by name or phone" />
                     {searchLoading && <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} />}
                   </div>
+                  {searchLoading && searchQ.trim().length >= 2 && searchResults.length === 0 && (
+                    <div className="results">
+                      {[0, 1, 2].map(i => (
+                        <div className="resrow" key={i}>
+                          <div className="sk av" style={{ width: 38, height: 38 }} />
+                          <div style={{ flex: 1 }}><div className="sk l1" /><div className="sk l2" /></div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {searchOpen && searchResults.length > 0 && (
                     <div className="results">
                       {searchResults.map(c => (
@@ -1364,7 +1379,7 @@ export default function POSNew() {
               </div>
 
               <form onSubmit={scanBarcode}>
-                <div className="scanbox">
+                <div className={`scanbox${scanMsg && !scanMsg.ok ? ' err' : ''}`}>
                   <ScanLine />
                   <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan tag · NAV-26-xxxxxxxx" />
                   <button type="submit" className="scanadd" disabled={scanning}>{scanning ? <span className="spinner" style={{ borderTopColor: 'var(--gold-deep)' }} /> : 'Add'}</button>
@@ -1375,7 +1390,7 @@ export default function POSNew() {
               {/* item editor */}
               <div className="card">
                 <div className="sec-h"><h3>{editIdx !== null ? 'Edit item' : 'Add item'}</h3><span className="hint">HSN auto · rate from live gold</span></div>
-                <div className="field"><label>Item name <span className="req">*</span></label><input value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} placeholder="e.g. Rajwadi bridal set" /></div>
+                <div className={`field${itemErrors.description ? ' err' : ''}`}><label>Item name <span className="req">*</span></label><input value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} placeholder="e.g. Rajwadi bridal set" />{itemErrors.description && <div className="ferr"><AlertTriangle />{itemErrors.description}</div>}</div>
                 <div className="field"><label>Sub-description</label><input value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} placeholder="Design / setting notes" /></div>
                 <div className="grid3">
                   <div className="field"><label>Purity</label>
@@ -1385,11 +1400,11 @@ export default function POSNew() {
                   <div className="field"><label>HSN</label><input className="mono" value={editing.hsn} disabled={isSecondFirmMode} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} /></div>
                 </div>
                 <div className="grid3">
-                  <div className="field"><label>Rate/g <span className="req">*</span></label><input className="mono" type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} /></div>
-                  <div className="field"><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
+                  <div className={`field${itemErrors.metal_rate ? ' err' : ''}`}><label>Rate/g <span className="req">*</span></label><input className="mono" type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} /></div>
+                  <div className={`field${itemErrors.gross_weight ? ' err' : ''}`}><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
                   <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
                 </div>
-                <div className="field netfield mb0"><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly /></div>
+                <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
 
                 <div className="sec-h" style={{ marginTop: 14 }}>
                   <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Ghat / wastage</h4>
@@ -1557,7 +1572,7 @@ export default function POSNew() {
             {step === 'items' && <button className="btn btn-wine wide" onClick={() => goStep('payment')} disabled={!items.length}>Continue to payment</button>}
             {step === 'payment' && (
               <>
-                <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>Save as estimate</button>
+                <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>
                 <button className="btn btn-gold" onClick={checkout} disabled={submitting}>
                   {submitting ? <><span className="spinner" />Working…</> : <><CheckCircle />Generate {isSecondFirmMode ? 'bill' : 'invoice'}</>}
                 </button>
