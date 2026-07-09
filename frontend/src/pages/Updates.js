@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 09, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-09',
+    updates: [
+      { type: 'fix', title: 'PAN & Aadhar Now Auto-Fill When Selecting an Existing Customer', desc: 'When you searched and selected a customer in billing, the PAN and Aadhar fields were always coming up blank — you had to type them in again every time. Fixed — both fields now load automatically from the saved customer record as soon as you pick the customer.', commit: 'pending' },
+    ],
+  },
   // ── Jul 06, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-06',

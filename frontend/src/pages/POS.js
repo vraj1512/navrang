@@ -400,8 +400,8 @@ export default function POS() {
       state: c.state || 'Gujarat',
       village: c.village || '',
       pincode: c.pincode || '',
-      aadhar: '',   // DO NOT pre-fill masked aadhar — staff enters real value if needed
-      pan: '',      // DO NOT pre-fill masked PAN
+      aadhar: user?.role === 'admin' ? (c.aadhar || '') : '',
+      pan: user?.role === 'admin' ? (c.pan || '') : '',
       gstin: c.gstin || '',
       business_name: c.business_name || '',
       community: c.community || '',
