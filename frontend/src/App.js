@@ -26,10 +26,11 @@ const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
 const GoldPurchase = lazy(() => import("./pages/GoldPurchase"));
 const Trash = lazy(() => import("./pages/Trash"));
-const ChallanList   = lazy(() => import("./pages/ChallanList"));
-const ChallanForm   = lazy(() => import("./pages/ChallanForm"));
+const ChallanList = lazy(() => import("./pages/ChallanList"));
+const ChallanForm = lazy(() => import("./pages/ChallanForm"));
 const ChallanDetail = lazy(() => import("./pages/ChallanDetail"));
 const InvoiceList = lazy(() => import("./pages/InvoiceList"));
+const InvoiceListV2 = lazy(() => import("./pages/InvoiceListV2"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
@@ -114,7 +115,7 @@ export const API = `${BACKEND_URL}/api`;
 function HomeRedirect() {
   const { user } = useAuth();
   if (!user) return null;
-  if (user.role === 'admin')   return <Navigate to="/command-center" replace />;
+  if (user.role === 'admin') return <Navigate to="/command-center" replace />;
   if (user.role === 'karigar') return <Navigate to="/karigar-dashboard" replace />;
   return <Navigate to="/staff-dashboard" replace />;
 }
@@ -127,7 +128,7 @@ function App() {
     const handleBiometricPrompt = (event) => {
       setShowBiometricModal(event.detail.show);
     };
-    
+
     window.addEventListener('biometric-prompt-needed', handleBiometricPrompt);
     return () => window.removeEventListener('biometric-prompt-needed', handleBiometricPrompt);
   }, []);
@@ -136,708 +137,718 @@ function App() {
     <ErrorBoundary>
       <div className="App">
         <PanicProvider>
-        <SecondFirmProvider>
-        <ModalProvider>
-          <AuthProvider>
-            <BrowserRouter>
-            <ScrollToTop />
-            <Suspense fallback={<PageLoader />}>
-            <Routes>
-            {/* Public Routes */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
-            <Route path="/v" element={<PanicLock />} />
+          <SecondFirmProvider>
+            <ModalProvider>
+              <AuthProvider>
+                <BrowserRouter>
+                  <ScrollToTop />
+                  <Suspense fallback={<PageLoader />}>
+                    <Routes>
+                      {/* Public Routes */}
+                      <Route path="/login" element={<Login />} />
+                      <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
+                      <Route path="/v" element={<PanicLock />} />
 
-            {/* Main Dashboard - "/" sends admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard */}
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <HomeRedirect />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Main Dashboard - "/" sends admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard */}
+                      <Route
+                        path="/"
+                        element={
+                          <ProtectedRoute>
+                            <HomeRedirect />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Command Center — full-screen admin dashboard */}
-            <Route
-              path="/command-center"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <TheCounter />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Command Center — full-screen admin dashboard */}
+                      <Route
+                        path="/command-center"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <TheCounter />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Old Command Center — kept as instant rollback (admin only) */}
-            <Route
-              path="/command-center-old"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <CommandCenter />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Old Command Center — kept as instant rollback (admin only) */}
+                      <Route
+                        path="/command-center-old"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <CommandCenter />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Dashboard alternate route */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Dashboard alternate route */}
+                      <Route
+                        path="/dashboard"
+                        element={
+                          <ProtectedRoute>
+                            <Dashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Staff Dashboard - Role-based for staff users */}
-            <Route
-              path="/staff-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <StaffDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Staff Dashboard - Role-based for staff users */}
+                      <Route
+                        path="/staff-dashboard"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <StaffDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Karigar Dashboard - Role-based for karigar users */}
-            <Route
-              path="/karigar-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['karigar']}>
-                  <KarigarDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Karigar Dashboard - Role-based for karigar users */}
+                      <Route
+                        path="/karigar-dashboard"
+                        element={
+                          <ProtectedRoute requiredRoles={['karigar']}>
+                            <KarigarDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* ═══════════════════════════════════════════════════════════════
+                      {/* ═══════════════════════════════════════════════════════════════
                 🏠 2026 FUTURISTIC AI HUB DASHBOARDS
                 ═══════════════════════════════════════════════════════════════ */}
 
-            {/* /home removed — orphaned route, not linked from anywhere */}
+                      {/* /home removed — orphaned route, not linked from anywhere */}
 
-            {/* Order Hub Dashboard */}
-            <Route
-              path="/orders/hub-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <OrderHubDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order Hub Dashboard */}
+                      <Route
+                        path="/orders/hub-dashboard"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <OrderHubDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Operations Hub Dashboard */}
-            <Route
-              path="/operations/hub-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <OperationsHubDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Operations Hub Dashboard */}
+                      <Route
+                        path="/operations/hub-dashboard"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <OperationsHubDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Analytics Hub Dashboard */}
-            <Route
-              path="/analytics/hub-dashboard"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <AnalyticsHubDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Analytics Hub Dashboard */}
+                      <Route
+                        path="/analytics/hub-dashboard"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <AnalyticsHubDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Admin Control Panel — unified admin tools (was AdminHub + SystemHub + ad-hoc admin links) */}
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <AdminControlPanel />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Admin Control Panel — unified admin tools (was AdminHub + SystemHub + ad-hoc admin links) */}
+                      <Route
+                        path="/admin"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <AdminControlPanel />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Legacy hub redirects — keep old bookmarks working */}
-            <Route path="/finance/hub-dashboard" element={<Navigate to="/customer-installments" replace />} />
-            <Route path="/admin/hub-dashboard" element={<Navigate to="/admin" replace />} />
-            <Route path="/system/hub-dashboard" element={<Navigate to="/admin" replace />} />
-            
-            {/* Module 1 Routes - All authenticated users */}
-            <Route 
-              path="/suppliers" 
-              element={
-                <ProtectedRoute>
-                  <Module1Dashboard />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/supplier-master" 
-              element={
-                <ProtectedRoute>
-                  <SupplierMaster />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/jewellery-entry" 
-              element={
-                <ProtectedRoute requiredModules={['jewellery']}>
-                  <JewelleryEntry />
-                </ProtectedRoute>
-              } 
-            />
-            <Route
-              path="/ledger"
-              element={
-                <ProtectedRoute requiredModules={['ledger']}>
-                  <LedgerView />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/master-ledger-analytics"
-              element={
-                <ProtectedRoute>
-                  <MasterLedgerAnalytics />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/settlement"
-              element={
-                <ProtectedRoute requiredModules={['settlements']}>
-                  <SettlementForm />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/supplier-returns"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <SupplierReturnForm />
-                </ProtectedRoute>
-              }
-            />
-            <Route 
-              path="/purge" 
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <PurgeModule />
-                </ProtectedRoute>
-              } 
-            />
-            
-            {/* User Management - Admin Only */}
-            <Route 
-              path="/users" 
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <UserManagement />
-                </ProtectedRoute>
-              } 
-            />
-            
-            {/* Customer Installments - Admin & Staff */}
-            <Route
-              path="/customer-installments"
-              element={
-                <ProtectedRoute requiredModules={['installments']}>
-                  <CustomerInstallments />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Legacy hub redirects — keep old bookmarks working */}
+                      <Route path="/finance/hub-dashboard" element={<Navigate to="/customer-installments" replace />} />
+                      <Route path="/admin/hub-dashboard" element={<Navigate to="/admin" replace />} />
+                      <Route path="/system/hub-dashboard" element={<Navigate to="/admin" replace />} />
 
-            {/* Jewellery Card - Admin & Staff */}
-            <Route
-              path="/jewellery-card"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <JewelleryCard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Module 1 Routes - All authenticated users */}
+                      <Route
+                        path="/suppliers"
+                        element={
+                          <ProtectedRoute>
+                            <Module1Dashboard />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/supplier-master"
+                        element={
+                          <ProtectedRoute>
+                            <SupplierMaster />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/jewellery-entry"
+                        element={
+                          <ProtectedRoute requiredModules={['jewellery']}>
+                            <JewelleryEntry />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/ledger"
+                        element={
+                          <ProtectedRoute requiredModules={['ledger']}>
+                            <LedgerView />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/master-ledger-analytics"
+                        element={
+                          <ProtectedRoute>
+                            <MasterLedgerAnalytics />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/settlement"
+                        element={
+                          <ProtectedRoute requiredModules={['settlements']}>
+                            <SettlementForm />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/supplier-returns"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <SupplierReturnForm />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/purge"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <PurgeModule />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Notification Center - Admin Only */}
-            <Route
-              path="/notifications"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <NotificationCenter />
-                </ProtectedRoute>
-              }
-            />
+                      {/* User Management - Admin Only */}
+                      <Route
+                        path="/users"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <UserManagement />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Data Management - Admin Only (⚠️ DANGER ZONE) */}
-            <Route
-              path="/data-management"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <DataManagement />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Customer Installments - Admin & Staff */}
+                      <Route
+                        path="/customer-installments"
+                        element={
+                          <ProtectedRoute requiredModules={['installments']}>
+                            <CustomerInstallments />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* R2 Image Manager - Admin Only */}
-            <Route
-              path="/r2-images"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <R2ImageManager />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Jewellery Card - Admin & Staff */}
+                      <Route
+                        path="/jewellery-card"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <JewelleryCard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 🎯 NEW: Reports & Analytics - Admin Only */}
-            <Route
-              path="/reports"
-              element={
-                <ProtectedRoute requiredModules={['reports']}>
-                  <ReportsPage />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Notification Center - Admin Only */}
+                      <Route
+                        path="/notifications"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <NotificationCenter />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Staff Invoice Report - Admin Only */}
-            <Route
-              path="/staff-report"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <StaffInvoiceReport />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Data Management - Admin Only (⚠️ DANGER ZONE) */}
+                      <Route
+                        path="/data-management"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <DataManagement />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 📦 ORDER MANAGER - WORLD-CLASS MULTI-MODAL ORDER SYSTEM */}
+                      {/* R2 Image Manager - Admin Only */}
+                      <Route
+                        path="/r2-images"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <R2ImageManager />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Order Hub - ALL 15 PHASES VISIBLE */}
-            <Route
-              path="/orders/hub"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderHub />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 🎯 NEW: Reports & Analytics - Admin Only */}
+                      <Route
+                        path="/reports"
+                        element={
+                          <ProtectedRoute requiredModules={['reports']}>
+                            <ReportsPage />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Order Dashboard - Main Hub */}
-            <Route
-              path="/orders/dashboard"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderDashboard />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Staff Invoice Report - Admin Only */}
+                      <Route
+                        path="/staff-report"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <StaffInvoiceReport />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Order List - Browse All Orders */}
-            <Route
-              path="/orders"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderList />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 📦 ORDER MANAGER - WORLD-CLASS MULTI-MODAL ORDER SYSTEM */}
 
-            {/* Order Detail - Single Order View */}
-            <Route
-              path="/orders/:id"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderDetail />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order Hub - ALL 15 PHASES VISIBLE */}
+                      <Route
+                        path="/orders/hub"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderHub />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Manual Order Entry */}
-            <Route
-              path="/orders/new"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderForm />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order Dashboard - Main Hub */}
+                      <Route
+                        path="/orders/dashboard"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Edit Order */}
-            <Route
-              path="/orders/:id/edit"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderForm />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order List - Browse All Orders */}
+                      <Route
+                        path="/orders"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderList />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 🎤 Voice Order Entry - AI-Powered */}
-            <Route
-              path="/orders/voice"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <VoiceOrderEntry />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order Detail - Single Order View */}
+                      <Route
+                        path="/orders/:id"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderDetail />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 📷 Scan Order Entry - OCR-Powered */}
-            <Route
-              path="/orders/scan"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <ScanOrderEntry />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Manual Order Entry */}
+                      <Route
+                        path="/orders/new"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderForm />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 📋 Order Templates - Phase 16 */}
-            <Route
-              path="/orders/templates"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderTemplates />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Edit Order */}
+                      <Route
+                        path="/orders/:id/edit"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderForm />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Create Template */}
-            <Route
-              path="/orders/templates/create"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderTemplateForm />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 🎤 Voice Order Entry - AI-Powered */}
+                      <Route
+                        path="/orders/voice"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <VoiceOrderEntry />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Edit Template */}
-            <Route
-              path="/orders/templates/edit/:id"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderTemplateForm />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 📷 Scan Order Entry - OCR-Powered */}
+                      <Route
+                        path="/orders/scan"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <ScanOrderEntry />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Karigar Work View */}
-            <Route
-              path="/orders/karigar"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderKarigarView />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 📋 Order Templates - Phase 16 */}
+                      <Route
+                        path="/orders/templates"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderTemplates />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Order Reports & Analytics */}
-            <Route
-              path="/orders/reports"
-              element={
-                <ProtectedRoute requiredModules={['orders']}>
-                  <OrderReports />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Create Template */}
+                      <Route
+                        path="/orders/templates/create"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderTemplateForm />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Customer Debits */}
-            <Route
-              path="/customer-debits"
-              element={
-                <ProtectedRoute requiredModules={['customers']}>
-                  <CustomerDebits />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Edit Template */}
+                      <Route
+                        path="/orders/templates/edit/:id"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderTemplateForm />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Payment Reminders */}
-            <Route
-              path="/payment-reminders"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <PaymentReminders />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Karigar Work View */}
+                      <Route
+                        path="/orders/karigar"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderKarigarView />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Gold Inventory */}
-            <Route
-              path="/inventory"
-              element={
-                <ProtectedRoute requiredModules={['inventory']}>
-                  <GoldInventory />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Order Reports & Analytics */}
+                      <Route
+                        path="/orders/reports"
+                        element={
+                          <ProtectedRoute requiredModules={['orders']}>
+                            <OrderReports />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Stock Items (individual tagged stock) */}
-            <Route
-              path="/stock"
-              element={
-                <ProtectedRoute requiredModules={['inventory_read']}>
-                  <StockList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/stock/new"
-              element={
-                <ProtectedRoute requiredModules={['inventory_write']}>
-                  <StockEntry />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/stock/:tagNumber/edit"
-              element={
-                <ProtectedRoute requiredModules={['inventory_write']}>
-                  <StockEntry />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Customer Debits */}
+                      <Route
+                        path="/customer-debits"
+                        element={
+                          <ProtectedRoute requiredModules={['customers']}>
+                            <CustomerDebits />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* HUID Manager */}
-            <Route
-              path="/huid-manager"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['huid']}>
-                  <HUIDManager />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Payment Reminders */}
+                      <Route
+                        path="/payment-reminders"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <PaymentReminders />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 💰 CASH FLOW MODULE */}
-            <Route
-              path="/cash-flow"
-              element={
-                <ProtectedRoute requiredModules={['cash_flow']}>
-                  <CashFlow />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Gold Inventory */}
+                      <Route
+                        path="/inventory"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory']}>
+                            <GoldInventory />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 🚚 PARCEL DELIVERY - Admin & Staff */}
-            <Route
-              path="/parcel-delivery"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <ParcelDelivery />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Stock Items (individual tagged stock) */}
+                      <Route
+                        path="/stock"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_read']}>
+                            <StockList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/new"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_write']}>
+                            <StockEntry />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/:tagNumber/edit"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_write']}>
+                            <StockEntry />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 🔧 ADMIN TOOLS - NEW MODULES */}
+                      {/* HUID Manager */}
+                      <Route
+                        path="/huid-manager"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['huid']}>
+                            <HUIDManager />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Customer Management */}
-            <Route
-              path="/customers"
-              element={
-                <ProtectedRoute requiredModules={['customers']}>
-                  <CustomersPage />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 💰 CASH FLOW MODULE */}
+                      <Route
+                        path="/cash-flow"
+                        element={
+                          <ProtectedRoute requiredModules={['cash_flow']}>
+                            <CashFlow />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Gold Rate Management */}
-            <Route
-              path="/gold-rates"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <GoldRatesPage />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 🚚 PARCEL DELIVERY - Admin & Staff */}
+                      <Route
+                        path="/parcel-delivery"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <ParcelDelivery />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Export Center */}
-            <Route
-              path="/export-center"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <ExportCenterPage />
-                </ProtectedRoute>
-              }
-            />
+                      {/* 🔧 ADMIN TOOLS - NEW MODULES */}
 
-            {/* Billing & POS */}
-            <Route
-              path="/pos"
-              element={
-                <ProtectedRoute>
-                  <POSNew />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Customer Management */}
+                      <Route
+                        path="/customers"
+                        element={
+                          <ProtectedRoute requiredModules={['customers']}>
+                            <CustomersPage />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Old POS — instant rollback */}
-            <Route
-              path="/pos-old"
-              element={
-                <ProtectedRoute>
-                  <POS />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Gold Rate Management */}
+                      <Route
+                        path="/gold-rates"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <GoldRatesPage />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Invoice List / History */}
-            <Route
-              path="/invoices"
-              element={
-                <ProtectedRoute>
-                  <InvoiceList />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Export Center */}
+                      <Route
+                        path="/export-center"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <ExportCenterPage />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* GST Quotation Queue */}
-            <Route
-              path="/gst-queue"
-              element={
-                <ProtectedRoute>
-                  <GSTQueue />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Billing & POS */}
+                      <Route
+                        path="/pos"
+                        element={
+                          <ProtectedRoute>
+                            <POSNew />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Customer 360° Profile */}
-            <Route
-              path="/customer/:customerId"
-              element={
-                <ProtectedRoute>
-                  <Customer360 />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Old POS — instant rollback */}
+                      <Route
+                        path="/pos-old"
+                        element={
+                          <ProtectedRoute>
+                            <POS />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Advance Money */}
-            <Route
-              path="/advance-money"
-              element={
-                <ProtectedRoute>
-                  <AdvanceMoney />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Invoice List / History */}
+                      <Route
+                        path="/invoices"
+                        element={
+                          <ProtectedRoute>
+                            <InvoiceList />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Gold Purchase / Period Reconciliation (Admin only) */}
-            <Route
-              path="/gold-purchase"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <GoldPurchase />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Invoice List v2 — Heritage redesign (preview/test) */}
+                      <Route
+                        path="/invoices-v2"
+                        element={
+                          <ProtectedRoute>
+                            <InvoiceListV2 />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* 📦 Digital Delivery Challan (CGST Rule 55) */}
-            <Route
-              path="/challan"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <ChallanList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/challan/new"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <ChallanForm />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/challan/:challanId"
-              element={
-                <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                  <ChallanDetail />
-                </ProtectedRoute>
-              }
-            />
+                      {/* GST Quotation Queue */}
+                      <Route
+                        path="/gst-queue"
+                        element={
+                          <ProtectedRoute>
+                            <GSTQueue />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Trash / Recycle Bin */}
-            <Route
-              path="/trash"
-              element={
-                <ProtectedRoute requiredRoles={['admin']}>
-                  <Trash />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Customer 360° Profile */}
+                      <Route
+                        path="/customer/:customerId"
+                        element={
+                          <ProtectedRoute>
+                            <Customer360 />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Updates / Changelog */}
-            <Route
-              path="/updates"
-              element={
-                <ProtectedRoute>
-                  <Updates />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Advance Money */}
+                      <Route
+                        path="/advance-money"
+                        element={
+                          <ProtectedRoute>
+                            <AdvanceMoney />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Settings */}
-            <Route
-              path="/settings"
-              element={
-                <ProtectedRoute>
-                  <SettingsPage />
-                </ProtectedRoute>
-              }
-            />
+                      {/* Gold Purchase / Period Reconciliation (Admin only) */}
+                      <Route
+                        path="/gold-purchase"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <GoldPurchase />
+                          </ProtectedRoute>
+                        }
+                      />
 
-            {/* Default redirect */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-          </Suspense>
+                      {/* 📦 Digital Delivery Challan (CGST Rule 55) */}
+                      <Route
+                        path="/challan"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <ChallanList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/challan/new"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <ChallanForm />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/challan/:challanId"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <ChallanDetail />
+                          </ProtectedRoute>
+                        }
+                      />
 
-          {/* Toast notifications */}
-          <Toaster
-            position="top-right"
-            richColors
-            closeButton
-            expand={false}
-            style={{
-              top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
-              right: 'max(1rem, env(safe-area-inset-right))',
-            }}
-            toastOptions={{
-              duration: 3000,
-              style: {
-                marginTop: 'env(safe-area-inset-top)',
-                maxWidth: '400px',
-                width: '100%',
-              },
-              classNames: {
-                toast: 'bg-white dark:bg-gray-800 border-l-4 border-emerald-500 dark:border-emerald-600 shadow-lg',
-                title: 'text-gray-900 dark:text-gray-100 font-semibold text-sm',
-                description: 'text-gray-700 dark:text-gray-300 text-xs',
-                success: 'border-l-emerald-500 dark:border-l-emerald-600',
-                error: 'border-l-red-500 dark:border-l-red-600',
-                warning: 'border-l-amber-500 dark:border-l-amber-600',
-                info: 'border-l-blue-500 dark:border-l-blue-600',
-              }
-            }}
-          />
-          <UpdateGate />
-          <NotificationCards />
-          <NotificationsRuntime />
-        </BrowserRouter>
+                      {/* Trash / Recycle Bin */}
+                      <Route
+                        path="/trash"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <Trash />
+                          </ProtectedRoute>
+                        }
+                      />
 
-        {/* 🔐 Biometric Setup Modal - Mounted at app root */}
-        <BiometricSetupModal
-          isOpen={showBiometricModal}
-          onClose={() => {
-            setShowBiometricModal(false);
-          }}
-          onSuccess={() => {
-            setShowBiometricModal(false);
-            localStorage.setItem('biometric_setup_prompted', 'true');
-          }}
-        />
+                      {/* Updates / Changelog */}
+                      <Route
+                        path="/updates"
+                        element={
+                          <ProtectedRoute>
+                            <Updates />
+                          </ProtectedRoute>
+                        }
+                      />
 
-        {/* 🤖 AI Assistant Widget — hidden, will be integrated in future */}
-        {/* <AIAssistantWidget /> */}
-      </AuthProvider>
-      </ModalProvider>
-        </SecondFirmProvider>
-      </PanicProvider>
-    </div>
+                      {/* Settings */}
+                      <Route
+                        path="/settings"
+                        element={
+                          <ProtectedRoute>
+                            <SettingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Default redirect */}
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+
+                  {/* Toast notifications */}
+                  <Toaster
+                    position="top-right"
+                    richColors
+                    closeButton
+                    expand={false}
+                    style={{
+                      top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
+                      right: 'max(1rem, env(safe-area-inset-right))',
+                    }}
+                    toastOptions={{
+                      duration: 3000,
+                      style: {
+                        marginTop: 'env(safe-area-inset-top)',
+                        maxWidth: '400px',
+                        width: '100%',
+                      },
+                      classNames: {
+                        toast: 'bg-white dark:bg-gray-800 border-l-4 border-emerald-500 dark:border-emerald-600 shadow-lg',
+                        title: 'text-gray-900 dark:text-gray-100 font-semibold text-sm',
+                        description: 'text-gray-700 dark:text-gray-300 text-xs',
+                        success: 'border-l-emerald-500 dark:border-l-emerald-600',
+                        error: 'border-l-red-500 dark:border-l-red-600',
+                        warning: 'border-l-amber-500 dark:border-l-amber-600',
+                        info: 'border-l-blue-500 dark:border-l-blue-600',
+                      }
+                    }}
+                  />
+                  <UpdateGate />
+                  <NotificationCards />
+                  <NotificationsRuntime />
+                </BrowserRouter>
+
+                {/* 🔐 Biometric Setup Modal - Mounted at app root */}
+                <BiometricSetupModal
+                  isOpen={showBiometricModal}
+                  onClose={() => {
+                    setShowBiometricModal(false);
+                  }}
+                  onSuccess={() => {
+                    setShowBiometricModal(false);
+                    localStorage.setItem('biometric_setup_prompted', 'true');
+                  }}
+                />
+
+                {/* 🤖 AI Assistant Widget — hidden, will be integrated in future */}
+                {/* <AIAssistantWidget /> */}
+              </AuthProvider>
+            </ModalProvider>
+          </SecondFirmProvider>
+        </PanicProvider>
+      </div>
     </ErrorBoundary>
   );
 }
