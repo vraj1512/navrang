@@ -1,0 +1,1442 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import imageCompression from 'browser-image-compression';
+import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { makingBillableWeight } from '../utils/makingWeight';
+import {
+  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
+  ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
+  AlertTriangle, Info, Link2, Share2, Pencil, Images,
+} from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import CustomerMini360 from '../components/billing/CustomerMini360';
+import { ALL_CITIES, getDistrictForCity } from '../data/gujaratLocations';
+import useAutoDraft from '../hooks/useAutoDraft';
+import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
+import ImagePickerModal from '../components/billing/ImagePickerModal';
+
+/*
+ * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
+ * Every money function (calcItem, totals, buildItems, checkout, saveEstimate,
+ * validate, the NJ/IE1 tax branch, advance/idempotency logic) is copied VERBATIM
+ * from POS.js — behaviour and the 17 backend endpoints are unchanged. Only the
+ * render (JSX + scoped `.posx` CSS) is new. Old POS.js stays at /pos-old.
+ */
+
+// ─── Constants (verbatim from POS.js) ─────────────────────────────────────────
+const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
+const DECORATIVE_ADDONS = ['Diamond', 'Kundan', 'Swaroski', 'Poto', 'Moti'];
+function computeHSN(purity, addons = []) {
+  if (purity === '24K Bar') return '71081200';
+  if (purity === '24K Coin') return '7118';
+  if (purity === '999 Silver Bar') return '71069220';
+  if (purity === '98 Silver Chorsa') return '71069210';
+  if (purity === 'Silver') return '7114';
+  if (purity === 'Platinum') return '7115';
+  const hasDecorative = (addons || []).some(a => DECORATIVE_ADDONS.includes(a.addon_type));
+  return hasDecorative ? '71131940' : '71131910';
+}
+const ADDON_TYPES = [
+  { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0 },
+  { type: 'Swaroski', hasWeight: true, hasQty: true, defaultRate: 0 },
+  { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0 },
+  { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0 },
+  { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45 },
+  { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
+];
+const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];
+const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxidise', 'Color Painting', 'Other'];
+const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
+const EMPTY_ITEM = {
+  description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
+  gross_weight: '', less_weight: '', net_weight: '',
+  metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
+  cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
+  ghat_type: null, ghat_value: '', ghat_amount: 0,
+};
+const EMPTY_CUSTOMER = {
+  prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
+  city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
+  gstin: '', business_name: '', community: '',
+};
+const COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh', 'Other'];
+const PREFIXES = ['Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.'];
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+const GSTIN_STATE_MAP = {
+  '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh',
+  '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan',
+  '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh',
+  '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura',
+  '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
+  '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat',
+  '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '32': 'Kerala',
+  '33': 'Tamil Nadu', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh',
+};
+const SELLER_STATE_CODE = '24';
+const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Puducherry', 'Chandigarh'];
+const PAY_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
+const ADV_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
+
+// ─── Helpers (verbatim from POS.js) ───────────────────────────────────────────
+function calcItem(item, taxMode = 'cgst_sgst') {
+  const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
+  const metalValue = nw * rate;
+  let ghatAmt = 0;
+  if (item.ghat_type === 'weight') ghatAmt = (parseFloat(item.ghat_value) || 0) * rate;
+  else if (item.ghat_type === 'amount') ghatAmt = parseFloat(item.ghat_value) || 0;
+  let makingAmt = 0; const mr = parseFloat(item.making_charge_rate) || 0;
+  if (item.making_charge_type === 'Fixed') makingAmt = mr;
+  else if (item.making_charge_type === '/g') makingAmt = mr * makingBillableWeight(nw);
+  else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
+  const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
+  const sub = metalValue + ghatAmt + makingAmt + addonsTotal;
+  let cgst = 0, sgst = 0, igst = 0;
+  if (taxMode === 'igst') {
+    igst = sub * 0.03;
+  } else if (taxMode === 'cgst_sgst') {
+    cgst = sub * 0.015;
+    sgst = sub * 0.015;
+  }
+  return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
+}
+function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
+
+// ─── Scoped design CSS (.posx) ────────────────────────────────────────────────
+const STYLES = `
+.posx{
+  --bg:#F7F4EF; --card:#FFFFFF; --card-2:#FBF8F1; --sunk:#F1ECE3;
+  --ink:#1F1612; --ink-soft:#5C4A3F; --ink-mute:#9A8674;
+  --wine:#5C0E1B; --wine-soft:#7A1F2E; --gold:#B58A3A; --gold-deep:#9C7530; --gold-soft:#EBDCB6;
+  --rule:#E7DCC6; --rule-soft:#F0E8D6; --red:#8A1414; --green:#1F6A3F; --amber-bg:#F4E9D3;
+  --sh:0 6px 20px rgba(60,40,20,.06); --sh-soft:0 4px 14px rgba(84,52,18,.06);
+  --sh-lg:0 12px 34px rgba(60,40,20,.10); --sh-wine:0 14px 34px rgba(92,14,27,.26);
+  --ease:cubic-bezier(.22,1,.36,1);
+  background:var(--bg); color:var(--ink); min-height:100vh;
+  font-family:'Space Grotesk','Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+}
+.posx *{ box-sizing:border-box; }
+.posx .mono{ font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+.posx .lbl{ font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.posx .press{ transition:transform .16s var(--ease); } .posx .press:active{ transform:scale(.97); }
+.posx .hidden{ display:none !important; }
+
+/* header */
+.posx .apphead{ padding:16px 18px 12px; display:flex; align-items:center; gap:12px; background:var(--bg); position:sticky; top:0; z-index:20; }
+.posx .iconbtn{ width:40px; height:40px; border-radius:12px; flex:none; border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh-soft); display:flex; align-items:center; justify-content:center; color:var(--wine); cursor:pointer; }
+.posx .iconbtn:hover{ background:var(--card-2); } .posx .iconbtn svg{ width:19px; height:19px; }
+.posx .htitle{ min-width:0; }
+.posx .htitle .h{ font-weight:700; font-size:18px; letter-spacing:-.01em; line-height:1.05; }
+.posx .htitle .m{ display:flex; align-items:center; gap:7px; margin-top:3px; }
+.posx .modechip{ font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:600; letter-spacing:.05em; padding:2px 7px; border-radius:6px; border:1px solid var(--rule); color:var(--wine); background:var(--card); }
+.posx .modechip.ie1{ color:var(--gold-deep); background:var(--gold-soft); border-color:transparent; }
+.posx .htitle .doc{ font-size:11px; color:var(--ink-mute); font-weight:500; }
+.posx .apphead .spacer{ flex:1; }
+.posx .statchip{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:7px 12px; box-shadow:var(--sh-soft); }
+.posx .statchip .k{ font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.posx .statchip .v{ font-family:'JetBrains Mono',monospace; font-size:12.5px; font-weight:700; color:var(--ink); }
+.posx .statchip .v b{ color:var(--wine); }
+
+/* steps */
+.posx .steps{ display:flex; gap:7px; padding:4px 18px 14px; background:var(--bg); }
+.posx .stepseg{ flex:1; display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:12px; background:var(--sunk); color:var(--ink-mute); cursor:pointer; transition:.2s var(--ease); border:1px solid transparent; }
+.posx .stepseg .n{ width:19px; height:19px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; background:var(--card); color:var(--ink-mute); }
+.posx .stepseg .t{ font-size:12px; font-weight:600; white-space:nowrap; }
+.posx .stepseg.done{ color:var(--gold-deep); background:var(--gold-soft); } .posx .stepseg.done .n{ background:var(--gold); color:#241608; }
+.posx .stepseg.active{ background:var(--wine); color:#F3E6CC; box-shadow:0 4px 12px rgba(92,14,27,.22); } .posx .stepseg.active .n{ background:var(--gold); color:#241608; }
+.posx .stepseg svg{ width:12px; height:12px; }
+@media (max-width:430px){ .posx .stepseg:not(.active) .t{ display:none; } }
+
+/* body layout */
+.posx .body{ padding:6px 18px 20px; display:flex; flex-direction:column; }
+.posx .stepcontent{ min-width:0; }
+.posx .railwrap{ margin-bottom:2px; }
+@media (min-width:1024px){
+  .posx .body{ display:grid; grid-template-columns:minmax(0,1fr) 372px; gap:22px; align-items:start; grid-template-areas:"main rail" "cta rail"; padding:10px 30px 44px; }
+  .posx .stepcontent{ grid-area:main; }
+  .posx .railwrap{ grid-area:rail; position:sticky; top:16px; margin:0; }
+  .posx .ctawrap{ grid-area:cta; }
+  .posx .steps{ padding:6px 30px 16px; }
+  .posx .apphead{ padding:22px 30px 14px; }
+  .posx .ctabar{ position:static; background:none; padding:6px 0 0; }
+}
+
+/* cards */
+.posx .card{ background:var(--card); border-radius:20px; box-shadow:var(--sh); padding:18px; margin-bottom:14px; }
+.posx .sec-h{ display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; gap:10px; }
+.posx .sec-h h3{ margin:0; font-size:15px; font-weight:700; letter-spacing:-.01em; }
+.posx .sec-h .hint{ font-size:11px; color:var(--ink-mute); }
+
+/* fields */
+.posx .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+.posx .grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:11px; }
+.posx .field{ display:flex; flex-direction:column; gap:6px; margin-bottom:11px; }
+.posx .field.mb0{ margin-bottom:0; }
+.posx .field > label{ font-size:11px; font-weight:600; color:var(--ink-soft); display:flex; align-items:center; gap:6px; }
+.posx .field > label .req{ color:var(--red); }
+.posx .field > label .adm{ font-size:8.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold-deep); background:var(--gold-soft); padding:1px 5px; border-radius:5px; font-weight:700; }
+.posx .field input, .posx .field select, .posx .field textarea{ font-family:inherit; font-size:14px; color:var(--ink); background:var(--card-2); border:1.5px solid var(--rule); border-radius:12px; padding:12px 13px; width:100%; transition:.16s var(--ease); }
+.posx .field textarea{ resize:vertical; min-height:66px; }
+.posx .field input.mono{ font-family:'JetBrains Mono',monospace; }
+.posx .field input:focus, .posx .field select:focus, .posx .field textarea:focus{ outline:0; border-color:var(--gold); background:var(--card); box-shadow:0 0 0 3px rgba(181,138,58,.14); }
+.posx .field input::placeholder, .posx .field textarea::placeholder{ color:var(--ink-mute); }
+.posx .field.err input, .posx .field.err select{ border-color:var(--red); background:#FBEDED; }
+.posx .ferr{ display:flex; align-items:center; gap:6px; color:var(--red); font-size:11.5px; font-weight:500; }
+.posx .ferr svg{ width:13px; height:13px; flex:none; }
+.posx .fhint{ font-size:11px; color:var(--ink-mute); }
+.posx .field select, .posx .splitrow select{ appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239A8674' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 13px center; padding-right:34px; }
+.posx .prefsel{ display:grid; grid-template-columns:96px 1fr; gap:11px; }
+
+/* pills */
+.posx .pillrow{ display:inline-flex; background:var(--sunk); border-radius:999px; padding:4px; gap:3px; }
+.posx .pillrow button{ border:0; background:transparent; color:var(--ink-soft); font-weight:600; font-size:12.5px; padding:8px 15px; border-radius:999px; cursor:pointer; transition:.18s var(--ease); font-family:inherit; }
+.posx .pillrow button.on{ background:var(--wine); color:#F3E6CC; box-shadow:0 3px 8px rgba(92,14,27,.2); }
+.posx .pillrow.gold button.on{ background:var(--gold); color:#241608; box-shadow:none; }
+.posx .pillrow.sm button{ padding:6px 12px; font-size:11.5px; }
+
+/* search */
+.posx .searchwrap{ position:relative; margin-bottom:12px; }
+.posx .searchbox{ display:flex; align-items:center; gap:10px; background:var(--card-2); border:1.5px solid var(--rule); border-radius:14px; padding:0 14px; transition:.16s var(--ease); }
+.posx .searchbox:focus-within{ border-color:var(--gold); background:var(--card); box-shadow:0 0 0 3px rgba(181,138,58,.14); }
+.posx .searchbox svg{ width:18px; height:18px; color:var(--ink-mute); flex:none; }
+.posx .searchbox input{ border:0; background:transparent; font-family:inherit; font-size:14.5px; padding:14px 0; width:100%; color:var(--ink); }
+.posx .searchbox input:focus{ outline:0; }
+.posx .results{ position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--card); border:1px solid var(--rule); border-radius:16px; box-shadow:var(--sh-lg); z-index:15; overflow:hidden; max-height:280px; overflow-y:auto; }
+.posx .resrow{ display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; border-bottom:1px solid var(--rule-soft); }
+.posx .resrow:last-child{ border-bottom:0; } .posx .resrow:hover{ background:var(--card-2); }
+.posx .resrow .rav{ width:38px; height:38px; border-radius:12px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--wine); font-size:14px; }
+.posx .resrow .rn{ font-weight:600; font-size:13.5px; }
+.posx .resrow .rm{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-mute); margin-top:2px; }
+.posx .resrow .radv{ margin-left:auto; font-size:9.5px; font-weight:700; letter-spacing:.04em; color:var(--gold-deep); background:var(--gold-soft); padding:3px 8px; border-radius:7px; white-space:nowrap; }
+
+/* banners */
+.posx .banner{ display:flex; gap:11px; align-items:flex-start; padding:12px 14px; border-radius:14px; font-size:12.5px; line-height:1.45; margin-bottom:12px; }
+.posx .banner svg{ width:17px; height:17px; flex:none; margin-top:1px; }
+.posx .banner.amber{ background:var(--amber-bg); border:1px solid var(--rule); color:var(--ink-soft); } .posx .banner.amber svg{ color:var(--gold-deep); }
+.posx .banner.amber b{ color:var(--ink); }
+.posx .gstbadge{ display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; padding:5px 10px; border-radius:8px; background:var(--sunk); color:var(--ink-soft); }
+.posx .gstbadge.inter{ background:var(--amber-bg); color:var(--gold-deep); }
+.posx .advchip{ display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:var(--gold-deep); background:var(--gold-soft); padding:8px 13px; border-radius:11px; margin-bottom:12px; cursor:pointer; border:0; font-family:inherit; }
+.posx .advchip svg{ width:15px; height:15px; }
+.posx .dupbox{ display:flex; gap:11px; align-items:flex-start; padding:12px 14px; border-radius:14px; background:#F4E9D3; border:1px solid var(--rule); margin:-4px 0 12px; }
+.posx .dupbox svg{ width:17px; height:17px; color:var(--gold-deep); flex:none; margin-top:1px; }
+.posx .dupbox .dt{ font-size:12.5px; color:var(--ink-soft); line-height:1.45; } .posx .dupbox .dt b{ color:var(--ink); }
+.posx .dupbox .da{ display:flex; gap:8px; margin-top:9px; }
+.posx .linkbtn{ border:1px solid var(--rule); background:var(--card); color:var(--wine); font-weight:600; font-size:12px; padding:7px 12px; border-radius:9px; cursor:pointer; font-family:inherit; }
+.posx .linkbtn.solid{ background:var(--wine); color:#F3E6CC; border-color:transparent; }
+.posx .walk{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:2px; padding:11px 14px; border-radius:13px; border:1px dashed var(--rule); background:var(--card-2); }
+.posx .walk .wt{ font-size:12.5px; color:var(--ink-soft); } .posx .walk .wt b{ color:var(--ink); font-weight:600; }
+.posx .walk button{ border:0; background:var(--sunk); color:var(--wine); font-weight:600; font-size:12px; padding:8px 13px; border-radius:9px; cursor:pointer; white-space:nowrap; font-family:inherit; }
+.posx .walk button:hover{ background:var(--gold-soft); color:var(--gold-deep); }
+
+/* gold rate strip */
+.posx .ratestrip{ display:flex; align-items:center; gap:14px; background:var(--wine); border-radius:16px; padding:13px 16px; margin-bottom:13px; box-shadow:var(--sh-soft); overflow-x:auto; }
+.posx .ratestrip .rk{ font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:#C9A96A; font-weight:600; }
+.posx .ratestrip .rv{ font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:700; color:#FFF7E8; display:flex; align-items:baseline; gap:5px; margin-top:3px; }
+.posx .ratestrip .rv small{ font-size:10px; color:#C9A96A; font-weight:500; }
+.posx .ratestrip .rd{ font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:600; }
+.posx .ratestrip .rd.up{ color:#8FE0B0; } .posx .ratestrip .rd.down{ color:#E8A2A2; }
+.posx .ratestrip .rsep{ width:1px; align-self:stretch; background:rgba(233,212,168,.22); flex:none; }
+.posx .ratestrip .rlock{ margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:9px; color:#C9A96A; text-align:right; line-height:1.5; flex:none; } .posx .ratestrip .rlock b{ color:#F3E6CC; }
+
+/* barcode */
+.posx .scanbox{ display:flex; align-items:center; gap:11px; background:var(--card-2); border:1.5px dashed var(--gold); border-radius:14px; padding:0 14px; margin-bottom:12px; }
+.posx .scanbox svg{ width:20px; height:20px; color:var(--gold-deep); flex:none; }
+.posx .scanbox input{ border:0; background:transparent; font-family:'JetBrains Mono',monospace; font-size:14px; padding:14px 0; width:100%; }
+.posx .scanbox input:focus{ outline:0; }
+
+/* item editor */
+.posx .calcrow{ display:flex; align-items:center; justify-content:space-between; padding:11px 13px; border-radius:12px; background:var(--sunk); margin-bottom:11px; }
+.posx .calcrow .ck{ font-size:11.5px; color:var(--ink-soft); font-weight:600; } .posx .calcrow .ck b{ color:var(--ink); }
+.posx .calcrow .cv{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px; color:var(--ink); }
+.posx .calcrow.gold{ background:var(--gold-soft); } .posx .calcrow.gold .cv{ color:var(--gold-deep); }
+.posx .netfield input{ background:var(--sunk); border-color:var(--rule); color:var(--ink); font-weight:600; }
+.posx .ghatprev{ font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--gold-deep); }
+.posx .chiprow{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:11px; }
+.posx .addchip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--rule); background:var(--card); color:var(--ink-soft); font-weight:600; font-size:12px; padding:8px 12px; border-radius:10px; cursor:pointer; transition:.16s var(--ease); font-family:inherit; }
+.posx .addchip:hover{ border-color:var(--gold); color:var(--gold-deep); background:var(--card-2); }
+.posx .addchip svg{ width:13px; height:13px; } .posx .addchip.more{ border-style:dashed; }
+.posx .addonitem{ display:grid; grid-template-columns:1.3fr .8fr .9fr 1fr 28px; gap:8px; align-items:center; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--rule-soft); margin-bottom:8px; }
+.posx .addonitem input{ font-size:12.5px; padding:9px 10px; border-radius:9px; border:1.5px solid var(--rule); background:var(--card); font-family:inherit; width:100%; }
+.posx .addonitem input.mono{ font-family:'JetBrains Mono',monospace; }
+.posx .addonitem .axo{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; display:flex; align-items:center; justify-content:center; } .posx .addonitem .axo:hover{ color:var(--red); } .posx .addonitem .axo svg{ width:15px; height:15px; }
+.posx .addonlabels{ display:grid; grid-template-columns:1.3fr .8fr .9fr 1fr 28px; gap:8px; padding:0 10px 2px; }
+.posx .addonlabels span{ font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.posx .photoslot{ display:flex; align-items:center; gap:12px; padding:12px; border-radius:13px; border:1.5px dashed var(--rule); background:var(--card-2); cursor:pointer; margin-top:6px; }
+.posx .photoslot:hover{ border-color:var(--gold); }
+.posx .photoslot .pi{ width:46px; height:46px; border-radius:11px; flex:none; background:var(--sunk); display:flex; align-items:center; justify-content:center; color:var(--gold-deep); overflow:hidden; }
+.posx .photoslot .pi svg{ width:22px; height:22px; } .posx .photoslot .pi img{ width:100%; height:100%; object-fit:cover; }
+.posx .photoslot .pt{ font-size:12.5px; font-weight:600; color:var(--ink-soft); } .posx .photoslot .ps{ font-size:11px; color:var(--ink-mute); margin-top:2px; }
+.posx .checkrow{ display:flex; align-items:center; gap:10px; padding:11px 0 2px; cursor:pointer; }
+.posx .checkbox{ width:20px; height:20px; border-radius:7px; border:1.5px solid var(--rule); background:var(--card-2); flex:none; display:flex; align-items:center; justify-content:center; color:transparent; transition:.16s var(--ease); }
+.posx .checkrow.on .checkbox{ background:var(--wine); border-color:var(--wine); color:#F3E6CC; }
+.posx .checkbox svg{ width:13px; height:13px; }
+.posx .checkrow .cl{ font-size:12.5px; font-weight:600; color:var(--ink-soft); } .posx .checkrow .cs{ font-size:11px; color:var(--ink-mute); }
+.posx .moremenu{ position:relative; }
+.posx .morepop{ position:absolute; top:calc(100% + 6px); left:0; background:var(--card); border:1px solid var(--rule); border-radius:13px; box-shadow:var(--sh-lg); padding:6px; z-index:12; display:grid; grid-template-columns:1fr 1fr; gap:2px; width:230px; }
+.posx .morepop button{ border:0; background:transparent; text-align:left; font-size:12.5px; font-weight:500; color:var(--ink-soft); padding:9px 11px; border-radius:9px; cursor:pointer; font-family:inherit; }
+.posx .morepop button:hover{ background:var(--card-2); color:var(--gold-deep); }
+.posx .editactions{ display:flex; gap:10px; margin-top:6px; }
+.posx .uploadbtn{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--rule); background:var(--card); color:var(--wine); font-weight:600; font-size:12px; padding:9px 12px; border-radius:10px; cursor:pointer; font-family:inherit; }
+
+/* item list */
+.posx .itemcard{ display:flex; align-items:flex-start; gap:13px; padding:14px; border-radius:16px; background:var(--card); box-shadow:var(--sh); margin-bottom:11px; border:1px solid var(--rule-soft); }
+.posx .itemcard .ith{ width:48px; height:48px; border-radius:13px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; color:var(--wine); overflow:hidden; }
+.posx .itemcard .ith svg{ width:22px; height:22px; } .posx .itemcard .ith img{ width:100%; height:100%; object-fit:cover; }
+.posx .itemcard .iti{ flex:1; min-width:0; }
+.posx .itemcard .itn{ font-weight:700; font-size:14px; letter-spacing:-.01em; }
+.posx .itemcard .itsub{ font-size:11.5px; color:var(--ink-mute); margin-top:2px; }
+.posx .itemcard .itmeta{ display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:8px; }
+.posx .itemcard .ptag{ font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:600; padding:3px 7px; border-radius:6px; border:1px solid var(--rule); color:var(--wine); background:var(--bg); }
+.posx .itemcard .wtag{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-soft); }
+.posx .itemcard .obtag{ font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:600; padding:3px 7px; border-radius:6px; color:var(--gold-deep); background:var(--gold-soft); letter-spacing:.04em; text-transform:uppercase; }
+.posx .itemcard .itr{ text-align:right; flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:9px; }
+.posx .itemcard .itt{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px; }
+.posx .itemcard .itacts{ display:flex; gap:6px; }
+.posx .minibtn{ width:30px; height:30px; border-radius:9px; border:1px solid var(--rule); background:var(--card); display:flex; align-items:center; justify-content:center; color:var(--ink-soft); cursor:pointer; }
+.posx .minibtn:hover{ background:var(--card-2); color:var(--wine); } .posx .minibtn.del:hover{ color:var(--red); border-color:#E7C4C4; } .posx .minibtn svg{ width:15px; height:15px; }
+
+/* empty + skeleton */
+.posx .empty{ display:flex; flex-direction:column; align-items:center; text-align:center; padding:30px 18px; color:var(--ink-mute); }
+.posx .empty .ring{ width:60px; height:60px; border-radius:50%; border:1.5px dashed var(--rule); display:flex; align-items:center; justify-content:center; color:var(--gold); margin-bottom:14px; }
+.posx .empty .ring svg{ width:28px; height:28px; }
+.posx .empty .et{ font-weight:700; font-size:15px; color:var(--ink-soft); } .posx .empty .es{ font-size:12.5px; margin-top:5px; max-width:230px; line-height:1.5; }
+.posx .skitem{ display:flex; align-items:center; gap:13px; padding:14px; border-radius:16px; background:var(--card); box-shadow:var(--sh); margin-bottom:11px; }
+.posx .sk{ background:linear-gradient(90deg,var(--rule-soft) 25%,#F6EFDD 50%,var(--rule-soft) 75%); background-size:200% 100%; animation:posxshimmer 1.3s infinite; border-radius:8px; }
+@keyframes posxshimmer{ 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+.posx .sk.av{ width:48px; height:48px; border-radius:13px; flex:none; }
+.posx .sk.l1{ height:12px; width:54%; } .posx .sk.l2{ height:10px; width:34%; margin-top:8px; } .posx .sk.amt{ height:14px; width:74px; }
+
+/* payment */
+.posx .splitrow{ display:grid; grid-template-columns:1.1fr 1.2fr 1fr 28px; gap:8px; align-items:center; margin-bottom:9px; }
+.posx .splitrow select, .posx .splitrow input{ font-size:13px; padding:11px 11px; border:1.5px solid var(--rule); border-radius:11px; background:var(--card-2); font-family:inherit; width:100%; }
+.posx .splitrow input.mono{ font-family:'JetBrains Mono',monospace; }
+.posx .splitrow .full{ position:relative; }
+.posx .splitrow .fullbtn{ position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; background:var(--gold-soft); color:var(--gold-deep); font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:4px 8px; border-radius:7px; cursor:pointer; font-family:inherit; }
+.posx .splitrow .axo{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; display:flex; align-items:center; justify-content:center; } .posx .splitrow .axo:hover{ color:var(--red); } .posx .splitrow .axo svg{ width:16px; height:16px; }
+.posx .splitlabels{ display:grid; grid-template-columns:1.1fr 1.2fr 1fr 28px; gap:8px; padding:0 2px 3px; }
+.posx .splitlabels span{ font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-mute); font-weight:600; }
+.posx .addsplit{ display:inline-flex; align-items:center; gap:7px; border:1px dashed var(--rule); background:var(--card-2); color:var(--wine); font-weight:600; font-size:12px; padding:9px 13px; border-radius:10px; cursor:pointer; margin-top:2px; font-family:inherit; } .posx .addsplit svg{ width:14px; height:14px; }
+.posx .paysummary{ display:flex; flex-direction:column; gap:6px; padding:12px 13px; border-radius:12px; background:var(--sunk); margin-top:12px; font-size:12.5px; }
+.posx .paysummary .pr{ display:flex; justify-content:space-between; }
+.posx .paysummary .pk{ color:var(--ink-soft); font-weight:600; } .posx .paysummary .pv{ font-family:'JetBrains Mono',monospace; font-weight:700; }
+.posx .paysummary .pv.red{ color:var(--red); } .posx .paysummary .pv.green{ color:var(--green); }
+
+/* running total rail */
+.posx .rail{ position:relative; overflow:hidden; border-radius:22px; background:var(--wine); color:#EAD8B8; box-shadow:var(--sh-wine); padding:20px; }
+.posx .rail::before{ content:""; position:absolute; top:-30%; right:-25%; width:80%; height:120%; background:radial-gradient(circle at center, rgba(181,138,58,.32), rgba(181,138,58,0) 62%); pointer-events:none; }
+.posx .rail > *{ position:relative; z-index:1; }
+.posx .rail .rh{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.posx .rail .rh .rt{ font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:#C9A96A; font-weight:700; }
+.posx .rail .rh .rc{ font-family:'JetBrains Mono',monospace; font-size:10px; color:#C9A96A; }
+.posx .rail .line{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:7px 0; }
+.posx .rail .line .lk{ font-size:12.5px; color:#D9C6A6; }
+.posx .rail .line .lk small{ display:block; font-size:10px; color:#B08F62; margin-top:2px; font-family:'JetBrains Mono',monospace; }
+.posx .rail .line .lv{ font-family:'JetBrains Mono',monospace; font-size:13.5px; font-weight:600; color:#F3E6CC; }
+.posx .rail .line .lv.minus{ color:#E8C79A; }
+.posx .rail .divr{ height:1px; background:rgba(233,212,168,.2); margin:6px 0; }
+.posx .rail .grand{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:8px 0 4px; }
+.posx .rail .grand .gk{ font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#C9A96A; font-weight:700; }
+.posx .rail .grand .gv{ font-family:'JetBrains Mono',monospace; font-size:30px; font-weight:700; letter-spacing:-.02em; color:var(--gold); line-height:1; }
+.posx .rail .grand .gv .cur{ font-size:18px; margin-right:1px; }
+.posx .rail .netpay{ display:flex; justify-content:space-between; align-items:baseline; padding:6px 0 2px; }
+.posx .rail .netpay .nk{ font-size:12px; color:#D9C6A6; } .posx .rail .netpay .nv{ font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600; color:#F3E6CC; }
+.posx .rail .bal{ display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding:12px 14px; border-radius:14px; }
+.posx .rail .bal.due{ background:rgba(138,20,20,.24); } .posx .rail .bal.cr{ background:rgba(31,106,63,.24); } .posx .rail .bal.zero{ background:rgba(233,212,168,.12); }
+.posx .rail .bal .bk{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:700; }
+.posx .rail .bal.due .bk{ color:#F0B4B4; } .posx .rail .bal.cr .bk{ color:#A6E3BF; } .posx .rail .bal.zero .bk{ color:#C9A96A; }
+.posx .rail .bal .bv{ font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:700; }
+.posx .rail .bal.due .bv{ color:#FFC9C9; } .posx .rail .bal.cr .bv{ color:#B7ECC9; } .posx .rail .bal.zero .bv{ color:#F3E6CC; }
+.posx .rail .emptyrail{ text-align:center; padding:14px 0 6px; color:#C9A96A; font-size:12.5px; line-height:1.5; }
+
+/* sticky CTA */
+.posx .ctabar{ display:flex; gap:11px; padding:14px 18px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(247,244,239,0),var(--bg) 26%); position:sticky; bottom:0; z-index:18; }
+.posx .btn{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px; border-radius:14px; padding:15px 18px; cursor:pointer; border:1.5px solid transparent; display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:54px; transition:.18s var(--ease); }
+.posx .btn svg{ width:18px; height:18px; }
+.posx .btn:active{ transform:scale(.98); } .posx .btn:disabled{ opacity:.55; cursor:not-allowed; transform:none; }
+.posx .btn-wine{ flex:1; background:var(--wine); color:#F3E6CC; box-shadow:0 8px 18px rgba(92,14,27,.24); } .posx .btn-wine:hover:not(:disabled){ background:var(--wine-soft); }
+.posx .btn-gold{ flex:1; background:var(--gold); color:#241608; box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 8px 18px rgba(150,110,40,.32); } .posx .btn-gold:hover:not(:disabled){ background:#C79A46; }
+.posx .btn-outline{ background:var(--card); color:var(--wine); border-color:var(--rule); } .posx .btn-outline:hover:not(:disabled){ background:var(--card-2); border-color:var(--wine); }
+.posx .btn.wide{ width:100%; }
+.posx .spinner{ width:17px; height:17px; border-radius:50%; border:2.4px solid rgba(36,22,8,.28); border-top-color:#241608; animation:posxspin .7s linear infinite; }
+.posx .btn-wine .spinner{ border-color:rgba(243,230,204,.3); border-top-color:#F3E6CC; }
+@keyframes posxspin{ to{ transform:rotate(360deg); } }
+
+/* success */
+.posx .done{ padding:8px 4px; max-width:560px; margin:0 auto; }
+.posx .donehero{ position:relative; overflow:hidden; border-radius:24px; background:var(--wine); color:#EAD8B8; box-shadow:var(--sh-wine); padding:26px 22px; text-align:center; }
+.posx .donehero::before{ content:""; position:absolute; top:-40%; left:50%; transform:translateX(-50%); width:120%; height:130%; background:radial-gradient(circle at center, rgba(181,138,58,.34), rgba(181,138,58,0) 60%); }
+.posx .donehero > *{ position:relative; z-index:1; }
+.posx .donecheck{ width:64px; height:64px; border-radius:50%; margin:0 auto 16px; background:var(--gold); display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(150,110,40,.4); }
+.posx .donecheck svg{ width:32px; height:32px; color:#241608; }
+.posx .donek{ font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:#C9A96A; font-weight:700; }
+.posx .donetitle{ font-size:20px; font-weight:700; color:#FFF7E8; margin:8px 0 4px; letter-spacing:-.01em; }
+.posx .doneno{ font-family:'JetBrains Mono',monospace; font-size:13px; color:#D9C6A6; }
+.posx .donetot{ font-family:'JetBrains Mono',monospace; font-size:38px; font-weight:700; color:var(--gold); letter-spacing:-.02em; margin:16px 0 6px; line-height:1; } .posx .donetot .cur{ font-size:22px; }
+.posx .donestate{ display:inline-flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:12.5px; font-weight:600; padding:7px 14px; border-radius:999px; }
+.posx .donestate.due{ background:rgba(138,20,20,.26); color:#FFC9C9; } .posx .donestate.cr{ background:rgba(31,106,63,.26); color:#B7ECC9; } .posx .donestate.zero{ background:rgba(233,212,168,.14); color:#F3E6CC; }
+.posx .doneacts{ display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:18px; }
+.posx .doneacts .btn.full3{ grid-column:1 / -1; }
+.posx .donelinks{ display:flex; flex-direction:column; gap:2px; margin-top:16px; background:var(--card); border-radius:16px; box-shadow:var(--sh); overflow:hidden; }
+.posx .donelink{ display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; border-bottom:1px solid var(--rule-soft); text-align:left; border:0; background:transparent; width:100%; font-family:inherit; }
+.posx .donelink:last-child{ border-bottom:0; } .posx .donelink:hover{ background:var(--card-2); }
+.posx .donelink .dli{ width:36px; height:36px; border-radius:11px; flex:none; background:var(--gold-soft); color:var(--gold-deep); display:flex; align-items:center; justify-content:center; } .posx .donelink .dli svg{ width:17px; height:17px; }
+.posx .donelink .dlt{ font-weight:600; font-size:13.5px; color:var(--ink); } .posx .donelink .dls{ font-size:11.5px; color:var(--ink-mute); margin-top:2px; }
+.posx .donelink .dlx{ margin-left:auto; color:var(--ink-mute); } .posx .donelink .dlx svg{ width:16px; height:16px; }
+`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+export default function POSNew() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [resumeId, setResumeId] = useState(null);
+  const [step, setStep] = useState('customer');
+  const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
+  const [customerType, setCustomerType] = useState('individual');
+  const [errors, setErrors] = useState({});
+  const [items, setItems] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState({ ...EMPTY_ITEM });
+  const [editIdx, setEditIdx] = useState(null);
+  const [barcode, setBarcode] = useState('');
+  const barcodeRef = useRef(null);
+  const finalizeKeyRef = useRef(null);
+  const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
+  const [discountMode, setDiscountMode] = useState('amount');
+  const [discountAmt, setDiscountAmt] = useState('');
+  const [discountPct, setDiscountPct] = useState('');
+  const [advanceAmount, setAdvanceAmount] = useState('');
+  const [advanceMode, setAdvanceMode] = useState('Cash');
+  const [advanceRef, setAdvanceRef] = useState('');
+  const [advanceAvailable, setAdvanceAvailable] = useState(0);
+  const [paymentDueDate, setPaymentDueDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [finalInvoice, setFinalInvoice] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [connectQ, setConnectQ] = useState('');
+  const [connectResults, setConnectResults] = useState([]);
+  const [connectedBills, setConnectedBills] = useState([]);
+  const [showConnect, setShowConnect] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+  const [customerDefaultGhat, setCustomerDefaultGhat] = useState({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [scanMsg, setScanMsg] = useState(null);
+  const [todayStat, setTodayStat] = useState(null);
+
+  // customer search
+  const [searchQ, setSearchQ] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const searchWrapRef = useRef(null);
+  const searchTimer = useRef(null);
+
+  const { user } = useAuth();
+  const { currentFirmId, isSecondFirmMode } = useSecondFirm();
+  const isAdmin = user?.role === 'admin';
+
+  // Fetch today's gold rate on mount
+  const [goldRates, setGoldRates] = useState(null);
+  useEffect(() => {
+    get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
+  }, []);
+
+  // Today stat chip
+  useEffect(() => {
+    get('/billing/today-stats').then(r => setTodayStat(r.data || r)).catch(() => {});
+  }, []);
+
+  // Close search dropdown on outside click
+  useEffect(() => {
+    const h = e => { if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) setSearchOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  // Resume an existing Draft/Estimate — load it into the form (verbatim)
+  useEffect(() => {
+    const rid = searchParams.get('resume');
+    if (!rid) return;
+    get(`/invoices/${rid}`).then(r => {
+      const inv = r.data || r;
+      setResumeId(inv.id);
+      setCustomer({
+        prefix: inv.customer_prefix || '', name: inv.customer_name || '',
+        father_name: inv.customer_father_name || '', whatsapp: inv.customer_whatsapp || '',
+        phone: inv.customer_phone || '', address: inv.customer_address || '',
+        city: inv.customer_city || '', state: inv.customer_state || 'Gujarat',
+        village: inv.customer_village || '', pincode: inv.customer_pincode || '',
+        aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
+        gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
+      });
+      if (inv.customer_gstin) setCustomerType('firm');
+      if (inv.items?.length) {
+        setItems(inv.items.map(i => calcItem({
+          ...EMPTY_ITEM, ...i,
+          gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
+          net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
+          making_charge_rate: String(i.making_charge_rate || ''),
+          ghat_value: i.ghat_value != null ? String(i.ghat_value) : '',
+        }, taxMode)));
+      }
+      if (inv.discount_amount) setDiscountAmt(String(inv.discount_amount));
+      if (inv.discount_percent) { setDiscountMode('percent'); setDiscountPct(String(inv.discount_percent)); }
+      if (inv.advance_amount) setAdvanceAmount(String(inv.advance_amount));
+      if (inv.notes) setNotes(inv.notes);
+      setStep('items');
+      toast.success(`Resuming ${inv.status} — add more items then save`);
+    }).catch(() => toast.error('Could not load invoice to resume'));
+  }, []); // eslint-disable-line
+
+  // Auto-fill metal rate when purity changes (verbatim)
+  useEffect(() => {
+    if (!goldRates || !editing.purity) return;
+    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const rate = purityMap[editing.purity];
+    if (rate) setEditing(p => ({ ...p, metal_rate: String(rate) }));
+  }, [editing.purity, goldRates]); // eslint-disable-line
+
+  // Auto-apply customer default ghat when purity changes on new items (verbatim)
+  useEffect(() => {
+    if (editIdx !== null) return;
+    if (!editing.purity) return;
+    const def = customerDefaultGhat[editing.purity];
+    if (def) setEditing(p => ({ ...p, ghat_type: def.type, ghat_value: String(def.value) }));
+    else setEditing(p => ({ ...p, ghat_type: null, ghat_value: '' }));
+  }, [editing.purity, customerDefaultGhat]); // eslint-disable-line
+
+  // Auto-draft (verbatim)
+  const { clearDraft } = useAutoDraft(
+    'pos',
+    user?.id,
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, editing, showForm },
+    (saved) => {
+      if (saved.customer) setCustomer(saved.customer);
+      if (saved.items?.length) setItems(saved.items);
+      if (saved.payments?.length) setPayments(saved.payments);
+      if (saved.discountMode) setDiscountMode(saved.discountMode);
+      if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
+      if (saved.discountPct !== undefined) setDiscountPct(saved.discountPct);
+      if (saved.advanceAmount !== undefined) setAdvanceAmount(saved.advanceAmount);
+      if (saved.advanceMode) setAdvanceMode(saved.advanceMode);
+      if (saved.advanceRef !== undefined) setAdvanceRef(saved.advanceRef);
+      if (saved.notes !== undefined) setNotes(saved.notes);
+      if (saved.step && saved.step !== 'done') setStep(saved.step);
+      if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
+      if (saved.editing) setEditing(saved.editing);
+      if (saved.showForm) setShowForm(true);
+    },
+    { enabled: step !== 'done' }
+  );
+
+  // Net weight auto-calc (verbatim)
+  useEffect(() => {
+    const g = parseFloat(editing.gross_weight) || 0, l = parseFloat(editing.less_weight) || 0;
+    const nw = Math.max(0, g - l).toFixed(3);
+    if (nw !== editing.net_weight) setEditing(p => ({ ...p, net_weight: nw }));
+  }, [editing.gross_weight, editing.less_weight]); // eslint-disable-line
+
+  // Totals (verbatim)
+  const subtotal = items.reduce((s, i) => s + (i.total_value - i.cgst_amount - i.sgst_amount), 0);
+  const buyerStateCode = (customer.gstin && customer.gstin.length >= 2)
+    ? customer.gstin.substring(0, 2)
+    : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === customer.state)?.[0] || SELLER_STATE_CODE);
+  const taxMode = isSecondFirmMode ? 'none' : (buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst');
+  const cgstT = items.reduce((s, i) => s + (i.cgst_amount || 0), 0);
+  const sgstT = items.reduce((s, i) => s + (i.sgst_amount || 0), 0);
+  const igstT = items.reduce((s, i) => s + (i.igst_amount || 0), 0);
+  const isB2B = !!customer.gstin && GSTIN_REGEX.test(customer.gstin);
+  const gross = items.reduce((s, i) => s + i.total_value, 0);
+  const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
+  const advance = parseFloat(advanceAmount) || 0;
+  const afterDiscount = Math.max(0, gross - discount);
+  const roundOff = Math.round(afterDiscount) - afterDiscount;
+  const grandTotal = Math.round(afterDiscount);
+  const netPayable = Math.max(0, grandTotal - advance);
+  const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const balanceDue = Math.max(0, netPayable - totalPaid);
+
+  // Duplicate WhatsApp check (verbatim)
+  const [dupCustomer, setDupCustomer] = useState(null);
+  useEffect(() => {
+    const w = customer.whatsapp;
+    if (!/^\d{10}$/.test(w)) { setDupCustomer(null); return; }
+    let cancelled = false;
+    get(`/billing/customer-search?q=${w}`).then(r => {
+      if (cancelled) return;
+      const results = r.data || r;
+      const match = Array.isArray(results) ? results.find(c => c.contact === w && c.id !== selectedCustomerId) : null;
+      setDupCustomer(match || null);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [customer.whatsapp, selectedCustomerId]); // eslint-disable-line
+
+  // Re-classify tax on all items when buyer state changes (verbatim)
+  useEffect(() => {
+    if (!items.length) return;
+    setItems(prev => prev.map(it => calcItem(it, taxMode)));
+  }, [taxMode]); // eslint-disable-line
+
+  // Validation (verbatim)
+  const validate = () => {
+    const e = {};
+    if (customerType === 'firm') {
+      if (!customer.business_name?.trim()) e.business_name = 'Business name required';
+      if (!customer.gstin?.trim()) e.gstin = 'GSTIN required for firm billing';
+    } else {
+      if (!customer.name.trim()) e.name = 'Required';
+    }
+    if (customer.whatsapp.trim() && !/^\d{10}$/.test(customer.whatsapp)) e.whatsapp = '10 digits';
+    if (customer.phone && !/^\d{10}$/.test(customer.phone)) e.phone = '10 digits';
+    if (customer.pincode.trim() && !/^\d{6}$/.test(customer.pincode)) e.pincode = '6 digits';
+    if (customer.aadhar && !/^\d{12}$/.test(customer.aadhar.replace(/\s/g, ''))) e.aadhar = '12 digits';
+    if (customer.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(customer.pan.toUpperCase())) e.pan = 'ABCDE1234F';
+    if (customer.gstin && !GSTIN_REGEX.test(customer.gstin.toUpperCase())) e.gstin = 'Invalid GSTIN format';
+    setErrors(e); return !Object.keys(e).length;
+  };
+
+  const goStep = ns => {
+    if (step === 'customer' && ns !== 'customer') { if (!validate()) { toast.error('Fix customer details'); return; } }
+    if (ns === 'payment' && !items.length) { toast.error('Add items first'); return; }
+    setStep(ns);
+  };
+
+  // customer search
+  const runSearch = useCallback(async (v) => {
+    if (v.length < 2) { setSearchResults([]); return; }
+    setSearchLoading(true);
+    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setSearchResults(r.data || r || []); setSearchOpen(true); }
+    catch { setSearchResults([]); } finally { setSearchLoading(false); }
+  }, []);
+
+  const selectCustomer = c => {
+    setCustomer({
+      prefix: c.prefix || '', name: c.name || '', father_name: c.father_name || '',
+      whatsapp: c.contact || '', phone: '', address: c.address || '',
+      city: c.city || '', state: c.state || 'Gujarat', village: c.village || '',
+      pincode: c.pincode || '',
+      aadhar: user?.role === 'admin' ? (c.aadhar || '') : '',
+      pan: user?.role === 'admin' ? (c.pan || '') : '',
+      gstin: c.gstin || '', business_name: c.business_name || '', community: c.community || '',
+    });
+    if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
+    setSelectedCustomerId(c.id);
+    setCustomerDefaultGhat(c.default_wastage || {});
+    setErrors({});
+    setSearchQ(''); setSearchOpen(false); setSearchResults([]);
+    toast.success(`Loaded ${c.name}${Object.keys(c.default_wastage || {}).length ? ' · Ghat defaults loaded' : ''}`);
+  };
+
+  const walkIn = () => {
+    setCustomer({ ...EMPTY_CUSTOMER, name: 'Walk-in Customer' });
+    setCustomerType('individual'); setSelectedCustomerId(null); setErrors({});
+    setStep('items');
+  };
+
+  // pincode autofill
+  const onPincode = (val) => {
+    const pin = val.replace(/\D/g, '').slice(0, 6);
+    setCustomer(p => ({ ...p, pincode: pin }));
+    if (pin.length === 6) {
+      get(`/billing/pincode/${pin}`).then(r => {
+        const d = r.data || r;
+        setCustomer(p => ({ ...p, city: d.city || p.city, village: d.village || d.district || p.village, state: d.state || p.state }));
+      }).catch(() => {});
+    }
+  };
+  const onCity = (val) => {
+    setCustomer(p => ({ ...p, city: val, village: getDistrictForCity(val) || p.village }));
+  };
+  const onGstin = (val) => {
+    const g = val.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+    setCustomer(p => {
+      const st = g.length >= 2 ? (GSTIN_STATE_MAP[g.substring(0, 2)] || p.state) : p.state;
+      return { ...p, gstin: g, state: st };
+    });
+  };
+  const changeCustomerType = (t) => {
+    setCustomerType(t);
+    if (t === 'individual') setCustomer(p => ({ ...p, gstin: '', business_name: '' }));
+    setErrors({});
+  };
+
+  // Barcode (verbatim behaviour)
+  const [scanning, setScanning] = useState(false);
+  const scanBarcode = async e => {
+    if (e) e.preventDefault();
+    if (!barcode.trim() || scanning) return;
+    setScanning(true); setScanMsg(null);
+    try {
+      const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') }, taxMode)]);
+      setScanMsg({ ok: true, text: 'Added from stock' }); toast.success('Added from stock');
+    } catch (err) {
+      if (err?.response?.status === 404) { setScanMsg({ ok: false, text: `Tag ${barcode.trim()} not found in stock` }); toast.error('Barcode not found in stock'); }
+      else { setScanMsg({ ok: false, text: 'Error scanning barcode — try again' }); toast.error('Error scanning barcode — try again'); }
+    } finally { setScanning(false); setBarcode(''); barcodeRef.current?.focus(); }
+  };
+
+  // Addons (verbatim)
+  const addAddon = t => {
+    const c = ADDON_TYPES.find(a => a.type === t);
+    setEditing(p => {
+      const addons = [...p.addons, { ...EMPTY_ADDON, addon_type: t, label: t, quantity: c.hasQty ? 1 : 0, rate: c.defaultRate, amount: c.defaultRate || 0 }];
+      return { ...p, addons, hsn: computeHSN(p.purity, addons) };
+    });
+    setMoreOpen(false);
+  };
+  const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
+  const rmAddon = i => setEditing(p => { const addons = p.addons.filter((_, j) => j !== i); return { ...p, addons, hsn: computeHSN(p.purity, addons) }; });
+
+  const onPurity = (v) => setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) }));
+
+  // Item image upload (verbatim)
+  const uploadItemImage = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
+    const toastId = toast.loading('Compressing image...');
+    let compressed = file;
+    try { compressed = await imageCompression(file, { maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false }); }
+    catch { toast.loading('Compression failed, uploading original...', { id: toastId }); }
+    try {
+      toast.loading('Uploading to cloud...', { id: toastId });
+      const formData = new FormData();
+      formData.append('file', new File([compressed], file.name, { type: file.type }));
+      const res = await postFormData('/upload', formData);
+      const data = res.data || res;
+      setEditing(p => ({ ...p, item_image: data.url || data.filename }));
+      toast.success('Invoice photo uploaded', { id: toastId });
+    } catch (err) { toast.error(err?.sanitizedMessage || err?.response?.data?.detail || 'Failed to upload photo', { id: toastId }); }
+  };
+
+  // Items (verbatim)
+  const saveItem = () => {
+    const c = calcItem(editing, taxMode);
+    if (!c.description.trim()) { toast.error('Enter item name'); return; }
+    if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
+    if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
+    if (parseFloat(c.net_weight) <= 0) { toast.error('Net weight must be > 0'); return; }
+    if (editIdx !== null) { setItems(p => p.map((x, i) => i === editIdx ? c : x)); toast.success('Updated'); }
+    else { setItems(p => [...p, c]); toast.success('Added'); }
+    setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false);
+  };
+  const editItem = (i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); };
+  const rmItem = (i) => setItems(p => p.filter((_, j) => j !== i));
+
+  // Payments (verbatim)
+  const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
+  const rmPay = i => setPayments(p => p.filter((_, j) => j !== i));
+  const setPay = (i, f, v) => setPayments(p => p.map((x, j) => j === i ? { ...x, [f]: v } : x));
+  const fillPay = i => { const other = payments.reduce((s, p, j) => j === i ? s : s + (parseFloat(p.amount) || 0), 0); setPay(i, 'amount', Math.max(0, netPayable - other).toString()); };
+
+  const nn = v => Math.max(0, parseFloat(v) || 0);
+  const buildItems = () => items.map(i => ({
+    description: i.description, sub_description: i.sub_description, huid: isSecondFirmMode ? null : i.huid,
+    qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
+    gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
+    metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
+    making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
+    making_charge_amount: nn(i.making_charge_amount),
+    addons: (i.addons || []).map(a => ({
+      addon_type: a.addon_type, label: a.label || null,
+      quantity: Math.max(0, parseInt(a.quantity) || 0),
+      weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
+    })),
+    addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: 0,
+    ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
+    cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
+    total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
+    is_unstock: i.is_unstock || false, item_image: i.item_image || null, barcode: i.barcode || null,
+  }));
+
+  const buildPayload = (withStatus) => ({
+    customer_id: selectedCustomerId || null,
+    customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
+    customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+    customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
+    customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
+    customer_address: customer.address || null, customer_city: customer.city || null,
+    customer_state: customer.state || null, customer_village: customer.village || null,
+    customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
+    customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+    customer_community: customer.community || null,
+    items: buildItems(),
+    subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
+    tax_details: isSecondFirmMode
+      ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
+      : taxMode === 'igst'
+        ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+        : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+    customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
+    customer_business_name: customer.business_name || null,
+    is_b2b: isB2B,
+    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+    place_of_supply_code: buyerStateCode,
+    grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+    advance_payment_method: advance > 0 ? advanceMode : null,
+    advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
+    payment_due_date: paymentDueDate || null,
+    payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
+    balance_due: balanceDue, notes: notes || null,
+    firm_id: currentFirmId,
+    ...(withStatus ? { status: 'Draft' } : {}),
+  });
+
+  // Checkout (verbatim)
+  const checkout = async () => {
+    if (submitting) return;
+    if (!items.length) { toast.error('No items'); return; }
+    if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
+    setSubmitting(true);
+    try {
+      const payload = buildPayload(true);
+      let invoiceId = resumeId;
+      if (resumeId) { await put(`/invoices/${resumeId}`, payload); }
+      else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; }
+      if (!finalizeKeyRef.current) {
+        finalizeKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+      }
+      const fr = await apiClient.put(
+        `/invoices/${invoiceId}/finalize?firm_id=${encodeURIComponent(getApiFirmId())}`,
+        {},
+        { headers: { 'Idempotency-Key': finalizeKeyRef.current } }
+      );
+      const f = fr.data || fr;
+      finalizeKeyRef.current = null;
+      setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
+    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
+    finally { setSubmitting(false); }
+  };
+
+  // Save as Estimate (verbatim)
+  const saveEstimate = async () => {
+    if (submitting) return;
+    if (!items.length) { toast.error('No items'); return; }
+    if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
+    setSubmitting(true);
+    try {
+      const payload = buildPayload(false);
+      let invoiceId = resumeId;
+      if (resumeId) { await put(`/invoices/${resumeId}`, payload); await put(`/invoices/${resumeId}/to-estimate`); }
+      else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; await put(`/invoices/${invoiceId}/to-estimate`); }
+      toast.success('Estimate updated — go to Pending Bills to finalize');
+      reset();
+      navigate('/gst-queue');
+    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
+    finally { setSubmitting(false); }
+  };
+
+  const API = process.env.REACT_APP_BACKEND_URL;
+  const openPDF = () => {
+    if (!finalInvoice?.id) return;
+    const fid = getApiFirmId(), ftok = getApiFirmToken();
+    const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+    window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
+  };
+  const openCert = i => {
+    if (!finalInvoice?.id) return;
+    const fid = getApiFirmId(), ftok = getApiFirmToken();
+    const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
+    window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
+  };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
+
+  const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
+  const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
+
+  // ─── derived render helpers ───
+  const editingCalc = calcItem(editing, taxMode);
+  const goldChange = goldRates?.change_from_yesterday || 0;
+  const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
+  const docLabel = isSecondFirmMode ? 'Estimate' : 'Tax invoice';
+  const totalNet = items.reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
+  const railBalance = netPayable - totalPaid;
+  const railBalRounded = Math.round(railBalance);
+
+  // ═══ DONE SCREEN ═══
+  if (step === 'done') {
+    const f = finalInvoice || {};
+    const bal = (f.balance_due != null) ? f.balance_due : balanceDue;
+    const balState = Math.round(bal) > 0 ? 'due' : (Math.round(bal) < 0 ? 'cr' : 'zero');
+    return (
+      <div className="posx">
+        <style>{STYLES}</style>
+        <header className="apphead">
+          <button className="iconbtn press" onClick={reset} aria-label="New bill"><ArrowLeft /></button>
+          <div className="htitle">
+            <div className="h">Bill complete</div>
+            <div className="m">
+              <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
+              <span className="doc">{isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated'}</span>
+            </div>
+          </div>
+        </header>
+        <div className="body">
+          <div className="stepcontent">
+            <div className="done">
+              <div className="donehero">
+                <div className="donecheck"><CheckCircle /></div>
+                <div className="donek">{isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated'}</div>
+                <div className="donetitle">{isSecondFirmMode ? 'Estimate' : 'Invoice'} {f.invoice_number || ''}</div>
+                <div className="doneno">{f.customer_name || customer.name} · {items.length} item{items.length === 1 ? '' : 's'} · {totalNet.toFixed(3)} g net</div>
+                <div className="donetot"><span className="cur">₹</span>{fmtINR(f.grand_total != null ? f.grand_total : grandTotal)}</div>
+                <div>
+                  <span className={`donestate ${balState}`}>
+                    {balState === 'due' ? `Balance due ₹${fmtINR(Math.abs(bal))}` : balState === 'cr' ? `Advance credit ₹${fmtINR(Math.abs(bal))}` : 'Settled in full'}
+                  </span>
+                </div>
+                <div className="doneacts">
+                  <button className="btn btn-gold" onClick={openPDF}><Printer />Print</button>
+                  <button className="btn btn-outline" onClick={openPDF}><Share2 />Share</button>
+                  <button className="btn btn-wine full3" onClick={reset}><Plus />New bill</button>
+                </div>
+              </div>
+              <div className="donelinks">
+                <button className="donelink" onClick={() => openCert(0)}>
+                  <span className="dli"><FileText /></span>
+                  <div><div className="dlt">Per-item certificates</div><div className="dls">Hallmark / diamond certs for each piece</div></div>
+                  <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                </button>
+                <button className="donelink" onClick={() => setShowConnect(s => !s)}>
+                  <span className="dli"><Link2 /></span>
+                  <div><div className="dlt">Connect another bill</div><div className="dls">Club with an existing invoice for {(customer.name || 'this customer').split(' ')[0]}</div></div>
+                  <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                </button>
+              </div>
+              {showConnect && (
+                <div className="card" style={{ marginTop: 12 }}>
+                  <div className="searchwrap">
+                    <div className="searchbox">
+                      <Search />
+                      <input value={connectQ} onChange={e => { setConnectQ(e.target.value); searchConnect(e.target.value); }} placeholder="Search invoice number or name" />
+                    </div>
+                    {connectResults.length > 0 && (
+                      <div className="results">
+                        {connectResults.map(b => (
+                          <div key={b.id} className="resrow" onClick={() => connectBill(b.id)}>
+                            <div className="rav">{initial(b.customer_name)}</div>
+                            <div><div className="rn">{b.customer_name}</div><div className="rm">{b.invoice_number}</div></div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {connectedBills.length > 0 && (
+                    <div className="fhint">Connected: {connectedBills.map(b => b.invoice_number).join(', ')}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ MAIN (steps) ═══
+  const stepMeta = [
+    { key: 'customer', n: 1, t: 'Customer' },
+    { key: 'items', n: 2, t: 'Items' },
+    { key: 'payment', n: 3, t: 'Payment' },
+  ];
+  const stepIdx = stepMeta.findIndex(s => s.key === step);
+
+  return (
+    <div className="posx">
+      <style>{STYLES}</style>
+
+      {/* hidden — fetches advance balance and prefills advanceAmount, exactly like POS.js */}
+      {selectedCustomerId && (
+        <div style={{ display: 'none' }}>
+          <CustomerMini360 customerId={selectedCustomerId} onAdvanceFound={(amt) => { setAdvanceAvailable(amt); setAdvanceAmount(amt.toString()); }} />
+        </div>
+      )}
+
+      <header className="apphead">
+        <button className="iconbtn press" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft /></button>
+        <div className="htitle">
+          <div className="h">New bill</div>
+          <div className="m">
+            <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
+            <span className="doc">{docLabel}</span>
+          </div>
+        </div>
+        <div className="spacer" />
+        {todayStat && (
+          <div className="statchip">
+            <span className="k">Today</span>
+            <span className="v"><b>{todayStat.today_count ?? 0}</b> bills · ₹{fmtINR(todayStat.today_amount || 0)}</span>
+          </div>
+        )}
+      </header>
+
+      <div className="steps">
+        {stepMeta.map((s, i) => (
+          <div key={s.key}
+            className={`stepseg${step === s.key ? ' active' : i < stepIdx ? ' done' : ''}`}
+            onClick={() => { if (i < stepIdx) setStep(s.key); else if (i > stepIdx) goStep(s.key); }}>
+            <span className="n">{i < stepIdx ? <Check /> : s.n}</span>
+            <span className="t">{s.t}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="body">
+        <div className="stepcontent">
+
+          {/* ───────── STEP 1 · CUSTOMER ───────── */}
+          {step === 'customer' && (
+            <>
+              <div className="card">
+                <div className="searchwrap" ref={searchWrapRef}>
+                  <div className="searchbox">
+                    <Search />
+                    <input value={searchQ}
+                      onChange={e => { setSearchQ(e.target.value); clearTimeout(searchTimer.current); searchTimer.current = setTimeout(() => runSearch(e.target.value), 300); }}
+                      onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
+                      placeholder="Find customer by name or phone" />
+                    {searchLoading && <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} />}
+                  </div>
+                  {searchOpen && searchResults.length > 0 && (
+                    <div className="results">
+                      {searchResults.map(c => (
+                        <div key={c.id} className="resrow" onClick={() => selectCustomer(c)}>
+                          <div className="rav">{initial(c.name)}</div>
+                          <div><div className="rn">{c.name}</div><div className="rm">{c.contact}{c.city ? ` · ${c.city}` : ''}</div></div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="walk">
+                  <div className="wt"><b>Walk-in customer?</b> Just a name, no ID needed.</div>
+                  <button onClick={walkIn}>Quick walk-in</button>
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="sec-h">
+                  <h3>Customer details</h3>
+                  <div className="pillrow sm">
+                    <button className={customerType === 'individual' ? 'on' : ''} onClick={() => changeCustomerType('individual')}>Individual</button>
+                    <button className={customerType === 'firm' ? 'on' : ''} onClick={() => changeCustomerType('firm')}>Firm · GST</button>
+                  </div>
+                </div>
+
+                {dupCustomer && (
+                  <div className="dupbox">
+                    <Info />
+                    <div>
+                      <div className="dt">This WhatsApp already belongs to <b>{dupCustomer.name}</b>{dupCustomer.city ? ` · ${dupCustomer.city}` : ''}. Use the existing customer?</div>
+                      <div className="da">
+                        <button className="linkbtn solid" onClick={() => selectCustomer(dupCustomer)}>Use {(dupCustomer.name || '').split(' ')[0]}</button>
+                        <button className="linkbtn" onClick={() => setDupCustomer(null)}>Keep new</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {customerType === 'firm' && (
+                  <>
+                    <div className={`field${errors.business_name ? ' err' : ''}`}>
+                      <label>Business / legal name <span className="req">*</span></label>
+                      <input value={customer.business_name} onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value }))} placeholder="Registered firm name" />
+                      {errors.business_name && <div className="ferr"><AlertTriangle />{errors.business_name}</div>}
+                    </div>
+                    <div className={`field${errors.gstin ? ' err' : ''}`}>
+                      <label>GSTIN</label>
+                      <input className="mono" value={customer.gstin} maxLength={15} onChange={e => onGstin(e.target.value)} placeholder="15-character GSTIN" />
+                      <div>
+                        <span className={`gstbadge${taxMode === 'igst' ? ' inter' : ''}`}>
+                          {taxMode === 'igst' ? 'IGST 3%' : 'CGST + SGST 3%'} · {GSTIN_STATE_MAP[buyerStateCode] || customer.state || 'Gujarat'}
+                        </span>
+                      </div>
+                      {errors.gstin && <div className="ferr"><AlertTriangle />{errors.gstin}</div>}
+                    </div>
+                    {taxMode === 'igst' && (
+                      <div className="banner amber"><AlertTriangle /><div><b>Inter-state sale.</b> Buyer is in {GSTIN_STATE_MAP[buyerStateCode] || customer.state}. IGST 3% applies instead of CGST + SGST.</div></div>
+                    )}
+                  </>
+                )}
+
+                {customerType !== 'firm' && (
+                  <>
+                    <div className={`field${errors.name ? ' err' : ''}`}>
+                      <label>Name <span className="req">*</span></label>
+                      <div className="prefsel">
+                        <select value={customer.prefix} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))}>
+                          <option value="">Title</option>
+                          {PREFIXES.map(x => <option key={x} value={x}>{x}</option>)}
+                        </select>
+                        <input value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))} placeholder="Customer name" />
+                      </div>
+                      {errors.name && <div className="ferr"><AlertTriangle />Customer name is required</div>}
+                    </div>
+                    <div className="grid2">
+                      <div className="field"><label>Father's name</label><input value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Father / husband" /></div>
+                      <div className="field"><label>Community</label>
+                        <select value={customer.community} onChange={e => setCustomer(p => ({ ...p, community: e.target.value }))}>
+                          <option value="">Select</option>
+                          {COMMUNITIES.map(x => <option key={x} value={x}>{x}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="grid2">
+                  <div className={`field${errors.whatsapp ? ' err' : ''}`}>
+                    <label>WhatsApp</label>
+                    <input className="mono" type="tel" inputMode="numeric" maxLength={10} value={customer.whatsapp} onChange={e => setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="10-digit number" />
+                    {errors.whatsapp && <div className="ferr"><AlertTriangle />Enter a valid 10-digit number</div>}
+                  </div>
+                  <div className={`field${errors.phone ? ' err' : ''}`}>
+                    <label>Other phone</label>
+                    <input className="mono" type="tel" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="Landline / alt" />
+                    {errors.phone && <div className="ferr"><AlertTriangle />{errors.phone}</div>}
+                  </div>
+                </div>
+
+                <div className="field"><label>Address</label><input value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} placeholder="House / street" /></div>
+                <div className="grid2">
+                  <div className="field"><label>Village / town</label><input value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} placeholder="Area" /></div>
+                  <div className={`field${errors.pincode ? ' err' : ''}`}>
+                    <label>Pincode</label>
+                    <input className="mono" type="tel" inputMode="numeric" maxLength={6} value={customer.pincode} onChange={e => onPincode(e.target.value)} placeholder="6 digits" />
+                    {errors.pincode ? <div className="ferr"><AlertTriangle />6 digits</div> : <div className="fhint">City auto-fills on the 6th digit</div>}
+                  </div>
+                </div>
+                <div className="grid2">
+                  <div className="field"><label>City</label>
+                    <input list="posx-cities" value={customer.city} onChange={e => onCity(e.target.value)} placeholder="City" />
+                    <datalist id="posx-cities">{ALL_CITIES.slice(0, 400).map(c => <option key={c} value={c} />)}</datalist>
+                  </div>
+                  <div className="field"><label>State</label>
+                    <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))}>
+                      {STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                {/* role gate — Aadhaar/PAN admin only */}
+                {customerType !== 'firm' && (isAdmin ? (
+                  <div className="grid2">
+                    <div className={`field${errors.aadhar ? ' err' : ''}`}>
+                      <label>Aadhaar <span className="adm">Admin</span></label>
+                      <input className="mono" maxLength={14} value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value }))} placeholder="12-digit" />
+                      {errors.aadhar && <div className="ferr"><AlertTriangle />{errors.aadhar}</div>}
+                    </div>
+                    <div className={`field${errors.pan ? ' err' : ''}`}>
+                      <label>PAN <span className="adm">Admin</span></label>
+                      <input className="mono" maxLength={10} value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase() }))} placeholder="ABCDE1234F" />
+                      {errors.pan && <div className="ferr"><AlertTriangle />{errors.pan}</div>}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="banner amber"><Info /><div>Aadhaar &amp; PAN are hidden for staff. Ask an admin to record KYC.</div></div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* ───────── STEP 2 · ITEMS ───────── */}
+          {step === 'items' && (
+            <>
+              <div className="ratestrip">
+                <div className="ru"><div className="rk">24K · 999</div><div className="rv">₹{fmtINR(goldRates?.rate_24k || 0)}<small>/g</small></div></div>
+                <div className="rsep" />
+                <div className="ru"><div className="rk">22K · 916</div><div className="rv">₹{fmtINR(goldRates?.rate_22k || 0)}<small>/g</small>{goldChange !== 0 && <span className={`rd ${goldUp ? 'up' : 'down'}`}>{goldUp ? '▲' : '▼'}{fmtINR(Math.abs(goldChange))}</span>}</div></div>
+                <div className="rsep" />
+                <div className="ru"><div className="rk">18K · 750</div><div className="rv">₹{fmtINR(goldRates?.rate_18k || 0)}<small>/g</small></div></div>
+                <div className="rlock">{goldRates?.last_updated ? `Locked ${new Date(goldRates.last_updated).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Rate not set'}<br /><b>{goldRates?.market_name || 'Junagadh'}</b></div>
+              </div>
+
+              <form onSubmit={scanBarcode}>
+                <div className="scanbox">
+                  <ScanLine />
+                  <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan tag · NAV-26-xxxxxxxx" />
+                </div>
+              </form>
+              {scanMsg && <div className="ferr" style={{ margin: '-6px 2px 12px', color: scanMsg.ok ? 'var(--green)' : 'var(--red)' }}>{scanMsg.ok ? <CheckCircle style={{ width: 14, height: 14 }} /> : <AlertTriangle />}{scanMsg.text}</div>}
+
+              {/* item editor */}
+              <div className="card">
+                <div className="sec-h"><h3>{editIdx !== null ? 'Edit item' : 'Add item'}</h3><span className="hint">HSN auto · rate from live gold</span></div>
+                <div className="field"><label>Item name <span className="req">*</span></label><input value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} placeholder="e.g. Rajwadi bridal set" /></div>
+                <div className="field"><label>Sub-description</label><input value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} placeholder="Design / setting notes" /></div>
+                <div className="grid3">
+                  <div className="field"><label>Purity</label>
+                    <select value={editing.purity} onChange={e => onPurity(e.target.value)}>{PURITY_OPTIONS.map(x => <option key={x} value={x}>{x}</option>)}</select>
+                  </div>
+                  <div className="field"><label>Qty</label><input className="mono" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} /></div>
+                  <div className="field"><label>HSN</label><input className="mono" value={editing.hsn} disabled={isSecondFirmMode} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} /></div>
+                </div>
+                <div className="grid3">
+                  <div className="field"><label>Rate/g <span className="req">*</span></label><input className="mono" type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} /></div>
+                  <div className="field"><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
+                  <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
+                </div>
+                <div className="field netfield mb0"><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly /></div>
+
+                <div className="sec-h" style={{ marginTop: 14 }}>
+                  <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Ghat / wastage</h4>
+                  <div className={`checkrow${editing.ghat_type ? ' on' : ''}`} onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type ? null : 'weight', ghat_value: p.ghat_type ? '' : p.ghat_value }))}>
+                    <span className="checkbox"><Check /></span><span className="cl">{editing.ghat_type ? 'On' : 'Off'}</span>
+                  </div>
+                </div>
+                {editing.ghat_type && (
+                  <div className="grid2">
+                    <div className="field"><label>Charge by</label>
+                      <div className="pillrow sm">
+                        <button className={editing.ghat_type === 'weight' ? 'on' : ''} onClick={() => setEditing(p => ({ ...p, ghat_type: 'weight' }))}>Weight · g</button>
+                        <button className={editing.ghat_type === 'amount' ? 'on' : ''} onClick={() => setEditing(p => ({ ...p, ghat_type: 'amount' }))}>Amount · ₹</button>
+                      </div>
+                    </div>
+                    <div className="field"><label>{editing.ghat_type === 'amount' ? 'Wastage (₹)' : 'Wastage (g)'}</label>
+                      <input className="mono" type="number" value={editing.ghat_value} onChange={e => setEditing(p => ({ ...p, ghat_value: e.target.value }))} />
+                      <div className="fhint">Adds <span className="ghatprev">= ₹{fmtINR(editingCalc.ghat_amount)}</span></div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="field"><label>Making charge</label>
+                  <div className="grid2">
+                    <div className="pillrow sm">
+                      <button className={editing.making_charge_type === 'Fixed' ? 'on' : ''} onClick={() => setEditing(p => ({ ...p, making_charge_type: 'Fixed' }))}>Fixed ₹</button>
+                      <button className={editing.making_charge_type === '/g' ? 'on' : ''} onClick={() => setEditing(p => ({ ...p, making_charge_type: '/g' }))}>Per-g</button>
+                      <button className={editing.making_charge_type === '%' ? 'on' : ''} onClick={() => setEditing(p => ({ ...p, making_charge_type: '%' }))}>%</button>
+                    </div>
+                    <input className="mono" type="number" value={editing.making_charge_rate} onChange={e => setEditing(p => ({ ...p, making_charge_rate: e.target.value }))} placeholder={editing.making_charge_type === '%' ? 'e.g. 12' : editing.making_charge_type === '/g' ? '₹ / gram' : '₹ total'} />
+                  </div>
+                </div>
+
+                <div className="addonzone">
+                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-soft)' }}>Additional charges / add-ons</label>
+                  <div className="chiprow" style={{ marginTop: 8 }}>
+                    {ADDON_QUICK.map(t => <button key={t} className="addchip" onClick={() => addAddon(t)}><Plus />{t}</button>)}
+                    <div className="moremenu">
+                      <button className="addchip more" onClick={() => setMoreOpen(o => !o)}><Plus />More charges<ChevronDown /></button>
+                      {moreOpen && <div className="morepop">{ADDON_MORE.map(t => <button key={t} onClick={() => addAddon(t)}>{t}</button>)}</div>}
+                    </div>
+                  </div>
+                  {editing.addons.length > 0 && (
+                    <>
+                      <div className="addonlabels"><span>Charge</span><span>Qty</span><span>Weight</span><span>Amount ₹</span><span /></div>
+                      {editing.addons.map((a, i) => (
+                        <div className="addonitem" key={i}>
+                          <input value={a.label} onChange={e => updateAddon(i, 'label', e.target.value)} placeholder="Charge" />
+                          <input className="mono" type="number" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="1" />
+                          <input className="mono" type="number" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="0.000" />
+                          <input className="mono" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="0" />
+                          <button className="axo" onClick={() => rmAddon(i)}><X /></button>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+
+                {!isSecondFirmMode && (
+                  <div className="field" style={{ marginTop: 11 }}><label>HUID</label><input className="mono" maxLength={editing.qty > 1 ? undefined : 6} value={editing.huid} onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase() }))} placeholder="6-char BIS code" /></div>
+                )}
+
+                <div className="photoslot" onClick={() => document.getElementById('posx-photo')?.click()}>
+                  <div className="pi">{editing.item_image ? <img src={editing.item_image} alt="" /> : <Camera />}</div>
+                  <div style={{ flex: 1 }}><div className="pt">{editing.item_image ? 'Photo attached' : 'Add item photo'}</div><div className="ps">Camera or pick from gallery</div></div>
+                  <button className="uploadbtn" onClick={(e) => { e.stopPropagation(); setPickerOpen(true); }}><Images style={{ width: 14, height: 14 }} />Gallery</button>
+                </div>
+                <input id="posx-photo" type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={uploadItemImage} />
+
+                <div className={`checkrow${editing.is_unstock ? ' on' : ''}`} onClick={() => setEditing(p => ({ ...p, is_unstock: !p.is_unstock }))}>
+                  <span className="checkbox"><Check /></span>
+                  <div><span className="cl">Off-book / unstock</span> <span className="cs">— exclude from stock ledger</span></div>
+                </div>
+
+                <div className="calcrow gold">
+                  <div className="ck">Line total <b>· {editing.purity}</b></div>
+                  <div className="cv">₹{fmtINR(editingCalc.total_value)}</div>
+                </div>
+                <div className="editactions">
+                  <button className="btn btn-gold wide" onClick={saveItem}>{editIdx !== null ? 'Update item' : 'Add to bill'}</button>
+                  {editIdx !== null && <button className="btn btn-outline" onClick={() => { setEditing({ ...EMPTY_ITEM }); setEditIdx(null); }}>Cancel</button>}
+                </div>
+              </div>
+
+              <div className="sec-h"><h3 style={{ fontSize: 15 }}>Items in this bill</h3><span className="hint">{items.length} item{items.length === 1 ? '' : 's'}</span></div>
+              {items.length === 0 ? (
+                <div className="card"><div className="empty">
+                  <div className="ring"><Diamond /></div>
+                  <div className="et">No items yet</div>
+                  <div className="es">Scan a tag or add an item manually above to start the bill.</div>
+                </div></div>
+              ) : items.map((it, i) => (
+                <div className="itemcard" key={i}>
+                  <div className="ith">{it.item_image ? <img src={it.item_image} alt="" /> : <Diamond />}</div>
+                  <div className="iti">
+                    <div className="itn">{it.description}{it.qty > 1 && <span className="wtag"> ×{it.qty}</span>}</div>
+                    {it.sub_description && <div className="itsub">{it.sub_description}</div>}
+                    <div className="itmeta">
+                      <span className="ptag">{it.purity}</span>
+                      <span className="wtag">{parseFloat(it.net_weight || 0).toFixed(3)} g net</span>
+                      {it.is_unstock && <span className="obtag">Off-book</span>}
+                      {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
+                    </div>
+                  </div>
+                  <div className="itr">
+                    <div className="itt">₹{fmtINR(it.total_value)}</div>
+                    <div className="itacts">
+                      <button className="minibtn" onClick={() => editItem(i)}><Pencil /></button>
+                      <button className="minibtn del" onClick={() => rmItem(i)}><Trash2 /></button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+
+          {/* ───────── STEP 3 · PAYMENT ───────── */}
+          {step === 'payment' && (
+            <>
+              <div className="card">
+                <div className="sec-h"><h3>Discount</h3>
+                  <div className="pillrow sm">
+                    <button className={discountMode === 'amount' ? 'on' : ''} onClick={() => setDiscountMode('amount')}>₹ amount</button>
+                    <button className={discountMode === 'percent' ? 'on' : ''} onClick={() => setDiscountMode('percent')}>%</button>
+                  </div>
+                </div>
+                <div className="field mb0">
+                  {discountMode === 'percent'
+                    ? <input className="mono" type="number" value={discountPct} onChange={e => setDiscountPct(e.target.value)} placeholder="e.g. 2" />
+                    : <input className="mono" type="number" value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} placeholder="₹ off" />}
+                </div>
+              </div>
+
+              <div className="card">
+                <div className="sec-h"><h3>Advance paid earlier</h3></div>
+                {advanceAvailable > 0 && (
+                  <button className="advchip" onClick={() => setAdvanceAmount(String(advanceAvailable))}><Info />₹{fmtINR(advanceAvailable)} advance available · tap to apply</button>
+                )}
+                <div className="grid2">
+                  <div className="field"><label>Amount</label><input className="mono" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ 0" /></div>
+                  <div className="field"><label>Method</label>
+                    <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}>{ADV_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select>
+                  </div>
+                </div>
+                <div className="field mb0"><label>Reference</label><input value={advanceRef} onChange={e => setAdvanceRef(e.target.value)} placeholder="UTR / receipt no." /></div>
+              </div>
+
+              <div className="card">
+                <div className="sec-h"><h3>Payment split</h3><span className="hint">of ₹{fmtINR(netPayable)} payable</span></div>
+                <div className="splitlabels"><span>Method</span><span>Reference</span><span>Amount ₹</span><span /></div>
+                {payments.map((p, i) => (
+                  <div className="splitrow" key={i}>
+                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)}>{PAY_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select>
+                    <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref / UTR" />
+                    <div className="full">
+                      <input className="mono" type="number" value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} placeholder="0" />
+                      <button className="fullbtn" onClick={() => fillPay(i)}>Full</button>
+                    </div>
+                    <button className="axo" onClick={() => rmPay(i)} style={{ visibility: payments.length > 1 ? 'visible' : 'hidden' }}><Trash2 /></button>
+                  </div>
+                ))}
+                <button className="addsplit" onClick={addPay}><Plus />Add payment</button>
+                <div className="paysummary">
+                  <div className="pr"><span className="pk">Paid now</span><span className="pv">₹{fmtINR(totalPaid)}</span></div>
+                  <div className="pr"><span className="pk">{railBalRounded > 0 ? 'Balance due' : railBalRounded < 0 ? 'Advance CR' : 'Settled'}</span><span className={`pv ${railBalRounded > 0 ? 'red' : railBalRounded < 0 ? 'green' : ''}`}>₹{fmtINR(Math.abs(railBalance))}</span></div>
+                </div>
+              </div>
+
+              {balanceDue > 0.5 && (
+                <div className="card">
+                  <div className="sec-h"><h3>Payment due date</h3></div>
+                  <div className="field mb0"><input className="mono" type="date" min={new Date().toISOString().slice(0, 10)} value={paymentDueDate} onChange={e => setPaymentDueDate(e.target.value)} /></div>
+                </div>
+              )}
+
+              <div className="card">
+                <div className="sec-h"><h3>Notes</h3></div>
+                <div className="field mb0"><textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Internal note, delivery instruction, etc." /></div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* ───────── RUNNING TOTAL RAIL ───────── */}
+        <div className="railwrap">
+          <div className="rail">
+            <div className="rh">
+              <span className="rt">{docLabel}</span>
+              <span className="rc">{items.length === 0 ? 'Draft' : `${items.length} item${items.length === 1 ? '' : 's'}`}</span>
+            </div>
+            {items.length === 0 ? (
+              <>
+                <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>0</span></div>
+                <div className="emptyrail">Add items and the bill builds up here — live.</div>
+              </>
+            ) : (
+              <>
+                <div className="line"><span className="lk">Subtotal <small>pre-tax</small></span><span className="lv">₹{fmtINR(subtotal)}</span></div>
+                {!isSecondFirmMode && (taxMode === 'igst' ? (
+                  <div className="line"><span className="lk">IGST 3% <small>inter-state</small></span><span className="lv">₹{fmtINR(igstT)}</span></div>
+                ) : (
+                  <>
+                    <div className="line"><span className="lk">CGST 1.5%</span><span className="lv">₹{fmtINR(cgstT)}</span></div>
+                    <div className="line"><span className="lk">SGST 1.5%</span><span className="lv">₹{fmtINR(sgstT)}</span></div>
+                  </>
+                ))}
+                {discount > 0 && <div className="line"><span className="lk">Discount</span><span className="lv minus">−₹{fmtINR(discount)}</span></div>}
+                {Math.abs(roundOff) >= 0.005 && <div className="line"><span className="lk">Round-off</span><span className="lv">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span></div>}
+                <div className="divr" />
+                <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>{fmtINR(grandTotal)}</span></div>
+                {advance > 0 && (
+                  <>
+                    <div className="line"><span className="lk">Advance paid</span><span className="lv minus">−₹{fmtINR(advance)}</span></div>
+                    <div className="netpay"><span className="nk">Net payable</span><span className="nv">₹{fmtINR(netPayable)}</span></div>
+                  </>
+                )}
+                {step === 'payment' && (railBalRounded > 0 ? (
+                  <div className="bal due"><span className="bk">Balance due</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
+                ) : railBalRounded < 0 ? (
+                  <div className="bal cr"><span className="bk">Advance CR</span><span className="bv">₹{fmtINR(Math.abs(railBalance))}</span></div>
+                ) : totalPaid > 0 ? (
+                  <div className="bal zero"><span className="bk">Settled in full</span><span className="bv">₹0</span></div>
+                ) : null)}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ───────── STICKY CTA ───────── */}
+        <div className="ctawrap">
+          <div className="ctabar">
+            {step === 'customer' && <button className="btn btn-wine wide" onClick={() => goStep('items')}>Continue to items</button>}
+            {step === 'items' && <button className="btn btn-wine wide" onClick={() => goStep('payment')} disabled={!items.length}>Continue to payment</button>}
+            {step === 'payment' && (
+              <>
+                <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>Save as estimate</button>
+                <button className="btn btn-gold" onClick={checkout} disabled={submitting}>
+                  {submitting ? <><span className="spinner" />Working…</> : <><CheckCircle />Generate {isSecondFirmMode ? 'bill' : 'invoice'}</>}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {pickerOpen && (
+        <ImagePickerModal
+          isOpen={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          onSelect={(url) => { setEditing(p => ({ ...p, item_image: url })); setPickerOpen(false); }}
+        />
+      )}
+    </div>
+  );
+}

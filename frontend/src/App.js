@@ -20,6 +20,7 @@ import ScrollToTop from "./components/ScrollToTop";
 const Login = lazy(() => import("./auth/Login"));
 const PanicLock = lazy(() => import("./pages/PanicLock"));
 const POS = lazy(() => import("./pages/POS"));
+const POSNew = lazy(() => import("./pages/POSNew"));
 const GSTQueue = lazy(() => import("./pages/GSTQueue"));
 const Customer360 = lazy(() => import("./pages/Customer360"));
 const AdvanceMoney = lazy(() => import("./pages/AdvanceMoney"));
@@ -657,6 +658,16 @@ function App() {
             {/* Billing & POS */}
             <Route
               path="/pos"
+              element={
+                <ProtectedRoute>
+                  <POSNew />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Old POS — instant rollback */}
+            <Route
+              path="/pos-old"
               element={
                 <ProtectedRoute>
                   <POS />
