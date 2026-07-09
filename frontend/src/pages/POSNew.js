@@ -6,7 +6,7 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
   AlertTriangle, Info, Link2, Share2, Pencil, Images,
-  ShoppingBag, TrendingUp, Wallet,
+  ShoppingBag, TrendingUp, Wallet, Home,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -404,6 +404,8 @@ const STYLES = `
 .posx .donesec .donelinks{ margin-top:0; }
 .posx .donelink .dlm{ flex:1; min-width:0; }
 .posx .donelink .dlt, .posx .donelink .dls{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.posx .connrow{ display:flex; justify-content:space-between; gap:10px; padding:9px 12px; background:rgba(31,106,63,.08); border-radius:10px; margin-bottom:6px; font-size:12px; color:var(--green); font-weight:600; }
+.posx .connrow .cv{ font-family:'JetBrains Mono',monospace; }
 
 /* customer history card */
 .posx .histcard{ padding:15px 16px; }
@@ -1086,6 +1088,11 @@ export default function POSNew() {
                     <div className="dlm"><div className="dlt">All invoices</div><div className="dls">See today's bills and history</div></div>
                     <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
                   </button>
+                  <button className="donelink" onClick={() => navigate('/')}>
+                    <span className="dli"><Home /></span>
+                    <div className="dlm"><div className="dlt">Dashboard</div><div className="dls">Back to the counter home</div></div>
+                    <span className="dlx"><ChevronDown style={{ transform: 'rotate(-90deg)' }} /></span>
+                  </button>
                 </div>
               </div>
               {showConnect && (
@@ -1101,13 +1108,18 @@ export default function POSNew() {
                           <div key={b.id} className="resrow" onClick={() => connectBill(b.id)}>
                             <div className="rav">{initial(b.customer_name)}</div>
                             <div><div className="rn">{b.customer_name}</div><div className="rm">{b.invoice_number}</div></div>
+                            <div className="radv">₹{fmtINR(b.grand_total)}</div>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
                   {connectedBills.length > 0 && (
-                    <div className="fhint">Connected: {connectedBills.map(b => b.invoice_number).join(', ')}</div>
+                    <div style={{ marginTop: 10 }}>
+                      {connectedBills.map(b => (
+                        <div className="connrow" key={b.id}><span>{b.invoice_number} · {b.customer_name}</span><span className="cv">₹{fmtINR(b.grand_total)}</span></div>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
