@@ -305,6 +305,7 @@ export default function InvoiceListV2() {
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
+    const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
     const [statusFilter, setStatusFilter] = useState('');
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(0);
@@ -396,37 +397,103 @@ export default function InvoiceListV2() {
 
     return (
         <AppLayout>
-            {/* Today Strip - Wine header */}
-            <div className="relative overflow-hidden px-4 py-3.5" style={{ backgroundColor: COLORS.wine }}>
-                <div className="flex items-center gap-3">
+            {/* ── Today Strip — wine header with iOS safe-area support ── */}
+            <div className="relative overflow-hidden"
+                style={{
+                    backgroundColor: COLORS.wine,
+                    paddingTop: 'max(14px, env(safe-area-inset-top))',
+                    paddingBottom: '14px',
+                    paddingLeft: '16px',
+                    paddingRight: '16px',
+                }}>
+                {/* Decorative radial glow */}
+                <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at 90% 50%, rgba(181,138,58,0.18) 0%, transparent 65%)' }} />
+
+                {/* Main row */}
+                <div className="relative flex items-center gap-2.5">
+                    {/* Info block */}
                     <div className="flex-1 min-w-0">
-                        <div className="text-[10px] font-bold tracking-wider uppercase" style={{ color: '#8FE0B0' }}>
-                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-current mr-1.5 animate-pulse"></span>
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase" style={{ color: '#8FE0B0' }}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse flex-shrink-0" />
                             Live · Counter 1
                         </div>
-                        <div className="text-base font-bold mt-1" style={{ color: '#FFF7E8' }}>
-                            Invoices · <span style={{ color: COLORS.gold }}>{total}</span> records
+                        <div className="text-base font-bold mt-0.5 leading-tight" style={{ color: '#FFF7E8' }}>
+                            Invoices <span className="font-mono" style={{ color: COLORS.gold }}>· {total}</span>
                         </div>
                     </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg font-mono"
+
+                    {/* Firm chip */}
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg font-mono flex-shrink-0"
                         style={{
-                            backgroundColor: currentFirmId === 'IE1' ? COLORS.gold : 'rgba(233,212,168,0.3)',
+                            backgroundColor: currentFirmId === 'IE1' ? COLORS.gold : 'rgba(233,212,168,0.25)',
                             color: currentFirmId === 'IE1' ? '#241608' : '#EAD8B8',
-                            border: currentFirmId === 'IE1' ? 'none' : '1px solid rgba(233,212,168,0.4)'
+                            border: currentFirmId === 'IE1' ? 'none' : '1px solid rgba(233,212,168,0.35)',
                         }}>
                         {currentFirmId === 'IE1' ? 'IE1' : 'NJ'}
                     </span>
+
+                    {/* Mobile-only: admin export shortcut icons */}
+                    {user?.role === 'admin' && (
+                        <div className="flex gap-1.5 md:hidden">
+                            <button onClick={() => setShowExport(true)}
+                                className="min-w-[44px] h-11 flex items-center justify-center rounded-lg"
+                                style={{ border: '1px solid rgba(233,212,168,0.3)', backgroundColor: 'rgba(0,0,0,0.14)', color: '#EAD8B8' }}
+                                title="Excel export">
+                                <Download size={16} />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Mobile: search toggle */}
+                    <button onClick={() => setMobileSearchOpen(v => !v)}
+                        className="md:hidden min-w-[44px] h-11 flex items-center justify-center rounded-lg"
+                        style={{
+                            border: '1px solid rgba(233,212,168,0.3)',
+                            backgroundColor: mobileSearchOpen ? 'rgba(181,138,58,0.3)' : 'rgba(0,0,0,0.14)',
+                            color: '#EAD8B8',
+                        }}
+                        title="Search">
+                        <Search size={16} />
+                    </button>
+
+                    {/* Refresh */}
                     <button onClick={() => fetchInvoices()}
-                        className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-black/20 transition-colors"
-                        style={{ border: '1px solid rgba(233,212,168,0.3)', backgroundColor: 'rgba(0,0,0,0.14)', color: '#EAD8B8' }}>
+                        className="min-w-[44px] h-11 flex items-center justify-center rounded-lg transition-colors"
+                        style={{ border: '1px solid rgba(233,212,168,0.3)', backgroundColor: 'rgba(0,0,0,0.14)', color: '#EAD8B8' }}
+                        title="Refresh">
                         <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                     </button>
+
+                    {/* New invoice */}
                     <button onClick={() => navigate('/pos')}
-                        className="flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-sm transition-all"
-                        style={{ backgroundColor: COLORS.gold, color: '#241608' }}>
-                        <Plus size={15} /> New
+                        className="flex items-center gap-1.5 h-11 px-4 rounded-lg font-bold text-sm flex-shrink-0"
+                        style={{ backgroundColor: COLORS.gold, color: '#241608', touchAction: 'manipulation' }}>
+                        <Plus size={15} /><span>New</span>
                     </button>
                 </div>
+
+                {/* Mobile inline search (slides in below strip) */}
+                {mobileSearchOpen && (
+                    <div className="relative mt-2.5 flex items-center gap-2 px-3 py-2.5 rounded-xl md:hidden"
+                        style={{ backgroundColor: 'rgba(255,247,232,0.12)', border: '1px solid rgba(233,212,168,0.3)' }}>
+                        <Search size={15} style={{ color: 'rgba(233,212,168,0.7)', flexShrink: 0 }} />
+                        <input
+                            autoFocus
+                            value={search}
+                            onChange={e => setSearch(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); setMobileSearchOpen(false); } }}
+                            type="search" inputMode="search" enterKeyHint="search"
+                            placeholder="Search HUID, name, invoice #…"
+                            className="flex-1 bg-transparent border-0 outline-none text-sm"
+                            style={{ color: '#FFF7E8' }} />
+                        {search && (
+                            <button onClick={() => setSearch('')} className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                                style={{ backgroundColor: 'rgba(233,212,168,0.2)', color: '#EAD8B8' }}>
+                                <X size={11} />
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Admin Tools Row - Desktop only */}
@@ -483,10 +550,14 @@ export default function InvoiceListV2() {
             )}
 
             {/* Content */}
-            <div className="px-4 md:px-6 py-4 pb-24 md:pb-8" style={{ backgroundColor: COLORS.cream }}>
+            <div className="px-4 md:px-6 py-4 md:pb-8 mx-auto w-full max-w-4xl"
+                style={{
+                    backgroundColor: COLORS.cream,
+                    paddingBottom: 'max(96px, calc(env(safe-area-inset-bottom) + 80px))',
+                }}>
 
-                {/* Search Box */}
-                <div className="flex items-center gap-3 px-3.5 py-3 rounded-xl mb-3 border"
+                {/* Desktop-only search box (mobile search lives in the wine strip) */}
+                <div className="hidden md:flex items-center gap-3 px-3.5 py-3 rounded-xl mb-3 border"
                     style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule }}>
                     <Search size={18} style={{ color: COLORS.inkMute }} />
                     <input value={search} onChange={e => setSearch(e.target.value)}
@@ -496,12 +567,25 @@ export default function InvoiceListV2() {
                         style={{ color: COLORS.ink }} />
                     {search && (
                         <button onClick={() => setSearch('')}
-                            className="w-6 h-6 rounded-full flex items-center justify-center"
+                            className="w-7 h-7 rounded-full flex items-center justify-center"
                             style={{ backgroundColor: '#F1ECE3', color: COLORS.inkSoft }}>
-                            <X size={12} />
+                            <X size={13} />
                         </button>
                     )}
                 </div>
+
+                {/* Active search indicator on mobile */}
+                {search && (
+                    <div className="md:hidden flex items-center gap-2 mb-3 px-3 py-2 rounded-xl"
+                        style={{ backgroundColor: 'rgba(181,138,58,0.12)', border: `1px solid ${COLORS.gold}` }}>
+                        <Search size={13} style={{ color: COLORS.gold, flexShrink: 0 }} />
+                        <span className="text-xs font-semibold flex-1 truncate" style={{ color: '#9C7530' }}>"{search}"</span>
+                        <button onClick={() => setSearch('')} className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: 'rgba(181,138,58,0.25)', color: '#9C7530' }}>
+                            <X size={10} />
+                        </button>
+                    </div>
+                )}
 
                 {/* Status Filter Pills */}
                 <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">

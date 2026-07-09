@@ -29,8 +29,7 @@ const Trash = lazy(() => import("./pages/Trash"));
 const ChallanList = lazy(() => import("./pages/ChallanList"));
 const ChallanForm = lazy(() => import("./pages/ChallanForm"));
 const ChallanDetail = lazy(() => import("./pages/ChallanDetail"));
-const InvoiceList = lazy(() => import("./pages/InvoiceList"));
-const InvoiceListV2 = lazy(() => import("./pages/InvoiceListV2"));
+const InvoiceList = lazy(() => import("./pages/InvoiceListV2"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
@@ -682,16 +681,6 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <InvoiceList />
-                          </ProtectedRoute>
-                        }
-                      />
-
-                      {/* Invoice List v2 — Heritage redesign (preview/test) */}
-                      <Route
-                        path="/invoices-v2"
-                        element={
-                          <ProtectedRoute>
-                            <InvoiceListV2 />
                           </ProtectedRoute>
                         }
                       />
