@@ -370,13 +370,10 @@ async def search_customers_for_billing(
     cursor = database.db.customers.find(query).sort("name", 1).limit(10)
     results = []
     async for doc in cursor:
-        # BUG 9 FIX: Mask Aadhar and PAN in search results.
-        # Full Aadhar (12 digits) and PAN must not be exposed to all staff in search.
-        # Masked: Aadhar "123456789012" → "XXXXXXXX9012", PAN "ABCDE1234F" → "XXXXX1234F"
-        raw_aadhar = doc.get("aadhar", "") or ""
-        raw_pan = doc.get("pan", "") or ""
-        masked_aadhar = ("X" * (len(raw_aadhar) - 4) + raw_aadhar[-4:]) if len(raw_aadhar) >= 4 else raw_aadhar
-        masked_pan = ("X" * 5 + raw_pan[5:]) if len(raw_pan) >= 5 else raw_pan
+        # Owner directive: staff make bills and need the customer's KYC to pre-fill,
+        # so Aadhaar/PAN are returned in full here (billing search only). Also return
+        # gstin/business_name/community/default_wastage so firm-customer detection and
+        # ghat defaults pre-fill correctly on selection.
         results.append({
             "id": str(doc.get("id", doc.get("_id", ""))),
             "name": doc.get("name", ""),
@@ -388,8 +385,12 @@ async def search_customers_for_billing(
             "state": doc.get("state", ""),
             "village": doc.get("village", ""),
             "pincode": doc.get("pincode", ""),
-            "aadhar": masked_aadhar,
-            "pan": masked_pan,
+            "aadhar": doc.get("aadhar", "") or "",
+            "pan": doc.get("pan", "") or "",
+            "gstin": doc.get("gstin", "") or "",
+            "business_name": doc.get("business_name", "") or "",
+            "community": doc.get("community", "") or "",
+            "default_wastage": doc.get("default_wastage", {}) or {},
         })
     return results
 
