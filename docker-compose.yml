@@ -64,6 +64,11 @@ services:
     env_file: .env
     environment:
       - IE1_FIRM_HASH=${IE1_FIRM_HASH}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - RAG_ENABLED=${RAG_ENABLED:-true}
     depends_on:
       mongodb:
         condition: service_healthy

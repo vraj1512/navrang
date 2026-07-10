@@ -88,6 +88,15 @@ from app.routers import (
     huid_router,
 )
 
+# Import RAG router separately — optional, won't crash if AI deps missing
+try:
+    from app.routers import rag_router as _rag_router
+    _RAG_AVAILABLE = True
+except ImportError:
+    _rag_router = None
+    _RAG_AVAILABLE = False
+    logging.warning("⚠️  RAG router not loaded (anthropic or numpy not installed)")
+
 # Validate configuration on startup
 Config.validate()
 
@@ -383,6 +392,11 @@ app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
 # 🏅 HUID MANAGER
 app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
 
+# 🔍 RAG — AI natural-language search (admin-only, read-only)
+if _RAG_AVAILABLE and _rag_router is not None:
+    app.include_router(_rag_router, prefix="/api")
+    logging.info("✅ RAG search router loaded")
+
 logging.info("✅ All API endpoints loaded across 36 routers (Billing, Advances, AI, WebAuthn, Delivery, Sessions, Challan)")
 
 # P1 FIX: Add security headers middleware
@@ -491,6 +505,15 @@ async def startup_event():
     redis_client = await connect_redis()
 
     # Scheduler intentionally disabled in API process. Run standalone worker.
+
+    # 🔍 RAG: Trigger initial embedding index in background (no-op if already indexed)
+    if _RAG_AVAILABLE and Config.RAG_ENABLED and Config.OPENAI_API_KEY and Config.ANTHROPIC_API_KEY:
+        import asyncio as _asyncio
+        from app.services.rag_service import run_initial_index
+        _asyncio.create_task(run_initial_index())
+        logging.info("✅ RAG initial index task queued")
+    else:
+        logging.info("ℹ️  RAG: skipped (RAG_ENABLED=false or API keys not set)")
 
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
