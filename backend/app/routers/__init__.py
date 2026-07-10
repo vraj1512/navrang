@@ -78,6 +78,9 @@ from .r2_images import router as r2_images_router
 # 🏅 HUID MANAGER
 from .huid import router as huid_router
 
+# 🔍 RAG — AI natural-language search (read-only, admin-only)
+from .rag import router as rag_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -135,4 +138,6 @@ __all__ = [
     "r2_images_router",
     # HUID MANAGER
     "huid_router",
+    # RAG AI SEARCH
+    "rag_router",
 ]

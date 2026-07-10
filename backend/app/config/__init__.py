@@ -121,6 +121,20 @@ class Config:
     # Set to empty string to disable IE1 access entirely.
     IE1_FIRM_HASH: str = os.getenv('IE1_FIRM_HASH', '')
 
+    # ============ AI / RAG ============
+    # OpenAI API key — used for embeddings (text-embedding-3-small) and voice/vision AI.
+    OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')
+    # Optional: custom base URL for OpenAI-compatible embeddings endpoint.
+    # Set to e.g. https://api.tuftech.org/v1 to use a proxy that supports OpenAI models.
+    OPENAI_BASE_URL: Optional[str] = os.getenv('OPENAI_BASE_URL')
+    # Anthropic API key — used for RAG answer generation (Claude Haiku / Sonnet).
+    ANTHROPIC_API_KEY: Optional[str] = os.getenv('ANTHROPIC_API_KEY')
+    # Optional: custom base URL for Anthropic-compatible endpoint (e.g. a proxy).
+    # Set to e.g. https://api.tuftech.org to route Claude calls through a reseller.
+    ANTHROPIC_BASE_URL: Optional[str] = os.getenv('ANTHROPIC_BASE_URL')
+    # Set to false to disable RAG indexing/search even if keys are present.
+    RAG_ENABLED: bool = os.getenv('RAG_ENABLED', 'true').lower() in ('true', '1', 'yes')
+
     @classmethod
     def validate(cls):
         """Validate configuration and initialize external services"""

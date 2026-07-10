@@ -503,6 +503,18 @@ async def create_database_indexes():
         await safe_create_index(db.huid_entries, "created_at", name="idx_huid_entries_created_at")
         await safe_create_index(db.huid_entries, "deleted_at", name="idx_huid_entries_deleted_at")
 
+        # ====================================================================
+        # RAG embeddings collection (AI natural-language search)
+        # ====================================================================
+        await safe_create_index(
+            db.rag_embeddings,
+            [("source_collection", 1), ("source_id", 1)],
+            unique=True,
+            name="idx_rag_embeddings_source",
+        )
+        await safe_create_index(db.rag_embeddings, "firm_id", name="idx_rag_embeddings_firm")
+        await safe_create_index(db.rag_embeddings, "indexed_at", name="idx_rag_embeddings_indexed_at")
+
         logging.info("Database indexes created successfully")
 
     except Exception as e:

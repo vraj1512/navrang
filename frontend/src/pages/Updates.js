@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 10, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-10',
+    updates: [
+      { type: 'feat', title: 'AI Search — Ask Anything About Your Shop Data', desc: 'You can now type a question in plain language and get an answer straight from your bills, customers, and supplier records — no filters, no date ranges. Just ask: "Ramesh ne last month kya kharida?" or "Mehta Jewellers ka outstanding kya hai?" and the AI finds the answer for you. Admin-only button in the top bar. Reads data only — never changes anything.', commit: 'pending' },
+    ],
+  },
   // ── Jul 09, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-09',

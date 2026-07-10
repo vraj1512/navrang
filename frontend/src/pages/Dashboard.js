@@ -10,6 +10,7 @@ import ApprovalsWidget from '../components/dashboard/ApprovalsWidget';
 import GlobalSearch from '../components/GlobalSearch';
 import BiometricSetupModal from '../components/BiometricSetupModal';
 import BiometricSettings from '../components/BiometricSettings';
+import AISearch from '../components/AISearch';
 import { get } from '../utils/api';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
@@ -350,6 +351,10 @@ const Dashboard = () => {
               <div className="hidden sm:block">
                 <GlobalSearch modules={searchModules} hasRole={hasSearchRole} />
               </div>
+              {/* AI Search — admin only */}
+              {isAdmin() && (
+                <AISearch firmId={currentFirmId} />
+              )}
               <NotificationSystem />
 
               {/* Biometric */}
