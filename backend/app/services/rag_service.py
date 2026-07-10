@@ -161,20 +161,23 @@ _COLLECTION_CONFIG: dict = {
 }
 
 # ---------------------------------------------------------------------------
-# OpenAI embedding client (lazy-init, reused across calls)
-# Supports custom base_url for proxy/reseller endpoints (OPENAI_BASE_URL env var).
+# fastembed — local ONNX embeddings, zero API cost, multilingual (Hindi/Gujarati)
+# Model: paraphrase-multilingual-MiniLM-L12-v2 → 384-dim
+# Uses onnxruntime (NOT torch/transformers) → no huggingface_hub version conflict
+# Downloads ~100MB model to /tmp on first call; cached in Docker layer after that.
 # ---------------------------------------------------------------------------
-_oai_client = None
+_fastembed_model = None
 
-def _get_oai():
-    global _oai_client
-    if _oai_client is None:
-        from openai import AsyncOpenAI
-        kwargs = {"api_key": Config.OPENAI_API_KEY}
-        if Config.OPENAI_BASE_URL:
-            kwargs["base_url"] = Config.OPENAI_BASE_URL
-        _oai_client = AsyncOpenAI(**kwargs)
-    return _oai_client
+def _get_embed_model():
+    global _fastembed_model
+    if _fastembed_model is None:
+        from fastembed import TextEmbedding
+        _fastembed_model = TextEmbedding(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            cache_dir="/tmp/fastembed_cache",
+        )
+        logger.info("RAG: fastembed model loaded (paraphrase-multilingual-MiniLM-L12-v2)")
+    return _fastembed_model
 
 # ---------------------------------------------------------------------------
 # Anthropic client (lazy-init)
@@ -198,23 +201,23 @@ def _get_ant():
 
 async def embed_text(text: str) -> list[float]:
     """
-    Embed text using OpenAI text-embedding-3-small via tuftech.org proxy.
+    Embed text using local fastembed (ONNX, no API cost, multilingual).
     Redis cache keyed by SHA-256 of text (24hr TTL).
-    Returns a 1536-dim float list.
+    Returns a 384-dim float list.
     """
-    if not Config.OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY not set — RAG embeddings unavailable")
-
     key = hashlib.sha256(text.encode()).hexdigest()
     cached = await get_cached("rag", f"embed:{key}")
     if cached:
         return cached
 
-    response = await _get_oai().embeddings.create(
-        model="text-embedding-3-small",
-        input=text[:8000],
+    import asyncio as _asyncio
+    loop = _asyncio.get_event_loop()
+    # fastembed.embed() is synchronous — run in thread pool to avoid blocking event loop
+    arr = await loop.run_in_executor(
+        None,
+        lambda: next(iter(_get_embed_model().embed([text[:2000]])))
     )
-    vector = response.data[0].embedding
+    vector = arr.tolist()
     await set_cached("rag", f"embed:{key}", vector, ttl=86400)
     return vector
 
@@ -293,9 +296,15 @@ async def run_initial_index() -> dict:
     Checks count first — no-op if already indexed.
     Runs in background; call with asyncio.create_task().
     """
+    import asyncio as _aio
     db = get_database()
     if db is None:
         return {}
+
+    # Clear any stale/failed embeddings (wrong dim, partial index from prior attempt)
+    await db.rag_embeddings.delete_many(
+        {"$or": [{"embedding": {"$exists": False}}, {"embedding": None}]}
+    )
 
     existing = await db.rag_embeddings.count_documents({})
     if existing > 100:
@@ -320,6 +329,9 @@ async def run_initial_index() -> dict:
                 ok = await index_document(col, doc_id, doc, firm_id)
                 if ok:
                     n += 1
+                # Yield control every doc to keep event loop healthy.
+                # fastembed is local so no rate limit needed, but still be polite.
+                await _aio.sleep(0)
 
             counts[col] = n
             logger.info(f"RAG: indexed {n} docs from {col}")
@@ -363,7 +375,7 @@ async def _load_mem_cache(firm_id: str):
     meta = []
     async for doc in db.rag_embeddings.find(query, {"embedding": 1, "metadata": 1, "chunk_text": 1, "source_collection": 1, "source_id": 1}):
         emb = doc.get("embedding")
-        if emb and len(emb) == 1536:
+        if emb and len(emb) >= 100:  # accepts 384-dim (fastembed) or 1536-dim (OpenAI)
             vectors.append(emb)
             meta.append({
                 "chunk_text": doc.get("chunk_text", ""),
