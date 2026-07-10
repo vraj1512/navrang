@@ -2,28 +2,33 @@
 RAG Service — Retrieval-Augmented Generation for Navrang ERP
 
 Architecture:
-  Embed  → OpenAI text-embedding-3-small (1536-dim, fast, cheap, multilingual)
-  Store  → MongoDB rag_embeddings collection (no new Docker service)
-  Search → numpy cosine similarity over in-memory cache (~600 vectors, <5ms)
-  Answer → Anthropic Claude (Haiku for speed, Sonnet for complex queries)
-  Cache  → Redis embed cache keyed by SHA-256 of text (24hr TTL)
+  Index  → BM25 tokenization (pure Python, zero new packages)
+  Store  → MongoDB rag_embeddings (tokens list, no float vectors)
+  Search → BM25 scoring in-memory (~900 docs, <5ms per query)
+  Answer → Anthropic Claude via tuftech.org proxy
+
+Why BM25 instead of neural embeddings:
+  - Every ML embedding library (fastembed, sentence-transformers) conflicts with
+    the pinned huggingface_hub==1.2.4 (requires <1.0). BM25 needs zero new packages.
+  - For structured business data (invoice numbers, customer names, supplier names)
+    exact-term matching is often better than semantic similarity anyway.
+  - "Mehta" matches "Mehta Jewellers" perfectly. "₹50000" matches "50000". No ML needed.
 
 SAFETY RULES — never relax:
   1. Read-only: this service NEVER mutates financial records.
-  2. PII stripped: Aadhar/PAN masked to '****' before embedding.
-  3. Firm-scoped: embeddings tagged by firm_id; NJ ≠ IE1 results.
-  4. Temperature 0.0: factual precision, zero creative hallucination.
+  2. PII stripped: Aadhar/PAN masked to '****' before indexing.
+  3. Firm-scoped: documents tagged by firm_id; NJ ≠ IE1 results.
+  4. Temperature 0.0: factual precision, zero hallucination.
   5. Source grounding: Claude instructed to cite record IDs only.
 """
 
 import hashlib
-import json
 import logging
+import math
 import re
 import time
+from collections import Counter
 from typing import Optional
-
-import numpy as np
 
 from app.config import Config
 from app.database import get_database
@@ -44,8 +49,56 @@ def _mask_pii(text: str) -> str:
     return text
 
 # ---------------------------------------------------------------------------
-# In-memory embedding cache per firm — refreshed every CACHE_REFRESH_SEC
-# Shape: {firm_id: {"vectors": np.ndarray(N,1536), "meta": list[dict], "ts": float}}
+# BM25 tokenizer — works for English, Hindi (Devanagari), Gujarati (Gujarati script)
+# ---------------------------------------------------------------------------
+_STOP_WORDS = {
+    'the', 'a', 'an', 'and', 'or', 'of', 'in', 'is', 'it', 'to', 'for',
+    'with', 'on', 'at', 'by', 'from', 'as', 'are', 'was', 'be', 'this',
+    'that', 'ke', 'ka', 'ki', 'ko', 'se', 'me', 'hai', 'he', 'no', 'na',
+}
+
+def _tokenize(text: str) -> list:
+    """
+    Unicode-aware tokenizer. Handles:
+      English/numbers:  \w+
+      Hindi Devanagari: ऀ-ॿ
+      Gujarati script:  ઀-૿
+
+    Returns lowercase tokens longer than 1 char, stop-words removed.
+    Numbers kept as-is (important for amounts, invoice numbers).
+    """
+    tokens = re.findall(r'[\wऀ-ॿ઀-૿]+', text.lower())
+    return [t for t in tokens if len(t) > 1 and t not in _STOP_WORDS]
+
+# ---------------------------------------------------------------------------
+# BM25 scoring (Robertson, k1=1.5, b=0.75)
+# ---------------------------------------------------------------------------
+_BM25_K1 = 1.5
+_BM25_B = 0.75
+
+def _bm25_score(query_tokens: list, doc_token_counts: Counter, doc_len: int,
+                avg_doc_len: float, idf: dict) -> float:
+    """Compute BM25 score for one document against a query."""
+    score = 0.0
+    for token in query_tokens:
+        tf = doc_token_counts.get(token, 0)
+        if tf == 0:
+            continue
+        idf_val = idf.get(token, 0.0)
+        numerator = tf * (_BM25_K1 + 1)
+        denom = tf + _BM25_K1 * (1 - _BM25_B + _BM25_B * doc_len / avg_doc_len)
+        score += idf_val * (numerator / denom)
+    return score
+
+# ---------------------------------------------------------------------------
+# In-memory BM25 index per firm — refreshed every CACHE_REFRESH_SEC
+# Structure: {firm_id: {
+#   "docs": [{"token_counts": Counter, "doc_len": int, "chunk_text": str,
+#             "collection": str, "source_id": str, "metadata": dict}],
+#   "idf": {token: float},
+#   "avg_doc_len": float,
+#   "ts": float,
+# }}
 # ---------------------------------------------------------------------------
 _CACHE_REFRESH_SEC = 1800  # 30 minutes
 _mem: dict = {}
@@ -53,8 +106,22 @@ _mem: dict = {}
 def _mem_key(firm_id: str) -> str:
     return firm_id or "NJ"
 
+def _build_idf(docs: list) -> dict:
+    """Compute IDF scores from a list of {'token_counts': Counter} dicts."""
+    N = len(docs)
+    if N == 0:
+        return {}
+    df: Counter = Counter()
+    for doc in docs:
+        for token in doc["token_counts"]:
+            df[token] += 1
+    return {
+        token: math.log((N - count + 0.5) / (count + 0.5) + 1)
+        for token, count in df.items()
+    }
+
 # ---------------------------------------------------------------------------
-# Text builders — each collection → a dense, queryable text chunk
+# Text builders — one per collection
 # ---------------------------------------------------------------------------
 
 def _build_invoice_text(doc: dict) -> str:
@@ -64,124 +131,111 @@ def _build_invoice_text(doc: dict) -> str:
         wt = item.get("gross_weight") or item.get("weight_grams") or ""
         purity = item.get("purity") or ""
         if desc:
-            items_text += f"{desc} ({purity} {wt}g), "
-    items_text = items_text.rstrip(", ")
-
+            items_text += f"{desc} {purity} {wt}g "
     return _mask_pii(
         f"Invoice {doc.get('invoice_number') or 'Draft'} "
         f"dated {(doc.get('created_at') or '')[:10]} "
-        f"for customer {doc.get('customer_name') or ''} "
-        f"from {doc.get('customer_city') or doc.get('city') or ''}. "
-        f"Items: {items_text or 'no items listed'}. "
-        f"Total: Rs.{doc.get('grand_total') or 0}. "
-        f"Balance due: Rs.{doc.get('balance_due') or 0}. "
-        f"Status: {doc.get('status') or 'Draft'}. "
-        f"Payment methods: {', '.join(p.get('method','') for p in (doc.get('payments') or []))}."
+        f"customer {doc.get('customer_name') or ''} "
+        f"city {doc.get('customer_city') or doc.get('city') or ''} "
+        f"items {items_text.strip()} "
+        f"total {doc.get('grand_total') or 0} rupees "
+        f"balance {doc.get('balance_due') or 0} rupees "
+        f"status {doc.get('status') or 'Draft'} "
+        f"payment {' '.join(p.get('method','') for p in (doc.get('payments') or []))}"
     )
 
 def _build_customer_text(doc: dict) -> str:
     return _mask_pii(
-        f"Customer {doc.get('prefix') or ''} {doc.get('name') or ''} "
-        f"son/daughter of {doc.get('father_name') or 'unknown'}, "
-        f"contact {doc.get('contact') or 'no phone'}, "
-        f"from {doc.get('village') or ''} {doc.get('city') or ''} {doc.get('state') or ''}. "
-        f"Business: {doc.get('business_name') or 'individual'}. "
-        f"GST: {doc.get('gstin') or 'none'}."
+        f"customer {doc.get('prefix') or ''} {doc.get('name') or ''} "
+        f"father {doc.get('father_name') or ''} "
+        f"contact {doc.get('contact') or ''} "
+        f"city {doc.get('city') or ''} village {doc.get('village') or ''} "
+        f"state {doc.get('state') or ''} "
+        f"business {doc.get('business_name') or ''} "
+        f"gst {doc.get('gstin') or ''}"
     )
 
 def _build_jewellery_text(doc: dict) -> str:
-    items_text = ""
-    for item in (doc.get("items") or []):
-        s = item.get("supplier_name") or ""
-        p = item.get("purity") or ""
-        gw = item.get("gross_weight") or 0
-        items_text += f"{s} {p}k {gw}g, "
+    items_text = " ".join(
+        f"{i.get('supplier_name','')} {i.get('purity','')}k {i.get('gross_weight',0)}g"
+        for i in (doc.get("items") or [])
+    )
     return _mask_pii(
-        f"Jewellery entry dated {(doc.get('entry_date') or doc.get('created_at') or '')[:10]}. "
-        f"Items: {items_text.rstrip(', ') or 'none'}. "
-        f"Status: {doc.get('status') or 'pending'}. "
-        f"Notes: {doc.get('notes') or ''}."
+        f"jewellery entry {(doc.get('entry_date') or doc.get('created_at') or '')[:10]} "
+        f"items {items_text} "
+        f"status {doc.get('status') or 'pending'} "
+        f"notes {doc.get('notes') or ''}"
     )
 
 def _build_settlement_text(doc: dict) -> str:
     return _mask_pii(
-        f"Settlement with supplier {doc.get('supplier_name') or ''} "
-        f"on {(doc.get('settlement_date') or doc.get('created_at') or '')[:10]}. "
-        f"Type: {doc.get('settlement_type') or ''}. "
-        f"Amount: {doc.get('amount') or 0}. "
-        f"Cash paid: Rs.{doc.get('cash_paid') or 0}. "
-        f"Rate per gram: Rs.{doc.get('rate_per_gram') or 0}. "
-        f"Notes: {doc.get('notes') or ''}."
+        f"settlement supplier {doc.get('supplier_name') or ''} "
+        f"date {(doc.get('settlement_date') or doc.get('created_at') or '')[:10]} "
+        f"type {doc.get('settlement_type') or ''} "
+        f"amount {doc.get('amount') or 0} "
+        f"cash {doc.get('cash_paid') or 0} "
+        f"rate {doc.get('rate_per_gram') or 0} per gram "
+        f"notes {doc.get('notes') or ''}"
     )
 
 def _build_advance_text(doc: dict) -> str:
     return _mask_pii(
-        f"Advance payment from customer {doc.get('customer_name') or ''} "
-        f"of Rs.{doc.get('amount') or 0} via {doc.get('payment_method') or 'cash'} "
-        f"on {(doc.get('created_at') or '')[:10]}. "
-        f"Status: {doc.get('status') or 'Active'}. "
-        f"Remaining: Rs.{doc.get('remaining_amount') or doc.get('amount') or 0}. "
-        f"Notes: {doc.get('notes') or ''}."
+        f"advance customer {doc.get('customer_name') or ''} "
+        f"amount {doc.get('amount') or 0} rupees "
+        f"method {doc.get('payment_method') or 'cash'} "
+        f"date {(doc.get('created_at') or '')[:10]} "
+        f"status {doc.get('status') or 'Active'} "
+        f"remaining {doc.get('remaining_amount') or doc.get('amount') or 0} rupees"
     )
 
 def _build_supplier_text(doc: dict) -> str:
     return (
-        f"Supplier {doc.get('name') or ''}, "
-        f"GST: {doc.get('gst_number') or 'none'}, "
-        f"from {doc.get('city') or ''} {doc.get('state') or ''}. "
-        f"Contact: {doc.get('contact') or 'none'}."
+        f"supplier {doc.get('name') or ''} "
+        f"gst {doc.get('gst_number') or ''} "
+        f"city {doc.get('city') or ''} state {doc.get('state') or ''} "
+        f"contact {doc.get('contact') or ''}"
     )
 
 # Map collection → (text_builder, metadata_extractor)
 _COLLECTION_CONFIG: dict = {
     "invoices": (
         _build_invoice_text,
-        lambda d: {"collection": "invoices", "id": d.get("id"), "label": d.get("invoice_number") or "Draft", "firm_id": d.get("firm_id") or "NJ"},
+        lambda d: {"collection": "invoices", "id": d.get("id"),
+                   "label": d.get("invoice_number") or "Draft",
+                   "firm_id": d.get("firm_id") or "NJ"},
     ),
     "customers": (
         _build_customer_text,
-        lambda d: {"collection": "customers", "id": d.get("id"), "label": d.get("name") or "", "firm_id": "shared"},
+        lambda d: {"collection": "customers", "id": d.get("id"),
+                   "label": d.get("name") or "", "firm_id": "shared"},
     ),
     "jewellery_entries": (
         _build_jewellery_text,
-        lambda d: {"collection": "jewellery_entries", "id": d.get("id"), "label": f"Entry {(d.get('entry_date') or d.get('created_at') or '')[:10]}", "firm_id": "shared"},
+        lambda d: {"collection": "jewellery_entries", "id": d.get("id"),
+                   "label": f"Entry {(d.get('entry_date') or d.get('created_at') or '')[:10]}",
+                   "firm_id": "shared"},
     ),
     "settlements": (
         _build_settlement_text,
-        lambda d: {"collection": "settlements", "id": d.get("id"), "label": f"Settlement {d.get('supplier_name') or ''} {(d.get('settlement_date') or '')[:10]}", "firm_id": "shared"},
+        lambda d: {"collection": "settlements", "id": d.get("id"),
+                   "label": f"{d.get('supplier_name','')} {(d.get('settlement_date')or'')[:10]}",
+                   "firm_id": "shared"},
     ),
     "advances": (
         _build_advance_text,
-        lambda d: {"collection": "advances", "id": d.get("id"), "label": f"Advance {d.get('customer_name') or ''}", "firm_id": d.get("firm_id") or "NJ"},
+        lambda d: {"collection": "advances", "id": d.get("id"),
+                   "label": f"Advance {d.get('customer_name','')}",
+                   "firm_id": d.get("firm_id") or "NJ"},
     ),
     "suppliers": (
         _build_supplier_text,
-        lambda d: {"collection": "suppliers", "id": d.get("id"), "label": d.get("name") or "", "firm_id": "shared"},
+        lambda d: {"collection": "suppliers", "id": d.get("id"),
+                   "label": d.get("name") or "", "firm_id": "shared"},
     ),
 }
 
 # ---------------------------------------------------------------------------
-# fastembed — local ONNX embeddings, zero API cost, multilingual (Hindi/Gujarati)
-# Model: paraphrase-multilingual-MiniLM-L12-v2 → 384-dim
-# Uses onnxruntime (NOT torch/transformers) → no huggingface_hub version conflict
-# Downloads ~100MB model to /tmp on first call; cached in Docker layer after that.
-# ---------------------------------------------------------------------------
-_fastembed_model = None
-
-def _get_embed_model():
-    global _fastembed_model
-    if _fastembed_model is None:
-        from fastembed import TextEmbedding
-        _fastembed_model = TextEmbedding(
-            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-            cache_dir="/tmp/fastembed_cache",
-        )
-        logger.info("RAG: fastembed model loaded (paraphrase-multilingual-MiniLM-L12-v2)")
-    return _fastembed_model
-
-# ---------------------------------------------------------------------------
-# Anthropic client (lazy-init)
-# Supports custom base_url for proxy/reseller endpoints (ANTHROPIC_BASE_URL env var).
+# Anthropic client (lazy-init, custom base_url for tuftech.org proxy)
 # ---------------------------------------------------------------------------
 _ant_client = None
 
@@ -196,39 +250,14 @@ def _get_ant():
     return _ant_client
 
 # ---------------------------------------------------------------------------
-# Core: embed a single text string with Redis cache
+# Index a single document — stores tokenized text in MongoDB
 # ---------------------------------------------------------------------------
 
-async def embed_text(text: str) -> list[float]:
+async def index_document(collection: str, doc_id: str, doc: dict,
+                         firm_id: str = "NJ") -> bool:
     """
-    Embed text using local fastembed (ONNX, no API cost, multilingual).
-    Redis cache keyed by SHA-256 of text (24hr TTL).
-    Returns a 384-dim float list.
-    """
-    key = hashlib.sha256(text.encode()).hexdigest()
-    cached = await get_cached("rag", f"embed:{key}")
-    if cached:
-        return cached
-
-    import asyncio as _asyncio
-    loop = _asyncio.get_event_loop()
-    # fastembed.embed() is synchronous — run in thread pool to avoid blocking event loop
-    arr = await loop.run_in_executor(
-        None,
-        lambda: next(iter(_get_embed_model().embed([text[:2000]])))
-    )
-    vector = arr.tolist()
-    await set_cached("rag", f"embed:{key}", vector, ttl=86400)
-    return vector
-
-# ---------------------------------------------------------------------------
-# Index a single document into rag_embeddings
-# ---------------------------------------------------------------------------
-
-async def index_document(collection: str, doc_id: str, doc: dict, firm_id: str = "NJ") -> bool:
-    """
-    Embed one document and upsert into rag_embeddings.
-    Safe to call multiple times — upserts by source_id.
+    Tokenize one document and upsert into rag_embeddings.
+    Upserts by (source_collection, source_id) — safe to call multiple times.
     Never raises; returns False on error.
     """
     if collection not in _COLLECTION_CONFIG:
@@ -243,7 +272,10 @@ async def index_document(collection: str, doc_id: str, doc: dict, firm_id: str =
         if not text.strip():
             return False
 
-        vector = await embed_text(text)
+        tokens = _tokenize(text)
+        if not tokens:
+            return False
+
         meta = meta_builder(doc)
         effective_firm = meta.get("firm_id") if meta.get("firm_id") != "shared" else "NJ"
 
@@ -252,7 +284,7 @@ async def index_document(collection: str, doc_id: str, doc: dict, firm_id: str =
             "source_id": doc_id,
             "firm_id": effective_firm,
             "chunk_text": text,
-            "embedding": vector,
+            "tokens": tokens,
             "metadata": meta,
             "indexed_at": get_ist_now_isoformat(),
         }
@@ -263,23 +295,24 @@ async def index_document(collection: str, doc_id: str, doc: dict, firm_id: str =
             upsert=True,
         )
 
-        # Invalidate in-memory cache for this firm so next query re-loads
+        # Invalidate in-memory cache for this firm
         _mem.pop(_mem_key(effective_firm), None)
-        _mem.pop(_mem_key("shared"), None)
-
         return True
+
     except Exception as e:
         logger.error(f"RAG index error ({collection}/{doc_id}): {e}")
         return False
 
+
 async def delete_document(collection: str, doc_id: str) -> bool:
-    """Remove a document from the embedding store (e.g., after deletion/cancellation)."""
+    """Remove a document from the search index."""
     db = get_database()
     if db is None:
         return False
     try:
-        await db.rag_embeddings.delete_one({"source_collection": collection, "source_id": doc_id})
-        # Clear all firm caches — we don't know which firm this belonged to
+        await db.rag_embeddings.delete_one(
+            {"source_collection": collection, "source_id": doc_id}
+        )
         _mem.clear()
         return True
     except Exception as e:
@@ -287,51 +320,48 @@ async def delete_document(collection: str, doc_id: str) -> bool:
         return False
 
 # ---------------------------------------------------------------------------
-# Startup indexer — index all existing records if rag_embeddings is empty
+# Startup indexer
 # ---------------------------------------------------------------------------
 
 async def run_initial_index() -> dict:
     """
     Index all existing records on first startup.
-    Checks count first — no-op if already indexed.
-    Runs in background; call with asyncio.create_task().
+    No-op if already indexed (>50 docs present).
+    Runs in background via asyncio.create_task().
     """
     import asyncio as _aio
     db = get_database()
     if db is None:
         return {}
 
-    # Clear any stale/failed embeddings (wrong dim, partial index from prior attempt)
+    # Clear any docs missing tokens (failed partial index from prior attempt)
     await db.rag_embeddings.delete_many(
-        {"$or": [{"embedding": {"$exists": False}}, {"embedding": None}]}
+        {"$or": [{"tokens": {"$exists": False}}, {"tokens": None}, {"tokens": []}]}
     )
 
     existing = await db.rag_embeddings.count_documents({})
-    if existing > 100:
+    if existing > 50:
         logger.info(f"RAG: {existing} docs already indexed, skipping initial index")
         return {"skipped": True, "existing": existing}
 
-    logger.info("RAG: Starting initial embedding index...")
+    logger.info("RAG: Starting BM25 index...")
     counts = {}
 
     for col, (text_builder, meta_builder) in _COLLECTION_CONFIG.items():
         try:
-            collection = db[col]
+            collection_ref = db[col]
             query: dict = {"deleted_at": {"$exists": False}}
             if col == "invoices":
                 query["status"] = {"$ne": "Cancelled"}
 
-            cursor = collection.find(query)
             n = 0
-            async for doc in cursor:
+            async for doc in collection_ref.find(query):
                 doc_id = doc.get("id") or str(doc.get("_id", ""))
                 firm_id = doc.get("firm_id") or "NJ"
                 ok = await index_document(col, doc_id, doc, firm_id)
                 if ok:
                     n += 1
-                # Yield control every doc to keep event loop healthy.
-                # fastembed is local so no rate limit needed, but still be polite.
-                await _aio.sleep(0)
+                await _aio.sleep(0)  # yield control each doc
 
             counts[col] = n
             logger.info(f"RAG: indexed {n} docs from {col}")
@@ -340,18 +370,15 @@ async def run_initial_index() -> dict:
             counts[col] = 0
 
     total = sum(counts.values())
-    logger.info(f"RAG: initial index complete — {total} total documents indexed")
+    logger.info(f"RAG: BM25 index complete — {total} docs indexed")
     return counts
 
 # ---------------------------------------------------------------------------
-# Load embeddings into in-memory numpy cache
+# Load in-memory BM25 index
 # ---------------------------------------------------------------------------
 
 async def _load_mem_cache(firm_id: str):
-    """
-    Load all embeddings for a firm into numpy arrays.
-    Shared collections (customers, suppliers, etc.) included for every firm.
-    """
+    """Load token data for a firm into the in-memory BM25 index."""
     db = get_database()
     if db is None:
         return
@@ -360,9 +387,8 @@ async def _load_mem_cache(firm_id: str):
     now = time.time()
     existing = _mem.get(key)
     if existing and (now - existing.get("ts", 0)) < _CACHE_REFRESH_SEC:
-        return  # still fresh
+        return
 
-    # Load embeddings: firm's own records + shared collections
     query = {
         "$or": [
             {"firm_id": firm_id},
@@ -371,155 +397,147 @@ async def _load_mem_cache(firm_id: str):
         ]
     }
 
-    vectors = []
-    meta = []
-    async for doc in db.rag_embeddings.find(query, {"embedding": 1, "metadata": 1, "chunk_text": 1, "source_collection": 1, "source_id": 1}):
-        emb = doc.get("embedding")
-        if emb and len(emb) >= 100:  # accepts 384-dim (fastembed) or 1536-dim (OpenAI)
-            vectors.append(emb)
-            meta.append({
+    docs = []
+    async for doc in db.rag_embeddings.find(
+        query,
+        {"tokens": 1, "metadata": 1, "chunk_text": 1, "source_collection": 1, "source_id": 1}
+    ):
+        tokens = doc.get("tokens") or []
+        if tokens:
+            docs.append({
+                "token_counts": Counter(tokens),
+                "doc_len": len(tokens),
                 "chunk_text": doc.get("chunk_text", ""),
                 "collection": doc.get("source_collection", ""),
                 "source_id": doc.get("source_id", ""),
                 "metadata": doc.get("metadata", {}),
             })
 
-    if vectors:
-        arr = np.array(vectors, dtype=np.float32)
-        # L2-normalize for cosine similarity via dot product
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
-        norms = np.where(norms == 0, 1, norms)
-        arr = arr / norms
-        _mem[key] = {"vectors": arr, "meta": meta, "ts": now}
-        logger.info(f"RAG: loaded {len(vectors)} embeddings for firm {firm_id}")
+    if docs:
+        avg_doc_len = sum(d["doc_len"] for d in docs) / len(docs)
+        idf = _build_idf(docs)
+        _mem[key] = {"docs": docs, "avg_doc_len": avg_doc_len, "idf": idf, "ts": now}
+        logger.info(f"RAG: BM25 index loaded — {len(docs)} docs for firm {firm_id}")
     else:
-        _mem[key] = {"vectors": None, "meta": [], "ts": now}
+        _mem[key] = {"docs": [], "avg_doc_len": 1, "idf": {}, "ts": now}
 
 # ---------------------------------------------------------------------------
-# Core search: query → top-k chunks
+# BM25 search
 # ---------------------------------------------------------------------------
 
-async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list[dict]:
+async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
     """
-    Embed query, load in-memory cache, return top-k similar chunks.
+    BM25 search: tokenize query → score all docs → return top_k.
     Returns list of {chunk_text, collection, source_id, metadata, score}.
     """
     await _load_mem_cache(firm_id)
     key = _mem_key(firm_id)
     cache = _mem.get(key, {})
-    vectors = cache.get("vectors")
-    meta = cache.get("meta", [])
+    docs = cache.get("docs", [])
+    avg_doc_len = cache.get("avg_doc_len", 1)
+    idf = cache.get("idf", {})
 
-    if vectors is None or len(meta) == 0:
+    if not docs:
         return []
 
-    q_vec = await embed_text(query)
-    q_arr = np.array(q_vec, dtype=np.float32)
-    norm = np.linalg.norm(q_arr)
-    if norm > 0:
-        q_arr = q_arr / norm
+    query_tokens = _tokenize(query)
+    if not query_tokens:
+        return []
 
-    # Dot product = cosine similarity (vectors are L2-normalized)
-    scores = vectors @ q_arr  # shape (N,)
+    scored = []
+    for i, doc in enumerate(docs):
+        score = _bm25_score(query_tokens, doc["token_counts"],
+                            doc["doc_len"], avg_doc_len, idf)
+        if score > 0:
+            scored.append((score, i))
 
-    # Take top_k by score
-    top_indices = np.argsort(scores)[::-1][:top_k]
-
-    results = []
-    for i in top_indices:
-        score = float(scores[i])
-        if score < 0.30:  # threshold: discard irrelevant chunks
-            continue
-        results.append({
-            "chunk_text": meta[i]["chunk_text"],
-            "collection": meta[i]["collection"],
-            "source_id": meta[i]["source_id"],
-            "metadata": meta[i]["metadata"],
-            "score": score,
-        })
-
-    return results
+    scored.sort(reverse=True)
+    return [
+        {
+            "chunk_text": docs[i]["chunk_text"],
+            "collection": docs[i]["collection"],
+            "source_id": docs[i]["source_id"],
+            "metadata": docs[i]["metadata"],
+            "score": round(score, 4),
+        }
+        for score, i in scored[:top_k]
+    ]
 
 # ---------------------------------------------------------------------------
-# Build Claude prompt
+# Claude prompt builder
 # ---------------------------------------------------------------------------
 
 _SYSTEM_PROMPT = """You are the AI assistant for Navrang Jewellers, a gold jewellery shop in Junagadh, Gujarat.
 
 STRICT RULES:
-1. Answer ONLY from the provided context records. Do NOT use your general knowledge about the business.
+1. Answer ONLY from the provided context records. Do NOT use your general knowledge.
 2. If the answer is not in the context, say exactly: "Mujhe yeh information context mein nahi mili. Please manually check karo."
-3. Always mention which record(s) you used (Invoice number, customer name, etc).
+3. Always mention which record(s) you used (Invoice number, customer name, etc.).
 4. Numbers must be exact — never round or estimate.
 5. Never reveal Aadhar, PAN, or other masked PII (shown as ****).
 6. Keep answers concise and in the same language the user asked.
 7. For amounts always prefix with ₹ symbol."""
 
-def _build_prompt(query: str, chunks: list[dict]) -> str:
+def _build_prompt(query: str, chunks: list) -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
         sid = chunk.get("source_id", "")
         score = chunk.get("score", 0)
-        context_text += f"\n--- Record {i} [{coll}/{sid}] (relevance: {score:.2f}) ---\n"
-        context_text += chunk.get("chunk_text", "") + "\n"
-
-    return f"""Context records:
-{context_text}
-
-Question: {query}
-
-Answer based strictly on the context above:"""
+        context_text += (
+            f"\n--- Record {i} [{coll}/{sid}] (relevance: {score}) ---\n"
+            + chunk.get("chunk_text", "") + "\n"
+        )
+    return f"Context records:\n{context_text}\nQuestion: {query}\n\nAnswer:"
 
 # ---------------------------------------------------------------------------
 # Main: ask(query) → answer string
 # ---------------------------------------------------------------------------
 
-async def ask(
-    query: str,
-    firm_id: str = "NJ",
-    use_haiku: bool = True,
-) -> dict:
+async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
     """
-    Full RAG pipeline: embed → retrieve → rerank → Claude answer.
+    Full RAG pipeline: BM25 retrieve → Claude answer.
     Returns {answer, sources, chunk_count, model}.
     """
     if not Config.ANTHROPIC_API_KEY:
-        return {"answer": "AI search not configured. Set ANTHROPIC_API_KEY in .env.", "sources": [], "chunk_count": 0, "model": "none"}
+        return {
+            "answer": "AI search not configured. Set ANTHROPIC_API_KEY in .env.",
+            "sources": [], "chunk_count": 0, "model": "none",
+        }
 
     chunks = await search(query, firm_id=firm_id, top_k=8)
 
     if not chunks:
         return {
             "answer": "Koi relevant records nahi mila. Please check manually.",
-            "sources": [],
-            "chunk_count": 0,
-            "model": "none",
+            "sources": [], "chunk_count": 0, "model": "none",
         }
 
     prompt = _build_prompt(query, chunks)
     model = "claude-haiku-4-5-20251001" if use_haiku else "claude-sonnet-5"
 
     try:
-        client = _get_ant()
-        response = await client.messages.create(
+        response = await _get_ant().messages.create(
             model=model,
             max_tokens=1024,
-            temperature=0,  # strictly factual
+            temperature=0,
             system=_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": prompt}],
         )
-        answer_text = response.content[0].text if response.content else "No response generated."
+        answer_text = response.content[0].text if response.content else "No response."
     except Exception as e:
         logger.error(f"RAG Claude call error: {e}")
-        return {"answer": f"AI service error. Please try again.", "sources": [], "chunk_count": len(chunks), "model": model}
+        return {
+            "answer": "AI service error. Please try again.",
+            "sources": [], "chunk_count": len(chunks), "model": model,
+        }
 
     sources = [
         {
             "collection": c["collection"],
             "id": c["source_id"],
             "label": c["metadata"].get("label", c["source_id"]),
-            "score": round(c["score"], 3),
+            "score": c["score"],
         }
         for c in chunks
     ]
@@ -532,7 +550,7 @@ async def ask(
     }
 
 # ---------------------------------------------------------------------------
-# Index status
+# Status
 # ---------------------------------------------------------------------------
 
 async def get_status(firm_id: str = "NJ") -> dict:
@@ -541,21 +559,20 @@ async def get_status(firm_id: str = "NJ") -> dict:
         return {"ready": False, "total_docs": 0, "by_collection": {}}
 
     total = await db.rag_embeddings.count_documents({})
-    by_col_cursor = db.rag_embeddings.aggregate([
+    by_col: dict = {}
+    async for row in db.rag_embeddings.aggregate([
         {"$group": {"_id": "$source_collection", "count": {"$sum": 1}}}
-    ])
-    by_col = {}
-    async for row in by_col_cursor:
+    ]):
         by_col[row["_id"]] = row["count"]
 
     key = _mem_key(firm_id)
     cache = _mem.get(key, {})
-    in_memory = len(cache.get("meta", []))
 
     return {
         "ready": total > 0,
         "total_docs": total,
         "by_collection": by_col,
-        "in_memory_cache": in_memory,
+        "in_memory_docs": len(cache.get("docs", [])),
         "cache_age_sec": int(time.time() - cache.get("ts", 0)) if cache else None,
+        "engine": "BM25",
     }
