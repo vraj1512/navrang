@@ -196,60 +196,25 @@ def _get_ant():
 # Core: embed a single text string with Redis cache
 # ---------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
-# Core: embed a single text string with Redis cache
-# ---------------------------------------------------------------------------
-
-# Local sentence-transformers model (lazy-loaded, fallback when OpenAI unavailable)
-_local_model = None
-
-def _get_local_model():
-    """Load multilingual MiniLM model for local CPU embeddings (no API cost)."""
-    global _local_model
-    if _local_model is None:
-        from sentence_transformers import SentenceTransformer
-        _local_model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
-    return _local_model
-
 async def embed_text(text: str) -> list[float]:
     """
-    Embed text string → 1536-dim (OpenAI) or 384-dim (local) float list.
-
-    Priority:
-      1. OpenAI text-embedding-3-small if OPENAI_API_KEY set — 1536 dims, best quality
-      2. Local sentence-transformers (paraphrase-multilingual-MiniLM-L12-v2) — 384 dims,
-         free, supports Hindi/Gujarati/English, runs on CPU
-
+    Embed text using OpenAI text-embedding-3-small via tuftech.org proxy.
     Redis cache keyed by SHA-256 of text (24hr TTL).
+    Returns a 1536-dim float list.
     """
+    if not Config.OPENAI_API_KEY:
+        raise RuntimeError("OPENAI_API_KEY not set — RAG embeddings unavailable")
+
     key = hashlib.sha256(text.encode()).hexdigest()
     cached = await get_cached("rag", f"embed:{key}")
     if cached:
         return cached
 
-    vector: list[float]
-
-    if Config.OPENAI_API_KEY:
-        # OpenAI / proxy embeddings
-        try:
-            response = await _get_oai().embeddings.create(
-                model="text-embedding-3-small",
-                input=text[:8000],
-            )
-            vector = response.data[0].embedding
-        except Exception as e:
-            logger.warning(f"RAG OpenAI embed failed ({e}), falling back to local model")
-            import asyncio
-            loop = asyncio.get_event_loop()
-            arr = await loop.run_in_executor(None, lambda: _get_local_model().encode(text[:2000]))
-            vector = arr.tolist()
-    else:
-        # No OpenAI key — use local model (free, no API cost)
-        import asyncio
-        loop = asyncio.get_event_loop()
-        arr = await loop.run_in_executor(None, lambda: _get_local_model().encode(text[:2000]))
-        vector = arr.tolist()
-
+    response = await _get_oai().embeddings.create(
+        model="text-embedding-3-small",
+        input=text[:8000],
+    )
+    vector = response.data[0].embedding
     await set_cached("rag", f"embed:{key}", vector, ttl=86400)
     return vector
 
