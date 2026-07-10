@@ -283,11 +283,11 @@ export default function CommandCenter() {
               </div>
             </div>
 
-            {/* Main Dashboard button — hidden on mobile (use bottom nav Home tab) */}
+            {/* Main Dashboard button — desktop only; mobile uses sidebar / bottom nav */}
             <button
-              className="cc-main-dash-btn"
+              className="hidden sm:flex items-center gap-1.5"
               onClick={() => navigate('/dashboard')}
-              style={{ padding: '7px 14px', borderRadius: 8, background: 'transparent', color: t.inkMute, border: `1px solid ${t.rule}`, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', alignItems: 'center' }}
+              style={{ padding: '7px 14px', borderRadius: 8, background: 'transparent', color: t.inkMute, border: `1px solid ${t.rule}`, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
             >
               ← Dashboard
             </button>
