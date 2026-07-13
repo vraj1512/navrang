@@ -524,11 +524,11 @@ def _analyze_query(query: str) -> dict:
 
     # ── Invoice status (only meaningful when collection == invoices) ──
     if intent["collection"] == "invoices":
-        if re.search(r'\b(finaliz|final|pakka|pakki)\b', q):
+        if re.search(r'\b(finaliz|final|pakka|pakki)', q):
             intent["status"], intent["structured"] = "Finalized", True
-        elif re.search(r'\b(draft|adhur|kacc)\b', q):
+        elif re.search(r'\b(draft|adhur|kacc)', q):
             intent["status"], intent["structured"] = "Draft", True
-        elif re.search(r'\b(estimate|quotation|andaz)\b', q):
+        elif re.search(r'\b(estimate|quotation|andaz)', q):
             intent["status"], intent["structured"] = "Estimate", True
 
         # Balance / outstanding — invoices only
