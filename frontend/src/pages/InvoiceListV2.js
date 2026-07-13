@@ -365,7 +365,7 @@ export default function InvoiceListV2() {
     useEffect(() => {
         pageRef.current = page;
         fetchInvoices();
-    }, [page, statusFilter, dateFilter, customFrom, customTo, currentFirmId, missingHuid, sortBy, sortOrder, pageSize]); // eslint-disable-line
+    }, [page, statusFilter, dateFilter, customFrom, customTo, search, currentFirmId, missingHuid, sortBy, sortOrder, pageSize]); // eslint-disable-line
 
     // Debounced search
     const isSearchMount = useRef(true);
