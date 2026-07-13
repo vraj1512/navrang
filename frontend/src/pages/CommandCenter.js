@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import apiClient from '../utils/api';
 import AppLayout from '../components/AppLayout';
+import AISearch from '../components/AISearch';
 
 /* ─── Design tokens ─────────────────────────────────────────────────────── */
 function tok(mode) {
@@ -291,6 +292,10 @@ export default function CommandCenter() {
             >
               ← Dashboard
             </button>
+
+            <div className="hidden sm:block">
+              <AISearch firmId={firm} />
+            </div>
 
             <button onClick={() => navigate('/pos')} style={{ padding: '7px 16px', borderRadius: 8, background: t.accent, color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
               + New Invoice
