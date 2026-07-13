@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 13, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-13',
+    updates: [
+      { type: 'fix', title: 'AI Search — Fixed "Network Error" When Asking Questions', desc: 'Asking questions like "Aaj ke finalized invoices kaun se hain?" was showing a network error. The AI was giving an answer but it got lost before reaching the screen. Fixed — questions and answers now work correctly again.', commit: 'pending' },
+    ],
+  },
   // ── Jul 10, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-10',

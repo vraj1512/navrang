@@ -524,7 +524,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
             system=_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": prompt}],
         )
-        answer_text = response.content[0].text if response.content else "No response."
+        answer_text = (response.content[0].text if response.content else None) or "No response."
     except Exception as e:
         logger.error(f"RAG Claude call error: {e}")
         return {
