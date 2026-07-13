@@ -833,43 +833,161 @@ async def _structured_search_advances(intent: dict, top_k: int) -> list:
         return []
 
 # ---------------------------------------------------------------------------
+# Aggregation search — returns pre-computed MongoDB totals for "kitne/total"
+# queries. Read-only $aggregate. Prepended as Record 0 in the prompt so Henry
+# reports exact numbers instead of estimating from chunk text.
+# ---------------------------------------------------------------------------
+
+async def _aggregation_search(intent: dict, firm_id: str) -> list:
+    """
+    Runs MongoDB $aggregate over invoices using the same filters as
+    _structured_search_invoices. Returns a single "SUMMARY" chunk with
+    count, total grand_total, total GST, total balance_due.
+    Returns [] on any error so the caller falls back gracefully.
+    """
+    db = get_database()
+    if db is None:
+        return []
+
+    try:
+        match: dict = {}
+        conds: list = []
+
+        if firm_id == "BOTH":
+            pass
+        elif firm_id == "IE1":
+            conds.append({"firm_id": "IE1"})
+        else:
+            conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},
+                                   {"firm_id": {"$exists": False}}]})
+
+        conds.append({"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]})
+        conds.append({"status": {"$ne": "Cancelled"}})
+
+        if intent.get("status"):
+            conds.append({"status": intent["status"]})
+        if intent.get("date_from") or intent.get("date_to"):
+            rng: dict = {}
+            if intent.get("date_from"):
+                rng["$gte"] = intent["date_from"]
+            if intent.get("date_to"):
+                rng["$lt"] = intent["date_to"]
+            conds.append({"created_at": rng})
+        if intent.get("balance_due"):
+            conds.append({"balance_due": {"$gt": 0}})
+        if intent.get("customer_name"):
+            conds.append({"customer_name": {"$regex": re.escape(intent["customer_name"]), "$options": "i"}})
+        if intent.get("customer_village"):
+            village = re.escape(intent["customer_village"])
+            conds.append({"$or": [
+                {"village": {"$regex": village, "$options": "i"}},
+                {"customer_village": {"$regex": village, "$options": "i"}},
+                {"city": {"$regex": village, "$options": "i"}},
+                {"customer_city": {"$regex": village, "$options": "i"}},
+            ]})
+
+        match = {"$and": conds} if conds else {}
+
+        pipeline = [
+            {"$match": match},
+            {"$group": {
+                "_id": None,
+                "count": {"$sum": 1},
+                "total_grand": {"$sum": "$grand_total"},
+                "total_cgst": {"$sum": "$tax_details.cgst_amount"},
+                "total_sgst": {"$sum": "$tax_details.sgst_amount"},
+                "total_igst": {"$sum": "$tax_details.igst_amount"},
+                "total_gst": {"$sum": "$tax_details.total_tax"},
+                "total_advance_used": {"$sum": "$advance_amount"},
+                "total_balance_due": {"$sum": "$balance_due"},
+                "total_subtotal": {"$sum": "$subtotal"},
+            }}
+        ]
+
+        result = None
+        async for row in db.invoices.aggregate(pipeline):
+            result = row
+
+        if not result or result.get("count", 0) == 0:
+            return []
+
+        count = result["count"]
+        total_grand = result.get("total_grand") or 0
+        total_cgst = result.get("total_cgst") or 0
+        total_sgst = result.get("total_sgst") or 0
+        total_igst = result.get("total_igst") or 0
+        total_gst = result.get("total_gst") or (total_cgst + total_sgst + total_igst)
+        total_balance = result.get("total_balance_due") or 0
+        total_advance = result.get("total_advance_used") or 0
+
+        summary_text = (
+            f"AGGREGATED SUMMARY for this query: "
+            f"total_invoices:{count} "
+            f"sum_grand_total:Rs{round(total_grand, 2)} "
+            f"sum_cgst:Rs{round(total_cgst, 2)} "
+            f"sum_sgst:Rs{round(total_sgst, 2)} "
+            f"sum_igst:Rs{round(total_igst, 2)} "
+            f"sum_total_gst:Rs{round(total_gst, 2)} "
+            f"sum_advance_used:Rs{round(total_advance, 2)} "
+            f"sum_balance_due:Rs{round(total_balance, 2)}"
+        )
+
+        return [{
+            "chunk_text": summary_text,
+            "collection": "invoices_summary",
+            "source_id": "aggregation",
+            "metadata": {"collection": "invoices_summary", "id": "aggregation",
+                         "label": f"Summary: {count} invoices"},
+            "score": 2.0,
+        }]
+
+    except Exception as e:
+        logger.error(f"RAG aggregation error: {e}")
+        return []
+
+
+# ---------------------------------------------------------------------------
 # Hybrid search — structured DB query (when intent detected) + BM25, merged.
 # This is the public entry point used by ask().
 # ---------------------------------------------------------------------------
 
-async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
+async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
     """
     Hybrid retrieval:
       1. Parse intent. If date/status/balance/sort → precise DB query.
-      2. Always run BM25 for name/keyword matching.
-      3. Merge, structured hits first, dedup by (collection, source_id).
+      2. If aggregation intent → run $aggregate pipeline for exact totals.
+      3. Always run BM25 for name/keyword matching (except date-bounded).
+      4. Merge, structured hits first, dedup by (collection, source_id).
 
-    A date-bounded question is answered ONLY from the structured (date-scoped)
-    results — BM25 would otherwise leak invoices from other dates and mislead
-    the model. For those we also widen the fetch so the model sees the full
-    list, not a truncated 8.
+    Returns (chunks, intent) so ask() can inspect intent for model routing.
     """
     intent = _analyze_query(query)
     date_bounded = bool(intent.get("date_from") or intent.get("date_to"))
+    is_aggregation = bool(intent.get("aggregation"))
 
     structured = []
     if intent.get("structured"):
         s_k = 25 if date_bounded else top_k
         structured = await _structured_search(intent, firm_id, s_k)
 
-    # Date-bounded list → trust ONLY the date-scoped DB result (may be empty,
-    # which correctly means "none in that window").
+    # Aggregation summary chunk — prepend as Record 0 so Henry gets exact totals
+    agg_chunks = []
+    if is_aggregation and intent.get("structured"):
+        agg_chunks = await _aggregation_search(intent, firm_id)
+
+    # Date-bounded list → trust ONLY the date-scoped DB result
     if date_bounded:
+        result = agg_chunks + structured[:max(top_k, 25)]
         logger.info(
-            f"RAG hybrid: date-bounded, structured={len(structured)} "
+            f"RAG hybrid: date-bounded agg={len(agg_chunks)} structured={len(structured)} "
             f"intent={ {k: v for k, v in intent.items() if k != 'structured'} }"
         )
-        return structured[:max(top_k, 25)]
+        return result, intent
 
     bm25 = await _bm25_search(query, firm_id=firm_id, top_k=top_k)
 
     merged, seen = [], set()
-    for item in structured + bm25:
+    for item in agg_chunks + structured + bm25:
         key = (item["collection"], item["source_id"])
         if key in seen:
             continue
@@ -877,10 +995,10 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
         merged.append(item)
 
     logger.info(
-        f"RAG hybrid: structured={len(structured)} bm25={len(bm25)} "
-        f"merged={len(merged)}"
+        f"RAG hybrid: agg={len(agg_chunks)} structured={len(structured)} "
+        f"bm25={len(bm25)} merged={len(merged)}"
     )
-    return merged[:top_k]
+    return merged[:top_k + len(agg_chunks)], intent
 
 # ---------------------------------------------------------------------------
 # Claude prompt builder
@@ -915,12 +1033,26 @@ def _build_prompt(query: str, chunks: list) -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
-        sid = chunk.get("source_id", "")
+        meta = chunk.get("metadata", {})
+        label = meta.get("label", chunk.get("source_id", ""))
         score = chunk.get("score", 0)
-        context_text += (
-            f"\n--- Record {i} [{coll}/{sid}] (relevance: {score}) ---\n"
-            + chunk.get("chunk_text", "") + "\n"
-        )
+
+        # Richer header: show label prominently so Henry cites correctly
+        if coll == "invoices_summary":
+            header = f"--- [AGGREGATION SUMMARY] ---"
+        elif coll == "invoices":
+            header = f"--- Record {i} [Invoice: {label}] ---"
+        elif coll == "advances":
+            header = f"--- Record {i} [Advance: {label}] ---"
+        elif coll == "settlements":
+            header = f"--- Record {i} [Settlement: {label}] ---"
+        elif coll == "customers":
+            header = f"--- Record {i} [Customer: {label}] ---"
+        else:
+            header = f"--- Record {i} [{coll}: {label}] ---"
+
+        context_text += f"\n{header}\n" + chunk.get("chunk_text", "") + "\n"
+
     return f"Context records:\n{context_text}\nQuestion: {query}\n\nAnswer:"
 
 # ---------------------------------------------------------------------------
@@ -929,8 +1061,9 @@ def _build_prompt(query: str, chunks: list) -> str:
 
 async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
     """
-    Full RAG pipeline: BM25 retrieve → Claude answer.
+    Full RAG pipeline: retrieve → Claude answer.
     Returns {answer, sources, chunk_count, model}.
+    Model routing: Sonnet for aggregation/detail queries, Haiku for simple lookups.
     """
     if not Config.ANTHROPIC_API_KEY:
         return {
@@ -938,7 +1071,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
-    chunks = await search(query, firm_id=firm_id, top_k=8)
+    chunks, intent = await search(query, firm_id=firm_id, top_k=8)
 
     if not chunks:
         return {
@@ -947,12 +1080,23 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
         }
 
     prompt = _build_prompt(query, chunks)
-    model = "claude-haiku-4-5-20251001" if use_haiku else "claude-sonnet-5"
+
+    # Smart model routing: complex detail/aggregation queries use Sonnet,
+    # simple lookups use Haiku (faster + cheaper).
+    is_complex = bool(intent.get("aggregation")) or len(chunks) > 8
+    if use_haiku and not is_complex:
+        model = "claude-haiku-4-5-20251001"
+    else:
+        model = "claude-sonnet-5"
+
+    # Aggregation/detail queries need more tokens — 10 invoices with full GST
+    # detail easily exceeds 2048 tokens.
+    max_tok = 4096 if is_complex else 2048
 
     try:
         response = await _get_ant().messages.create(
             model=model,
-            max_tokens=2048,
+            max_tokens=max_tok,
             temperature=0,
             system=_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": prompt}],
@@ -996,6 +1140,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
             "score": c["score"],
         }
         for c in chunks
+        if c["collection"] != "invoices_summary"  # computed, not a real record
     ]
 
     return {
@@ -1003,6 +1148,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
         "sources": sources,
         "chunk_count": len(chunks),
         "model": model,
+        "used_sonnet": model == "claude-sonnet-5",
     }
 
 # ---------------------------------------------------------------------------
