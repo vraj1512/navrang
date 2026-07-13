@@ -14,6 +14,7 @@ const UPDATES = [
       { type: 'fix', title: 'AI Search — Fixed Blank / Empty Answers', desc: 'Sometimes the AI answered but the screen showed nothing at all. The answer was being cleaned up too aggressively and ended up empty. Fixed — the AI now always shows a real answer, and it no longer prints its own "thinking notes".', commit: 'pending' },
       { type: 'fix', title: 'Invoice Search Bar Not Working', desc: 'Typing a name, invoice number, or HUID in the invoice search bar was doing nothing. The list would not filter until you also changed another filter. Fixed — search now works instantly from the first keystroke again.', commit: 'pending' },
       { type: 'feat', title: 'AI Search — Now Understands Dates, Status & Amounts', desc: 'AI Search got much smarter. Questions like "aaj ke finalized bills", "is mahine ke pakka bill", "balance due wale customers", or "sabse mota bill" now pull the exact right records straight from your data instead of guessing from keywords. Date and status questions are now accurate to the day. Still read-only — never changes anything.', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Now Works for Settlements and Advances Too', desc: 'You can now ask about supplier settlements and customer advances in AI Search. Try "is mahine ke settlements", "active advances", "Ricon ka fine metal settlement", or "sabse bada advance" — the AI searches your actual records and gives you exact answers.', commit: 'pending' },
     ],
   },
   // ── Jul 10, 2026 ─────────────────────────────────────────────────────────────

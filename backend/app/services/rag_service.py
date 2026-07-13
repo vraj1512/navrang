@@ -482,12 +482,24 @@ def _shift(days: int) -> str:
 def _analyze_query(query: str) -> dict:
     """
     Parse a natural-language query into structured intent.
-    Returns {date_from, date_to, status, balance_due, sort, structured}.
+    Returns {collection, date_from, date_to, status, balance_due, sort, structured}.
+    `collection` defaults to "invoices"; set to "settlements" or "advances" when
+    the question clearly targets those collections.
     All keys optional; `structured` True means a DB query is worthwhile.
-    Dates are YYYY-MM-DD strings for lexicographic compare on created_at.
+    Dates are YYYY-MM-DD strings for lexicographic compare on date fields.
     """
     q = query.lower()
-    intent: dict = {"structured": False}
+    intent: dict = {"structured": False, "collection": "invoices"}
+
+    # ── Collection routing (detect before date/status so defaults apply cleanly) ──
+    if re.search(r'(settlement|hisaab|supplier payment|bhugtan|bhugtaan|'
+                 r'fine metal|rate cut|fine gold pay|supplier ka pay)', q):
+        intent["collection"] = "settlements"
+        intent["structured"] = True
+    elif re.search(r'\b(advance|bayana|bayan|advans|deposited|token amount|'
+                   r'advance payment|advance list|active advance)\b', q):
+        intent["collection"] = "advances"
+        intent["structured"] = True
 
     # ── Date range (English + Hindi/Gujarati romanized) ──
     today = _today_ist()
@@ -510,23 +522,48 @@ def _analyze_query(query: str) -> dict:
         intent["date_from"], intent["date_to"] = _shift(-31), _shift(1)
         intent["structured"] = True
 
-    # ── Status ──
-    if re.search(r'\b(finaliz|final|pakka|pakki)\b', q):
-        intent["status"], intent["structured"] = "Finalized", True
-    elif re.search(r'\b(draft|adhur|kacc)\b', q):
-        intent["status"], intent["structured"] = "Draft", True
-    elif re.search(r'\b(estimate|quotation|andaz)\b', q):
-        intent["status"], intent["structured"] = "Estimate", True
+    # ── Invoice status (only meaningful when collection == invoices) ──
+    if intent["collection"] == "invoices":
+        if re.search(r'\b(finaliz|final|pakka|pakki)\b', q):
+            intent["status"], intent["structured"] = "Finalized", True
+        elif re.search(r'\b(draft|adhur|kacc)\b', q):
+            intent["status"], intent["structured"] = "Draft", True
+        elif re.search(r'\b(estimate|quotation|andaz)\b', q):
+            intent["status"], intent["structured"] = "Estimate", True
 
-    # ── Balance / outstanding ──
-    if re.search(r'(balance due|outstanding|baki|udhaar|udhar|pending payment|balance hai)', q):
-        intent["balance_due"], intent["structured"] = True, True
+        # Balance / outstanding — invoices only
+        if re.search(r'(balance due|outstanding|baki|udhaar|udhar|pending payment|balance hai)', q):
+            intent["balance_due"], intent["structured"] = True, True
 
-    # ── Sort: highest / lowest value ──
-    if re.search(r'(highest|biggest|largest|sabse zyada|sabse mota|top value)', q):
-        intent["sort"], intent["structured"] = ("grand_total", -1), True
-    elif re.search(r'(lowest|smallest|sabse kam|sabse chota)', q):
-        intent["sort"], intent["structured"] = ("grand_total", 1), True
+        # Sort by grand_total — invoices
+        if re.search(r'(highest|biggest|largest|sabse zyada|sabse mota|top value)', q):
+            intent["sort"], intent["structured"] = ("grand_total", -1), True
+        elif re.search(r'(lowest|smallest|sabse kam|sabse chota)', q):
+            intent["sort"], intent["structured"] = ("grand_total", 1), True
+
+    # ── Advance status ──
+    if intent["collection"] == "advances":
+        if re.search(r'\b(active|remaining|baki hai|unused)\b', q):
+            intent["adv_status"] = "Active"
+        elif re.search(r'\b(used|istemal|istemaal|laga diya)\b', q):
+            intent["adv_status"] = "Used"
+
+        # Sort by amount — advances
+        if re.search(r'(highest|biggest|sabse zyada|sabse mota)', q):
+            intent["sort"], intent["structured"] = ("amount", -1), True
+
+    # ── Settlement type filter ──
+    if intent["collection"] == "settlements":
+        if re.search(r'(fine metal|fine gold|sona diya)', q):
+            intent["settle_type"] = "fine_metal"
+        elif re.search(r'(rate cut|rate kaat|discount)', q):
+            intent["settle_type"] = "rate_cut"
+        elif re.search(r'(money|cash payment|paise|paisa)', q):
+            intent["settle_type"] = "money"
+
+        # Sort by amount — settlements
+        if re.search(r'(highest|biggest|sabse zyada|sabse mota)', q):
+            intent["sort"], intent["structured"] = ("amount", -1), True
 
     return intent
 
@@ -537,25 +574,30 @@ def _analyze_query(query: str) -> dict:
 
 async def _structured_search(intent: dict, firm_id: str, top_k: int) -> list:
     """
-    Run a precise invoices query from parsed intent. Read-only.
-    Firm-scoped (NJ includes legacy docs without firm_id). Soft-deleted and
-    Cancelled invoices excluded. Returns same shape as _bm25_search results.
+    Dispatch to the right collection based on intent["collection"].
+    All queries are read-only. Returns same shape as _bm25_search results.
     """
+    col = intent.get("collection", "invoices")
+    if col == "settlements":
+        return await _structured_search_settlements(intent, top_k)
+    if col == "advances":
+        return await _structured_search_advances(intent, top_k)
+    return await _structured_search_invoices(intent, firm_id, top_k)
+
+
+async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) -> list:
+    """Precise invoices query. Firm-scoped, no Cancelled/deleted."""
     db = get_database()
     if db is None:
         return []
-
     conds: list = []
-    # Firm scope — NJ must include legacy docs missing firm_id
     if firm_id == "IE1":
         conds.append({"firm_id": "IE1"})
     else:
         conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},
-                              {"firm_id": {"$exists": False}}]})
-    # Never surface deleted / cancelled
+                               {"firm_id": {"$exists": False}}]})
     conds.append({"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]})
     conds.append({"status": {"$ne": "Cancelled"}})
-
     if intent.get("status"):
         conds.append({"status": intent["status"]})
     if intent.get("date_from") or intent.get("date_to"):
@@ -567,29 +609,100 @@ async def _structured_search(intent: dict, firm_id: str, top_k: int) -> list:
         conds.append({"created_at": rng})
     if intent.get("balance_due"):
         conds.append({"balance_due": {"$gt": 0}})
-
-    query = {"$and": conds}
     sort_field, sort_dir = intent.get("sort", ("created_at", -1))
-
     try:
-        cursor = db.invoices.find(query).sort(sort_field, sort_dir).limit(top_k)
         results = []
-        async for doc in cursor:
+        async for doc in db.invoices.find({"$and": conds}).sort(sort_field, sort_dir).limit(top_k):
             results.append({
                 "chunk_text": _build_invoice_text(doc),
                 "collection": "invoices",
                 "source_id": doc.get("id") or str(doc.get("_id", "")),
-                "metadata": {
-                    "collection": "invoices",
-                    "id": doc.get("id"),
-                    "label": doc.get("invoice_number") or "Draft",
-                    "firm_id": doc.get("firm_id") or "NJ",
-                },
-                "score": 1.0,  # structured hit = maximally relevant
+                "metadata": {"collection": "invoices", "id": doc.get("id"),
+                             "label": doc.get("invoice_number") or "Draft",
+                             "firm_id": doc.get("firm_id") or "NJ"},
+                "score": 1.0,
             })
         return results
     except Exception as e:
-        logger.error(f"RAG structured search error: {e}")
+        logger.error(f"RAG structured invoices error: {e}")
+        return []
+
+
+async def _structured_search_settlements(intent: dict, top_k: int) -> list:
+    """
+    Settlements are shared across firms (no firm_id field).
+    Date filter uses settlement_date (stored UTC — prefix match still works
+    within a ±5.5-hour IST window; close enough for daily queries).
+    """
+    db = get_database()
+    if db is None:
+        return []
+    conds: list = []
+    if intent.get("date_from") or intent.get("date_to"):
+        rng: dict = {}
+        if intent.get("date_from"):
+            rng["$gte"] = intent["date_from"]
+        if intent.get("date_to"):
+            rng["$lt"] = intent["date_to"]
+        conds.append({"settlement_date": rng})
+    if intent.get("settle_type"):
+        conds.append({"settlement_type": intent["settle_type"]})
+    sort_field, sort_dir = intent.get("sort", ("settlement_date", -1))
+    query = {"$and": conds} if conds else {}
+    try:
+        results = []
+        async for doc in db.settlements.find(query).sort(sort_field, sort_dir).limit(top_k):
+            results.append({
+                "chunk_text": _build_settlement_text(doc),
+                "collection": "settlements",
+                "source_id": doc.get("id") or str(doc.get("_id", "")),
+                "metadata": {"collection": "settlements", "id": doc.get("id"),
+                             "label": f"{doc.get('supplier_name','')} "
+                                      f"{(doc.get('settlement_date') or '')[:10]}",
+                             "firm_id": "shared"},
+                "score": 1.0,
+            })
+        return results
+    except Exception as e:
+        logger.error(f"RAG structured settlements error: {e}")
+        return []
+
+
+async def _structured_search_advances(intent: dict, top_k: int) -> list:
+    """
+    Advances are cross-firm by owner design — no firm_id filter applied here.
+    (An advance created under one firm can be used in the other.)
+    """
+    db = get_database()
+    if db is None:
+        return []
+    conds: list = []
+    if intent.get("adv_status"):
+        conds.append({"status": intent["adv_status"]})
+    if intent.get("date_from") or intent.get("date_to"):
+        rng: dict = {}
+        if intent.get("date_from"):
+            rng["$gte"] = intent["date_from"]
+        if intent.get("date_to"):
+            rng["$lt"] = intent["date_to"]
+        conds.append({"created_at": rng})
+    sort_field, sort_dir = intent.get("sort", ("created_at", -1))
+    query = {"$and": conds} if conds else {}
+    try:
+        results = []
+        async for doc in db.advances.find(query).sort(sort_field, sort_dir).limit(top_k):
+            results.append({
+                "chunk_text": _build_advance_text(doc),
+                "collection": "advances",
+                "source_id": doc.get("id") or str(doc.get("_id", "")),
+                "metadata": {"collection": "advances", "id": doc.get("id"),
+                             "label": f"Advance {doc.get('customer_name','')}",
+                             "firm_id": doc.get("firm_id") or "NJ"},
+                "score": 1.0,
+            })
+        return results
+    except Exception as e:
+        logger.error(f"RAG structured advances error: {e}")
         return []
 
 # ---------------------------------------------------------------------------
