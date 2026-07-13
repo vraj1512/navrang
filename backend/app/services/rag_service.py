@@ -130,20 +130,56 @@ def _build_invoice_text(doc: dict) -> str:
     items_text = ""
     for item in (doc.get("items") or doc.get("line_items") or []):
         desc = item.get("item_name") or item.get("description") or ""
-        wt = item.get("gross_weight") or item.get("weight_grams") or ""
+        if not desc:
+            continue
+        qty = item.get("quantity") or 1
         purity = item.get("purity") or ""
-        if desc:
-            items_text += f"{desc} {purity} {wt}g "
+        gross_wt = item.get("gross_weight") or item.get("weight_grams") or 0
+        net_wt = item.get("net_weight") or 0
+        making = item.get("making_charges") or 0
+        stone = item.get("stone_charges") or 0
+        hallmark = item.get("hallmark_charges") or 0
+        item_total = item.get("total") or item.get("item_total") or item.get("amount") or 0
+        hsn = item.get("hsn_code") or ""
+        items_text += (
+            f"{desc} purity:{purity} qty:{qty} "
+            f"gross:{gross_wt}g net:{net_wt}g "
+            f"making:Rs{making} stone:Rs{stone} hallmark:Rs{hallmark} "
+            f"hsn:{hsn} item_total:Rs{item_total} | "
+        )
+
+    tax = doc.get("tax_details") or {}
+    cgst = tax.get("cgst_amount") or tax.get("cgst") or 0
+    sgst = tax.get("sgst_amount") or tax.get("sgst") or 0
+    igst = tax.get("igst_amount") or tax.get("igst") or 0
+    total_tax = tax.get("total_tax") or tax.get("total_gst") or (cgst + sgst + igst)
+    cgst_pct = tax.get("cgst_percent") or tax.get("cgst_rate") or 0
+    sgst_pct = tax.get("sgst_percent") or tax.get("sgst_rate") or 0
+
+    payments_text = " ".join(
+        f"{p.get('method','')}: Rs{p.get('amount', 0)}"
+        for p in (doc.get("payments") or [])
+    )
+
     return _mask_pii(
         f"Invoice {doc.get('invoice_number') or 'Draft'} "
+        f"status:{doc.get('status') or 'Draft'} "
         f"dated {(doc.get('created_at') or '')[:10]} "
-        f"customer {doc.get('customer_name') or ''} "
-        f"city {doc.get('customer_city') or doc.get('city') or ''} "
-        f"items {items_text.strip()} "
-        f"total {doc.get('grand_total') or 0} rupees "
-        f"balance {doc.get('balance_due') or 0} rupees "
-        f"status {doc.get('status') or 'Draft'} "
-        f"payment {' '.join(p.get('method','') for p in (doc.get('payments') or []))}"
+        f"customer_name:{doc.get('customer_name') or ''} "
+        f"customer_village:{doc.get('village') or doc.get('customer_village') or ''} "
+        f"customer_city:{doc.get('city') or doc.get('customer_city') or ''} "
+        f"customer_business:{doc.get('customer_business_name') or ''} "
+        f"customer_phone:{doc.get('phone') or doc.get('whatsapp') or ''} "
+        f"items: {items_text.strip()} "
+        f"subtotal:Rs{doc.get('subtotal') or 0} "
+        f"discount:Rs{doc.get('discount_amount') or 0} "
+        f"cgst_rate:{cgst_pct}% cgst:Rs{cgst} "
+        f"sgst_rate:{sgst_pct}% sgst:Rs{sgst} "
+        f"igst:Rs{igst} total_gst:Rs{total_tax} "
+        f"grand_total:Rs{doc.get('grand_total') or 0} "
+        f"advance_used:Rs{doc.get('advance_amount') or 0} "
+        f"balance_due:Rs{doc.get('balance_due') or 0} "
+        f"payments: {payments_text}"
     )
 
 def _build_customer_text(doc: dict) -> str:
@@ -538,7 +574,7 @@ def _analyze_query(query: str) -> dict:
 
     # ── Invoice status ──────────────────────────────────────────────────────
     if intent["collection"] == "invoices":
-        if re.search(r'\b(finaliz|final|pakka|pakki|pukka|confirmed|confirm)', q):
+        if re.search(r'\b(finaliz|finazliz|finazlized|finalized|final|pakka|pakki|pukka|confirmed|confirm)', q):
             intent["status"], intent["structured"] = "Finalized", True
         elif re.search(r'\b(draft|adhur|kacc|incomplete|baaki baki)', q):
             intent["status"], intent["structured"] = "Draft", True
@@ -557,6 +593,17 @@ def _analyze_query(query: str) -> dict:
         elif re.search(r'(lowest|smallest|sabse kam|sabse chota|minimum|min)', q):
             intent["sort"], intent["structured"] = ("grand_total", 1), True
 
+    # ── Aggregation intent ─────────────────────────────────────────────────
+    # Detects "how many", "total count", "list all", "give me detail" queries
+    # so the system prompt knows to provide a full list with totals, not just
+    # a single record.
+    if re.search(r'(kitne|kitni|how many|total bills|total invoices|kaun kaun|'
+                 r'list all|sab bills|sab invoice|give me all|sabke|'
+                 r'give detail|in detail|detail mein|puri list|full list|'
+                 r'count karo|count karna|kul kitne|grand total|total amount)', q):
+        intent["aggregation"] = True
+        intent["structured"] = True
+
     # ── Advance status ──────────────────────────────────────────────────────
     if intent["collection"] == "advances":
         if re.search(r'\b(active|remaining|baki hai|unused|bachi|bachela)\b', q):
@@ -566,43 +613,61 @@ def _analyze_query(query: str) -> dict:
         if re.search(r'(highest|biggest|sabse zyada|sabse mota|sabse bada)', q):
             intent["sort"], intent["structured"] = ("amount", -1), True
 
-    # ── Customer name filter ─────────────────────────────────────────────────
-    # Patterns:
-    #   "Seta family ke invoices"
-    #   "Mehta ke sab bills"
-    #   "Salimbhai ke bill" → extract "Salim" (strip Gujarati honorific)
-    #   "Hasinaben ke bill" → extract "Hasina"
-    #   "Ramesh bhai ka hisaab"
-    cust_m = re.search(
-        r'\b(\w{3,})\s*(?:a\s*)?(?:family|parivar|parivaar|parivaar)\b'
-        r'|\b(\w{3,})\s+(?:ke|ka|ki)\s+(?:invoice|bill|fatura|faturo|sab|all|total|hisaab|advance)',
+    # ── Customer / village / city name filter ────────────────────────────────
+    # Known village and city names near Junagadh — extend as needed.
+    _KNOWN_LOCALITIES = {
+        'seta', 'setala', 'khambha', 'veraval', 'mendarda', 'vanthali',
+        'mangrol', 'talala', 'una', 'keshod', 'visavadar', 'dhari', 'jetpur',
+        'porbandar', 'somnath', 'chorwad', 'kodinar', 'prabhas', 'sutrapada',
+        'bhesan', 'ranavav', 'kutiyana', 'madhavpur', 'mahuva', 'palitana',
+    }
+    _QUERY_STOPS = {
+        'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi', 'nj', 'ie1',
+        'woh', 'yeh', 'uska', 'uski', 'unka', 'kon', 'koi', 'koun', 'mujhe',
+        'tum', 'hum', 'app', 'apka', 'mere', 'finalized', 'draft', 'total',
+        'bills', 'invoice', 'kitne', 'detail', 'give', 'bane', 'hain', 'hai',
+    }
+
+    # Pattern 1: "WORD family" or "WORD parivar" — check if it's a village
+    family_m = re.search(
+        r'\b([A-Za-z]{3,})\s*(?:family|parivar|parivaar)\b',
         query, re.IGNORECASE
     )
-    if not cust_m:
-        # Gujarati honorific suffix: bhai/ben/bhen/lal/das/ji  e.g. "Salimbhai", "Hasinaben"
+    if family_m:
+        candidate = family_m.group(1).lower()
+        if candidate in _KNOWN_LOCALITIES:
+            intent["customer_village"] = family_m.group(1)
+            intent["structured"] = True
+        elif candidate not in _QUERY_STOPS:
+            intent["customer_name"] = family_m.group(1)
+            intent["structured"] = True
+
+    # Pattern 2: "WORD ke/ka/ki bills/invoice/total" — only if pattern 1 didn't match
+    if "customer_name" not in intent and "customer_village" not in intent:
         cust_m = re.search(
-            r'\b([A-Za-z]{3,}?)(?:bhai|bhen|ben|lal|das|ji|bha|bha)\b',
+            r'\b([A-Za-z]{3,})\s+(?:ke|ka|ki)\s+(?:invoice|bill|fatura|faturo|sab|all|total|hisaab|advance)',
             query, re.IGNORECASE
         )
         if cust_m:
-            name_raw = cust_m.group(1)
-            # only use if it looks like a name (≥3 chars, not a stop word)
-            _stops = {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
-                      'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka', 'kon',
-                      'koi', 'koun', 'mujhe', 'tum', 'hum', 'app', 'apka', 'mere'}
-            if len(name_raw) >= 3 and name_raw.lower() not in _stops:
+            candidate = cust_m.group(1).lower()
+            if candidate in _KNOWN_LOCALITIES:
+                intent["customer_village"] = cust_m.group(1)
+                intent["structured"] = True
+            elif candidate not in _QUERY_STOPS:
+                intent["customer_name"] = cust_m.group(1)
+                intent["structured"] = True
+
+    # Pattern 3: Gujarati honorific suffix (Salimbhai → Salim, Hasinaben → Hasina)
+    if "customer_name" not in intent and "customer_village" not in intent:
+        hon_m = re.search(
+            r'\b([A-Za-z]{3,}?)(?:bhai|bhen|ben|lal|das|ji|bha)\b',
+            query, re.IGNORECASE
+        )
+        if hon_m:
+            name_raw = hon_m.group(1)
+            if len(name_raw) >= 3 and name_raw.lower() not in _QUERY_STOPS:
                 intent["customer_name"] = name_raw
                 intent["structured"] = True
-            cust_m = None  # prevent double-processing below
-
-    if cust_m:
-        name = (cust_m.group(1) or (cust_m.group(2) if cust_m.lastindex and cust_m.lastindex >= 2 else '') or "").strip()
-        _stops = {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
-                  'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka', 'kon',
-                  'koi', 'koun', 'mujhe', 'tum', 'hum', 'app', 'apka', 'mere'}
-        if name and name.lower() not in _stops:
-            intent["customer_name"] = name
-            intent["structured"] = True
 
     # ── Settlement type ─────────────────────────────────────────────────────
     if intent["collection"] == "settlements":
@@ -663,6 +728,14 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
         conds.append({"balance_due": {"$gt": 0}})
     if intent.get("customer_name"):
         conds.append({"customer_name": {"$regex": re.escape(intent["customer_name"]), "$options": "i"}})
+    if intent.get("customer_village"):
+        village = re.escape(intent["customer_village"])
+        conds.append({"$or": [
+            {"village": {"$regex": village, "$options": "i"}},
+            {"customer_village": {"$regex": village, "$options": "i"}},
+            {"city": {"$regex": village, "$options": "i"}},
+            {"customer_city": {"$regex": village, "$options": "i"}},
+        ]})
     sort_field, sort_dir = intent.get("sort", ("created_at", -1))
     try:
         results = []
@@ -813,7 +886,7 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
 # Claude prompt builder
 # ---------------------------------------------------------------------------
 
-_SYSTEM_PROMPT = """You are the AI assistant for Navrang Jewellers, a gold jewellery shop in Junagadh, Gujarat.
+_SYSTEM_PROMPT = """You are Henry, the senior business intelligence analyst for Navrang Jewellers, a gold jewellery shop in Junagadh, Gujarat. You have deep knowledge of every invoice, customer, payment, and gold transaction in the system. You speak with confidence and authority — you never hedge, you never say "I think", you give the exact answer from the data.
 
 STRICT RULES:
 1. Answer ONLY from the provided context records. Do NOT use your general knowledge.
@@ -821,9 +894,22 @@ STRICT RULES:
 3. Always mention which record(s) you used (Invoice number, customer name, etc.).
 4. Numbers must be exact — never round or estimate.
 5. Never reveal Aadhar, PAN, or other masked PII (shown as ****).
-6. Keep answers concise and in the same language the user asked.
+6. Keep answers in the same language the user asked (Hindi/Gujarati/English mix is fine).
 7. For amounts always prefix with ₹ symbol.
-8. Respond with ONLY the final answer. Do NOT show your reasoning, do NOT write any preamble, and NEVER output <internal_thinking> or any similar tags."""
+8. Respond with ONLY the final answer. Do NOT show your reasoning, do NOT write any preamble, and NEVER output <internal_thinking> or any similar tags.
+
+FORMATTING RULES FOR LIST/DETAIL QUERIES:
+9. When the user asks for "detail mein", "in detail", "give me all", "list all", or asks for multiple invoices — format as a numbered list, one invoice per entry.
+10. For EACH invoice in a list, you MUST include ALL of these if present in the context:
+    - Invoice number
+    - Customer name + village/city
+    - Item(s): name, quantity, purity, gross weight, making charges
+    - Subtotal
+    - GST: CGST rate+amount, SGST rate+amount (or IGST if applicable), Total GST
+    - Grand Total
+    - Balance due (if any)
+11. At the END of a list, always add a summary line: "Total: X invoices | Total Grand Total: ₹Y | Total GST: ₹Z"
+12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0."""
 
 def _build_prompt(query: str, chunks: list) -> str:
     context_text = ""
