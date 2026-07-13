@@ -502,8 +502,13 @@ def _analyze_query(query: str) -> dict:
         intent["structured"] = True
 
     # ── Date range (English + Hindi/Gujarati romanized) ──
+    # NOTE: check combined "aaj aur kal" BEFORE individual words, because the
+    # phrase contains both "aaj" and "kal" and would otherwise match only "aaj".
     today = _today_ist()
-    if re.search(r'\b(aaj|today|aajna|aajni)\b', q):
+    if re.search(r'(aaj.{0,6}kal|kal.{0,6}aaj|today.{0,15}yesterday|yesterday.{0,15}today|last 2 days|pichl[ae] 2 din)', q):
+        intent["date_from"], intent["date_to"] = _shift(-1), _shift(1)
+        intent["structured"] = True
+    elif re.search(r'\b(aaj|today|aajna|aajni)\b', q):
         intent["date_from"], intent["date_to"] = today, _shift(1)
         intent["structured"] = True
     elif re.search(r'\b(kal|yesterday|gai kal)\b', q):
@@ -551,6 +556,22 @@ def _analyze_query(query: str) -> dict:
         # Sort by amount — advances
         if re.search(r'(highest|biggest|sabse zyada|sabse mota)', q):
             intent["sort"], intent["structured"] = ("amount", -1), True
+
+    # ── Customer name filter — "Seta family", "Mehta ke invoice", etc. ──
+    # Handles patterns: "<name> family", "<name> parivar", "<name> ke invoice/ke sab"
+    # Also plain names when immediately before "ke" at sentence start
+    cust_m = re.search(
+        r'\b(\w{3,})\s*(?:a\s*)?(?:family|parivar|parivaar)\b'
+        r'|\b(\w{3,})\s+(?:ke|ka|ki)\s+(?:invoice|bill|sab|all|total)',
+        query, re.IGNORECASE
+    )
+    if cust_m:
+        name = (cust_m.group(1) or cust_m.group(2) or "").strip()
+        # exclude common stop-words that match the pattern
+        if name.lower() not in {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
+                                 'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka'}:
+            intent["customer_name"] = name
+            intent["structured"] = True
 
     # ── Settlement type filter ──
     if intent["collection"] == "settlements":
@@ -609,6 +630,8 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
         conds.append({"created_at": rng})
     if intent.get("balance_due"):
         conds.append({"balance_due": {"$gt": 0}})
+    if intent.get("customer_name"):
+        conds.append({"customer_name": {"$regex": re.escape(intent["customer_name"]), "$options": "i"}})
     sort_field, sort_dir = intent.get("sort", ("created_at", -1))
     try:
         results = []
