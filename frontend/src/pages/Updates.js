@@ -10,6 +10,11 @@ const UPDATES = [
   {
     date: '2026-07-13',
     updates: [
+      { type: 'feat', title: 'AI Search — Now Shows GST Breakdown Per Invoice', desc: 'Every invoice answer from AI Search now includes CGST rate and amount, SGST rate and amount, total GST, making charges, and per-item quantity — exactly as the bill shows. No more "GST details not available".', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Village Names Now Recognised (e.g. Seta Family)', desc: 'Asking "Seta family ke kal ke bills" now correctly filters by Seta village — not a customer name. 25 Junagadh-area village/city names are now recognised. Customer name, village, and city filters all work together.', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Exact Totals for "How Many" Queries', desc: 'Asking "kitne total kal ke finalized bills bane?" now gives an exact count, total amount, and total GST computed directly from your database — not estimated by the AI. Numbers are always 100% accurate.', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Smarter Model for Complex Questions', desc: 'Simple lookups stay fast on Haiku. Complex list/detail queries ("give me all 9 invoices with full breakdown") automatically use a more powerful model that handles long answers without getting cut off.', commit: 'pending' },
+
       { type: 'fix', title: 'AI Search — Fixed "Network Error" When Asking Questions', desc: 'Asking questions like "Aaj ke finalized invoices kaun se hain?" was showing a network error. The AI was giving an answer but it got lost before reaching the screen. Fixed — questions and answers now work correctly again.', commit: 'pending' },
       { type: 'fix', title: 'AI Search — Fixed Blank / Empty Answers', desc: 'Sometimes the AI answered but the screen showed nothing at all. The answer was being cleaned up too aggressively and ended up empty. Fixed — the AI now always shows a real answer, and it no longer prints its own "thinking notes".', commit: 'pending' },
       { type: 'fix', title: 'Invoice Search Bar Not Working', desc: 'Typing a name, invoice number, or HUID in the invoice search bar was doing nothing. The list would not filter until you also changed another filter. Fixed — search now works instantly from the first keystroke again.', commit: 'pending' },
