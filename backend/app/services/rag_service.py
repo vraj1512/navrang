@@ -476,7 +476,8 @@ STRICT RULES:
 4. Numbers must be exact — never round or estimate.
 5. Never reveal Aadhar, PAN, or other masked PII (shown as ****).
 6. Keep answers concise and in the same language the user asked.
-7. For amounts always prefix with ₹ symbol."""
+7. For amounts always prefix with ₹ symbol.
+8. Respond with ONLY the final answer. Do NOT show your reasoning, do NOT write any preamble, and NEVER output <internal_thinking> or any similar tags."""
 
 def _build_prompt(query: str, chunks: list) -> str:
     context_text = ""
@@ -519,17 +520,35 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
     try:
         response = await _get_ant().messages.create(
             model=model,
-            max_tokens=1024,
+            max_tokens=2048,
             temperature=0,
             system=_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": prompt}],
         )
-        answer_text = (response.content[0].text if response.content else None) or "No response."
-        # Strip any <internal_thinking>...</internal_thinking> blocks the model
-        # may emit as raw text — users should only see the final answer.
-        answer_text = re.sub(r'<internal_thinking>.*?</internal_thinking>\s*', '', answer_text, flags=re.DOTALL).strip()
-        if not answer_text:
-            answer_text = "No response."
+
+        # Gather text from ALL content blocks (a response can have several),
+        # not just content[0] which may be empty or a non-text block.
+        raw_text = "".join(
+            getattr(block, "text", "") or ""
+            for block in (response.content or [])
+        ).strip()
+
+        logger.info(
+            f"RAG answer: stop={getattr(response, 'stop_reason', '?')} "
+            f"blocks={len(response.content or [])} raw_len={len(raw_text)}"
+        )
+
+        # Strip <internal_thinking> blocks the model may emit as raw text —
+        # handles both a properly closed block and one cut off by max_tokens
+        # (no closing tag). Users should only ever see the final answer.
+        cleaned = re.sub(
+            r'<internal_thinking>.*?(?:</internal_thinking>|$)',
+            '', raw_text, flags=re.DOTALL,
+        ).strip()
+
+        # NEVER let stripping blank out the answer: if cleaning removed
+        # everything, fall back to the raw text rather than showing nothing.
+        answer_text = cleaned or raw_text or "Mujhe yeh information context mein nahi mili. Please manually check karo."
     except Exception as e:
         logger.error(f"RAG Claude call error: {e}")
         return {
