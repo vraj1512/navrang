@@ -1341,6 +1341,79 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
         "used_sonnet": model == "claude-sonnet-5",
     }
 
+async def generate_suggestions(firm_id: str = "NJ") -> list:
+    """
+    Generate context-aware question suggestions using Claude Haiku.
+    Uses today's invoice count, active advances, and balance-due count as context.
+    Cached 10 minutes so the modal opens fast on repeat opens.
+    Never raises — falls back to static relevant questions on any error.
+    """
+    import json as _json
+
+    cache_key = f"rag:suggestions:{firm_id}"
+    cached = await get_cached(cache_key)
+    if cached and isinstance(cached, list):
+        return cached
+
+    db = get_database()
+    if db is None:
+        return _fallback_suggestions()
+
+    try:
+        today = _today_ist()
+        firm_filter: list = []
+        if firm_id == "IE1":
+            firm_filter = [{"firm_id": "IE1"}]
+        elif firm_id != "BOTH":
+            firm_filter = [{"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}]
+
+        base = {"deleted_at": {"$exists": False}, "status": {"$ne": "Cancelled"}}
+        if firm_filter:
+            base = {"$and": [base] + firm_filter}
+
+        today_count = await db.invoices.count_documents({**base, "created_at": {"$gte": today}})
+        active_adv = await db.advances.count_documents({"status": "Active"})
+        bal_due = await db.invoices.count_documents({**base, "balance_due": {"$gt": 0}, "status": "Finalized"})
+
+        prompt = (
+            f"Today is {today}. Navrang Jewellers, gold jewellery shop, Junagadh, Gujarat.\n"
+            f"Stats: {today_count} bills today, {active_adv} active advances, {bal_due} bills with balance due.\n"
+            f"Generate exactly 6 short questions the owner would ask right now.\n"
+            f"Rules: mix Hindi/Gujarati/English naturally, under 10 words each, vary topics "
+            f"(today sales, GST, pending payments, advances, specific lookups, monthly totals).\n"
+            f"Output ONLY a JSON array of 6 strings, no other text."
+        )
+
+        resp = await _get_ant().messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=300,
+            temperature=0.8,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        raw = "".join(getattr(b, "text", "") for b in (resp.content or [])).strip()
+        suggestions = _json.loads(raw)
+        if isinstance(suggestions, list) and len(suggestions) >= 4:
+            result = [str(s) for s in suggestions[:6]]
+            await set_cached(cache_key, result, ttl=600)
+            return result
+    except Exception as e:
+        logger.error(f"RAG suggest error: {e}")
+
+    return _fallback_suggestions()
+
+
+def _fallback_suggestions() -> list:
+    today = _today_ist()
+    return [
+        "Aaj ke finalized bills kaun se hain?",
+        "Kaunse customers ka balance due hai?",
+        f"Is mahine ka total GST kitna hua?",
+        "Active advances list karo",
+        "Last week ki highest value invoice?",
+        "Missing HUID wale invoices dikhao",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Status
 # ---------------------------------------------------------------------------

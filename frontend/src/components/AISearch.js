@@ -11,13 +11,66 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { post, get } from '../utils/api';
-import { Sparkles, X, Search, Loader2, AlertCircle, ChevronRight, Database } from 'lucide-react';
+import { Sparkles, X, Search, Loader2, AlertCircle, ChevronRight, Database, RefreshCw } from 'lucide-react';
 
-const EXAMPLE_QUERIES = [
+function renderMarkdown(text) {
+  if (!text) return null;
+  const lines = text.split('\n');
+  const out = [];
+  let listItems = [];
+  let listType = null;
+
+  const flushList = () => {
+    if (!listItems.length) return;
+    const Tag = listType === 'ol' ? 'ol' : 'ul';
+    const cls = listType === 'ol'
+      ? 'list-decimal list-outside ml-4 space-y-0.5 my-1'
+      : 'list-disc list-outside ml-4 space-y-0.5 my-1';
+    out.push(<Tag key={`list-${out.length}`} className={cls}>{listItems}</Tag>);
+    listItems = [];
+    listType = null;
+  };
+
+  const inline = (str, baseKey) =>
+    str.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/).map((part, j) => {
+      if (part.startsWith('**') && part.endsWith('**'))
+        return <strong key={`${baseKey}-${j}`}>{part.slice(2, -2)}</strong>;
+      if (part.startsWith('*') && part.endsWith('*'))
+        return <em key={`${baseKey}-${j}`}>{part.slice(1, -1)}</em>;
+      return part;
+    });
+
+  lines.forEach((line, i) => {
+    if (/^#{1,3}\s/.test(line)) {
+      flushList();
+      out.push(<p key={i} className="font-semibold text-gray-900 mt-2 mb-0.5">{inline(line.replace(/^#{1,3}\s/, ''), i)}</p>);
+    } else if (/^[-•]\s/.test(line)) {
+      if (listType === 'ol') flushList();
+      listType = 'ul';
+      listItems.push(<li key={i}>{inline(line.replace(/^[-•]\s/, ''), i)}</li>);
+    } else if (/^\d+\.\s/.test(line)) {
+      if (listType === 'ul') flushList();
+      listType = 'ol';
+      listItems.push(<li key={i}>{inline(line.replace(/^\d+\.\s/, ''), i)}</li>);
+    } else if (!line.trim()) {
+      flushList();
+      if (out.length && out[out.length - 1]?.type !== 'br')
+        out.push(<br key={i} />);
+    } else {
+      flushList();
+      out.push(<p key={i} className="leading-relaxed">{inline(line, i)}</p>);
+    }
+  });
+  flushList();
+  return out;
+}
+
+const _STATIC_SUGGESTIONS = [
   'Aaj ke finalized invoices kaun se hain?',
   'Kaunse customers ka balance due hai?',
   'Last week ki highest value invoice?',
-  'Mehta Jewellers ka outstanding kya hai?',
+  'Is mahine ka total GST kitna hua?',
+  'Active advances list karo',
   'Missing HUID wale invoices?',
 ];
 
@@ -32,6 +85,8 @@ export default function AISearch({ firmId = 'NJ' }) {
   const [error, setError] = useState('');
   const [indexStatus, setIndexStatus] = useState(null);
   const [bothFirms, setBothFirms] = useState(() => sessionStorage.getItem(_BOTH_KEY) === '1');
+  const [suggestions, setSuggestions] = useState(_STATIC_SUGGESTIONS);
+  const [suggestLoading, setSuggestLoading] = useState(false);
   const inputRef = useRef(null);
 
   // Focus input when modal opens
@@ -39,8 +94,9 @@ export default function AISearch({ firmId = 'NJ' }) {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 120);
       fetchStatus();
+      fetchSuggestions();
     }
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close on Escape
   useEffect(() => {
@@ -56,6 +112,19 @@ export default function AISearch({ firmId = 'NJ' }) {
       setIndexStatus(res.data);
     } catch {
       // status is optional — don't block UX
+    }
+  };
+
+  const fetchSuggestions = async () => {
+    setSuggestLoading(true);
+    try {
+      const eid = bothFirms ? 'NJ' : firmId;
+      const res = await get(`/rag/suggest?firm_id=${eid}`);
+      if (res.data?.suggestions?.length) setSuggestions(res.data.suggestions);
+    } catch {
+      // keep static fallback
+    } finally {
+      setSuggestLoading(false);
     }
   };
 
@@ -200,12 +269,23 @@ export default function AISearch({ firmId = 'NJ' }) {
         {/* Body — scrollable */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
 
-          {/* Example queries (shown when no result yet) */}
+          {/* Suggestions (shown when no result yet) */}
           {!result && !loading && !error && (
             <div>
-              <p className="text-xs text-gray-400 font-medium mb-2 uppercase tracking-wide">Try asking</p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">Try asking</p>
+                <button
+                  onClick={fetchSuggestions}
+                  disabled={suggestLoading}
+                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-violet-600 transition-colors disabled:opacity-40"
+                  title="Generate new suggestions"
+                >
+                  <RefreshCw className={`w-3 h-3 ${suggestLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
-                {EXAMPLE_QUERIES.map((q, i) => (
+                {suggestions.map((q, i) => (
                   <button
                     key={i}
                     onClick={() => handleExampleClick(q)}
@@ -243,7 +323,7 @@ export default function AISearch({ firmId = 'NJ' }) {
                 <span className="text-xs text-gray-300">{result.model?.split('-').slice(1, 3).join(' ')}</span>
               </div>
               <div className="bg-violet-50 border border-violet-100 rounded-xl p-4">
-                <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{result.answer}</p>
+                <div className="text-sm text-gray-800 space-y-1">{renderMarkdown(result.answer)}</div>
               </div>
               <SourcesList sources={result.sources} />
               <p className="text-xs text-gray-300 text-right">{result.chunk_count} records searched</p>

@@ -97,6 +97,18 @@ async def get_index_status(
     return await rag_service.get_status(firm_id=firm_id)
 
 
+@router.get("/suggest")
+@limiter.limit("10/minute")
+async def suggest_questions(
+    request: Request,
+    firm_id: str = "NJ",
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Return AI-generated question suggestions based on today's live data."""
+    suggestions = await rag_service.generate_suggestions(firm_id=firm_id)
+    return {"suggestions": suggestions}
+
+
 @router.post("/reindex")
 @limiter.limit("2/minute")
 async def trigger_reindex(
