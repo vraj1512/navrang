@@ -971,6 +971,18 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
         s_k = 25 if date_bounded else top_k
         structured = await _structured_search(intent, firm_id, s_k)
 
+    # Query rewriting — if customer_name search returned 0 results, retry with
+    # a shorter prefix (all-in-rag Ch4.14 "query rewriting" pattern).
+    # e.g. "Shrinathjikijay" → no match → retry with "Shrin" prefix
+    if (not structured and intent.get("customer_name")
+            and len(intent["customer_name"]) > 4):
+        fuzzy_intent = dict(intent)
+        fuzzy_intent["customer_name"] = intent["customer_name"][:4]
+        structured = await _structured_search(fuzzy_intent, firm_id,
+                                              25 if date_bounded else top_k)
+        if structured:
+            logger.info(f"RAG query-rewrite: fuzzy prefix matched {len(structured)} docs")
+
     # Aggregation summary chunk — prepend as Record 0 so Henry gets exact totals
     agg_chunks = []
     if is_aggregation and intent.get("structured"):
