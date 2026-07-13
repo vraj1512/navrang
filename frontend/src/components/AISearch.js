@@ -96,7 +96,7 @@ export default function AISearch({ firmId = 'NJ' }) {
       fetchStatus();
       fetchSuggestions();
     }
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]); // eslint-disable-line
 
   // Close on Escape
   useEffect(() => {
