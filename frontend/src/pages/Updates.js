@@ -17,6 +17,7 @@ const UPDATES = [
       { type: 'feat', title: 'AI Search — Now Works for Settlements and Advances Too', desc: 'You can now ask about supplier settlements and customer advances in AI Search. Try "is mahine ke settlements", "active advances", "Ricon ka fine metal settlement", or "sabse bada advance" — the AI searches your actual records and gives you exact answers.', commit: 'pending' },
       { type: 'fix', title: 'AI Search — Status Filter Fixed ("Finalized" Not Matching)', desc: 'Asking "aaj ke finalized invoices" was returning 0 results because the word "finalized" was not being recognised correctly. Fixed — status filters for finalized, draft, and estimate now work as expected.', commit: 'pending' },
       { type: 'feat', title: 'AI Search — "Aaj Aur Kal" and Customer Name Now Supported', desc: 'You can now ask for two days at once: "kal aur aaj ke bills" will show both yesterday\'s and today\'s records together. You can also filter by customer family name — e.g. "Seta family ke invoices" — and the AI will search for that name across all bills.', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Unlock Full Data Mode with a Secret Code', desc: 'A hidden unlock code in AI Search now lets you search across all business data in one query — both active firms together. Type the code anywhere in your question once and it activates for the rest of your session. The header badge shows when full mode is active.', commit: 'pending' },
     ],
   },
   // ── Jul 10, 2026 ─────────────────────────────────────────────────────────────
