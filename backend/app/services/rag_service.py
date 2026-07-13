@@ -494,7 +494,7 @@ def _analyze_query(query: str) -> dict:
     q = query.lower()
     intent: dict = {"structured": False, "collection": "invoices"}
 
-    # ── Collection routing (detect before date/status so defaults apply cleanly) ──
+    # ── Collection routing ──────────────────────────────────────────────────
     if re.search(r'(settlement|hisaab|supplier payment|bhugtan|bhugtaan|'
                  r'fine metal|rate cut|fine gold pay|supplier ka pay)', q):
         intent["collection"] = "settlements"
@@ -504,89 +504,115 @@ def _analyze_query(query: str) -> dict:
         intent["collection"] = "advances"
         intent["structured"] = True
 
-    # ── Date range (English + Hindi/Gujarati romanized) ──
-    # NOTE: check combined "aaj aur kal" BEFORE individual words, because the
-    # phrase contains both "aaj" and "kal" and would otherwise match only "aaj".
+    # ── Date range ──────────────────────────────────────────────────────────
+    # Check combined "aaj aur kal" BEFORE individual words.
     today = _today_ist()
-    if re.search(r'(aaj.{0,6}kal|kal.{0,6}aaj|today.{0,15}yesterday|yesterday.{0,15}today|last 2 days|pichl[ae] 2 din)', q):
+    now_ist = datetime.now(_IST)
+
+    if re.search(r'(aaj.{0,6}kal|kal.{0,6}aaj|today.{0,15}yesterday|'
+                 r'yesterday.{0,15}today|last 2 days|pichl[ae] 2 din)', q):
         intent["date_from"], intent["date_to"] = _shift(-1), _shift(1)
         intent["structured"] = True
-    elif re.search(r'\b(aaj|today|aajna|aajni)\b', q):
+    elif re.search(r'\b(aaj|today|aajna|aajni|aaje)\b', q):
         intent["date_from"], intent["date_to"] = today, _shift(1)
         intent["structured"] = True
-    elif re.search(r'\b(kal|yesterday|gai kal)\b', q):
+    elif re.search(r'\b(kal|yesterday|gai ?kal|gaikai)\b', q):
         intent["date_from"], intent["date_to"] = _shift(-1), today
         intent["structured"] = True
-    elif re.search(r'(last week|pichl[ae] haft|gaya haft|last 7)', q):
+    elif re.search(r'(this week|is haft|aa haft|is hafte)', q):
+        # from Monday of current week
+        week_start = (now_ist - timedelta(days=now_ist.weekday())).strftime("%Y-%m-%d")
+        intent["date_from"], intent["date_to"] = week_start, _shift(1)
+        intent["structured"] = True
+    elif re.search(r'(last week|pichl[ae] haft|gaya haft|last 7|pichle 7)', q):
         intent["date_from"], intent["date_to"] = _shift(-7), _shift(1)
         intent["structured"] = True
-    elif re.search(r'(last month|pichl[ae] mahin|gaya mahin|last 30)', q):
+    elif re.search(r'(this month|is mahin|aa mahin|is mahine|chal[u] mahin)', q):
+        # from 1st of current month
+        month_start = now_ist.replace(day=1).strftime("%Y-%m-%d")
+        intent["date_from"], intent["date_to"] = month_start, _shift(1)
+        intent["structured"] = True
+    elif re.search(r'(last month|pichl[ae] mahin|gaya mahin|last 30|pichle mahin)', q):
         intent["date_from"], intent["date_to"] = _shift(-30), _shift(1)
         intent["structured"] = True
-    elif re.search(r'(this week|is haft|aa haft)', q):
-        intent["date_from"], intent["date_to"] = _shift(-7), _shift(1)
-        intent["structured"] = True
-    elif re.search(r'(this month|is mahin|aa mahin)', q):
-        intent["date_from"], intent["date_to"] = _shift(-31), _shift(1)
-        intent["structured"] = True
 
-    # ── Invoice status (only meaningful when collection == invoices) ──
+    # ── Invoice status ──────────────────────────────────────────────────────
     if intent["collection"] == "invoices":
-        if re.search(r'\b(finaliz|final|pakka|pakki)', q):
+        if re.search(r'\b(finaliz|final|pakka|pakki|pukka|confirmed|confirm)', q):
             intent["status"], intent["structured"] = "Finalized", True
-        elif re.search(r'\b(draft|adhur|kacc)', q):
+        elif re.search(r'\b(draft|adhur|kacc|incomplete|baaki baki)', q):
             intent["status"], intent["structured"] = "Draft", True
-        elif re.search(r'\b(estimate|quotation|andaz)', q):
+        elif re.search(r'\b(estimate|quotation|andaz|anumaan|quote)', q):
             intent["status"], intent["structured"] = "Estimate", True
 
-        # Balance / outstanding — invoices only
-        if re.search(r'(balance due|outstanding|baki|udhaar|udhar|pending payment|balance hai)', q):
+        # Balance / outstanding
+        if re.search(r'(balance due|outstanding|baki|udhaar|udhar|pending payment|'
+                     r'balance hai|bakaya|unpaid|credit|baki rakam)', q):
             intent["balance_due"], intent["structured"] = True, True
 
-        # Sort by grand_total — invoices
-        if re.search(r'(highest|biggest|largest|sabse zyada|sabse mota|top value)', q):
+        # Sort by grand_total
+        if re.search(r'(highest|biggest|largest|sabse zyada|sabse mota|top value|'
+                     r'sabse bada|sabse bara|most expensive|max)', q):
             intent["sort"], intent["structured"] = ("grand_total", -1), True
-        elif re.search(r'(lowest|smallest|sabse kam|sabse chota)', q):
+        elif re.search(r'(lowest|smallest|sabse kam|sabse chota|minimum|min)', q):
             intent["sort"], intent["structured"] = ("grand_total", 1), True
 
-    # ── Advance status ──
+    # ── Advance status ──────────────────────────────────────────────────────
     if intent["collection"] == "advances":
-        if re.search(r'\b(active|remaining|baki hai|unused)\b', q):
+        if re.search(r'\b(active|remaining|baki hai|unused|bachi|bachela)\b', q):
             intent["adv_status"] = "Active"
-        elif re.search(r'\b(used|istemal|istemaal|laga diya)\b', q):
+        elif re.search(r'\b(used|istemal|istemaal|laga diya|laga|kharcha)\b', q):
             intent["adv_status"] = "Used"
-
-        # Sort by amount — advances
-        if re.search(r'(highest|biggest|sabse zyada|sabse mota)', q):
+        if re.search(r'(highest|biggest|sabse zyada|sabse mota|sabse bada)', q):
             intent["sort"], intent["structured"] = ("amount", -1), True
 
-    # ── Customer name filter — "Seta family", "Mehta ke invoice", etc. ──
-    # Handles patterns: "<name> family", "<name> parivar", "<name> ke invoice/ke sab"
-    # Also plain names when immediately before "ke" at sentence start
+    # ── Customer name filter ─────────────────────────────────────────────────
+    # Patterns:
+    #   "Seta family ke invoices"
+    #   "Mehta ke sab bills"
+    #   "Salimbhai ke bill" → extract "Salim" (strip Gujarati honorific)
+    #   "Hasinaben ke bill" → extract "Hasina"
+    #   "Ramesh bhai ka hisaab"
     cust_m = re.search(
-        r'\b(\w{3,})\s*(?:a\s*)?(?:family|parivar|parivaar)\b'
-        r'|\b(\w{3,})\s+(?:ke|ka|ki)\s+(?:invoice|bill|sab|all|total)',
+        r'\b(\w{3,})\s*(?:a\s*)?(?:family|parivar|parivaar|parivaar)\b'
+        r'|\b(\w{3,})\s+(?:ke|ka|ki)\s+(?:invoice|bill|fatura|faturo|sab|all|total|hisaab|advance)',
         query, re.IGNORECASE
     )
+    if not cust_m:
+        # Gujarati honorific suffix: bhai/ben/bhen/lal/das/ji  e.g. "Salimbhai", "Hasinaben"
+        cust_m = re.search(
+            r'\b([A-Za-z]{3,}?)(?:bhai|bhen|ben|lal|das|ji|bha|bha)\b',
+            query, re.IGNORECASE
+        )
+        if cust_m:
+            name_raw = cust_m.group(1)
+            # only use if it looks like a name (≥3 chars, not a stop word)
+            _stops = {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
+                      'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka', 'kon',
+                      'koi', 'koun', 'mujhe', 'tum', 'hum', 'app', 'apka', 'mere'}
+            if len(name_raw) >= 3 and name_raw.lower() not in _stops:
+                intent["customer_name"] = name_raw
+                intent["structured"] = True
+            cust_m = None  # prevent double-processing below
+
     if cust_m:
-        name = (cust_m.group(1) or cust_m.group(2) or "").strip()
-        # exclude common stop-words that match the pattern
-        if name.lower() not in {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
-                                 'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka'}:
+        name = (cust_m.group(1) or (cust_m.group(2) if cust_m.lastindex and cust_m.lastindex >= 2 else '') or "").strip()
+        _stops = {'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi',
+                  'nj', 'ie1', 'woh', 'yeh', 'uska', 'uski', 'unka', 'kon',
+                  'koi', 'koun', 'mujhe', 'tum', 'hum', 'app', 'apka', 'mere'}
+        if name and name.lower() not in _stops:
             intent["customer_name"] = name
             intent["structured"] = True
 
-    # ── Settlement type filter ──
+    # ── Settlement type ─────────────────────────────────────────────────────
     if intent["collection"] == "settlements":
-        if re.search(r'(fine metal|fine gold|sona diya)', q):
+        if re.search(r'(fine metal|fine gold|sona diya|sona bheja)', q):
             intent["settle_type"] = "fine_metal"
-        elif re.search(r'(rate cut|rate kaat|discount)', q):
+        elif re.search(r'(rate cut|rate kaat|rate kaata|discount)', q):
             intent["settle_type"] = "rate_cut"
-        elif re.search(r'(money|cash payment|paise|paisa)', q):
+        elif re.search(r'(money|cash payment|paise|paisa|rupaye|rupaya)', q):
             intent["settle_type"] = "money"
-
-        # Sort by amount — settlements
-        if re.search(r'(highest|biggest|sabse zyada|sabse mota)', q):
+        if re.search(r'(highest|biggest|sabse zyada|sabse mota|sabse bada)', q):
             intent["sort"], intent["structured"] = ("amount", -1), True
 
     return intent

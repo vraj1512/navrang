@@ -159,11 +159,9 @@ export default function AISearch({ firmId = 'NJ' }) {
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-violet-600" />
             <h2 className="text-base font-semibold text-gray-900">AI Search</h2>
-            {bothFirms ? (
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold border border-amber-200">NJ + IE1</span>
-            ) : firmId === 'IE1' ? (
+            {firmId === 'IE1' && !bothFirms && (
               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">IE1</span>
-            ) : null}
+            )}
             {indexStatus && (
               <span className="text-xs text-gray-400">{indexStatus.total_docs} records indexed</span>
             )}
