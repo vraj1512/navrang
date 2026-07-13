@@ -411,7 +411,9 @@ async def run_initial_index(force: bool = False) -> dict:
     for col, (text_builder, meta_builder) in _COLLECTION_CONFIG.items():
         try:
             collection_ref = db[col]
-            query: dict = {"deleted_at": {"$exists": False}}
+            query: dict = {
+                "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+            }
             if col == "invoices":
                 query["status"] = {"$ne": "Cancelled"}
 
