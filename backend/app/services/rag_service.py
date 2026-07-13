@@ -525,6 +525,11 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
             messages=[{"role": "user", "content": prompt}],
         )
         answer_text = (response.content[0].text if response.content else None) or "No response."
+        # Strip any <internal_thinking>...</internal_thinking> blocks the model
+        # may emit as raw text — users should only see the final answer.
+        answer_text = re.sub(r'<internal_thinking>.*?</internal_thinking>\s*', '', answer_text, flags=re.DOTALL).strip()
+        if not answer_text:
+            answer_text = "No response."
     except Exception as e:
         logger.error(f"RAG Claude call error: {e}")
         return {
