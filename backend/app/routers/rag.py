@@ -104,11 +104,11 @@ async def trigger_reindex(
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """
-    Trigger a full re-index of all collections.
+    Trigger a full force re-index — clears old embeddings and rebuilds from scratch.
     Runs in background — returns immediately. Check /rag/status to monitor.
     """
-    asyncio.create_task(rag_service.run_initial_index())
-    return {"message": "Re-index started in background. Check /api/rag/status for progress."}
+    asyncio.create_task(rag_service.run_initial_index(force=True))
+    return {"message": "Force re-index started. Check /api/rag/status for progress."}
 
 
 @router.post("/index-doc")

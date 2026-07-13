@@ -377,10 +377,12 @@ async def delete_document(collection: str, doc_id: str) -> bool:
 # Startup indexer
 # ---------------------------------------------------------------------------
 
-async def run_initial_index() -> dict:
+async def run_initial_index(force: bool = False) -> dict:
     """
     Index all existing records on first startup.
-    No-op if already indexed (>50 docs present).
+    No-op if already indexed (>50 docs present) UNLESS force=True.
+    force=True clears the entire rag_embeddings collection and rebuilds from scratch —
+    use this after deploying text-builder changes so all chunks get new prefixes/context.
     Runs in background via asyncio.create_task().
     """
     import asyncio as _aio
@@ -388,13 +390,18 @@ async def run_initial_index() -> dict:
     if db is None:
         return {}
 
-    # Clear any docs missing tokens (failed partial index from prior attempt)
-    await db.rag_embeddings.delete_many(
-        {"$or": [{"tokens": {"$exists": False}}, {"tokens": None}, {"tokens": []}]}
-    )
+    if force:
+        await db.rag_embeddings.delete_many({})
+        _mem.clear()
+        logger.info("RAG: force reindex — cleared all existing embeddings")
+    else:
+        # Clear any docs missing tokens (failed partial index from prior attempt)
+        await db.rag_embeddings.delete_many(
+            {"$or": [{"tokens": {"$exists": False}}, {"tokens": None}, {"tokens": []}]}
+        )
 
     existing = await db.rag_embeddings.count_documents({})
-    if existing > 50:
+    if existing > 50 and not force:
         logger.info(f"RAG: {existing} docs already indexed, skipping initial index")
         return {"skipped": True, "existing": existing}
 
