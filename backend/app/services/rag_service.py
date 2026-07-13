@@ -28,7 +28,9 @@ import math
 import re
 import time
 from collections import Counter
+from datetime import datetime, timedelta
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from app.config import Config
 from app.database import get_database
@@ -422,10 +424,10 @@ async def _load_mem_cache(firm_id: str):
         _mem[key] = {"docs": [], "avg_doc_len": 1, "idf": {}, "ts": now}
 
 # ---------------------------------------------------------------------------
-# BM25 search
+# BM25 keyword search (internal — wrapped by hybrid search() below)
 # ---------------------------------------------------------------------------
 
-async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
+async def _bm25_search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
     """
     BM25 search: tokenize query → score all docs → return top_k.
     Returns list of {chunk_text, collection, source_id, metadata, score}.
@@ -462,6 +464,183 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
         }
         for score, i in scored[:top_k]
     ]
+
+# ---------------------------------------------------------------------------
+# Query intent analyzer — extract structured filters from natural language
+# so date/status/balance questions get a precise DB query, not just keywords.
+# ---------------------------------------------------------------------------
+
+_IST = ZoneInfo("Asia/Kolkata")
+
+def _today_ist() -> str:
+    """Today's date in IST as YYYY-MM-DD (matches created_at[:10] prefix)."""
+    return datetime.now(_IST).strftime("%Y-%m-%d")
+
+def _shift(days: int) -> str:
+    return (datetime.now(_IST) + timedelta(days=days)).strftime("%Y-%m-%d")
+
+def _analyze_query(query: str) -> dict:
+    """
+    Parse a natural-language query into structured intent.
+    Returns {date_from, date_to, status, balance_due, sort, structured}.
+    All keys optional; `structured` True means a DB query is worthwhile.
+    Dates are YYYY-MM-DD strings for lexicographic compare on created_at.
+    """
+    q = query.lower()
+    intent: dict = {"structured": False}
+
+    # ── Date range (English + Hindi/Gujarati romanized) ──
+    today = _today_ist()
+    if re.search(r'\b(aaj|today|aajna|aajni)\b', q):
+        intent["date_from"], intent["date_to"] = today, _shift(1)
+        intent["structured"] = True
+    elif re.search(r'\b(kal|yesterday|gai kal)\b', q):
+        intent["date_from"], intent["date_to"] = _shift(-1), today
+        intent["structured"] = True
+    elif re.search(r'(last week|pichl[ae] haft|gaya haft|last 7)', q):
+        intent["date_from"], intent["date_to"] = _shift(-7), _shift(1)
+        intent["structured"] = True
+    elif re.search(r'(last month|pichl[ae] mahin|gaya mahin|last 30)', q):
+        intent["date_from"], intent["date_to"] = _shift(-30), _shift(1)
+        intent["structured"] = True
+    elif re.search(r'(this week|is haft|aa haft)', q):
+        intent["date_from"], intent["date_to"] = _shift(-7), _shift(1)
+        intent["structured"] = True
+    elif re.search(r'(this month|is mahin|aa mahin)', q):
+        intent["date_from"], intent["date_to"] = _shift(-31), _shift(1)
+        intent["structured"] = True
+
+    # ── Status ──
+    if re.search(r'\b(finaliz|final|pakka|pakki)\b', q):
+        intent["status"], intent["structured"] = "Finalized", True
+    elif re.search(r'\b(draft|adhur|kacc)\b', q):
+        intent["status"], intent["structured"] = "Draft", True
+    elif re.search(r'\b(estimate|quotation|andaz)\b', q):
+        intent["status"], intent["structured"] = "Estimate", True
+
+    # ── Balance / outstanding ──
+    if re.search(r'(balance due|outstanding|baki|udhaar|udhar|pending payment|balance hai)', q):
+        intent["balance_due"], intent["structured"] = True, True
+
+    # ── Sort: highest / lowest value ──
+    if re.search(r'(highest|biggest|largest|sabse zyada|sabse mota|top value)', q):
+        intent["sort"], intent["structured"] = ("grand_total", -1), True
+    elif re.search(r'(lowest|smallest|sabse kam|sabse chota)', q):
+        intent["sort"], intent["structured"] = ("grand_total", 1), True
+
+    return intent
+
+# ---------------------------------------------------------------------------
+# Structured search — precise, read-only MongoDB query for invoices when the
+# question has date/status/balance/sort intent BM25 cannot match.
+# ---------------------------------------------------------------------------
+
+async def _structured_search(intent: dict, firm_id: str, top_k: int) -> list:
+    """
+    Run a precise invoices query from parsed intent. Read-only.
+    Firm-scoped (NJ includes legacy docs without firm_id). Soft-deleted and
+    Cancelled invoices excluded. Returns same shape as _bm25_search results.
+    """
+    db = get_database()
+    if db is None:
+        return []
+
+    conds: list = []
+    # Firm scope — NJ must include legacy docs missing firm_id
+    if firm_id == "IE1":
+        conds.append({"firm_id": "IE1"})
+    else:
+        conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},
+                              {"firm_id": {"$exists": False}}]})
+    # Never surface deleted / cancelled
+    conds.append({"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]})
+    conds.append({"status": {"$ne": "Cancelled"}})
+
+    if intent.get("status"):
+        conds.append({"status": intent["status"]})
+    if intent.get("date_from") or intent.get("date_to"):
+        rng: dict = {}
+        if intent.get("date_from"):
+            rng["$gte"] = intent["date_from"]
+        if intent.get("date_to"):
+            rng["$lt"] = intent["date_to"]
+        conds.append({"created_at": rng})
+    if intent.get("balance_due"):
+        conds.append({"balance_due": {"$gt": 0}})
+
+    query = {"$and": conds}
+    sort_field, sort_dir = intent.get("sort", ("created_at", -1))
+
+    try:
+        cursor = db.invoices.find(query).sort(sort_field, sort_dir).limit(top_k)
+        results = []
+        async for doc in cursor:
+            results.append({
+                "chunk_text": _build_invoice_text(doc),
+                "collection": "invoices",
+                "source_id": doc.get("id") or str(doc.get("_id", "")),
+                "metadata": {
+                    "collection": "invoices",
+                    "id": doc.get("id"),
+                    "label": doc.get("invoice_number") or "Draft",
+                    "firm_id": doc.get("firm_id") or "NJ",
+                },
+                "score": 1.0,  # structured hit = maximally relevant
+            })
+        return results
+    except Exception as e:
+        logger.error(f"RAG structured search error: {e}")
+        return []
+
+# ---------------------------------------------------------------------------
+# Hybrid search — structured DB query (when intent detected) + BM25, merged.
+# This is the public entry point used by ask().
+# ---------------------------------------------------------------------------
+
+async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
+    """
+    Hybrid retrieval:
+      1. Parse intent. If date/status/balance/sort → precise DB query.
+      2. Always run BM25 for name/keyword matching.
+      3. Merge, structured hits first, dedup by (collection, source_id).
+
+    A date-bounded question is answered ONLY from the structured (date-scoped)
+    results — BM25 would otherwise leak invoices from other dates and mislead
+    the model. For those we also widen the fetch so the model sees the full
+    list, not a truncated 8.
+    """
+    intent = _analyze_query(query)
+    date_bounded = bool(intent.get("date_from") or intent.get("date_to"))
+
+    structured = []
+    if intent.get("structured"):
+        s_k = 25 if date_bounded else top_k
+        structured = await _structured_search(intent, firm_id, s_k)
+
+    # Date-bounded list → trust ONLY the date-scoped DB result (may be empty,
+    # which correctly means "none in that window").
+    if date_bounded:
+        logger.info(
+            f"RAG hybrid: date-bounded, structured={len(structured)} "
+            f"intent={ {k: v for k, v in intent.items() if k != 'structured'} }"
+        )
+        return structured[:max(top_k, 25)]
+
+    bm25 = await _bm25_search(query, firm_id=firm_id, top_k=top_k)
+
+    merged, seen = [], set()
+    for item in structured + bm25:
+        key = (item["collection"], item["source_id"])
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(item)
+
+    logger.info(
+        f"RAG hybrid: structured={len(structured)} bm25={len(bm25)} "
+        f"merged={len(merged)}"
+    )
+    return merged[:top_k]
 
 # ---------------------------------------------------------------------------
 # Claude prompt builder

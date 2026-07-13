@@ -13,6 +13,7 @@ const UPDATES = [
       { type: 'fix', title: 'AI Search — Fixed "Network Error" When Asking Questions', desc: 'Asking questions like "Aaj ke finalized invoices kaun se hain?" was showing a network error. The AI was giving an answer but it got lost before reaching the screen. Fixed — questions and answers now work correctly again.', commit: 'pending' },
       { type: 'fix', title: 'AI Search — Fixed Blank / Empty Answers', desc: 'Sometimes the AI answered but the screen showed nothing at all. The answer was being cleaned up too aggressively and ended up empty. Fixed — the AI now always shows a real answer, and it no longer prints its own "thinking notes".', commit: 'pending' },
       { type: 'fix', title: 'Invoice Search Bar Not Working', desc: 'Typing a name, invoice number, or HUID in the invoice search bar was doing nothing. The list would not filter until you also changed another filter. Fixed — search now works instantly from the first keystroke again.', commit: 'pending' },
+      { type: 'feat', title: 'AI Search — Now Understands Dates, Status & Amounts', desc: 'AI Search got much smarter. Questions like "aaj ke finalized bills", "is mahine ke pakka bill", "balance due wale customers", or "sabse mota bill" now pull the exact right records straight from your data instead of guessing from keywords. Date and status questions are now accurate to the day. Still read-only — never changes anything.', commit: 'pending' },
     ],
   },
   // ── Jul 10, 2026 ─────────────────────────────────────────────────────────────
