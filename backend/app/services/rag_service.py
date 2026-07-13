@@ -161,8 +161,17 @@ def _build_invoice_text(doc: dict) -> str:
         for p in (doc.get("payments") or [])
     )
 
+    _ctx = (
+        f"[{doc.get('status') or 'Draft'} invoice "
+        f"{doc.get('invoice_number') or 'Draft'}, "
+        f"{(doc.get('created_at') or '')[:10]}, "
+        f"customer:{doc.get('customer_name') or ''}, "
+        f"village:{doc.get('village') or doc.get('customer_village') or ''}, "
+        f"Rs{doc.get('grand_total') or 0}] "
+    )
     return _mask_pii(
-        f"Invoice {doc.get('invoice_number') or 'Draft'} "
+        _ctx
+        + f"Invoice {doc.get('invoice_number') or 'Draft'} "
         f"status:{doc.get('status') or 'Draft'} "
         f"dated {(doc.get('created_at') or '')[:10]} "
         f"customer_name:{doc.get('customer_name') or ''} "
@@ -217,8 +226,15 @@ def _build_settlement_text(doc: dict) -> str:
     )
 
 def _build_advance_text(doc: dict) -> str:
+    _ctx = (
+        f"[{doc.get('status') or 'Active'} advance "
+        f"customer:{doc.get('customer_name') or ''}, "
+        f"Rs{doc.get('amount') or 0}, "
+        f"remaining:Rs{doc.get('remaining_amount') or doc.get('amount') or 0}] "
+    )
     return _mask_pii(
-        f"advance customer {doc.get('customer_name') or ''} "
+        _ctx
+        + f"advance customer {doc.get('customer_name') or ''} "
         f"amount {doc.get('amount') or 0} rupees "
         f"method {doc.get('payment_method') or 'cash'} "
         f"date {(doc.get('created_at') or '')[:10]} "
@@ -504,6 +520,114 @@ async def _bm25_search(query: str, firm_id: str = "NJ", top_k: int = 8) -> list:
         for score, i in scored[:top_k]
     ]
 
+
+def _field_rerank(results: list, query: str) -> list:
+    """
+    Post-BM25 field-weighted reranking (NVIDIA Blueprint concept, pure Python).
+    Boosts score when query tokens exactly match high-value fields:
+      - invoice_number match  → 2.0x
+      - customer_name match   → 1.5x
+      - village/city match    → 1.3x
+    """
+    if not results:
+        return results
+    qtokens = {t for t in _tokenize(query) if len(t) > 2}
+    if not qtokens:
+        return results
+
+    rescored = []
+    for item in results:
+        text = item.get("chunk_text", "")
+        score = item["score"]
+
+        m = re.search(r'customer_name:(\S+)', text)
+        if m and (qtokens & set(_tokenize(m.group(1)))):
+            score *= 1.5
+
+        m = re.search(r'(?:customer_village|customer_city):(\S+)', text)
+        if m and (qtokens & set(_tokenize(m.group(1)))):
+            score *= 1.3
+
+        m = re.search(r'[Ii]nvoice\s+(\S+)', text)
+        if m and (qtokens & set(_tokenize(m.group(1)))):
+            score *= 2.0
+
+        rescored.append({**item, "score": round(score, 4)})
+
+    rescored.sort(key=lambda x: x["score"], reverse=True)
+    return rescored
+
+
+async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
+    """
+    BM25-HyDE: ask Haiku to generate a hypothetical matching invoice record,
+    then run BM25 on that hypothetical text. Dramatically improves recall for
+    unusual customer names (e.g. SHRINATHJIKIJAY) where raw query tokenization
+    misses partial matches in the index.
+    Only called when structured+BM25 returned <3 results and query has a name.
+    One extra Haiku call per query (~₹0.0003). Never raises.
+    """
+    try:
+        hypo_resp = await _get_ant().messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=150,
+            temperature=0,
+            messages=[{
+                "role": "user",
+                "content": (
+                    f"Generate ONE line of invoice metadata for search. "
+                    f"Query: \"{query}\". "
+                    f"Format exactly: "
+                    f"Invoice [number] status:[status] dated [date] "
+                    f"customer_name:[name] customer_village:[village] "
+                    f"grand_total:Rs[amount]. "
+                    f"Output only that one line."
+                ),
+            }],
+        )
+        hypo_text = "".join(
+            getattr(b, "text", "") for b in (hypo_resp.content or [])
+        ).strip()
+        if not hypo_text:
+            return []
+
+        hypo_tokens = _tokenize(hypo_text)
+        if not hypo_tokens:
+            return []
+
+        await _load_mem_cache(firm_id)
+        key = _mem_key(firm_id)
+        cache = _mem.get(key, {})
+        docs = cache.get("docs", [])
+        avg_doc_len = cache.get("avg_doc_len", 1)
+        idf = cache.get("idf", {})
+        if not docs:
+            return []
+
+        scored = []
+        for i, doc in enumerate(docs):
+            s = _bm25_score(hypo_tokens, doc["token_counts"],
+                            doc["doc_len"], avg_doc_len, idf)
+            if s > 0:
+                scored.append((s, i))
+        scored.sort(reverse=True)
+
+        logger.info(f"RAG HyDE: '{hypo_text[:80]}' → {len(scored[:top_k])} matches")
+        return [
+            {
+                "chunk_text": docs[i]["chunk_text"],
+                "collection": docs[i]["collection"],
+                "source_id": docs[i]["source_id"],
+                "metadata": docs[i]["metadata"],
+                "score": round(s * 0.9, 4),
+            }
+            for s, i in scored[:top_k]
+        ]
+    except Exception as e:
+        logger.error(f"RAG HyDE error: {e}")
+        return []
+
+
 # ---------------------------------------------------------------------------
 # Query intent analyzer — extract structured filters from natural language
 # so date/status/balance questions get a precise DB query, not just keywords.
@@ -739,10 +863,51 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
         ]})
     sort_field, sort_dir = intent.get("sort", ("created_at", -1))
     try:
-        results = []
+        inv_docs = []
         async for doc in db.invoices.find({"$and": conds}).sort(sort_field, sort_dir).limit(top_k):
+            inv_docs.append(doc)
+
+        # Cross-document context: batch-fetch customer profiles + active advances
+        # so Henry can answer "does this customer have pending advances?" in one shot.
+        cust_ids = list({d.get("customer_id") for d in inv_docs if d.get("customer_id")})
+        cust_map: dict = {}
+        adv_map: dict = {}
+        if cust_ids:
+            async for cdoc in db.customers.find(
+                {"id": {"$in": cust_ids},
+                 "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+            ):
+                cust_map[cdoc.get("id")] = cdoc
+            async for adoc in db.advances.find(
+                {"customer_id": {"$in": cust_ids},
+                 "status": "Active",
+                 "remaining_amount": {"$gt": 0}}
+            ).sort("created_at", -1).limit(len(cust_ids) * 2):
+                cid = adoc.get("customer_id")
+                if cid not in adv_map:
+                    adv_map[cid] = []
+                if len(adv_map[cid]) < 2:
+                    adv_map[cid].append(adoc)
+
+        results = []
+        for doc in inv_docs:
+            base_text = _build_invoice_text(doc)
+            cid = doc.get("customer_id")
+            ctx_extra = ""
+            if cid and cid in cust_map:
+                cdoc = cust_map[cid]
+                ctx_extra += (
+                    f" | customer_profile city:{cdoc.get('city') or ''} "
+                    f"village:{cdoc.get('village') or ''} "
+                    f"gstin:{cdoc.get('gstin') or ''}"
+                )
+            for adoc in adv_map.get(cid, []):
+                ctx_extra += (
+                    f" | active_advance Rs{adoc.get('remaining_amount') or 0} remaining "
+                    f"from {(adoc.get('created_at') or '')[:10]}"
+                )
             results.append({
-                "chunk_text": _build_invoice_text(doc),
+                "chunk_text": base_text + ctx_extra,
                 "collection": "invoices",
                 "source_id": doc.get("id") or str(doc.get("_id", "")),
                 "metadata": {"collection": "invoices", "id": doc.get("id"),
@@ -997,10 +1162,15 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
         )
         return result, intent
 
-    bm25 = await _bm25_search(query, firm_id=firm_id, top_k=top_k)
+    bm25_raw = await _bm25_search(query, firm_id=firm_id, top_k=top_k * 3)
+    bm25 = _field_rerank(bm25_raw, query)[:top_k]
+
+    hyde = []
+    if len(structured) + len(bm25) < 3 and intent.get("customer_name"):
+        hyde = await _hyde_bm25(query, firm_id, top_k)
 
     merged, seen = [], set()
-    for item in agg_chunks + structured + bm25:
+    for item in agg_chunks + structured + bm25 + hyde:
         key = (item["collection"], item["source_id"])
         if key in seen:
             continue
