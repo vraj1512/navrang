@@ -391,13 +391,16 @@ async def _load_mem_cache(firm_id: str):
     if existing and (now - existing.get("ts", 0)) < _CACHE_REFRESH_SEC:
         return
 
-    query = {
-        "$or": [
-            {"firm_id": firm_id},
-            {"firm_id": "shared"},
-            {"firm_id": {"$exists": False}},
-        ]
-    }
+    if firm_id == "BOTH":
+        query = {}
+    else:
+        query = {
+            "$or": [
+                {"firm_id": firm_id},
+                {"firm_id": "shared"},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
 
     docs = []
     async for doc in db.rag_embeddings.find(
@@ -612,7 +615,9 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
     if db is None:
         return []
     conds: list = []
-    if firm_id == "IE1":
+    if firm_id == "BOTH":
+        pass  # no firm filter — include NJ + IE1 together
+    elif firm_id == "IE1":
         conds.append({"firm_id": "IE1"})
     else:
         conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},

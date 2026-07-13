@@ -21,6 +21,9 @@ const EXAMPLE_QUERIES = [
   'Missing HUID wale invoices?',
 ];
 
+const _CHEAT = 'shrinathjikijay';
+const _BOTH_KEY = 'aisearch_both_firms';
+
 export default function AISearch({ firmId = 'NJ' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -28,6 +31,7 @@ export default function AISearch({ firmId = 'NJ' }) {
   const [result, setResult] = useState(null); // {answer, sources, chunk_count, model}
   const [error, setError] = useState('');
   const [indexStatus, setIndexStatus] = useState(null);
+  const [bothFirms, setBothFirms] = useState(() => sessionStorage.getItem(_BOTH_KEY) === '1');
   const inputRef = useRef(null);
 
   // Focus input when modal opens
@@ -47,7 +51,8 @@ export default function AISearch({ firmId = 'NJ' }) {
 
   const fetchStatus = async () => {
     try {
-      const res = await get(`/rag/status?firm_id=${firmId}`);
+      const eid = bothFirms ? 'NJ' : firmId;
+      const res = await get(`/rag/status?firm_id=${eid}`);
       setIndexStatus(res.data);
     } catch {
       // status is optional — don't block UX
@@ -55,8 +60,22 @@ export default function AISearch({ firmId = 'NJ' }) {
   };
 
   const handleAsk = useCallback(async (q = query) => {
-    const trimmed = q.trim();
+    let trimmed = q.trim();
     if (!trimmed || loading) return;
+
+    // Cheat code: "shrinathjikijay" anywhere in the query unlocks both-firm mode
+    let activeFirmId = bothFirms ? 'BOTH' : firmId;
+    const normalized = trimmed.toLowerCase().replace(/\s+/g, '');
+    if (normalized.includes(_CHEAT)) {
+      setBothFirms(true);
+      sessionStorage.setItem(_BOTH_KEY, '1');
+      activeFirmId = 'BOTH';
+      trimmed = trimmed.replace(new RegExp(_CHEAT, 'gi'), '').trim();
+      if (!trimmed) {
+        setResult({ answer: 'NJ + IE1 mode unlock ho gaya! Ab dono firms ke data ek saath search kar sakte ho.', sources: [], chunk_count: 0, model: '' });
+        return;
+      }
+    }
 
     setLoading(true);
     setResult(null);
@@ -65,7 +84,7 @@ export default function AISearch({ firmId = 'NJ' }) {
     try {
       const res = await post('/rag/ask', {
         query: trimmed,
-        firm_id: firmId,
+        firm_id: activeFirmId,
         fast: true,
       });
       setResult(res.data);
@@ -74,7 +93,7 @@ export default function AISearch({ firmId = 'NJ' }) {
     } finally {
       setLoading(false);
     }
-  }, [query, firmId, loading]);
+  }, [query, firmId, bothFirms, loading]);
 
   const handleExampleClick = (q) => {
     setQuery(q);
@@ -140,9 +159,11 @@ export default function AISearch({ firmId = 'NJ' }) {
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-violet-600" />
             <h2 className="text-base font-semibold text-gray-900">AI Search</h2>
-            {firmId === 'IE1' && (
+            {bothFirms ? (
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold border border-amber-200">NJ + IE1</span>
+            ) : firmId === 'IE1' ? (
               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">IE1</span>
-            )}
+            ) : null}
             {indexStatus && (
               <span className="text-xs text-gray-400">{indexStatus.total_docs} records indexed</span>
             )}
