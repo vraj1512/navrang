@@ -616,10 +616,11 @@ def _analyze_query(query: str) -> dict:
     # ── Customer / village / city name filter ────────────────────────────────
     # Known village and city names near Junagadh — extend as needed.
     _KNOWN_LOCALITIES = {
-        'seta', 'setala', 'khambha', 'veraval', 'mendarda', 'vanthali',
+        'khambha', 'veraval', 'mendarda', 'vanthali',
         'mangrol', 'talala', 'una', 'keshod', 'visavadar', 'dhari', 'jetpur',
         'porbandar', 'somnath', 'chorwad', 'kodinar', 'prabhas', 'sutrapada',
         'bhesan', 'ranavav', 'kutiyana', 'madhavpur', 'mahuva', 'palitana',
+        'junagadh', 'keshod', 'upleta',
     }
     _QUERY_STOPS = {
         'aaj', 'kal', 'last', 'this', 'sab', 'all', 'kuch', 'bhi', 'nj', 'ie1',
