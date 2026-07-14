@@ -22,6 +22,7 @@ SAFETY RULES — never relax:
   5. Source grounding: Claude instructed to cite record IDs only.
 """
 
+import asyncio
 import hashlib
 import logging
 import math
@@ -71,6 +72,235 @@ def _tokenize(text: str) -> list:
     """
     tokens = re.findall(r'[\wऀ-ॿ઀-૿]+', text.lower())
     return [t for t in tokens if len(t) > 1 and t not in _STOP_WORDS]
+
+_GUJARATI_RE = re.compile(r'[઀-૿]')
+_QUERY_NORMALIZE_CACHE: dict[str, tuple[float, str]] = {}
+_QUERY_NORMALIZE_TTL = 600
+
+_GUJARATI_QUERY_TERMS = {
+    'આજ': 'aaj today',
+    'આજે': 'aaj today',
+    'આજના': 'aaj today',
+    'આજની': 'aaj today',
+    'કાલ': 'kal yesterday',
+    'ગઈકાલ': 'kal yesterday',
+    'ગઇકાલ': 'kal yesterday',
+    'ગઈ કાલ': 'kal yesterday',
+    'ગઇ કાલ': 'kal yesterday',
+    'આ મહિનો': 'this month is mahine aa mahina',
+    'આ મહિનાના': 'this month is mahine aa mahina',
+    'આ મહિનાનો': 'this month is mahine aa mahina',
+    'આ મહિનાની': 'this month is mahine aa mahina',
+    'આ મહિને': 'this month is mahine aa mahina',
+    'ગયા મહિને': 'last month pichle mahine',
+    'ગયા મહિનાના': 'last month pichle mahine',
+    'આ અઠવાડિયું': 'this week aa hafta',
+    'આ અઠવાડિયાના': 'this week aa hafta',
+    'ગયા અઠવાડિયે': 'last week pichle hafta',
+    'બિલ': 'bill invoice',
+    'બિલો': 'bills invoices',
+    'ઇન્વોઇસ': 'invoice',
+    'ઇનવોઇસ': 'invoice',
+    'ઈન્વોઇસ': 'invoice',
+    'ફાઇનલ': 'final finalized pakka',
+    'ફાઈનલ': 'final finalized pakka',
+    'પાકા': 'pakka finalized',
+    'પાકું': 'pakka finalized',
+    'કાચા': 'draft estimate kaccha',
+    'ડ્રાફ્ટ': 'draft',
+    'એસ્ટિમેટ': 'estimate quotation',
+    'કોટેશન': 'estimate quotation',
+    'ટોટલ': 'total grand total',
+    'કુલ': 'total count',
+    'કેટલા': 'kitne how many count',
+    'કેટલી': 'kitni how many count',
+    'કેટલું': 'kitna how much total',
+    'કયા': 'kaun kaun which list',
+    'કઈ': 'which list',
+    'લિસ્ટ': 'list all',
+    'બધા': 'sab all',
+    'બધી': 'sab all',
+    'બાકી': 'baki balance due outstanding',
+    'ઉધાર': 'udhar outstanding balance due',
+    'બેલેન્સ': 'balance due outstanding',
+    'એડવાન્સ': 'advance bayana active advance',
+    'બયાના': 'advance bayana',
+    'જમા': 'advance deposited payment',
+    'સેટલમેન્ટ': 'settlement hisaab supplier payment',
+    'હિસાબ': 'hisaab settlement ledger',
+    'સપ્લાયર': 'supplier',
+    'ગ્રાહક': 'customer',
+    'કસ્ટમર': 'customer',
+    'નામ': 'name customer_name',
+    'ગામ': 'village',
+    'શહેર': 'city',
+    'સૌથી મોટું': 'highest biggest sabse mota',
+    'સૌથી મોટો': 'highest biggest sabse mota',
+    'સૌથી વધારે': 'highest biggest sabse zyada',
+    'સૌથી વધુ': 'highest biggest sabse zyada',
+    'સૌથી ઓછું': 'lowest smallest sabse kam',
+    'સૌથી ઓછા': 'lowest smallest sabse kam',
+    'રૂપિયા': 'rupees amount',
+    'રકમ': 'amount',
+    'જીએસટી': 'gst cgst sgst total_gst',
+    'GST': 'gst cgst sgst total_gst',
+    'સીજીએસટી': 'cgst',
+    'એસજીએસટી': 'sgst',
+    'ડિટેલ': 'detail in detail',
+    'વિગત': 'detail',
+    'વિગતો': 'details',
+    'જુનાગઢ': 'junagadh',
+    'વેરાવળ': 'veraval',
+    'કેશોદ': 'keshod',
+    'માંગરોળ': 'mangrol',
+    'મેંદરડા': 'mendarda',
+    'મેનદરડા': 'mendarda',
+    'વંથલી': 'vanthali',
+    'તાલાલા': 'talala',
+    'ઉના': 'una',
+    'વિસાવદર': 'visavadar',
+    'જેતપુર': 'jetpur',
+    'પોરબંદર': 'porbandar',
+    'સોમનાથ': 'somnath',
+    'ખાંભા': 'khambha',
+    'ધારી': 'dhari',
+    'ભેસાણ': 'bhesan',
+    'રાણાવાવ': 'ranavav',
+    'કુતિયાણા': 'kutiyana',
+    'માધવપુર': 'madhavpur',
+    'મહુવા': 'mahuva',
+    'પાલીતાણા': 'palitana',
+}
+
+_GUJ_VOWELS = {
+    'અ': 'a', 'આ': 'aa', 'ઇ': 'i', 'ઈ': 'i', 'ઉ': 'u', 'ઊ': 'u', 'ઋ': 'ri',
+    'એ': 'e', 'ઐ': 'ai', 'ઓ': 'o', 'ઔ': 'au',
+}
+_GUJ_SIGNS = {
+    'ા': 'aa', 'િ': 'i', 'ી': 'i', 'ુ': 'u', 'ૂ': 'u', 'ૃ': 'ri',
+    'ે': 'e', 'ૈ': 'ai', 'ો': 'o', 'ૌ': 'au', 'ૅ': 'e', 'ૉ': 'o',
+}
+_GUJ_CONSONANTS = {
+    'ક': 'k', 'ખ': 'kh', 'ગ': 'g', 'ઘ': 'gh', 'ચ': 'ch', 'છ': 'chh', 'જ': 'j', 'ઝ': 'jh',
+    'ટ': 't', 'ઠ': 'th', 'ડ': 'd', 'ઢ': 'dh', 'ણ': 'n', 'ત': 't', 'થ': 'th', 'દ': 'd',
+    'ધ': 'dh', 'ન': 'n', 'પ': 'p', 'ફ': 'f', 'બ': 'b', 'ભ': 'bh', 'મ': 'm', 'ય': 'y',
+    'ર': 'r', 'લ': 'l', 'વ': 'v', 'શ': 'sh', 'ષ': 'sh', 'સ': 's', 'હ': 'h', 'ળ': 'l',
+    'ક્ષ': 'ksh', 'જ્ઞ': 'gn',
+}
+_GUJ_DIGITS = str.maketrans('૦૧૨૩૪૫૬૭૮૯', '0123456789')
+
+
+def _gujarati_word_to_latin(word: str) -> str:
+    word = word.translate(_GUJ_DIGITS)
+    out: list[str] = []
+    i = 0
+    while i < len(word):
+        two = word[i:i + 2]
+        if two in _GUJ_CONSONANTS:
+            base = _GUJ_CONSONANTS[two]
+            next_ch = word[i + 2] if i + 2 < len(word) else ''
+            if next_ch == '્':
+                out.append(base)
+                i += 3
+            elif next_ch in _GUJ_SIGNS:
+                out.append(base + _GUJ_SIGNS[next_ch])
+                i += 3
+            else:
+                out.append(base + 'a')
+                i += 2
+            continue
+        ch = word[i]
+        if ch in _GUJ_CONSONANTS:
+            base = _GUJ_CONSONANTS[ch]
+            next_ch = word[i + 1] if i + 1 < len(word) else ''
+            if next_ch == '્':
+                out.append(base)
+                i += 2
+            elif next_ch in _GUJ_SIGNS:
+                out.append(base + _GUJ_SIGNS[next_ch])
+                i += 2
+            else:
+                out.append(base + 'a')
+                i += 1
+        elif ch in _GUJ_VOWELS:
+            out.append(_GUJ_VOWELS[ch])
+            i += 1
+        elif ch in _GUJ_SIGNS:
+            out.append(_GUJ_SIGNS[ch])
+            i += 1
+        elif ch in {'ં', 'ઁ'}:
+            out.append('n')
+            i += 1
+        elif ch == 'ઃ':
+            out.append('h')
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    text = ''.join(out)
+    text = re.sub(r'aa\b', 'a', text)
+    return text
+
+
+def _deterministic_gujarati_normalize(query: str) -> str:
+    normalized = query.translate(_GUJ_DIGITS)
+    additions: list[str] = []
+    for guj, roman in _GUJARATI_QUERY_TERMS.items():
+        if guj in query:
+            additions.append(roman)
+    words = re.findall(r'[઀-૿]+', query)
+    transliterated = [_gujarati_word_to_latin(w) for w in words]
+    name_like: list[str] = []
+    for word in transliterated:
+        compact = word.lower()
+        compact = re.sub(r'(naa|ni|no|na)$', '', compact)
+        compact = re.sub(r'a?(bhaai|bhai|ben|bhen|ji|lal|das)$', '', compact)
+        if compact.endswith('a') and len(compact) > 4:
+            compact = compact[:-1]
+        if len(compact) >= 3 and compact != word.lower():
+            name_like.append(compact)
+    transliterated = [w for w in transliterated if len(w) > 1]
+    if additions or transliterated or name_like:
+        normalized = f"{normalized} {' '.join(additions + transliterated + name_like)}"
+    return normalized
+
+
+async def _model_normalize_query(query: str) -> str:
+    if not Config.ANTHROPIC_API_KEY or not _GUJARATI_RE.search(query):
+        return query
+    key = hashlib.sha256(query.encode('utf-8')).hexdigest()
+    cached = _QUERY_NORMALIZE_CACHE.get(key)
+    now = time.time()
+    if cached and now - cached[0] < _QUERY_NORMALIZE_TTL:
+        return cached[1]
+    try:
+        resp = await asyncio.wait_for(
+            _get_ant().messages.create(
+                model="claude-haiku-4-5-20251001",
+                max_tokens=120,
+                temperature=0,
+                system=(
+                    "Convert Gujarati-script jewellery ERP search queries into concise Hinglish/English "
+                    "search keywords for retrieval. Preserve names, villages, dates, amounts, invoice/status words. "
+                    "Output only one line of keywords, no explanation."
+                ),
+                messages=[{"role": "user", "content": query}],
+            ),
+            timeout=8,
+        )
+        text = " ".join(
+            getattr(block, "text", "") or ""
+            for block in (resp.content or [])
+        ).strip()
+        if text:
+            normalized = f"{_deterministic_gujarati_normalize(query)} {text}"
+            _QUERY_NORMALIZE_CACHE[key] = (now, normalized)
+            return normalized
+    except Exception as e:
+        logger.warning(f"RAG Gujarati query normalization fallback: {e}")
+    normalized = _deterministic_gujarati_normalize(query)
+    _QUERY_NORMALIZE_CACHE[key] = (now, normalized)
+    return normalized
 
 # ---------------------------------------------------------------------------
 # BM25 scoring (Robertson, k1=1.5, b=0.75)
@@ -1126,16 +1356,7 @@ async def _aggregation_search(intent: dict, firm_id: str) -> list:
 # This is the public entry point used by ask().
 # ---------------------------------------------------------------------------
 
-async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
-    """
-    Hybrid retrieval:
-      1. Parse intent. If date/status/balance/sort → precise DB query.
-      2. If aggregation intent → run $aggregate pipeline for exact totals.
-      3. Always run BM25 for name/keyword matching (except date-bounded).
-      4. Merge, structured hits first, dedup by (collection, source_id).
-
-    Returns (chunks, intent) so ask() can inspect intent for model routing.
-    """
+async def _run_search_pass(query: str, firm_id: str, top_k: int) -> tuple[list, dict]:
     intent = _analyze_query(query)
     date_bounded = bool(intent.get("date_from") or intent.get("date_to"))
     is_aggregation = bool(intent.get("aggregation"))
@@ -1145,9 +1366,6 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
         s_k = 25 if date_bounded else top_k
         structured = await _structured_search(intent, firm_id, s_k)
 
-    # Query rewriting — if customer_name search returned 0 results, retry with
-    # a shorter prefix (all-in-rag Ch4.14 "query rewriting" pattern).
-    # e.g. "Shrinathjikijay" → no match → retry with "Shrin" prefix
     if (not structured and intent.get("customer_name")
             and len(intent["customer_name"]) > 4):
         fuzzy_intent = dict(intent)
@@ -1157,16 +1375,14 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
         if structured:
             logger.info(f"RAG query-rewrite: fuzzy prefix matched {len(structured)} docs")
 
-    # Aggregation summary chunk — prepend as Record 0 so Henry gets exact totals
     agg_chunks = []
     if is_aggregation and intent.get("structured"):
         agg_chunks = await _aggregation_search(intent, firm_id)
 
-    # Date-bounded list → trust ONLY the date-scoped DB result
     if date_bounded:
         result = agg_chunks + structured[:max(top_k, 25)]
         logger.info(
-            f"RAG hybrid: date-bounded agg={len(agg_chunks)} structured={len(structured)} "
+            f"RAG hybrid pass: date-bounded agg={len(agg_chunks)} structured={len(structured)} "
             f"intent={ {k: v for k, v in intent.items() if k != 'structured'} }"
         )
         return result, intent
@@ -1187,10 +1403,84 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
         merged.append(item)
 
     logger.info(
-        f"RAG hybrid: agg={len(agg_chunks)} structured={len(structured)} "
-        f"bm25={len(bm25)} merged={len(merged)}"
+        f"RAG hybrid pass: agg={len(agg_chunks)} structured={len(structured)} "
+        f"bm25={len(bm25)} hyde={len(hyde)} merged={len(merged)}"
     )
     return merged[:top_k + len(agg_chunks)], intent
+
+
+def _retrieval_is_weak(chunks: list, intent: dict) -> bool:
+    if not chunks:
+        return True
+    if intent.get("aggregation") and not any(c.get("collection") == "invoices_summary" for c in chunks):
+        return True
+    if len(chunks) < 2 and not intent.get("structured"):
+        return True
+    return False
+
+
+async def _model_rewrite_for_retrieval(query: str) -> str:
+    if not Config.ANTHROPIC_API_KEY:
+        return query
+    try:
+        resp = await asyncio.wait_for(
+            _get_ant().messages.create(
+                model="claude-haiku-4-5-20251001",
+                max_tokens=180,
+                temperature=0,
+                system=(
+                    "Rewrite this jewellery ERP search question into one concise Hinglish/English retrieval query. "
+                    "Preserve customer/supplier names, villages, dates, amounts, invoice numbers, status words, "
+                    "and whether the user wants totals/list/detail. Output only the rewritten query."
+                ),
+                messages=[{"role": "user", "content": query}],
+            ),
+            timeout=10,
+        )
+        rewritten = " ".join(
+            getattr(block, "text", "") or ""
+            for block in (resp.content or [])
+        ).strip()
+        if rewritten:
+            return rewritten
+    except Exception as e:
+        logger.warning(f"RAG fallback query rewrite failed: {e}")
+    return query
+
+
+async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
+    """
+    Hybrid retrieval:
+      1. Normalize Gujarati/Hinglish query when needed.
+      2. Parse intent. If date/status/balance/sort → precise DB query.
+      3. If first retrieval is weak → model-rewrite and rerun retrieval.
+      4. Merge structured + BM25 + HyDE results, firm-scoped.
+
+    Returns (chunks, intent) so ask() can inspect intent for model routing.
+    """
+    search_query = await _model_normalize_query(query)
+    chunks, intent = await _run_search_pass(search_query, firm_id, top_k)
+    if search_query != query:
+        intent["normalized_query"] = search_query
+
+    if _retrieval_is_weak(chunks, intent):
+        rewritten_query = await _model_rewrite_for_retrieval(query)
+        if rewritten_query != query and rewritten_query != search_query:
+            retry_query = f"{search_query} {rewritten_query}"
+            retry_chunks, retry_intent = await _run_search_pass(retry_query, firm_id, top_k)
+            if len(retry_chunks) > len(chunks) or (
+                retry_intent.get("aggregation") and any(c.get("collection") == "invoices_summary" for c in retry_chunks)
+            ):
+                chunks, intent = retry_chunks, retry_intent
+                intent["normalized_query"] = retry_query
+                intent["fallback_rewritten_query"] = rewritten_query
+                logger.info(f"RAG fallback rewrite improved retrieval: {rewritten_query[:120]}")
+
+    logger.info(
+        f"RAG hybrid final: chunks={len(chunks)} "
+        f"intent={ {k: v for k, v in intent.items() if k != 'structured'} }"
+    )
+    return chunks, intent
 
 # ---------------------------------------------------------------------------
 # Claude prompt builder
@@ -1221,7 +1511,7 @@ FORMATTING RULES FOR LIST/DETAIL QUERIES:
 11. At the END of a list, always add a summary line: "Total: X invoices | Total Grand Total: ₹Y | Total GST: ₹Z"
 12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0."""
 
-def _build_prompt(query: str, chunks: list) -> str:
+def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None) -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
@@ -1245,7 +1535,10 @@ def _build_prompt(query: str, chunks: list) -> str:
 
         context_text += f"\n{header}\n" + chunk.get("chunk_text", "") + "\n"
 
-    return f"Context records:\n{context_text}\nQuestion: {query}\n\nAnswer:"
+    normalized_line = ""
+    if normalized_query and normalized_query != query:
+        normalized_line = f"Search-normalized question used for retrieval: {normalized_query}\n"
+    return f"Context records:\n{context_text}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
 
 # ---------------------------------------------------------------------------
 # Main: ask(query) → answer string
@@ -1271,7 +1564,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
-    prompt = _build_prompt(query, chunks)
+    prompt = _build_prompt(query, chunks, intent.get("normalized_query"))
 
     # Smart model routing: complex detail/aggregation queries use Sonnet,
     # simple lookups use Haiku (faster + cheaper).
