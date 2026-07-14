@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, RefreshCw, Calendar, MoreVertical, Download, X, ChevronDown, Shield } from 'lucide-react';
+import { Search, Plus, RefreshCw, Calendar, Download, X, ChevronDown, Shield, Hash } from 'lucide-react';
 import { get } from '../utils/api';
 import apiClient from '../utils/api';
 import { toast } from 'sonner';
@@ -319,21 +319,9 @@ export default function InvoiceListV2() {
     const [pageSize, setPageSize] = useState(15);
     const [showExport, setShowExport] = useState(false);
     const [showCaPack, setShowCaPack] = useState(false);
-    const [adminMenuOpen, setAdminMenuOpen] = useState(false);
-    const adminMenuRef = useRef(null);
     const pageRef = useRef(0);
     const reqIdRef = useRef(0);
     const searchDebounceRef = useRef(null);
-
-    // Close admin menu on outside click
-    useEffect(() => {
-        if (!adminMenuOpen) return;
-        const handler = (e) => {
-            if (adminMenuRef.current && !adminMenuRef.current.contains(e.target)) setAdminMenuOpen(false);
-        };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, [adminMenuOpen]);
 
     const fetchInvoices = useCallback(async () => {
         const myId = ++reqIdRef.current;
@@ -384,6 +372,19 @@ export default function InvoiceListV2() {
         if (sortBy === field) setSortOrder(o => o === 'desc' ? 'asc' : 'desc');
         else { setSortBy(field); setSortOrder('desc'); }
         setPage(0);
+    };
+
+    const handleRepairCounter = async () => {
+        if (!window.confirm('Fix missing invoice number gap safely? This will only set the next invoice number to the first unused number. Existing finalized bills are not changed.')) return;
+        try {
+            const { post: apiPost } = await import('../utils/api');
+            const res = await apiPost(`/invoices/repair-counter?firm_id=${currentFirmId}`);
+            const data = res.data || res;
+            toast.success(data.message || 'Invoice counter checked');
+            fetchInvoices();
+        } catch (e) {
+            toast.error(e?.response?.data?.detail || 'Could not fix invoice number');
+        }
     };
 
     const totalPages = pageSize === 0 ? 1 : Math.ceil(total / pageSize);
@@ -522,30 +523,11 @@ export default function InvoiceListV2() {
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
                     </button>
-                    <div className="relative" ref={adminMenuRef}>
-                        <button onClick={() => setAdminMenuOpen(v => !v)}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
-                            style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: '#8A1414' }}>
-                            Reset counter <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
-                        </button>
-                        {adminMenuOpen && (
-                            <div className="absolute right-0 top-full mt-1 z-30 rounded-xl shadow-lg py-1 min-w-[200px] border" style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule }}>
-                                <button onClick={async () => {
-                                    setAdminMenuOpen(false);
-                                    const n = parseInt(prompt('Next invoice will be #:', '1'));
-                                    if (!n || isNaN(n)) return;
-                                    try {
-                                        const { post: apiPost } = await import('../utils/api');
-                                        await apiPost(`/invoices/reset-counter?new_start=${n}`);
-                                        toast.success(`Counter reset. Next: NJ/1/INV/${String(n).padStart(4, '0')}`);
-                                        fetchInvoices();
-                                    } catch (e) { toast.error(e?.response?.data?.detail || 'Reset failed'); }
-                                }} className="w-full text-left px-3 py-2 text-xs font-medium hover:opacity-70" style={{ color: '#8A1414' }}>
-                                    Reset Invoice Counter
-                                </button>
-                            </div>
-                        )}
-                    </div>
+                    <button onClick={handleRepairCounter}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                        style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
+                        <Hash size={14} /> Fix missing invoice # <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
+                    </button>
                 </div>
             )}
 

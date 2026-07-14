@@ -15,54 +15,103 @@ import { Sparkles, X, Search, Loader2, AlertCircle, ChevronRight, Database, Refr
 
 function renderMarkdown(text) {
   if (!text) return null;
-  const lines = text.split('\n');
-  const out = [];
+
+  const inline = (str, baseKey) => {
+    const parts = str.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g);
+    return parts.map((part, i) => {
+      if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__'))) {
+        return <strong key={`${baseKey}-${i}`} className="font-semibold text-gray-950">{part.slice(2, -2)}</strong>;
+      }
+      if ((part.startsWith('*') && part.endsWith('*')) || (part.startsWith('_') && part.endsWith('_'))) {
+        return <em key={`${baseKey}-${i}`} className="italic">{part.slice(1, -1)}</em>;
+      }
+      return part;
+    });
+  };
+
+  const blocks = [];
+  let paragraph = [];
   let listItems = [];
   let listType = null;
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const textBlock = paragraph.join(' ').trim();
+    if (textBlock) {
+      blocks.push(
+        <p key={`p-${blocks.length}`} className="leading-relaxed text-gray-800">
+          {inline(textBlock, `p-${blocks.length}`)}
+        </p>
+      );
+    }
+    paragraph = [];
+  };
 
   const flushList = () => {
     if (!listItems.length) return;
     const Tag = listType === 'ol' ? 'ol' : 'ul';
     const cls = listType === 'ol'
-      ? 'list-decimal list-outside ml-4 space-y-0.5 my-1'
-      : 'list-disc list-outside ml-4 space-y-0.5 my-1';
-    out.push(<Tag key={`list-${out.length}`} className={cls}>{listItems}</Tag>);
+      ? 'list-decimal list-outside pl-5 space-y-1.5 my-2 marker:text-violet-500'
+      : 'list-disc list-outside pl-5 space-y-1.5 my-2 marker:text-violet-500';
+    blocks.push(<Tag key={`list-${blocks.length}`} className={cls}>{listItems}</Tag>);
     listItems = [];
     listType = null;
   };
 
-  const inline = (str, baseKey) =>
-    str.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/).map((part, j) => {
-      if (part.startsWith('**') && part.endsWith('**'))
-        return <strong key={`${baseKey}-${j}`}>{part.slice(2, -2)}</strong>;
-      if (part.startsWith('*') && part.endsWith('*'))
-        return <em key={`${baseKey}-${j}`}>{part.slice(1, -1)}</em>;
-      return part;
-    });
+  text.split('\n').forEach((rawLine, i) => {
+    const line = rawLine.trim();
 
-  lines.forEach((line, i) => {
-    if (/^#{1,3}\s/.test(line)) {
+    if (!line) {
+      flushParagraph();
       flushList();
-      out.push(<p key={i} className="font-semibold text-gray-900 mt-2 mb-0.5">{inline(line.replace(/^#{1,3}\s/, ''), i)}</p>);
-    } else if (/^[-•]\s/.test(line)) {
-      if (listType === 'ol') flushList();
-      listType = 'ul';
-      listItems.push(<li key={i}>{inline(line.replace(/^[-•]\s/, ''), i)}</li>);
-    } else if (/^\d+\.\s/.test(line)) {
-      if (listType === 'ul') flushList();
-      listType = 'ol';
-      listItems.push(<li key={i}>{inline(line.replace(/^\d+\.\s/, ''), i)}</li>);
-    } else if (!line.trim()) {
-      flushList();
-      if (out.length && out[out.length - 1]?.type !== 'br')
-        out.push(<br key={i} />);
-    } else {
-      flushList();
-      out.push(<p key={i} className="leading-relaxed">{inline(line, i)}</p>);
+      return;
     }
+
+    const heading = line.match(/^#{1,4}\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(
+        <p key={`h-${i}`} className="font-semibold text-gray-950 mt-3 mb-1">
+          {inline(heading[1], `h-${i}`)}
+        </p>
+      );
+      return;
+    }
+
+    const ordered = line.match(/^\s*(\d+)[.)]\s+(.+)$/);
+    if (ordered) {
+      flushParagraph();
+      if (listType && listType !== 'ol') flushList();
+      listType = 'ol';
+      listItems.push(
+        <li key={`ol-${i}`} className="pl-1 leading-relaxed">
+          {inline(ordered[2], `ol-${i}`)}
+        </li>
+      );
+      return;
+    }
+
+    const bullet = line.match(/^\s*[-*•]\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      if (listType && listType !== 'ul') flushList();
+      listType = 'ul';
+      listItems.push(
+        <li key={`ul-${i}`} className="pl-1 leading-relaxed">
+          {inline(bullet[1], `ul-${i}`)}
+        </li>
+      );
+      return;
+    }
+
+    flushList();
+    paragraph.push(line);
   });
+
+  flushParagraph();
   flushList();
-  return out;
+  return blocks;
 }
 
 const _STATIC_SUGGESTIONS = [
@@ -154,8 +203,8 @@ export default function AISearch({ firmId = 'NJ' }) {
       const res = await post('/rag/ask', {
         query: trimmed,
         firm_id: activeFirmId,
-        fast: true,
-      });
+        fast: false,
+      }, { timeout: 120000 });
       setResult(res.data);
     } catch (err) {
       setError(err.sanitizedMessage || 'AI search failed. Please try again.');
@@ -323,7 +372,7 @@ export default function AISearch({ firmId = 'NJ' }) {
                 <span className="text-xs text-gray-300">{result.model?.split('-').slice(1, 3).join(' ')}</span>
               </div>
               <div className="bg-violet-50 border border-violet-100 rounded-xl p-4">
-                <div className="text-sm text-gray-800 space-y-1">{renderMarkdown(result.answer)}</div>
+                <div className="text-sm text-gray-800 space-y-2">{renderMarkdown(result.answer)}</div>
               </div>
               <SourcesList sources={result.sources} />
               <p className="text-xs text-gray-300 text-right">{result.chunk_count} records searched</p>

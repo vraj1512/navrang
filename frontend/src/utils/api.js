@@ -146,6 +146,10 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
     config.signal = opts.signal;
   }
 
+  if (opts.timeout) {
+    config.timeout = opts.timeout;
+  }
+
   try {
     const response = await apiClient(config);
     return response;

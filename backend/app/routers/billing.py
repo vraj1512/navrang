@@ -1327,6 +1327,77 @@ async def recalculate_all_balances(
 
 # ── Reset Invoice Counter ─────────────────────────────────────────────────────
 
+
+def _format_invoice_number_for_firm(firm_id: str, sequence: int) -> str:
+    if firm_id == "IE1":
+        return f"IE1/{sequence:04d}"
+    return f"NJ/1/INV/{sequence:04d}"
+
+
+@router.post("/invoices/repair-counter")
+async def repair_invoice_counter(
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    counter_key = f"invoice_number_{firm_id}"
+    counter_doc = await database.db.counters.find_one({"_id": counter_key}) or {}
+    current_sequence = int(counter_doc.get("sequence_value", 0) or 0)
+    pattern = r"^IE1/(\d{4})$" if firm_id == "IE1" else r"^NJ/1/INV/(\d{4})$"
+    query = {
+        "invoice_number": {"$regex": pattern},
+        "status": {"$ne": InvoiceStatus.CANCELLED.value},
+    }
+    if firm_id == "IE1":
+        query["firm_id"] = "IE1"
+    else:
+        query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
+
+    highest_sequence = 0
+    async for inv in database.db.invoices.find(query, {"invoice_number": 1}):
+        match = re.match(pattern, inv.get("invoice_number") or "")
+        if match:
+            highest_sequence = max(highest_sequence, int(match.group(1)))
+
+    next_number = _format_invoice_number_for_firm(firm_id, highest_sequence + 1)
+    if current_sequence == highest_sequence:
+        return {
+            "message": f"Counter already correct. Next invoice will be {next_number}",
+            "changed": False,
+            "old_sequence": current_sequence,
+            "new_sequence": highest_sequence,
+            "next_invoice_number": next_number,
+        }
+
+    update_result = await database.db.counters.update_one(
+        {"_id": counter_key, "sequence_value": current_sequence},
+        {"$set": {"sequence_value": highest_sequence}},
+        upsert=current_sequence == 0,
+    )
+    if update_result.matched_count == 0 and current_sequence > 0:
+        raise HTTPException(status_code=409, detail="Invoice counter changed while checking. Refresh and try again.")
+    await create_audit_log(
+        action="repair_invoice_counter",
+        resource_type="counter",
+        resource_id=counter_key,
+        user=current_user,
+        details={
+            "firm_id": firm_id,
+            "old_sequence": current_sequence,
+            "new_sequence": highest_sequence,
+            "next_invoice_number": next_number,
+        },
+    )
+    return {
+        "message": f"Counter repaired. Next invoice will be {next_number}",
+        "changed": True,
+        "old_sequence": current_sequence,
+        "new_sequence": highest_sequence,
+        "next_invoice_number": next_number,
+    }
+
+
 @router.post("/invoices/reset-counter")
 async def reset_invoice_counter(
     new_start: int = 0,
