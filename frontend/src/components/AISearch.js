@@ -204,7 +204,7 @@ export default function AISearch({ firmId = 'NJ' }) {
         query: trimmed,
         firm_id: activeFirmId,
         fast: false,
-      }, { timeout: 120000 });
+      }, { timeout: 600000 });
       setResult(res.data);
     } catch (err) {
       setError(err.sanitizedMessage || 'AI search failed. Please try again.');
