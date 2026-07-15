@@ -1328,10 +1328,25 @@ async def recalculate_all_balances(
 # ── Reset Invoice Counter ─────────────────────────────────────────────────────
 
 
+_VALID_INVOICE_FIRMS = {"NJ", "IE1"}
+
+
+def _invoice_number_prefix(firm_id: str) -> str:
+    return "IE1/" if firm_id == "IE1" else "NJ/1/INV/"
+
+
 def _format_invoice_number_for_firm(firm_id: str, sequence: int) -> str:
-    if firm_id == "IE1":
-        return f"IE1/{sequence:04d}"
-    return f"NJ/1/INV/{sequence:04d}"
+    return f"{_invoice_number_prefix(firm_id)}{sequence:04d}"
+
+
+def _parse_invoice_sequence(firm_id: str, invoice_number) -> Optional[int]:
+    if not invoice_number or not isinstance(invoice_number, str):
+        return None
+    prefix = _invoice_number_prefix(firm_id)
+    if not invoice_number.startswith(prefix):
+        return None
+    tail = invoice_number[len(prefix):]
+    return int(tail) if tail.isdigit() else None
 
 
 @router.post("/invoices/repair-counter")
@@ -1340,25 +1355,52 @@ async def repair_invoice_counter(
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    firm_id = verify_firm_access(firm_id or "NJ", request)
+    """Safely lower a jumped-ahead invoice counter down to the first unused number.
+
+    Never reuses a number that was ever issued: the target is the high-water mark
+    across all live (non-cancelled) invoice numbers AND numbers permanently consumed
+    via finalized-to-estimate. Refuses to run while a bill is mid-finalize so it can
+    never race the counter increment. Only moves the counter when it disagrees with
+    the true high-water mark. Admin-only, audited.
+    """
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Invalid firm.")
+    firm_id = verify_firm_access(firm_id, request)
     counter_key = f"invoice_number_{firm_id}"
-    counter_doc = await database.db.counters.find_one({"_id": counter_key}) or {}
-    current_sequence = int(counter_doc.get("sequence_value", 0) or 0)
-    pattern = r"^IE1/(\d{4})$" if firm_id == "IE1" else r"^NJ/1/INV/(\d{4})$"
-    query = {
-        "invoice_number": {"$regex": pattern},
-        "status": {"$ne": InvoiceStatus.CANCELLED.value},
-    }
+
     if firm_id == "IE1":
-        query["firm_id"] = "IE1"
+        firm_scope: dict = {"firm_id": "IE1"}
     else:
-        query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
+        firm_scope = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+    in_flight = await database.db.invoices.count_documents({"status": "Finalizing", **firm_scope})
+    if in_flight:
+        raise HTTPException(status_code=409, detail="A bill is being finalized right now. Wait a moment and try again.")
+
+    counter_doc = await database.db.counters.find_one({"_id": counter_key})
+    counter_exists = counter_doc is not None
+    current_sequence = int((counter_doc or {}).get("sequence_value", 0) or 0)
+
+    prefix = _invoice_number_prefix(firm_id)
+    number_regex = f"^{re.escape(prefix)}\\d+$"
+    query = {"invoice_number": {"$regex": number_regex}, "status": {"$ne": InvoiceStatus.CANCELLED.value}, **firm_scope}
 
     highest_sequence = 0
     async for inv in database.db.invoices.find(query, {"invoice_number": 1}):
-        match = re.match(pattern, inv.get("invoice_number") or "")
-        if match:
-            highest_sequence = max(highest_sequence, int(match.group(1)))
+        seq = _parse_invoice_sequence(firm_id, inv.get("invoice_number"))
+        if seq is not None:
+            highest_sequence = max(highest_sequence, seq)
+
+    # Honour permanently-consumed numbers: finalized-to-estimate clears invoice_number
+    # but that number can never be reissued. Keep the counter at/above them.
+    async for log in database.db.audit_logs.find(
+        {"action": "finalized_to_estimate", "details.old_invoice_number": {"$exists": True}},
+        {"details.old_invoice_number": 1},
+    ):
+        seq = _parse_invoice_sequence(firm_id, (log.get("details") or {}).get("old_invoice_number"))
+        if seq is not None:
+            highest_sequence = max(highest_sequence, seq)
 
     next_number = _format_invoice_number_for_firm(firm_id, highest_sequence + 1)
     if current_sequence == highest_sequence:
@@ -1370,13 +1412,19 @@ async def repair_invoice_counter(
             "next_invoice_number": next_number,
         }
 
-    update_result = await database.db.counters.update_one(
-        {"_id": counter_key, "sequence_value": current_sequence},
-        {"$set": {"sequence_value": highest_sequence}},
-        upsert=current_sequence == 0,
-    )
-    if update_result.matched_count == 0 and current_sequence > 0:
-        raise HTTPException(status_code=409, detail="Invoice counter changed while checking. Refresh and try again.")
+    if counter_exists:
+        update_result = await database.db.counters.update_one(
+            {"_id": counter_key, "sequence_value": current_sequence},
+            {"$set": {"sequence_value": highest_sequence}},
+        )
+        if update_result.matched_count == 0:
+            raise HTTPException(status_code=409, detail="Invoice counter changed while checking. Refresh and try again.")
+    else:
+        try:
+            await database.db.counters.insert_one({"_id": counter_key, "sequence_value": highest_sequence})
+        except Exception:
+            raise HTTPException(status_code=409, detail="Invoice counter changed while checking. Refresh and try again.")
+
     await create_audit_log(
         action="repair_invoice_counter",
         resource_type="counter",

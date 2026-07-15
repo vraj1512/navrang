@@ -319,6 +319,7 @@ export default function InvoiceListV2() {
     const [pageSize, setPageSize] = useState(15);
     const [showExport, setShowExport] = useState(false);
     const [showCaPack, setShowCaPack] = useState(false);
+    const [repairing, setRepairing] = useState(false);
     const pageRef = useRef(0);
     const reqIdRef = useRef(0);
     const searchDebounceRef = useRef(null);
@@ -375,15 +376,18 @@ export default function InvoiceListV2() {
     };
 
     const handleRepairCounter = async () => {
-        if (!window.confirm('Fix missing invoice number gap safely? This will only set the next invoice number to the first unused number. Existing finalized bills are not changed.')) return;
+        if (repairing) return;
+        if (!window.confirm('Fix missing invoice number gap safely? This only moves the NEXT invoice number back to the first unused number. Existing finalized bills are never changed, and no already-used number is reused.')) return;
+        setRepairing(true);
         try {
             const { post: apiPost } = await import('../utils/api');
             const res = await apiPost(`/invoices/repair-counter?firm_id=${currentFirmId}`);
             const data = res.data || res;
             toast.success(data.message || 'Invoice counter checked');
-            fetchInvoices();
         } catch (e) {
-            toast.error(e?.response?.data?.detail || 'Could not fix invoice number');
+            toast.error(e?.sanitizedMessage || 'Could not fix invoice number');
+        } finally {
+            setRepairing(false);
         }
     };
 
@@ -523,10 +527,10 @@ export default function InvoiceListV2() {
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
                     </button>
-                    <button onClick={handleRepairCounter}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                    <button onClick={handleRepairCounter} disabled={repairing}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                        <Hash size={14} /> Fix missing invoice # <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
+                        <Hash size={14} /> {repairing ? 'Checking…' : 'Fix missing invoice #'} <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
                     </button>
                 </div>
             )}
