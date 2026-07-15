@@ -746,7 +746,7 @@ async def delete_invoice(
         for item in existing.get("items", []):
             if item.get("barcode") and not item.get("is_unstock", False):
                 await database.db.stock_items.update_one(
-                    {"barcode": item["barcode"], "invoice_id": invoice_id},
+                    {"id": str(item["barcode"]), "invoice_id": invoice_id},
                     {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}}
                 )
 
@@ -1643,7 +1643,7 @@ async def finalize_invoice(
         for item in existing.get("items", []):
             if item.get("barcode") and not item.get("is_unstock", False):
                 result = await database.db.stock_items.update_one(
-                    {"barcode": item["barcode"], "status": "in_stock"},
+                    {"id": str(item["barcode"]), "status": "in_stock"},
                     {"$set": {"status": "sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
                 )
                 if result.modified_count == 0:
@@ -2069,7 +2069,7 @@ async def convert_finalized_to_estimate(
     for item in existing.get("items", []):
         if item.get("barcode") and not item.get("is_unstock", False):
             await database.db.stock_items.update_one(
-                {"barcode": item["barcode"], "invoice_id": invoice_id},
+                {"id": str(item["barcode"]), "invoice_id": invoice_id},
                 {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}},
             )
 
