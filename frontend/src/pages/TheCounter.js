@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import apiClient from '../utils/api';
 import AppLayout from '../components/AppLayout';
+import AISearch from '../components/AISearch';
 
 /*
  * TheCounter — modern-luxe admin home ("The Counter").
@@ -219,6 +220,43 @@ const STYLES = `
 /* off-screen cards skip paint — smoother scroll on phones */
 .tc-root .panel,.tc-root .stat,.tc-root .rate-card{content-visibility:auto;contain-intrinsic-size:auto 160px;}
 .tc-root button,.tc-root .row{ -webkit-tap-highlight-color:transparent;touch-action:manipulation; }
+
+/* dark mode */
+.tc-root.dark{
+  --bg:#1A1310; --card:#241C18; --card-2:#2C221D;
+  --ink:#F3E6CC; --ink-soft:#C4A882; --ink-mute:#8A7060;
+  --rule:#3A2E26; --rule-soft:#2E2320;
+  --sh:0 6px 20px rgba(0,0,0,.35); --sh-soft:0 4px 14px rgba(0,0,0,.25);
+  --sh-wine:0 14px 34px rgba(92,14,27,.5);
+}
+
+/* header actions row */
+.tc-root .tc-hdr-row{display:flex;align-items:center;justify-content:space-between;padding:10px 2px 0;gap:10px;flex-wrap:wrap;}
+.tc-root .tc-hdr-right{display:flex;align-items:center;gap:8px;flex:none;}
+.tc-root .hdr-btn{width:38px;height:38px;border-radius:11px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink-soft);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:background .2s,border-color .2s;flex:none;}
+.tc-root .hdr-btn:hover{background:var(--card-2);border-color:var(--ink-mute);color:var(--ink);}
+.tc-root .hdr-btn svg{width:16px;height:16px;}
+
+/* pipeline bar */
+.tc-root .pipeline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.tc-root .pipeline::-webkit-scrollbar{display:none;}
+.tc-root .pipe-tabs{display:flex;gap:6px;flex:1;min-width:0;}
+.tc-root .pipe-btn{font-family:inherit;font-size:12px;font-weight:600;padding:8px 13px;border-radius:999px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink-mute);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .2s,border-color .2s,color .2s;flex:none;}
+.tc-root .pipe-btn:hover{background:var(--card-2);color:var(--ink-soft);}
+.tc-root .pipe-btn.active{background:var(--wine);color:#F3E6CC;border-color:var(--wine);}
+.tc-root .pipe-badge{font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;min-width:18px;text-align:center;background:var(--gold);color:#241608;}
+.tc-root .pipe-btn.active .pipe-badge{background:rgba(255,255,255,.25);color:#fff;}
+.tc-root .pipe-right{display:flex;align-items:center;gap:10px;flex:none;margin-left:8px;}
+.tc-root .pipe-weather,.tc-root .pipe-clock{font-size:12px;color:var(--ink-mute);white-space:nowrap;}
+
+/* quick actions */
+.tc-root .qa-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 16px 18px;}
+@media (min-width:640px){.tc-root .qa-grid{grid-template-columns:repeat(7,1fr);}}
+.tc-root .qa-btn{font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 6px;border-radius:16px;border:1.5px solid var(--rule);background:var(--card-2);color:var(--ink-soft);cursor:pointer;font-size:11px;font-weight:600;letter-spacing:.04em;transition:background .2s,border-color .2s,color .2s,transform .18s;text-align:center;}
+.tc-root .qa-btn:hover{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-deep);}
+.tc-root .qa-btn:active{transform:scale(.96);}
+.tc-root .qa-btn svg{width:22px;height:22px;color:var(--wine);}
+.tc-root .qa-btn:hover svg{color:var(--gold-deep);}
 `;
 
 /* ── small building blocks ── */
@@ -238,6 +276,7 @@ function SkelRows({ n = 3 }) {
 
 export default function TheCounter() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const { currentFirmId } = useSecondFirm();
 
@@ -247,6 +286,9 @@ export default function TheCounter() {
   const [shown, setShown] = useState(false);
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState('Welcome');
+  const [darkMode, setDarkMode] = useState(() => { try { return localStorage.getItem('cc_theme') === 'dark'; } catch { return false; } });
+  const [clock, setClock] = useState('');
+  const [weather, setWeather] = useState(null);
 
   const [todayStats, setTodayStats] = useState(null);
   const [metrics, setMetrics] = useState(null);
@@ -268,6 +310,47 @@ export default function TheCounter() {
   useEffect(() => {
     const id = setTimeout(() => setShown(true), 30);
     return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setClock(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+    tick();
+    const id = setInterval(tick, 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem('cc_theme', darkMode ? 'dark' : 'light'); } catch {}
+  }, [darkMode]);
+
+  useEffect(() => {
+    const fetchWeather = async (lat, lon) => {
+      try {
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=Asia%2FKolkata&forecast_days=1`);
+        const d = await r.json();
+        const temp = Math.round(d.current.temperature_2m);
+        const code = d.current.weather_code;
+        let icon;
+        if (code === 0) icon = '☀️';
+        else if (code <= 3) icon = '⛅';
+        else if (code <= 48) icon = '🌫️';
+        else if (code <= 67) icon = '🌧️';
+        else if (code <= 77) icon = '❄️';
+        else if (code <= 82) icon = '🌦️';
+        else if (code <= 99) icon = '⛈️';
+        else icon = '☁️';
+        setWeather({ temp, icon });
+      } catch {}
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+        () => fetchWeather(21.5222, 70.4579),
+        { timeout: 5000 }
+      );
+    } else {
+      fetchWeather(21.5222, 70.4579);
+    }
   }, []);
 
   const fetchAll = useCallback(async () => {
@@ -325,6 +408,24 @@ export default function TheCounter() {
 
   const dateStr = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+  const PIPELINE = [
+    { label: 'Live', path: '/command-center', badge: null },
+    { label: 'Today', path: '/invoices', badge: todayCount || null },
+    { label: 'Pending', path: '/gst-queue', badge: pendingCount || null },
+    { label: 'Workshop', path: '/orders', badge: workshopCount || null },
+    { label: 'Cash Book', path: '/cash-flow', badge: null },
+  ];
+
+  const QUICK_ACTIONS = [
+    { label: 'POS', path: '/pos', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2" /></svg> },
+    { label: 'New Order', path: '/orders/new', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 L21 12 L12 21 L3 12 Z" /><path d="M12 8 v8 M8 12 h8" /></svg> },
+    { label: 'Advance', path: '/advance-money', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 v13 M7 11 l5 5 5-5" /><path d="M5 20 H19" /></svg> },
+    { label: 'Settlement', path: '/settlement', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M7 16 L17 8 M17 16 L7 8" /><circle cx="7" cy="8" r="2.2" /><circle cx="17" cy="16" r="2.2" /></svg> },
+    { label: 'Customers', path: '/customers', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="9" cy="7" r="3" /><path d="M3 21 v-2 a5 5 0 0 1 10 0 v2" /><path d="M16 11 a3 3 0 0 1 0 6 M21 21 v-2 a5 5 0 0 0-3-4.65" /></svg> },
+    { label: 'Reports', path: '/reports', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 20 V8 l4-4 h8 l4 4 v12 H4 Z" /><path d="M8 12 h8 M8 16 h5" /></svg> },
+    { label: 'HUID Mgr', path: '/huid-manager', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="8" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" /></svg> },
+  ];
+
   const statusTag = (s) => {
     const v = (s || '').toLowerCase();
     if (v === 'estimate') return <span className="tag est">EST</span>;
@@ -341,7 +442,23 @@ export default function TheCounter() {
   return (
     <AppLayout>
       <style>{STYLES}</style>
-      <div className={`tc-root${shown ? ' in' : ''}`}>
+      <div className={`tc-root${shown ? ' in' : ''}${darkMode ? ' dark' : ''}`}>
+
+        {/* header actions row */}
+        <div className="tc-hdr-row">
+          <AISearch firmId={firm} />
+          <div className="tc-hdr-right">
+            <button className="hdr-btn" onClick={fetchAll} title="Refresh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M1 4 v6 h6" /><path d="M3.51 15 a9 9 0 1 0 .49-4" /></svg>
+            </button>
+            <button className="hdr-btn" onClick={() => setDarkMode(d => !d)} title="Toggle theme">
+              {darkMode
+                ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2 v2 M12 20 v2 M4.22 4.22 l1.42 1.42 M18.36 18.36 l1.42 1.42 M2 12 h2 M20 12 h2 M4.22 19.78 l1.42-1.42 M18.36 5.64 l1.42-1.42" /></svg>
+                : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 12.79 A9 9 0 1 1 11.21 3 A7 7 0 0 0 21 12.79 Z" /></svg>
+              }
+            </button>
+          </div>
+        </div>
 
         {/* greeting */}
         <div className="tc-head">
@@ -350,6 +467,22 @@ export default function TheCounter() {
           <div className="subgreet">
             Junagadh showroom <span className="dotsep">·</span>
             <span className={`firm-chip${firm === 'IE1' ? ' ie1' : ''}`}>{firm}</span>
+          </div>
+        </div>
+
+        {/* pipeline bar */}
+        <div className="pipeline reveal">
+          <div className="pipe-tabs">
+            {PIPELINE.map(({ label, path, badge }) => (
+              <button key={label} className={`pipe-btn${location.pathname === path ? ' active' : ''}`} onClick={() => navigate(path)}>
+                {label}
+                {badge > 0 && <span className="pipe-badge">{badge}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="pipe-right">
+            {weather && <span className="pipe-weather">{weather.icon} {weather.temp}°C</span>}
+            {clock && <span className="pipe-clock mono">{clock}</span>}
           </div>
         </div>
 
@@ -561,6 +694,19 @@ export default function TheCounter() {
             )}
           </section>
         </div>
+
+        {/* quick actions */}
+        <section className="panel reveal qa-panel">
+          <div className="panel-h"><h3>Quick actions</h3></div>
+          <div className="qa-grid">
+            {QUICK_ACTIONS.map(({ label, path, icon }) => (
+              <button key={label} className="qa-btn" onClick={() => navigate(path)}>
+                {icon}
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
       </div>
     </AppLayout>
