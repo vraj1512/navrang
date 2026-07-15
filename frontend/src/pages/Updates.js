@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 15, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-15',
+    updates: [
+      { type: 'fix', title: 'Stock Items Now Correctly Mark as Sold After Billing', desc: 'When a tagged stock item was billed and finalized, the inventory was not updating — the item stayed as "In Stock" even after a completed sale. Fixed — finalized bills now correctly mark the item as sold, and if a bill is cancelled or reset, the item is restored to in-stock automatically.', commit: 'pending' },
+    ],
+  },
   // ── Jul 13, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-13',
