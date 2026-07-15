@@ -276,7 +276,7 @@ async def _model_normalize_query(query: str) -> str:
     try:
         resp = await asyncio.wait_for(
             _get_ant().messages.create(
-                model="claude-haiku-4-5-20251001",
+                model="claude-haiku-4-5",
                 max_tokens=120,
                 temperature=0,
                 system=(
@@ -808,7 +808,7 @@ async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
     """
     try:
         hypo_resp = await _get_ant().messages.create(
-            model="claude-haiku-4-5-20251001",
+            model="claude-haiku-4-5",
             max_tokens=150,
             temperature=0,
             messages=[{
@@ -1425,7 +1425,7 @@ async def _model_rewrite_for_retrieval(query: str) -> str:
     try:
         resp = await asyncio.wait_for(
             _get_ant().messages.create(
-                model="claude-haiku-4-5-20251001",
+                model="claude-haiku-4-5",
                 max_tokens=180,
                 temperature=0,
                 system=(
@@ -1570,7 +1570,7 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
     # simple lookups use Haiku (faster + cheaper).
     is_complex = bool(intent.get("aggregation")) or len(chunks) > 8
     if use_haiku and not is_complex:
-        model = "claude-haiku-4-5-20251001"
+        model = "claude-haiku-4-5"
     else:
         model = "claude-sonnet-5"
 
@@ -1579,13 +1579,23 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
     max_tok = 4096 if is_complex else 2048
 
     try:
-        response = await _get_ant().messages.create(
-            model=model,
-            max_tokens=max_tok,
-            temperature=0,
-            system=_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}],
-        )
+        # Sonnet 5 (and Opus 4.x) removed temperature/top_p/top_k — passing them
+        # returns a 400. Haiku 4.5 still supports sampling params so temperature=0
+        # stays there. For Sonnet 5 we also explicitly disable adaptive thinking:
+        # by default Sonnet 5 would run extended thinking on every call, which adds
+        # latency and tokens for a RAG task that just needs to format retrieved facts.
+        create_kwargs: dict = {
+            "model": model,
+            "max_tokens": max_tok,
+            "system": _SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if "haiku" in model:
+            create_kwargs["temperature"] = 0  # Haiku 4.5 supports sampling params
+        else:
+            create_kwargs["thinking"] = {"type": "disabled"}  # Sonnet 5: no temp, no adaptive thinking
+
+        response = await _get_ant().messages.create(**create_kwargs)
 
         # Gather text from ALL content blocks (a response can have several),
         # not just content[0] which may be empty or a non-text block.
@@ -1680,7 +1690,7 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
         )
 
         resp = await _get_ant().messages.create(
-            model="claude-haiku-4-5-20251001",
+            model="claude-haiku-4-5",
             max_tokens=300,
             temperature=0.8,
             messages=[{"role": "user", "content": prompt}],
