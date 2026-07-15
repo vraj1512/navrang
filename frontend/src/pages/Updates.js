@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-07-15',
     updates: [
+      { type: 'feat', title: 'Home Screen — Quick Actions, Pipeline Bar, Dark Mode & More Restored', desc: 'The home screen now has all the shortcuts back: a row of 7 quick-action buttons (POS, New Order, Advance, Settlement, Customers, Reports, HUID Manager), a pipeline nav bar showing today\'s bill count, pending estimates count, and workshop orders count with one-tap navigation, a dark/light mode toggle (remembered between sessions), live weather and clock, and an AI Search bar at the top. All buttons open the right page in one tap.', commit: 'pending' },
       { type: 'fix', title: 'Stock Items Now Correctly Mark as Sold After Billing', desc: 'When a tagged stock item was billed and finalized, the inventory was not updating — the item stayed as "In Stock" even after a completed sale. Fixed — finalized bills now correctly mark the item as sold, and if a bill is cancelled or reset, the item is restored to in-stock automatically.', commit: 'pending' },
     ],
   },
