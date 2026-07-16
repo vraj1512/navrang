@@ -42,6 +42,7 @@ import {
 // `adminOnly: true` restricts to admin role regardless of modules.
 const navConfig = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+  { label: 'Main Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   {
     label: 'Billing',
     icon: Receipt,
@@ -302,21 +303,6 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             );
           })}
         </nav>
-
-        {/* Main Dashboard — mobile only, bottom of sidebar above Trash */}
-        <div className="md:hidden px-2 pb-1 border-t border-[#F0E8D6] pt-2 flex-shrink-0">
-          <Link
-            to="/dashboard"
-            className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-colors ${
-              location.pathname === '/dashboard'
-                ? 'bg-[#5C0E1B] text-[#EBDCB6]'
-                : 'text-[#5C4A3F] hover:bg-[#FBF8F1] hover:text-[#1F1612]'
-            }`}
-          >
-            <LayoutDashboard size={16} />
-            Main Dashboard
-          </Link>
-        </div>
 
         {/* Trash */}
         <div className="px-2 pb-2 border-t border-[#F0E8D6] pt-2 flex-shrink-0">
