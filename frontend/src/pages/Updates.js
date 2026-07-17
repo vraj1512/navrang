@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 17, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-17',
+    updates: [
+      { type: 'fix', title: 'Invoice List: "Reset Invoice Counter" Button Restored', desc: 'The new Invoice List page was missing the manual "Reset Invoice Counter" option that the old page had — only the safer "Fix missing invoice #" button was there. Restored: admins can now set the next invoice number by hand from the same admin tools row, with the same safety check that blocks resetting past already-finalized bills unless force-confirmed.', commit: 'pending' },
+    ],
+  },
   // ── Jul 15, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-15',
