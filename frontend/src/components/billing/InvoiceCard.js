@@ -316,7 +316,10 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               {user?.role === 'admin' && (
                 <Btn icon={Pencil} label="Edit #" onClick={() => {
                   const n = prompt('New invoice number:', invoice.invoice_number || '');
-                  if (n && n.trim()) {
+                  if (n && n.trim() && n.trim() !== invoice.invoice_number) {
+                    if (invoice.status === 'Finalized' && !window.confirm(
+                      `WARNING: Changing a finalized invoice number permanently orphans "${invoice.invoice_number}" — that number can never be reused and creates a permanent gap in the series.\n\nOnly do this to fix a wrong number. Continue?`
+                    )) return;
                     put(`/invoices/${invoice.id}`, { invoice_number: n.trim() })
                       .then(() => { toast.success('Invoice number updated'); patchLocal({ invoice_number: n.trim() }); })
                       .catch(e => toast.error(e?.response?.data?.detail || 'Failed'));

@@ -11,6 +11,7 @@ const UPDATES = [
     date: '2026-07-17',
     updates: [
       { type: 'fix', title: 'Invoice List: "Reset Invoice Counter" Button Restored', desc: 'The new Invoice List page was missing the manual "Reset Invoice Counter" option that the old page had — only the safer "Fix missing invoice #" button was there. Restored: admins can now set the next invoice number by hand from the same admin tools row, with the same safety check that blocks resetting past already-finalized bills unless force-confirmed.', commit: 'pending' },
+      { type: 'fix', title: 'Edit Invoice Number: Warning Before Orphaning a Number', desc: 'Changing the invoice number on a finalized bill used to fire instantly with no warning — the old number would be permanently lost, creating a silent gap in the series. Now shows a clear warning explaining the consequence before proceeding. The number is only changed if you confirm.', commit: 'pending' },
     ],
   },
   // ── Jul 15, 2026 ─────────────────────────────────────────────────────────────
