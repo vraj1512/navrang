@@ -78,6 +78,9 @@ from .r2_images import router as r2_images_router
 # 🏅 HUID MANAGER
 from .huid import router as huid_router
 
+# 💳 TUFTECH API CREDIT DASHBOARD (admin-only proxy + tracking)
+from .tuftech_credits import router as tuftech_credits_router
+
 # 🔍 RAG — AI natural-language search (read-only, admin-only)
 from .rag import router as rag_router
 

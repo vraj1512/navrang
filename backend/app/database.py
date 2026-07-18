@@ -638,6 +638,9 @@ async def create_database_indexes():
         await safe_create_index(db.rag_embeddings, "firm_id", name="idx_rag_embeddings_firm")
         await safe_create_index(db.rag_embeddings, "indexed_at", name="idx_rag_embeddings_indexed_at")
 
+        # Tuftech credit tracking (admin dashboard — non-financial, additive)
+        await safe_create_index(db.tuftech_snapshots, "ts", name="idx_tuftech_snapshots_ts")
+
         logging.info("Database indexes created successfully")
 
     except Exception as e:

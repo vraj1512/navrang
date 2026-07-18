@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-07-18',
     updates: [
+      { type: 'feat', title: 'API Credits Dashboard', desc: 'Admin page to monitor live API credit usage, per-model costs, project spend tracking, and daily summaries.', commit: 'pending' },
       { type: 'feat', title: 'Opening Stock Import Prepared with Safety Checks', desc: 'The old software stock export can now be converted into Stock Items while keeping the existing tag numbers, weights, purities, HUIDs, making methods and addon charges. Every file is checked against the source totals first, invalid tags are separated for review, and the import blocks duplicate stock instead of overwriting anything.', commit: 'pending' },
       { type: 'feat', title: 'UTouch2 Stock Tally and Add Stock App Prepared', desc: 'The dedicated handheld app can add a stock item with the full weight, making, wastage and addon details, queue its RFID tag, and verify the attached chip before marking it complete. Location-by-location stock tallies are saved in the ERP, can be resumed safely, and show missing, unexpected, duplicate and invalid scans without changing stock records.', commit: 'pending' },
       { type: 'feat', title: 'RFID Tag Printing and Verification Started', desc: 'Stock item tags can now be sent to the new RFID printer queue instead of downloading the old Zebra file. RFID is only saved on an item after the printed tag is scanned back and the chip number matches, so jewellery is not marked tagged unless verification passes.', commit: 'pending' },
