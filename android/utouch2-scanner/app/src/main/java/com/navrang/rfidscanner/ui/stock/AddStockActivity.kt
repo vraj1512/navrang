@@ -63,10 +63,14 @@ class AddStockActivity : AppCompatActivity() {
         val request = runCatching { buildRequest() }.getOrElse { binding.error.text = it.message; return }
         binding.createButton.busy(true)
         binding.error.text = ""
-        val idempotencyKey = recoveryPrefs.getString(PREF_KEY, null)
-            ?: UUID.randomUUID().toString().also {
-                recoveryPrefs.edit().putString(PREF_KEY, it).apply()
-            }
+        val idempotencyKey = recoveryPrefs.getString(PREF_KEY, null) ?: UUID.randomUUID().toString()
+        if (!recoveryPrefs.contains(PREF_KEY) &&
+            !recoveryPrefs.edit().putString(PREF_KEY, idempotencyKey).commit()
+        ) {
+            binding.error.text = "Could not durably save the stock operation ID. Creation was not sent."
+            binding.createButton.busy(false)
+            return
+        }
         lifecycleScope.launch {
             runCatching { container.stockRepository.createAndQueue(request, idempotencyKey) }
                 .onSuccess { result ->

@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Navrang UTouch2 — Android 11 Industrial Handheld UI Spec</title>
+<style>
+  /* ============================================================
+     DESIGN TOKENS  — single source of truth
+     Warm white / charcoal / maroon / sparse gold + signal colors
+     Mirrors Android res/values/colors.xml + dimens.xml (see map below)
+     ============================================================ */
+  :root{
+    /* base surfaces (no gradients, no glass) */
+    --bg:            #F6F2EA;   /* warm white — daylight canvas   colorWarmWhite */
+    --surface:       #FFFFFF;   /* card fill                       colorSurface   */
+    --surface-sunk:  #EEE8DC;   /* inset field / disabled          colorSurfaceSunk */
+    --fg:            #241F1B;   /* charcoal ink                    colorCharcoal  */
+    --muted:         #6E655C;   /* secondary ink                   colorCharcoalMuted */
+    --border:        #D8CFC1;   /* hairline                        colorBorder    */
+    --border-strong: #B9AF9E;   /* field / heavier divider         colorBorderStrong */
+
+    /* brand + accents (sparse) */
+    --maroon:        #7B1E2B;   /* primary action                  colorMaroon    */
+    --maroon-press:  #5C141E;   /* pressed                         colorMaroonPressed */
+    --maroon-tint:   #F3E3E5;   /* selected row / focus wash       colorMaroonTint */
+    --gold:          #C6A02C;   /* sparse highlight / verified seal colorGold     */
+    --gold-ink:      #735A08;   /* accessible text on gold tint                   */
+    --gold-tint:     #F7EFD4;
+
+    /* signal colors */
+    --ok:            #1E7A46;   /* success                         colorSignalOk  */
+    --ok-tint:       #E3F1E8;
+    --warn:          #925700;   /* attention / variance            colorSignalWarn*/
+    --warn-tint:     #FBEEDA;
+    --err:           #C0261D;   /* error / hard stop               colorSignalErr */
+    --err-tint:      #FBE4E2;
+    --info:          #2B2622;   /* neutral charcoal for info       colorSignalInfo*/
+
+    /* type */
+    --f-body: "Roboto","Noto Sans",system-ui,-apple-system,sans-serif;
+    --f-mono: "Roboto Mono","JetBrains Mono",ui-monospace,monospace;
+
+    /* radius / elevation (flat — hairline borders, minimal shadow) */
+    --r: 8px;
+    --r-lg: 12px;
+    --sh: 0 1px 0 rgba(36,31,27,.06), 0 1px 3px rgba(36,31,27,.10);
+  }
+
+  /* ---- Board (this reference page, not part of the app) ---- */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:var(--f-body);
+    background:var(--bg);
+    color:var(--fg);
+    -webkit-font-smoothing:antialiased;
+    padding:32px 24px 80px;
+  }
+  .skip-link{
+    position:fixed;left:12px;top:12px;z-index:20;transform:translateY(-160%);
+    background:var(--fg);color:var(--surface);padding:10px 14px;border-radius:6px;
+    font:600 13px/1 var(--f-body);letter-spacing:.02em;
+  }
+  .skip-link:focus{transform:translateY(0);outline:3px solid var(--maroon);outline-offset:2px}
+  .board-head{max-width:1280px;margin:0 auto 8px}
+  .board-head .kicker{
+    font:600 12px/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--maroon);
+  }
+  .board-head h1{font-size:clamp(32px,4vw,46px);font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:8px 0 10px;max-width:22ch}
+  .board-head p{color:var(--muted);max-width:68ch;font-size:15px;line-height:1.55}
+  .board-head .meta{
+    display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;
+    font:600 11px/1 var(--f-mono);letter-spacing:.04em;
+  }
+  .board-head .meta span{
+    background:var(--surface);border:1px solid var(--border);
+    padding:6px 10px;border-radius:6px;color:var(--muted);
+  }
+  .board-head .meta span b{color:var(--fg)}
+
+  .section{max-width:1280px;margin:44px auto 0}
+  .section > h2{
+    font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--fg);border-bottom:2px solid var(--fg);
+    padding-bottom:8px;margin-bottom:20px;display:flex;align-items:baseline;gap:10px;
+  }
+  .section > h2 small{font:500 11px/1 var(--f-body);letter-spacing:0;text-transform:none;color:var(--muted)}
+
+  /* ---- Token board ---- */
+  .tokens{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .swatch{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  .swatch .chip{height:52px}
+  .swatch .txt{padding:8px 10px;font:600 11px/1.3 var(--f-mono)}
+  .swatch .txt .nm{color:var(--fg);display:block;font-family:var(--f-body);font-size:12px}
+  .swatch .txt .hx{color:var(--muted)}
+  .dims{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .dims span{
+    font:600 11px/1 var(--f-mono);background:var(--surface);border:1px solid var(--border);
+    border-radius:6px;padding:7px 10px;color:var(--fg);
+  }
+  .dims span i{color:var(--muted);font-style:normal}
+  .control-states{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+  .control-states h3{font:700 11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .control-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:720px}
+  .control-row .btn{min-width:0}
+
+  /* ---- Screen gallery ---- */
+  .flow-label{
+    flex:0 0 100%;width:100%;font:700 12px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;
+    color:var(--maroon);margin:6px 0 -4px;
+  }
+  .gallery{display:flex;flex-wrap:wrap;align-items:flex-start;gap:28px}
+  .frame{width:340px}
+  .frame .cap{
+    font:600 12px/1.3 var(--f-body);color:var(--fg);margin-bottom:2px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  }
+  .frame .cap b{font-weight:800}
+  .frame .cap em{font:500 10px/1 var(--f-mono);color:var(--muted);font-style:normal;letter-spacing:.03em}
+  .frame .note{font-size:11px;color:var(--muted);margin:2px 0 8px;line-height:1.45;min-height:30px}
+
+  /* ---- Device (UTouch2 portrait, ~360x740dp) ---- */
+  .device{
+    width:340px;background:#1a1613;border-radius:26px;padding:10px 8px 14px;
+    box-shadow:0 8px 24px rgba(36,31,27,.22);position:relative;
+  }
+  .device::after{ /* physical scan trigger hint on side */
+    content:"";position:absolute;right:-3px;top:150px;width:5px;height:78px;
+    background:#0f0c0a;border-radius:0 4px 4px 0;
+  }
+  .device .glass{
+    background:var(--bg);border-radius:18px;overflow:hidden;position:relative;
+    height:632px;display:flex;flex-direction:column;
+  }
+  /* Android status bar 24dp */
+  .sbar{
+    height:26px;flex:0 0 26px;background:var(--maroon);color:#fff;
+    display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+    font:600 10px/1 var(--f-mono);letter-spacing:.02em;
+  }
+  .sbar .r{display:flex;gap:7px;align-items:center;opacity:.92}
+  /* App bar 56dp */
+  .appbar{
+    flex:0 0 auto;background:var(--surface);border-bottom:1px solid var(--border);
+    padding:12px 14px;display:flex;align-items:center;gap:10px;min-height:56px;
+  }
+  .appbar .back{font-size:18px;color:var(--fg);width:28px}
+  .appbar .ttl{font-size:15px;font-weight:800;letter-spacing:-.01em}
+  .appbar .sub{font:600 10px/1.2 var(--f-mono);color:var(--muted);letter-spacing:.03em}
+  .appbar .grow{flex:1}
+  .appbar .who{font:600 10px/1.3 var(--f-mono);color:var(--muted);text-align:right}
+  .appbar .who b{display:block;color:var(--fg);font-size:11px}
+
+  .body{flex:1;overflow:hidden;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .body.scroll{overflow-y:auto}
+
+  /* generic app widgets */
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font:700 10px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .input{
+    height:48px;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:var(--r);
+    display:flex;align-items:center;padding:0 12px;font-size:15px;color:var(--fg);gap:8px;
+  }
+  .input.focus{border-color:var(--maroon);box-shadow:0 0 0 3px var(--maroon-tint)}
+  .input .ph{color:#9c948a}
+  .input .unit{margin-left:auto;font:600 12px/1 var(--f-mono);color:var(--muted)}
+  .input.calc{background:var(--surface-sunk);border-style:dashed;font-weight:700}
+  .input.calc .unit{color:var(--fg)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+
+  .btn{
+    height:48px;border-radius:var(--r);border:1.5px solid transparent;
+    font:700 14px/1 var(--f-body);letter-spacing:.06em;
+    display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%;
+    transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),box-shadow 120ms cubic-bezier(.2,0,0,1);
+  }
+  .btn.primary{background:var(--maroon);color:#fff}
+  .btn.primary:active,.btn.primary.press{background:var(--maroon-press);box-shadow:inset 0 2px 4px rgba(36,31,27,.28)}
+  .btn.ghost{background:var(--surface);border-color:var(--border-strong);color:var(--fg)}
+  .btn.ok{background:var(--ok);color:#fff}
+  .btn.disabled,.btn:disabled{background:var(--surface-sunk);color:var(--muted);border-color:var(--border);cursor:not-allowed;box-shadow:none}
+  .btn:focus-visible{outline:3px solid var(--maroon);outline-offset:2px}
+  .btn.lg{height:56px;font-size:15px}
+  .btn .kbd{font:600 9px/1 var(--f-mono);border:1px solid rgba(255,255,255,.5);padding:3px 5px;border-radius:4px;letter-spacing:.04em}
+
+  @media (hover:hover){
+    .btn.primary:hover:not(:disabled){background:var(--maroon-press)}
+    .btn.ghost:hover:not(:disabled){background:var(--surface-sunk);border-color:var(--fg)}
+    .btn.ok:hover:not(:disabled){box-shadow:inset 0 0 0 2px rgba(19,79,44,.28)}
+  }
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+  .card .h{font:700 11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+
+  .kv{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--muted)}
+  .kv .v{font-weight:700;font-family:var(--f-mono);font-size:12px}
+  .kv .v.big{font-size:15px}
+
+  .tag{display:inline-flex;align-items:center;gap:6px;font:700 10px/1 var(--f-mono);letter-spacing:.06em;padding:5px 8px;border-radius:5px;text-transform:uppercase}
+  .tag.ok{background:var(--ok-tint);color:var(--ok)}
+  .tag.warn{background:var(--warn-tint);color:var(--warn)}
+  .tag.err{background:var(--err-tint);color:var(--err)}
+  .tag.wait{background:var(--surface-sunk);color:var(--muted)}
+  .tag.gold{background:var(--gold-tint);color:var(--gold-ink)}
+
+  .mono{font-family:var(--f-mono)}
+  .epc{font:600 12px/1.5 var(--f-mono);word-break:break-all;letter-spacing:.02em}
+
+  /* task home list */
+  .tasklist{display:flex;flex-direction:column;gap:10px}
+  .taskrow{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--r);padding:14px;display:flex;align-items:center;gap:12px;min-height:64px;
+  }
+  .taskrow .ic{width:40px;height:40px;border-radius:8px;background:var(--maroon-tint);color:var(--maroon);
+    display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 40px}
+  .taskrow .tx b{display:block;font-size:14px;font-weight:800}
+  .taskrow .tx span{font-size:11px;color:var(--muted)}
+  .taskrow .chev{margin-left:auto;color:var(--border-strong);font-size:18px}
+  .taskrow.locked{opacity:.6}
+
+  .empty-state{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;text-align:center;padding:24px 18px;border:1px dashed var(--border-strong);
+    border-radius:var(--r-lg);background:var(--surface);
+  }
+  .empty-state .mark{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--surface-sunk);color:var(--muted);font:700 24px/1 var(--f-mono)}
+  .empty-state b{font-size:17px}
+  .empty-state p{max-width:27ch;color:var(--muted);font-size:12px;line-height:1.5}
+
+  /* verify scan visual */
+  .scanpad{
+    flex:1;border-radius:var(--r-lg);border:2px dashed var(--border-strong);background:var(--surface);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:18px;
+  }
+  .scanpad.ok{border-style:solid;border-color:var(--ok);background:var(--ok-tint)}
+  .scanpad.err{border-style:solid;border-color:var(--err);background:var(--err-tint)}
+  .scanpad.wait{border-color:var(--maroon)}
+  .radar{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px}
+  .radar.wait{background:var(--maroon-tint);color:var(--maroon)}
+  .radar.ok{background:#fff;color:var(--ok);border:3px solid var(--ok)}
+  .radar.err{background:#fff;color:var(--err);border:3px solid var(--err)}
+  .scanpad .big{font-size:17px;font-weight:800}
+  .scanpad .lead{font-size:12px;color:var(--muted);line-height:1.5;max-width:26ch}
+
+  /* progress bar */
+  .prog{height:14px;background:var(--surface-sunk);border-radius:7px;overflow:hidden;border:1px solid var(--border)}
+  .prog > i{display:block;height:100%;background:var(--maroon)}
+  .prog.ok > i{background:var(--ok)}
+
+  /* variance table */
+  .vtab{width:100%;border-collapse:collapse;font-size:12px}
+  .vtab th{font:700 9px/1.2 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 6px;border-bottom:1.5px solid var(--border-strong)}
+  .vtab td{padding:8px 6px;border-bottom:1px solid var(--border);font-family:var(--f-mono);font-weight:700}
+  .vtab td.name{font-family:var(--f-body);font-weight:600}
+  .vtab .neg{color:var(--err)}
+  .vtab .pos{color:var(--warn)}
+  .vtab .zero{color:var(--ok)}
+
+  .banner{border-radius:var(--r);padding:12px;display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.5}
+  .banner .bic{font-size:16px;flex:0 0 auto}
+  .banner.err{background:var(--err-tint);border:1px solid var(--err);color:#7a1a14}
+  .banner.warn{background:var(--warn-tint);border:1px solid var(--warn);color:#7a4c00}
+  .banner.ok{background:var(--ok-tint);border:1px solid var(--ok);color:#134f2c}
+  .banner b{font-weight:800}
+
+  .hint{font:600 10px/1.4 var(--f-mono);color:var(--muted);text-align:center;letter-spacing:.02em}
+  .trigger-hint{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--surface-sunk);border:1px dashed var(--border-strong);border-radius:var(--r);padding:9px;font:700 10px/1 var(--f-mono);color:var(--muted);letter-spacing:.05em}
+
+  /* seal for verified */
+  .seal{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--gold);color:var(--gold-ink);background:var(--gold-tint);border-radius:6px;padding:6px 10px;font:800 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+
+  /* render-region map */
+  .maptbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  .maptbl th{background:var(--fg);color:#fff;text-align:left;font:700 11px/1.3 var(--f-mono);letter-spacing:.04em;padding:10px 12px}
+  .maptbl td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:top}
+  .maptbl tr:last-child td{border-bottom:0}
+  .maptbl .rid{font:700 11px/1.4 var(--f-mono);color:var(--maroon);white-space:nowrap}
+  .maptbl .xml{font:600 11px/1.5 var(--f-mono);color:var(--fg)}
+  .maptbl .desc{color:var(--muted)}
+  .grouprow td{background:var(--surface-sunk);font:800 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
+
+  .foot{max-width:1280px;margin:40px auto 0;color:var(--muted);font-size:12px;line-height:1.6;border-top:1px solid var(--border);padding-top:18px}
+  .foot code{font-family:var(--f-mono);background:var(--surface);border:1px solid var(--border);padding:1px 5px;border-radius:4px;color:var(--fg)}
+
+  /* Board responsiveness: keep device specs readable without horizontal overflow. */
+  @media (max-width: 720px){
+    body{padding:24px 12px 56px}
+    .board-head h1{font-size:32px;line-height:1.12}
+    .section{margin-top:36px}
+    .section > h2{align-items:flex-start;flex-direction:column;gap:5px;line-height:1.35}
+    .gallery{justify-content:center;gap:24px}
+    .flow-label{margin-top:8px;line-height:1.45}
+    .frame{width:min(340px,100%)}
+    .device{width:100%}
+
+    .maptbl,.maptbl tbody,.maptbl tr,.maptbl td{display:block;width:100%}
+    .maptbl{border:0;background:transparent;overflow:visible}
+    .maptbl thead{display:none}
+    .maptbl tr{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+    .maptbl tr.grouprow{border:0;border-radius:0;margin:20px 0 8px;background:transparent}
+    .maptbl td{border-bottom:1px solid var(--border);padding:9px 11px}
+    .maptbl td:last-child{border-bottom:0}
+    .maptbl .rid{white-space:normal}
+    .grouprow td{border:0;padding:0 0 6px;background:transparent}
+    .maptbl tr:not(.grouprow) td::before{display:block;margin-bottom:4px;font:700 9px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+    .maptbl tr:not(.grouprow) td:nth-child(1)::before{content:"Region"}
+    .maptbl tr:not(.grouprow) td:nth-child(2)::before{content:"Layout / root"}
+    .maptbl tr:not(.grouprow) td:nth-child(3)::before{content:"Binding notes"}
+    .control-row{grid-template-columns:1fr 1fr}
+  }
+
+  @media (max-width: 370px){
+    body{padding-inline:8px}
+    .device{padding:8px 6px 12px;border-radius:22px}
+    .device .glass{border-radius:16px}
+    .row3{gap:5px}
+    .row3 .card{padding-inline:6px !important}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .skip-link,.btn{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="board-head" data-od-id="board-header">
+  <div class="kicker">Navrang Jewellers · Karat ERP</div>
+  <h1>UTouch2 Industrial Handheld — Android 11 UI Spec</h1>
+  <p>Implementation-ready portrait screens for the rugged RFID/barcode handheld. Live ERP, one task at a time, and every write is provisional until the server confirms it. Daylight-readable flat surfaces, 48dp+ controls, hardware-trigger driven scanning.</p>
+  <div class="meta">
+    <span>Device <b>UTouch2 · portrait</b></span>
+    <span>OS <b>Android 11</b></span>
+    <span>Controls <b>≥48dp</b></span>
+    <span>Sample tag <b>#14001</b></span>
+    <span>EPC <b>…36B1</b></span>
+    <span>TID <b>E280…2D11</b></span>
+  </div>
+</header>
+
+<main id="main-content">
+
+<!-- =================================================================
+     1 · TOKENS
+================================================================== -->
+<section class="section" data-od-id="token-board">
+  <h2>Tokens <small>→ res/values/colors.xml · dimens.xml · CSS :root</small></h2>
+  <div class="tokens">
+    <div class="swatch"><div class="chip" style="background:var(--bg)"></div><div class="txt"><span class="nm">Warm White</span><span class="hx">#F6F2EA · colorWarmWhite</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--border)"></div><div class="txt"><span class="nm">Surface</span><span class="hx">#FFFFFF · colorSurface</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--fg)"></div><div class="txt"><span class="nm">Charcoal</span><span class="hx">#241F1B · colorCharcoal</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--muted)"></div><div class="txt"><span class="nm">Charcoal Muted</span><span class="hx">#6E655C · colorCharcoalMuted</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--maroon)"></div><div class="txt"><span class="nm">Maroon (primary)</span><span class="hx">#7B1E2B · colorMaroon</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--maroon-press)"></div><div class="txt"><span class="nm">Maroon Pressed</span><span class="hx">#5C141E · colorMaroonPressed</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--gold)"></div><div class="txt"><span class="nm">Gold (sparse)</span><span class="hx">#C6A02C · colorGold</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--ok)"></div><div class="txt"><span class="nm">Signal · OK</span><span class="hx">#1E7A46 · colorSignalOk</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--warn)"></div><div class="txt"><span class="nm">Signal · Warn</span><span class="hx">#925700 · colorSignalWarn</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--err)"></div><div class="txt"><span class="nm">Signal · Error</span><span class="hx">#C0261D · colorSignalErr</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--border-strong)"></div><div class="txt"><span class="nm">Border Strong</span><span class="hx">#B9AF9E · colorBorderStrong</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--surface-sunk)"></div><div class="txt"><span class="nm">Surface Sunk</span><span class="hx">#EEE8DC · colorSurfaceSunk</span></div></div>
+  </div>
+  <div class="dims">
+    <span><i>touch_min</i> 48dp</span>
+    <span><i>btn_lg</i> 56dp</span>
+    <span><i>appbar</i> 56dp</span>
+    <span><i>statusbar</i> 24dp</span>
+    <span><i>space_xs</i> 4dp</span>
+    <span><i>space_sm</i> 8dp</span>
+    <span><i>space_md</i> 12dp</span>
+    <span><i>space_lg</i> 16dp</span>
+    <span><i>space_xl</i> 24dp</span>
+    <span><i>radius</i> 8dp</span>
+    <span><i>radius_lg</i> 12dp</span>
+    <span><i>field_border</i> 1.5dp</span>
+    <span><i>text_body</i> 15sp</span>
+    <span><i>text_title</i> 20sp</span>
+    <span><i>text_label</i> 10–11sp mono</span>
+    <span><i>text_mono_data</i> 12sp</span>
+  </div>
+  <div class="control-states" data-od-id="button-state-spec">
+    <h3>Button states · 48dp minimum</h3>
+    <div class="control-row">
+      <button class="btn primary" type="button" data-od-id="button-state-default">DEFAULT</button>
+      <button class="btn primary press" type="button" data-od-id="button-state-pressed">PRESSED</button>
+      <button class="btn ghost" type="button" data-od-id="button-state-secondary">SECONDARY</button>
+      <button class="btn disabled" type="button" disabled data-od-id="button-state-disabled">DISABLED</button>
+    </div>
+  </div>
+  <p style="margin-top:12px;font-size:12px;color:var(--muted)">Rules baked in: no gradients · no glass/blur · no nested cards · no tiny sub-11sp body text · no bottom navigation. Every surface is a flat fill on a hairline border.</p>
+</section>
+
+<!-- =================================================================
+     2 · SCREENS
+================================================================== -->
+<section class="section" data-od-id="screen-gallery">
+  <h2>Screens <small>UTouch2 portrait · render regions labelled below</small></h2>
+  <div class="gallery">
+
+    <!-- FLOW: AUTH + HOME -->
+    <div class="flow-label">Flow A — Sign in &amp; task home</div>
+
+    <!-- LOGIN -->
+    <div class="frame">
+      <div class="cap"><b>1 · Login</b><em>screen_login</em></div>
+      <div class="note">Operator PIN + device-bound. No password recovery on-device — locked to ERP staff records.</div>
+      <div class="device"><div class="glass" data-od-id="screen-login">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ LTE · 09:12 · 87%</span></div>
+        <div class="body" style="justify-content:space-between">
+          <div>
+            <div style="text-align:center;margin:22px 0 26px">
+              <div style="width:56px;height:56px;border-radius:12px;background:var(--maroon);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 22px/1 var(--f-mono)">NJ</div>
+              <div style="font-size:18px;font-weight:800;margin-top:12px">Navrang Jewellers</div>
+              <div class="hint" style="margin-top:4px">Stock Handheld · UTouch2-04</div>
+            </div>
+            <div class="field" style="margin-bottom:12px">
+              <label>Staff ID</label>
+              <div class="input"><span>SALES-014</span></div>
+            </div>
+            <div class="field">
+              <label>PIN</label>
+              <div class="input focus"><span class="mono" style="letter-spacing:.4em">• • • •</span><span class="unit">✕ clear</span></div>
+            </div>
+          </div>
+          <div>
+            <button class="btn primary lg">SIGN IN</button>
+            <div class="hint" style="margin-top:10px">Server-validated · offline sign-in disabled</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- LOGIN ERROR -->
+    <div class="frame">
+      <div class="cap"><b>1b · Login — rejected</b><em>screen_login/error</em></div>
+      <div class="note">Server rejects credentials. Inline signal-error banner; field re-focused; button re-armed.</div>
+      <div class="device"><div class="glass" data-od-id="screen-login-error">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ LTE · 09:12 · 87%</span></div>
+        <div class="body" style="justify-content:space-between">
+          <div>
+            <div style="text-align:center;margin:22px 0 20px">
+              <div style="width:56px;height:56px;border-radius:12px;background:var(--maroon);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:800 22px/1 var(--f-mono)">NJ</div>
+              <div style="font-size:18px;font-weight:800;margin-top:12px">Navrang Jewellers</div>
+            </div>
+            <div class="banner err" style="margin-bottom:14px"><span class="bic">⛔</span><div><b>Sign-in failed.</b> Staff ID or PIN not recognised by ERP. 2 attempts left before lock.</div></div>
+            <div class="field" style="margin-bottom:12px">
+              <label>Staff ID</label>
+              <div class="input"><span>SALES-014</span></div>
+            </div>
+            <div class="field">
+              <label>PIN</label>
+              <div class="input" style="border-color:var(--err)"><span class="ph mono" style="letter-spacing:.4em">enter pin</span></div>
+            </div>
+          </div>
+          <button class="btn primary lg">SIGN IN AGAIN</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- HOME -->
+    <div class="frame">
+      <div class="cap"><b>2 · Task home</b><em>screen_home</em></div>
+      <div class="note">One task at a time. Add Stock &amp; Tally are the two live jobs; a task in progress locks the others.</div>
+      <div class="device"><div class="glass" data-od-id="screen-home">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ LTE · SYNCED · 87%</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Tasks</div><div class="sub">NJ · MAIN FLOOR</div></div>
+          <div class="grow"></div>
+          <div class="who"><b>SALES-014</b>Ramesh P.</div>
+        </div>
+        <div class="body scroll">
+          <div class="banner ok"><span class="bic">✓</span><div><b>ERP connected.</b> Last sync 09:12 · 0 pending writes.</div></div>
+          <div class="tasklist">
+            <div class="taskrow" data-od-id="task-add-stock">
+              <div class="ic">＋</div>
+              <div class="tx"><b>Add Stock</b><span>Create item · print · verify tag</span></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="taskrow" data-od-id="task-tally">
+              <div class="ic">◎</div>
+              <div class="tx"><b>Stock Tally</b><span>2 sessions · 1 resumable</span></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="taskrow locked" data-od-id="task-locked">
+              <div class="ic">⇄</div>
+              <div class="tx"><b>Transfer</b><span>Locked — finish active task first</span></div>
+              <div class="chev">🔒</div>
+            </div>
+          </div>
+          <div class="trigger-hint" style="margin-top:auto">◉ SIDE TRIGGER = SCAN · anywhere in app</div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- FLOW: ADD STOCK -->
+    <div class="flow-label">Flow B — Add stock → print → mandatory verify</div>
+
+    <!-- ADD STOCK FORM -->
+    <div class="frame">
+      <div class="cap"><b>3 · Add Stock — fields</b><em>screen_add_stock</em></div>
+      <div class="note">All ERP stock fields. Net weight is <b>calculated, read-only</b>: Gross − Less − Stone.</div>
+      <div class="device"><div class="glass" data-od-id="screen-add-stock">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ SYNCED</span></div>
+        <div class="appbar">
+          <div class="back">‹</div>
+          <div><div class="ttl">Add Stock</div><div class="sub">STEP 1 / 3 · DETAILS</div></div>
+        </div>
+        <div class="body scroll">
+          <div class="row2">
+            <div class="field"><label>Item Code</label><div class="input calc"><span>#14001</span></div></div>
+            <div class="field"><label>Category</label><div class="input"><span>Ring</span><span class="unit">▾</span></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Metal</label><div class="input"><span>Gold</span><span class="unit">▾</span></div></div>
+            <div class="field"><label>Purity</label><div class="input"><span>22K / 916</span><span class="unit">▾</span></div></div>
+          </div>
+          <div class="field"><label>HUID</label><div class="input"><span class="mono">HA1B2C3D</span></div></div>
+          <div class="row3">
+            <div class="field"><label>Gross g</label><div class="input"><span>12.480</span></div></div>
+            <div class="field"><label>Less g</label><div class="input"><span>0.120</span></div></div>
+            <div class="field"><label>Stone g</label><div class="input"><span>1.360</span></div></div>
+          </div>
+          <div class="field"><label>Net Weight (calculated)</label><div class="input calc"><span>11.000</span><span class="unit">g · G−L−S</span></div></div>
+          <div class="row2">
+            <div class="field"><label>Stone ₹</label><div class="input"><span>4,500</span></div></div>
+            <div class="field"><label>Making ₹/g</label><div class="input"><span>650</span></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Supplier</label><div class="input"><span>Rajwadi</span><span class="unit">▾</span></div></div>
+            <div class="field"><label>Location</label><div class="input"><span>Showcase-2</span><span class="unit">▾</span></div></div>
+          </div>
+          <div class="field"><label>Remarks</label><div class="input"><span class="ph">optional…</span></div></div>
+          <button class="btn primary lg">SAVE &amp; PRINT TAG</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- PRINT -->
+    <div class="frame">
+      <div class="cap"><b>4 · Saved → Print tag</b><em>screen_print</em></div>
+      <div class="note">Item saved to ERP (draft, unverified). RFID+visual tag sent to printer. Verify is <b>mandatory</b> — cannot skip.</div>
+      <div class="device"><div class="glass" data-od-id="screen-print">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ SYNCED</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Print Tag</div><div class="sub">STEP 2 / 3 · #14001</div></div>
+          <div class="grow"></div>
+          <span class="tag warn">UNVERIFIED</span>
+        </div>
+        <div class="body">
+          <div class="card">
+            <div class="h">Item saved · draft</div>
+            <div class="kv"><span class="k">Item</span><span class="v big">#14001</span></div>
+            <div class="kv"><span class="k">Net weight</span><span class="v">11.000 g</span></div>
+            <div class="kv"><span class="k">Purity</span><span class="v">22K / 916</span></div>
+            <div class="kv"><span class="k">Tag EPC (encoded)</span><span class="v" style="font-size:10px">…0036B1</span></div>
+          </div>
+          <div class="banner warn"><span class="bic">⚠</span><div><b>Not on floor yet.</b> This item stays <b>draft</b> until you scan the printed tag and it verifies against the server.</div></div>
+          <div style="flex:1"></div>
+          <button class="btn primary lg">SEND TO PRINTER</button>
+          <button class="btn ghost">REPRINT LAST</button>
+          <div class="hint">Next: scan the printed tag to verify</div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- VERIFY WAIT -->
+    <div class="frame">
+      <div class="cap"><b>5 · Verify — waiting</b><em>screen_verify/waiting</em></div>
+      <div class="note">Mandatory step. Pull the side trigger over exactly one printed tag. Reader is live.</div>
+      <div class="device"><div class="glass" data-od-id="screen-verify-waiting">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ READER ON</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Verify Tag</div><div class="sub">STEP 3 / 3 · #14001</div></div>
+          <div class="grow"></div>
+          <span class="tag wait">WAITING</span>
+        </div>
+        <div class="body">
+          <div class="scanpad wait">
+            <div class="radar wait">◉</div>
+            <div class="big">Present one tag</div>
+            <div class="lead">Hold the reader over the single tag you just printed, then pull the side trigger.</div>
+          </div>
+          <div class="card">
+            <div class="kv"><span class="k">Expected EPC</span><span class="v" style="font-size:10px">…0036B1</span></div>
+            <div class="kv"><span class="k">Field</span><span class="v">1 tag required</span></div>
+          </div>
+          <div class="trigger-hint">◉ HOLD SIDE TRIGGER TO SCAN</div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- VERIFY SUCCESS -->
+    <div class="frame">
+      <div class="cap"><b>6 · Verify — exact one match</b><em>screen_verify/success</em></div>
+      <div class="note">Exactly one tag, EPC <b>and</b> TID both match. Only now does the server flip the item to LIVE.</div>
+      <div class="device"><div class="glass" data-od-id="screen-verify-success">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ CONFIRMED</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Verify Tag</div><div class="sub">STEP 3 / 3 · #14001</div></div>
+          <div class="grow"></div>
+          <span class="tag ok">✓ VERIFIED</span>
+        </div>
+        <div class="body">
+          <div class="scanpad ok">
+            <div class="radar ok">✓</div>
+            <div class="big">Exactly one tag — matched</div>
+            <div class="seal">◆ Server confirmed · LIVE</div>
+          </div>
+          <div class="card">
+            <div class="kv"><span class="k">EPC</span><span class="v" style="color:var(--ok)">MATCH</span></div>
+            <div class="epc" style="color:var(--muted);margin:2px 0 8px">0000000000000000000036B1</div>
+            <div class="kv"><span class="k">TID</span><span class="v" style="color:var(--ok)">MATCH</span></div>
+            <div class="epc" style="color:var(--muted);margin-top:2px">E28068940000500A7B3C2D11</div>
+          </div>
+          <button class="btn ok lg">DONE · ADD NEXT</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- VERIFY ERROR: MULTIPLE -->
+    <div class="frame">
+      <div class="cap"><b>7 · Verify — multiple tags</b><em>screen_verify/multi</em></div>
+      <div class="note">Reader saw &gt;1 tag in field. Hard stop — cannot confirm. Operator must isolate one tag.</div>
+      <div class="device"><div class="glass" data-od-id="screen-verify-multi">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ READER ON</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Verify Tag</div><div class="sub">STEP 3 / 3 · #14001</div></div>
+          <div class="grow"></div>
+          <span class="tag err">3 TAGS</span>
+        </div>
+        <div class="body">
+          <div class="scanpad err">
+            <div class="radar err">⚠</div>
+            <div class="big">3 tags in range</div>
+            <div class="lead">Verification needs exactly one tag. Move other tagged items away and scan again.</div>
+          </div>
+          <div class="card">
+            <div class="h">Detected EPCs</div>
+            <div class="kv"><span class="k mono" style="font-size:10px">…0036B1</span><span class="v" style="color:var(--ok)">expected</span></div>
+            <div class="kv"><span class="k mono" style="font-size:10px">…00A2F0</span><span class="v" style="color:var(--err)">stray</span></div>
+            <div class="kv"><span class="k mono" style="font-size:10px">…0071C4</span><span class="v" style="color:var(--err)">stray</span></div>
+          </div>
+          <button class="btn primary lg">CLEAR FIELD &amp; RESCAN</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- VERIFY ERROR: NONE / MISMATCH -->
+    <div class="frame">
+      <div class="cap"><b>8 · Verify — none / mismatch</b><em>screen_verify/mismatch</em></div>
+      <div class="note">Either no tag read, or one tag whose EPC/TID ≠ expected. Wrong tag never confirms.</div>
+      <div class="device"><div class="glass" data-od-id="screen-verify-mismatch">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ READER ON</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Verify Tag</div><div class="sub">STEP 3 / 3 · #14001</div></div>
+          <div class="grow"></div>
+          <span class="tag err">MISMATCH</span>
+        </div>
+        <div class="body">
+          <div class="scanpad err">
+            <div class="radar err">✕</div>
+            <div class="big">Wrong tag</div>
+            <div class="lead">One tag read, but it doesn’t belong to item #14001.</div>
+          </div>
+          <div class="card">
+            <div class="kv"><span class="k">EPC</span><span class="v" style="color:var(--err)">MISMATCH</span></div>
+            <div class="epc" style="color:var(--err);margin:2px 0 8px">00000000000000000000A2F0</div>
+            <div class="kv"><span class="k">TID</span><span class="v" style="color:var(--err)">MISMATCH</span></div>
+            <div class="epc" style="color:var(--muted);margin-top:2px">E28068…C41F09</div>
+          </div>
+          <button class="btn primary">RESCAN CORRECT TAG</button>
+          <button class="btn ghost">REPRINT #14001 TAG</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- FLOW: TALLY -->
+    <div class="flow-label">Flow C — Stock tally: create · resume · live · variance</div>
+
+    <!-- TALLY START -->
+    <div class="frame">
+      <div class="cap"><b>9 · Tally — create / resume</b><em>screen_tally_start</em></div>
+      <div class="note">Start a fresh count for a location, or resume an interrupted session (progress preserved on server).</div>
+      <div class="device"><div class="glass" data-od-id="screen-tally-start">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ SYNCED</span></div>
+        <div class="appbar">
+          <div class="back">‹</div>
+          <div><div class="ttl">Stock Tally</div><div class="sub">SELECT SESSION</div></div>
+        </div>
+        <div class="body scroll">
+          <div class="field"><label>New count · location</label><div class="input"><span>Showcase-2</span><span class="unit">▾</span></div></div>
+          <button class="btn primary lg">START NEW TALLY</button>
+          <div class="h" style="font:700 10px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 0 -2px">Resumable sessions</div>
+          <div class="card" data-od-id="tally-resume-row">
+            <div class="kv"><span class="k">Showcase-1</span><span class="tag warn">PAUSED</span></div>
+            <div class="kv"><span class="k">Progress</span><span class="v">142 / 210 · 68%</span></div>
+            <div class="kv"><span class="k">Paused</span><span class="v">08:47 · you</span></div>
+            <button class="btn ghost" style="margin-top:10px">RESUME</button>
+          </div>
+          <div class="banner ok"><span class="bic">☁</span><div>Counts stream to ERP live — a dropped session loses nothing.</div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- TALLY EMPTY -->
+    <div class="frame">
+      <div class="cap"><b>9b · Tally — empty</b><em>screen_tally_empty</em></div>
+      <div class="note">First-use state when ERP returns no paused tally sessions. Keeps the next action obvious without inventing data.</div>
+      <div class="device"><div class="glass" data-od-id="screen-tally-empty">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ SYNCED</span></div>
+        <div class="appbar">
+          <div class="back">‹</div>
+          <div><div class="ttl">Stock Tally</div><div class="sub">SELECT SESSION</div></div>
+        </div>
+        <div class="body">
+          <div class="empty-state">
+            <div class="mark">0</div>
+            <b>No paused tallies</b>
+            <p>This device has no resumable sessions for your staff account.</p>
+          </div>
+          <div class="field"><label>New count · location</label><div class="input"><span>Choose showcase</span><span class="unit">▾</span></div></div>
+          <button class="btn primary lg" type="button">START NEW TALLY</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- TALLY LIVE -->
+    <div class="frame">
+      <div class="cap"><b>10 · Tally — live progress</b><em>screen_tally_live</em></div>
+      <div class="note">Continuous scan. Live counters for expected / found / unexpected. Each read confirmed by server before counting.</div>
+      <div class="device"><div class="glass" data-od-id="screen-tally-live">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ STREAMING</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Showcase-2</div><div class="sub">LIVE COUNT · #14001…</div></div>
+          <div class="grow"></div>
+          <span class="tag ok">◉ SCANNING</span>
+        </div>
+        <div class="body">
+          <div class="card">
+            <div class="kv"><span class="k">Found / Expected</span><span class="v big">176 / 210</span></div>
+            <div class="prog" style="margin:8px 0 4px"><i style="width:83%"></i></div>
+            <div class="hint" style="text-align:left">83% · 34 not yet seen</div>
+          </div>
+          <div class="row3">
+            <div class="card" style="padding:12px;text-align:center"><div class="v big mono" style="font-size:22px;font-weight:800;color:var(--ok)">176</div><div class="hint">FOUND</div></div>
+            <div class="card" style="padding:12px;text-align:center"><div class="v big mono" style="font-size:22px;font-weight:800;color:var(--muted)">34</div><div class="hint">MISSING</div></div>
+            <div class="card" style="padding:12px;text-align:center"><div class="v big mono" style="font-size:22px;font-weight:800;color:var(--warn)">2</div><div class="hint">EXTRA</div></div>
+          </div>
+          <div class="card" style="padding:10px 12px">
+            <div class="kv" style="padding:5px 0"><span class="k mono">#14001</span><span class="tag ok">✓ new</span></div>
+            <div class="kv" style="padding:5px 0"><span class="k mono">#13998</span><span class="tag ok">✓</span></div>
+            <div class="kv" style="padding:5px 0"><span class="k mono">#20551</span><span class="tag warn">extra</span></div>
+          </div>
+          <div style="flex:1"></div>
+          <button class="btn primary lg">PAUSE &amp; SAVE</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- TALLY VARIANCE -->
+    <div class="frame">
+      <div class="cap"><b>11 · Tally — variance report</b><em>screen_tally_variance</em></div>
+      <div class="note">Server-computed reconciliation. Signed off only after the operator confirms; nothing auto-adjusts stock.</div>
+      <div class="device"><div class="glass" data-od-id="screen-tally-variance">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r">◗ SYNCED</span></div>
+        <div class="appbar">
+          <div class="back">‹</div>
+          <div><div class="ttl">Variance</div><div class="sub">SHOWCASE-2 · 09:41</div></div>
+          <div class="grow"></div>
+          <span class="tag warn">36 Δ</span>
+        </div>
+        <div class="body scroll">
+          <div class="row3">
+            <div class="card" style="padding:10px;text-align:center"><div class="v big mono" style="font-size:18px;font-weight:800">210</div><div class="hint">EXPECTED</div></div>
+            <div class="card" style="padding:10px;text-align:center"><div class="v big mono" style="font-size:18px;font-weight:800;color:var(--ok)">176</div><div class="hint">COUNTED</div></div>
+            <div class="card" style="padding:10px;text-align:center"><div class="v big mono" style="font-size:18px;font-weight:800;color:var(--err)">−36</div><div class="hint">NET Δ</div></div>
+          </div>
+          <div class="card" style="padding:12px 12px 4px">
+            <table class="vtab">
+              <thead><tr><th>Item</th><th>Exp</th><th>Cnt</th><th>Δ</th></tr></thead>
+              <tbody>
+                <tr><td class="name">Rings 22K</td><td>90</td><td>72</td><td class="neg">−18</td></tr>
+                <tr><td class="name">Chains 22K</td><td>60</td><td>58</td><td class="neg">−2</td></tr>
+                <tr><td class="name">Bangles 22K</td><td>40</td><td>24</td><td class="neg">−16</td></tr>
+                <tr><td class="name">Studs 18K</td><td>20</td><td>20</td><td class="zero">0</td></tr>
+                <tr><td class="name">Untagged extra</td><td>0</td><td>2</td><td class="pos">+2</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="banner warn"><span class="bic">⚠</span><div><b>Review before sign-off.</b> Variance is logged for audit; stock is not adjusted until a manager approves in ERP.</div></div>
+          <button class="btn primary lg">SUBMIT FOR SIGN-OFF</button>
+          <button class="btn ghost">EXPORT / RECOUNT MISSING</button>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- FLOW: ERROR RECOVERY -->
+    <div class="flow-label">Flow D — Explicit error recovery</div>
+
+    <!-- ERROR: SERVER -->
+    <div class="frame">
+      <div class="cap"><b>12 · Server / write failure</b><em>screen_error_write</em></div>
+      <div class="note">Save didn’t reach ERP. No success shown — the item stays a local draft and the write is retried explicitly.</div>
+      <div class="device"><div class="glass" data-od-id="screen-error-write">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r" style="color:#ffd7d2">◗ WRITE FAILED</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Save Failed</div><div class="sub">#14001 · NOT CONFIRMED</div></div>
+          <div class="grow"></div>
+          <span class="tag err">DRAFT</span>
+        </div>
+        <div class="body">
+          <div class="scanpad err" style="flex:0 0 auto;padding:22px">
+            <div class="radar err">↻</div>
+            <div class="big">Server didn’t confirm</div>
+            <div class="lead">The item was not saved to ERP. Nothing is live. Your entered data is held on-device.</div>
+          </div>
+          <div class="card">
+            <div class="kv"><span class="k">Reason</span><span class="v" style="color:var(--err)">TIMEOUT · 504</span></div>
+            <div class="kv"><span class="k">Held locally</span><span class="v">all fields</span></div>
+            <div class="kv"><span class="k">Connection</span><span class="v" style="color:var(--warn)">RECONNECTING</span></div>
+          </div>
+          <div style="flex:1"></div>
+          <button class="btn primary lg">RETRY SAVE</button>
+          <button class="btn ghost">EDIT DRAFT · DISCARD</button>
+          <div class="hint">Success only after the server confirms</div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ERROR: READER / OFFLINE -->
+    <div class="frame">
+      <div class="cap"><b>13 · Reader &amp; offline recovery</b><em>screen_error_reader</em></div>
+      <div class="note">RFID module fault or ERP unreachable. Task is paused, not lost; explicit path back to a good state.</div>
+      <div class="device"><div class="glass" data-od-id="screen-error-reader">
+        <div class="sbar"><span>NAVRANG ERP</span><span class="r" style="color:#ffe6bf">◗ OFFLINE</span></div>
+        <div class="appbar">
+          <div><div class="ttl">Can’t Continue</div><div class="sub">TASK PAUSED · SAFE</div></div>
+          <div class="grow"></div>
+          <span class="tag warn">PAUSED</span>
+        </div>
+        <div class="body">
+          <div class="banner err"><span class="bic">⛔</span><div><b>RFID reader not responding.</b> Verification and tally scans are blocked until the module recovers.</div></div>
+          <div class="banner warn"><span class="bic">☁</span><div><b>ERP unreachable.</b> Live tasks require a connection; queued writes: <b>0</b>.</div></div>
+          <div class="card">
+            <div class="h">Recovery steps</div>
+            <div class="kv"><span class="k">1 · Reader</span><span class="v">RESTART MODULE</span></div>
+            <div class="kv"><span class="k">2 · Network</span><span class="v" style="color:var(--warn)">RETRYING…</span></div>
+            <div class="kv"><span class="k">3 · Task state</span><span class="v" style="color:var(--ok)">SAVED</span></div>
+          </div>
+          <div style="flex:1"></div>
+          <button class="btn primary lg">RESTART READER</button>
+          <button class="btn ghost">RETURN TO TASKS</button>
+          <div class="hint">Resume exactly where you paused</div>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- =================================================================
+     3 · RENDER REGION → KOTLIN XML MAP
+================================================================== -->
+<section class="section" data-od-id="render-region-map">
+  <h2>Render regions → Kotlin / XML <small>data-od-id ↔ layout file · root ViewGroup · key views</small></h2>
+  <table class="maptbl">
+    <thead><tr><th style="width:200px">Region (data-od-id)</th><th style="width:240px">Layout / root</th><th>Key views &amp; binding notes</th></tr></thead>
+    <tbody>
+      <tr class="grouprow"><td colspan="3">Flow A · Auth &amp; home</td></tr>
+      <tr><td class="rid">screen-login</td><td class="xml">activity_login.xml<br>ConstraintLayout</td><td class="desc">TextInputEditText <code>etStaffId</code>, PIN <code>etPin</code> (inputType=numberPassword), <code>btnSignIn</code> (MaterialButton, 56dp). Validates via <code>AuthViewModel.signIn()</code> → server; no offline path.</td></tr>
+      <tr><td class="rid">screen-login-error</td><td class="xml">activity_login.xml<br>(error state)</td><td class="desc"><code>bannerError</code> (MaterialCardView, colorSignalErr border) toggled by <code>authState=Rejected</code>; PIN field <code>error</code> set; button re-enabled.</td></tr>
+      <tr><td class="rid">screen-home</td><td class="xml">fragment_home.xml<br>CoordinatorLayout</td><td class="desc">MaterialToolbar (no BottomNav). <code>rvTasks</code> RecyclerView → <code>item_task.xml</code> rows; locked rows disabled via <code>task.enabled=false</code>. Sync chip bound to <code>SyncState</code>.</td></tr>
+      <tr class="grouprow"><td colspan="3">Flow B · Add stock → print → verify</td></tr>
+      <tr><td class="rid">screen-add-stock</td><td class="xml">fragment_add_stock.xml<br>NestedScrollView</td><td class="desc">TextInputLayouts for every ERP field; <code>tvNetWeight</code> is read-only, recomputed by <code>AddStockViewModel.netWeight = gross − less − stone</code> (TextWatcher). <code>btnSavePrint</code> 56dp.</td></tr>
+      <tr><td class="rid">screen-print</td><td class="xml">fragment_print.xml<br>LinearLayout</td><td class="desc"><code>chipUnverified</code> (colorSignalWarn). <code>btnSendPrinter</code> → <code>PrinterRepo.print(epc)</code>; <code>btnReprint</code>. Item persisted as <code>status=DRAFT</code> only.</td></tr>
+      <tr><td class="rid">screen-verify-waiting</td><td class="xml">fragment_verify.xml<br>(state: Waiting)</td><td class="desc"><code>scanPad</code> FrameLayout. Hardware trigger → <code>RfidReader.inventoryOnce()</code>. Expects exactly 1 tag; expected EPC bound from draft.</td></tr>
+      <tr><td class="rid">screen-verify-success</td><td class="xml">fragment_verify.xml<br>(state: Matched)</td><td class="desc">EPC + TID both == expected → <code>VerifyViewModel.confirm()</code> → server flips <code>status=LIVE</code>. Gold <code>sealVerified</code> shown only on server 200.</td></tr>
+      <tr><td class="rid">screen-verify-multi</td><td class="xml">fragment_verify.xml<br>(state: MultipleTags)</td><td class="desc"><code>tagCount &gt; 1</code> → hard stop, no confirm call. RecyclerView lists detected EPCs; <code>btnClearRescan</code> re-runs inventory.</td></tr>
+      <tr><td class="rid">screen-verify-mismatch</td><td class="xml">fragment_verify.xml<br>(state: None / WrongTag)</td><td class="desc"><code>tagCount==0</code> or EPC/TID ≠ expected → error. <code>btnRescan</code>, <code>btnReprint</code>. Never calls <code>confirm()</code>.</td></tr>
+      <tr class="grouprow"><td colspan="3">Flow C · Stock tally</td></tr>
+      <tr><td class="rid">screen-tally-start</td><td class="xml">fragment_tally_start.xml<br>LinearLayout</td><td class="desc"><code>btnStartNew</code>; <code>rvResumable</code> → <code>item_tally_session.xml</code>. Resume calls <code>TallyRepo.resume(sessionId)</code> (server-held progress).</td></tr>
+      <tr><td class="rid">screen-tally-empty</td><td class="xml">fragment_tally_start.xml<br>(state: Empty)</td><td class="desc"><code>sessions.isEmpty()</code> → explicit first-use state; location selector and <code>btnStartNew</code> remain available. No fabricated session data or disabled dead end.</td></tr>
+      <tr><td class="rid">screen-tally-live</td><td class="xml">fragment_tally_live.xml<br>ConstraintLayout</td><td class="desc">Continuous <code>RfidReader.startInventory()</code>. <code>progressBar</code> + found/missing/extra counters bound to <code>TallyState</code> flow; each unique EPC confirmed server-side before counted. <code>btnPauseSave</code>.</td></tr>
+      <tr><td class="rid">screen-tally-variance</td><td class="xml">fragment_tally_variance.xml<br>NestedScrollView</td><td class="desc">Summary cards + <code>tableVariance</code> (server-computed). <code>btnSubmitSignoff</code> → logs audit only; stock unchanged until manager approves in ERP.</td></tr>
+      <tr class="grouprow"><td colspan="3">Flow D · Error recovery</td></tr>
+      <tr><td class="rid">screen-error-write</td><td class="xml">fragment_verify.xml / add_stock<br>(state: WriteFailed)</td><td class="desc">Any non-2xx from a write → this state. Data held in <code>DraftCache</code>; <code>btnRetry</code> re-POSTs; success shown only on server confirm. No optimistic success.</td></tr>
+      <tr><td class="rid">screen-error-reader</td><td class="xml">dialog/fragment_recovery.xml<br>LinearLayout</td><td class="desc"><code>ReaderState.Fault</code> or <code>Connectivity.Offline</code> → blocks scans. <code>btnRestartReader</code> → <code>RfidReader.reinit()</code>; <code>btnReturnTasks</code> preserves paused session.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p><b>Invariants encoded across every screen.</b> Success states appear only after a server 2xx (<code>DRAFT → LIVE</code>, tally count, variance sign-off). One task at a time — the home list locks siblings while a task is active. Tag verification requires <b>exactly one</b> tag with matching EPC <i>and</i> TID; zero, multiple, or mismatched tags are explicit error states that never confirm. All controls ≥48dp (primary actions 56dp), flat surfaces on hairline borders, palette limited to warm white / charcoal / maroon with sparse gold and signal colors. No gradients, glass, nested cards, sub-11sp body text, or bottom navigation.</p>
+</footer>
+
+</body>
+</html>

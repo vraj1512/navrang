@@ -10,7 +10,8 @@ from typing import Optional
 from bson import BSON
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pymongo import ReturnDocument
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.read_concern import ReadConcern
 
 from app import database
 from app.dependencies import require_inventory_read, require_inventory_write
@@ -92,6 +93,44 @@ def _stock_query(location_scope: str) -> dict:
     else:
         query["location"] = {"$in": ["showroom", "vault", "karigar", "other"]}
     return query
+
+
+async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
+    query = _stock_query(location_scope)
+    projection = {
+        "_id": 0,
+        "tag_number": 1,
+        "item_name": 1,
+        "category": 1,
+        "purity": 1,
+        "location": 1,
+        "status": 1,
+        "shelf": 1,
+        "huid": 1,
+        "rfid_epc": 1,
+        "rfid_tid": 1,
+    }
+
+    async def collect(*, session=None) -> list[dict]:
+        cursor = database.db.stock_items.find(
+            query,
+            projection,
+            session=session,
+        ).limit(MAX_EXPECTED_ITEMS + 1)
+        return [item async for item in cursor]
+
+    if database.client is None:
+        return await collect()
+
+    try:
+        async with await database.client.start_session() as session:
+            async with session.start_transaction(read_concern=ReadConcern("snapshot")):
+                return await collect(session=session)
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Stock tally requires MongoDB replica-set snapshot support",
+        ) from exc
 
 
 def _snapshot_item(item: dict) -> dict:
@@ -256,23 +295,7 @@ async def create_stock_tally(
             )
         return {"session": build_tally_detail(existing), "idempotent_replay": True}
 
-    cursor = database.db.stock_items.find(
-        _stock_query(payload.location_scope),
-        {
-            "_id": 0,
-            "tag_number": 1,
-            "item_name": 1,
-            "category": 1,
-            "purity": 1,
-            "location": 1,
-            "status": 1,
-            "shelf": 1,
-            "huid": 1,
-            "rfid_epc": 1,
-            "rfid_tid": 1,
-        },
-    ).limit(MAX_EXPECTED_ITEMS + 1)
-    stock_items = [item async for item in cursor]
+    stock_items = await _load_snapshot_stock_items(payload.location_scope)
     if len(stock_items) > MAX_EXPECTED_ITEMS:
         raise HTTPException(
             status_code=409,

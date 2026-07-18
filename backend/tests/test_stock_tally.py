@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import pytest
+
 
 os.environ.setdefault(
     "JWT_SECRET_KEY",
@@ -146,6 +148,19 @@ def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monke
         "duplicate": 0,
         "invalid": 0,
     }
+
+
+def test_snapshot_session_setup_failure_is_stable_503(monkeypatch):
+    client = SimpleNamespace(
+        start_session=AsyncMock(side_effect=tally.PyMongoError("sessions unavailable")),
+    )
+    monkeypatch.setattr(tally.database, "client", client)
+
+    with pytest.raises(tally.HTTPException) as exc_info:
+        asyncio.run(tally._load_snapshot_stock_items("showroom"))
+
+    assert exc_info.value.status_code == 503
+    assert "replica-set snapshot" in exc_info.value.detail
 
 
 def test_report_is_frozen_and_counts_duplicate_missing_and_unexpected():

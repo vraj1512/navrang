@@ -8,6 +8,7 @@ import com.seuic.uhf.EPC
 import com.seuic.uhf.UHFService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -35,6 +36,10 @@ class SeuicUhfScanner private constructor(
     private var state = State.CLOSED
     @Volatile
     private var stopRequested = false
+    @Volatile
+    private var sessionArmed = false
+    private val sessionGeneration = AtomicLong(0)
+    private val currentOwner = AtomicLong(0)
     private var device: UHFService? = null
     private var verifiedRegion: String? = null
     private var verifiedPower: Int? = null
@@ -52,7 +57,26 @@ class SeuicUhfScanner private constructor(
         }
     }
 
-    override suspend fun open(): ScannerStatus = serialized {
+    override fun arm(): Long {
+        val ownerToken = sessionGeneration.incrementAndGet()
+        currentOwner.set(ownerToken)
+        stopRequested = false
+        sessionArmed = true
+        return ownerToken
+    }
+
+    override fun disarm(ownerToken: Long) {
+        if (currentOwner.compareAndSet(ownerToken, 0)) {
+            sessionArmed = false
+            stopRequested = true
+            sessionGeneration.incrementAndGet()
+        }
+    }
+
+    override suspend fun open(): ScannerStatus {
+        val requestedGeneration = sessionGeneration.get()
+        return serialized {
+        requireActiveSession(requestedGeneration)
         if (state != State.CLOSED) return@serialized currentStatus()
 
         val radio = try {
@@ -69,7 +93,8 @@ class SeuicUhfScanner private constructor(
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
-            previousPower = radio.getPower()
+            previousPower = radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
+                ?: throw ScannerException.Unavailable("SEUIC reader did not report a valid pre-session power")
             if (!radio.setPower(configuredPowerDbm) || radio.getPower() != configuredPowerDbm) {
                 throw ScannerException.Unavailable("SEUIC verification power could not be set and verified")
             }
@@ -90,7 +115,7 @@ class SeuicUhfScanner private constructor(
             )
             currentStatus()
         } catch (error: Throwable) {
-            previousPower?.let { prior -> runCatching { radio.setPower(prior) } }
+            restorePreviousPower(radio)
             closeRadioQuietly(radio)
             device = null
             verifiedRegion = null
@@ -99,23 +124,33 @@ class SeuicUhfScanner private constructor(
             state = State.CLOSED
             throw error
         }
+        }
     }
 
     override suspend fun status(): ScannerStatus = serialized { currentStatus() }
 
-    override suspend fun scanSingle(timeoutMillis: Long): RfidTagRead = serialized {
+    override suspend fun scanSingle(timeoutMillis: Long): RfidTagRead {
+        val requestedGeneration = sessionGeneration.get()
+        return serialized {
+        requireActiveSession(requestedGeneration)
         stopRequested = false
         val radio = requireOpenDevice()
         val window = timeoutMillis
             .coerceAtMost(configuredInventoryTimeoutMs.toLong())
             .coerceIn(MIN_SINGLE_WINDOW_MS, MAX_SINGLE_WINDOW_MS)
-        val tags = inventoryWindow(radio, window)
+        val tags = inventoryWindow(radio, window, requestedGeneration)
         if (tags.isEmpty()) throw ScannerException.NoTag()
         if (tags.size > 1) throw ScannerException.MultipleTags()
-        readTag(radio, tags.single())
+        val read = readTag(radio, tags.single())
+        requireActiveSession(requestedGeneration)
+        read
+        }
     }
 
-    override suspend fun scanBatch(durationMillis: Long): List<RfidTagRead> = serialized {
+    override suspend fun scanBatch(durationMillis: Long): List<RfidTagRead> {
+        val requestedGeneration = sessionGeneration.get()
+        return serialized {
+        requireActiveSession(requestedGeneration)
         if (!batchTallyEnabled) {
             throw ScannerException.Unavailable(
                 "Batch tally is disabled until the five-tag physical acceptance test passes",
@@ -123,17 +158,34 @@ class SeuicUhfScanner private constructor(
         }
         stopRequested = false
         val radio = requireOpenDevice()
-        val tags = inventoryWindow(radio, durationMillis.coerceIn(MIN_BATCH_WINDOW_MS, MAX_BATCH_WINDOW_MS))
+        val tags = inventoryWindow(
+            radio,
+            durationMillis.coerceIn(MIN_BATCH_WINDOW_MS, MAX_BATCH_WINDOW_MS),
+            requestedGeneration,
+        )
         if (tags.isEmpty()) throw ScannerException.NoTag()
         if (tags.size > MAX_BATCH_TAGS) {
             throw ScannerException.Unavailable("More than $MAX_BATCH_TAGS tags were detected; scan a smaller area")
         }
-        tags.map { readTag(radio, it) }
+        buildList {
+            for (tag in tags) {
+                requireActiveSession(requestedGeneration)
+                val read = readTag(radio, tag)
+                requireActiveSession(requestedGeneration)
+                add(read)
+            }
+            requireActiveSession(requestedGeneration)
+        }
+        }
     }
 
-    override suspend fun stop() {
-        stopRequested = true
+    override suspend fun stop(ownerToken: Long?) {
+        if (ownerToken != null && currentOwner.get() !in setOf(0L, ownerToken)) return
+        if (ownerToken == null) {
+            currentOwner.get().takeIf { it != 0L }?.let(::disarm)
+        }
         serialized {
+            if (ownerToken != null && currentOwner.get() != 0L) return@serialized
             val radio = device ?: return@serialized
             if (state == State.SCANNING && !radio.inventoryStop()) {
                 throw ScannerException.Unavailable("SEUIC inventory did not stop")
@@ -142,9 +194,13 @@ class SeuicUhfScanner private constructor(
         }
     }
 
-    override suspend fun close() {
-        stopRequested = true
+    override suspend fun close(ownerToken: Long?) {
+        if (ownerToken != null && currentOwner.get() !in setOf(0L, ownerToken)) return
+        if (ownerToken == null) {
+            currentOwner.get().takeIf { it != 0L }?.let(::disarm)
+        }
         serialized {
+            if (ownerToken != null && currentOwner.get() != 0L) return@serialized
             val radio = device
             try {
                 if (radio != null && state == State.SCANNING) runCatching { radio.inventoryStop() }
@@ -162,7 +218,11 @@ class SeuicUhfScanner private constructor(
         }
     }
 
-    private fun inventoryWindow(radio: UHFService, durationMillis: Long): List<EPC> {
+    private fun inventoryWindow(
+        radio: UHFService,
+        durationMillis: Long,
+        expectedGeneration: Long,
+    ): List<EPC> {
         state = State.SCANNING
         var stopped = false
         val unique = linkedMapOf<String, EPC>()
@@ -171,7 +231,11 @@ class SeuicUhfScanner private constructor(
                 throw ScannerException.Unavailable("SEUIC inventory did not start")
             }
             val deadlineNanos = System.nanoTime() + durationMillis * 1_000_000L
-            while (!stopRequested) {
+            while (
+                !stopRequested &&
+                sessionArmed &&
+                sessionGeneration.get() == expectedGeneration
+            ) {
                 for (tag in radio.getTagIDs().orEmpty()) {
                     val key = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
                     if (key.isNotEmpty()) unique.putIfAbsent(key, tag)
@@ -184,7 +248,11 @@ class SeuicUhfScanner private constructor(
                 throw ScannerException.Unavailable("SEUIC inventory did not stop")
             }
             stopped = true
-            if (stopRequested) {
+            if (
+                stopRequested ||
+                !sessionArmed ||
+                sessionGeneration.get() != expectedGeneration
+            ) {
                 throw ScannerException.Unavailable("SEUIC inventory was canceled")
             }
             return unique.values.toList()
@@ -224,6 +292,12 @@ class SeuicUhfScanner private constructor(
 
     private fun requireOpenDevice(): UHFService = device?.takeIf { state == State.OPEN }
         ?: throw ScannerException.Unavailable("SEUIC UHF scanner is not open")
+
+    private fun requireActiveSession(expectedGeneration: Long) {
+        if (!sessionArmed || stopRequested || sessionGeneration.get() != expectedGeneration) {
+            throw ScannerException.Unavailable("SEUIC scanner session is no longer in the foreground")
+        }
+    }
 
     private fun currentStatus(): ScannerStatus = ScannerStatus(
         ready = state == State.OPEN,
