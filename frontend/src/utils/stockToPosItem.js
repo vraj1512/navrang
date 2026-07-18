@@ -42,6 +42,8 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
   const purity = stock.purity || '22K';
   const rateField = RATE_FIELDS[purity];
   const liveRate = rateField && goldRates ? goldRates[rateField] : null;
+  const newMakingRate = num(stock.making_charge_rate);
+  const makingRate = newMakingRate > 0 ? newMakingRate : num(stock.making_charges);
 
   return {
     description: stock.item_name || stock.product_name || '',
@@ -54,7 +56,7 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
     barcode: String(stock.tag_number ?? stock.id ?? scannedTag),
     metal_rate: liveRate != null ? String(liveRate) : '',
     making_charge_type: stock.making_charge_type || 'Fixed',
-    making_charge_rate: String(stock.making_charge_rate ?? stock.making_charges ?? ''),
+    making_charge_rate: makingRate > 0 ? String(makingRate) : '',
     addons: aggregateAddons(stock),
   };
 }

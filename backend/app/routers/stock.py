@@ -68,6 +68,12 @@ async def get_next_tag_number_from_counter() -> int:
     return raw + 13999  # 1 → 14000, 2 → 14001, etc.
 
 
+async def peek_next_tag_number_from_counter() -> int:
+    """Read the likely next tag without consuming the global counter."""
+    counter = await database.db.counters.find_one({"_id": TAG_NUMBER_COUNTER_KEY})
+    return int((counter or {}).get("sequence_value", 0)) + 14000
+
+
 def generate_tag_data(tag_number: int) -> dict:
     """Return identity fields for a stock item.
 
@@ -226,7 +232,7 @@ async def get_next_tag_number(
     Useful for pre-checking before stock entry.
     The actual tag number is locked in atomically on POST /stock creation.
     """
-    tag_num = await get_next_tag_number_from_counter()
+    tag_num = await peek_next_tag_number_from_counter()
     tag_data = generate_tag_data(tag_num)
     return TagNumberGenerateResponse(
         tag_number=tag_data["tag_number"],
@@ -252,23 +258,24 @@ async def create_stock_item(
     and the next available sequence number.
     """
     idempotency_key = request.headers.get("Idempotency-Key", "").strip()
-    if idempotency_key and not re.fullmatch(r"[A-Za-z0-9._:-]{8,120}", idempotency_key):
+    if not idempotency_key:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is required")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,120}", idempotency_key):
         raise HTTPException(status_code=400, detail="Invalid Idempotency-Key")
 
     creator_id = str(current_user["id"])
     payload_hash = _stock_create_payload_hash(item)
-    if idempotency_key:
-        existing = await database.db.stock_items.find_one({
-            "entered_by_id": creator_id,
-            "creation_idempotency_key": idempotency_key,
-        })
-        if existing:
-            if existing.get("creation_payload_hash") != payload_hash:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Idempotency key was reused with different stock details",
-                )
-            return StockItem(**existing)
+    existing = await database.db.stock_items.find_one({
+        "entered_by_id": creator_id,
+        "creation_idempotency_key": idempotency_key,
+    })
+    if existing:
+        if existing.get("creation_payload_hash") != payload_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency key was reused with different stock details",
+            )
+        return StockItem(**existing)
 
     # Assign tag number atomically — prevents duplicates under concurrent stock entry.
     # A retry can consume a counter value during a race, but the unique idempotency
@@ -292,25 +299,23 @@ async def create_stock_item(
 
     stock_document = stock_item.model_dump()
     stock_document["entered_by_id"] = creator_id
-    if idempotency_key:
-        stock_document["creation_idempotency_key"] = idempotency_key
-        stock_document["creation_payload_hash"] = payload_hash
+    stock_document["creation_idempotency_key"] = idempotency_key
+    stock_document["creation_payload_hash"] = payload_hash
 
     try:
         await database.db.stock_items.insert_one(stock_document)
     except DuplicateKeyError:
-        if idempotency_key:
-            existing = await database.db.stock_items.find_one({
-                "entered_by_id": creator_id,
-                "creation_idempotency_key": idempotency_key,
-            })
-            if existing:
-                if existing.get("creation_payload_hash") != payload_hash:
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Idempotency key was reused with different stock details",
-                    )
-                return StockItem(**existing)
+        existing = await database.db.stock_items.find_one({
+            "entered_by_id": creator_id,
+            "creation_idempotency_key": idempotency_key,
+        })
+        if existing:
+            if existing.get("creation_payload_hash") != payload_hash:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key was reused with different stock details",
+                )
+            return StockItem(**existing)
         raise
 
     # Audit log
