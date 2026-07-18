@@ -65,13 +65,16 @@ SRK/SEUIC before binding it. Do not guess a key code or intercept barcode keys.
    configuration change.
 3. Confirm the approved India region with the vendor, configure low power, and
    verify both values read back.
-4. Isolate one test tag and call `inventoryOnce()` once. Confirm the returned
-   value is 4 PC hex characters plus the expected 24 EPC characters.
+4. Isolate one test tag and run one bounded inventory window. Confirm the
+   returned value is 4 PC hex characters plus the expected 24 EPC characters.
 5. Confirm the configured TID length with the delivered tag IC and compare the
    bank-2 TID against the vendor demo or reader diagnostics.
 6. Submit the bare EPC and TID to the scan endpoint. Save RFID only using the
    returned one-use verification proof after an exact match.
 7. Complete five test tags successfully before scanning real inventory.
+8. Test zero tags, two different EPCs, and two chips carrying the same EPC but
+   different TIDs. Same-EPC clone rejection depends on the OEM inventory
+   contract and must be proven on this exact firmware before live use.
 
 Always call `close()` when the activity pauses; the vendor manual states that
 the module powers off when the system sleeps.
