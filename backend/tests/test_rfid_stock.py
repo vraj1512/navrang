@@ -83,6 +83,24 @@ def request_with_idempotency(key):
     return SimpleNamespace(headers={"Idempotency-Key": key}, client=None)
 
 
+def test_stock_create_requires_idempotency_key(monkeypatch):
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=SimpleNamespace(find_one=AsyncMock())),
+    )
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.create_stock_item(
+            SimpleNamespace(headers={}, client=None),
+            stock_create(),
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+
+    assert exc_info.value.status_code == 400
+    assert "Idempotency-Key" in exc_info.value.detail
+
+
 def test_stock_create_replays_exact_idempotent_result_without_allocating_tag(monkeypatch):
     payload = stock_create()
     existing = stock_item(14001)
@@ -195,6 +213,14 @@ def test_epc_round_trip_and_validation():
     for invalid in ("", "XYZ", "0" * 23, "0" * 25):
         with pytest.raises(ValueError):
             stock.normalize_epc(invalid)
+
+
+def test_tid_normalization_is_canonical_and_rejects_zero_or_partial_bytes():
+    assert stock.normalize_tid(" e280 a1 ") == "E280A1"
+    assert stock.normalize_tid(None) is None
+    for invalid in ("000000", "E28", "E2-80"):
+        with pytest.raises(ValueError):
+            stock.normalize_tid(invalid)
 
 
 def test_tspl_sanitizes_database_text_and_writes_expected_epc():

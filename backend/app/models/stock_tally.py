@@ -6,12 +6,13 @@ from pydantic import BaseModel, Field
 
 
 TallyLocationScope = Literal["showroom", "vault", "karigar", "other", "all"]
+TallyCreateLocationScope = Literal["showroom", "vault", "karigar", "other"]
 TallyStatus = Literal["active", "completed"]
 
 
 class StockTallyCreateRequest(BaseModel):
     name: str = Field("Stock Tally", min_length=1, max_length=120)
-    location_scope: TallyLocationScope = "showroom"
+    location_scope: TallyCreateLocationScope = "showroom"
     idempotency_key: str = Field(..., min_length=8, max_length=120)
     notes: Optional[str] = Field(None, max_length=500)
 
