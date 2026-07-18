@@ -1,0 +1,30 @@
+package com.navrang.rfidscanner.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Header
+
+interface NavrangApi {
+    @POST("auth/login") suspend fun login(@Body request: LoginRequest): LoginResponse
+    @GET("auth/me") suspend fun me(): UserDto
+    @POST("auth/logout") suspend fun logout(): MessageResponse
+    @GET("stock/{tagNumber}") suspend fun stock(@Path("tagNumber") tagNumber: Long): StockItemDto
+    @POST("stock") suspend fun createStock(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: StockCreateRequest,
+    ): StockItemDto
+    @GET("stock/idempotency/{key}") suspend fun stockByIdempotencyKey(@Path("key") key: String): StockItemDto
+    @POST("stock/print-queue") suspend fun queuePrint(@Body request: PrintQueueRequest): PrintQueueResponse
+    @POST("stock/rfid/scan") suspend fun scanRfid(@Body request: RfidScanRequest): RfidScanResponse
+    @PATCH("stock/{tagNumber}/rfid") suspend fun verifyRfid(@Path("tagNumber") tagNumber: Long, @Body request: RfidVerifyRequest): StockItemDto
+    @GET("stock-tallies") suspend fun tallies(): TallyListResponse
+    @POST("stock-tallies") suspend fun createTally(@Body request: CreateTallyRequest): TallyMutationResponse
+    @GET("stock-tallies/{id}") suspend fun tally(@Path("id") id: String): StockTallyDto
+    @POST("stock-tallies/{id}/resume") suspend fun resumeTally(@Path("id") id: String): StockTallyDto
+    @POST("stock-tallies/{id}/scans") suspend fun scanTally(@Path("id") id: String, @Body request: TallyScanRequest): TallyMutationResponse
+    @POST("stock-tallies/{id}/complete") suspend fun completeTally(@Path("id") id: String): TallyMutationResponse
+    @GET("stock-tallies/{id}/report") suspend fun tallyReport(@Path("id") id: String): StockTallyDto
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Navrang RFID</string>
+    <string name="login_title">Scanner sign in</string>
+    <string name="login_subtitle">Use an ERP account with inventory read and write access.</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="verify_rfid">Verify RFID</string>
+    <string name="stock_tally">Stock tally</string>
+    <string name="add_stock">Add stock</string>
+</resources>

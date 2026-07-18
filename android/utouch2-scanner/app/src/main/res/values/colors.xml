@@ -1,0 +1,12 @@
+<resources>
+    <color name="warm_white">#FFFDF9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="charcoal">#24211F</color>
+    <color name="muted">#6E6863</color>
+    <color name="line">#D8D1CB</color>
+    <color name="maroon">#7A1F2B</color>
+    <color name="maroon_dark">#5C1520</color>
+    <color name="signal_green">#197341</color>
+    <color name="signal_amber">#A85F00</color>
+    <color name="signal_red">#B42318</color>
+</resources>

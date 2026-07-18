@@ -1,0 +1,30 @@
+<resources>
+    <style name="Theme.NavrangScanner" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/maroon</item>
+        <item name="android:navigationBarColor">@color/warm_white</item>
+        <item name="android:statusBarColor">@color/warm_white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/warm_white</item>
+        <item name="colorPrimary">@color/maroon</item>
+        <item name="colorPrimaryVariant">@color/maroon_dark</item>
+    </style>
+    <style name="Text.Title" parent="">
+        <item name="android:textColor">@color/charcoal</item><item name="android:textSize">24sp</item><item name="android:textStyle">bold</item>
+    </style>
+    <style name="Text.Section" parent="">
+        <item name="android:textColor">@color/maroon</item><item name="android:textSize">13sp</item><item name="android:textStyle">bold</item><item name="android:layout_marginTop">20dp</item>
+    </style>
+    <style name="Input">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">52dp</item><item name="android:layout_marginTop">8dp</item>
+        <item name="android:background">@drawable/bg_input</item><item name="android:paddingHorizontal">14dp</item><item name="android:textColor">@color/charcoal</item><item name="android:textSize">16sp</item>
+    </style>
+    <style name="Button.Primary" parent="Widget.MaterialComponents.Button">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">56dp</item><item name="android:layout_marginTop">16dp</item>
+        <item name="backgroundTint">@color/maroon</item><item name="android:textColor">@color/surface</item><item name="android:textStyle">bold</item><item name="android:textSize">16sp</item>
+    </style>
+    <style name="Button.Secondary" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">54dp</item><item name="android:layout_marginTop">10dp</item>
+        <item name="strokeColor">@color/maroon</item><item name="android:textColor">@color/maroon</item><item name="android:textStyle">bold</item>
+    </style>
+</resources>

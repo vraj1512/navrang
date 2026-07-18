@@ -1,0 +1,75 @@
+package com.navrang.rfidscanner.scanner
+
+import java.util.Locale
+
+/** Parsed SEUIC inventory identifier. The selector retains the PC word required by readTagData. */
+data class SeuicParsedEpc(
+    val pcEpcHex: String,
+    val epcHex: String,
+    val selectorBytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is SeuicParsedEpc &&
+            pcEpcHex == other.pcEpcHex &&
+            epcHex == other.epcHex &&
+            selectorBytes.contentEquals(other.selectorBytes)
+
+    override fun hashCode(): Int {
+        var result = pcEpcHex.hashCode()
+        result = 31 * result + epcHex.hashCode()
+        result = 31 * result + selectorBytes.contentHashCode()
+        return result
+    }
+}
+
+/** Converts the SEUIC SDK's PC+EPC value into Navrang's exact 96-bit EPC representation. */
+object SeuicEpcParser {
+    private const val PC_HEX_LENGTH = 4
+    private const val NAVRANG_EPC_HEX_LENGTH = 24
+    private const val NAVRANG_EPC_WORDS = 6
+
+    @Throws(IllegalArgumentException::class)
+    fun parsePcEpc(rawPcEpc: String): SeuicParsedEpc {
+        val normalized = normalizeHex(rawPcEpc)
+        require(normalized.length == PC_HEX_LENGTH + NAVRANG_EPC_HEX_LENGTH) {
+            "SEUIC inventory ID must contain 4 PC hex characters followed by 24 EPC hex characters"
+        }
+
+        val pcHex = normalized.substring(0, PC_HEX_LENGTH)
+        val epcHex = normalized.substring(PC_HEX_LENGTH)
+        val pcWord = pcHex.toInt(16)
+        val encodedEpcWords = (pcWord ushr 11) and 0x1F
+        require(encodedEpcWords == NAVRANG_EPC_WORDS) {
+            "SEUIC PC word declares $encodedEpcWords EPC words; Navrang requires 6 (96-bit EPC)"
+        }
+
+        return SeuicParsedEpc(
+            pcEpcHex = normalized,
+            epcHex = epcHex,
+            selectorBytes = hexToBytes(normalized),
+        )
+    }
+
+    @Throws(IllegalArgumentException::class)
+    fun normalizeTid(rawTid: String, expectedByteLength: Int): String {
+        require(expectedByteLength > 0) { "TID byte length must be greater than zero" }
+        val normalized = normalizeHex(rawTid)
+        require(normalized.length == expectedByteLength * 2) {
+            "TID must contain exactly $expectedByteLength bytes"
+        }
+        return normalized
+    }
+
+    private fun normalizeHex(raw: String): String {
+        val normalized = raw.filterNot(Char::isWhitespace).uppercase(Locale.US)
+        require(normalized.isNotEmpty() && normalized.all { it in '0'..'9' || it in 'A'..'F' }) {
+            "RFID value must contain hexadecimal characters only"
+        }
+        return normalized
+    }
+
+    private fun hexToBytes(hex: String): ByteArray =
+        ByteArray(hex.length / 2) { index ->
+            hex.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+        }
+}
