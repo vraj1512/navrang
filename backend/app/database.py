@@ -93,7 +93,17 @@ async def create_database_indexes():
     Handles existing indexes gracefully (idempotent)
     """
 
-    async def safe_create_index(collection, field_or_list, unique=False, name=None, sparse=False, partialFilterExpression=None):
+    critical_index_failures = []
+
+    async def safe_create_index(
+        collection,
+        field_or_list,
+        unique=False,
+        name=None,
+        sparse=False,
+        partialFilterExpression=None,
+        expireAfterSeconds=None,
+    ):
         """Safely create index, handling conflicts with existing indexes.
         On IndexOptionsConflict (options changed), drops the stale index and recreates it."""
         kwargs = {"unique": unique, "name": name}
@@ -101,13 +111,15 @@ async def create_database_indexes():
             kwargs["sparse"] = sparse
         if partialFilterExpression is not None:
             kwargs["partialFilterExpression"] = partialFilterExpression
+        if expireAfterSeconds is not None:
+            kwargs["expireAfterSeconds"] = expireAfterSeconds
         try:
             await collection.create_index(field_or_list, **kwargs)
             return True
         except OperationFailure as e:
-            # code 85 = IndexOptionsConflict: same name exists with different options.
-            # Drop and recreate so the updated options (e.g. sparse=True) take effect.
-            if e.code == 85 and name:
+            # Codes 85/86 mean the named definition conflicts with what is requested.
+            # Drop and recreate so key and option changes actually take effect.
+            if e.code in (85, 86) and name:
                 try:
                     await collection.drop_index(name)
                     await collection.create_index(field_or_list, **kwargs)
@@ -116,8 +128,8 @@ async def create_database_indexes():
                 except Exception as e2:
                     logging.warning(f"  ⚠️  Could not recreate index {name} on {collection.name}: {str(e2)[:80]}")
                     return False
-            # code 86 = IndexKeySpecsConflict, 68 = IndexAlreadyExists — same options, skip
-            if e.code in (86, 68) or "already exists" in str(e).lower():
+            # code 68 = IndexAlreadyExists with an equivalent definition.
+            if e.code == 68 or "already exists" in str(e).lower():
                 return True
             logging.warning(f"  ⚠️  Could not create index {name} on {collection.name}: {str(e)[:80]}")
             return False
@@ -436,11 +448,60 @@ async def create_database_indexes():
         await safe_create_index(db.stock_items, "supplier_id", name="idx_stock_items_supplier_id")
         await safe_create_index(db.stock_items, "deleted_at", name="idx_stock_items_deleted_at")
         await safe_create_index(db.stock_items, "created_at", name="idx_stock_items_created_at")
+        if not await safe_create_index(
+            db.stock_items,
+            "rfid_epc",
+            unique=True,
+            name="idx_stock_items_rfid_epc",
+            partialFilterExpression={"rfid_epc": {"$type": "string", "$gt": ""}},
+        ):
+            critical_index_failures.append("idx_stock_items_rfid_epc")
+        if not await safe_create_index(
+            db.stock_items,
+            "rfid_tid",
+            unique=True,
+            name="idx_stock_items_rfid_tid",
+            partialFilterExpression={"rfid_tid": {"$type": "string", "$gt": ""}},
+        ):
+            critical_index_failures.append("idx_stock_items_rfid_tid")
         # Compound: "available stock for purity X" — common POS scan-list query
         await safe_create_index(
             db.stock_items,
             [("status", 1), ("purity", 1)],
             name="idx_stock_items_status_purity"
+        )
+
+        # RFID label print queue. The compound index supports atomic oldest-job claims.
+        await safe_create_index(db.print_jobs, "id", unique=True, name="idx_print_jobs_id")
+        await safe_create_index(db.print_jobs, "tag_number", name="idx_print_jobs_tag_number")
+        await safe_create_index(db.print_jobs, "created_at", name="idx_print_jobs_created_at")
+        await safe_create_index(
+            db.print_jobs,
+            [("status", 1), ("printer", 1), ("created_at", 1)],
+            name="idx_print_jobs_status_printer_created",
+        )
+        if not await safe_create_index(
+            db.print_jobs,
+            [("type", 1), ("tag_number", 1)],
+            unique=True,
+            name="idx_print_jobs_one_active_tag",
+            partialFilterExpression={"active": True},
+        ):
+            critical_index_failures.append("idx_print_jobs_one_active_tag")
+
+        # One-use server proofs enforce scan -> verify ordering. TTL is a cleanup backstop.
+        if not await safe_create_index(
+            db.rfid_scan_proofs,
+            "id",
+            unique=True,
+            name="idx_rfid_scan_proofs_id",
+        ):
+            critical_index_failures.append("idx_rfid_scan_proofs_id")
+        await safe_create_index(
+            db.rfid_scan_proofs,
+            "expires_at",
+            name="idx_rfid_scan_proofs_ttl",
+            expireAfterSeconds=0,
         )
 
         # Sessions collection
@@ -520,6 +581,11 @@ async def create_database_indexes():
     except Exception as e:
         logging.error(f"❌ Failed to create indexes: {e}")
         # Don't raise - indexes are optimization, not critical for startup
+
+    if critical_index_failures:
+        raise RuntimeError(
+            "Critical RFID indexes failed: " + ", ".join(critical_index_failures)
+        )
 
 
 async def init_default_users():

@@ -5,7 +5,7 @@ Design based on STOCK_BARCODE_DESIGN.md - February 2026
 """
 
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Literal
 from datetime import datetime
 from enum import Enum
 
@@ -229,6 +229,56 @@ class StockListResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class RfidScanRequest(BaseModel):
+    epcs: List[str] = Field(..., min_length=1, max_length=500)
+    expected_tag_numbers: List[int] = Field(default_factory=list)
+    tid_by_epc: dict[str, str] = Field(default_factory=dict)
+
+
+class RfidMissingItem(BaseModel):
+    tag_number: int
+    expected_epc: str
+
+
+class RfidUnexpectedRead(BaseModel):
+    epc: str
+    decoded_tag_number: Optional[int] = None
+    reason: str
+
+
+class RfidInvalidRead(BaseModel):
+    epc: str
+    reason: str
+
+
+class RfidScanResponse(BaseModel):
+    present: List[StockItem]
+    missing: List[RfidMissingItem]
+    unexpected: List[RfidUnexpectedRead]
+    invalid: List[RfidInvalidRead]
+    duplicate_epcs: List[str]
+    verification_tokens: dict[str, str] = Field(default_factory=dict)
+
+
+class RfidVerifyRequest(BaseModel):
+    rfid_epc: str
+    verification_token: str = Field(..., min_length=32, max_length=200)
+    rfid_tid: Optional[str] = None
+    source: Optional[Literal["utouch2", "manual", "print_bridge"]] = "manual"
+
+
+class PrintQueueRequest(BaseModel):
+    tag_number: int
+    copies: int = Field(1, ge=1, le=1)
+    force_reprint: bool = False
+    reason: Optional[str] = None
+
+
+class PrintJobStatusUpdate(BaseModel):
+    status: Literal["printed", "failed", "unknown"]
+    error: Optional[str] = None
 
 
 class TagNumberGenerateResponse(BaseModel):

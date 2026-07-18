@@ -38,12 +38,17 @@ function fmtWeight(g) {
   return `${Number(g).toFixed(3)}g`;
 }
 
+function canPrintRfid(item) {
+  return !['sold', 'melted'].includes(item.status) && !item.invoice_id && !item.deleted_at;
+}
+
 export default function StockList() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [printingTags, setPrintingTags] = useState(() => new Set());
 
   // filters
   const [search, setSearch] = useState('');
@@ -62,10 +67,11 @@ export default function StockList() {
       if (statusFilter) params.set('status', statusFilter);
       if (locationFilter) params.set('location', locationFilter);
       if (search.trim()) params.set('search', search.trim());
-      const r = await get(`/stock?${params.toString()}`);
-      setItems(r.items || []);
-      setTotalPages(r.total_pages || 1);
-      setTotal(r.total || 0);
+      const res = await get(`/stock?${params.toString()}`);
+      const data = res.data || res;
+      setItems(data.items || []);
+      setTotalPages(data.total_pages || 1);
+      setTotal(data.total || 0);
       setAccessDenied(false);
     } catch (e) {
       if (e?.response?.status === 403) { setAccessDenied(true); }
@@ -80,7 +86,7 @@ export default function StockList() {
   // stats are cheap + independent of filters — load once
   useEffect(() => {
     get('/stock/stats/summary')
-      .then(setStats)
+      .then((res) => setStats(res.data || res))
       .catch(() => { /* stats are optional; ignore */ });
   }, []);
 
@@ -95,20 +101,20 @@ export default function StockList() {
   }
 
   async function printLabel(tagNumber) {
+    setPrintingTags((current) => new Set(current).add(tagNumber));
     try {
-      const r = await get(`/stock/${tagNumber}/zpl`);
-      const blob = new Blob([r.zpl || ''], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tag-${tagNumber}.zpl`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      toast.success(`Label for tag ${tagNumber} downloaded — send to Zebra ZD220`);
-    } catch {
-      toast.error('Could not generate label');
+      const res = await post('/stock/print-queue', { tag_number: Number(tagNumber) });
+      const data = res.data || res;
+      if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
+      toast.success('RFID tag queued for printer. Scan after printing to verify.');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not queue RFID tag');
+    } finally {
+      setPrintingTags((current) => {
+        const next = new Set(current);
+        next.delete(tagNumber);
+        return next;
+      });
     }
   }
 
@@ -230,15 +236,24 @@ export default function StockList() {
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}
                     </div>
+                    <div className={`text-[11px] mt-1 ${it.rfid_epc ? 'text-green-700' : (canPrintRfid(it) ? 'text-amber-700' : 'text-gray-500')}`}>
+                      {it.rfid_epc ? 'RFID encoded' : (canPrintRfid(it) ? 'RFID pending' : 'RFID unavailable')}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => printLabel(it.tag_number)} className="p-1.5 rounded hover:bg-gray-100" title="Print label">
+                    <button
+                      onClick={() => printLabel(it.tag_number)}
+                      disabled={printingTags.has(it.tag_number) || !canPrintRfid(it) || !!it.rfid_epc}
+                      className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 disabled:opacity-40"
+                      title={it.rfid_epc ? 'Use Edit to reprint this RFID tag' : 'Print RFID tag'}
+                      aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
+                    >
                       <Printer size={15} />
                     </button>
-                    <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="p-1.5 rounded hover:bg-gray-100" title="Edit">
+                    <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
                       <Pencil size={15} />
                     </button>
-                    <button onClick={() => removeItem(it.tag_number)} className="p-1.5 rounded hover:bg-gray-100 text-red-600" title="Delete">
+                    <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 text-red-600" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
                       <Trash2 size={15} />
                     </button>
                   </div>
