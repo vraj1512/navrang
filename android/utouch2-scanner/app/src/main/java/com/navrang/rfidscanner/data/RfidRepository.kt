@@ -1,0 +1,39 @@
+package com.navrang.rfidscanner.data
+
+import com.navrang.rfidscanner.domain.EpcCodec
+import com.navrang.rfidscanner.network.NavrangApi
+import com.navrang.rfidscanner.network.RfidScanRequest
+import com.navrang.rfidscanner.network.RfidVerifyRequest
+import com.navrang.rfidscanner.network.StockItemDto
+import com.navrang.rfidscanner.network.isAmbiguousNetworkFailure
+
+sealed interface VerifyOutcome {
+    data class Verified(val item: StockItemDto, val reconciled: Boolean = false) : VerifyOutcome
+    data class Rejected(val reason: String) : VerifyOutcome
+}
+
+class RfidRepository(private val api: NavrangApi) {
+    suspend fun load(tagNumber: Long): StockItemDto = api.stock(tagNumber)
+
+    suspend fun verify(tagNumber: Long, rawEpc: String, rawTid: String): VerifyOutcome {
+        val epc = EpcCodec.normalize(rawEpc)
+        val tid = rawTid.filterNot(Char::isWhitespace).uppercase()
+        if (tid.isBlank()) return VerifyOutcome.Rejected("The scanner did not read a TID. RFID was not saved.")
+        if (epc != EpcCodec.forTag(tagNumber)) return VerifyOutcome.Rejected("Scanned EPC does not match tag $tagNumber.")
+
+        val scan = api.scanRfid(RfidScanRequest(listOf(epc), listOf(tagNumber), mapOf(epc to tid)))
+        val exact = scan.present.singleOrNull()?.tagNumber == tagNumber
+        val clean = scan.missing.isEmpty() && scan.unexpected.isEmpty() && scan.invalid.isEmpty() && scan.duplicateEpcs.isEmpty()
+        val proof = scan.verificationTokens[tagNumber.toString()]
+        if (!exact || !clean || proof.isNullOrBlank()) return VerifyOutcome.Rejected("Server could not certify this exact tag scan.")
+
+        return try {
+            VerifyOutcome.Verified(api.verifyRfid(tagNumber, RfidVerifyRequest(epc, tid, proof)))
+        } catch (failure: Throwable) {
+            if (!failure.isAmbiguousNetworkFailure()) throw failure
+            val item = api.stock(tagNumber)
+            if (item.rfidEpc == epc && item.rfidTid == tid) VerifyOutcome.Verified(item, reconciled = true)
+            else VerifyOutcome.Rejected("Save result is uncertain. Scan the physical tag again before retrying.")
+        }
+    }
+}

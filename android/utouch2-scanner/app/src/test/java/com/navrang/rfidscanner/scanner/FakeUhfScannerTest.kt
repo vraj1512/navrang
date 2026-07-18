@@ -1,0 +1,57 @@
+package com.navrang.rfidscanner.scanner
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FakeUhfScannerTest {
+    private val read = RfidTagRead(
+        epc = "0000000000000000000036B1",
+        tid = "E28068940000502D3A9C1234",
+        rssi = -42,
+    )
+
+    @Test
+    fun lifecycleAndSingleReadStayDeterministic() = runTest {
+        val scanner = FakeUhfScanner(listOf(read))
+        assertFalse(scanner.status().ready)
+
+        assertTrue(scanner.open().ready)
+        assertEquals(read, scanner.scanSingle())
+        assertTrue(scanner.status().ready)
+
+        scanner.stop()
+        assertTrue(scanner.status().ready)
+        scanner.close()
+        assertFalse(scanner.status().ready)
+    }
+
+    @Test
+    fun scanRequiresOpenScanner() = runTest {
+        val scanner = FakeUhfScanner(listOf(read))
+
+        expectFailure<ScannerException.Unavailable> { scanner.scanSingle() }
+    }
+
+    @Test
+    fun oneScanConsumesExactlyOneQueuedTag() = runTest {
+        val second = read.copy(epc = "0000000000000000000036B2")
+        val scanner = FakeUhfScanner(listOf(read, second))
+        scanner.open()
+
+        assertEquals(read, scanner.scanSingle())
+        assertEquals(second, scanner.scanSingle())
+        expectFailure<ScannerException.NoTag> { scanner.scanSingle() }
+    }
+
+    private suspend inline fun <reified T : Throwable> expectFailure(crossinline block: suspend () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Expected ${T::class.java.simpleName}")
+        } catch (error: Throwable) {
+            if (error !is T) throw error
+        }
+    }
+}

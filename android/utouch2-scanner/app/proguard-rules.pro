@@ -1,0 +1,3 @@
+-keep class com.seuic.uhf.** { *; }
+-dontwarn com.seuic.uhf.**
+-keepattributes Signature

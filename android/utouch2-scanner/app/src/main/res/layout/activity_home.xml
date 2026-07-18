@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="22dp" android:background="@color/warm_white">
+    <TextView style="@style/Text.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Stock scanner"/>
+    <TextView android:id="@+id/user_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="15sp" android:layout_marginTop="4dp"/>
+    <Button android:id="@+id/verify_button" style="@style/Button.Primary" android:text="Verify RFID tag" android:layout_marginTop="32dp"/>
+    <Button android:id="@+id/tally_button" style="@style/Button.Secondary" android:text="Stock tally"/>
+    <Button android:id="@+id/add_stock_button" style="@style/Button.Secondary" android:text="Add stock item"/>
+    <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
+    <Button android:id="@+id/logout_button" style="@style/Button.Secondary" android:text="Sign out"/>
+</LinearLayout>
