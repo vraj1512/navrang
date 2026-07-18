@@ -150,6 +150,10 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
     config.timeout = opts.timeout;
   }
 
+  if (opts.headers) {
+    config.headers = { ...config.headers, ...opts.headers };
+  }
+
   try {
     const response = await apiClient(config);
     return response;

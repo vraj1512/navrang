@@ -443,11 +443,33 @@ async def create_database_indexes():
         # `barcode` MUST be unique (sparse handles legacy rows without barcodes)
         # — duplicates here cause double-sell bugs in POS scan-to-bill.
         await safe_create_index(db.stock_items, "id", unique=True, name="idx_stock_items_id")
+        if not await safe_create_index(
+            db.stock_items,
+            "tag_number",
+            unique=True,
+            name="idx_stock_items_tag_number",
+        ):
+            critical_index_failures.append("idx_stock_items_tag_number")
         await safe_create_index(db.stock_items, "barcode", unique=True, sparse=True, name="idx_stock_items_barcode")
         await safe_create_index(db.stock_items, "status", name="idx_stock_items_status")
         await safe_create_index(db.stock_items, "supplier_id", name="idx_stock_items_supplier_id")
         await safe_create_index(db.stock_items, "deleted_at", name="idx_stock_items_deleted_at")
         await safe_create_index(db.stock_items, "created_at", name="idx_stock_items_created_at")
+        await safe_create_index(
+            db.stock_items,
+            [("tag_workflow_required", 1), ("tag_workflow_state", 1), ("status", 1)],
+            name="idx_stock_items_tag_workflow_status",
+        )
+        if not await safe_create_index(
+            db.stock_items,
+            [("entered_by_id", 1), ("creation_idempotency_key", 1)],
+            unique=True,
+            name="idx_stock_items_creator_idempotency",
+            partialFilterExpression={
+                "creation_idempotency_key": {"$type": "string", "$gt": ""}
+            },
+        ):
+            critical_index_failures.append("idx_stock_items_creator_idempotency")
         if not await safe_create_index(
             db.stock_items,
             "rfid_epc",
@@ -469,6 +491,18 @@ async def create_database_indexes():
             db.stock_items,
             [("status", 1), ("purity", 1)],
             name="idx_stock_items_status_purity"
+        )
+        await safe_create_index(
+            db.stock_items,
+            [
+                ("location", 1),
+                ("status", 1),
+                ("deleted_at", 1),
+                ("invoice_id", 1),
+                ("rfid_epc", 1),
+                ("rfid_tid", 1),
+            ],
+            name="idx_stock_items_tally_eligibility",
         )
 
         # RFID label print queue. The compound index supports atomic oldest-job claims.
@@ -502,6 +536,33 @@ async def create_database_indexes():
             "expires_at",
             name="idx_rfid_scan_proofs_ttl",
             expireAfterSeconds=0,
+        )
+
+        # Persistent stock tallies are additive snapshots; no legacy collection exists.
+        if not await safe_create_index(
+            db.stock_tallies,
+            "id",
+            unique=True,
+            name="idx_stock_tallies_id",
+        ):
+            critical_index_failures.append("idx_stock_tallies_id")
+        if not await safe_create_index(
+            db.stock_tallies,
+            [("created_by_id", 1), ("idempotency_key", 1)],
+            unique=True,
+            name="idx_stock_tallies_creator_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string", "$gt": ""}},
+        ):
+            critical_index_failures.append("idx_stock_tallies_creator_idempotency")
+        await safe_create_index(
+            db.stock_tallies,
+            [("status", 1), ("location_scope", 1), ("created_at", -1)],
+            name="idx_stock_tallies_status_location_created",
+        )
+        await safe_create_index(
+            db.stock_tallies,
+            [("location_scope", 1), ("created_at", -1)],
+            name="idx_stock_tallies_location_created",
         )
 
         # Sessions collection

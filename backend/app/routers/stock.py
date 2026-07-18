@@ -5,11 +5,13 @@ Routes under /api/stock/ prefix.
 """
 
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
-from typing import Optional, List
+from typing import Literal, Optional, List
 import logging
 import re
 import secrets
 import uuid
+import hashlib
+import json
 from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
@@ -40,6 +42,7 @@ from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 router = APIRouter(prefix="/stock", tags=["Stock"])
+MAX_MONGO_TAG_NUMBER = 2**63 - 1
 
 # Tag number ranges (fixed — see CONTEXT.md):
 #   1001–13999 : Online Munim import stock (preserved from physical tags)
@@ -90,6 +93,21 @@ def normalize_epc(epc: str) -> str:
     normalized = re.sub(r"\s+", "", str(epc)).upper()
     if not re.fullmatch(r"[0-9A-F]{24}", normalized):
         raise ValueError("EPC must contain exactly 24 hexadecimal characters")
+    return normalized
+
+
+def normalize_tid(tid: object, *, required: bool = False) -> Optional[str]:
+    normalized = re.sub(r"\s+", "", str(tid or "")).upper()
+    if not normalized:
+        if required:
+            raise ValueError("RFID TID is required")
+        return None
+    if len(normalized) > 256:
+        raise ValueError("RFID TID is too long")
+    if len(normalized) % 2 or not re.fullmatch(r"[0-9A-F]+", normalized):
+        raise ValueError("RFID TID must contain complete hexadecimal bytes")
+    if set(normalized) == {"0"}:
+        raise ValueError("RFID TID cannot be all zeroes")
     return normalized
 
 
@@ -151,6 +169,49 @@ def _public_mongo_document(document: dict) -> dict:
     return result
 
 
+def _stock_create_payload_hash(item: StockItemCreate) -> str:
+    canonical = json.dumps(
+        item.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+PRINT_WORKFLOW_STATES = {
+    "queued": "print_queued",
+    "printing": "printing",
+    "printed": "tag_printed",
+    "failed": "print_failed",
+    "unknown": "print_unknown",
+}
+
+
+async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
+    """Keep the stock item workflow aligned with the printer's durable job state."""
+    workflow_state = PRINT_WORKFLOW_STATES.get(job.get("status"))
+    if not workflow_state:
+        return
+    now = get_ist_now_isoformat()
+    set_fields = {
+        "tag_workflow_required": True,
+        "tag_workflow_state": workflow_state,
+        "tag_print_job_id": job["id"],
+        "last_modified": now,
+        "modified_by": actor,
+    }
+    unset_fields = {"tag_verified_at": ""}
+    if job.get("status") == "printed":
+        set_fields["tag_printed_at"] = job.get("printed_at") or now
+    else:
+        unset_fields["tag_printed_at"] = ""
+    await database.db.stock_items.update_one(
+        {"tag_number": job["tag_number"]},
+        {"$set": set_fields, "$unset": unset_fields},
+    )
+
+
 # ============================================================================
 # BARCODE ENDPOINTS
 # ============================================================================
@@ -190,7 +251,28 @@ async def create_stock_item(
     The barcode is generated automatically based on the current year
     and the next available sequence number.
     """
-    # Assign tag number atomically — prevents duplicates under concurrent stock entry
+    idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+    if idempotency_key and not re.fullmatch(r"[A-Za-z0-9._:-]{8,120}", idempotency_key):
+        raise HTTPException(status_code=400, detail="Invalid Idempotency-Key")
+
+    creator_id = str(current_user["id"])
+    payload_hash = _stock_create_payload_hash(item)
+    if idempotency_key:
+        existing = await database.db.stock_items.find_one({
+            "entered_by_id": creator_id,
+            "creation_idempotency_key": idempotency_key,
+        })
+        if existing:
+            if existing.get("creation_payload_hash") != payload_hash:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key was reused with different stock details",
+                )
+            return StockItem(**existing)
+
+    # Assign tag number atomically — prevents duplicates under concurrent stock entry.
+    # A retry can consume a counter value during a race, but the unique idempotency
+    # index guarantees it cannot create a second stock record.
     tag_num = await get_next_tag_number_from_counter()
     tag_data = generate_tag_data(tag_num)
 
@@ -201,13 +283,35 @@ async def create_stock_item(
     stock_item = StockItem(
         **tag_data,
         **item.model_dump(),
+        tag_workflow_required=True,
+        tag_workflow_state="product_added",
         entry_date=now,
         entered_by=current_user["username"],
         last_modified=now
     )
 
-    # Insert into database
-    await database.db.stock_items.insert_one(stock_item.model_dump())
+    stock_document = stock_item.model_dump()
+    stock_document["entered_by_id"] = creator_id
+    if idempotency_key:
+        stock_document["creation_idempotency_key"] = idempotency_key
+        stock_document["creation_payload_hash"] = payload_hash
+
+    try:
+        await database.db.stock_items.insert_one(stock_document)
+    except DuplicateKeyError:
+        if idempotency_key:
+            existing = await database.db.stock_items.find_one({
+                "entered_by_id": creator_id,
+                "creation_idempotency_key": idempotency_key,
+            })
+            if existing:
+                if existing.get("creation_payload_hash") != payload_hash:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Idempotency key was reused with different stock details",
+                    )
+                return StockItem(**existing)
+        raise
 
     # Audit log
     await create_audit_log(
@@ -228,6 +332,23 @@ async def create_stock_item(
     return stock_item
 
 
+@router.get("/idempotency/{idempotency_key}", response_model=StockItem)
+async def get_stock_by_idempotency_key(
+    idempotency_key: str,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Recover the result of an Android stock-create request after response loss."""
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,120}", idempotency_key):
+        raise HTTPException(status_code=400, detail="Invalid idempotency key")
+    item = await database.db.stock_items.find_one({
+        "entered_by_id": str(current_user["id"]),
+        "creation_idempotency_key": idempotency_key,
+    })
+    if not item:
+        raise HTTPException(status_code=404, detail="Stock creation operation not found")
+    return StockItem(**item)
+
+
 @router.get("", response_model=StockListResponse)
 async def list_stock_items(
     request: Request,
@@ -236,6 +357,9 @@ async def list_stock_items(
     status: Optional[StockStatus] = Query(None, description="Filter by status"),
     category: Optional[str] = Query(None, description="Filter by category"),
     location: Optional[StockLocation] = Query(None, description="Filter by location"),
+    tag_workflow: Optional[Literal["pending", "complete"]] = Query(
+        None, description="Filter by physical tag workflow"
+    ),
     search: Optional[str] = Query(None, description="Search in item_name, huid, or tag_number"),
     current_user: dict = Depends(require_inventory_read)
 ):
@@ -243,13 +367,25 @@ async def list_stock_items(
     List stock items with pagination and filters.
     """
     # Build query
-    query = {}
+    query = {"deleted_at": None}
     if status:
         query["status"] = status.value
     if category:
         query["category"] = category
     if location:
         query["location"] = location.value
+    if tag_workflow == "pending":
+        query["tag_workflow_required"] = True
+        query["tag_workflow_state"] = {"$ne": "attached_tallied"}
+    elif tag_workflow == "complete":
+        query.setdefault("$and", []).append({"$or": [
+            {"tag_workflow_state": "attached_tallied"},
+            {
+                "tag_workflow_required": {"$ne": True},
+                "rfid_epc": {"$type": "string", "$ne": ""},
+                "rfid_tid": {"$type": "string", "$ne": ""},
+            },
+        ]})
     if search:
         # 🔒 CRITICAL SECURITY FIX: Sanitize and escape user input to prevent NoSQL injection
         # CVE-NJ-001: Previous code allowed regex injection and MongoDB operator injection
@@ -262,7 +398,10 @@ async def list_stock_items(
         # Also match tag_number if search looks like a number
         if str(sanitized_search).isdigit():
             search_conditions.append({"tag_number": int(sanitized_search)})
-        query["$or"] = search_conditions
+        if "$and" in query:
+            query["$and"].append({"$or": search_conditions})
+        else:
+            query["$or"] = search_conditions
 
     # Get total count
     total = await database.db.stock_items.count_documents(query)
@@ -319,7 +458,9 @@ async def scan_rfid_tags(
     normalized_tid_by_epc = {}
     for raw_epc, tid in scan.tid_by_epc.items():
         try:
-            normalized_tid_by_epc[normalize_epc(raw_epc)] = str(tid).strip()
+            normalized_tid = normalize_tid(tid)
+            if normalized_tid:
+                normalized_tid_by_epc[normalize_epc(raw_epc)] = normalized_tid
         except ValueError:
             continue
 
@@ -337,7 +478,11 @@ async def scan_rfid_tags(
         valid_epcs.append(epc)
 
     decoded_by_epc = {epc: epc_to_tag_number(epc) for epc in valid_epcs}
-    decoded_tags = list(set(decoded_by_epc.values()))
+    decoded_tags = [
+        tag_number
+        for tag_number in set(decoded_by_epc.values())
+        if tag_number <= MAX_MONGO_TAG_NUMBER
+    ]
     cursor = database.db.stock_items.find({"tag_number": {"$in": decoded_tags}})
     items_by_tag = {doc["tag_number"]: doc async for doc in cursor}
 
@@ -351,8 +496,14 @@ async def scan_rfid_tags(
         if not item:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": tag_number,
-                "reason": "No stock item matches the decoded tag number",
+                "decoded_tag_number": (
+                    tag_number if tag_number <= MAX_MONGO_TAG_NUMBER else None
+                ),
+                "reason": (
+                    "Decoded tag number is outside the ERP database range"
+                    if tag_number > MAX_MONGO_TAG_NUMBER
+                    else "No stock item matches the decoded tag number"
+                ),
             })
             continue
         if expected_tags and tag_number not in expected_tags:
@@ -364,7 +515,10 @@ async def scan_rfid_tags(
             continue
 
         scanned_tid = normalized_tid_by_epc.get(epc)
-        stored_tid = str(item.get("rfid_tid") or "").strip()
+        try:
+            stored_tid = normalize_tid(item.get("rfid_tid")) or ""
+        except ValueError:
+            stored_tid = ""
         if stored_tid and scanned_tid and stored_tid != scanned_tid:
             reprint = await database.db.print_jobs.find_one(
                 {
@@ -457,6 +611,7 @@ async def queue_rfid_print_job(
         return_document=ReturnDocument.AFTER,
     )
     if stale_job:
+        await _sync_print_job_to_stock(stale_job, current_user["username"])
         await create_audit_log(
             action="stock_rfid_print_unknown",
             resource_type="stock_item",
@@ -498,6 +653,7 @@ async def queue_rfid_print_job(
         sort=[("created_at", 1)],
     )
     if existing:
+        await _sync_print_job_to_stock(existing, current_user["username"])
         return {"job": _public_mongo_document(existing), "already_queued": True}
 
     tspl, epc = build_rfid_tspl(item)
@@ -534,8 +690,10 @@ async def queue_rfid_print_job(
             "active": True,
         })
         if existing:
+            await _sync_print_job_to_stock(existing, current_user["username"])
             return {"job": _public_mongo_document(existing), "already_queued": True}
         raise HTTPException(status_code=409, detail="An RFID print job was queued concurrently")
+    await _sync_print_job_to_stock(job, current_user["username"])
     await create_audit_log(
         action="stock_rfid_print_queued",
         resource_type="stock_item",
@@ -595,6 +753,7 @@ async def claim_next_rfid_print_job(
         if item:
             unavailable_reason = _stock_item_unavailable_reason(item)
         if not unavailable_reason:
+            await _sync_print_job_to_stock(job, current_user["username"])
             return {"job": _public_mongo_document(job)}
 
         await database.db.print_jobs.update_one(
@@ -625,7 +784,7 @@ async def update_rfid_print_job_status(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
-    """Finish a claimed print job without changing RFID fields on stock."""
+    """Finish a claimed print job and synchronize the stock tag workflow."""
     now = get_ist_now_isoformat()
     update_fields = {"status": payload.status, "active": False, "updated_at": now}
     if payload.status == "printed":
@@ -645,6 +804,7 @@ async def update_rfid_print_job_status(
         if not existing:
             raise HTTPException(status_code=404, detail="Print job not found")
         if existing.get("status") == payload.status:
+            await _sync_print_job_to_stock(existing, current_user["username"])
             return {"job": _public_mongo_document(existing)}
         raise HTTPException(status_code=409, detail="Print job is not in printing state")
 
@@ -656,6 +816,8 @@ async def update_rfid_print_job_status(
                 "reconciled_by_job_id": job_id,
             }},
         )
+
+    await _sync_print_job_to_stock(job, current_user["username"])
 
     await create_audit_log(
         action={
@@ -728,11 +890,32 @@ async def verify_and_save_rfid(
             detail=f"RFID EPC does not match expected EPC for tag {tag_number}",
         )
 
-    tid = str(payload.rfid_tid or "").strip()
-    if len(tid) > 256:
-        raise HTTPException(status_code=400, detail="RFID TID is too long")
+    try:
+        tid = normalize_tid(
+            payload.rfid_tid,
+            required=bool(item.get("tag_workflow_required")),
+        ) or ""
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if item.get("tag_workflow_required"):
+        if item.get("tag_workflow_state") != "tag_printed":
+            raise HTTPException(
+                status_code=409,
+                detail="Wait for the printer to confirm the tag, then attach it to the product before scanning",
+            )
+        if not tid:
+            raise HTTPException(
+                status_code=400,
+                detail="TID is required to confirm the physical RFID chip attached to this product",
+            )
 
-    stored_tid = str(item.get("rfid_tid") or "").strip()
+    try:
+        stored_tid = normalize_tid(item.get("rfid_tid")) or ""
+    except ValueError:
+        raise HTTPException(
+            status_code=409,
+            detail="Stored RFID TID is invalid; repair the stock record before verification",
+        )
     if stored_tid and tid and stored_tid != tid:
         reprint = await database.db.print_jobs.find_one(
             {
@@ -774,6 +957,8 @@ async def verify_and_save_rfid(
     update_fields = {
         "rfid_epc": expected_epc,
         "rfid_encoded_at": now,
+        "tag_workflow_state": "attached_tallied",
+        "tag_verified_at": now,
         "last_modified": now,
         "modified_by": current_user["username"],
     }
@@ -994,6 +1179,7 @@ async def get_stock_stats(
 ):
     """Get stock statistics summary"""
     pipeline = [
+        {"$match": {"deleted_at": None}},
         {
             "$group": {
                 "_id": "$status",
@@ -1007,6 +1193,7 @@ async def get_stock_stats(
 
     # Get category breakdown
     category_pipeline = [
+        {"$match": {"deleted_at": None}},
         {
             "$group": {
                 "_id": "$category",
@@ -1021,11 +1208,29 @@ async def get_stock_stats(
     category_stats = await database.db.stock_items.aggregate(category_pipeline).to_list(10)
 
     # Total counts
-    total_items = await database.db.stock_items.count_documents({"status": StockStatus.IN_STOCK.value})
+    total_items = await database.db.stock_items.count_documents({
+        "deleted_at": None,
+        "status": StockStatus.IN_STOCK.value,
+    })
+    ready_items = await database.db.stock_items.count_documents({
+        "deleted_at": None,
+        "status": StockStatus.IN_STOCK.value,
+        "$or": [
+            {"tag_workflow_required": {"$ne": True}},
+            {"tag_workflow_state": "attached_tallied"},
+        ],
+    })
+    tag_pending_items = await database.db.stock_items.count_documents({
+        "deleted_at": None,
+        "tag_workflow_required": True,
+        "tag_workflow_state": {"$ne": "attached_tallied"},
+    })
     total_weight = sum(s.get("total_weight", 0) for s in status_stats if s["_id"] == StockStatus.IN_STOCK.value)
 
     return {
         "total_items_in_stock": total_items,
+        "ready_items_in_stock": ready_items,
+        "tag_pending_items": tag_pending_items,
         "total_weight_grams": total_weight,
         "by_status": status_stats,
         "by_category": category_stats

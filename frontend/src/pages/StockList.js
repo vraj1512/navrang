@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search, Plus, RefreshCw, Package, Printer, Trash2, Pencil } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Tag, Trash2 } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -34,13 +34,30 @@ const STATUS_COLORS = {
 };
 
 function fmtWeight(g) {
-  if (g === null || g === undefined || g === '') return '—';
+  if (g === null || g === undefined || g === '') return '-';
   return `${Number(g).toFixed(3)}g`;
 }
 
-function canPrintRfid(item) {
-  return !['sold', 'melted'].includes(item.status) && !item.invoice_id && !item.deleted_at;
+function tagWorkflowState(item) {
+  if (item.tag_workflow_state) return item.tag_workflow_state;
+  if (item.rfid_epc && item.rfid_tid) return 'attached_tallied';
+  return 'product_added';
 }
+
+function canPrintRfid(item) {
+  if (['sold', 'melted'].includes(item.status) || item.invoice_id || item.deleted_at) return false;
+  return ['product_added', 'print_failed'].includes(tagWorkflowState(item));
+}
+
+const TAG_WORKFLOW = {
+  product_added: { label: 'Product added. Tag not printed.', className: 'text-amber-800', Icon: Tag },
+  print_queued: { label: 'Tag queued for printing', className: 'text-blue-700', Icon: Printer },
+  printing: { label: 'Printer is writing the tag', className: 'text-blue-700', Icon: Printer },
+  tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-amber-800', Icon: ScanLine },
+  print_failed: { label: 'Tag print failed', className: 'text-red-700', Icon: AlertTriangle },
+  print_unknown: { label: 'Printer result uncertain', className: 'text-red-700', Icon: AlertTriangle },
+  attached_tallied: { label: 'Tag attached and tallied', className: 'text-green-700', Icon: CheckCircle2 },
+};
 
 export default function StockList() {
   const navigate = useNavigate();
@@ -54,6 +71,7 @@ export default function StockList() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -66,6 +84,7 @@ export default function StockList() {
       params.set('page_size', '20');
       if (statusFilter) params.set('status', statusFilter);
       if (locationFilter) params.set('location', locationFilter);
+      if (tagFilter) params.set('tag_workflow', tagFilter);
       if (search.trim()) params.set('search', search.trim());
       const res = await get(`/stock?${params.toString()}`);
       const data = res.data || res;
@@ -79,11 +98,11 @@ export default function StockList() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, locationFilter, search]);
+  }, [page, statusFilter, locationFilter, tagFilter, search]);
 
   useEffect(() => { load(); }, [load]);
 
-  // stats are cheap + independent of filters — load once
+  // Stats are cheap and independent of filters, so load them once.
   useEffect(() => {
     get('/stock/stats/summary')
       .then((res) => setStats(res.data || res))
@@ -107,6 +126,7 @@ export default function StockList() {
       const data = res.data || res;
       if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
       toast.success('RFID tag queued for printer. Scan after printing to verify.');
+      load();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not queue RFID tag');
     } finally {
@@ -167,16 +187,20 @@ export default function StockList() {
 
         {/* Stats */}
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">In-stock items</div>
-              <div className="text-xl font-semibold">{stats.total_items_in_stock ?? '—'}</div>
+              <div className="text-xs text-gray-500">Ready for sale</div>
+              <div className="text-xl font-semibold text-green-700">{stats.ready_items_in_stock ?? stats.total_items_in_stock ?? '-'}</div>
             </div>
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">In-stock weight</div>
-              <div className="text-xl font-semibold">{fmtWeight(stats.total_weight_grams)}</div>
+              <div className="text-xs text-gray-500">Tag work pending</div>
+              <div className="text-xl font-semibold text-amber-700">{stats.tag_pending_items ?? '-'}</div>
             </div>
-            <div className="bg-white border rounded-lg p-3 col-span-2 md:col-span-1">
+            <div className="bg-white border rounded-lg p-3">
+              <div className="text-xs text-gray-500">All in-stock records</div>
+              <div className="text-xl font-semibold">{stats.total_items_in_stock ?? '-'}</div>
+            </div>
+            <div className="bg-white border rounded-lg p-3">
               <div className="text-xs text-gray-500">Showing</div>
               <div className="text-xl font-semibold">{total} matches</div>
             </div>
@@ -210,6 +234,15 @@ export default function StockList() {
             <option value="">All locations</option>
             {LOCATION_OPTIONS.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
+          <select
+            value={tagFilter}
+            onChange={(e) => { setPage(1); setTagFilter(e.target.value); }}
+            className="bg-white border rounded-lg px-2 py-2 text-sm"
+          >
+            <option value="">All tag stages</option>
+            <option value="pending">Needs tag work</option>
+            <option value="complete">Attached and tallied</option>
+          </select>
         </div>
 
         {/* List */}
@@ -219,7 +252,11 @@ export default function StockList() {
           <div className="text-center text-gray-400 py-10">No items found.</div>
         ) : (
           <div className="space-y-2">
-            {items.map((it) => (
+            {items.map((it) => {
+              const tagState = tagWorkflowState(it);
+              const tagWorkflow = TAG_WORKFLOW[tagState] || TAG_WORKFLOW.product_added;
+              const TagIcon = tagWorkflow.Icon;
+              return (
               <div key={it.id} className="bg-white border rounded-lg p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -236,20 +273,25 @@ export default function StockList() {
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}
                     </div>
-                    <div className={`text-[11px] mt-1 ${it.rfid_epc ? 'text-green-700' : (canPrintRfid(it) ? 'text-amber-700' : 'text-gray-500')}`}>
-                      {it.rfid_epc ? 'RFID encoded' : (canPrintRfid(it) ? 'RFID pending' : 'RFID unavailable')}
+                    <div className={`text-xs mt-1.5 flex items-center gap-1.5 ${tagWorkflow.className}`}>
+                      <TagIcon size={14} /> {tagWorkflow.label}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => printLabel(it.tag_number)}
-                      disabled={printingTags.has(it.tag_number) || !canPrintRfid(it) || !!it.rfid_epc}
+                      disabled={printingTags.has(it.tag_number) || !canPrintRfid(it)}
                       className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 disabled:opacity-40"
                       title={it.rfid_epc ? 'Use Edit to reprint this RFID tag' : 'Print RFID tag'}
                       aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
                     >
                       <Printer size={15} />
                     </button>
+                    {tagState === 'tag_printed' && (
+                      <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-amber-50 text-amber-700" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
+                        <ScanLine size={16} />
+                      </button>
+                    )}
                     <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
                       <Pencil size={15} />
                     </button>
@@ -270,7 +312,8 @@ export default function StockList() {
                   </select>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

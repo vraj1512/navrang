@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Save, Printer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -36,6 +36,22 @@ const Field = ({ label, children }) => (
 );
 const inputCls = 'mt-0.5 w-full border rounded-lg px-2 py-2 text-sm';
 
+const WORKFLOW_COPY = {
+  product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
+  print_queued: { label: 'Print queued', detail: 'Waiting for the tag printer', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
+  printing: { label: 'Printing tag', detail: 'Printer is writing the RFID chip', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
+  tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
+  print_failed: { label: 'Print failed', detail: 'Product is saved. Print the tag again.', tone: 'text-red-800 bg-red-50 border-red-200' },
+  print_unknown: { label: 'Print uncertain', detail: 'Inspect the printer before reprinting', tone: 'text-red-800 bg-red-50 border-red-200' },
+  attached_tallied: { label: 'Tag attached and tallied', detail: 'Product and RFID chip are linked', tone: 'text-green-800 bg-green-50 border-green-200' },
+};
+
+function workflowState(item) {
+  if (item.tag_workflow_state) return item.tag_workflow_state;
+  if (item.rfid_epc && item.rfid_tid) return 'attached_tallied';
+  return 'product_added';
+}
+
 export default function StockEntry() {
   const navigate = useNavigate();
   const { tagNumber } = useParams();
@@ -50,6 +66,7 @@ export default function StockEntry() {
   const [scannedTid, setScannedTid] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
+  const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -66,6 +83,29 @@ export default function StockEntry() {
       get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
     }
   }, [isEdit, tagNumber]);
+
+  useEffect(() => {
+    if (!isEdit || !['print_queued', 'printing'].includes(f.tag_workflow_state)) return undefined;
+    const timer = window.setInterval(() => {
+      get(`/stock/${tagNumber}`)
+        .then((res) => {
+          const item = res.data || res;
+          setF((current) => ({
+            ...current,
+            tag_workflow_required: item.tag_workflow_required,
+            tag_workflow_state: item.tag_workflow_state,
+            tag_print_job_id: item.tag_print_job_id,
+            tag_printed_at: item.tag_printed_at,
+            tag_verified_at: item.tag_verified_at,
+            rfid_epc: item.rfid_epc,
+            rfid_tid: item.rfid_tid,
+            rfid_encoded_at: item.rfid_encoded_at,
+          }));
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [isEdit, tagNumber, f.tag_workflow_state]);
 
   // numeric fields converted to numbers; empty → omit/0
   function buildPayload() {
@@ -101,10 +141,17 @@ export default function StockEntry() {
         toast.success(`Tag ${tagNumber} updated`);
         navigate('/stock');
       } else {
-        const res = await post('/stock', buildPayload());
+        const res = await post('/stock', buildPayload(), {
+          headers: { 'Idempotency-Key': createKeyRef.current },
+        });
         const created = res.data || res;
-        toast.success(`Created tag #${created.tag_number}`);
-        navigate('/stock');
+        try {
+          await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
+          toast.success(`Product added. Tag #${created.tag_number} sent to the printer.`);
+        } catch (printError) {
+          toast.error(`Product added as tag #${created.tag_number}, but printing was not queued.`);
+        }
+        navigate(`/stock/${created.tag_number}/edit`);
       }
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Save failed');
@@ -126,6 +173,7 @@ export default function StockEntry() {
       const res = await post('/stock/print-queue', payload);
       const data = res.data || res;
       if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
+      setF((current) => ({ ...current, tag_workflow_required: true, tag_workflow_state: 'print_queued' }));
       toast.success('RFID tag queued for printer. Scan after printing to verify.');
     } catch (e) {
       const detail = e?.response?.data?.detail || '';
@@ -140,6 +188,7 @@ export default function StockEntry() {
               force_reprint: true,
               reason: reason.trim(),
             });
+            setF((current) => ({ ...current, tag_workflow_required: true, tag_workflow_state: 'print_queued' }));
             toast.success('RFID reprint queued. Scan after printing to verify.');
           } catch (retryError) {
             toast.error(retryError?.response?.data?.detail || 'Could not queue RFID reprint');
@@ -208,6 +257,11 @@ export default function StockEntry() {
     return <AppLayout><div className="p-6 text-center text-gray-400">Loading…</div></AppLayout>;
   }
 
+  const tagState = workflowState(f);
+  const workflow = WORKFLOW_COPY[tagState] || WORKFLOW_COPY.product_added;
+  const canVerifyAttachedTag = tagState === 'tag_printed'
+    || (!f.tag_workflow_required && !f.rfid_epc);
+
   return (
     <AppLayout>
       <div className="max-w-2xl mx-auto px-3 pb-24">
@@ -220,6 +274,23 @@ export default function StockEntry() {
             {!isEdit && nextTag ? <span className="text-sm text-gray-400 font-normal"> → next tag #{nextTag}</span> : null}
           </h1>
         </div>
+
+        {isEdit && (
+          <section className={`mb-3 border rounded-lg p-3 ${workflow.tone}`} aria-label="RFID tag workflow">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-semibold text-sm">{workflow.label}</div>
+                <div className="text-xs mt-0.5">{workflow.detail}</div>
+              </div>
+              {tagState === 'attached_tallied' ? <CheckCircle2 size={20} /> : (tagState.includes('failed') || tagState.includes('unknown')) ? <AlertTriangle size={20} /> : <Tag size={20} />}
+            </div>
+            <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
+              <div className="flex items-center gap-1.5 font-medium"><PackageCheck size={15} /> Product added</div>
+              <div className={`flex items-center gap-1.5 ${['tag_printed', 'attached_tallied'].includes(tagState) ? 'font-medium' : 'opacity-55'}`}><Printer size={15} /> Tag printed</div>
+              <div className={`flex items-center gap-1.5 ${tagState === 'attached_tallied' ? 'font-medium' : 'opacity-55'}`}><ScanLine size={15} /> Attached and tallied</div>
+            </div>
+          </section>
+        )}
 
         <div className="bg-white border rounded-xl p-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -279,7 +350,7 @@ export default function StockEntry() {
               disabled={saving}
               className="flex items-center gap-1 bg-amber-600 text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
             >
-              <Save size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Create item')}
+              <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Create and print tag')}
             </button>
             {isEdit && (
               <button
@@ -287,7 +358,7 @@ export default function StockEntry() {
                 disabled={printing || ['sold', 'melted'].includes(f.status) || !!f.invoice_id || !!f.deleted_at}
                 className="flex items-center gap-1 border px-4 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50"
               >
-                <Printer size={16} /> {printing ? 'Queueing…' : (f.rfid_epc ? 'Reprint RFID tag' : 'Print RFID tag')}
+                <Printer size={16} /> {printing ? 'Queueing…' : (['tag_printed', 'attached_tallied'].includes(tagState) || f.rfid_epc ? 'Reprint RFID tag' : 'Print RFID tag')}
               </button>
             )}
           </div>
@@ -295,9 +366,13 @@ export default function StockEntry() {
           {isEdit && (
             <div className="border-t pt-4 mt-4 space-y-3">
               <div>
-                <div className="text-sm font-semibold">RFID scan verification</div>
+                <div className="text-sm font-semibold">Attach and tally RFID tag</div>
                 <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-green-700' : 'text-amber-700'}`}>
-                  {f.rfid_epc ? `Verified EPC: ${f.rfid_epc}` : 'RFID pending verification'}
+                  {tagState === 'attached_tallied'
+                    ? `Attached tag verified: ${f.rfid_epc}`
+                    : tagState === 'tag_printed'
+                      ? 'Stick the printed tag on this product, then scan the attached tag.'
+                      : 'Waiting for the printer to confirm the tag before attachment.'}
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -310,7 +385,7 @@ export default function StockEntry() {
                     autoComplete="off"
                   />
                 </Field>
-                <Field label="Scanned TID (optional)">
+                <Field label={f.tag_workflow_required ? 'Scanned TID *' : 'Scanned TID'}>
                   <input
                     className={`${inputCls} font-mono`}
                     value={scannedTid}
@@ -323,10 +398,10 @@ export default function StockEntry() {
               {verifyError && <div className="text-sm text-red-700">{verifyError}</div>}
               <button
                 onClick={verifyRfid}
-                disabled={verifying || !scannedEpc.trim()}
+                disabled={verifying || !canVerifyAttachedTag || !scannedEpc.trim() || (f.tag_workflow_required && !scannedTid.trim())}
                 className="bg-green-700 text-white px-4 py-2.5 rounded-lg hover:bg-green-800 disabled:opacity-50"
               >
-                {verifying ? 'Verifying…' : 'Verify scanned RFID'}
+                {verifying ? 'Verifying…' : 'Confirm attached tag'}
               </button>
             </div>
           )}
