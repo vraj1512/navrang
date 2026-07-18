@@ -5,7 +5,7 @@ Design based on STOCK_BARCODE_DESIGN.md - February 2026
 """
 
 from pydantic import BaseModel, Field
-from typing import List, Optional, Literal
+from typing import Any, Dict, List, Optional, Literal
 from datetime import datetime
 from enum import Enum
 
@@ -42,6 +42,28 @@ class StockLocation(str, Enum):
     OTHER = "other"
 
 
+TagWorkflowState = Literal[
+    "product_added",
+    "print_queued",
+    "printing",
+    "tag_printed",
+    "print_failed",
+    "print_unknown",
+    "attached_tallied",
+]
+
+
+class StockAddon(BaseModel):
+    """A fixed addon carried with a stock piece and copied into POS."""
+
+    addon_type: str
+    label: str = ""
+    quantity: int = Field(1, ge=0)
+    weight: float = Field(0.0, ge=0)
+    rate: float = Field(0.0, ge=0)
+    amount: float = Field(0.0, ge=0)
+
+
 class StockItemBase(BaseModel):
     """Base fields for stock item"""
 
@@ -49,6 +71,8 @@ class StockItemBase(BaseModel):
     item_name: str = Field(..., description="Product name e.g. '22K Necklace Set with Ruby'")
     category: str = Field(..., description="Primary category e.g. 'Necklace Set'")
     subcategory: Optional[str] = Field(None, description="Subcategory e.g. 'Wedding Collection'")
+    metal: Literal["Gold", "Silver"] = Field("Gold", description="Physical metal family")
+    piece_count: int = Field(1, ge=1, description="Pieces grouped under this physical tag")
 
     # Gold Details
     purity: str = Field(..., description="Gold purity e.g. '22K', '18K', '20K'")
@@ -63,14 +87,18 @@ class StockItemBase(BaseModel):
     # Gold rate is NOT stored here. It is fetched live at POS (today's rate).
     making_code: str = Field(..., description="Making charge code e.g. 'AJ9.5', 'SK800'")
     making_charges: float = Field(0.0, ge=0, description="Making charge amount (per gram / flat / % — see making_code)")
+    making_charge_type: Literal["Fixed", "/g", "%"] = Field("Fixed", description="POS making charge calculation method")
+    making_charge_rate: float = Field(0.0, ge=0, description="POS making charge rate in the selected method")
+    wastage_percent: float = Field(0.0, ge=0, description="Supplier wastage percentage retained for valuation")
     diamond_charges: float = Field(0.0, ge=0, description="Diamond setting charges")
     rhodium_charges: float = Field(0.0, ge=0, description="Rhodium plating charges")
     hallmark_charges: float = Field(0.0, ge=0, description="BIS hallmarking charges")
     other_charges: float = Field(0.0, ge=0, description="Any other charges")
     other_charges_desc: Optional[str] = Field(None, description="Description of other charges")
+    addons: List[StockAddon] = Field(default_factory=list, description="Detailed fixed addons copied into POS")
 
     # Hallmark
-    huid: Optional[str] = Field(None, max_length=10, description="Hallmark Unique ID")
+    huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs")
     has_bis_hallmark: bool = Field(False, description="Whether BIS hallmarked")
 
     # Size (if applicable)
@@ -113,6 +141,14 @@ class StockItem(StockItemBase):
     rfid_tid: Optional[str] = Field(None, description="Factory-burned TID read back from chip after encode. Used for anti-counterfeit scan at POS.")
     rfid_encoded_at: Optional[str] = Field(None, description="IST timestamp of last successful RFID encode")
 
+    # Independent operational workflow. This must not be mixed with the jewellery
+    # lifecycle status above (hallmark, in-stock, sold, and so on).
+    tag_workflow_required: bool = Field(False, description="Whether this item must complete the RFID tag workflow before it is ready")
+    tag_workflow_state: Optional[TagWorkflowState] = Field(None, description="Current product-to-physical-tag workflow stage")
+    tag_print_job_id: Optional[str] = Field(None, description="Most recent RFID print job")
+    tag_printed_at: Optional[str] = Field(None, description="Printer-confirmed tag completion time")
+    tag_verified_at: Optional[str] = Field(None, description="Time the attached tag was physically scanned and verified")
+
     # Sale Info (populated when sold)
     invoice_id: Optional[str] = Field(None, description="Invoice number when sold")
     invoice_date: Optional[str] = Field(None, description="Date of sale")
@@ -124,6 +160,7 @@ class StockItem(StockItemBase):
     entered_by: str = Field(..., description="User who entered this item")
     last_modified: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
     modified_by: Optional[str] = Field(None)
+    migration_source: Optional[Dict[str, Any]] = Field(None, description="Traceability for one-time legacy imports")
 
     class Config:
         json_schema_extra = {
@@ -176,6 +213,8 @@ class StockItemUpdate(BaseModel):
     item_name: Optional[str] = None
     category: Optional[str] = None
     subcategory: Optional[str] = None
+    metal: Optional[Literal["Gold", "Silver"]] = None
+    piece_count: Optional[int] = None
     purity: Optional[str] = None
     touch: Optional[str] = None
     gross_weight_grams: Optional[float] = None
@@ -185,11 +224,15 @@ class StockItemUpdate(BaseModel):
     net_weight_grams: Optional[float] = None
     making_code: Optional[str] = None
     making_charges: Optional[float] = None
+    making_charge_type: Optional[Literal["Fixed", "/g", "%"]] = None
+    making_charge_rate: Optional[float] = None
+    wastage_percent: Optional[float] = None
     diamond_charges: Optional[float] = None
     rhodium_charges: Optional[float] = None
     hallmark_charges: Optional[float] = None
     other_charges: Optional[float] = None
     other_charges_desc: Optional[str] = None
+    addons: Optional[List[StockAddon]] = None
     huid: Optional[str] = None
     has_bis_hallmark: Optional[bool] = None
     size: Optional[str] = None
