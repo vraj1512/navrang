@@ -121,6 +121,9 @@ class Config:
     # Set to empty string to disable IE1 access entirely.
     IE1_FIRM_HASH: str = os.getenv('IE1_FIRM_HASH', '')
 
+    # ============ TUFTECH API PROXY (admin credit dashboard) ============
+    TUFTECH_API_KEY: str = os.getenv('TUFTECH_API_KEY', '')
+
     # ============ AI / RAG ============
     # OpenAI API key — used for embeddings (text-embedding-3-small) and voice/vision AI.
     OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')
