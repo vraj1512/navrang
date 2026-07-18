@@ -11,7 +11,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NavrangScanner"
         android:usesCleartextTraffic="false">
-        <uses-library android:name="com.seuic.uhf" android:required="true" />
+        <uses-library android:name="com.seuic.uhf" android:required="false" />
         <meta-data android:name="com.navrang.rfidscanner.SEUIC_APPROVED_REGION" android:value="${seuicApprovedRegion}" />
         <meta-data android:name="com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM" android:value="${seuicVerificationPower}" />
         <meta-data android:name="com.navrang.rfidscanner.SEUIC_TID_LENGTH_BYTES" android:value="${seuicTidByteLength}" />
