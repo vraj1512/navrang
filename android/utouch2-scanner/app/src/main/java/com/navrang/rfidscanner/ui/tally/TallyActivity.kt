@@ -21,6 +21,8 @@ import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 class TallyActivity : AppCompatActivity() {
@@ -32,6 +34,7 @@ class TallyActivity : AppCompatActivity() {
     private var pendingCreateName: String? = null
     private var pendingCreateLocation: String? = null
     private var pendingCreateKey: String? = null
+    private var scannerOwnerToken = 0L
     private val recoveryPrefs by lazy {
         getSharedPreferences("tally_recovery", MODE_PRIVATE)
     }
@@ -44,15 +47,13 @@ class TallyActivity : AppCompatActivity() {
             ?: recoveryPrefs.getString(STATE_TALLY_ID, null)
         pendingBatchId = savedInstanceState?.getString(STATE_BATCH_ID)
             ?: recoveryPrefs.getString(STATE_BATCH_ID, null)
-        val epcs = savedInstanceState?.getStringArrayList(STATE_BATCH_EPCS)
-            ?: recoveryPrefs.getString(STATE_BATCH_EPCS, null)
-                ?.split('|')?.filter(String::isNotBlank)
-            ?: emptyList()
-        val tids = savedInstanceState?.getStringArrayList(STATE_BATCH_TIDS)
-            ?: recoveryPrefs.getString(STATE_BATCH_TIDS, null)
-                ?.split('|')?.filter(String::isNotBlank)
-            ?: emptyList()
-        pendingReads = epcs.zip(tids).map { (epc, tid) -> RfidTagRead(epc, tid) }
+        val savedEpcs = savedInstanceState?.getStringArrayList(STATE_BATCH_EPCS)
+        val savedTids = savedInstanceState?.getStringArrayList(STATE_BATCH_TIDS)
+        pendingReads = if (savedEpcs != null && savedTids != null) {
+            savedEpcs.zip(savedTids).map { (epc, tid) -> RfidTagRead(epc, tid) }
+        } else {
+            restorePendingReads()
+        }
         pendingCreateName = savedInstanceState?.getString(STATE_CREATE_NAME)
         pendingCreateLocation = savedInstanceState?.getString(STATE_CREATE_LOCATION)
         pendingCreateKey = savedInstanceState?.getString(STATE_CREATE_KEY)
@@ -175,6 +176,11 @@ class TallyActivity : AppCompatActivity() {
             binding.scanButton.busy(false)
             return
         }
+        runCatching { persistPendingBatch(current.id) }.onFailure {
+            binding.status.text = it.message
+            binding.scanButton.busy(false)
+            return
+        }
         binding.scanButton.busy(true)
         binding.scanButton.text = "Saving ${reads.size} tag(s)…"
         lifecycleScope.launch {
@@ -244,19 +250,43 @@ class TallyActivity : AppCompatActivity() {
 
     private fun persistPendingBatch(tallyId: String) {
         pendingTallyId = tallyId
-        recoveryPrefs.edit()
+        val readsJson = JSONArray().apply {
+            pendingReads.forEach { read ->
+                put(JSONObject().put("epc", read.epc).put("tid", read.tid))
+            }
+        }.toString()
+        val persisted = recoveryPrefs.edit()
             .putString(STATE_TALLY_ID, tallyId)
             .putString(STATE_BATCH_ID, pendingBatchId)
-            .putString(STATE_BATCH_EPCS, pendingReads.joinToString("|") { it.epc })
-            .putString(STATE_BATCH_TIDS, pendingReads.joinToString("|") { it.tid })
-            .apply()
+            .putString(STATE_BATCH_READS, readsJson)
+            .commit()
+        if (!persisted) {
+            pendingTallyId = null
+            pendingBatchId = null
+            pendingReads = emptyList()
+            throw IllegalStateException("Could not durably save the tally batch. Nothing was sent to ERP.")
+        }
+    }
+
+    private fun restorePendingReads(): List<RfidTagRead> {
+        val raw = recoveryPrefs.getString(STATE_BATCH_READS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            List(array.length()) { index ->
+                val row = array.getJSONObject(index)
+                RfidTagRead(row.getString("epc"), row.optString("tid", ""))
+            }
+        }.getOrElse {
+            recoveryPrefs.edit().clear().commit()
+            emptyList()
+        }
     }
 
     private fun clearPendingBatch() {
         pendingTallyId = null
         pendingBatchId = null
         pendingReads = emptyList()
-        recoveryPrefs.edit().clear().apply()
+        recoveryPrefs.edit().clear().commit()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -272,14 +302,17 @@ class TallyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        val ownerToken = scannerOwnerToken
+        container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { container.scanner.stop() }
-            runCatching { container.scanner.close() }
+            runCatching { container.scanner.stop(ownerToken) }
+            runCatching { container.scanner.close(ownerToken) }
         }
     }
 
     override fun onStart() {
         super.onStart()
+        scannerOwnerToken = container.scanner.arm()
         requireScannerSession()
     }
 
@@ -293,6 +326,7 @@ class TallyActivity : AppCompatActivity() {
         private const val STATE_BATCH_ID = "pending_batch_id"
         private const val STATE_BATCH_EPCS = "pending_batch_epcs"
         private const val STATE_BATCH_TIDS = "pending_batch_tids"
+        private const val STATE_BATCH_READS = "pending_batch_reads"
         private const val STATE_CREATE_NAME = "pending_create_name"
         private const val STATE_CREATE_LOCATION = "pending_create_location"
         private const val STATE_CREATE_KEY = "pending_create_key"

@@ -6,19 +6,36 @@ import java.util.ArrayDeque
 class FakeUhfScanner(reads: Iterable<RfidTagRead> = emptyList()) : UhfScanner {
     private val pendingReads = ArrayDeque<RfidTagRead>().apply { reads.forEach(::addLast) }
     private var ready = false
+    private var armed = true
+    private var ownerToken = 0L
 
     fun enqueue(read: RfidTagRead) {
         pendingReads.addLast(read)
     }
 
     override suspend fun open(): ScannerStatus {
+        if (!armed) throw ScannerException.Unavailable("Fake scanner session is not active")
         ready = true
         return status()
     }
 
-    override suspend fun stop() = Unit
+    override fun arm(): Long {
+        ownerToken += 1
+        armed = true
+        return ownerToken
+    }
 
-    override suspend fun close() {
+    override fun disarm(ownerToken: Long) {
+        if (ownerToken == this.ownerToken) armed = false
+    }
+
+    override suspend fun stop(ownerToken: Long?) {
+        if (ownerToken == null || ownerToken == this.ownerToken) armed = false
+    }
+
+    override suspend fun close(ownerToken: Long?) {
+        if (ownerToken != null && ownerToken != this.ownerToken) return
+        armed = false
         ready = false
     }
 
@@ -30,12 +47,12 @@ class FakeUhfScanner(reads: Iterable<RfidTagRead> = emptyList()) : UhfScanner {
     )
 
     override suspend fun scanSingle(timeoutMillis: Long): RfidTagRead {
-        if (!ready) throw ScannerException.Unavailable("Fake scanner is not open")
+        if (!ready || !armed) throw ScannerException.Unavailable("Fake scanner is not open")
         return pendingReads.pollFirst() ?: throw ScannerException.NoTag()
     }
 
     override suspend fun scanBatch(durationMillis: Long): List<RfidTagRead> {
-        if (!ready) throw ScannerException.Unavailable("Fake scanner is not open")
+        if (!ready || !armed) throw ScannerException.Unavailable("Fake scanner is not open")
         return buildList { while (pendingReads.isNotEmpty()) add(pendingReads.removeFirst()) }
     }
 }

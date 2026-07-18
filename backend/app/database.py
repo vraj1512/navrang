@@ -492,7 +492,7 @@ async def create_database_indexes():
             [("status", 1), ("purity", 1)],
             name="idx_stock_items_status_purity"
         )
-        await safe_create_index(
+        if not await safe_create_index(
             db.stock_items,
             [
                 ("location", 1),
@@ -503,7 +503,8 @@ async def create_database_indexes():
                 ("rfid_tid", 1),
             ],
             name="idx_stock_items_tally_eligibility",
-        )
+        ):
+            critical_index_failures.append("idx_stock_items_tally_eligibility")
 
         # RFID label print queue. The compound index supports atomic oldest-job claims.
         await safe_create_index(db.print_jobs, "id", unique=True, name="idx_print_jobs_id")

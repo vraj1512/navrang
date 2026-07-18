@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Navrang UTouch2 Scanner</title>
+  <style>
+    :root {
+      --paper: #fffdf9;
+      --surface: #ffffff;
+      --ink: #24211f;
+      --muted: #6e6863;
+      --line: #d8d1cb;
+      --maroon: #7a1f2b;
+      --maroon-dark: #5c1520;
+      --gold: #a47b35;
+      --green: #197341;
+      --green-soft: #e9f5ee;
+      --amber: #a85f00;
+      --amber-soft: #fff4df;
+      --red: #b42318;
+      --red-soft: #fff0ed;
+      --space: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e9e7e3;
+      color: var(--ink);
+      font-family: Inter, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 360px));
+      gap: 48px;
+      justify-content: center;
+      padding: 48px;
+    }
+    .screen {
+      width: 360px;
+      height: 760px;
+      overflow: hidden;
+      background: var(--paper);
+      border: 1px solid #bbb6b0;
+      border-radius: 8px;
+      box-shadow: 0 14px 34px rgba(36, 33, 31, .12);
+      display: flex;
+      flex-direction: column;
+    }
+    .statusbar {
+      height: 28px;
+      padding: 8px 18px 0;
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .appbar {
+      min-height: 64px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .appbar h1 { margin: 0; font-size: 20px; font-weight: 750; }
+    .appbar p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .back {
+      width: 42px;
+      height: 42px;
+      border: 0;
+      background: transparent;
+      color: var(--maroon);
+      font-size: 26px;
+      padding: 0;
+    }
+    .content { padding: 20px; overflow: hidden; flex: 1; }
+    .scroll { overflow-y: auto; }
+    .brand-rule { width: 44px; height: 2px; background: var(--gold); margin: 18px 0; }
+    .eyebrow { color: var(--maroon); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    h2 { margin: 8px 0; font-size: 27px; line-height: 1.18; }
+    h3 { margin: 0; font-size: 16px; }
+    p { line-height: 1.45; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .label { display: block; margin: 16px 0 7px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .input {
+      min-height: 52px;
+      width: 100%;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 16px;
+    }
+    .button {
+      width: 100%;
+      min-height: 52px;
+      border: 1px solid var(--maroon);
+      border-radius: 6px;
+      padding: 13px 16px;
+      background: var(--maroon);
+      color: white;
+      font-size: 15px;
+      font-weight: 750;
+      margin-top: 12px;
+    }
+    .button.secondary { background: transparent; color: var(--maroon); }
+    .button.dark { background: var(--ink); border-color: var(--ink); }
+    .button.danger { background: transparent; color: var(--red); border-color: var(--red); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .section {
+      border-top: 1px solid var(--line);
+      padding: 16px 0;
+    }
+    .section:first-child { border-top: 0; }
+    .task {
+      display: grid;
+      grid-template-columns: 44px 1fr 22px;
+      align-items: center;
+      gap: 13px;
+      min-height: 88px;
+      border-bottom: 1px solid var(--line);
+    }
+    .task-icon {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font-size: 20px;
+      color: var(--maroon);
+    }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 20px; }
+    .step { height: 4px; background: var(--line); }
+    .step.done { background: var(--green); }
+    .step.active { background: var(--amber); }
+    .state {
+      border-left: 4px solid var(--amber);
+      background: var(--amber-soft);
+      padding: 14px;
+      margin: 14px 0;
+    }
+    .state.good { border-color: var(--green); background: var(--green-soft); }
+    .state.bad { border-color: var(--red); background: var(--red-soft); }
+    .mono {
+      font-family: "Roboto Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      letter-spacing: 0;
+    }
+    .kv { display: grid; grid-template-columns: 104px 1fr; gap: 8px; margin-top: 9px; font-size: 13px; }
+    .kv span:first-child { color: var(--muted); }
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); border-left: 1px solid var(--line); margin: 16px 0; }
+    .metric { padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .metric strong { display: block; font-size: 25px; }
+    .metric span { color: var(--muted); font-size: 11px; }
+    .progress { height: 8px; background: #e1ddd8; margin: 10px 0 6px; }
+    .progress > div { width: 78%; height: 100%; background: var(--green); }
+    .list-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .list-row strong { font-size: 14px; }
+    .pill { padding: 4px 7px; border-radius: 4px; font-size: 10px; font-weight: 800; background: var(--green-soft); color: var(--green); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-grid .input { min-height: 48px; font-size: 14px; }
+    .form-heading { margin: 18px 0 4px; color: var(--maroon); font-size: 11px; font-weight: 850; text-transform: uppercase; }
+    .footer { padding: 12px 20px 18px; border-top: 1px solid var(--line); background: var(--paper); }
+    .center { text-align: center; }
+    .success-mark {
+      width: 70px; height: 70px; margin: 18px auto; border-radius: 50%;
+      display: grid; place-items: center; color: white; background: var(--green); font-size: 34px;
+    }
+    .error-mark {
+      width: 58px; height: 58px; margin: 14px auto; border: 2px solid var(--red); border-radius: 50%;
+      display: grid; place-items: center; color: var(--red); font-size: 28px; font-weight: 800;
+    }
+    @media (max-width: 430px) {
+      .board { display: block; padding: 0; }
+      .screen { width: 100vw; height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+      .screen:not(:target):not(:first-child) { display: none; }
+    }
+  </style>
+</head>
+<body>
+<main class="board">
+  <article class="screen" id="login" data-screen="login">
+    <div class="statusbar"><span>9:41</span><span>UTouch2 · Wi-Fi</span></div>
+    <div class="content">
+      <div style="margin-top:80px" class="eyebrow">Navrang Jewellers</div>
+      <div class="brand-rule"></div>
+      <h2>Stock operations</h2>
+      <p class="muted">Sign in with your ERP staff account. RFID actions are recorded against your user.</p>
+      <label class="label">Username</label><div class="input">vraj</div>
+      <label class="label">Password</label><div class="input">••••••••••••</div>
+      <button class="button">Sign in securely</button>
+      <div class="state" style="margin-top:22px"><strong>UTouch2 detected</strong><div class="small muted">OEM UHF library available · Radio remains off until a task starts</div></div>
+    </div>
+    <div class="footer small muted center">Live ERP · HTTPS · Session expires automatically</div>
+  </article>
+
+  <article class="screen" id="home" data-screen="home">
+    <div class="statusbar"><span>9:42</span><span>UTouch2 · 88%</span></div>
+    <div class="appbar"><div><h1>Stock operations</h1><p>Vraj · Admin</p></div></div>
+    <div class="content">
+      <div class="state good"><strong>Device ready</strong><div class="small">ERP online · UHF region approved · 10 dBm verification power</div></div>
+      <div class="task"><div class="task-icon">◎</div><div><h3>Verify RFID tag</h3><div class="small muted">Confirm a printed tag before ERP marks it encoded</div></div><div>›</div></div>
+      <div class="task"><div class="task-icon">≡</div><div><h3>Stock tally</h3><div class="small muted">Count a location against a frozen ERP snapshot</div></div><div>›</div></div>
+      <div class="task"><div class="task-icon">＋</div><div><h3>Add stock item</h3><div class="small muted">Create, print once, then verify the new item</div></div><div>›</div></div>
+      <p class="small muted" style="margin-top:28px">One operation runs at a time. Tally scans never change stock records.</p>
+    </div>
+    <div class="footer"><button class="button secondary">Sign out</button></div>
+  </article>
+
+  <article class="screen" id="verify" data-screen="verify">
+    <div class="statusbar"><span>9:43</span><span>UHF ready</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Verify RFID</h1><p>Step 1 of 4 · Select item</p></div></div>
+    <div class="content">
+      <div class="steps"><div class="step active"></div><div class="step"></div><div class="step"></div><div class="step"></div></div>
+      <label class="label">Visible tag number</label><div class="input">14001</div>
+      <button class="button secondary">Load from ERP</button>
+      <div class="section" style="margin-top:20px">
+        <div class="row"><h3>22K Necklace Set</h3><span class="pill">IN STOCK</span></div>
+        <div class="kv"><span>Tag</span><strong>14001</strong><span>Gross weight</span><strong>15.550 g</strong><span>Location</span><strong>Showroom · A-15</strong></div>
+      </div>
+      <div class="state"><strong>Expected EPC</strong><div class="mono" style="margin-top:6px">0000000000000000000036B1</div><div class="small muted" style="margin-top:6px">Place only this item near the antenna.</div></div>
+    </div>
+    <div class="footer"><button class="button dark">Scan exactly one tag</button></div>
+  </article>
+
+  <article class="screen" id="matched" data-screen="matched">
+    <div class="statusbar"><span>9:44</span><span>UHF active</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Verify RFID</h1><p>Step 3 of 4 · Match confirmed</p></div></div>
+    <div class="content">
+      <div class="steps"><div class="step done"></div><div class="step done"></div><div class="step active"></div><div class="step"></div></div>
+      <div class="state good"><strong>One tag matched</strong><div class="small">Hardware read completed. ERP save is still pending.</div></div>
+      <div class="section"><span class="label">Expected EPC</span><div class="mono">0000000000000000000036B1</div><span class="label">Observed EPC</span><div class="mono" style="color:var(--green)">0000000000000000000036B1</div><span class="label">Observed TID</span><div class="mono">E28068940000500A7B3C2D11</div></div>
+      <div class="section small"><div class="row"><span class="muted">PC + EPC source</span><strong>Validated</strong></div><div class="row" style="margin-top:10px"><span class="muted">Proof lifetime</span><strong>4:57 remaining</strong></div></div>
+    </div>
+    <div class="footer"><button class="button">Save verified tag to ERP</button><button class="button secondary">Discard this read</button></div>
+  </article>
+
+  <article class="screen" id="verified" data-screen="verified">
+    <div class="statusbar"><span>9:45</span><span>ERP online</span></div>
+    <div class="appbar"><div><h1>Verification complete</h1><p>Server confirmed</p></div></div>
+    <div class="content center">
+      <div class="success-mark">✓</div>
+      <h2>Tag 14001 verified</h2>
+      <p class="muted">The ERP stored the observed EPC and TID. This item is now marked RFID encoded.</p>
+      <div class="section" style="text-align:left;margin-top:24px"><div class="kv"><span>Item</span><strong>22K Necklace Set</strong><span>EPC</span><strong class="mono">…0036B1</strong><span>Verified by</span><strong>Vraj</strong><span>Time</span><strong>18 Jul · 9:45</strong></div></div>
+      <div class="state good" style="text-align:left"><strong>Safe to continue</strong><div class="small">Remove this item before scanning another tag.</div></div>
+    </div>
+    <div class="footer"><button class="button">Verify next item</button><button class="button secondary">Return home</button></div>
+  </article>
+
+  <article class="screen" id="tally" data-screen="tally">
+    <div class="statusbar"><span>10:18</span><span>Auto-saved now</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Showroom tally</h1><p>Frozen snapshot · 245 expected</p></div></div>
+    <div class="content">
+      <div class="row"><strong>191 of 245 scanned</strong><span class="small" style="color:var(--green)">78%</span></div>
+      <div class="progress"><div></div></div>
+      <div class="metric-grid"><div class="metric"><strong>191</strong><span>Present</span></div><div class="metric"><strong style="color:var(--amber)">54</strong><span>Remaining</span></div><div class="metric"><strong style="color:var(--red)">2</strong><span>Unexpected</span></div><div class="metric"><strong>7</strong><span>Duplicate reads</span></div></div>
+      <div class="section"><div class="row"><h3>By purity</h3><span class="small muted">Scanned / expected</span></div><div class="list-row row"><span>22K</span><strong>145 / 150</strong></div><div class="list-row row"><span>18K</span><strong>28 / 35</strong></div><div class="list-row row"><span>20K</span><strong>18 / 20</strong></div></div>
+      <div class="state"><strong>Last read · Tag 14001</strong><div class="small">22K Necklace Set · 15.550 g · Showroom A-15</div></div>
+    </div>
+    <div class="footer"><button class="button dark">Scan batch</button><button class="button secondary">Pause tally</button></div>
+  </article>
+
+  <article class="screen" id="variance" data-screen="variance">
+    <div class="statusbar"><span>11:52</span><span>Tally completed</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Variance report</h1><p>Showroom · 18 Jul 2026</p></div></div>
+    <div class="content">
+      <div class="state bad"><strong>7 items missing</strong><div class="small">238 of 245 expected items were physically read. Stock records were not changed.</div></div>
+      <div class="row"><h3>Missing from scan</h3><span class="small muted">Review in ERP</span></div>
+      <div class="list-row"><div class="row"><strong>14017 · 22K Necklace</strong><span style="color:var(--red)">15.450 g</span></div><div class="small muted">Showroom · A-12 · Reserved</div></div>
+      <div class="list-row"><div class="row"><strong>14048 · 18K Pendant</strong><span style="color:var(--red)">8.500 g</span></div><div class="small muted">Showroom · B-04 · In stock</div></div>
+      <div class="list-row"><div class="row"><strong>14102 · 22K Ring</strong><span style="color:var(--red)">5.200 g</span></div><div class="small muted">Showroom · C-11 · In stock</div></div>
+      <p class="small muted">Four more items are available in the live ERP report. Investigate late billing, movement, or a missed scan before escalating.</p>
+    </div>
+    <div class="footer"><button class="button">Open saved tally report</button><button class="button secondary">Return home</button></div>
+  </article>
+
+  <article class="screen" id="add" data-screen="add">
+    <div class="statusbar"><span>12:08</span><span>Draft not saved</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Add stock item</h1><p>Create in live ERP</p></div></div>
+    <div class="content scroll">
+      <div class="form-heading">Item</div>
+      <div class="input">22K Necklace Set</div>
+      <div class="form-grid" style="margin-top:10px"><div class="input">Necklace Set</div><div class="input">Wedding</div><div class="input">22K</div><div class="input">916</div></div>
+      <div class="form-heading">Weights · grams</div>
+      <div class="form-grid"><div class="input">Gross · 15.550</div><div class="input">Less · 0.100</div><div class="input">Package · 0.000</div><div class="input">Ghat · 0.000</div></div>
+      <div class="state good"><div class="row"><span>Calculated net weight</span><strong>15.450 g</strong></div></div>
+      <div class="form-heading">Making and hallmark</div>
+      <div class="form-grid"><div class="input">Code · AJ9.5</div><div class="input">Making · 10519</div><div class="input">HUID · ABC123</div><div class="input">BIS · Yes</div></div>
+      <div class="form-heading">Location and supplier</div>
+      <div class="form-grid"><div class="input">Showroom</div><div class="input">Shelf · A-15</div><div class="input">Supplier · SUP001</div><div class="input">Batch · JUL-18</div></div>
+      <p class="small muted">The ERP assigns the next tag atomically. Gold rate and selling price are calculated later at POS.</p>
+    </div>
+    <div class="footer"><button class="button">Create item in ERP</button></div>
+  </article>
+
+  <article class="screen" id="blocked" data-screen="blocked">
+    <div class="statusbar"><span>12:14</span><span style="color:var(--red)">UHF blocked</span></div>
+    <div class="appbar"><button class="back">‹</button><div><h1>Cannot start scanner</h1><p>Hardware safety gate</p></div></div>
+    <div class="content center">
+      <div class="error-mark">!</div>
+      <h2>Region is not approved</h2>
+      <p class="muted">The device radio is disabled because its configured UHF region does not match the approved deployment setting.</p>
+      <div class="state bad" style="text-align:left"><div class="kv"><span>Configured</span><strong>Unconfigured</strong><span>Device reports</span><strong>ETSI</strong><span>Power</span><strong>Radio off</strong></div></div>
+      <p class="small muted">Do not select FCC. Ask the administrator to install a build signed with the vendor-confirmed India region.</p>
+    </div>
+    <div class="footer"><button class="button secondary">Return home</button></div>
+  </article>
+</main>
+</body>
+</html>

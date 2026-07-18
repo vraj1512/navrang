@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 class VerifyActivity : AppCompatActivity() {
     private lateinit var binding: ActivityVerifyBinding
     private var selectedTag: Long? = null
+    private var scannerOwnerToken = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,14 +100,17 @@ class VerifyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        val ownerToken = scannerOwnerToken
+        container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { container.scanner.stop() }
-            runCatching { container.scanner.close() }
+            runCatching { container.scanner.stop(ownerToken) }
+            runCatching { container.scanner.close(ownerToken) }
         }
     }
 
     override fun onStart() {
         super.onStart()
+        scannerOwnerToken = container.scanner.arm()
         requireScannerSession()
     }
 

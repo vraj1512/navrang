@@ -36,7 +36,7 @@ class StockRepository(private val api: NavrangApi) {
                 }
                 item
             }
-            if (refreshed.tagWorkflowState == "tag_printed") {
+            if (refreshed.tagWorkflowState in setOf("print_queued", "printing", "tag_printed")) {
                 CreatedStockResult(refreshed, printQueued = true)
             } else {
                 CreatedStockResult(refreshed, printQueued = false, printError = error)
