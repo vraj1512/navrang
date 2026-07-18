@@ -1,0 +1,60 @@
+const RATE_FIELDS = {
+  '24K': 'rate_24k',
+  '22K': 'rate_22k',
+  '20K': 'rate_20k',
+  '18K': 'rate_18k',
+  '14K': 'rate_14k',
+};
+
+const num = value => {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+function aggregateAddons(stock) {
+  if (Array.isArray(stock.addons) && stock.addons.length) {
+    return stock.addons.map(addon => ({
+      addon_type: addon.addon_type || 'Other',
+      label: addon.label || addon.addon_type || 'Other',
+      quantity: Number.parseInt(addon.quantity, 10) || 1,
+      weight: num(addon.weight),
+      rate: num(addon.rate),
+      amount: num(addon.amount),
+    }));
+  }
+
+  return [
+    ['Diamond', stock.diamond_charges],
+    ['Rhodium', stock.rhodium_charges],
+    ['Hallmark', stock.hallmark_charges],
+    ['Other', stock.other_charges],
+  ].filter(([, amount]) => num(amount) > 0).map(([addonType, amount]) => ({
+    addon_type: addonType,
+    label: addonType === 'Other' ? (stock.other_charges_desc || addonType) : addonType,
+    quantity: 1,
+    weight: 0,
+    rate: num(amount),
+    amount: num(amount),
+  }));
+}
+
+export function stockToPosFields(stock, scannedTag, goldRates) {
+  const purity = stock.purity || '22K';
+  const rateField = RATE_FIELDS[purity];
+  const liveRate = rateField && goldRates ? goldRates[rateField] : null;
+
+  return {
+    description: stock.item_name || stock.product_name || '',
+    sub_description: stock.subcategory || '',
+    purity,
+    gross_weight: stock.gross_weight_grams ?? stock.gross_weight ?? '',
+    less_weight: stock.less_weight_grams ?? stock.stone_weight_grams ?? stock.less_weight ?? '',
+    net_weight: stock.net_weight_grams ?? stock.net_weight ?? '',
+    huid: stock.huid || '',
+    barcode: String(stock.tag_number ?? stock.id ?? scannedTag),
+    metal_rate: liveRate != null ? String(liveRate) : '',
+    making_charge_type: stock.making_charge_type || 'Fixed',
+    making_charge_rate: String(stock.making_charge_rate ?? stock.making_charges ?? ''),
+    addons: aggregateAddons(stock),
+  };
+}

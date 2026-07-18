@@ -17,6 +17,7 @@ import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
+import { stockToPosFields } from '../utils/stockToPosItem';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -419,7 +420,8 @@ export default function POS() {
     e.preventDefault(); if (!barcode.trim() || scanning) return;
     setScanning(true);
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') }, taxMode)]); toast.success('Added from stock');
+      const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]); toast.success('Added from stock');
     } catch (err) {
       if (err?.response?.status === 404) {
         toast.error('Barcode not found in stock');

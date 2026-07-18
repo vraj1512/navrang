@@ -15,6 +15,7 @@ import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
+import { stockToPosFields } from '../utils/stockToPosItem';
 
 /*
  * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
@@ -751,7 +752,8 @@ export default function POSNew() {
     setScanning(true); setScanMsg(null);
     try {
       const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, description: s.item_name || s.product_name || '', purity: s.purity || '22K', gross_weight: s.gross_weight_grams || s.gross_weight || '', less_weight: s.stone_weight_grams || s.less_weight || '', net_weight: s.net_weight_grams || s.net_weight || '', hsn: s.hsn || '7113', huid: s.huid || '', barcode: s.barcode || barcode.trim(), metal_rate: s.gold_rate_per_gram ? String(s.gold_rate_per_gram) : (s.metal_rate || '') }, taxMode)]);
+      const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]);
       setScanMsg({ ok: true, text: 'Added from stock' }); toast.success('Added from stock');
     } catch (err) {
       if (err?.response?.status === 404) { setScanMsg({ ok: false, text: `Tag ${barcode.trim()} not found in stock` }); toast.error('Barcode not found in stock'); }
