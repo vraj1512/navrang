@@ -47,14 +47,14 @@ Do not produce or install a live-use APK until all of these are recorded:
 2. The device-reported region exactly matches that approved string. FCC must be rejected.
 3. One isolated tag returns four PC hex characters plus the expected 24-character EPC.
 4. Bank-2 TID length is confirmed for the delivered UCODE U9 tags and is stable across repeated reads.
-5. Zero-tag and two-tag verification attempts are rejected without changing ERP stock.
+5. Zero-tag and two-tag verification attempts are rejected without changing ERP stock. The two-tag test must include different EPCs and, if test media permits, the same EPC programmed onto two chips with different TIDs.
 6. Five printed test tags pass print, attach, EPC scan, TID read, proof consumption, and ERP save 5/5.
-7. A tally batch reads several tags, deduplicates them, verifies every TID, survives an identical network retry, and displays missing/unexpected variance.
+7. After gates 1-6 pass, build a controlled batch-test APK with `SEUIC_BATCH_TALLY_ENABLED=true`. Confirm that one tally batch reads several tags, deduplicates them, verifies every TID, survives an identical network retry, and displays complete missing/unexpected variance.
 8. The hardware trigger key contract is observed on the real UTouch2 or confirmed by SEUIC; until then, on-screen scan controls remain authoritative.
 9. Backend uniqueness preflight confirms no duplicate `tag_number`, non-empty `rfid_epc`, non-empty `rfid_tid`, or stock-create idempotency keys.
 10. The owner explicitly approves production deployment after reviewing the five-tag evidence.
 
-Only after gates 1-10 pass may a separately built APK set `SEUIC_BATCH_TALLY_ENABLED=true`. Never change region or power in application code; the adapter verifies the existing device configuration and fails closed.
+Only the controlled gate-7 build and the final owner-approved build may set `SEUIC_BATCH_TALLY_ENABLED=true`. The application never changes the regulatory region. It temporarily sets the vendor-confirmed low scan power, verifies the readback, and restores the prior power when the scanner session closes.
 
 ## Current artifact
 

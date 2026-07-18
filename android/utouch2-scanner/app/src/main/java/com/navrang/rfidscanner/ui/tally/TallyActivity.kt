@@ -26,19 +26,32 @@ import java.util.UUID
 class TallyActivity : AppCompatActivity() {
     private lateinit var binding: ActivityTallyBinding
     private var tally: StockTallyDto? = null
+    private var pendingTallyId: String? = null
     private var pendingBatchId: String? = null
     private var pendingReads: List<RfidTagRead> = emptyList()
     private var pendingCreateName: String? = null
     private var pendingCreateLocation: String? = null
     private var pendingCreateKey: String? = null
+    private val recoveryPrefs by lazy {
+        getSharedPreferences("tally_recovery", MODE_PRIVATE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityTallyBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        pendingTallyId = savedInstanceState?.getString(STATE_TALLY_ID)
+            ?: recoveryPrefs.getString(STATE_TALLY_ID, null)
         pendingBatchId = savedInstanceState?.getString(STATE_BATCH_ID)
-        val epcs = savedInstanceState?.getStringArrayList(STATE_BATCH_EPCS).orEmpty()
-        val tids = savedInstanceState?.getStringArrayList(STATE_BATCH_TIDS).orEmpty()
+            ?: recoveryPrefs.getString(STATE_BATCH_ID, null)
+        val epcs = savedInstanceState?.getStringArrayList(STATE_BATCH_EPCS)
+            ?: recoveryPrefs.getString(STATE_BATCH_EPCS, null)
+                ?.split('|')?.filter(String::isNotBlank)
+            ?: emptyList()
+        val tids = savedInstanceState?.getStringArrayList(STATE_BATCH_TIDS)
+            ?: recoveryPrefs.getString(STATE_BATCH_TIDS, null)
+                ?.split('|')?.filter(String::isNotBlank)
+            ?: emptyList()
         pendingReads = epcs.zip(tids).map { (epc, tid) -> RfidTagRead(epc, tid) }
         pendingCreateName = savedInstanceState?.getString(STATE_CREATE_NAME)
         pendingCreateLocation = savedInstanceState?.getString(STATE_CREATE_LOCATION)
@@ -56,6 +69,10 @@ class TallyActivity : AppCompatActivity() {
     }
 
     private fun loadTallies() {
+        pendingTallyId?.let {
+            resume(it)
+            return
+        }
         binding.resumeButton.busy(true)
         lifecycleScope.launch {
             runCatching { container.tallyRepository.list() }
@@ -140,6 +157,7 @@ class TallyActivity : AppCompatActivity() {
                 }
                 pendingBatchId = UUID.randomUUID().toString()
                 pendingReads = reads
+                persistPendingBatch(current.id)
             }.onSuccess { savePendingBatch() }.onFailure {
                 binding.status.text = "No tally batch was saved."
                 binding.scanButton.busy(false)
@@ -152,13 +170,17 @@ class TallyActivity : AppCompatActivity() {
         val current = tally ?: return
         val batchId = pendingBatchId ?: return
         val reads = pendingReads
+        if (pendingTallyId != current.id) {
+            binding.status.text = "Saved batch belongs to tally ${pendingTallyId ?: "unknown"}. Resume that tally first."
+            binding.scanButton.busy(false)
+            return
+        }
         binding.scanButton.busy(true)
         binding.scanButton.text = "Saving ${reads.size} tag(s)…"
         lifecycleScope.launch {
             runCatching { container.tallyRepository.saveBatch(current.id, reads, batchId) }
                 .onSuccess {
-                    pendingBatchId = null
-                    pendingReads = emptyList()
+                    clearPendingBatch()
                     binding.scanButton.text = "Scan area and save batch"
                     render(it)
                 }.onFailure {
@@ -166,8 +188,7 @@ class TallyActivity : AppCompatActivity() {
                         binding.status.text = "Save result uncertain. Retry the same saved batch."
                         binding.scanButton.text = "Retry saved batch"
                     } else {
-                        pendingBatchId = null
-                        pendingReads = emptyList()
+                        clearPendingBatch()
                         binding.scanButton.text = "Scan area and save batch"
                     }
                     showError(it)
@@ -198,7 +219,7 @@ class TallyActivity : AppCompatActivity() {
         binding.status.text = value?.status?.replace('_', ' ')?.uppercase() ?: "Create or resume a tally"
         val active = value?.status in setOf("active", "in_progress")
         binding.scanButton.isEnabled = active
-        binding.completeButton.isEnabled = active
+        binding.completeButton.isEnabled = active && pendingBatchId == null
         binding.reportDetails.text = value?.let(::formatReport).orEmpty()
     }
 
@@ -208,22 +229,39 @@ class TallyActivity : AppCompatActivity() {
         lines += "Duplicates: ${value.counts.duplicate}  Invalid: ${value.counts.invalid}"
         if (value.missingItems.isNotEmpty()) {
             lines += "\nMISSING"
-            value.missingItems.take(25).forEach { item ->
+            value.missingItems.forEach { item ->
                 lines += "#${item.tagNumber} · ${item.itemName} · ${item.purity} · ${item.shelf ?: item.location}"
             }
-            if (value.missingItems.size > 25) lines += "+${value.missingItems.size - 25} more in ERP report"
         }
         if (value.unexpectedReads.isNotEmpty()) {
             lines += "\nUNEXPECTED"
-            value.unexpectedReads.take(15).forEach { read ->
+            value.unexpectedReads.forEach { read ->
                 lines += "${read.decodedTagNumber ?: read.epc} · ${read.reason.replace('_', ' ')}"
             }
         }
         return lines.joinToString("\n")
     }
 
+    private fun persistPendingBatch(tallyId: String) {
+        pendingTallyId = tallyId
+        recoveryPrefs.edit()
+            .putString(STATE_TALLY_ID, tallyId)
+            .putString(STATE_BATCH_ID, pendingBatchId)
+            .putString(STATE_BATCH_EPCS, pendingReads.joinToString("|") { it.epc })
+            .putString(STATE_BATCH_TIDS, pendingReads.joinToString("|") { it.tid })
+            .apply()
+    }
+
+    private fun clearPendingBatch() {
+        pendingTallyId = null
+        pendingBatchId = null
+        pendingReads = emptyList()
+        recoveryPrefs.edit().clear().apply()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(STATE_TALLY_ID, pendingTallyId)
         outState.putString(STATE_BATCH_ID, pendingBatchId)
         outState.putStringArrayList(STATE_BATCH_EPCS, ArrayList(pendingReads.map { it.epc }))
         outState.putStringArrayList(STATE_BATCH_TIDS, ArrayList(pendingReads.map { it.tid }))
@@ -251,6 +289,7 @@ class TallyActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val STATE_TALLY_ID = "pending_tally_id"
         private const val STATE_BATCH_ID = "pending_batch_id"
         private const val STATE_BATCH_EPCS = "pending_batch_epcs"
         private const val STATE_BATCH_TIDS = "pending_batch_tids"

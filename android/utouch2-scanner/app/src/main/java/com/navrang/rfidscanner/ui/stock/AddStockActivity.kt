@@ -1,6 +1,7 @@
 package com.navrang.rfidscanner.ui.stock
 
 import android.content.Intent
+import android.app.AlertDialog
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -41,7 +42,7 @@ class AddStockActivity : AppCompatActivity() {
         binding.location.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("showroom", "vault", "karigar", "other"))
         binding.metal.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("Gold", "Silver"))
+            listOf("Gold"))
         binding.makingChargeType.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("Fixed", "/g", "%"))
         listOf(binding.grossWeight, binding.lessWeight, binding.packagingWeight, binding.meltingGhat).forEach { it.watch { updateNet() } }
@@ -95,8 +96,20 @@ class AddStockActivity : AppCompatActivity() {
                 .onSuccess { item ->
                     createdTag = item.tagNumber
                     createdItem = item
-                    binding.error.text = "Recovered created tag #${item.tagNumber}. Printing still needs confirmation."
-                    binding.createButton.text = "Queue print for #${item.tagNumber}"
+                    when (item.tagWorkflowState) {
+                        "tag_printed" -> {
+                            binding.error.text = "Recovered tag #${item.tagNumber}. The printer confirmed it; attach the tag before verification."
+                            binding.createButton.text = "Continue to verify #${item.tagNumber}"
+                        }
+                        "print_unknown" -> {
+                            binding.error.text = "Printer delivery for #${item.tagNumber} is uncertain. Inspect the printer before requesting a reasoned reprint."
+                            binding.createButton.text = "Reasoned reprint for #${item.tagNumber}"
+                        }
+                        else -> {
+                            binding.error.text = "Recovered created tag #${item.tagNumber}. Printing still needs confirmation."
+                            binding.createButton.text = "Queue print for #${item.tagNumber}"
+                        }
+                    }
                 }.onFailure { failure ->
                     if (failure !is HttpException || failure.code() != 404) {
                         binding.error.text = "Could not check the previous stock operation. ${failure.userMessage()}"
@@ -110,10 +123,51 @@ class AddStockActivity : AppCompatActivity() {
             recoverPendingCreation()
             return
         }
+        if (item.tagWorkflowState == "tag_printed") {
+            continueToVerification(item)
+            return
+        }
+        if (item.tagWorkflowState == "print_unknown") {
+            promptReasonedReprint(item)
+            return
+        }
+        queuePrint(item)
+    }
+
+    private fun promptReasonedReprint(item: StockItemDto) {
+        val input = EditText(this).apply { hint = "Reason after physical printer inspection" }
+        AlertDialog.Builder(this)
+            .setTitle("Reprint uncertain tag?")
+            .setMessage("First check whether a label already printed. Reprinting writes the EPC again and requires a reason.")
+            .setView(input)
+            .setPositiveButton("Reprint") { _, _ ->
+                val reason = input.text?.toString().orEmpty().trim()
+                if (reason.isBlank()) {
+                    binding.error.text = "A reprint reason is required."
+                } else {
+                    queuePrint(item, forceReprint = true, reason = reason)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun queuePrint(
+        item: StockItemDto,
+        forceReprint: Boolean = false,
+        reason: String? = null,
+    ) {
         binding.createButton.busy(true)
         lifecycleScope.launch {
-            val result = container.stockRepository.queue(item)
-            if (result.printQueued) continueToVerification(item)
+            val result = runCatching {
+                container.stockRepository.queue(item, forceReprint, reason)
+            }.getOrElse {
+                binding.createButton.busy(false)
+                showError(it)
+                return@launch
+            }
+            createdItem = result.item
+            if (result.printQueued) continueToVerification(result.item)
             else {
                 binding.error.text = "Printing was not queued: ${result.printError?.userMessage()}"
                 binding.createButton.text = "Retry print for #${item.tagNumber}"
@@ -151,6 +205,7 @@ class AddStockActivity : AppCompatActivity() {
         val rhodium = nonNegative(binding.rhodiumCharges, "Rhodium charges")
         val hallmark = nonNegative(binding.hallmarkCharges, "Hallmark charges")
         val other = nonNegative(binding.otherCharges, "Other charges")
+        val makingRate = nonNegative(binding.makingChargeRate, "Making value")
         fixedAddon("Diamond", diamond)
         fixedAddon("Rhodium", rhodium)
         fixedAddon("Hallmark", hallmark)
@@ -171,7 +226,7 @@ class AddStockActivity : AppCompatActivity() {
             itemName = required(binding.itemName, "Item name"), category = required(binding.category, "Category"),
             subcategory = optional(binding.subcategory), purity = required(binding.purity, "Purity"), touch = required(binding.touch, "Touch"),
             grossWeightGrams = gross, lessWeightGrams = less, packagingWeightGrams = packaging, meltingGhatGrams = melting, netWeightGrams = net,
-            makingCode = required(binding.makingCode, "Making code"), makingCharges = nonNegative(binding.makingCharges, "Making charges"),
+            makingCode = required(binding.makingCode, "Making code"), makingCharges = makingRate,
             diamondCharges = diamond, rhodiumCharges = rhodium,
             hallmarkCharges = hallmark, otherCharges = other,
             otherChargesDesc = optional(binding.otherChargesDesc), huid = optional(binding.huid), hasBisHallmark = binding.hasBisHallmark.isChecked,
@@ -181,7 +236,7 @@ class AddStockActivity : AppCompatActivity() {
             metal = binding.metal.selectedItem.toString(),
             pieceCount = pieceCount,
             makingChargeType = binding.makingChargeType.selectedItem.toString(),
-            makingChargeRate = nonNegative(binding.makingChargeRate, "Making charge rate"),
+            makingChargeRate = makingRate,
             wastagePercent = nonNegative(binding.wastagePercent, "Wastage percent"),
             addons = addons,
         )

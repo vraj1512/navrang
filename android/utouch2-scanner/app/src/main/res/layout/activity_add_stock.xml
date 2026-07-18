@@ -23,9 +23,8 @@
 
   <TextView style="@style/Text.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CHARGES"/>
   <EditText android:id="@+id/making_code" style="@style/Input" android:hint="Making code *"/>
-  <EditText android:id="@+id/making_charges" style="@style/Input" android:hint="Making charges" android:inputType="numberDecimal"/>
   <Spinner android:id="@+id/making_charge_type" style="@style/Input"/>
-  <EditText android:id="@+id/making_charge_rate" style="@style/Input" android:hint="Making charge rate" android:inputType="numberDecimal"/>
+  <EditText android:id="@+id/making_charge_rate" style="@style/Input" android:hint="Making value (fixed, per gram, or %)" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/wastage_percent" style="@style/Input" android:hint="Wastage %" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/diamond_charges" style="@style/Input" android:hint="Diamond charges" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/rhodium_charges" style="@style/Input" android:hint="Rhodium charges" android:inputType="numberDecimal"/>

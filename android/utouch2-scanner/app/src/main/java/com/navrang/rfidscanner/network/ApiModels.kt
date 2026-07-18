@@ -78,7 +78,12 @@ data class StockCreateRequest(
     @Json(name = "wastage_percent") val wastagePercent: Double = 0.0,
     val addons: List<StockAddonRequest> = emptyList(),
 )
-data class PrintQueueRequest(@Json(name = "tag_number") val tagNumber: Long, val copies: Int = 1)
+data class PrintQueueRequest(
+    @Json(name = "tag_number") val tagNumber: Long,
+    val copies: Int = 1,
+    @Json(name = "force_reprint") val forceReprint: Boolean = false,
+    val reason: String? = null,
+)
 data class PrintJobDto(val id: String, val status: String, @Json(name = "tag_number") val tagNumber: Long)
 data class PrintQueueResponse(val job: PrintJobDto, @Json(name = "already_queued") val alreadyQueued: Boolean = false)
 
