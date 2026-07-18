@@ -3,7 +3,7 @@ import importlib.util
 import os
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -24,6 +24,7 @@ from app.models.stock import (
     RfidScanRequest,
     RfidVerifyRequest,
     StockItem,
+    StockItemCreate,
     StockItemUpdate,
 )
 
@@ -63,6 +64,125 @@ def stock_item(tag_number=14001, **overrides):
     }
     values.update(overrides)
     return StockItem(**values).model_dump()
+
+
+def stock_create(**overrides):
+    values = {
+        "item_name": "Test Ring",
+        "category": "Ring",
+        "purity": "22K",
+        "touch": "916",
+        "gross_weight_grams": 5.125,
+        "making_code": "AJ9.5",
+    }
+    values.update(overrides)
+    return StockItemCreate(**values)
+
+
+def request_with_idempotency(key):
+    return SimpleNamespace(headers={"Idempotency-Key": key}, client=None)
+
+
+def test_stock_create_replays_exact_idempotent_result_without_allocating_tag(monkeypatch):
+    payload = stock_create()
+    existing = stock_item(14001)
+    existing.update({
+        "entered_by_id": "user-1",
+        "creation_idempotency_key": "stock-create-0001",
+        "creation_payload_hash": stock._stock_create_payload_hash(payload),
+    })
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=existing),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=stock_items))
+    allocate_tag = AsyncMock()
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", allocate_tag)
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(stock.create_stock_item(
+        request_with_idempotency("stock-create-0001"),
+        payload,
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result.tag_number == 14001
+    stock_items.find_one.assert_awaited_once_with({
+        "entered_by_id": "user-1",
+        "creation_idempotency_key": "stock-create-0001",
+    })
+    allocate_tag.assert_not_awaited()
+    stock_items.insert_one.assert_not_awaited()
+
+
+def test_stock_create_rejects_reused_key_with_different_payload(monkeypatch):
+    payload = stock_create(item_name="Replacement Ring")
+    original_payload = stock_create(item_name="Original Ring")
+    existing = stock_item(14001, item_name="Original Ring")
+    existing.update({
+        "entered_by_id": "user-1",
+        "creation_idempotency_key": "stock-create-0002",
+        "creation_payload_hash": stock._stock_create_payload_hash(original_payload),
+    })
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value=existing))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=stock_items))
+    allocate_tag = AsyncMock()
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", allocate_tag)
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.create_stock_item(
+            request_with_idempotency("stock-create-0002"),
+            payload,
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    allocate_tag.assert_not_awaited()
+
+
+def test_stock_create_recovers_winner_after_idempotency_index_race(monkeypatch):
+    payload = stock_create()
+    winner = stock_item(14001)
+    winner.update({
+        "entered_by_id": "user-1",
+        "creation_idempotency_key": "stock-create-0003",
+        "creation_payload_hash": stock._stock_create_payload_hash(payload),
+    })
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(side_effect=[None, winner]),
+        insert_one=AsyncMock(side_effect=stock.DuplicateKeyError("duplicate operation")),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=stock_items))
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14002))
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    result = asyncio.run(stock.create_stock_item(
+        request_with_idempotency("stock-create-0003"),
+        payload,
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result.tag_number == 14001
+    assert stock_items.find_one.await_count == 2
+    audit.assert_not_awaited()
+
+
+def test_stock_create_recovery_is_scoped_to_current_creator(monkeypatch):
+    existing = stock_item(14001)
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value=existing))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=stock_items))
+
+    result = asyncio.run(stock.get_stock_by_idempotency_key(
+        "stock-create-0004",
+        current_user={"id": "user-2", "username": "other-user"},
+    ))
+
+    assert result.tag_number == 14001
+    stock_items.find_one.assert_awaited_once_with({
+        "entered_by_id": "user-2",
+        "creation_idempotency_key": "stock-create-0004",
+    })
 
 
 def test_epc_round_trip_and_validation():
@@ -129,6 +249,29 @@ def test_scan_classifies_exact_duplicate_unexpected_and_invalid(monkeypatch):
     proof_collection.insert_many.assert_awaited_once()
 
 
+def test_scan_classifies_96_bit_epc_without_querying_out_of_range_mongo_int(monkeypatch):
+    huge_epc = "F" * 24
+    collection = SimpleNamespace(find=Mock(return_value=AsyncCursor([])))
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=SimpleNamespace()),
+    )
+
+    result = asyncio.run(stock.scan_rfid_tags(
+        RfidScanRequest(epcs=[huge_epc]),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "tester"},
+    ))
+
+    assert collection.find.call_args.args[0] == {"tag_number": {"$in": []}}
+    assert result["unexpected"] == [{
+        "epc": huge_epc,
+        "decoded_tag_number": None,
+        "reason": "Decoded tag number is outside the ERP database range",
+    }]
+
+
 def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
     item = stock_item(14001)
     collection = SimpleNamespace(
@@ -169,6 +312,8 @@ def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
     assert set(update["$set"]) == {
         "rfid_epc",
         "rfid_encoded_at",
+        "tag_workflow_state",
+        "tag_verified_at",
         "last_modified",
         "modified_by",
     }
@@ -229,13 +374,18 @@ def test_generic_stock_update_cannot_bypass_rfid_verification(monkeypatch):
     collection.update_one.assert_not_awaited()
 
 
-def test_print_status_retry_is_idempotent_and_does_not_touch_stock(monkeypatch):
+def test_print_status_retry_is_idempotent_and_keeps_stock_workflow_in_sync(monkeypatch):
     printed_job = {"id": "job-1", "tag_number": 14001, "status": "printed", "active": False}
     print_jobs = SimpleNamespace(
         find_one_and_update=AsyncMock(return_value=None),
         find_one=AsyncMock(return_value=printed_job),
     )
-    monkeypatch.setattr(stock.database, "db", SimpleNamespace(print_jobs=print_jobs))
+    stock_items = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(print_jobs=print_jobs, stock_items=stock_items),
+    )
 
     result = asyncio.run(
         stock.update_rfid_print_job_status(
@@ -247,6 +397,54 @@ def test_print_status_retry_is_idempotent_and_does_not_touch_stock(monkeypatch):
     )
 
     assert result["job"]["status"] == "printed"
+    stock_items.update_one.assert_awaited_once()
+    workflow_update = stock_items.update_one.await_args.args[1]
+    assert workflow_update["$set"]["tag_workflow_state"] == "tag_printed"
+    assert workflow_update["$set"]["tag_workflow_required"] is True
+    assert workflow_update["$unset"] == {"tag_verified_at": ""}
+
+
+def test_required_workflow_cannot_verify_before_print_or_without_tid(monkeypatch):
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=stock_item(
+            14001,
+            tag_workflow_required=True,
+            tag_workflow_state="print_queued",
+        )),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as not_printed:
+        asyncio.run(stock.verify_and_save_rfid(
+            14001,
+            RfidVerifyRequest(
+                rfid_epc=stock.tag_number_to_epc(14001),
+                verification_token="x" * 32,
+                rfid_tid="E280A1",
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        ))
+    assert not_printed.value.status_code == 409
+
+    collection.find_one.return_value = stock_item(
+        14001,
+        tag_workflow_required=True,
+        tag_workflow_state="tag_printed",
+    )
+    with pytest.raises(stock.HTTPException) as no_tid:
+        asyncio.run(stock.verify_and_save_rfid(
+            14001,
+            RfidVerifyRequest(
+                rfid_epc=stock.tag_number_to_epc(14001),
+                verification_token="x" * 32,
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        ))
+    assert no_tid.value.status_code == 400
+    collection.find_one_and_update.assert_not_awaited()
 
 
 def test_claim_cancels_job_if_stock_became_ineligible(monkeypatch):

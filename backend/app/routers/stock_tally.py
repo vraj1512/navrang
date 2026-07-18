@@ -1,0 +1,674 @@
+"""Persistent, append-only RFID stock tally API."""
+
+import re
+import uuid
+import hashlib
+import json
+from collections import defaultdict
+from typing import Optional
+
+from bson import BSON
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
+
+from app import database
+from app.dependencies import require_inventory_read, require_inventory_write
+from app.models.stock_tally import (
+    StockTallyCreateRequest,
+    StockTallyDetail,
+    StockTallyListResponse,
+    StockTallyMutationResponse,
+    StockTallyScanBatchRequest,
+)
+from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now_isoformat
+
+
+router = APIRouter(prefix="/stock-tallies", tags=["Stock Tallies"])
+
+# Only sellable or customer-reserved pieces are expected at their recorded location.
+# Every other lifecycle state may intentionally be off-site or require separate handling.
+PHYSICALLY_EXPECTED_STATUSES = (
+    "in_stock",
+    "reserved",
+)
+ELIGIBILITY_RULE = (
+    "Frozen at creation from non-deleted, non-invoiced, RFID-verified stock in statuses "
+    "in_stock or reserved at the selected recorded location. Unattached or unverified tags are excluded."
+)
+MAX_SCAN_BATCHES = 100
+MAX_EXPECTED_ITEMS = 5000
+MAX_ERP_TAG_NUMBER = 2**63 - 1
+MAX_TALLY_DOCUMENT_BYTES = 12 * 1024 * 1024
+
+
+def _decoded_tag_number_for_api(epc: str) -> Optional[int]:
+    value = int(epc, 16)
+    return value if value <= MAX_ERP_TAG_NUMBER else None
+
+
+def _tag_number_to_epc(tag_number: int) -> str:
+    if tag_number < 0 or tag_number >= 2**96:
+        raise ValueError("Tag number is outside the 96-bit EPC range")
+    return format(tag_number, "024X")
+
+
+def _normalize_epc(value: str) -> str:
+    normalized = re.sub(r"\s+", "", str(value)).upper()
+    if not re.fullmatch(r"[0-9A-F]{24}", normalized):
+        raise ValueError("EPC must contain exactly 24 hexadecimal characters")
+    return normalized
+
+
+def _normalize_tid(value: object) -> str:
+    normalized = re.sub(r"\s+", "", str(value or "")).upper()
+    if normalized and not re.fullmatch(r"[0-9A-F]+", normalized):
+        raise ValueError("TID must contain hexadecimal characters only")
+    if len(normalized) % 2:
+        raise ValueError("TID must contain complete bytes")
+    return normalized
+
+
+def _payload_hash(value: dict) -> str:
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _bson_size(value: dict) -> int:
+    return len(BSON.encode(value))
+
+
+def _stock_query(location_scope: str) -> dict:
+    query = {
+        "deleted_at": None,
+        "invoice_id": None,
+        "status": {"$in": list(PHYSICALLY_EXPECTED_STATUSES)},
+        "rfid_epc": {"$type": "string", "$ne": ""},
+        "rfid_tid": {"$type": "string", "$ne": ""},
+    }
+    if location_scope != "all":
+        query["location"] = location_scope
+    else:
+        query["location"] = {"$in": ["showroom", "vault", "karigar", "other"]}
+    return query
+
+
+def _snapshot_item(item: dict) -> dict:
+    tag_number = int(item["tag_number"])
+    return {
+        "tag_number": tag_number,
+        "expected_epc": _tag_number_to_epc(tag_number),
+        "item_name": str(item.get("item_name") or "")[:160],
+        "category": str(item.get("category") or "")[:80],
+        "purity": str(item.get("purity") or "Unknown")[:20],
+        "location": str(item.get("location") or "other"),
+        "status": str(item.get("status") or ""),
+        "shelf": str(item["shelf"])[:100] if item.get("shelf") is not None else None,
+        "huid": str(item["huid"])[:100] if item.get("huid") is not None else None,
+        "rfid_encoded": bool(item.get("rfid_epc")),
+        # Kept in the frozen server-side snapshot for anti-clone tally checks.
+        # The response model deliberately does not expose it to clients.
+        "expected_tid": _normalize_tid(item.get("rfid_tid")) or None,
+    }
+
+
+def _normalize_batch(epcs: list[str]) -> tuple[list[str], list[dict]]:
+    reads = []
+    invalid = []
+    for raw_epc in epcs:
+        try:
+            reads.append(_normalize_epc(raw_epc))
+        except ValueError as exc:
+            invalid.append({"epc": str(raw_epc)[:128], "reason": str(exc)})
+    return reads, invalid
+
+
+def _breakdown(expected_items: list[dict], scanned_epcs: set[str], field: str) -> list[dict]:
+    grouped = defaultdict(lambda: {"expected": 0, "scanned": 0})
+    for item in expected_items:
+        value = str(item.get(field) or "Unknown")
+        grouped[value]["expected"] += 1
+        if item["expected_epc"] in scanned_epcs:
+            grouped[value]["scanned"] += 1
+    return [
+        {
+            "value": value,
+            "expected": values["expected"],
+            "scanned": values["scanned"],
+            "missing": values["expected"] - values["scanned"],
+        }
+        for value, values in sorted(grouped.items())
+    ]
+
+
+def build_tally_detail(document: dict) -> dict:
+    """Derive the complete report from the frozen snapshot and persisted raw batches."""
+    expected_items = document.get("expected_snapshot", [])
+    expected_by_epc = {item["expected_epc"]: item for item in expected_items}
+    seen_epcs = set()
+    scanned_epcs = set()
+    unexpected_by_epc = {}
+    duplicate_epcs = []
+    invalid_reads = []
+    duplicate_count = 0
+
+    for batch in document.get("scan_batches", []):
+        invalid_reads.extend(batch.get("invalid", []))
+        accepted_epcs = set(batch.get("accepted_reads", batch.get("reads", [])))
+        for unexpected in batch.get("unexpected", []):
+            unexpected_by_epc.setdefault(unexpected["epc"], unexpected)
+        for epc in batch.get("reads", []):
+            if epc in seen_epcs:
+                duplicate_count += 1
+                if epc not in duplicate_epcs:
+                    duplicate_epcs.append(epc)
+            else:
+                seen_epcs.add(epc)
+            if epc in accepted_epcs and epc in expected_by_epc:
+                scanned_epcs.add(epc)
+            elif epc not in expected_by_epc:
+                unexpected_by_epc.setdefault(epc, {
+                    "epc": epc,
+                    "decoded_tag_number": _decoded_tag_number_for_api(epc),
+                    "reason": "not_in_frozen_snapshot",
+                })
+
+    scanned_items = [item for item in expected_items if item["expected_epc"] in scanned_epcs]
+    missing_items = [item for item in expected_items if item["expected_epc"] not in scanned_epcs]
+    counts = {
+        "expected": len(expected_items),
+        "scanned": len(scanned_items),
+        "missing": len(missing_items),
+        "unexpected": len(unexpected_by_epc),
+        "duplicate": duplicate_count,
+        "invalid": len(invalid_reads),
+    }
+    return {
+        "id": document["id"],
+        "name": document["name"],
+        "location_scope": document["location_scope"],
+        "status": document["status"],
+        "eligibility_rule": document["eligibility_rule"],
+        "notes": document.get("notes"),
+        "expected_snapshot": expected_items,
+        "scanned_items": scanned_items,
+        "missing_items": missing_items,
+        "unexpected_reads": list(unexpected_by_epc.values()),
+        "invalid_reads": invalid_reads,
+        "duplicate_epcs": duplicate_epcs,
+        "counts": counts,
+        "breakdown": {
+            "purity": _breakdown(expected_items, scanned_epcs, "purity"),
+            "location": _breakdown(expected_items, scanned_epcs, "location"),
+        },
+        "scan_batch_count": len(document.get("scan_batches", [])),
+        "created_at": document["created_at"],
+        "created_by": document["created_by"],
+        "last_scanned_at": document.get("last_scanned_at"),
+        "completed_at": document.get("completed_at"),
+        "completed_by": document.get("completed_by"),
+    }
+
+
+def _summary(document: dict) -> dict:
+    if document.get("summary_counts"):
+        return {
+            "id": document["id"],
+            "name": document["name"],
+            "location_scope": document["location_scope"],
+            "status": document["status"],
+            "counts": document["summary_counts"],
+            "scan_batch_count": document.get("scan_batch_count", 0),
+            "created_at": document["created_at"],
+            "created_by": document["created_by"],
+            "completed_at": document.get("completed_at"),
+        }
+    detail = build_tally_detail(document)
+    return {key: detail[key] for key in (
+        "id", "name", "location_scope", "status", "counts", "scan_batch_count",
+        "created_at", "created_by", "completed_at",
+    )}
+
+
+@router.post("", response_model=StockTallyMutationResponse, status_code=201)
+async def create_stock_tally(
+    payload: StockTallyCreateRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    if payload.location_scope == "all":
+        raise HTTPException(status_code=400, detail="Choose one physical location per tally")
+    create_hash = _payload_hash({
+        "name": payload.name.strip(),
+        "location_scope": payload.location_scope,
+        "notes": payload.notes,
+    })
+    existing = await database.db.stock_tallies.find_one({
+        "created_by_id": current_user["id"],
+        "idempotency_key": payload.idempotency_key,
+    })
+    if existing:
+        if existing.get("idempotency_payload_hash") != create_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency key was reused with different tally details",
+            )
+        return {"session": build_tally_detail(existing), "idempotent_replay": True}
+
+    cursor = database.db.stock_items.find(
+        _stock_query(payload.location_scope),
+        {
+            "_id": 0,
+            "tag_number": 1,
+            "item_name": 1,
+            "category": 1,
+            "purity": 1,
+            "location": 1,
+            "status": 1,
+            "shelf": 1,
+            "huid": 1,
+            "rfid_epc": 1,
+            "rfid_tid": 1,
+        },
+    ).limit(MAX_EXPECTED_ITEMS + 1)
+    stock_items = [item async for item in cursor]
+    if len(stock_items) > MAX_EXPECTED_ITEMS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Location exceeds the {MAX_EXPECTED_ITEMS}-item tally safety limit",
+        )
+    try:
+        snapshot = sorted((_snapshot_item(item) for item in stock_items), key=lambda item: item["tag_number"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=f"Eligible stock contains an invalid tag number: {exc}") from exc
+    if len({item["expected_epc"] for item in snapshot}) != len(snapshot):
+        raise HTTPException(
+            status_code=409,
+            detail="Eligible stock contains duplicate tag numbers; tally was not created",
+        )
+
+    now = get_ist_now_isoformat()
+    document = {
+        "id": str(uuid.uuid4()),
+        "name": payload.name.strip(),
+        "location_scope": payload.location_scope,
+        "status": "active",
+        "eligibility_rule": ELIGIBILITY_RULE,
+        "notes": payload.notes,
+        "idempotency_key": payload.idempotency_key,
+        "idempotency_payload_hash": create_hash,
+        "created_by_id": current_user["id"],
+        "created_by": current_user["username"],
+        "created_at": now,
+        "expected_snapshot": snapshot,
+        "scan_batch_ids": [],
+        "scan_batches": [],
+        "scan_batch_count": 0,
+        "last_scanned_at": None,
+        "completed_at": None,
+        "completed_by": None,
+        "summary_counts": {
+            "expected": len(snapshot),
+            "scanned": 0,
+            "missing": len(snapshot),
+            "unexpected": 0,
+            "duplicate": 0,
+            "invalid": 0,
+        },
+    }
+    document["bson_bytes_estimate"] = _bson_size(document)
+    if document["bson_bytes_estimate"] > MAX_TALLY_DOCUMENT_BYTES:
+        raise HTTPException(
+            status_code=409,
+            detail="Tally snapshot exceeds the safe MongoDB document budget",
+        )
+    try:
+        await database.db.stock_tallies.insert_one(dict(document))
+    except DuplicateKeyError:
+        existing = await database.db.stock_tallies.find_one({
+            "created_by_id": current_user["id"],
+            "idempotency_key": payload.idempotency_key,
+        })
+        if existing:
+            if existing.get("idempotency_payload_hash") != create_hash:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key was reused with different tally details",
+                )
+            return {"session": build_tally_detail(existing), "idempotent_replay": True}
+        raise HTTPException(status_code=409, detail="Stock tally was created concurrently")
+
+    await create_audit_log(
+        action="stock_tally_create",
+        resource_type="stock_tally",
+        resource_id=document["id"],
+        user=current_user,
+        details={
+            "location_scope": payload.location_scope,
+            "expected_count": len(snapshot),
+            "eligibility_rule": ELIGIBILITY_RULE,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"session": build_tally_detail(document), "idempotent_replay": False}
+
+
+@router.get("", response_model=StockTallyListResponse)
+async def list_stock_tallies(
+    status: Optional[str] = Query(None, pattern="^(active|completed)$"),
+    location_scope: Optional[str] = Query(
+        None, pattern="^(showroom|vault|karigar|other|all)$"
+    ),
+    limit: int = Query(100, ge=1, le=200),
+    current_user: dict = Depends(require_inventory_read),
+):
+    del current_user
+    query = {}
+    if status:
+        query["status"] = status
+    if location_scope:
+        query["location_scope"] = location_scope
+    total = await database.db.stock_tallies.count_documents(query)
+    cursor = database.db.stock_tallies.find(
+        query,
+        {
+            "_id": 0,
+            "id": 1,
+            "name": 1,
+            "location_scope": 1,
+            "status": 1,
+            "summary_counts": 1,
+            "scan_batch_count": 1,
+            "created_at": 1,
+            "created_by": 1,
+            "completed_at": 1,
+        },
+    ).sort("created_at", -1).limit(limit)
+    documents = [document async for document in cursor]
+    return {"items": [_summary(document) for document in documents], "total": total}
+
+
+@router.get("/{tally_id}", response_model=StockTallyDetail)
+async def get_stock_tally(
+    tally_id: str,
+    current_user: dict = Depends(require_inventory_read),
+):
+    del current_user
+    document = await database.db.stock_tallies.find_one({"id": tally_id})
+    if not document:
+        raise HTTPException(status_code=404, detail="Stock tally not found")
+    return build_tally_detail(document)
+
+
+@router.post("/{tally_id}/resume", response_model=StockTallyDetail)
+async def resume_stock_tally(
+    tally_id: str,
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Return the persisted active session so a scanner can continue it."""
+    del current_user
+    document = await database.db.stock_tallies.find_one({"id": tally_id})
+    if not document:
+        raise HTTPException(status_code=404, detail="Stock tally not found")
+    if document.get("status") != "active":
+        raise HTTPException(status_code=409, detail="Completed stock tallies cannot be resumed")
+    return build_tally_detail(document)
+
+
+@router.post("/{tally_id}/scans", response_model=StockTallyMutationResponse)
+async def append_stock_tally_scan(
+    tally_id: str,
+    payload: StockTallyScanBatchRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    reads, invalid = _normalize_batch(payload.epcs)
+    unique_reads = set(reads)
+    document_before = await database.db.stock_tallies.find_one({"id": tally_id})
+    if not document_before:
+        raise HTTPException(status_code=404, detail="Stock tally not found")
+    if document_before.get("status") != "active":
+        raise HTTPException(status_code=409, detail="Completed stock tallies cannot accept scans")
+
+    expected_epcs = {
+        item["expected_epc"] for item in document_before.get("expected_snapshot", [])
+    }
+    expected_by_epc = {
+        item["expected_epc"]: item for item in document_before.get("expected_snapshot", [])
+    }
+    normalized_tids = {}
+    for raw_epc, raw_tid in payload.tid_by_epc.items():
+        try:
+            epc = _normalize_epc(raw_epc)
+        except ValueError:
+            continue
+        if epc in unique_reads:
+            try:
+                normalized_tids[epc] = _normalize_tid(raw_tid)[:256]
+            except ValueError:
+                normalized_tids[epc] = ""
+
+    unexpected_epcs = sorted(unique_reads - expected_epcs)
+    decoded_tags = [
+        int(epc, 16)
+        for epc in unexpected_epcs
+        if int(epc, 16) <= MAX_ERP_TAG_NUMBER
+    ]
+    stock_by_tag = {}
+    if decoded_tags:
+        cursor = database.db.stock_items.find(
+            {"tag_number": {"$in": decoded_tags}},
+            {
+                "_id": 0,
+                "tag_number": 1,
+                "status": 1,
+                "location": 1,
+                "deleted_at": 1,
+                "invoice_id": 1,
+            },
+        )
+        stock_by_tag = {item["tag_number"]: item async for item in cursor}
+
+    unexpected = []
+    for epc in unexpected_epcs:
+        tag_number = int(epc, 16)
+        item = stock_by_tag.get(tag_number)
+        reason = "not_in_frozen_snapshot"
+        if not item:
+            reason = (
+                "outside_erp_tag_range"
+                if tag_number > MAX_ERP_TAG_NUMBER
+                else "stock_item_not_found"
+            )
+        elif item.get("deleted_at"):
+            reason = "stock_item_deleted"
+        elif item.get("invoice_id"):
+            reason = "stock_item_invoiced"
+        elif item.get("status") not in PHYSICALLY_EXPECTED_STATUSES:
+            reason = "wrong_status"
+        elif (
+            document_before["location_scope"] != "all"
+            and item.get("location") != document_before["location_scope"]
+        ):
+            reason = "wrong_location"
+        unexpected.append({
+            "epc": epc,
+            "decoded_tag_number": (
+                tag_number if tag_number <= MAX_ERP_TAG_NUMBER else None
+            ),
+            "reason": reason,
+        })
+
+    accepted_epcs = set()
+    for epc in sorted(unique_reads & expected_epcs):
+        expected_tid = _normalize_tid(expected_by_epc[epc].get("expected_tid"))
+        scanned_tid = normalized_tids.get(epc, "")
+        if not expected_tid:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": int(epc, 16),
+                "reason": "rfid_not_bound",
+            })
+        elif not scanned_tid:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": int(epc, 16),
+                "reason": "tid_missing",
+            })
+        elif expected_tid and scanned_tid != expected_tid:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": int(epc, 16),
+                "reason": "tid_mismatch",
+            })
+        else:
+            accepted_epcs.add(epc)
+
+    now = get_ist_now_isoformat()
+    batch_hash = _payload_hash({
+        "reads": reads,
+        "invalid": invalid,
+        "tid_by_epc": normalized_tids,
+    })
+    batch = {
+        "batch_id": payload.batch_id,
+        "payload_hash": batch_hash,
+        "reads": reads,
+        "accepted_reads": [epc for epc in reads if epc in accepted_epcs],
+        "invalid": invalid,
+        "unexpected": unexpected,
+        "tid_by_epc": normalized_tids,
+        "scanned_at": now,
+        "scanned_by_id": current_user["id"],
+        "scanned_by": current_user["username"],
+    }
+    batch_bson_bytes = _bson_size({"batch": batch})
+    document = await database.db.stock_tallies.find_one_and_update(
+        {
+            "id": tally_id,
+            "status": "active",
+            "scan_batch_ids": {"$ne": payload.batch_id},
+            "scan_batch_count": {"$lt": MAX_SCAN_BATCHES},
+            "bson_bytes_estimate": {
+                "$lte": MAX_TALLY_DOCUMENT_BYTES - batch_bson_bytes,
+            },
+        },
+        {
+            "$push": {"scan_batches": batch},
+            "$addToSet": {"scan_batch_ids": payload.batch_id},
+            "$inc": {
+                "scan_batch_count": 1,
+                "bson_bytes_estimate": batch_bson_bytes,
+            },
+            "$set": {"last_scanned_at": now},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if not document:
+        existing = await database.db.stock_tallies.find_one({"id": tally_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Stock tally not found")
+        if payload.batch_id in existing.get("scan_batch_ids", []):
+            prior = next(
+                (
+                    row
+                    for row in existing.get("scan_batches", [])
+                    if row.get("batch_id") == payload.batch_id
+                ),
+                None,
+            )
+            if not prior or prior.get("payload_hash") != batch_hash:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Batch ID was reused with different scan data",
+                )
+            replay_report = build_tally_detail(existing)
+            await database.db.stock_tallies.update_one(
+                {
+                    "id": tally_id,
+                    "scan_batch_count": replay_report["scan_batch_count"],
+                },
+                {"$set": {"summary_counts": replay_report["counts"]}},
+            )
+            return {"session": replay_report, "idempotent_replay": True}
+        if existing.get("status") == "active" and existing.get("scan_batch_count", 0) >= MAX_SCAN_BATCHES:
+            raise HTTPException(status_code=409, detail="Stock tally scan batch limit reached; complete this tally")
+        if (
+            existing.get("status") == "active"
+            and existing.get("bson_bytes_estimate", 0) + batch_bson_bytes
+            > MAX_TALLY_DOCUMENT_BYTES
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Stock tally storage budget reached; complete this tally",
+            )
+        raise HTTPException(status_code=409, detail="Completed stock tallies cannot accept scans")
+
+    report = build_tally_detail(document)
+    await database.db.stock_tallies.update_one(
+        {"id": tally_id, "scan_batch_count": report["scan_batch_count"]},
+        {"$set": {"summary_counts": report["counts"]}},
+    )
+    await create_audit_log(
+        action="stock_tally_scan",
+        resource_type="stock_tally",
+        resource_id=tally_id,
+        user=current_user,
+        details={
+            "batch_id": payload.batch_id,
+            "read_count": len(reads),
+            "invalid_count": len(invalid),
+            "counts": report["counts"],
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"session": report, "idempotent_replay": False}
+
+
+@router.post("/{tally_id}/complete", response_model=StockTallyMutationResponse)
+async def complete_stock_tally(
+    tally_id: str,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    now = get_ist_now_isoformat()
+    document = await database.db.stock_tallies.find_one_and_update(
+        {"id": tally_id, "status": "active"},
+        {"$set": {
+            "status": "completed",
+            "completed_at": now,
+            "completed_by": current_user["username"],
+            "completed_by_id": current_user["id"],
+        }},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not document:
+        existing = await database.db.stock_tallies.find_one({"id": tally_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Stock tally not found")
+        return {"session": build_tally_detail(existing), "idempotent_replay": True}
+
+    report = build_tally_detail(document)
+    await create_audit_log(
+        action="stock_tally_complete",
+        resource_type="stock_tally",
+        resource_id=tally_id,
+        user=current_user,
+        details={"counts": report["counts"], "location_scope": document["location_scope"]},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"session": report, "idempotent_replay": False}
+
+
+@router.get("/{tally_id}/report", response_model=StockTallyDetail)
+async def get_stock_tally_report(
+    tally_id: str,
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Return the persisted tally result, including missing and breakdown rows."""
+    del current_user
+    document = await database.db.stock_tallies.find_one({"id": tally_id})
+    if not document:
+        raise HTTPException(status_code=404, detail="Stock tally not found")
+    return build_tally_detail(document)
