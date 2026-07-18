@@ -8,6 +8,12 @@ from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from typing import Optional, List
 import logging
 import re
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from app import database
 from app.utils.security import sanitize_mongodb_input
@@ -19,7 +25,12 @@ from app.models.stock import (
     StockListResponse,
     TagNumberGenerateResponse,
     StockStatus,
-    StockLocation
+    StockLocation,
+    RfidScanRequest,
+    RfidScanResponse,
+    RfidVerifyRequest,
+    PrintQueueRequest,
+    PrintJobStatusUpdate,
 )
 from app.dependencies import (
     require_inventory_read,
@@ -65,6 +76,79 @@ def generate_tag_data(tag_number: int) -> dict:
         "id": str(tag_number),
         "tag_number": tag_number,
     }
+
+
+def tag_number_to_epc(tag_number: int) -> str:
+    """Encode a stock tag number as a 96-bit EPC hex string."""
+    if tag_number < 0 or tag_number >= 2**96:
+        raise ValueError("Tag number is outside the 96-bit EPC range")
+    return format(tag_number, "024X")
+
+
+def normalize_epc(epc: str) -> str:
+    """Normalize and validate a 96-bit EPC value."""
+    normalized = re.sub(r"\s+", "", str(epc)).upper()
+    if not re.fullmatch(r"[0-9A-F]{24}", normalized):
+        raise ValueError("EPC must contain exactly 24 hexadecimal characters")
+    return normalized
+
+
+def epc_to_tag_number(epc: str) -> int:
+    """Decode a validated 96-bit EPC into its stock tag number."""
+    return int(normalize_epc(epc), 16)
+
+
+def sanitize_tspl_text(value: object, max_len: int) -> str:
+    """Make database text safe for insertion inside a quoted TSPL field."""
+    text = str(value or "").replace("\r", " ").replace("\n", " ")
+    return text.replace('"', "'")[:max_len]
+
+
+def build_rfid_tspl(item: dict) -> tuple[str, str]:
+    """Build the frozen TH240R TSPL payload and deterministic EPC for one item."""
+    tag_number = int(item["tag_number"])
+    epc = tag_number_to_epc(tag_number)
+    item_name = sanitize_tspl_text(item.get("item_name"), 36)
+    purity = sanitize_tspl_text(item.get("purity"), 8)
+    huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
+    size = sanitize_tspl_text(item.get("size") or "-", 12)
+    making_code = sanitize_tspl_text(item.get("making_code") or "-", 16)
+    gross_weight = float(item.get("gross_weight_grams") or 0)
+    net_weight = float(item.get("net_weight_grams") or 0)
+
+    tspl = f'''SIZE 100 mm,36 mm
+GAP 4 mm,0 mm
+DIRECTION 1
+REFERENCE 0,0
+CLS
+RFID "EPC","WRITE",0,12,0,"{epc}"
+TEXT 24,20,"3",0,1,1,"{item_name}"
+TEXT 24,58,"2",0,1,1,"{purity}  GW:{gross_weight:.3f}g  NW:{net_weight:.3f}g"
+TEXT 24,91,"2",0,1,1,"MC:{making_code}  SIZE:{size}"
+TEXT 24,124,"2",0,1,1,"HUID:{huid}"
+BARCODE 470,18,"128",88,1,0,2,2,"{tag_number}"
+TEXT 500,116,"3",0,1,1,"{tag_number}"
+PRINT 1,1
+'''
+    return tspl, epc
+
+
+def _stock_item_unavailable_reason(item: dict) -> Optional[str]:
+    if item.get("deleted_at"):
+        return "Deleted stock items cannot be RFID tagged"
+    if item.get("status") == StockStatus.SOLD.value:
+        return "Sold stock items cannot be RFID tagged"
+    if item.get("status") == StockStatus.MELTED.value:
+        return "Melted stock items cannot be RFID tagged"
+    if item.get("invoice_id"):
+        return "Invoiced stock items cannot be RFID tagged"
+    return None
+
+
+def _public_mongo_document(document: dict) -> dict:
+    result = dict(document)
+    result.pop("_id", None)
+    return result
 
 
 # ============================================================================
@@ -217,6 +301,539 @@ async def get_stock_summary(
     return items
 
 
+@router.post("/rfid/scan", response_model=RfidScanResponse)
+async def scan_rfid_tags(
+    scan: RfidScanRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Classify scanned EPCs without mutating any stock item."""
+    del request
+    if any(tag_number < 0 or tag_number >= 2**96 for tag_number in scan.expected_tag_numbers):
+        raise HTTPException(status_code=400, detail="Expected tag number is outside the 96-bit EPC range")
+    invalid = []
+    duplicate_epcs = []
+    valid_epcs = []
+    seen_epcs = set()
+
+    normalized_tid_by_epc = {}
+    for raw_epc, tid in scan.tid_by_epc.items():
+        try:
+            normalized_tid_by_epc[normalize_epc(raw_epc)] = str(tid).strip()
+        except ValueError:
+            continue
+
+    for raw_epc in scan.epcs:
+        try:
+            epc = normalize_epc(raw_epc)
+        except ValueError as exc:
+            invalid.append({"epc": str(raw_epc), "reason": str(exc)})
+            continue
+        if epc in seen_epcs:
+            if epc not in duplicate_epcs:
+                duplicate_epcs.append(epc)
+            continue
+        seen_epcs.add(epc)
+        valid_epcs.append(epc)
+
+    decoded_by_epc = {epc: epc_to_tag_number(epc) for epc in valid_epcs}
+    decoded_tags = list(set(decoded_by_epc.values()))
+    cursor = database.db.stock_items.find({"tag_number": {"$in": decoded_tags}})
+    items_by_tag = {doc["tag_number"]: doc async for doc in cursor}
+
+    expected_tags = set(scan.expected_tag_numbers)
+    matched_expected_tags = set()
+    present = []
+    unexpected = []
+    for epc in valid_epcs:
+        tag_number = decoded_by_epc[epc]
+        item = items_by_tag.get(tag_number)
+        if not item:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": tag_number,
+                "reason": "No stock item matches the decoded tag number",
+            })
+            continue
+        if expected_tags and tag_number not in expected_tags:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": tag_number,
+                "reason": "Scanned EPC was not expected in this verification",
+            })
+            continue
+
+        scanned_tid = normalized_tid_by_epc.get(epc)
+        stored_tid = str(item.get("rfid_tid") or "").strip()
+        if stored_tid and scanned_tid and stored_tid != scanned_tid:
+            reprint = await database.db.print_jobs.find_one(
+                {
+                    "tag_number": tag_number,
+                    "status": "printed",
+                    "force_reprint": True,
+                    "created_at": {"$gte": item.get("rfid_encoded_at") or ""},
+                },
+                sort=[("created_at", -1)],
+            )
+            if not reprint:
+                unexpected.append({
+                    "epc": epc,
+                    "decoded_tag_number": tag_number,
+                    "reason": "Scanned TID does not match the TID stored for this item",
+                })
+                continue
+
+        present.append(StockItem(**item))
+        if tag_number in expected_tags:
+            matched_expected_tags.add(tag_number)
+
+    missing = [
+        {"tag_number": tag_number, "expected_epc": tag_number_to_epc(tag_number)}
+        for tag_number in sorted(expected_tags - matched_expected_tags)
+    ]
+    verification_tokens = {}
+    if matched_expected_tags:
+        now_utc = datetime.now(timezone.utc)
+        proof_documents = []
+        for tag_number in matched_expected_tags:
+            epc = tag_number_to_epc(tag_number)
+            token = secrets.token_urlsafe(32)
+            verification_tokens[str(tag_number)] = token
+            proof_documents.append({
+                "id": token,
+                "tag_number": tag_number,
+                "rfid_epc": epc,
+                "rfid_tid": normalized_tid_by_epc.get(epc) or None,
+                "username": current_user["username"],
+                "created_at": now_utc,
+                "expires_at": now_utc + timedelta(minutes=5),
+            })
+        await database.db.rfid_scan_proofs.insert_many(proof_documents)
+    return {
+        "present": present,
+        "missing": missing,
+        "unexpected": unexpected,
+        "invalid": invalid,
+        "duplicate_epcs": duplicate_epcs,
+        "verification_tokens": verification_tokens,
+    }
+
+
+@router.post("/print-queue")
+async def queue_rfid_print_job(
+    payload: PrintQueueRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Freeze one RFID label payload into the TH240R print queue."""
+    item = await database.db.stock_items.find_one({"tag_number": payload.tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {payload.tag_number}")
+    unavailable_reason = _stock_item_unavailable_reason(item)
+    if unavailable_reason:
+        raise HTTPException(status_code=400, detail=unavailable_reason)
+
+    reason = str(payload.reason or "").strip()
+    if item.get("rfid_epc") and (not payload.force_reprint or not reason):
+        raise HTTPException(
+            status_code=400,
+            detail="RFID is already encoded; force_reprint and a reason are required",
+        )
+    stale_cutoff = (get_ist_now() - timedelta(minutes=5)).isoformat()
+    stale_job = await database.db.print_jobs.find_one_and_update(
+        {
+            "type": "stock_rfid_tag",
+            "tag_number": payload.tag_number,
+            "status": "printing",
+            "active": True,
+            "claimed_at": {"$lt": stale_cutoff},
+        },
+        {"$set": {
+            "status": "unknown",
+            "active": False,
+            "unknown_at": get_ist_now_isoformat(),
+            "error": "Print bridge claim expired before a terminal status was recorded",
+        }},
+        return_document=ReturnDocument.AFTER,
+    )
+    if stale_job:
+        await create_audit_log(
+            action="stock_rfid_print_unknown",
+            resource_type="stock_item",
+            resource_id=str(payload.tag_number),
+            user=current_user,
+            details={"job_id": stale_job["id"], "reason": stale_job["error"]},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    uncertain_job = await database.db.print_jobs.find_one(
+        {
+            "type": "stock_rfid_tag",
+            "tag_number": payload.tag_number,
+            "status": "unknown",
+            "reconciled_at": None,
+        },
+        sort=[("created_at", -1)],
+    )
+    if uncertain_job and (not payload.force_reprint or not reason):
+        raise HTTPException(
+            status_code=409,
+            detail="Previous printer delivery is uncertain; force_reprint and a reason are required",
+        )
+    printed_job = await database.db.print_jobs.find_one(
+        {"type": "stock_rfid_tag", "tag_number": payload.tag_number, "status": "printed"},
+        sort=[("created_at", -1)],
+    )
+    if printed_job and (not payload.force_reprint or not reason):
+        raise HTTPException(
+            status_code=409,
+            detail="An RFID label was already printed; force_reprint and a reason are required",
+        )
+
+    existing = await database.db.print_jobs.find_one(
+        {
+            "type": "stock_rfid_tag",
+            "tag_number": payload.tag_number,
+            "active": True,
+        },
+        sort=[("created_at", 1)],
+    )
+    if existing:
+        return {"job": _public_mongo_document(existing), "already_queued": True}
+
+    tspl, epc = build_rfid_tspl(item)
+    now = get_ist_now_isoformat()
+    job = {
+        "id": str(uuid.uuid4()),
+        "type": "stock_rfid_tag",
+        "tag_number": payload.tag_number,
+        "stock_item_id": str(item.get("id") or payload.tag_number),
+        "printer": "TSC_TH240R",
+        "command_language": "TSPL",
+        "tspl": tspl,
+        "rfid_epc": epc,
+        "copies": 1,
+        "status": "queued",
+        "active": True,
+        "attempts": 0,
+        "created_at": now,
+        "created_by": current_user["username"],
+        "claimed_at": None,
+        "claimed_by": None,
+        "printed_at": None,
+        "error": None,
+        "force_reprint": payload.force_reprint,
+        "reprint_reason": reason or None,
+        "resolves_unknown_job_id": uncertain_job["id"] if uncertain_job else None,
+    }
+    try:
+        await database.db.print_jobs.insert_one(dict(job))
+    except DuplicateKeyError:
+        existing = await database.db.print_jobs.find_one({
+            "type": "stock_rfid_tag",
+            "tag_number": payload.tag_number,
+            "active": True,
+        })
+        if existing:
+            return {"job": _public_mongo_document(existing), "already_queued": True}
+        raise HTTPException(status_code=409, detail="An RFID print job was queued concurrently")
+    await create_audit_log(
+        action="stock_rfid_print_queued",
+        resource_type="stock_item",
+        resource_id=str(payload.tag_number),
+        user=current_user,
+        details={
+            "tag_number": payload.tag_number,
+            "job_id": job["id"],
+            "rfid_epc": epc,
+            "force_reprint": payload.force_reprint,
+            "reason": reason or None,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"job": job, "already_queued": False}
+
+
+@router.post("/print-queue/next")
+async def claim_next_rfid_print_job(
+    request: Request,
+    printer: str = Query("TSC_TH240R"),
+    bridge_id: str = Query(..., min_length=1, max_length=80),
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Atomically claim the oldest queued job for one printer bridge."""
+    if printer != "TSC_TH240R":
+        raise HTTPException(status_code=400, detail="Unsupported printer")
+    normalized_bridge_id = str(bridge_id).strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", normalized_bridge_id):
+        raise HTTPException(status_code=400, detail="Invalid bridge_id")
+
+    for _ in range(20):
+        now = get_ist_now_isoformat()
+        job = await database.db.print_jobs.find_one_and_update(
+            {
+                "status": "queued",
+                "active": True,
+                "printer": printer,
+                "type": "stock_rfid_tag",
+            },
+            {
+                "$set": {
+                    "status": "printing",
+                    "claimed_at": now,
+                    "claimed_by": normalized_bridge_id,
+                },
+                "$inc": {"attempts": 1},
+            },
+            sort=[("created_at", 1)],
+            return_document=ReturnDocument.AFTER,
+        )
+        if not job:
+            return {"job": None}
+
+        item = await database.db.stock_items.find_one({"tag_number": job["tag_number"]})
+        unavailable_reason = "Stock item no longer exists"
+        if item:
+            unavailable_reason = _stock_item_unavailable_reason(item)
+        if not unavailable_reason:
+            return {"job": _public_mongo_document(job)}
+
+        await database.db.print_jobs.update_one(
+            {"id": job["id"], "status": "printing"},
+            {"$set": {
+                "status": "cancelled",
+                "active": False,
+                "error": unavailable_reason,
+                "updated_at": now,
+            }},
+        )
+        await create_audit_log(
+            action="stock_rfid_print_cancelled",
+            resource_type="stock_item",
+            resource_id=str(job["tag_number"]),
+            user=current_user,
+            details={"job_id": job["id"], "reason": unavailable_reason},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+
+    raise HTTPException(status_code=503, detail="Too many stale RFID print jobs; retry")
+
+
+@router.patch("/print-queue/{job_id}")
+async def update_rfid_print_job_status(
+    job_id: str,
+    payload: PrintJobStatusUpdate,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Finish a claimed print job without changing RFID fields on stock."""
+    now = get_ist_now_isoformat()
+    update_fields = {"status": payload.status, "active": False, "updated_at": now}
+    if payload.status == "printed":
+        update_fields.update({"printed_at": now, "error": None})
+    else:
+        error = sanitize_tspl_text(payload.error or "Unknown printer error", 300).strip()
+        timestamp_field = "failed_at" if payload.status == "failed" else "unknown_at"
+        update_fields.update({"error": error, timestamp_field: now})
+
+    job = await database.db.print_jobs.find_one_and_update(
+        {"id": job_id, "status": "printing"},
+        {"$set": update_fields},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not job:
+        existing = await database.db.print_jobs.find_one({"id": job_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Print job not found")
+        if existing.get("status") == payload.status:
+            return {"job": _public_mongo_document(existing)}
+        raise HTTPException(status_code=409, detail="Print job is not in printing state")
+
+    if payload.status == "printed" and job.get("resolves_unknown_job_id"):
+        await database.db.print_jobs.update_one(
+            {"id": job["resolves_unknown_job_id"], "status": "unknown", "reconciled_at": None},
+            {"$set": {
+                "reconciled_at": now,
+                "reconciled_by_job_id": job_id,
+            }},
+        )
+
+    await create_audit_log(
+        action={
+            "printed": "stock_rfid_printed",
+            "failed": "stock_rfid_print_failed",
+            "unknown": "stock_rfid_print_unknown",
+        }[payload.status],
+        resource_type="stock_item",
+        resource_id=str(job["tag_number"]),
+        user=current_user,
+        details={
+            "tag_number": job["tag_number"],
+            "job_id": job_id,
+            "bridge_id": job.get("claimed_by"),
+            "error": update_fields.get("error"),
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"job": _public_mongo_document(job)}
+
+
+@router.get("/{tag_number}/tspl")
+async def get_label_tspl(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Generate a TH240R label payload containing the deterministic RFID EPC."""
+    del request, current_user
+    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    unavailable_reason = _stock_item_unavailable_reason(item)
+    if unavailable_reason:
+        raise HTTPException(status_code=400, detail=unavailable_reason)
+    tspl, epc = build_rfid_tspl(item)
+    return {
+        "tag_number": tag_number,
+        "rfid_epc": epc,
+        "tspl": tspl,
+        "label_size_mm": {"width": 100, "height": 36},
+        "printer": "TSC TH240R",
+        "verify_required": True,
+    }
+
+
+@router.patch("/{tag_number}/rfid", response_model=StockItem)
+async def verify_and_save_rfid(
+    tag_number: int,
+    payload: RfidVerifyRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Save RFID identity only after an exact scan-back verification."""
+    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    unavailable_reason = _stock_item_unavailable_reason(item)
+    if unavailable_reason:
+        raise HTTPException(status_code=400, detail=unavailable_reason)
+
+    try:
+        submitted_epc = normalize_epc(payload.rfid_epc)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    expected_epc = tag_number_to_epc(tag_number)
+    if submitted_epc != expected_epc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"RFID EPC does not match expected EPC for tag {tag_number}",
+        )
+
+    tid = str(payload.rfid_tid or "").strip()
+    if len(tid) > 256:
+        raise HTTPException(status_code=400, detail="RFID TID is too long")
+
+    stored_tid = str(item.get("rfid_tid") or "").strip()
+    if stored_tid and tid and stored_tid != tid:
+        reprint = await database.db.print_jobs.find_one(
+            {
+                "tag_number": tag_number,
+                "status": "printed",
+                "force_reprint": True,
+                "created_at": {"$gte": item.get("rfid_encoded_at") or ""},
+            },
+            sort=[("created_at", -1)],
+        )
+        if not reprint:
+            raise HTTPException(
+                status_code=409,
+                detail="Scanned TID differs from the stored tag; a reasoned reprint is required",
+            )
+
+    proof_filter = {
+        "id": payload.verification_token,
+        "tag_number": tag_number,
+        "rfid_epc": expected_epc,
+        "rfid_tid": tid or None,
+        "username": current_user["username"],
+        "consumed_at": None,
+        "expires_at": {"$gt": datetime.now(timezone.utc)},
+    }
+    proof_claimed_at = datetime.now(timezone.utc)
+    proof = await database.db.rfid_scan_proofs.find_one_and_update(
+        proof_filter,
+        {"$set": {"consumed_at": proof_claimed_at}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not proof:
+        raise HTTPException(
+            status_code=400,
+            detail="RFID scan proof is missing, expired, already used, or does not match",
+        )
+
+    now = get_ist_now_isoformat()
+    update_fields = {
+        "rfid_epc": expected_epc,
+        "rfid_encoded_at": now,
+        "last_modified": now,
+        "modified_by": current_user["username"],
+    }
+    if tid:
+        update_fields["rfid_tid"] = tid
+
+    try:
+        updated_item = await database.db.stock_items.find_one_and_update(
+            {
+                "tag_number": tag_number,
+                "deleted_at": None,
+                "invoice_id": None,
+                "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+            },
+            {"$set": update_fields},
+            return_document=ReturnDocument.AFTER,
+        )
+    except DuplicateKeyError as exc:
+        await database.db.rfid_scan_proofs.update_one(
+            {"id": payload.verification_token, "consumed_at": proof_claimed_at},
+            {"$unset": {"consumed_at": ""}},
+        )
+        raise HTTPException(status_code=409, detail="RFID EPC or TID is already assigned") from exc
+    except Exception:
+        await database.db.rfid_scan_proofs.update_one(
+            {"id": payload.verification_token, "consumed_at": proof_claimed_at},
+            {"$unset": {"consumed_at": ""}},
+        )
+        raise
+    if not updated_item:
+        await database.db.rfid_scan_proofs.update_one(
+            {"id": payload.verification_token, "consumed_at": proof_claimed_at},
+            {"$unset": {"consumed_at": ""}},
+        )
+        raise HTTPException(status_code=409, detail="Stock item changed and is no longer eligible for RFID")
+
+    try:
+        await database.db.rfid_scan_proofs.delete_one({
+            "id": payload.verification_token,
+            "consumed_at": proof_claimed_at,
+        })
+    except Exception as exc:
+        logging.warning("RFID proof cleanup failed after successful verification: %s", exc)
+
+    await create_audit_log(
+        action="stock_rfid_encoded",
+        resource_type="stock_item",
+        resource_id=str(tag_number),
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "rfid_epc": expected_epc,
+            "rfid_tid_recorded": bool(tid),
+            "verification_source": payload.source,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return StockItem(**updated_item)
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -245,6 +862,11 @@ async def update_stock_item(
     update_fields = update_data.model_dump(exclude_unset=True)
     if not update_fields:
         raise HTTPException(status_code=400, detail="No fields to update")
+    if {"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys():
+        raise HTTPException(
+            status_code=400,
+            detail="RFID fields can only be changed through scan verification",
+        )
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]

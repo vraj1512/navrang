@@ -1,0 +1,283 @@
+import asyncio
+import importlib.util
+import os
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+
+os.environ.setdefault(
+    "JWT_SECRET_KEY",
+    "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+)
+os.environ.setdefault("R2_ACCOUNT_ID", "dummy_id")
+os.environ.setdefault("R2_ACCESS_KEY_ID", "dummy_key")
+os.environ.setdefault("R2_SECRET_ACCESS_KEY", "dummy_secret")
+os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
+os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
+os.environ.setdefault("DB_NAME", "test_db")
+
+from app.models.stock import (
+    PrintJobStatusUpdate,
+    RfidScanRequest,
+    RfidVerifyRequest,
+    StockItem,
+    StockItemUpdate,
+)
+
+
+ROUTER_PATH = Path(__file__).resolve().parents[1] / "app" / "routers" / "stock.py"
+SPEC = importlib.util.spec_from_file_location("rfid_stock_router_under_test", ROUTER_PATH)
+stock = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(stock)
+
+
+class AsyncCursor:
+    def __init__(self, documents):
+        self._documents = documents
+
+    def __aiter__(self):
+        self._iterator = iter(self._documents)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self._iterator)
+        except StopIteration as exc:
+            raise StopAsyncIteration from exc
+
+
+def stock_item(tag_number=14001, **overrides):
+    values = {
+        "id": str(tag_number),
+        "tag_number": tag_number,
+        "item_name": "Test Ring",
+        "category": "Ring",
+        "purity": "22K",
+        "touch": "916",
+        "gross_weight_grams": 5.125,
+        "making_code": "AJ9.5",
+        "entered_by": "tester",
+    }
+    values.update(overrides)
+    return StockItem(**values).model_dump()
+
+
+def test_epc_round_trip_and_validation():
+    epc = stock.tag_number_to_epc(14001)
+    assert epc == "0000000000000000000036B1"
+    assert stock.normalize_epc(f"  {epc.lower()}  ") == epc
+    assert stock.normalize_epc(f"{epc[:12]} {epc[12:]}") == epc
+    assert stock.epc_to_tag_number(epc) == 14001
+
+    for invalid in ("", "XYZ", "0" * 23, "0" * 25):
+        with pytest.raises(ValueError):
+            stock.normalize_epc(invalid)
+
+
+def test_tspl_sanitizes_database_text_and_writes_expected_epc():
+    item = stock_item(
+        item_name='Ring"\nPRINT 99,99',
+        huid='ABC"\rCLS',
+        size='12"\n',
+    )
+
+    tspl, epc = stock.build_rfid_tspl(item)
+
+    assert epc == "0000000000000000000036B1"
+    assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
+    assert 'Ring\' PRINT 99,99' in tspl
+    assert 'ABC\' CLS' in tspl
+    assert tspl.count("PRINT 1,1") == 1
+    assert "PRINT 99,99\n" not in tspl
+
+
+def test_scan_classifies_exact_duplicate_unexpected_and_invalid(monkeypatch):
+    expected = stock_item(14001)
+    unexpected = stock_item(14002)
+    collection = SimpleNamespace(
+        find=lambda query: AsyncCursor([expected, unexpected]),
+    )
+    proof_collection = SimpleNamespace(insert_many=AsyncMock())
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=proof_collection),
+    )
+    expected_epc = stock.tag_number_to_epc(14001)
+    unexpected_epc = stock.tag_number_to_epc(14002)
+
+    result = asyncio.run(
+        stock.scan_rfid_tags(
+            RfidScanRequest(
+                epcs=[expected_epc, expected_epc.lower(), unexpected_epc, "bad"],
+                expected_tag_numbers=[14001],
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        )
+    )
+
+    assert [item.tag_number for item in result["present"]] == [14001]
+    assert result["missing"] == []
+    assert result["duplicate_epcs"] == [expected_epc]
+    assert result["unexpected"][0]["decoded_tag_number"] == 14002
+    assert result["invalid"][0]["epc"] == "bad"
+    assert result["verification_tokens"]["14001"]
+    proof_collection.insert_many.assert_awaited_once()
+
+
+def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
+    item = stock_item(14001)
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        find_one_and_update=AsyncMock(return_value={**item, "rfid_epc": stock.tag_number_to_epc(14001)}),
+    )
+    proofs = SimpleNamespace(
+        find_one_and_update=AsyncMock(return_value={"id": "proof"}),
+        update_one=AsyncMock(),
+        delete_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=proofs),
+    )
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    asyncio.run(
+        stock.verify_and_save_rfid(
+            14001,
+            RfidVerifyRequest(
+                rfid_epc=stock.tag_number_to_epc(14001),
+                verification_token="x" * 32,
+                source="utouch2",
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        )
+    )
+
+    atomic_filter = collection.find_one_and_update.await_args.args[0]
+    update = collection.find_one_and_update.await_args.args[1]
+    assert atomic_filter["deleted_at"] is None
+    assert atomic_filter["invoice_id"] is None
+    assert set(atomic_filter["status"]["$nin"]) == {"sold", "melted"}
+    assert set(update["$set"]) == {
+        "rfid_epc",
+        "rfid_encoded_at",
+        "last_modified",
+        "modified_by",
+    }
+    audit.assert_awaited_once()
+    proof_filter = proofs.find_one_and_update.await_args.args[0]
+    assert proof_filter["id"] == "x" * 32
+    assert proof_filter["tag_number"] == 14001
+    assert proof_filter["rfid_epc"] == stock.tag_number_to_epc(14001)
+    assert proof_filter["rfid_tid"] is None
+    assert proof_filter["username"] == "tester"
+    assert proof_filter["consumed_at"] is None
+    assert "$gt" in proof_filter["expires_at"]
+    proofs.delete_one.assert_awaited_once()
+
+
+def test_verify_rejects_wrong_epc_before_mutation(monkeypatch):
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=stock_item(14001)),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(
+            stock.verify_and_save_rfid(
+                14001,
+                RfidVerifyRequest(
+                    rfid_epc=stock.tag_number_to_epc(14002),
+                    verification_token="x" * 32,
+                ),
+                request=SimpleNamespace(client=None),
+                current_user={"username": "tester"},
+            )
+        )
+
+    assert exc_info.value.status_code == 400
+    collection.find_one_and_update.assert_not_awaited()
+
+
+def test_generic_stock_update_cannot_bypass_rfid_verification(monkeypatch):
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=stock_item(14001)),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(
+            stock.update_stock_item(
+                14001,
+                StockItemUpdate(rfid_epc=stock.tag_number_to_epc(14001)),
+                request=SimpleNamespace(client=None),
+                current_user={"username": "tester"},
+            )
+        )
+
+    assert exc_info.value.status_code == 400
+    collection.update_one.assert_not_awaited()
+
+
+def test_print_status_retry_is_idempotent_and_does_not_touch_stock(monkeypatch):
+    printed_job = {"id": "job-1", "tag_number": 14001, "status": "printed", "active": False}
+    print_jobs = SimpleNamespace(
+        find_one_and_update=AsyncMock(return_value=None),
+        find_one=AsyncMock(return_value=printed_job),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(print_jobs=print_jobs))
+
+    result = asyncio.run(
+        stock.update_rfid_print_job_status(
+            "job-1",
+            PrintJobStatusUpdate(status="printed"),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "bridge"},
+        )
+    )
+
+    assert result["job"]["status"] == "printed"
+
+
+def test_claim_cancels_job_if_stock_became_ineligible(monkeypatch):
+    queued_job = {
+        "id": "job-1",
+        "tag_number": 14001,
+        "status": "printing",
+        "active": True,
+    }
+    print_jobs = SimpleNamespace(
+        find_one_and_update=AsyncMock(side_effect=[queued_job, None]),
+        update_one=AsyncMock(),
+    )
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value=stock_item(14001, status="sold")))
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(print_jobs=print_jobs, stock_items=stock_items),
+    )
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(
+        stock.claim_next_rfid_print_job(
+            request=SimpleNamespace(client=None),
+            printer="TSC_TH240R",
+            bridge_id="shop-imac-1",
+            current_user={"username": "bridge"},
+        )
+    )
+
+    assert result == {"job": None}
+    cancellation = print_jobs.update_one.await_args.args[1]["$set"]
+    assert cancellation["status"] == "cancelled"
+    assert cancellation["active"] is False

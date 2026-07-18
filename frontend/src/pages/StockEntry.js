@@ -45,6 +45,11 @@ export default function StockEntry() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [nextTag, setNextTag] = useState(null);
+  const [printing, setPrinting] = useState(false);
+  const [scannedEpc, setScannedEpc] = useState('');
+  const [scannedTid, setScannedTid] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
 
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -54,11 +59,11 @@ export default function StockEntry() {
   useEffect(() => {
     if (isEdit) {
       get(`/stock/${tagNumber}`)
-        .then((it) => setF({ ...BLANK, ...it }))
+        .then((res) => setF({ ...BLANK, ...(res.data || res) }))
         .catch(() => toast.error('Could not load item'))
         .finally(() => setLoading(false));
     } else {
-      get('/stock/tag/next').then((r) => setNextTag(r.tag_number)).catch(() => {});
+      get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
     }
   }, [isEdit, tagNumber]);
 
@@ -70,6 +75,9 @@ export default function StockEntry() {
       'hallmark_charges', 'other_charges',
     ];
     const p = { ...f, net_weight_grams: computeNet(f) };
+    delete p.rfid_epc;
+    delete p.rfid_tid;
+    delete p.rfid_encoded_at;
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
     return p;
   }
@@ -93,7 +101,8 @@ export default function StockEntry() {
         toast.success(`Tag ${tagNumber} updated`);
         navigate('/stock');
       } else {
-        const created = await post('/stock', buildPayload());
+        const res = await post('/stock', buildPayload());
+        const created = res.data || res;
         toast.success(`Created tag #${created.tag_number}`);
         navigate('/stock');
       }
@@ -101,6 +110,97 @@ export default function StockEntry() {
       toast.error(e?.response?.data?.detail || 'Save failed');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function queuePrint() {
+    const payload = { tag_number: Number(tagNumber) };
+    if (f.rfid_epc) {
+      const reason = window.prompt('This item already has RFID saved. Enter the reprint reason:');
+      if (!reason?.trim()) return;
+      payload.force_reprint = true;
+      payload.reason = reason.trim();
+    }
+    setPrinting(true);
+    try {
+      const res = await post('/stock/print-queue', payload);
+      const data = res.data || res;
+      if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
+      toast.success('RFID tag queued for printer. Scan after printing to verify.');
+    } catch (e) {
+      const detail = e?.response?.data?.detail || '';
+      const needsReasonedReprint = e?.response?.status === 409
+        && (detail.includes('printer delivery is uncertain') || detail.includes('label was already printed'));
+      if (needsReasonedReprint) {
+        const reason = window.prompt('Inspect the printer and existing tag, then enter a reason to print again:');
+        if (reason?.trim()) {
+          try {
+            await post('/stock/print-queue', {
+              tag_number: Number(tagNumber),
+              force_reprint: true,
+              reason: reason.trim(),
+            });
+            toast.success('RFID reprint queued. Scan after printing to verify.');
+          } catch (retryError) {
+            toast.error(retryError?.response?.data?.detail || 'Could not queue RFID reprint');
+          }
+        }
+      } else {
+        toast.error(detail || 'Could not queue RFID tag');
+      }
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  async function verifyRfid() {
+    const epc = scannedEpc.replace(/\s/g, '').toUpperCase();
+    const tid = scannedTid.trim();
+    setVerifyError('');
+
+    if (!/^[0-9A-F]{24}$/.test(epc)) {
+      setVerifyError('Scanned EPC must be exactly 24 hexadecimal characters.');
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      const scanRes = await post('/stock/rfid/scan', {
+        epcs: [epc],
+        expected_tag_numbers: [Number(tagNumber)],
+        tid_by_epc: tid ? { [epc]: tid } : {},
+      });
+      const scan = scanRes.data || scanRes;
+      const exactItem = (scan.present || []).find((item) => Number(item.tag_number) === Number(tagNumber));
+      const mismatch = (scan.missing || []).length > 0
+        || (scan.unexpected || []).length > 0
+        || (scan.invalid || []).length > 0;
+
+      if (!exactItem || mismatch) {
+        setVerifyError('This scan does not exactly match this stock tag. RFID was not saved.');
+        return;
+      }
+      const verificationToken = scan.verification_tokens?.[String(tagNumber)];
+      if (!verificationToken) {
+        setVerifyError('The scan could not be certified. RFID was not saved.');
+        return;
+      }
+
+      const verifyRes = await patch(`/stock/${tagNumber}/rfid`, {
+        rfid_epc: epc,
+        verification_token: verificationToken,
+        rfid_tid: tid || null,
+        source: 'manual',
+      });
+      const verifiedItem = verifyRes.data || verifyRes;
+      setF((current) => ({ ...current, ...verifiedItem }));
+      setScannedEpc('');
+      setScannedTid('');
+      toast.success(`RFID verified and saved for tag ${tagNumber}`);
+    } catch (e) {
+      setVerifyError(e?.response?.data?.detail || 'RFID verification failed. Nothing was saved.');
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -183,22 +283,53 @@ export default function StockEntry() {
             </button>
             {isEdit && (
               <button
-                onClick={async () => {
-                  try {
-                    const r = await get(`/stock/${tagNumber}/zpl`);
-                    const blob = new Blob([r.zpl || ''], { type: 'text/plain' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a'); a.href = url; a.download = `tag-${tagNumber}.zpl`;
-                    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-                    toast.success('Label downloaded — send to Zebra ZD220');
-                  } catch { toast.error('Could not generate label'); }
-                }}
-                className="flex items-center gap-1 border px-4 py-2.5 rounded-lg hover:bg-gray-50"
+                onClick={queuePrint}
+                disabled={printing || ['sold', 'melted'].includes(f.status) || !!f.invoice_id || !!f.deleted_at}
+                className="flex items-center gap-1 border px-4 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50"
               >
-                <Printer size={16} /> Print label
+                <Printer size={16} /> {printing ? 'Queueing…' : (f.rfid_epc ? 'Reprint RFID tag' : 'Print RFID tag')}
               </button>
             )}
           </div>
+
+          {isEdit && (
+            <div className="border-t pt-4 mt-4 space-y-3">
+              <div>
+                <div className="text-sm font-semibold">RFID scan verification</div>
+                <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-green-700' : 'text-amber-700'}`}>
+                  {f.rfid_epc ? `Verified EPC: ${f.rfid_epc}` : 'RFID pending verification'}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Field label="Scanned EPC *">
+                  <input
+                    className={`${inputCls} font-mono uppercase`}
+                    value={scannedEpc}
+                    onChange={(e) => { setScannedEpc(e.target.value); setVerifyError(''); }}
+                    placeholder="24-character EPC"
+                    autoComplete="off"
+                  />
+                </Field>
+                <Field label="Scanned TID (optional)">
+                  <input
+                    className={`${inputCls} font-mono`}
+                    value={scannedTid}
+                    onChange={(e) => { setScannedTid(e.target.value); setVerifyError(''); }}
+                    placeholder="Reader TID"
+                    autoComplete="off"
+                  />
+                </Field>
+              </div>
+              {verifyError && <div className="text-sm text-red-700">{verifyError}</div>}
+              <button
+                onClick={verifyRfid}
+                disabled={verifying || !scannedEpc.trim()}
+                className="bg-green-700 text-white px-4 py-2.5 rounded-lg hover:bg-green-800 disabled:opacity-50"
+              >
+                {verifying ? 'Verifying…' : 'Verify scanned RFID'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </AppLayout>

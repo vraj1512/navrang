@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 18, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-18',
+    updates: [
+      { type: 'feat', title: 'RFID Tag Printing and Verification Started', desc: 'Stock item tags can now be sent to the new RFID printer queue instead of downloading the old Zebra file. RFID is only saved on an item after the printed tag is scanned back and the chip number matches, so jewellery is not marked tagged unless verification passes.', commit: 'pending' },
+    ],
+  },
   // ── Jul 17, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-17',
