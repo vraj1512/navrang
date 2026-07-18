@@ -46,6 +46,17 @@ class FakeUhfScannerTest {
         expectFailure<ScannerException.NoTag> { scanner.scanSingle() }
     }
 
+    @Test
+    fun unavailableScannerKeepsNormalPhonePreviewFailClosed() = runTest {
+        val scanner = UnavailableUhfScanner("SEUIC UTouch2 required")
+
+        assertFalse(scanner.status().ready)
+        assertEquals("SEUIC UTouch2 required", scanner.status().message)
+        expectFailure<ScannerException.Unavailable> { scanner.open() }
+        expectFailure<ScannerException.Unavailable> { scanner.scanSingle() }
+        expectFailure<ScannerException.Unavailable> { scanner.scanBatch() }
+    }
+
     private suspend inline fun <reified T : Throwable> expectFailure(crossinline block: suspend () -> Unit) {
         try {
             block()

@@ -30,6 +30,10 @@ An empty, FCC, or mismatched region fails closed and blocks UHF scanning.
 
 Production API base is compiled as `https://api.nj.zexus.co/api/`. Authentication uses only the server's secure `access_token` cookie. The application does not store passwords or bearer tokens.
 
+The debug APK can also be installed on a normal Android 11+ phone to test login,
+stock entry, printing, and navigation. RFID controls remain unavailable unless
+the device provides the SEUIC `com.seuic.uhf` system library.
+
 The scanner account must be an admin or have both `inventory_read` and `inventory_write` modules.
 
 ## Deployment gates
