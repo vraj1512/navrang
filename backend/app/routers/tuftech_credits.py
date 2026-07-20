@@ -18,7 +18,7 @@ from app.config import Config
 from app.database import db
 from app.dependencies import require_role
 from app.models.user import UserRole
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 
 router = APIRouter(tags=["Tuftech Credits"])
 log = logging.getLogger(__name__)
@@ -79,7 +79,7 @@ async def record_sample(usage: dict) -> None:
     if total is None:
         return
     now = time.time()
-    today = datetime.date.today().isoformat()
+    today = get_ist_now().date().isoformat()
     models = {m["model_name"]: float(m.get("usage") or 0.0)
               for m in usage.get("model_usage", []) if m.get("model_name")}
     try:
