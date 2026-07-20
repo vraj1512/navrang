@@ -44,8 +44,11 @@ class SeuicUhfScanner private constructor(
     private var verifiedPower: Int? = null
 
     init {
-        require(config.tidLengthBytes in 1..MAX_TID_LENGTH_BYTES) {
-            "SEUIC TID byte length must be between 1 and $MAX_TID_LENGTH_BYTES"
+        require(config.tidLengthBytes in 2..MAX_TID_LENGTH_BYTES) {
+            "SEUIC TID byte length must be between 2 and $MAX_TID_LENGTH_BYTES"
+        }
+        require(config.tidLengthBytes % 2 == 0) {
+            "SEUIC TID byte length must be an even number (the SDK length argument is in 2-byte words)"
         }
         require(config.inventoryTimeoutMs in 1..MAX_INVENTORY_TIMEOUT_MS) {
             "SEUIC inventory timeout must be between 1 and $MAX_INVENTORY_TIMEOUT_MS ms"
@@ -474,21 +477,22 @@ class SeuicUhfScanner private constructor(
         } catch (error: IllegalArgumentException) {
             throw ScannerException.InvalidTag(error.message ?: "SEUIC returned an invalid inventory ID")
         }
+        val tidLengthWords = configuredTidLengthBytes / 2
         val outcome = try {
             SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
                 radio.readTagData(
                     parsed.selectorBytes,
                     password,
                     TID_MEMORY_BANK,
-                    TID_START_OFFSET_BYTES,
-                    configuredTidLengthBytes,
+                    TID_START_OFFSET_WORDS,
+                    tidLengthWords,
                     output,
                 )
             }
         } catch (error: ScannerException.TidReadFailed) {
             throw ScannerException.TidReadFailed(
                 "selector=${parsed.selectorBytes.toHex()} bank=$TID_MEMORY_BANK " +
-                    "address=$TID_START_OFFSET_BYTES length=$configuredTidLengthBytes bytes; " +
+                    "address=$TID_START_OFFSET_WORDS words, length=$tidLengthWords words ($configuredTidLengthBytes bytes); " +
                     error.message,
             )
         }
@@ -574,7 +578,9 @@ class SeuicUhfScanner private constructor(
     companion object {
         const val TAG = "SeuicUhfScanner"
         const val TID_MEMORY_BANK = 2
-        const val TID_START_OFFSET_BYTES = 0
+        // EPC Gen2 READ command uses word (2-byte) addressing. This offset is 0 words = 0 bytes.
+        const val TID_START_OFFSET_WORDS = 0
+        // Bytes of TID to read (must be even; converted to words when calling the SDK).
         const val DEFAULT_TID_LENGTH_BYTES = 12
         const val DEFAULT_INVENTORY_TIMEOUT_MS = 100
         const val MAX_INVENTORY_TIMEOUT_MS = 500
