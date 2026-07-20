@@ -47,7 +47,11 @@ object SeuicEpcParser {
         return SeuicParsedEpc(
             pcEpcHex = normalized,
             epcHex = epcHex,
-            selectorBytes = hexToBytes(epcHex),
+            // Full PC+EPC bytes are used as the readTagData selector. The R106G module reads
+            // the first 2 bytes as the PC word to determine EPC bit-length when building the
+            // RF SELECT command. Passing EPC-only causes the first 2 EPC bytes to be
+            // misread as PC, producing a wrong epclen and a TID READ that gets no response.
+            selectorBytes = hexToBytes(normalized),
         )
     }
 
