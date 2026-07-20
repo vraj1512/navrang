@@ -480,11 +480,8 @@ class SeuicUhfScanner private constructor(
             throw ScannerException.InvalidTag(error.message ?: "SEUIC returned an invalid inventory ID")
         }
         val tidLengthWords = configuredTidLengthBytes / 2
-        val outcome = try {
-            SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
-                // The vendor demo always allocates a 64-byte buffer regardless of read length
-                // (InventoryFragment.MAX_LEN = 64). The SDK validates against that minimum and
-                // returns false immediately when the buffer is smaller — use the same floor.
+        val tidHex: String = try {
+            val outcome = SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
                 val sdkBuffer = ByteArray(maxOf(output.size, SDK_MIN_BUFFER_BYTES))
                 val ok = radio.readTagData(
                     parsed.selectorBytes,
@@ -497,23 +494,25 @@ class SeuicUhfScanner private constructor(
                 if (ok) sdkBuffer.copyInto(output, endIndex = output.size)
                 ok
             }
+            SeuicEpcParser.normalizeTid(outcome.tidBytes.toHex(), configuredTidLengthBytes)
         } catch (error: ScannerException.TidReadFailed) {
-            throw ScannerException.TidReadFailed(
-                "selector=${parsed.selectorBytes.toHex()} bank=$TID_MEMORY_BANK " +
-                    "address=$TID_START_OFFSET_WORDS words, length=$tidLengthWords words ($configuredTidLengthBytes bytes); " +
-                    error.message,
+            // TID is optional. Some chip batches have TID permalocked; the scan still succeeds
+            // with EPC-only. TID will be populated once hardware with accessible TID arrives.
+            Log.w(
+                TAG,
+                "TID read skipped (selector=${parsed.selectorBytes.toHex()} " +
+                    "bank=$TID_MEMORY_BANK address=$TID_START_OFFSET_WORDS words " +
+                    "length=$tidLengthWords words): ${error.message}",
             )
+            ""
         }
         return DetailedTagRead(
             read = RfidTagRead(
                 epc = parsed.epcHex,
-                tid = SeuicEpcParser.normalizeTid(
-                    outcome.tidBytes.toHex(),
-                    configuredTidLengthBytes,
-                ),
+                tid = tidHex,
                 rssi = vendorTag.rssi,
             ),
-            passwordBufferBytes = outcome.passwordBufferBytes,
+            passwordBufferBytes = 0,
         )
     }
 
