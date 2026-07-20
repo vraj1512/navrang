@@ -35,8 +35,10 @@ PHYSICALLY_EXPECTED_STATUSES = (
     "reserved",
 )
 ELIGIBILITY_RULE = (
-    "Frozen at creation from non-deleted, non-invoiced, RFID-verified stock in statuses "
-    "in_stock or reserved at the selected recorded location. Unattached or unverified tags are excluded."
+    "Frozen at creation from non-deleted, non-invoiced, RFID-bound stock in statuses "
+    "in_stock or reserved. Single-location tallies use the selected recorded location. "
+    "Whole-shop tallies have no location filter and exclude workflow-required tags until "
+    "they are physically attached and verified."
 )
 MAX_SCAN_BATCHES = 100
 MAX_EXPECTED_ITEMS = 5000
@@ -88,10 +90,20 @@ def _stock_query(location_scope: str) -> dict:
         "rfid_epc": {"$type": "string", "$ne": ""},
         "rfid_tid": {"$type": "string", "$ne": ""},
     }
-    if location_scope != "all":
-        query["location"] = location_scope
+    if location_scope == "all":
+        # Legacy stock predates the explicit attachment workflow. It remains eligible
+        # when both RFID identifiers exist. New workflow-managed stock must have passed
+        # the physical attach-and-verify step before entering a whole-shop tally.
+        query["$or"] = [
+            {
+                "tag_workflow_state": "attached_tallied",
+                "tag_verified_at": {"$type": "string", "$ne": ""},
+            },
+            {"tag_workflow_required": {"$ne": True}},
+        ]
     else:
-        query["location"] = {"$in": ["showroom", "vault", "karigar", "other"]}
+        # Preserve the original per-location eligibility contract.
+        query["location"] = location_scope
     return query
 
 
@@ -102,6 +114,7 @@ async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
         "tag_number": 1,
         "item_name": 1,
         "category": 1,
+        "metal": 1,
         "purity": 1,
         "location": 1,
         "status": 1,
@@ -109,6 +122,9 @@ async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
         "huid": 1,
         "rfid_epc": 1,
         "rfid_tid": 1,
+        "tag_workflow_required": 1,
+        "tag_workflow_state": 1,
+        "tag_verified_at": 1,
     }
 
     async def collect(*, session=None) -> list[dict]:
@@ -140,6 +156,7 @@ def _snapshot_item(item: dict) -> dict:
         "expected_epc": _tag_number_to_epc(tag_number),
         "item_name": str(item.get("item_name") or "")[:160],
         "category": str(item.get("category") or "")[:80],
+        "metal": str(item.get("metal") or "Unknown")[:20],
         "purity": str(item.get("purity") or "Unknown")[:20],
         "location": str(item.get("location") or "other"),
         "status": str(item.get("status") or ""),
@@ -238,6 +255,8 @@ def build_tally_detail(document: dict) -> dict:
         "duplicate_epcs": duplicate_epcs,
         "counts": counts,
         "breakdown": {
+            "metal": _breakdown(expected_items, scanned_epcs, "metal"),
+            "category": _breakdown(expected_items, scanned_epcs, "category"),
             "purity": _breakdown(expected_items, scanned_epcs, "purity"),
             "location": _breakdown(expected_items, scanned_epcs, "location"),
         },
@@ -276,8 +295,6 @@ async def create_stock_tally(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
-    if payload.location_scope == "all":
-        raise HTTPException(status_code=400, detail="Choose one physical location per tally")
     create_hash = _payload_hash({
         "name": payload.name.strip(),
         "location_scope": payload.location_scope,
@@ -299,7 +316,7 @@ async def create_stock_tally(
     if len(stock_items) > MAX_EXPECTED_ITEMS:
         raise HTTPException(
             status_code=409,
-            detail=f"Location exceeds the {MAX_EXPECTED_ITEMS}-item tally safety limit",
+            detail=f"Tally scope exceeds the {MAX_EXPECTED_ITEMS}-item safety limit",
         )
     try:
         snapshot = sorted((_snapshot_item(item) for item in stock_items), key=lambda item: item["tag_number"])

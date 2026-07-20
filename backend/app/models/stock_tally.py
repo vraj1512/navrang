@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 TallyLocationScope = Literal["showroom", "vault", "karigar", "other", "all"]
-TallyCreateLocationScope = Literal["showroom", "vault", "karigar", "other"]
+TallyCreateLocationScope = TallyLocationScope
 TallyStatus = Literal["active", "completed"]
 
 
@@ -28,6 +28,7 @@ class TallyExpectedItem(BaseModel):
     expected_epc: str
     item_name: str
     category: str
+    metal: str = "Unknown"
     purity: str
     location: str
     status: str
@@ -64,8 +65,10 @@ class TallyBreakdownRow(BaseModel):
 
 
 class TallyBreakdown(BaseModel):
-    purity: List[TallyBreakdownRow]
-    location: List[TallyBreakdownRow]
+    metal: List[TallyBreakdownRow] = Field(default_factory=list)
+    category: List[TallyBreakdownRow] = Field(default_factory=list)
+    purity: List[TallyBreakdownRow] = Field(default_factory=list)
+    location: List[TallyBreakdownRow] = Field(default_factory=list)
 
 
 class StockTallySummary(BaseModel):
