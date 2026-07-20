@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.config import Config
-from app.database import db
+from app import database
 from app.dependencies import require_role
 from app.models.user import UserRole
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
@@ -56,7 +56,7 @@ async def _fetch_upstream(path: str) -> dict:
 # ─── MongoDB tracking helpers ──────────────────────────────────────────────────
 
 async def _get_state() -> dict:
-    doc = await db.tuftech_state.find_one({"_id": "singleton"})
+    doc = await database.db.tuftech_state.find_one({"_id": "singleton"})
     if doc is None:
         doc = {
             "_id": "singleton",
@@ -70,7 +70,7 @@ async def _get_state() -> dict:
             "projects": {},
             "daily": {},
         }
-        await db.tuftech_state.insert_one(doc)
+        await database.db.tuftech_state.insert_one(doc)
     return doc
 
 
@@ -85,7 +85,7 @@ async def record_sample(usage: dict) -> None:
     try:
         state = await _get_state()
         if state["first_total"] is None:
-            await db.tuftech_state.update_one(
+            await database.db.tuftech_state.update_one(
                 {"_id": "singleton"},
                 {"$set": {
                     "first_ts": now, "first_total": total,
@@ -93,13 +93,13 @@ async def record_sample(usage: dict) -> None:
                     "models_last": models,
                 }},
             )
-            await db.tuftech_snapshots.insert_one({"ts": now, "total": total})
+            await database.db.tuftech_snapshots.insert_one({"ts": now, "total": total})
             return
 
         delta = total - (state["last_total"] or total)
         if delta < 0:
             delta = 0.0
-            await db.tuftech_state.update_one(
+            await database.db.tuftech_state.update_one(
                 {"_id": "singleton"}, {"$set": {"first_total": total}}
             )
 
@@ -129,9 +129,9 @@ async def record_sample(usage: dict) -> None:
         update: dict = {"$set": set_fields}
         if inc_fields:
             update["$inc"] = inc_fields
-        await db.tuftech_state.update_one({"_id": "singleton"}, update)
+        await database.db.tuftech_state.update_one({"_id": "singleton"}, update)
 
-        last_snap = await db.tuftech_snapshots.find_one(
+        last_snap = await database.db.tuftech_snapshots.find_one(
             sort=[("ts", -1)]
         )
         should_store = (
@@ -140,19 +140,19 @@ async def record_sample(usage: dict) -> None:
             or (now - last_snap["ts"]) >= 300
         )
         if should_store:
-            await db.tuftech_snapshots.insert_one({"ts": now, "total": total})
-            count = await db.tuftech_snapshots.count_documents({})
+            await database.db.tuftech_snapshots.insert_one({"ts": now, "total": total})
+            count = await database.db.tuftech_snapshots.count_documents({})
             if count > SNAPSHOT_CAP:
-                oldest = await db.tuftech_snapshots.find_one(sort=[("ts", 1)])
+                oldest = await database.db.tuftech_snapshots.find_one(sort=[("ts", 1)])
                 if oldest:
-                    await db.tuftech_snapshots.delete_one({"_id": oldest["_id"]})
+                    await database.db.tuftech_snapshots.delete_one({"_id": oldest["_id"]})
     except Exception as exc:
         log.warning("tuftech tracking error: %s", exc)
 
 
 async def history_payload() -> dict:
     state = await _get_state()
-    snaps_raw = await db.tuftech_snapshots.find(
+    snaps_raw = await database.db.tuftech_snapshots.find(
         {}, {"_id": 0, "ts": 1, "total": 1}, sort=[("ts", 1)]
     ).to_list(SNAPSHOT_CAP)
     first = state.get("first_total")
@@ -223,7 +223,7 @@ async def tuftech_set_project(
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     label = (body.label or "").strip()[:40] or "general"
-    await db.tuftech_state.update_one(
+    await database.db.tuftech_state.update_one(
         {"_id": "singleton"},
         {"$set": {"current_project": label}},
         upsert=True,
