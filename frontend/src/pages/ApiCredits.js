@@ -56,6 +56,21 @@ function StatCard({ label, value, sub, gold }) {
 
 const PROJECTS = ['general', 'navrang', 'gattuwala', 'yugm', 'conclave', 'strixlab', 'emerald'];
 
+const KNOWN_RATES = {
+  'claude-opus-4-8':           { in: 15,   out: 75   },
+  'claude-opus-4':             { in: 15,   out: 75   },
+  'claude-sonnet-5':           { in: 3,    out: 15   },
+  'claude-sonnet-4-5':         { in: 3,    out: 15   },
+  'claude-haiku-4-5-20251001': { in: 0.80, out: 4    },
+  'claude-haiku-4-5':          { in: 0.80, out: 4    },
+  'claude-fable-5':            { in: 3,    out: 15   },
+  'gpt-4o':                    { in: 2.50, out: 10   },
+  'gpt-4o-mini':               { in: 0.15, out: 0.60 },
+  'o3':                        { in: 10,   out: 40   },
+  'o4-mini':                   { in: 1.10, out: 4.40 },
+  'o3-mini':                   { in: 1.10, out: 4.40 },
+};
+
 function drawChart(canvas, snaps) {
   if (!canvas || !snaps || snaps.length < 2) return;
   const dpr = window.devicePixelRatio || 1;
@@ -108,6 +123,7 @@ export default function ApiCredits() {
   const [saved, setSaved] = useState(false);
   const [lastUpdated, setLastUpdated] = useState('');
   const chartRef = useRef(null);
+  const pageOpenRef = useRef(null); // total_usage when page was first loaded
 
   const load = useCallback(async () => {
     try {
@@ -116,6 +132,9 @@ export default function ApiCredits() {
         apiClient.get('/tuftech/models').catch(() => ({ data: { data: [] } })),
         apiClient.get('/tuftech/history').catch(() => ({ data: null })),
       ]);
+      if (pageOpenRef.current === null && uRes.data?.total_usage != null) {
+        pageOpenRef.current = uRes.data.total_usage;
+      }
       setUsage(uRes.data); setModels(mRes.data); setHist(hRes.data);
       if (hRes.data?.current_project) setProject(hRes.data.current_project);
       setErr(''); setLastUpdated(new Date().toLocaleTimeString());
@@ -161,6 +180,9 @@ export default function ApiCredits() {
     const hrs = (hist.last_ts - hist.first_ts) / 3600;
     burnRate = usd(hist.since_tracked_credits || 0) / Math.max(hrs, 1 / 60);
   }
+  const sessionSpent = usage?.total_usage != null && pageOpenRef.current != null
+    ? usd(Math.max(0, usage.total_usage - pageOpenRef.current))
+    : null;
   const isKnownProj = PROJECTS.includes(project);
 
   return (
@@ -210,9 +232,9 @@ export default function ApiCredits() {
             <span className="text-xs text-[#9A8674]">Spend from now is tagged to this label.</span>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard label="This Session" value={money(usd(hist?.since_tracked_credits))} sub="since server started" />
+            <StatCard label="Since Page Opened" value={sessionSpent != null ? money(sessionSpent) : '–'} sub="this tab only · resets on reload" />
             <StatCard label="Spent Today" value={money(usd(todayCr))} sub={topEntry(hist?.daily?.[today]?.by_model) ? 'top: ' + topEntry(hist?.daily?.[today]?.by_model)?.[0] : 'no data yet'} />
-            <StatCard label="Since Tracking Began" value={money(usd(hist?.since_tracked_credits))} sub={hist?.first_ts ? 'since ' + new Date(hist.first_ts * 1000).toLocaleDateString() : '–'} />
+            <StatCard label={`Project: ${project}`} value={money(usd(hist?.projects?.[project] || 0))} sub={hist?.projects?.[project] ? 'lifetime for this label' : 'no spend tagged yet'} />
             <StatCard label="Burn Rate" value={burnRate != null ? money(burnRate, 2) + '/h' : '–'} sub="session $/hour" />
           </div>
           <p className="text-[11px] text-[#9A8674] mt-3">Tracking saved to DB every ~60s while server runs. Never back-counts pre-existing usage.</p>
@@ -262,9 +284,39 @@ export default function ApiCredits() {
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[620px]">
-              <thead><tr className="text-[11px] uppercase text-[#9A8674] border-b border-[#F0E8D6]"><th className="text-left pb-2">Model</th><th className="text-left pb-2 pl-2">Best For</th><th className="pb-2">Tier</th><th className="text-right pb-2">Eff $/1M</th><th className="text-right pb-2">Spent</th><th className="text-left pb-2 pl-2">Status</th></tr></thead>
-              <tbody>{sortedModels.map(id => { const u = useMap[id]; return (<tr key={id} className={`border-b border-[#F0E8D6] ${!u ? 'opacity-50' : ''}`}><td className="py-2 font-semibold text-[#1F1612] text-xs">{id}</td><td className="pl-2 text-xs text-[#9A8674] max-w-[200px]">{familyInfo(id)}</td><td className="text-center"><TierChip ppm={u?.ppm} /></td><td className="text-right tabular-nums text-xs">{u?.ppm != null ? money(u.ppm) : '—'}</td><td className="text-right tabular-nums text-xs">{u ? money(u.spent) : '—'}</td><td className="pl-2 text-xs text-[#9A8674]">{u ? `used · ${u.count.toLocaleString()} calls` : 'unused'}</td></tr>); })}</tbody>
+            <table className="w-full text-sm min-w-[740px]">
+              <thead><tr className="text-[11px] uppercase text-[#9A8674] border-b border-[#F0E8D6]">
+                <th className="text-left pb-2">Model</th>
+                <th className="text-left pb-2 pl-2">Best For</th>
+                <th className="pb-2">Tier</th>
+                <th className="text-right pb-2">Official $/1M</th>
+                <th className="text-right pb-2">Eff $/1M</th>
+                <th className="text-right pb-2">Spent</th>
+                <th className="text-left pb-2 pl-2">Status</th>
+              </tr></thead>
+              <tbody>{sortedModels.map(id => {
+                const u = useMap[id];
+                const pub = KNOWN_RATES[id];
+                const match = pub && u?.ppm != null && u.ppm >= pub.in * 0.5 && u.ppm <= pub.out * 1.5;
+                const rateOk = pub && u?.ppm != null ? match : null;
+                return (
+                  <tr key={id} className={`border-b border-[#F0E8D6] ${!u ? 'opacity-50' : ''}`}>
+                    <td className="py-2 font-semibold text-[#1F1612] text-xs">{id}</td>
+                    <td className="pl-2 text-xs text-[#9A8674] max-w-[180px]">{familyInfo(id)}</td>
+                    <td className="text-center"><TierChip ppm={u?.ppm} /></td>
+                    <td className="text-right tabular-nums text-xs text-[#9A8674]">
+                      {pub ? <span title="in/out per 1M tokens">${pub.in} / ${pub.out}</span> : '—'}
+                    </td>
+                    <td className="text-right tabular-nums text-xs">
+                      {u?.ppm != null
+                        ? <span className={rateOk === false ? 'text-amber-600 font-bold' : rateOk === true ? 'text-green-700' : ''}>{money(u.ppm)}{rateOk === false ? ' ⚠' : ''}</span>
+                        : '—'}
+                    </td>
+                    <td className="text-right tabular-nums text-xs">{u ? money(u.spent) : '—'}</td>
+                    <td className="pl-2 text-xs text-[#9A8674]">{u ? `used · ${u.count.toLocaleString()} calls` : 'unused'}</td>
+                  </tr>
+                );
+              })}</tbody>
             </table>
           </div>
           <p className="text-[11px] text-[#9A8674] mt-2">All models from proxy joined with your usage. Eff $/1M shown only for models you've called — derived from real spend.</p>
