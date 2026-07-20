@@ -91,9 +91,11 @@ class SeuicUhfScanner private constructor(
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
-            if (!radio.setParameters(UHFService.PARAMETER_HIDE_PC, 0)) {
-                throw ScannerException.Unavailable("SEUIC reader could not expose the EPC protocol-control word")
-            }
+            // PARAMETER_HIDE_PC was previously set to expose the PC word in getId(). It was
+            // removed because it alters how readTagData builds the RF SELECT command, causing
+            // the TID read to get no response (rlen:-1). The vendor demo does not set this
+            // parameter. Without it, getId() returns plain EPC (24 hex chars) which is what
+            // parseInventoryId's raw-EPC path already handles.
             if (!radio.setParameters(UHFService.PARAMETER_CLEAR_EPCLIST_WHEN_START_INVENTORY, 1)) {
                 throw ScannerException.Unavailable("SEUIC reader could not enable fresh inventory lists")
             }
