@@ -54,4 +54,39 @@ class SeuicEpcParserTest {
             SeuicEpcParser.normalizeTid("E200", 12)
         }
     }
+
+    @Test
+    fun normalizesOnlyExact96BitErpEpcValues() {
+        assertEquals(
+            "0000000000000000000036B1",
+            SeuicEpcParser.normalizeEpc("0000 0000 0000 0000 0000 36b1"),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SeuicEpcParser.normalizeEpc("30000000000000000000000036B1")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SeuicEpcParser.normalizeEpc("not-an-epc")
+        }
+    }
+
+    @Test
+    fun targetSignalSelectsStrongestMatchingRssiAndIgnoresOtherTags() {
+        val accumulator = TagSignalAccumulator("0000000000000000000036b1")
+
+        accumulator.observe("0000000000000000000036B2", -20)
+        accumulator.observe("invalid", -10)
+        accumulator.observe("0000000000000000000036B1", null)
+        accumulator.observe("0000000000000000000036B1", -67)
+        accumulator.observe("0000 0000 0000 0000 0000 36b1", -41)
+        accumulator.observe("0000000000000000000036B1", -52)
+
+        assertEquals(
+            TagSignal(
+                epc = "0000000000000000000036B1",
+                rssi = -41,
+                observedAtMillis = 1234L,
+            ),
+            accumulator.result(observedAtMillis = 1234L),
+        )
+    }
 }

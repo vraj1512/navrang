@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/warm_white">
- <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-    <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Back" android:textColor="@color/maroon" android:backgroundTint="@android:color/transparent"/>
-    <TextView style="@style/Text.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Verify RFID"/>
-    <EditText android:id="@+id/tag_number" style="@style/Input" android:hint="Visible tag number" android:inputType="number"/>
-    <Button android:id="@+id/load_button" style="@style/Button.Secondary" android:text="Refresh item status"/>
-    <TextView android:id="@+id/item_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_input" android:padding="16dp" android:textColor="@color/charcoal" android:textSize="16sp" android:layout_marginTop="18dp"/>
-    <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="90dp" android:paddingVertical="18dp" android:textColor="@color/charcoal" android:textSize="17sp" android:gravity="center" android:text="Load one stock item to begin."/>
-    <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:text="I attached it - scan now" android:enabled="false"/>
- </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_header" android:orientation="vertical" android:paddingStart="20dp" android:paddingTop="18dp" android:paddingEnd="20dp" android:paddingBottom="22dp">
+            <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Attach &amp; verify" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Prove that one printed RFID tag is physically attached to its ERP product." android:textColor="@color/white_80" android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01  LOAD ERP PRODUCT" />
+            <EditText android:id="@+id/tag_number" style="@style/Input" android:hint="Tag number or HUID" android:inputType="text" android:singleLine="true" />
+            <Button android:id="@+id/load_button" style="@style/Button.Secondary" android:text="Load product / refresh print status" />
+
+            <ImageView android:id="@+id/item_image" android:layout_width="match_parent" android:layout_height="190dp" android:layout_marginTop="18dp" android:background="@color/surface_alt" android:contentDescription="ERP product image" android:scaleType="centerCrop" android:visibility="gone" />
+            <TextView android:id="@+id/item_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_surface" android:minHeight="96dp" android:lineSpacingExtra="4dp" android:padding="16dp" android:text="Search for one printed product tag to begin." android:textColor="@color/charcoal" android:textSize="15sp" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="02  PHYSICAL ATTACHMENT" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="1. Stick the printed tag on the exact product.\n2. Move every other RFID tag away.\n3. Scan once. EPC and chip TID must both match the server proof." android:textColor="@color/muted" android:textSize="14sp" android:lineSpacingExtra="5dp" />
+
+            <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:background="@drawable/bg_surface" android:gravity="center" android:minHeight="104dp" android:padding="16dp" android:text="Waiting for an eligible printed tag." android:textColor="@color/charcoal" android:textSize="16sp" android:textStyle="bold" />
+            <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:layout_height="64dp" android:enabled="false" android:text="Tag is attached — scan EPC + TID" />
+        </LinearLayout>
+    </LinearLayout>
 </ScrollView>

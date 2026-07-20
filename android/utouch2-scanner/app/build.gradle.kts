@@ -9,7 +9,7 @@ val approvedRegion = providers.gradleProperty("SEUIC_APPROVED_REGION").orElse(""
 val verificationPower = providers.gradleProperty("SEUIC_VERIFY_POWER").orElse("10")
 val tidByteLength = providers.gradleProperty("SEUIC_TID_BYTE_LENGTH").orElse("12")
 val scanTimeoutMillis = providers.gradleProperty("SEUIC_INVENTORY_TIMEOUT_MS").orElse("100")
-val batchTallyEnabled = providers.gradleProperty("SEUIC_BATCH_TALLY_ENABLED").orElse("false")
+val batchTallyEnabled = providers.gradleProperty("SEUIC_BATCH_TALLY_ENABLED").orElse("true")
 
 android {
     namespace = "com.navrang.rfidscanner"
@@ -19,8 +19,8 @@ android {
         applicationId = "com.navrang.rfidscanner"
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBase.get()}\"")
         buildConfigField("String", "SEUIC_APPROVED_REGION", "\"${approvedRegion.get()}\"")
@@ -78,6 +78,7 @@ dependencies {
     implementation("com.squareup.moshi:moshi-kotlin:1.15.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("io.coil-kt:coil:2.7.0")
 
     // Compile-time signatures only. UTouch2 supplies the real implementation as
     // the required com.seuic.uhf system shared library.

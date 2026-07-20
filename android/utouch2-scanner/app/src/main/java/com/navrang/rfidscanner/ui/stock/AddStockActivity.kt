@@ -19,6 +19,7 @@ import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.showError
 import com.navrang.rfidscanner.ui.showMessage
 import com.navrang.rfidscanner.ui.requireScannerSession
+import com.navrang.rfidscanner.ui.returnHome
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -36,7 +37,7 @@ class AddStockActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityAddStockBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { returnHome() }
         binding.status.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("pending_hallmark", "sent_for_hallmarking", "in_stock", "reserved", "on_approval", "returned", "damaged"))
         binding.location.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,

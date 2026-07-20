@@ -52,9 +52,60 @@ class FakeUhfScannerTest {
 
         assertFalse(scanner.status().ready)
         assertEquals("SEUIC UTouch2 required", scanner.status().message)
+        assertFalse(scanner.diagnostics().available)
+        assertFalse(scanner.diagnostics().tidReadSupported)
         expectFailure<ScannerException.Unavailable> { scanner.open() }
         expectFailure<ScannerException.Unavailable> { scanner.scanSingle() }
         expectFailure<ScannerException.Unavailable> { scanner.scanBatch() }
+        expectFailure<ScannerException.Unavailable> { scanner.locate(read.epc) }
+    }
+
+    @Test
+    fun locateUsesOneDeterministicWindowAndReturnsOnlyStrongestTargetSignal() = runTest {
+        val scanner = FakeUhfScanner(nowMillis = { 9876L })
+        scanner.enqueueLocationWindow(
+            listOf(
+                read.copy(epc = "0000000000000000000036B2", rssi = -20),
+                read.copy(rssi = -64),
+                read.copy(rssi = -38),
+            ),
+        )
+        scanner.enqueueLocationWindow(listOf(read.copy(epc = "0000000000000000000036B2")))
+        scanner.open()
+
+        assertEquals(
+            TagSignal(read.epc, rssi = -38, observedAtMillis = 9876L),
+            scanner.locate("0000 0000 0000 0000 0000 36b1"),
+        )
+        assertEquals(null, scanner.locate(read.epc))
+    }
+
+    @Test
+    fun locateRejectsInvalidTargetAndDisarmedSessions() = runTest {
+        val scanner = FakeUhfScanner(listOf(read))
+        scanner.open()
+
+        expectFailure<ScannerException.InvalidTag> { scanner.locate("36B1") }
+        val owner = scanner.arm()
+        scanner.disarm(owner)
+        expectFailure<ScannerException.Unavailable> { scanner.locate(read.epc) }
+    }
+
+    @Test
+    fun fakeDiagnosticsReportsExplicitTidProbeWithoutConsumingRead() = runTest {
+        val scanner = FakeUhfScanner(listOf(read))
+        scanner.open()
+
+        val diagnostics = scanner.diagnostics(testTid = true)
+
+        assertTrue(diagnostics.available)
+        assertTrue(diagnostics.ready)
+        assertTrue(diagnostics.tidReadSupported)
+        assertEquals("FAKE", diagnostics.firmwareVersion)
+        assertEquals(read.epc, diagnostics.tidTest?.epc)
+        assertEquals(read.tid, diagnostics.tidTest?.tid)
+        assertEquals(12, diagnostics.tidTest?.byteLength)
+        assertEquals(read, scanner.scanSingle())
     }
 
     private suspend inline fun <reified T : Throwable> expectFailure(crossinline block: suspend () -> Unit) {

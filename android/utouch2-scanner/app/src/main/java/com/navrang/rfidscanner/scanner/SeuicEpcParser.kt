@@ -60,6 +60,16 @@ object SeuicEpcParser {
         return normalized
     }
 
+    /** Normalizes an ERP EPC and enforces Navrang's exact 96-bit EPC contract. */
+    @Throws(IllegalArgumentException::class)
+    fun normalizeEpc(rawEpc: String): String {
+        val normalized = normalizeHex(rawEpc)
+        require(normalized.length == NAVRANG_EPC_HEX_LENGTH) {
+            "EPC must contain exactly 12 bytes (24 hexadecimal characters)"
+        }
+        return normalized
+    }
+
     private fun normalizeHex(raw: String): String {
         val normalized = raw.filterNot(Char::isWhitespace).uppercase(Locale.US)
         require(normalized.isNotEmpty() && normalized.all { it in '0'..'9' || it in 'A'..'F' }) {
@@ -72,4 +82,25 @@ object SeuicEpcParser {
         ByteArray(hex.length / 2) { index ->
             hex.substring(index * 2, index * 2 + 2).toInt(16).toByte()
         }
+}
+
+/** Pure target matcher shared by the OEM adapter and deterministic JVM fake. */
+internal class TagSignalAccumulator(targetEpc: String) {
+    val normalizedTargetEpc = SeuicEpcParser.normalizeEpc(targetEpc)
+    private var strongestRssi: Int? = null
+
+    fun observe(epc: String, rssi: Int?) {
+        if (rssi == null) return
+        val normalized = runCatching { SeuicEpcParser.normalizeEpc(epc) }.getOrNull() ?: return
+        if (normalized != normalizedTargetEpc) return
+        strongestRssi = strongestRssi?.let { maxOf(it, rssi) } ?: rssi
+    }
+
+    fun result(observedAtMillis: Long): TagSignal? = strongestRssi?.let { rssi ->
+        TagSignal(
+            epc = normalizedTargetEpc,
+            rssi = rssi,
+            observedAtMillis = observedAtMillis,
+        )
+    }
 }

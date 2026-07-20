@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/warm_white">
- <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-    <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Back" android:textColor="@color/maroon" android:backgroundTint="@android:color/transparent"/>
-    <TextView style="@style/Text.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Stock tally"/>
-    <TextView android:id="@+id/tally_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No active tally" android:textColor="@color/charcoal" android:textStyle="bold" android:textSize="18sp" android:layout_marginTop="16dp"/>
-    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Create or resume a tally" android:textColor="@color/muted" android:layout_marginTop="4dp"/>
-    <GridLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="2" android:layout_marginTop="18dp">
-      <TextView android:layout_width="0dp" android:layout_columnWeight="1" android:text="Expected" android:textColor="@color/muted"/><TextView android:id="@+id/expected_count" android:text="0" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/charcoal"/>
-      <TextView android:layout_width="0dp" android:layout_columnWeight="1" android:text="Scanned" android:textColor="@color/muted"/><TextView android:id="@+id/scanned_count" android:text="0" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/signal_green"/>
-      <TextView android:layout_width="0dp" android:layout_columnWeight="1" android:text="Missing" android:textColor="@color/muted"/><TextView android:id="@+id/missing_count" android:text="0" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/signal_amber"/>
-      <TextView android:layout_width="0dp" android:layout_columnWeight="1" android:text="Unexpected" android:textColor="@color/muted"/><TextView android:id="@+id/unexpected_count" android:text="0" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/signal_red"/>
-    </GridLayout>
-    <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:text="Scan area and save batch" android:enabled="false"/>
-    <Button android:id="@+id/resume_button" style="@style/Button.Secondary" android:text="Resume tally"/>
-    <Button android:id="@+id/new_button" style="@style/Button.Secondary" android:text="New tally"/>
-    <Button android:id="@+id/complete_button" style="@style/Button.Secondary" android:text="Complete and review variance" android:enabled="false"/>
-    <TextView android:id="@+id/report_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:textColor="@color/charcoal" android:textSize="14sp" android:lineSpacingExtra="4dp"/>
- </LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/warm_white">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_header" android:orientation="vertical" android:paddingStart="20dp" android:paddingTop="18dp" android:paddingEnd="20dp" android:paddingBottom="22dp">
+            <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Daily whole-shop tally" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tally_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Preparing today's tally" android:textColor="@color/white_80" android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/status" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Loading…" android:textColor="@color/maroon" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/progress_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0% counted" android:textColor="@color/muted" android:textSize="13sp" />
+            </LinearLayout>
+            <ProgressBar android:id="@+id/progress_bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="12dp" android:layout_marginTop="10dp" android:max="100" android:progress="0" android:progressTint="@color/signal_green" />
+
+            <GridLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:background="@drawable/bg_surface" android:columnCount="2" android:padding="16dp" android:rowCount="2">
+                <LinearLayout android:layout_width="0dp" android:layout_height="84dp" android:layout_columnWeight="1" android:orientation="vertical"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Expected" android:textColor="@color/muted" android:textSize="12sp" /><TextView android:id="@+id/expected_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="0" /></LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="84dp" android:layout_columnWeight="1" android:orientation="vertical"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Counted" android:textColor="@color/muted" android:textSize="12sp" /><TextView android:id="@+id/scanned_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="0" android:textColor="@color/signal_green" /></LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="74dp" android:layout_columnWeight="1" android:orientation="vertical"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Missing" android:textColor="@color/muted" android:textSize="12sp" /><TextView android:id="@+id/missing_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="0" android:textColor="@color/signal_amber" /></LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="74dp" android:layout_columnWeight="1" android:orientation="vertical"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Unexpected" android:textColor="@color/muted" android:textSize="12sp" /><TextView android:id="@+id/unexpected_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="0" android:textColor="@color/signal_red" /></LinearLayout>
+            </GridLayout>
+
+            <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:layout_height="64dp" android:enabled="false" android:text="Scan this area and save batch" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/resume_button" style="@style/Button.Secondary" android:layout_width="0dp" android:layout_weight="1" android:text="Refresh" />
+                <Space android:layout_width="8dp" android:layout_height="1dp" />
+                <Button android:id="@+id/complete_button" style="@style/Button.Secondary" android:layout_width="0dp" android:layout_weight="1" android:enabled="false" android:text="Complete" />
+            </LinearLayout>
+            <Button android:id="@+id/new_button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="4dp" android:backgroundTint="@android:color/transparent" android:text="Start new daily tally" android:textColor="@color/muted" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="COUNT PROGRESS" />
+            <TextView android:id="@+id/breakdown_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:background="@drawable/bg_surface" android:lineSpacingExtra="5dp" android:padding="16dp" android:text="Gold / silver and category progress will appear here." android:textColor="@color/charcoal" android:textSize="14sp" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="FULL VARIANCE" />
+            <TextView android:id="@+id/report_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:background="@drawable/bg_surface" android:lineSpacingExtra="5dp" android:padding="16dp" android:text="Missing and unexpected products will appear here." android:textColor="@color/charcoal" android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
 </ScrollView>

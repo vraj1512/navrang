@@ -10,7 +10,7 @@ import com.navrang.rfidscanner.scanner.ScannerFactory
 import com.navrang.rfidscanner.scanner.UhfScanner
 
 class AppContainer(context: Context) {
-    private val apiClient = ApiClient(BuildConfig.API_BASE_URL)
+    private val apiClient = ApiClient(BuildConfig.API_BASE_URL, context.applicationContext)
     val authRepository = AuthRepository(apiClient.api, apiClient.cookieJar)
     val rfidRepository = RfidRepository(apiClient.api)
     val stockRepository = StockRepository(apiClient.api)

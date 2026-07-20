@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +39,7 @@ class SeuicDeviceDiagnosticsTest {
 
         assertTrue("Approved SEUIC region must be configured", approvedRegion.isNotEmpty())
         assertFalse("FCC must never be configured for this deployment", approvedRegion.equals("FCC", true))
-        assertTrue("Verification power must be 1..30 dBm", power in 1..30)
+        assertTrue("Verification power must be 0..30 dBm", power in 0..30)
         assertTrue("TID byte length must be positive", tidLength > 0)
         assertTrue("inventoryOnce timeout must be 1..500 ms", timeout in 1..500)
     }
@@ -47,5 +49,23 @@ class SeuicDeviceDiagnosticsTest {
         val unknownHardwareEvent = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_UNKNOWN)
 
         assertFalse(SeuicTriggerDiagnostics.observe(unknownHardwareEvent))
+    }
+
+    @Test
+    fun closedRadioDiagnosticReportsDocumentedSeuicConfiguration() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val diagnostics = ScannerFactory.create(context).diagnostics(testTid = false)
+
+        assertTrue("SEUIC runtime should be available on the target device", diagnostics.available)
+        assertTrue("SEUIC shared library should be declared by the target device", diagnostics.sharedLibraryPresent)
+        assertTrue(
+            "Unexpected or missing SEUIC region: ${diagnostics.region}",
+            diagnostics.region in setOf("FCC", "ETSI", "China1", "China2"),
+        )
+        assertTrue(
+            "SEUIC power should be within the documented 0..30 dBm range",
+            diagnostics.powerDbm?.let { it in 0..30 } == true,
+        )
+        assertNotNull("SEUIC firmware version should be exposed", diagnostics.firmwareVersion)
     }
 }

@@ -2,10 +2,6 @@ package com.navrang.rfidscanner.ui.tally
 
 import android.app.AlertDialog
 import android.os.Bundle
-import android.widget.EditText
-import android.widget.ArrayAdapter
-import android.widget.LinearLayout
-import android.widget.Spinner
 import android.view.KeyEvent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -17,12 +13,16 @@ import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.showError
 import com.navrang.rfidscanner.ui.requireScannerSession
+import com.navrang.rfidscanner.ui.returnHome
+import com.navrang.rfidscanner.ui.isSeuicTriggerPress
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 class TallyActivity : AppCompatActivity() {
@@ -32,7 +32,6 @@ class TallyActivity : AppCompatActivity() {
     private var pendingBatchId: String? = null
     private var pendingReads: List<RfidTagRead> = emptyList()
     private var pendingCreateName: String? = null
-    private var pendingCreateLocation: String? = null
     private var pendingCreateKey: String? = null
     private var scannerOwnerToken = 0L
     private val recoveryPrefs by lazy {
@@ -55,12 +54,11 @@ class TallyActivity : AppCompatActivity() {
             restorePendingReads()
         }
         pendingCreateName = savedInstanceState?.getString(STATE_CREATE_NAME)
-        pendingCreateLocation = savedInstanceState?.getString(STATE_CREATE_LOCATION)
         pendingCreateKey = savedInstanceState?.getString(STATE_CREATE_KEY)
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { returnHome() }
         binding.resumeButton.setOnClickListener { loadTallies() }
         binding.newButton.setOnClickListener {
-            if (pendingCreateKey != null) retryCreateTally() else promptNewTally()
+            if (pendingCreateKey != null) retryCreateTally() else confirmNewDailyTally()
         }
         binding.scanButton.setOnClickListener {
             if (pendingBatchId != null) savePendingBatch() else scanBatch()
@@ -78,12 +76,10 @@ class TallyActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runCatching { container.tallyRepository.list() }
                 .onSuccess { items ->
-                    val resumable = items.filter { it.status in setOf("active", "in_progress") }
-                    if (resumable.isEmpty()) render(null)
-                    else AlertDialog.Builder(this@TallyActivity)
-                        .setTitle("Resume stock tally")
-                        .setItems(resumable.map { "${it.name} · ${it.scannedCount}/${it.expectedCount}" }.toTypedArray()) { _, index -> resume(resumable[index].id) }
-                        .setNegativeButton("Cancel", null).show()
+                    val resumable = items.firstOrNull {
+                        it.locationScope == "all" && it.status in setOf("active", "in_progress")
+                    }
+                    if (resumable == null) beginCreateTally() else resume(resumable.id)
                 }
                 .onFailure { showError(it) }
             binding.resumeButton.busy(false)
@@ -96,48 +92,32 @@ class TallyActivity : AppCompatActivity() {
         }
     }
 
-    private fun promptNewTally() {
-        val input = EditText(this).apply { hint = "Morning showroom count"; setSingleLine() }
-        val locations = listOf("showroom", "vault", "karigar", "other")
-        val location = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@TallyActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                locations,
-            )
-        }
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 12, 48, 0)
-            addView(input)
-            addView(location)
-        }
-        AlertDialog.Builder(this).setTitle("New stock tally").setView(form)
-            .setPositiveButton("Create") { _, _ ->
-                beginCreateTally(input.text.toString(), locations[location.selectedItemPosition])
-            }
-            .setNegativeButton("Cancel", null).show()
+    private fun confirmNewDailyTally() {
+        AlertDialog.Builder(this)
+            .setTitle("Start a new whole-shop tally?")
+            .setMessage("This creates a fresh snapshot of every eligible gold and silver item in the shop.")
+            .setPositiveButton("Start") { _, _ -> beginCreateTally() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
-    private fun beginCreateTally(name: String, location: String) {
-        if (name.isBlank()) return
-        pendingCreateName = name.trim()
-        pendingCreateLocation = location
+    private fun beginCreateTally() {
+        val date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+        pendingCreateName = "Daily shop tally · $date"
         pendingCreateKey = UUID.randomUUID().toString()
+        binding.status.text = "Creating today's whole-shop snapshot…"
         retryCreateTally()
     }
 
     private fun retryCreateTally() {
         val name = pendingCreateName ?: return
-        val location = pendingCreateLocation ?: return
         val key = pendingCreateKey ?: return
         lifecycleScope.launch {
-            runCatching { container.tallyRepository.create(name, location, key) }
+            runCatching { container.tallyRepository.create(name, key) }
                 .onSuccess {
                     pendingCreateName = null
-                    pendingCreateLocation = null
                     pendingCreateKey = null
-                    binding.newButton.text = "New tally"
+                    binding.newButton.text = "Start new daily tally"
                     render(it)
                 }.onFailure {
                     binding.newButton.text = "Retry tally creation"
@@ -223,22 +203,58 @@ class TallyActivity : AppCompatActivity() {
         binding.missingCount.text = (value?.missingCount ?: 0).toString()
         binding.unexpectedCount.text = (value?.unexpectedCount ?: 0).toString()
         binding.status.text = value?.status?.replace('_', ' ')?.uppercase() ?: "Create or resume a tally"
+        val progress = if ((value?.expectedCount ?: 0) > 0) {
+            ((value!!.scannedCount * 100.0) / value.expectedCount).toInt().coerceIn(0, 100)
+        } else 0
+        binding.progressBar.progress = progress
+        binding.progressLabel.text = "$progress% counted · ${value?.scanBatchCount ?: 0} saved batches"
         val active = value?.status in setOf("active", "in_progress")
         binding.scanButton.isEnabled = active
         binding.completeButton.isEnabled = active && pendingBatchId == null
-        binding.reportDetails.text = value?.let(::formatReport).orEmpty()
+        binding.breakdownDetails.text = value?.let(::formatBreakdown).orEmpty()
+        binding.reportDetails.text = value?.let(::formatVariance).orEmpty()
     }
 
-    private fun formatReport(value: StockTallyDto): String {
+    private fun formatBreakdown(value: StockTallyDto): String {
+        fun formatRows(title: String, rows: List<com.navrang.rfidscanner.network.TallyBreakdownRow>): List<String> {
+            if (rows.isEmpty()) return emptyList()
+            return buildList {
+                add(title)
+                rows.forEach { row -> add("${row.value}: ${row.scanned}/${row.expected} counted · ${row.missing} missing") }
+            }
+        }
+        val metalRows = value.breakdown.metal.ifEmpty {
+            derivedBreakdown(value, selector = { it.metal })
+        }
+        val categoryRows = value.breakdown.category.ifEmpty {
+            derivedBreakdown(value, selector = { it.category })
+        }
+        return (formatRows("GOLD / SILVER", metalRows) + listOf("") + formatRows("CATEGORY", categoryRows))
+            .joinToString("\n").trim()
+    }
+
+    private fun derivedBreakdown(
+        value: StockTallyDto,
+        selector: (com.navrang.rfidscanner.network.TallyItemDto) -> String,
+    ): List<com.navrang.rfidscanner.network.TallyBreakdownRow> {
+        val expected = value.expectedSnapshot.groupingBy(selector).eachCount()
+        val scanned = value.scannedItems.groupingBy(selector).eachCount()
+        return expected.keys.sorted().map { key ->
+            val expectedCount = expected[key] ?: 0
+            val scannedCount = scanned[key] ?: 0
+            com.navrang.rfidscanner.network.TallyBreakdownRow(key, expectedCount, scannedCount, (expectedCount - scannedCount).coerceAtLeast(0))
+        }
+    }
+
+    private fun formatVariance(value: StockTallyDto): String {
         val lines = mutableListOf<String>()
-        lines += "Location: ${value.locationScope.replaceFirstChar(Char::uppercase)}"
-        lines += "Duplicates: ${value.counts.duplicate}  Invalid: ${value.counts.invalid}"
+        lines += "Whole shop · Duplicates ${value.counts.duplicate} · Invalid ${value.counts.invalid}"
         if (value.missingItems.isNotEmpty()) {
             lines += "\nMISSING"
             value.missingItems.forEach { item ->
-                lines += "#${item.tagNumber} · ${item.itemName} · ${item.purity} · ${item.shelf ?: item.location}"
+                lines += "#${item.tagNumber} · ${item.itemName} · ${item.metal} ${item.purity} · ${item.category} · ${item.shelf ?: item.location}${item.huid?.let { " · HUID $it" }.orEmpty()}"
             }
-        }
+        } else lines += "\nNo missing products."
         if (value.unexpectedReads.isNotEmpty()) {
             lines += "\nUNEXPECTED"
             value.unexpectedReads.forEach { read ->
@@ -296,7 +312,6 @@ class TallyActivity : AppCompatActivity() {
         outState.putStringArrayList(STATE_BATCH_EPCS, ArrayList(pendingReads.map { it.epc }))
         outState.putStringArrayList(STATE_BATCH_TIDS, ArrayList(pendingReads.map { it.tid }))
         outState.putString(STATE_CREATE_NAME, pendingCreateName)
-        outState.putString(STATE_CREATE_LOCATION, pendingCreateLocation)
         outState.putString(STATE_CREATE_KEY, pendingCreateKey)
     }
 
@@ -318,8 +333,15 @@ class TallyActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
+        if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled) {
+            if (pendingBatchId != null) savePendingBatch() else scanBatch()
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
+
+    @Deprecated("Use onBackPressedDispatcher")
+    override fun onBackPressed() = returnHome()
 
     companion object {
         private const val STATE_TALLY_ID = "pending_tally_id"
@@ -328,7 +350,6 @@ class TallyActivity : AppCompatActivity() {
         private const val STATE_BATCH_TIDS = "pending_batch_tids"
         private const val STATE_BATCH_READS = "pending_batch_reads"
         private const val STATE_CREATE_NAME = "pending_create_name"
-        private const val STATE_CREATE_LOCATION = "pending_create_location"
         private const val STATE_CREATE_KEY = "pending_create_key"
     }
 }

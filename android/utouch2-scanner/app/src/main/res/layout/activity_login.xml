@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="28dp" android:background="@color/warm_white">
-    <TextView style="@style/Text.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Navrang RFID"/>
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dedicated stock scanner" android:textColor="@color/muted" android:textSize="16sp" android:layout_marginTop="4dp"/>
-    <EditText android:id="@+id/username" style="@style/Input" android:hint="Username" android:inputType="text" android:autofillHints="username"/>
-    <EditText android:id="@+id/password" style="@style/Input" android:hint="Password" android:inputType="textPassword" android:autofillHints="password"/>
-    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/signal_red" android:layout_marginTop="10dp"/>
-    <Button android:id="@+id/login_button" style="@style/Button.Primary" android:text="Sign in securely"/>
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/warm_white">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.44" android:background="@drawable/bg_header" android:gravity="bottom" android:orientation="vertical" android:padding="28dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="NAVRANG JEWELLERS" android:textColor="@color/gold" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.14" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="RFID operations" android:textColor="@color/surface" android:textSize="34sp" android:textStyle="bold" android:letterSpacing="-0.02" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="Secure handheld access to ERP stock verification and shop tally." android:textColor="@color/white_80" android:textSize="15sp" android:lineSpacingExtra="3dp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.56" android:gravity="center_vertical" android:orientation="vertical" android:padding="28dp">
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ERP ACCOUNT" />
+            <EditText android:id="@+id/username" style="@style/Input" android:autofillHints="username" android:hint="Username" android:inputType="text" />
+            <EditText android:id="@+id/password" style="@style/Input" android:autofillHints="password" android:hint="Password" android:inputType="textPassword" />
+            <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:minHeight="24dp" android:textColor="@color/signal_red" android:textSize="14sp" />
+            <Button android:id="@+id/login_button" style="@style/Button.Primary" android:layout_height="60dp" android:text="Sign in to operations" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

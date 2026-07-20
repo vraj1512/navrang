@@ -129,6 +129,50 @@ class SeuicUhfScanner private constructor(
 
     override suspend fun status(): ScannerStatus = serialized { currentStatus() }
 
+    override suspend fun diagnostics(testTid: Boolean): ScannerDiagnostics {
+        val requestedGeneration = sessionGeneration.get()
+        return serialized {
+            val radio = device
+            val ready = radio != null && state == State.OPEN
+            val closedProbe = if (radio == null) probeClosedHardware() else null
+            val firmware = radio?.let {
+                runCatching { it.getFirmwareVersion()?.trim()?.takeIf(String::isNotEmpty) }.getOrNull()
+            } ?: closedProbe?.firmwareVersion
+            val reportedRegion = radio?.let {
+                runCatching { it.getRegion()?.trim()?.takeIf(String::isNotEmpty) }.getOrNull()
+            } ?: verifiedRegion ?: closedProbe?.region
+            val reportedPower = radio?.let {
+                runCatching { it.getPower().takeIf { power -> power in MIN_POWER_DBM..MAX_POWER_DBM } }
+                    .getOrNull()
+            } ?: verifiedPower ?: closedProbe?.powerDbm
+            val tidTest = when {
+                !testTid -> null
+                !ready -> TidDiagnosticResult(
+                    success = false,
+                    message = "Open the SEUIC scanner before running the isolated-tag TID test",
+                )
+                else -> runTidDiagnostic(checkNotNull(radio), requestedGeneration)
+            }
+            ScannerDiagnostics(
+                available = true,
+                ready = ready,
+                sharedLibraryPresent = hasSeuicSharedLibrary(),
+                firmwareVersion = firmware,
+                region = reportedRegion,
+                powerDbm = reportedPower,
+                tidReadSupported = true,
+                tidTest = tidTest,
+                message = when {
+                    !ready && closedProbe?.error != null -> closedProbe.error
+                    !ready -> "SEUIC hardware detected; scanner session is closed"
+                    testTid && tidTest?.success == true -> "SEUIC UHF scanner and isolated-tag TID read are ready"
+                    testTid -> tidTest?.message ?: "SEUIC UHF scanner is ready"
+                    else -> "SEUIC UHF scanner is ready"
+                },
+            )
+        }
+    }
+
     override suspend fun scanSingle(timeoutMillis: Long): RfidTagRead {
         val requestedGeneration = sessionGeneration.get()
         return serialized {
@@ -176,6 +220,26 @@ class SeuicUhfScanner private constructor(
             }
             requireActiveSession(requestedGeneration)
         }
+        }
+    }
+
+    override suspend fun locate(targetEpc: String, durationMillis: Long): TagSignal? {
+        val requestedGeneration = sessionGeneration.get()
+        val accumulator = try {
+            TagSignalAccumulator(targetEpc)
+        } catch (error: IllegalArgumentException) {
+            throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
+        }
+        return serialized {
+            requireActiveSession(requestedGeneration)
+            stopRequested = false
+            val radio = requireOpenDevice()
+            inventoryTargetWindow(
+                radio = radio,
+                durationMillis = durationMillis.coerceIn(MIN_LOCATE_WINDOW_MS, MAX_LOCATE_WINDOW_MS),
+                expectedGeneration = requestedGeneration,
+                accumulator = accumulator,
+            )
         }
     }
 
@@ -262,6 +326,142 @@ class SeuicUhfScanner private constructor(
         }
     }
 
+    private fun inventoryTargetWindow(
+        radio: UHFService,
+        durationMillis: Long,
+        expectedGeneration: Long,
+        accumulator: TagSignalAccumulator,
+    ): TagSignal? {
+        state = State.SCANNING
+        var stopped = false
+        try {
+            if (!radio.inventoryStart()) {
+                throw ScannerException.Unavailable("SEUIC target inventory did not start")
+            }
+            val deadlineNanos = System.nanoTime() + durationMillis * 1_000_000L
+            while (
+                !stopRequested &&
+                sessionArmed &&
+                sessionGeneration.get() == expectedGeneration
+            ) {
+                for (tag in radio.getTagIDs().orEmpty()) {
+                    val parsed = runCatching { SeuicEpcParser.parsePcEpc(tag.getId()) }.getOrNull()
+                        ?: continue
+                    accumulator.observe(parsed.epcHex, tag.rssi)
+                }
+                val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
+                if (remainingMillis <= 0) break
+                Thread.sleep(minOf(INVENTORY_POLL_INTERVAL_MS, remainingMillis))
+            }
+            if (!radio.inventoryStop()) {
+                throw ScannerException.Unavailable("SEUIC target inventory did not stop")
+            }
+            stopped = true
+            if (
+                stopRequested ||
+                !sessionArmed ||
+                sessionGeneration.get() != expectedGeneration
+            ) {
+                throw ScannerException.Unavailable("SEUIC target inventory was canceled")
+            }
+            return accumulator.result(System.currentTimeMillis())
+        } finally {
+            if (!stopped) runCatching { radio.inventoryStop() }
+            if (state != State.CLOSED) state = State.OPEN
+        }
+    }
+
+    private fun runTidDiagnostic(
+        radio: UHFService,
+        expectedGeneration: Long,
+    ): TidDiagnosticResult = try {
+        requireActiveSession(expectedGeneration)
+        stopRequested = false
+        val tags = inventoryWindow(
+            radio = radio,
+            durationMillis = configuredInventoryTimeoutMs.toLong()
+                .coerceIn(MIN_SINGLE_WINDOW_MS, MAX_SINGLE_WINDOW_MS),
+            expectedGeneration = expectedGeneration,
+        )
+        when {
+            tags.isEmpty() -> TidDiagnosticResult(
+                success = false,
+                message = "No RFID tag was detected; isolate one tag and retry",
+            )
+            tags.size > 1 -> TidDiagnosticResult(
+                success = false,
+                message = "More than one RFID tag was detected; isolate one tag and retry",
+            )
+            else -> {
+                val read = readTag(radio, tags.single())
+                TidDiagnosticResult(
+                    success = true,
+                    epc = read.epc,
+                    tid = read.tid,
+                    byteLength = read.tid.length / 2,
+                    message = "Isolated-tag TID read succeeded",
+                )
+            }
+        }
+    } catch (error: Throwable) {
+        TidDiagnosticResult(
+            success = false,
+            message = safeMessage(error),
+        )
+    }
+
+    /**
+     * Reads identity/configuration from a closed radio without inventory, changing power, or
+     * changing region. This lets first-run diagnostics reveal the device region before deployment
+     * configuration is approved.
+     */
+    private fun probeClosedHardware(): ClosedHardwareProbe {
+        val radio = try {
+            UHFService.getInstance(applicationContext)
+        } catch (error: Throwable) {
+            return ClosedHardwareProbe(error = "SEUIC UHF system service is unavailable: ${safeMessage(error)}")
+        }
+        return try {
+            if (!radio.open()) {
+                ClosedHardwareProbe(error = "SEUIC UHF radio did not open for diagnostics")
+            } else {
+                val firmware = runCatching {
+                    radio.getFirmwareVersion()?.trim()?.takeIf(String::isNotEmpty)
+                }.getOrNull()
+                var rawRegion: String? = null
+                var rawPowerDbm: Int? = null
+                val deadlineNanos = System.nanoTime() + DIAGNOSTIC_SETTLE_TIMEOUT_MS * 1_000_000L
+                do {
+                    // Some SEUIC firmware reports open() before region/power are populated.
+                    rawRegion = runCatching {
+                        radio.getRegion()?.trim()?.takeIf(String::isNotEmpty)
+                    }.getOrNull()
+                    rawPowerDbm = runCatching {
+                        radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
+                    }.getOrNull()
+                    if (rawRegion != null) break
+                    val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
+                    if (remainingMillis <= 0) break
+                    Thread.sleep(minOf(DIAGNOSTIC_POLL_INTERVAL_MS, remainingMillis))
+                } while (true)
+                ClosedHardwareProbe(
+                    firmwareVersion = firmware,
+                    region = rawRegion,
+                    powerDbm = rawPowerDbm,
+                    error = if (rawRegion == null) {
+                        "SEUIC radio opened for diagnostics but did not report its raw region"
+                    } else {
+                        null
+                    },
+                )
+            }
+        } catch (error: Throwable) {
+            ClosedHardwareProbe(error = "SEUIC diagnostic probe failed: ${safeMessage(error)}")
+        } finally {
+            closeRadioQuietly(radio)
+        }
+    }
+
     private fun readTag(radio: UHFService, vendorTag: EPC): RfidTagRead {
         val parsed = try {
             SeuicEpcParser.parsePcEpc(vendorTag.getId())
@@ -306,9 +506,14 @@ class SeuicUhfScanner private constructor(
         message = when (state) {
             State.CLOSED -> "SEUIC UHF scanner is closed"
             State.OPEN -> "SEUIC UHF scanner is ready"
-            State.SCANNING -> "SEUIC isolated-tag scan is running"
+            State.SCANNING -> "SEUIC RFID inventory is running"
         },
     )
+
+    private fun hasSeuicSharedLibrary(): Boolean = runCatching {
+        applicationContext.packageManager.systemSharedLibraryNames
+            ?.any { it == SEUIC_SHARED_LIBRARY } == true
+    }.getOrDefault(false)
 
     private suspend fun <T> serialized(operation: () -> T): T = withContext(dispatcher) { operation() }
 
@@ -341,6 +546,13 @@ class SeuicUhfScanner private constructor(
 
     private enum class State { CLOSED, OPEN, SCANNING }
 
+    private data class ClosedHardwareProbe(
+        val firmwareVersion: String? = null,
+        val region: String? = null,
+        val powerDbm: Int? = null,
+        val error: String? = null,
+    )
+
     private data class SeuicConfig(
         val approvedRegion: String,
         val powerDbm: Int,
@@ -362,15 +574,20 @@ class SeuicUhfScanner private constructor(
         const val MAX_SINGLE_WINDOW_MS = 500L
         const val MIN_BATCH_WINDOW_MS = 500L
         const val MAX_BATCH_WINDOW_MS = 10_000L
+        const val MIN_LOCATE_WINDOW_MS = 100L
+        const val MAX_LOCATE_WINDOW_MS = 2_000L
         const val MAX_BATCH_TAGS = 500
         const val INVENTORY_POLL_INTERVAL_MS = 25L
-        const val MIN_POWER_DBM = 1
+        const val DIAGNOSTIC_SETTLE_TIMEOUT_MS = 1_000L
+        const val DIAGNOSTIC_POLL_INTERVAL_MS = 25L
+        const val MIN_POWER_DBM = 0
         const val MAX_POWER_DBM = 30
         const val META_APPROVED_REGION = "com.navrang.rfidscanner.SEUIC_APPROVED_REGION"
         const val META_VERIFY_POWER_DBM = "com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM"
         const val META_TID_LENGTH_BYTES = "com.navrang.rfidscanner.SEUIC_TID_LENGTH_BYTES"
         const val META_INVENTORY_TIMEOUT_MS = "com.navrang.rfidscanner.SEUIC_INVENTORY_TIMEOUT_MS"
         const val META_BATCH_TALLY_ENABLED = "com.navrang.rfidscanner.SEUIC_BATCH_TALLY_ENABLED"
+        const val SEUIC_SHARED_LIBRARY = "com.seuic.uhf"
         private const val DEFAULT_POWER_DBM = 10
 
         private fun loadConfig(context: Context): SeuicConfig {

@@ -19,6 +19,15 @@ class LoginActivity : AppCompatActivity() {
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.loginButton.setOnClickListener { login() }
+        lifecycleScope.launch {
+            runCatching { container.authRepository.restore() }
+                .onSuccess { user ->
+                    if (user != null) {
+                        startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
+                        finish()
+                    }
+                }
+        }
     }
 
     private fun login() {

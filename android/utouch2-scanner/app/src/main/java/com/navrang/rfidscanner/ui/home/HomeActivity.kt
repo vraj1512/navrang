@@ -8,10 +8,13 @@ import com.navrang.rfidscanner.databinding.ActivityHomeBinding
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.login.LoginActivity
 import com.navrang.rfidscanner.ui.requireScannerSession
-import com.navrang.rfidscanner.ui.stock.AddStockActivity
+import com.navrang.rfidscanner.ui.diagnostics.DiagnosticsActivity
+import com.navrang.rfidscanner.ui.find.FindTagActivity
 import com.navrang.rfidscanner.ui.tally.TallyActivity
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HomeActivity : AppCompatActivity() {
     private lateinit var binding: ActivityHomeBinding
@@ -23,7 +26,8 @@ class HomeActivity : AppCompatActivity() {
         binding.userName.text = user?.fullName ?: user?.username ?: "Scanner operator"
         binding.verifyButton.setOnClickListener { startActivity(Intent(this, VerifyActivity::class.java)) }
         binding.tallyButton.setOnClickListener { startActivity(Intent(this, TallyActivity::class.java)) }
-        binding.addStockButton.setOnClickListener { startActivity(Intent(this, AddStockActivity::class.java)) }
+        binding.findButton.setOnClickListener { startActivity(Intent(this, FindTagActivity::class.java)) }
+        binding.diagnosticsButton.setOnClickListener { startActivity(Intent(this, DiagnosticsActivity::class.java)) }
         binding.logoutButton.setOnClickListener {
             lifecycleScope.launch {
                 container.authRepository.logout()
@@ -34,6 +38,19 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        requireScannerSession()
+        if (requireScannerSession()) refreshReadiness()
+    }
+
+    private fun refreshReadiness() {
+        binding.erpStatus.text = "Checking…"
+        binding.deviceStatus.text = "Checking…"
+        lifecycleScope.launch {
+            runCatching { container.authRepository.probe() }
+                .onSuccess { binding.erpStatus.text = "Connected" }
+                .onFailure { binding.erpStatus.text = "Offline" }
+            runCatching { withContext(Dispatchers.IO) { container.scanner.status() } }
+                .onSuccess { status -> binding.deviceStatus.text = if (status.ready) "Ready · ${status.region ?: "region?"}" else "Tap diagnostics" }
+                .onFailure { binding.deviceStatus.text = "Unavailable" }
+        }
     }
 }

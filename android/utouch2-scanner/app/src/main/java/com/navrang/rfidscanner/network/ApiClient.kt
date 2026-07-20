@@ -1,5 +1,6 @@
 package com.navrang.rfidscanner.network
 
+import android.content.Context
 import com.navrang.rfidscanner.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -9,7 +10,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
-class ApiClient(baseUrl: String, val cookieJar: SessionCookieJar = SessionCookieJar()) {
+class ApiClient(baseUrl: String, context: Context? = null, val cookieJar: SessionCookieJar = SessionCookieJar(context)) {
     init {
         require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://localhost")) {
             "Navrang API must use HTTPS outside localhost"

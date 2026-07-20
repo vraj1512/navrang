@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/warm_white">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_header"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="22dp">
+            <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Find my tag" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Choose a product or search its tag number or HUID." android:textColor="@color/white_80" android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <EditText android:id="@+id/search_input" style="@style/Input" android:hint="Tag number, HUID, or product name" android:inputType="text" android:singleLine="true" />
+            <Button android:id="@+id/search_button" style="@style/Button.Primary" android:text="Search ERP stock" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="BROWSE CATEGORY" />
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:scrollbars="none">
+                <LinearLayout android:id="@+id/category_container" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Loading tagged stock…" android:textColor="@color/muted" android:textSize="14sp" />
+            <LinearLayout android:id="@+id/product_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
+
+            <LinearLayout
+                android:id="@+id/locator_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_surface"
+                android:orientation="vertical"
+                android:padding="18dp"
+                android:visibility="gone">
+                <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TARGET LOCKED" />
+                <ImageView android:id="@+id/target_image" android:layout_width="match_parent" android:layout_height="180dp" android:layout_marginTop="12dp" android:background="@color/surface_alt" android:contentDescription="Selected product image" android:scaleType="centerCrop" />
+                <TextView android:id="@+id/target_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:textColor="@color/charcoal" android:textSize="20sp" android:textStyle="bold" />
+                <TextView android:id="@+id/target_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/muted" android:textSize="14sp" />
+                <TextView android:id="@+id/signal_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:gravity="center" android:text="READY" android:textColor="@color/charcoal" android:textSize="34sp" android:textStyle="bold" />
+                <TextView android:id="@+id/rssi_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Move through the shop with the reader pointed ahead." android:textColor="@color/muted" android:textSize="14sp" />
+                <ProgressBar android:id="@+id/signal_meter" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="12dp" android:layout_marginTop="16dp" android:max="100" android:progress="0" />
+                <Button android:id="@+id/locate_button" style="@style/Button.Primary" android:text="Start proximity search" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

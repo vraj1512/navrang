@@ -1,12 +1,20 @@
 <resources>
-    <color name="warm_white">#FFFDF9</color>
+    <color name="warm_white">#F7F3ED</color>
     <color name="surface">#FFFFFF</color>
-    <color name="charcoal">#24211F</color>
-    <color name="muted">#6E6863</color>
-    <color name="line">#D8D1CB</color>
-    <color name="maroon">#7A1F2B</color>
-    <color name="maroon_dark">#5C1520</color>
-    <color name="signal_green">#197341</color>
-    <color name="signal_amber">#A85F00</color>
-    <color name="signal_red">#B42318</color>
+    <color name="surface_alt">#EEE8E0</color>
+    <color name="charcoal">#211E1C</color>
+    <color name="charcoal_soft">#312D2A</color>
+    <color name="muted">#746D67</color>
+    <color name="line">#D9D0C7</color>
+    <color name="maroon">#741F2B</color>
+    <color name="maroon_dark">#551620</color>
+    <color name="gold">#A77A2B</color>
+    <color name="gold_soft">#F1E5C9</color>
+    <color name="signal_green">#24724A</color>
+    <color name="signal_green_soft">#E1EFE7</color>
+    <color name="signal_amber">#9A5A08</color>
+    <color name="signal_amber_soft">#F4E8D4</color>
+    <color name="signal_red">#A33830</color>
+    <color name="signal_red_soft">#F3E1DF</color>
+    <color name="white_80">#CCFFFFFF</color>
 </resources>

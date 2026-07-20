@@ -19,6 +19,8 @@
         <meta-data android:name="com.navrang.rfidscanner.SEUIC_BATCH_TALLY_ENABLED" android:value="${seuicBatchTallyEnabled}" />
 
         <activity android:name=".ui.stock.AddStockActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ui.diagnostics.DiagnosticsActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ui.find.FindTagActivity" android:screenOrientation="portrait" />
         <activity android:name=".ui.tally.TallyActivity" android:screenOrientation="portrait" />
         <activity android:name=".ui.verify.VerifyActivity" android:screenOrientation="portrait" />
         <activity android:name=".ui.home.HomeActivity" android:screenOrientation="portrait" />

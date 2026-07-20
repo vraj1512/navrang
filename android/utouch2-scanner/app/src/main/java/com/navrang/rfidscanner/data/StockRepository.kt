@@ -9,6 +9,19 @@ import retrofit2.HttpException
 data class CreatedStockResult(val item: StockItemDto, val printQueued: Boolean, val printError: Throwable? = null)
 
 class StockRepository(private val api: NavrangApi) {
+    suspend fun findTagged(
+        search: String? = null,
+        category: String? = null,
+        page: Int = 1,
+    ) = api.stockItems(
+        page = page,
+        pageSize = 100,
+        status = "in_stock",
+        category = category,
+        tagWorkflow = "complete",
+        search = search?.trim()?.takeIf(String::isNotBlank),
+    )
+
     suspend fun createAndQueue(
         request: StockCreateRequest,
         idempotencyKey: String,
