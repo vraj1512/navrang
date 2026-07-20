@@ -93,7 +93,7 @@ class SeuicUhfScanner private constructor(
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
-            previousPower = radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
+            previousPower = awaitValidPower(radio)
                 ?: throw ScannerException.Unavailable("SEUIC reader did not report a valid pre-session power")
             if (!radio.setPower(configuredPowerDbm) || radio.getPower() != configuredPowerDbm) {
                 throw ScannerException.Unavailable("SEUIC verification power could not be set and verified")
@@ -439,7 +439,7 @@ class SeuicUhfScanner private constructor(
                     rawPowerDbm = runCatching {
                         radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
                     }.getOrNull()
-                    if (rawRegion != null) break
+                    if (rawRegion != null && rawPowerDbm != null) break
                     val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
                     if (remainingMillis <= 0) break
                     Thread.sleep(minOf(DIAGNOSTIC_POLL_INTERVAL_MS, remainingMillis))
@@ -448,10 +448,14 @@ class SeuicUhfScanner private constructor(
                     firmwareVersion = firmware,
                     region = rawRegion,
                     powerDbm = rawPowerDbm,
-                    error = if (rawRegion == null) {
-                        "SEUIC radio opened for diagnostics but did not report its raw region"
-                    } else {
-                        null
+                    error = when {
+                        rawRegion == null && rawPowerDbm == null ->
+                            "SEUIC radio opened for diagnostics but did not report region or power"
+                        rawRegion == null ->
+                            "SEUIC radio opened for diagnostics but did not report its raw region"
+                        rawPowerDbm == null ->
+                            "SEUIC radio opened for diagnostics but did not report valid power"
+                        else -> null
                     },
                 )
             }
@@ -460,6 +464,20 @@ class SeuicUhfScanner private constructor(
         } finally {
             closeRadioQuietly(radio)
         }
+    }
+
+    /** Waits for delayed SEUIC radio initialization without inventing a fallback power. */
+    private fun awaitValidPower(radio: UHFService): Int? {
+        val deadlineNanos = System.nanoTime() + DIAGNOSTIC_SETTLE_TIMEOUT_MS * 1_000_000L
+        do {
+            val power = runCatching {
+                radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
+            }.getOrNull()
+            if (power != null) return power
+            val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
+            if (remainingMillis <= 0) return null
+            Thread.sleep(minOf(DIAGNOSTIC_POLL_INTERVAL_MS, remainingMillis))
+        } while (true)
     }
 
     private fun readTag(radio: UHFService, vendorTag: EPC): RfidTagRead {
