@@ -7,25 +7,16 @@ import org.junit.Test
 
 class SeuicEpcParserTest {
     @Test
-    fun extractsExact96BitEpcAndStripsPcFromTidSelector() {
+    fun includesFullPcEpcBytesInTidSelector() {
         val parsed = SeuicEpcParser.parsePcEpc("3000 0000000000000000000036b1")
 
         assertEquals("30000000000000000000000036B1", parsed.pcEpcHex)
         assertEquals("0000000000000000000036B1", parsed.epcHex)
         assertArrayEquals(
             byteArrayOf(
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x36,
-                0xB1.toByte(),
+                0x30, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x36, 0xB1.toByte(),
             ),
             parsed.selectorBytes,
         )
@@ -59,7 +50,8 @@ class SeuicEpcParserTest {
 
         assertEquals("30000000000000000000000036B1", parsed.pcEpcHex)
         assertEquals("0000000000000000000036B1", parsed.epcHex)
-        assertEquals(12, parsed.selectorBytes.size)
+        // Full PC+EPC bytes so R106G reads the PC word for correct epclen in SELECT
+        assertEquals(14, parsed.selectorBytes.size)
     }
 
     @Test
