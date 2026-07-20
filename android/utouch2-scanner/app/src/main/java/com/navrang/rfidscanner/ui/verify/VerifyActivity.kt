@@ -18,6 +18,7 @@ import com.navrang.rfidscanner.ui.showError
 import com.navrang.rfidscanner.ui.requireScannerSession
 import com.navrang.rfidscanner.ui.returnHome
 import com.navrang.rfidscanner.ui.isSeuicTriggerPress
+import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,6 +101,7 @@ class VerifyActivity : AppCompatActivity() {
                     if (!container.scanner.status().ready) container.scanner.open()
                     container.scanner.scanSingle()
                 }
+                if (read.epc.isNotBlank() && read.tid.isNotBlank()) playRfidReadConfirmation()
                 binding.result.text = "Read ${read.epc}\nCertifying with server…"
                 container.rfidRepository.verify(tag, read.epc, read.tid)
             }.onSuccess { outcome ->

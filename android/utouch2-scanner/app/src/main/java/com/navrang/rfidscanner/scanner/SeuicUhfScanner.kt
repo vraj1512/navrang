@@ -27,7 +27,6 @@ class SeuicUhfScanner private constructor(
 
     private val dispatcher = executor.asCoroutineDispatcher()
     private val regionPolicy = RegionPolicy(config.approvedRegion)
-    private val configuredPowerDbm = config.powerDbm
     private val configuredTidLengthBytes = config.tidLengthBytes
     private val configuredInventoryTimeoutMs = config.inventoryTimeoutMs
     private val batchTallyEnabled = config.batchTallyEnabled
@@ -43,12 +42,8 @@ class SeuicUhfScanner private constructor(
     private var device: UHFService? = null
     private var verifiedRegion: String? = null
     private var verifiedPower: Int? = null
-    private var previousPower: Int? = null
 
     init {
-        require(config.powerDbm in MIN_POWER_DBM..MAX_POWER_DBM) {
-            "SEUIC verification power must be between $MIN_POWER_DBM and $MAX_POWER_DBM dBm"
-        }
         require(config.tidLengthBytes in 1..MAX_TID_LENGTH_BYTES) {
             "SEUIC TID byte length must be between 1 and $MAX_TID_LENGTH_BYTES"
         }
@@ -93,11 +88,6 @@ class SeuicUhfScanner private constructor(
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
-            previousPower = awaitValidPower(radio)
-                ?: throw ScannerException.Unavailable("SEUIC reader did not report a valid pre-session power")
-            if (!radio.setPower(configuredPowerDbm) || radio.getPower() != configuredPowerDbm) {
-                throw ScannerException.Unavailable("SEUIC verification power could not be set and verified")
-            }
             if (!radio.setParameters(UHFService.PARAMETER_HIDE_PC, 0)) {
                 throw ScannerException.Unavailable("SEUIC reader could not expose the EPC protocol-control word")
             }
@@ -106,21 +96,21 @@ class SeuicUhfScanner private constructor(
             }
 
             verifiedRegion = reportedRegion.trim()
-            verifiedPower = configuredPowerDbm
+            // Several UTouch firmware builds expose inventory but return no RF power. Preserve
+            // the device's existing power and report it only when the SDK exposes a valid value.
+            verifiedPower = readPowerSafely(radio)
             state = State.OPEN
             Log.i(
                 TAG,
                 "Opened SEUIC UHF firmware=${safeDiagnostic(radio.getFirmwareVersion())} " +
-                    "region=${safeDiagnostic(verifiedRegion)} powerDbm=$verifiedPower",
+                    "region=${safeDiagnostic(verifiedRegion)} powerDbm=${verifiedPower ?: "not-reported"}",
             )
             currentStatus()
         } catch (error: Throwable) {
-            restorePreviousPower(radio)
             closeRadioQuietly(radio)
             device = null
             verifiedRegion = null
             verifiedPower = null
-            previousPower = null
             state = State.CLOSED
             throw error
         }
@@ -182,10 +172,10 @@ class SeuicUhfScanner private constructor(
         val window = timeoutMillis
             .coerceAtMost(configuredInventoryTimeoutMs.toLong())
             .coerceIn(MIN_SINGLE_WINDOW_MS, MAX_SINGLE_WINDOW_MS)
-        val tags = inventoryWindow(radio, window, requestedGeneration)
-        if (tags.isEmpty()) throw ScannerException.NoTag()
-        if (tags.size > 1) throw ScannerException.MultipleTags()
-        val read = readTag(radio, tags.single())
+        // Vendor source uses inventoryOnce(EPC, timeout) for isolated reads. It returns one tag;
+        // the server's exact EPC proof remains the final guard against a nearby wrong tag.
+        val tag = inventoryOnce(radio, window, requestedGeneration)
+        val read = readTag(radio, tag)
         requireActiveSession(requestedGeneration)
         read
         }
@@ -270,13 +260,11 @@ class SeuicUhfScanner private constructor(
                 if (radio != null && state == State.SCANNING) runCatching { radio.inventoryStop() }
             } finally {
                 if (radio != null) {
-                    restorePreviousPower(radio)
                     closeRadioQuietly(radio)
                 }
                 device = null
                 verifiedRegion = null
                 verifiedPower = null
-                previousPower = null
                 state = State.CLOSED
             }
         }
@@ -345,7 +333,7 @@ class SeuicUhfScanner private constructor(
                 sessionGeneration.get() == expectedGeneration
             ) {
                 for (tag in radio.getTagIDs().orEmpty()) {
-                    val parsed = runCatching { SeuicEpcParser.parsePcEpc(tag.getId()) }.getOrNull()
+                    val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
                         ?: continue
                     accumulator.observe(parsed.epcHex, tag.rssi)
                 }
@@ -377,37 +365,48 @@ class SeuicUhfScanner private constructor(
     ): TidDiagnosticResult = try {
         requireActiveSession(expectedGeneration)
         stopRequested = false
-        val tags = inventoryWindow(
+        val tag = inventoryOnce(
             radio = radio,
-            durationMillis = configuredInventoryTimeoutMs.toLong()
+            timeoutMillis = configuredInventoryTimeoutMs.toLong()
                 .coerceIn(MIN_SINGLE_WINDOW_MS, MAX_SINGLE_WINDOW_MS),
             expectedGeneration = expectedGeneration,
         )
-        when {
-            tags.isEmpty() -> TidDiagnosticResult(
-                success = false,
-                message = "No RFID tag was detected; isolate one tag and retry",
-            )
-            tags.size > 1 -> TidDiagnosticResult(
-                success = false,
-                message = "More than one RFID tag was detected; isolate one tag and retry",
-            )
-            else -> {
-                val read = readTag(radio, tags.single())
-                TidDiagnosticResult(
-                    success = true,
-                    epc = read.epc,
-                    tid = read.tid,
-                    byteLength = read.tid.length / 2,
-                    message = "Isolated-tag TID read succeeded",
-                )
-            }
-        }
+        val detailedRead = readTagDetailed(radio, tag)
+        val read = detailedRead.read
+        TidDiagnosticResult(
+            success = true,
+            epc = read.epc,
+            tid = read.tid,
+            byteLength = read.tid.length / 2,
+            message = "Isolated-tag TID read succeeded using a " +
+                "${detailedRead.passwordBufferBytes}-byte zero access-password buffer",
+        )
     } catch (error: Throwable) {
         TidDiagnosticResult(
             success = false,
             message = safeMessage(error),
         )
+    }
+
+    /** Uses the documented single-shot OEM API; no inventoryStop is needed for this path. */
+    private fun inventoryOnce(
+        radio: UHFService,
+        timeoutMillis: Long,
+        expectedGeneration: Long,
+    ): EPC {
+        state = State.SCANNING
+        try {
+            requireActiveSession(expectedGeneration)
+            val tag = EPC()
+            if (!radio.inventoryOnce(tag, timeoutMillis.toInt())) {
+                throw ScannerException.NoTag()
+            }
+            if (tag.getId().isNullOrBlank()) throw ScannerException.NoTag()
+            requireActiveSession(expectedGeneration)
+            return tag
+        } finally {
+            if (state != State.CLOSED) state = State.OPEN
+        }
     }
 
     /**
@@ -436,9 +435,7 @@ class SeuicUhfScanner private constructor(
                     rawRegion = runCatching {
                         radio.getRegion()?.trim()?.takeIf(String::isNotEmpty)
                     }.getOrNull()
-                    rawPowerDbm = runCatching {
-                        radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
-                    }.getOrNull()
+                    rawPowerDbm = readPowerSafely(radio)
                     if (rawRegion != null && rawPowerDbm != null) break
                     val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
                     if (remainingMillis <= 0) break
@@ -453,8 +450,6 @@ class SeuicUhfScanner private constructor(
                             "SEUIC radio opened for diagnostics but did not report region or power"
                         rawRegion == null ->
                             "SEUIC radio opened for diagnostics but did not report its raw region"
-                        rawPowerDbm == null ->
-                            "SEUIC radio opened for diagnostics but did not report valid power"
                         else -> null
                     },
                 )
@@ -466,45 +461,47 @@ class SeuicUhfScanner private constructor(
         }
     }
 
-    /** Waits for delayed SEUIC radio initialization without inventing a fallback power. */
-    private fun awaitValidPower(radio: UHFService): Int? {
-        val deadlineNanos = System.nanoTime() + DIAGNOSTIC_SETTLE_TIMEOUT_MS * 1_000_000L
-        do {
-            val power = runCatching {
-                radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
-            }.getOrNull()
-            if (power != null) return power
-            val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
-            if (remainingMillis <= 0) return null
-            Thread.sleep(minOf(DIAGNOSTIC_POLL_INTERVAL_MS, remainingMillis))
-        } while (true)
-    }
+    private fun readPowerSafely(radio: UHFService): Int? = runCatching {
+        radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
+    }.getOrNull()
 
-    private fun readTag(radio: UHFService, vendorTag: EPC): RfidTagRead {
+    private fun readTag(radio: UHFService, vendorTag: EPC): RfidTagRead =
+        readTagDetailed(radio, vendorTag).read
+
+    private fun readTagDetailed(radio: UHFService, vendorTag: EPC): DetailedTagRead {
         val parsed = try {
-            SeuicEpcParser.parsePcEpc(vendorTag.getId())
+            SeuicEpcParser.parseInventoryId(vendorTag.getId())
         } catch (error: IllegalArgumentException) {
-            throw ScannerException.InvalidTag(error.message ?: "SEUIC returned invalid PC+EPC data")
+            throw ScannerException.InvalidTag(error.message ?: "SEUIC returned an invalid inventory ID")
         }
-        val tidBytes = ByteArray(configuredTidLengthBytes)
-        if (!radio.readTagData(
-                parsed.selectorBytes,
-                ByteArray(ACCESS_PASSWORD_BYTES),
-                TID_MEMORY_BANK,
-                TID_START_OFFSET_BYTES,
-                configuredTidLengthBytes,
-                tidBytes,
+        val outcome = try {
+            SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
+                radio.readTagData(
+                    parsed.selectorBytes,
+                    password,
+                    TID_MEMORY_BANK,
+                    TID_START_OFFSET_BYTES,
+                    configuredTidLengthBytes,
+                    output,
+                )
+            }
+        } catch (error: ScannerException.TidReadFailed) {
+            throw ScannerException.TidReadFailed(
+                "selector=${parsed.selectorBytes.toHex()} bank=$TID_MEMORY_BANK " +
+                    "address=$TID_START_OFFSET_BYTES length=$configuredTidLengthBytes bytes; " +
+                    error.message,
             )
-        ) {
-            throw ScannerException.TidReadFailed()
         }
-        if (tidBytes.all { it == 0.toByte() }) {
-            throw ScannerException.TidReadFailed()
-        }
-        return RfidTagRead(
-            epc = parsed.epcHex,
-            tid = SeuicEpcParser.normalizeTid(tidBytes.toHex(), configuredTidLengthBytes),
-            rssi = vendorTag.rssi,
+        return DetailedTagRead(
+            read = RfidTagRead(
+                epc = parsed.epcHex,
+                tid = SeuicEpcParser.normalizeTid(
+                    outcome.tidBytes.toHex(),
+                    configuredTidLengthBytes,
+                ),
+                rssi = vendorTag.rssi,
+            ),
+            passwordBufferBytes = outcome.passwordBufferBytes,
         )
     }
 
@@ -543,15 +540,6 @@ class SeuicUhfScanner private constructor(
         }
     }
 
-    private fun restorePreviousPower(radio: UHFService) {
-        val prior = previousPower ?: return
-        val restored = runCatching { radio.setPower(prior) && radio.getPower() == prior }
-            .getOrDefault(false)
-        if (!restored) {
-            Log.e(TAG, "SEUIC UHF power could not be restored to the pre-session value")
-        }
-    }
-
     private fun ByteArray.toHex(): String = joinToString(separator = "") { byte ->
         "%02X".format(byte.toInt() and 0xFF)
     }
@@ -571,9 +559,13 @@ class SeuicUhfScanner private constructor(
         val error: String? = null,
     )
 
+    private data class DetailedTagRead(
+        val read: RfidTagRead,
+        val passwordBufferBytes: Int,
+    )
+
     private data class SeuicConfig(
         val approvedRegion: String,
-        val powerDbm: Int,
         val tidLengthBytes: Int,
         val inventoryTimeoutMs: Int,
         val batchTallyEnabled: Boolean,
@@ -581,7 +573,6 @@ class SeuicUhfScanner private constructor(
 
     companion object {
         const val TAG = "SeuicUhfScanner"
-        const val ACCESS_PASSWORD_BYTES = 4
         const val TID_MEMORY_BANK = 2
         const val TID_START_OFFSET_BYTES = 0
         const val DEFAULT_TID_LENGTH_BYTES = 12
@@ -601,12 +592,12 @@ class SeuicUhfScanner private constructor(
         const val MIN_POWER_DBM = 0
         const val MAX_POWER_DBM = 30
         const val META_APPROVED_REGION = "com.navrang.rfidscanner.SEUIC_APPROVED_REGION"
+        /** Legacy build metadata only; firmware-compatible scanner sessions never set RF power. */
         const val META_VERIFY_POWER_DBM = "com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM"
         const val META_TID_LENGTH_BYTES = "com.navrang.rfidscanner.SEUIC_TID_LENGTH_BYTES"
         const val META_INVENTORY_TIMEOUT_MS = "com.navrang.rfidscanner.SEUIC_INVENTORY_TIMEOUT_MS"
         const val META_BATCH_TALLY_ENABLED = "com.navrang.rfidscanner.SEUIC_BATCH_TALLY_ENABLED"
         const val SEUIC_SHARED_LIBRARY = "com.seuic.uhf"
-        private const val DEFAULT_POWER_DBM = 10
 
         private fun loadConfig(context: Context): SeuicConfig {
             val applicationInfo = context.packageManager.getApplicationInfo(
@@ -616,8 +607,6 @@ class SeuicUhfScanner private constructor(
             val metadata = applicationInfo.metaData
             return SeuicConfig(
                 approvedRegion = metadata?.getString(META_APPROVED_REGION)?.trim().orEmpty(),
-                powerDbm = metadata?.getInt(META_VERIFY_POWER_DBM, DEFAULT_POWER_DBM)
-                    ?: DEFAULT_POWER_DBM,
                 tidLengthBytes = metadata?.getInt(META_TID_LENGTH_BYTES, DEFAULT_TID_LENGTH_BYTES)
                     ?: DEFAULT_TID_LENGTH_BYTES,
                 inventoryTimeoutMs = metadata?.getInt(
