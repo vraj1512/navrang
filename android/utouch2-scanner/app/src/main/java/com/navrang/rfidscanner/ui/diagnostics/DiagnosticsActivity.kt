@@ -14,6 +14,7 @@ import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.requireScannerSession
 import com.navrang.rfidscanner.ui.returnHome
+import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.ui.showError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -93,6 +94,7 @@ class DiagnosticsActivity : AppCompatActivity() {
             }.onSuccess { value ->
                 val test = value.tidTest
                 binding.tidResult.text = if (test?.success == true) {
+                    playRfidReadConfirmation()
                     "PASS\nEPC ${test.epc}\nTID ${test.tid}\nTID length ${test.byteLength} bytes"
                 } else {
                     "FAILED\n${test?.message ?: value.message}"

@@ -41,6 +41,30 @@ class SeuicEpcParserTest {
     }
 
     @Test
+    fun parsesRawInventoryEpcAndUsesRawBytesAsTidSelector() {
+        val parsed = SeuicEpcParser.parseInventoryId("E28069150000502A5858C110")
+
+        assertEquals("", parsed.pcEpcHex)
+        assertEquals("E28069150000502A5858C110", parsed.epcHex)
+        assertArrayEquals(
+            byteArrayOf(
+                0xE2.toByte(), 0x80.toByte(), 0x69, 0x15, 0x00, 0x00,
+                0x50, 0x2A, 0x58, 0x58, 0xC1.toByte(), 0x10,
+            ),
+            parsed.selectorBytes,
+        )
+    }
+
+    @Test
+    fun parsesPcEpcInventoryIdThroughTheSameSelectorContract() {
+        val parsed = SeuicEpcParser.parseInventoryId("30000000000000000000000036B1")
+
+        assertEquals("30000000000000000000000036B1", parsed.pcEpcHex)
+        assertEquals("0000000000000000000036B1", parsed.epcHex)
+        assertEquals(14, parsed.selectorBytes.size)
+    }
+
+    @Test
     fun rejectsPcWordThatDoesNotDeclareSixEpcWords() {
         assertThrows(IllegalArgumentException::class.java) {
             SeuicEpcParser.parsePcEpc("28000000000000000000000036B1")

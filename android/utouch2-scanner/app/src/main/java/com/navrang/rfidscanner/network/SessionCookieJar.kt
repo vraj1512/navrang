@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -20,7 +21,12 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
     private val cookies = mutableListOf<Cookie>()
 
     init {
-        val raw = decrypt(prefs?.getString(KEY_COOKIES, null))
+        val stored = prefs?.getString(KEY_COOKIES, null)
+        val raw = decrypt(stored)
+        if (!stored.isNullOrBlank() && raw == null) {
+            Log.w(TAG, "Encrypted session cookie could not be decrypted; clearing persisted session")
+            prefs?.edit()?.remove(KEY_COOKIES)?.commit()
+        }
         if (!raw.isNullOrBlank()) runCatching {
             val array = JSONArray(raw)
             repeat(array.length()) { index ->
@@ -58,7 +64,7 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
 
     @Synchronized fun clear() {
         cookies.clear()
-        prefs?.edit()?.remove(KEY_COOKIES)?.apply()
+        prefs?.edit()?.remove(KEY_COOKIES)?.commit()
     }
     @Synchronized fun hasSession(): Boolean = cookies.any { it.name == "access_token" }
 
@@ -76,16 +82,24 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
                 put("httpOnly", cookie.httpOnly)
             })
         }
-        encrypt(array.toString())?.let { prefs.edit().putString(KEY_COOKIES, it).apply() }
+        val encrypted = encrypt(array.toString())
+        if (encrypted == null) {
+            Log.w(TAG, "Encrypted session cookie persistence unavailable")
+        } else if (!prefs.edit().putString(KEY_COOKIES, encrypted).commit()) {
+            Log.w(TAG, "Encrypted session cookie commit failed")
+        }
     }
 
-    private fun encrypt(value: String): String? = runCatching {
+    private fun encrypt(value: String): String? = try {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         val iv = ByteArray(IV_LENGTH).also(SecureRandom()::nextBytes)
         cipher.init(Cipher.ENCRYPT_MODE, key(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
         val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         "${Base64.encodeToString(iv, Base64.NO_WRAP)}.${Base64.encodeToString(ciphertext, Base64.NO_WRAP)}"
-    }.getOrNull()
+    } catch (error: Exception) {
+        Log.w(TAG, "Encrypted session cookie encryption failed (${error.javaClass.simpleName})")
+        null
+    }
 
     private fun decrypt(value: String?): String? = runCatching {
         if (value.isNullOrBlank()) return null
@@ -101,7 +115,7 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
     private fun key(): java.security.Key {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         if (!store.containsAlias(KEY_ALIAS)) {
-            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
+            return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
                 init(
                     KeyGenParameterSpec.Builder(
                         KEY_ALIAS,
@@ -111,10 +125,9 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .build(),
                 )
-                generateKey()
-            }
+            }.generateKey()
         }
-        return store.getKey(KEY_ALIAS, null)
+        return store.getKey(KEY_ALIAS, null) ?: error("Android Keystore returned no session key")
     }
 
     companion object {
@@ -124,5 +137,6 @@ class SessionCookieJar(context: Context? = null) : CookieJar {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
         private const val TAG_LENGTH_BITS = 128
+        private const val TAG = "SessionCookieJar"
     }
 }

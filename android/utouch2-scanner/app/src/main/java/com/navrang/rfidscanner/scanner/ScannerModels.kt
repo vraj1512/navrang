@@ -29,7 +29,7 @@ data class TidDiagnosticResult(
     val message: String,
 )
 
-/** Read-only hardware snapshot. Diagnostics never change region and restore session power on close. */
+/** Read-only hardware snapshot. Diagnostics never change region or RF power. */
 data class ScannerDiagnostics(
     val available: Boolean,
     val ready: Boolean,

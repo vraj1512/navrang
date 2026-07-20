@@ -15,6 +15,7 @@ import com.navrang.rfidscanner.ui.showError
 import com.navrang.rfidscanner.ui.requireScannerSession
 import com.navrang.rfidscanner.ui.returnHome
 import com.navrang.rfidscanner.ui.isSeuicTriggerPress
+import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,6 +136,9 @@ class TallyActivity : AppCompatActivity() {
                 val reads = withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
                     container.scanner.scanBatch()
+                }
+                if (reads.isNotEmpty() && reads.all { it.epc.isNotBlank() && it.tid.isNotBlank() }) {
+                    playRfidReadConfirmation()
                 }
                 pendingBatchId = UUID.randomUUID().toString()
                 pendingReads = reads
