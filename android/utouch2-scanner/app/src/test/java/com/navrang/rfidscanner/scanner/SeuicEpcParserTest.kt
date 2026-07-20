@@ -7,15 +7,13 @@ import org.junit.Test
 
 class SeuicEpcParserTest {
     @Test
-    fun extractsExact96BitEpcAndPreservesPcEpcSelector() {
+    fun extractsExact96BitEpcAndStripsPcFromTidSelector() {
         val parsed = SeuicEpcParser.parsePcEpc("3000 0000000000000000000036b1")
 
         assertEquals("30000000000000000000000036B1", parsed.pcEpcHex)
         assertEquals("0000000000000000000036B1", parsed.epcHex)
         assertArrayEquals(
             byteArrayOf(
-                0x30,
-                0x00,
                 0x00,
                 0x00,
                 0x00,
@@ -34,7 +32,7 @@ class SeuicEpcParserTest {
     }
 
     @Test
-    fun rejectsBareEpcBecauseTidReadsRequirePcEpcSelector() {
+    fun parsePcEpcRejectsInventoryIdThatHasNoPcWord() {
         assertThrows(IllegalArgumentException::class.java) {
             SeuicEpcParser.parsePcEpc("0000000000000000000036B1")
         }
@@ -61,7 +59,7 @@ class SeuicEpcParserTest {
 
         assertEquals("30000000000000000000000036B1", parsed.pcEpcHex)
         assertEquals("0000000000000000000036B1", parsed.epcHex)
-        assertEquals(14, parsed.selectorBytes.size)
+        assertEquals(12, parsed.selectorBytes.size)
     }
 
     @Test

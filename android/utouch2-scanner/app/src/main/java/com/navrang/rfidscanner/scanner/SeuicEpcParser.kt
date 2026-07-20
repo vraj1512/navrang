@@ -2,7 +2,7 @@ package com.navrang.rfidscanner.scanner
 
 import java.util.Locale
 
-/** Parsed SEUIC inventory identifier. The selector retains the exact raw ID used by readTagData. */
+/** Parsed SEUIC inventory identifier. The TID selector contains EPC bytes without the PC word. */
 data class SeuicParsedEpc(
     /** Empty when the OEM reports a raw EPC ID without its PC word. */
     val pcEpcHex: String,
@@ -47,13 +47,13 @@ object SeuicEpcParser {
         return SeuicParsedEpc(
             pcEpcHex = normalized,
             epcHex = epcHex,
-            selectorBytes = hexToBytes(normalized),
+            selectorBytes = hexToBytes(epcHex),
         )
     }
 
     /**
      * Parses an ID returned by a SEUIC inventory API. Firmware may expose either a raw 96-bit EPC
-     * or a PC+EPC value; readTagData receives the exact bytes returned by inventory as selector.
+     * or a PC+EPC value; readTagData receives EPC-only selector bytes as shown by the vendor tool.
      */
     @Throws(IllegalArgumentException::class)
     fun parseInventoryId(rawInventoryId: String): SeuicParsedEpc {
