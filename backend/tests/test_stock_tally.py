@@ -56,6 +56,8 @@ class AsyncCursor:
 def expected_item(
     tag_number,
     purity="22K",
+    metal="Gold",
+    category="Ring",
     location="showroom",
     status="in_stock",
     expected_tid=None,
@@ -64,7 +66,8 @@ def expected_item(
         "tag_number": tag_number,
         "expected_epc": tally._tag_number_to_epc(tag_number),
         "item_name": f"Item {tag_number}",
-        "category": "Ring",
+        "category": category,
+        "metal": metal,
         "purity": purity,
         "location": location,
         "status": status,
@@ -150,6 +153,60 @@ def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monke
     }
 
 
+def test_create_whole_shop_has_no_location_filter_and_requires_completed_tag_workflow(monkeypatch):
+    cursor = AsyncCursor([
+        {
+            "tag_number": 14003,
+            "item_name": "Silver anklet",
+            "category": "Anklet",
+            "metal": "Silver",
+            "purity": "925",
+            # A non-enum historical location proves whole-shop scope does not silently
+            # omit physically present stock because of a hard-coded location allow-list.
+            "location": "repair_bench",
+            "status": "in_stock",
+            "rfid_epc": tally._tag_number_to_epc(14003),
+            "rfid_tid": "E280A2",
+            "tag_workflow_required": True,
+            "tag_workflow_state": "attached_tallied",
+            "tag_verified_at": "2026-07-20T10:00:00+05:30",
+        }
+    ])
+    stock_items = SimpleNamespace(find=Mock(return_value=cursor))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.create_stock_tally(
+        StockTallyCreateRequest(
+            location_scope="all",
+            idempotency_key="whole-shop-0001",
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    query = stock_items.find.call_args.args[0]
+    assert "location" not in query
+    assert query["$or"] == [
+        {
+            "tag_workflow_state": "attached_tallied",
+            "tag_verified_at": {"$type": "string", "$ne": ""},
+        },
+        {"tag_workflow_required": {"$ne": True}},
+    ]
+    assert result["session"]["location_scope"] == "all"
+    assert result["session"]["expected_snapshot"][0]["location"] == "repair_bench"
+    assert result["session"]["expected_snapshot"][0]["metal"] == "Silver"
+
+
 def test_snapshot_session_setup_failure_is_stable_503(monkeypatch):
     client = SimpleNamespace(
         start_session=AsyncMock(side_effect=tally.PyMongoError("sessions unavailable")),
@@ -191,6 +248,13 @@ def test_report_is_frozen_and_counts_duplicate_missing_and_unexpected():
         {"value": "18K", "expected": 1, "scanned": 0, "missing": 1},
         {"value": "22K", "expected": 1, "scanned": 1, "missing": 0},
     ]
+    assert report["breakdown"]["metal"] == [
+        {"value": "Gold", "expected": 2, "scanned": 1, "missing": 1},
+    ]
+    assert report["breakdown"]["category"] == [
+        {"value": "Ring", "expected": 2, "scanned": 1, "missing": 1},
+    ]
+    assert report["missing_items"][0] == expected_item(14002, purity="18K")
 
 
 def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypatch):
