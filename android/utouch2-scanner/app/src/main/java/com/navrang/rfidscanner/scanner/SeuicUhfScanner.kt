@@ -480,14 +480,20 @@ class SeuicUhfScanner private constructor(
         val tidLengthWords = configuredTidLengthBytes / 2
         val outcome = try {
             SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
-                radio.readTagData(
+                // The vendor demo always allocates a 64-byte buffer regardless of read length
+                // (InventoryFragment.MAX_LEN = 64). The SDK validates against that minimum and
+                // returns false immediately when the buffer is smaller — use the same floor.
+                val sdkBuffer = ByteArray(maxOf(output.size, SDK_MIN_BUFFER_BYTES))
+                val ok = radio.readTagData(
                     parsed.selectorBytes,
                     password,
                     TID_MEMORY_BANK,
                     TID_START_OFFSET_WORDS,
                     tidLengthWords,
-                    output,
+                    sdkBuffer,
                 )
+                if (ok) sdkBuffer.copyInto(output, endIndex = output.size)
+                ok
             }
         } catch (error: ScannerException.TidReadFailed) {
             throw ScannerException.TidReadFailed(
@@ -582,6 +588,9 @@ class SeuicUhfScanner private constructor(
         const val TID_START_OFFSET_WORDS = 0
         // Bytes of TID to read (must be even; converted to words when calling the SDK).
         const val DEFAULT_TID_LENGTH_BYTES = 12
+        // Vendor demo (InventoryFragment.MAX_LEN) always allocates 64 bytes for readTagData output.
+        // The SDK returns false immediately if the buffer is smaller than this floor.
+        const val SDK_MIN_BUFFER_BYTES = 64
         const val DEFAULT_INVENTORY_TIMEOUT_MS = 100
         const val MAX_INVENTORY_TIMEOUT_MS = 500
         const val MAX_TID_LENGTH_BYTES = 64
