@@ -3,10 +3,12 @@ package com.navrang.rfidscanner.ui
 import android.app.Activity
 import android.content.Intent
 import android.view.View
+import android.view.KeyEvent
 import android.widget.Toast
 import com.navrang.rfidscanner.NavrangScannerApp
 import com.navrang.rfidscanner.network.userMessage
 import com.navrang.rfidscanner.ui.login.LoginActivity
+import com.navrang.rfidscanner.ui.home.HomeActivity
 import retrofit2.HttpException
 
 val Activity.container get() = (application as NavrangScannerApp).container
@@ -34,3 +36,14 @@ fun Activity.requireScannerSession(): Boolean {
     finish()
     return false
 }
+
+fun Activity.returnHome() {
+    startActivity(
+        Intent(this, HomeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    )
+    finish()
+}
+
+fun KeyEvent.isSeuicTriggerPress(): Boolean =
+    action == KeyEvent.ACTION_DOWN && keyCode == 142 && repeatCount == 0

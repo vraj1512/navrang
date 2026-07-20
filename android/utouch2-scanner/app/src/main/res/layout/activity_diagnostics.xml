@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/warm_white">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_header" android:orientation="vertical" android:padding="20dp">
+            <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Device diagnostics" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Read-only checks for ERP, radio configuration, trigger, and tag memory." android:textColor="@color/white_80" android:textSize="14sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SYSTEM READINESS" />
+            <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_surface" android:minHeight="64dp" android:padding="16dp" android:text="Running checks…" android:textColor="@color/charcoal" android:textSize="16sp" android:textStyle="bold" />
+            <TextView android:id="@+id/details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_surface" android:fontFamily="monospace" android:lineSpacingExtra="5dp" android:padding="16dp" android:textColor="@color/charcoal" android:textSize="14sp" />
+            <Button android:id="@+id/refresh_button" style="@style/Button.Secondary" android:text="Refresh diagnostics" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="PHYSICAL TAG TEST" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Keep exactly one loose test tag near the reader. This reads EPC + TID but does not change ERP or write the chip." android:textColor="@color/muted" android:textSize="14sp" android:lineSpacingExtra="3dp" />
+            <Button android:id="@+id/tid_test_button" style="@style/Button.Primary" android:text="Run isolated EPC + TID test" />
+            <TextView android:id="@+id/tid_result" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_surface" android:minHeight="64dp" android:padding="16dp" android:text="Not tested" android:textColor="@color/muted" android:textSize="14sp" />
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="HARDWARE TRIGGER" />
+            <TextView android:id="@+id/trigger_result" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_surface" android:minHeight="64dp" android:padding="16dp" android:text="Press the yellow scanner trigger while this screen is open." android:textColor="@color/muted" android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

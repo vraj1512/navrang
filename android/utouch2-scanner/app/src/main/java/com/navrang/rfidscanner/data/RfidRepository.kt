@@ -15,6 +15,13 @@ sealed interface VerifyOutcome {
 class RfidRepository(private val api: NavrangApi) {
     suspend fun load(tagNumber: Long): StockItemDto = api.stock(tagNumber)
 
+    suspend fun search(query: String): List<StockItemDto> {
+        val clean = query.trim()
+        require(clean.isNotBlank()) { "Enter a tag number or HUID." }
+        clean.toLongOrNull()?.let { return listOf(api.stock(it)) }
+        return api.stockItems(pageSize = 20, status = null, search = clean).items
+    }
+
     suspend fun verify(tagNumber: Long, rawEpc: String, rawTid: String): VerifyOutcome {
         val epc = EpcCodec.normalize(rawEpc)
         val tid = rawTid.filterNot(Char::isWhitespace).uppercase()

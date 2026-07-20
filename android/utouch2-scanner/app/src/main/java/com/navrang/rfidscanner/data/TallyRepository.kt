@@ -10,10 +10,9 @@ class TallyRepository(private val api: NavrangApi) {
     suspend fun list(): List<StockTallyDto> = api.tallies().items
     suspend fun create(
         name: String,
-        location: String,
         idempotencyKey: String,
     ): StockTallyDto = api.createTally(
-        CreateTallyRequest(name, location, idempotencyKey),
+        CreateTallyRequest(name, "all", idempotencyKey, notes = "Daily whole-shop RFID count"),
     ).session
     suspend fun detail(id: String): StockTallyDto = api.tally(id)
     suspend fun resume(id: String): StockTallyDto = api.resumeTally(id)

@@ -42,9 +42,20 @@ class UnavailableUhfScanner(
         message = message,
     )
 
+    override suspend fun diagnostics(testTid: Boolean): ScannerDiagnostics = ScannerDiagnostics(
+        available = false,
+        ready = false,
+        sharedLibraryPresent = false,
+        tidReadSupported = false,
+        tidTest = if (testTid) TidDiagnosticResult(success = false, message = message) else null,
+        message = message,
+    )
+
     override suspend fun scanSingle(timeoutMillis: Long): RfidTagRead = throwUnavailable()
 
     override suspend fun scanBatch(durationMillis: Long): List<RfidTagRead> = throwUnavailable()
+
+    override suspend fun locate(targetEpc: String, durationMillis: Long): TagSignal? = throwUnavailable()
 
     private fun <T> throwUnavailable(): T = throw ScannerException.Unavailable(message)
 }

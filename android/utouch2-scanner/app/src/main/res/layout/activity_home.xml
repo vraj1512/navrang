@@ -1,10 +1,123 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="22dp" android:background="@color/warm_white">
-    <TextView style="@style/Text.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Stock scanner"/>
-    <TextView android:id="@+id/user_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="15sp" android:layout_marginTop="4dp"/>
-    <Button android:id="@+id/verify_button" style="@style/Button.Primary" android:text="Verify RFID tag" android:layout_marginTop="32dp"/>
-    <Button android:id="@+id/tally_button" style="@style/Button.Secondary" android:text="Stock tally"/>
-    <Button android:id="@+id/add_stock_button" style="@style/Button.Secondary" android:text="Add stock item"/>
-    <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
-    <Button android:id="@+id/logout_button" style="@style/Button.Secondary" android:text="Sign out"/>
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/warm_white">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_header"
+            android:orientation="vertical"
+            android:paddingStart="22dp"
+            android:paddingTop="28dp"
+            android:paddingEnd="22dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="NAVRANG OPERATIONS"
+                android:textColor="@color/gold"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="RFID command center"
+                android:textColor="@color/surface"
+                android:textSize="29sp"
+                android:textStyle="bold"
+                android:letterSpacing="-0.02" />
+
+            <TextView
+                android:id="@+id/user_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:textColor="@color/white_80"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_surface_dark"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ERP" android:textColor="@color/white_80" android:textSize="11sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/erp_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Checking…" android:textColor="@color/surface" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <View android:layout_width="1dp" android:layout_height="38dp" android:background="#514A45" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingStart="14dp"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RFID DEVICE" android:textColor="@color/white_80" android:textSize="11sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/device_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Checking…" android:textColor="@color/surface" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="24dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="24dp">
+
+            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TODAY'S OPERATIONS" />
+
+            <Button
+                android:id="@+id/verify_button"
+                style="@style/Button.Primary"
+                android:layout_height="64dp"
+                android:text="01   Attach &amp; verify one tag" />
+
+            <Button
+                android:id="@+id/tally_button"
+                style="@style/Button.Secondary"
+                android:layout_height="64dp"
+                android:text="02   Daily whole-shop tally" />
+
+            <Button
+                android:id="@+id/find_button"
+                style="@style/Button.Secondary"
+                android:layout_height="64dp"
+                android:text="03   Find my tag" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Products are created and tags are printed in ERP. This handheld verifies physical attachment, counts the shop, and locates tagged products."
+                android:textColor="@color/muted"
+                android:textSize="14sp"
+                android:lineSpacingExtra="3dp" />
+
+            <Button android:id="@+id/diagnostics_button" style="@style/Button.Secondary" android:layout_marginTop="24dp" android:text="Device diagnostics" />
+            <Button android:id="@+id/logout_button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="4dp" android:backgroundTint="@android:color/transparent" android:text="Sign out" android:textColor="@color/muted" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

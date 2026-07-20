@@ -11,7 +11,7 @@ class AuthRepository(private val api: NavrangApi, private val cookies: SessionCo
 
     suspend fun login(username: String, password: String): UserDto {
         cookies.clear()
-        val response = api.login(LoginRequest(username.trim(), password, rememberMe = false))
+        val response = api.login(LoginRequest(username.trim(), password, rememberMe = true))
         check(cookies.hasSession()) { "Login did not establish a secure cookie session." }
         requireScannerPermissions(response.user)
         currentUser = response.user
@@ -25,6 +25,8 @@ class AuthRepository(private val api: NavrangApi, private val cookies: SessionCo
             .onFailure { clear() }
             .getOrNull()
     }
+
+    suspend fun probe(): UserDto = api.me().also { currentUser = it }
 
     suspend fun logout() {
         runCatching { api.logout() }

@@ -13,6 +13,35 @@ data class ScannerStatus(
     val message: String,
 )
 
+/** One short, EPC-targeted inventory observation used by the Find My Tag UI. */
+data class TagSignal(
+    val epc: String,
+    val rssi: Int,
+    val observedAtMillis: Long,
+)
+
+/** Result of an explicit isolated-tag TID diagnostic. Null [ScannerDiagnostics.tidTest] means untested. */
+data class TidDiagnosticResult(
+    val success: Boolean,
+    val epc: String? = null,
+    val tid: String? = null,
+    val byteLength: Int? = null,
+    val message: String,
+)
+
+/** Read-only hardware snapshot. Diagnostics never change region and restore session power on close. */
+data class ScannerDiagnostics(
+    val available: Boolean,
+    val ready: Boolean,
+    val sharedLibraryPresent: Boolean,
+    val firmwareVersion: String? = null,
+    val region: String? = null,
+    val powerDbm: Int? = null,
+    val tidReadSupported: Boolean,
+    val tidTest: TidDiagnosticResult? = null,
+    val message: String,
+)
+
 sealed class ScannerException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class Unavailable(message: String) : ScannerException(message)
     class RegionNotConfirmed(message: String) : ScannerException(message)

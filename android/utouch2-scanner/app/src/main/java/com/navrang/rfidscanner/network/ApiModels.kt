@@ -36,6 +36,8 @@ data class StockItemDto(
     @Json(name = "tag_print_job_id") val tagPrintJobId: String? = null,
     @Json(name = "tag_printed_at") val tagPrintedAt: String? = null,
     @Json(name = "tag_verified_at") val tagVerifiedAt: String? = null,
+    @Json(name = "image_urls") val imageUrls: List<String> = emptyList(),
+    @Json(name = "thumbnail_url") val thumbnailUrl: String? = null,
     val metal: String = "Gold",
     @Json(name = "piece_count") val pieceCount: Int = 1,
     @Json(name = "making_charge_type") val makingChargeType: String = "Fixed",
@@ -118,6 +120,8 @@ data class TallyBreakdownRow(val value: String, val expected: Int = 0, val scann
 data class TallyBreakdown(
     val purity: List<TallyBreakdownRow> = emptyList(),
     val location: List<TallyBreakdownRow> = emptyList(),
+    val metal: List<TallyBreakdownRow> = emptyList(),
+    val category: List<TallyBreakdownRow> = emptyList(),
 )
 data class TallyItemDto(
     @Json(name = "tag_number") val tagNumber: Long,
@@ -129,6 +133,7 @@ data class TallyItemDto(
     val status: String,
     val shelf: String? = null,
     val huid: String? = null,
+    val metal: String = "Unknown",
     @Json(name = "rfid_encoded") val rfidEncoded: Boolean = false,
 )
 data class TallyUnexpectedDto(
@@ -157,3 +162,11 @@ data class StockTallyDto(
 }
 data class TallyListResponse(val items: List<StockTallyDto> = emptyList(), val total: Int = items.size)
 data class TallyMutationResponse(val session: StockTallyDto, @Json(name = "idempotent_replay") val idempotentReplay: Boolean = false)
+
+data class StockListResponse(
+    val items: List<StockItemDto> = emptyList(),
+    val total: Int = items.size,
+    val page: Int = 1,
+    @Json(name = "page_size") val pageSize: Int = items.size,
+    @Json(name = "total_pages") val totalPages: Int = 1,
+)

@@ -2,16 +2,22 @@ package com.navrang.rfidscanner.ui.verify
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.core.widget.doAfterTextChanged
+import coil.load
 import com.navrang.rfidscanner.data.VerifyOutcome
 import com.navrang.rfidscanner.databinding.ActivityVerifyBinding
 import com.navrang.rfidscanner.domain.EpcCodec
+import com.navrang.rfidscanner.network.StockItemDto
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.showError
 import com.navrang.rfidscanner.ui.requireScannerSession
+import com.navrang.rfidscanner.ui.returnHome
+import com.navrang.rfidscanner.ui.isSeuicTriggerPress
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,7 +32,7 @@ class VerifyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVerifyBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { returnHome() }
         binding.tagNumber.doAfterTextChanged {
             selectedTag = null
             binding.scanButton.isEnabled = false
@@ -42,31 +48,43 @@ class VerifyActivity : AppCompatActivity() {
     private fun loadItem() {
         selectedTag = null
         binding.scanButton.isEnabled = false
-        val tag = binding.tagNumber.text?.toString()?.toLongOrNull()
-        if (tag == null) { binding.result.text = "Enter a valid tag number."; return }
+        val query = binding.tagNumber.text?.toString()?.trim().orEmpty()
+        if (query.isBlank()) { binding.result.text = "Enter a tag number or HUID."; return }
         binding.loadButton.busy(true)
         lifecycleScope.launch {
-            runCatching { container.rfidRepository.load(tag) }
-                .onSuccess { item ->
-                    if (binding.tagNumber.text?.toString()?.toLongOrNull() != tag) {
-                        return@onSuccess
-                    }
-                    selectedTag = tag
-                    binding.itemSummary.text = "#${item.tagNumber}  ${item.itemName}\n${item.purity} · ${"%.3f".format(item.netWeightGrams)} g\nExpected EPC ${EpcCodec.forTag(tag)}"
-                    val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
-                    val alreadyComplete = item.tagWorkflowState == "attached_tallied"
-                        || (item.tagWorkflowState == null && !item.rfidEpc.isNullOrBlank() && !item.rfidTid.isNullOrBlank())
-                    val printerReady = item.tagWorkflowState == "tag_printed" || !item.tagWorkflowRequired
-                    binding.scanButton.isEnabled = businessEligible && printerReady && !alreadyComplete
-                    binding.result.text = when {
-                        alreadyComplete -> "ATTACHED AND TALLIED\nThis product and RFID chip are already linked in ERP."
-                        !businessEligible -> "This item is not eligible for RFID verification."
-                        !printerReady -> "The printer has not confirmed this tag yet. Tap Refresh item status after printing."
-                        else -> "Stick the printed tag on this product. Keep only this product near the reader."
+            runCatching { container.rfidRepository.search(query) }
+                .onSuccess { items ->
+                    when {
+                        items.isEmpty() -> binding.result.text = "No ERP product matches $query."
+                        items.size == 1 -> selectItem(items.single())
+                        else -> AlertDialog.Builder(this@VerifyActivity)
+                            .setTitle("Choose product")
+                            .setItems(items.map { "#${it.tagNumber} · ${it.itemName} · ${it.huid ?: "No HUID"}" }.toTypedArray()) { _, index -> selectItem(items[index]) }
+                            .setNegativeButton("Cancel", null)
+                            .show()
                     }
                 }
                 .onFailure { showError(it) }
             binding.loadButton.busy(false)
+        }
+    }
+
+    private fun selectItem(item: StockItemDto) {
+        binding.tagNumber.setText(item.tagNumber.toString())
+        selectedTag = item.tagNumber
+        binding.itemImage.visibility = View.VISIBLE
+        binding.itemImage.load(item.thumbnailUrl ?: item.imageUrls.firstOrNull()) { crossfade(true) }
+        binding.itemSummary.text = "#${item.tagNumber}  ·  ${item.itemName}\n${item.metal} ${item.purity}  ·  ${item.category}  ·  ${"%.3f".format(item.netWeightGrams)} g\nHUID ${item.huid ?: "—"}\nExpected EPC ${EpcCodec.forTag(item.tagNumber)}"
+        val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
+        val alreadyComplete = item.tagWorkflowState == "attached_tallied"
+            || (item.tagWorkflowState == null && !item.rfidEpc.isNullOrBlank() && !item.rfidTid.isNullOrBlank())
+        val printerReady = item.tagWorkflowState == "tag_printed" || !item.tagWorkflowRequired
+        binding.scanButton.isEnabled = businessEligible && printerReady && !alreadyComplete
+        binding.result.text = when {
+            alreadyComplete -> "ATTACHED AND TALLIED\nThis product and RFID chip are already linked in ERP."
+            !businessEligible -> "This item is not eligible for RFID verification."
+            !printerReady -> "ERP has not confirmed tag printing yet. Refresh after the label prints."
+            else -> "Stick the printed tag on this exact product. Keep every other tag away from the reader."
         }
     }
 
@@ -116,8 +134,15 @@ class VerifyActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
+        if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled && selectedTag != null) {
+            scanAndVerify()
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
+
+    @Deprecated("Use onBackPressedDispatcher")
+    override fun onBackPressed() = returnHome()
 
     companion object { const val EXTRA_TAG_NUMBER = "tag_number" }
 }

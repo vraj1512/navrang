@@ -6,12 +6,21 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Header
+import retrofit2.http.Query
 
 interface NavrangApi {
     @POST("auth/login") suspend fun login(@Body request: LoginRequest): LoginResponse
     @GET("auth/me") suspend fun me(): UserDto
     @POST("auth/logout") suspend fun logout(): MessageResponse
     @GET("stock/{tagNumber}") suspend fun stock(@Path("tagNumber") tagNumber: Long): StockItemDto
+    @GET("stock") suspend fun stockItems(
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 100,
+        @Query("status") status: String? = "in_stock",
+        @Query("category") category: String? = null,
+        @Query("tag_workflow") tagWorkflow: String? = null,
+        @Query("search") search: String? = null,
+    ): StockListResponse
     @POST("stock") suspend fun createStock(
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: StockCreateRequest,
