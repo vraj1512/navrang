@@ -58,9 +58,9 @@ object SeuicEpcParser {
     /**
      * Parses an ID returned by a SEUIC inventory API. The reader is configured to expose PC+EPC
      * because the vendor's readTagData contract requires that full selector. The EPC length comes
-     * from the PC word: printed Navrang labels use 96-bit EPCs, while fresh Alien Higgs 10 labels
-     * from the supplied roll expose a factory 128-bit EPC. Raw EPC support is retained only for
-     * firmware compatibility when the PC word is unexpectedly hidden.
+     * from the PC word: printed Navrang labels use 96-bit EPCs, while Alien Higgs 10 factory EPC
+     * length can vary with supplier programming. Raw EPC support is retained only for firmware
+     * compatibility when the PC word is unexpectedly hidden.
      */
     @Throws(IllegalArgumentException::class)
     fun parseInventoryId(rawInventoryId: String): SeuicParsedEpc {

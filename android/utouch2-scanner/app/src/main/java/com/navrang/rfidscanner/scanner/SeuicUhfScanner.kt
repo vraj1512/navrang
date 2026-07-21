@@ -42,6 +42,7 @@ class SeuicUhfScanner private constructor(
     private var device: UHFService? = null
     private var verifiedRegion: String? = null
     private var verifiedPower: Int? = null
+    private var embeddedTidEnabled = false
 
     init {
         require(config.tidLengthBytes in 2..MAX_TID_LENGTH_BYTES) {
@@ -89,14 +90,25 @@ class SeuicUhfScanner private constructor(
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
             // PARAMETER_HIDE_PC=0 exposes the Protocol Control word in EPC.getId(). Printed
-            // Navrang tags return 4 PC + 24 EPC hex characters; fresh Alien Higgs 10 tags return
-            // 4 PC + 32 factory-EPC characters. The PC word is required in readTagData so the
-            // module knows the selector's actual EPC length when building the RF SELECT command.
+            // Navrang tags return 4 PC + 24 EPC hex characters; factory EPC length may vary with
+            // supplier programming. The PC word lets the adapter validate the actual EPC length.
             if (!radio.setParameters(UHFService.PARAMETER_HIDE_PC, 0)) {
                 throw ScannerException.Unavailable("SEUIC reader could not expose the EPC protocol-control word")
             }
             if (!radio.setParameters(UHFService.PARAMETER_CLEAR_EPCLIST_WHEN_START_INVENTORY, 1)) {
                 throw ScannerException.Unavailable("SEUIC reader could not enable fresh inventory lists")
+            }
+            embeddedTidEnabled = radio.setParamBytes(
+                UHFService.PARAMETER_TAG_EMBEDEDDATA,
+                byteArrayOf(
+                    TID_MEMORY_BANK.toByte(),
+                    TID_START_OFFSET_BYTES.toByte(),
+                    configuredTidLengthBytes.toByte(),
+                    0, 0, 0, 0,
+                ),
+            )
+            if (!embeddedTidEnabled) {
+                Log.w(TAG, "SEUIC embedded TID inventory is unavailable; direct bank-2 reads will be used")
             }
 
             verifiedRegion = reportedRegion.trim()
@@ -111,10 +123,12 @@ class SeuicUhfScanner private constructor(
             )
             currentStatus()
         } catch (error: Throwable) {
+            clearEmbeddedTidQuietly(radio)
             closeRadioQuietly(radio)
             device = null
             verifiedRegion = null
             verifiedPower = null
+            embeddedTidEnabled = false
             state = State.CLOSED
             throw error
         }
@@ -264,11 +278,13 @@ class SeuicUhfScanner private constructor(
                 if (radio != null && state == State.SCANNING) runCatching { radio.inventoryStop() }
             } finally {
                 if (radio != null) {
+                    clearEmbeddedTidQuietly(radio)
                     closeRadioQuietly(radio)
                 }
                 device = null
                 verifiedRegion = null
                 verifiedPower = null
+                embeddedTidEnabled = false
                 state = State.CLOSED
             }
         }
@@ -390,8 +406,8 @@ class SeuicUhfScanner private constructor(
                 epc = read.epc,
                 tid = read.tid,
                 byteLength = read.tid.length / 2,
-                message = "Isolated-tag TID read succeeded using a " +
-                    "${detailedRead.passwordBufferBytes}-byte zero access-password buffer",
+                message = "Isolated-tag TID read succeeded using " +
+                    detailedRead.tidReadMethod,
             )
         }
     } catch (error: Throwable) {
@@ -487,7 +503,17 @@ class SeuicUhfScanner private constructor(
         } catch (error: IllegalArgumentException) {
             throw ScannerException.InvalidTag(error.message ?: "SEUIC returned an invalid inventory ID")
         }
-        val tidRead = try {
+        val embeddedTid = if (embeddedTidEnabled) {
+            SeuicTidReader.parseEmbedded(vendorTag.getEmbeded(), configuredTidLengthBytes)
+        } else {
+            null
+        }
+        val tidRead = if (embeddedTid != null) {
+            TidReadAttempt(
+                tid = embeddedTid,
+                tidReadMethod = "embedded bank-2 inventory read",
+            )
+        } else try {
             val outcome = SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
                 val sdkBuffer = ByteArray(maxOf(output.size, SDK_MIN_BUFFER_BYTES))
                 val ok = radio.readTagData(
@@ -503,7 +529,7 @@ class SeuicUhfScanner private constructor(
             }
             TidReadAttempt(
                 tid = SeuicEpcParser.normalizeTid(outcome.tidBytes.toHex(), configuredTidLengthBytes),
-                passwordBufferBytes = outcome.passwordBufferBytes,
+                tidReadMethod = "${outcome.passwordBufferBytes}-byte zero access-password buffer",
             )
         } catch (error: ScannerException.TidReadFailed) {
             // Inventory is allowed to complete so diagnostics can report the actual label state,
@@ -523,8 +549,8 @@ class SeuicUhfScanner private constructor(
                 tid = tidRead.tid,
                 rssi = vendorTag.rssi,
             ),
-            passwordBufferBytes = tidRead.passwordBufferBytes,
             tidReadFailure = tidRead.tidReadFailure,
+            tidReadMethod = tidRead.tidReadMethod,
         )
     }
 
@@ -555,6 +581,14 @@ class SeuicUhfScanner private constructor(
 
     private suspend fun <T> serialized(operation: () -> T): T = withContext(dispatcher) { operation() }
 
+    private fun clearEmbeddedTidQuietly(radio: UHFService) {
+        if (!embeddedTidEnabled) return
+        val cleared = runCatching {
+            radio.setParamBytes(UHFService.PARAMETER_TAG_EMBEDEDDATA, null)
+        }.getOrDefault(false)
+        if (!cleared) Log.w(TAG, "SEUIC embedded TID inventory setting could not be cleared")
+    }
+
     private fun closeRadioQuietly(radio: UHFService) {
         try {
             radio.close()
@@ -584,14 +618,14 @@ class SeuicUhfScanner private constructor(
 
     private data class DetailedTagRead(
         val read: RfidTagRead,
-        val passwordBufferBytes: Int? = null,
         val tidReadFailure: String? = null,
+        val tidReadMethod: String = "direct bank-2 read",
     )
 
     private data class TidReadAttempt(
         val tid: String,
-        val passwordBufferBytes: Int? = null,
         val tidReadFailure: String? = null,
+        val tidReadMethod: String = "direct bank-2 read",
     )
 
     private data class SeuicConfig(
