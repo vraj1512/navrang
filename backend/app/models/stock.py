@@ -89,7 +89,7 @@ class StockItemBase(BaseModel):
     making_charges: float = Field(0.0, ge=0, description="Making charge amount (per gram / flat / % — see making_code)")
     making_charge_type: Literal["Fixed", "/g", "%"] = Field("Fixed", description="POS making charge calculation method")
     making_charge_rate: float = Field(0.0, ge=0, description="POS making charge rate in the selected method")
-    wastage_percent: float = Field(0.0, ge=0, description="Supplier wastage percentage retained for valuation")
+    wastage_percent: float = Field(0.0, ge=0, le=50, description="Supplier wastage percentage retained for valuation")
     diamond_charges: float = Field(0.0, ge=0, description="Diamond setting charges")
     rhodium_charges: float = Field(0.0, ge=0, description="Rhodium plating charges")
     hallmark_charges: float = Field(0.0, ge=0, description="BIS hallmarking charges")
@@ -107,6 +107,7 @@ class StockItemBase(BaseModel):
     # Images
     image_urls: List[str] = Field(default_factory=list, description="Product images")
     thumbnail_url: Optional[str] = Field(None, description="Thumbnail image URL")
+    supplier_tag_image_url: Optional[str] = Field(None, description="Photo of the supplier's physical tag")
 
     # Status & Location
     status: StockStatus = Field(StockStatus.PENDING_HALLMARK, description="Current status. Default is pending_hallmark for new supplier pieces. Import tool sets in_stock directly.")
@@ -115,8 +116,14 @@ class StockItemBase(BaseModel):
 
     # Supplier Info
     supplier_id: Optional[str] = Field(None, description="Supplier reference")
+    supplier_name: Optional[str] = Field(None, description="Supplier name copied at entry time")
+    supplier_purity: Optional[float] = Field(None, ge=0, le=999, description="Supplier-accounting purity such as 92 or 84")
     supplier_batch: Optional[str] = Field(None, description="Batch identifier")
     po_number: Optional[str] = Field(None, description="Purchase order number")
+
+    # Batch and physical storage
+    batch_id: Optional[str] = Field(None, max_length=80, description="Mixed stock-entry batch identifier")
+    storage_location_name: Optional[str] = Field(None, max_length=80, description="Current named tray or stock box")
 
     # Additional Info
     notes: Optional[str] = Field(None, description="Any additional notes")
@@ -160,6 +167,9 @@ class StockItem(StockItemBase):
     entered_by: str = Field(..., description="User who entered this item")
     last_modified: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
     modified_by: Optional[str] = Field(None)
+    storage_location_updated_at: Optional[str] = None
+    storage_location_updated_by: Optional[str] = None
+    storage_location_history: List[Dict[str, Any]] = Field(default_factory=list)
     migration_source: Optional[Dict[str, Any]] = Field(None, description="Traceability for one-time legacy imports")
 
     class Config:
@@ -226,7 +236,7 @@ class StockItemUpdate(BaseModel):
     making_charges: Optional[float] = None
     making_charge_type: Optional[Literal["Fixed", "/g", "%"]] = None
     making_charge_rate: Optional[float] = None
-    wastage_percent: Optional[float] = None
+    wastage_percent: Optional[float] = Field(None, ge=0, le=50)
     diamond_charges: Optional[float] = None
     rhodium_charges: Optional[float] = None
     hallmark_charges: Optional[float] = None
@@ -238,12 +248,17 @@ class StockItemUpdate(BaseModel):
     size: Optional[str] = None
     image_urls: Optional[List[str]] = None
     thumbnail_url: Optional[str] = None
+    supplier_tag_image_url: Optional[str] = None
     status: Optional[StockStatus] = None
     location: Optional[StockLocation] = None
     shelf: Optional[str] = None
     supplier_id: Optional[str] = None
+    supplier_name: Optional[str] = None
+    supplier_purity: Optional[float] = Field(None, ge=0, le=999)
     supplier_batch: Optional[str] = None
     po_number: Optional[str] = None
+    batch_id: Optional[str] = None
+    storage_location_name: Optional[str] = None
     notes: Optional[str] = None
     rfid_epc: Optional[str] = None
     rfid_tid: Optional[str] = None
@@ -317,6 +332,28 @@ class PrintQueueRequest(BaseModel):
     copies: int = Field(1, ge=1, le=1)
     force_reprint: bool = False
     reason: Optional[str] = None
+
+
+class BulkPrintQueueRequest(BaseModel):
+    tag_numbers: List[int] = Field(..., min_length=1, max_length=500)
+
+
+class BulkRfidVerifyItem(BaseModel):
+    tag_number: int
+    rfid_epc: str
+    verification_token: str = Field(..., min_length=32, max_length=200)
+    rfid_tid: str
+
+
+class BulkRfidVerifyRequest(BaseModel):
+    items: List[BulkRfidVerifyItem] = Field(..., min_length=1, max_length=500)
+    source: Literal["utouch2", "manual"] = "utouch2"
+
+
+class BulkLocationAssignRequest(BaseModel):
+    location_name: str = Field(..., min_length=1, max_length=80)
+    epcs: List[str] = Field(..., min_length=1, max_length=500)
+    tid_by_epc: dict[str, str] = Field(default_factory=dict)
 
 
 class PrintJobStatusUpdate(BaseModel):

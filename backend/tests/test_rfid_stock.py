@@ -20,6 +20,10 @@ os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "test_db")
 
 from app.models.stock import (
+    BulkLocationAssignRequest,
+    BulkPrintQueueRequest,
+    BulkRfidVerifyItem,
+    BulkRfidVerifyRequest,
     PrintJobStatusUpdate,
     RfidScanRequest,
     RfidVerifyRequest,
@@ -48,6 +52,17 @@ class AsyncCursor:
             return next(self._iterator)
         except StopIteration as exc:
             raise StopAsyncIteration from exc
+
+
+class FluentAsyncCursor(AsyncCursor):
+    def sort(self, *args, **kwargs):
+        return self
+
+    def skip(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
 
 
 def stock_item(tag_number=14001, **overrides):
@@ -121,7 +136,7 @@ def test_stock_create_replays_exact_idempotent_result_without_allocating_tag(mon
     result = asyncio.run(stock.create_stock_item(
         request_with_idempotency("stock-create-0001"),
         payload,
-        current_user={"id": "user-1", "username": "tester"},
+        current_user={"id": "user-1", "username": "tester", "role": "admin"},
     ))
 
     assert result.tag_number == 14001
@@ -178,12 +193,89 @@ def test_stock_create_recovers_winner_after_idempotency_index_race(monkeypatch):
     result = asyncio.run(stock.create_stock_item(
         request_with_idempotency("stock-create-0003"),
         payload,
-        current_user={"id": "user-1", "username": "tester"},
+        current_user={"id": "user-1", "username": "tester", "role": "admin"},
     ))
 
     assert result.tag_number == 14001
     assert stock_items.find_one.await_count == 2
     audit.assert_not_awaited()
+
+
+def test_staff_stock_create_requires_supplier_purity_and_both_photos(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            stock_create(),
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == (
+        "Staff stock entry requires: supplier, supplier purity, "
+        "jewellery image, supplier-tag image"
+    )
+
+
+def test_staff_stock_create_reuses_database_supplier_name(monkeypatch):
+    suppliers = SimpleNamespace(find_one=AsyncMock(return_value={
+        "id": "sup-1",
+        "name": "Rajkot Gold Works",
+        "deleted_at": None,
+    }))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(suppliers=suppliers))
+    payload = stock_create(
+        supplier_id="sup-1",
+        supplier_name="Spoofed Name",
+        supplier_purity=92,
+        wastage_percent=4,
+        image_urls=[" https://img.example/ring.jpg "],
+        supplier_tag_image_url=" https://img.example/tag.jpg ",
+        batch_id=" JUL-21-RINGS ",
+    )
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        payload,
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+
+    assert prepared["supplier_name"] == "Rajkot Gold Works"
+    assert prepared["supplier_purity"] == 92
+    assert prepared["wastage_percent"] == 4
+    assert prepared["batch_id"] == "JUL-21-RINGS"
+    assert prepared["image_urls"] == ["https://img.example/ring.jpg"]
+    suppliers.find_one.assert_awaited_once_with({"id": "sup-1", "deleted_at": None})
+
+
+def test_stock_list_filters_batch_location_supplier_and_search(monkeypatch):
+    collection = SimpleNamespace(
+        count_documents=AsyncMock(return_value=0),
+        find=Mock(return_value=FluentAsyncCursor([])),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    result = asyncio.run(stock.list_stock_items(
+        request=SimpleNamespace(client=None),
+        page=1,
+        page_size=20,
+        status=None,
+        category=None,
+        location=None,
+        batch_id="JUL-21-RINGS",
+        storage_location_name="Display Tray 1",
+        supplier_id="sup-1",
+        tag_workflow=None,
+        search="Rajkot",
+        current_user={"username": "vraj"},
+    ))
+
+    assert result.total == 0
+    query = collection.count_documents.await_args.args[0]
+    assert query["batch_id"] == "JUL-21-RINGS"
+    assert query["storage_location_name"] == "Display Tray 1"
+    assert query["supplier_id"] == "sup-1"
+    searchable_fields = {next(iter(condition)) for condition in query["$or"]}
+    assert {"item_name", "supplier_name", "batch_id", "storage_location_name"} <= searchable_fields
 
 
 def test_stock_create_recovery_is_scoped_to_current_creator(monkeypatch):
@@ -556,3 +648,110 @@ def test_claim_cancels_job_if_stock_became_ineligible(monkeypatch):
     cancellation = print_jobs.update_one.await_args.args[1]["$set"]
     assert cancellation["status"] == "cancelled"
     assert cancellation["active"] is False
+
+
+def test_bulk_verify_keeps_success_when_another_item_fails(monkeypatch):
+    verified_item = StockItem(**stock_item(14001))
+    verify = AsyncMock(side_effect=[
+        verified_item,
+        stock.HTTPException(status_code=409, detail="Wrong TID"),
+    ])
+    monkeypatch.setattr(stock, "verify_and_save_rfid", verify)
+
+    result = asyncio.run(stock.bulk_verify_and_save_rfid(
+        BulkRfidVerifyRequest(items=[
+            BulkRfidVerifyItem(
+                tag_number=14001,
+                rfid_epc=stock.tag_number_to_epc(14001),
+                verification_token="a" * 32,
+                rfid_tid="E280A1",
+            ),
+            BulkRfidVerifyItem(
+                tag_number=14002,
+                rfid_epc=stock.tag_number_to_epc(14002),
+                verification_token="b" * 32,
+                rfid_tid="E280A2",
+            ),
+        ]),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vivek"},
+    ))
+
+    assert [item.tag_number for item in result["verified"]] == [14001]
+    assert result["failed"] == [{"tag_number": 14002, "detail": "Wrong TID"}]
+    assert verify.await_count == 2
+
+
+def test_bulk_location_requires_exact_stored_epc_and_tid(monkeypatch):
+    first_epc = stock.tag_number_to_epc(14001)
+    second_epc = stock.tag_number_to_epc(14002)
+    first = stock_item(
+        14001,
+        rfid_epc=first_epc,
+        rfid_tid="E280A1",
+        tag_workflow_state="attached_tallied",
+    )
+    second = stock_item(
+        14002,
+        rfid_epc=second_epc,
+        rfid_tid="E280A2",
+        tag_workflow_state="attached_tallied",
+    )
+    updated = {
+        **first,
+        "storage_location_name": "Display Tray 1",
+        "storage_location_updated_at": "2026-07-21T12:00:00+05:30",
+        "storage_location_updated_by": "vivek",
+    }
+    collection = SimpleNamespace(
+        find=Mock(return_value=AsyncCursor([first, second])),
+        find_one_and_update=AsyncMock(return_value=updated),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    result = asyncio.run(stock.assign_stock_storage_location_bulk(
+        BulkLocationAssignRequest(
+            location_name="Display Tray 1",
+            epcs=[first_epc, second_epc],
+            tid_by_epc={first_epc: "E280A1", second_epc: "E280FFFF"},
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vivek"},
+    ))
+
+    assert [item.tag_number for item in result["assigned"]] == [14001]
+    assert result["rejected"] == [{
+        "epc": second_epc,
+        "tag_number": 14002,
+        "detail": "Scanned TID does not match this stock item",
+    }]
+    exact_filter = collection.find_one_and_update.await_args.args[0]
+    assert exact_filter["rfid_epc"] == first_epc
+    assert exact_filter["rfid_tid"] == "E280A1"
+    history = collection.find_one_and_update.await_args.args[1]["$push"]["storage_location_history"]
+    assert history["from"] is None
+    assert history["to"] == "Display Tray 1"
+    audit.assert_awaited_once()
+
+
+def test_bulk_print_preserves_order_and_partial_results(monkeypatch):
+    queue = AsyncMock(side_effect=[
+        {"job": {"tag_number": 14001}, "already_queued": False},
+        stock.HTTPException(status_code=404, detail="Stock item not found"),
+    ])
+    monkeypatch.setattr(stock, "queue_rfid_print_job", queue)
+
+    result = asyncio.run(stock.queue_rfid_print_jobs_bulk(
+        BulkPrintQueueRequest(tag_numbers=[14001, 14002]),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vivek"},
+    ))
+
+    assert result["queued"][0]["job"]["tag_number"] == 14001
+    assert result["failed"] == [{
+        "tag_number": 14002,
+        "detail": "Stock item not found",
+    }]
+    assert [call.args[0].tag_number for call in queue.await_args_list] == [14001, 14002]
