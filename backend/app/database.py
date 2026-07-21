@@ -524,8 +524,14 @@ async def create_database_indexes():
         await safe_create_index(db.print_jobs, "created_at", name="idx_print_jobs_created_at")
         await safe_create_index(
             db.print_jobs,
-            [("status", 1), ("printer", 1), ("created_at", 1)],
-            name="idx_print_jobs_status_printer_created",
+            [
+                ("status", 1),
+                ("printer", 1),
+                ("created_at", 1),
+                ("queue_group_id", 1),
+                ("queue_sequence", 1),
+            ],
+            name="idx_print_jobs_status_printer_queue_order",
         )
         if not await safe_create_index(
             db.print_jobs,

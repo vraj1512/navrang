@@ -1568,6 +1568,102 @@ async def swap_invoice_numbers(
 
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
 
+def _invoice_stock_barcodes(items: list[dict]) -> list[str]:
+    barcodes = []
+    seen = set()
+    for item in items:
+        if item.get("is_unstock", False) or not item.get("barcode"):
+            continue
+        barcode = str(item["barcode"]).strip()
+        if not barcode:
+            continue
+        if barcode in seen:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {barcode} appears more than once on this invoice",
+            )
+        seen.add(barcode)
+        barcodes.append(barcode)
+    return barcodes
+
+
+async def _claim_invoice_stock_items_in_session(
+    invoice_id: str,
+    barcodes: list[str],
+    *,
+    session,
+) -> list[str]:
+    """Claim every stock tag or let the surrounding transaction abort all claims."""
+    claimed = []
+    now = get_ist_now_isoformat()
+    for barcode in barcodes:
+        result = await database.db.stock_items.update_one(
+            {
+                "id": barcode,
+                "deleted_at": None,
+                "status": "in_stock",
+                "invoice_id": None,
+                # Legacy/imported stock has no required-workflow flag. New stock always
+                # sets it and must be attached_tallied before finalization can claim it.
+                "$or": [
+                    {"tag_workflow_required": {"$ne": True}},
+                    {"tag_workflow_state": "attached_tallied"},
+                ],
+            },
+            {"$set": {
+                "status": "sold",
+                "sold_at": now,
+                "invoice_id": invoice_id,
+            }},
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Stock tag {barcode} is deleted, unavailable, already sold, "
+                    "or has not completed RFID verification"
+                ),
+            )
+        claimed.append(barcode)
+    return claimed
+
+
+async def _claim_invoice_stock_items(invoice_id: str, items: list[dict]) -> list[str]:
+    barcodes = _invoice_stock_barcodes(items)
+    if not barcodes:
+        return []
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Stock safety check is unavailable; invoice was not finalized",
+        )
+    async with await client.start_session() as session:
+        async with session.start_transaction():
+            return await _claim_invoice_stock_items_in_session(
+                invoice_id,
+                barcodes,
+                session=session,
+            )
+
+
+async def _release_invoice_stock_claims(invoice_id: str, barcodes: list[str]) -> None:
+    if not barcodes:
+        return
+    await database.db.stock_items.update_many(
+        {
+            "id": {"$in": barcodes},
+            "status": "sold",
+            "invoice_id": invoice_id,
+        },
+        {
+            "$set": {"status": "in_stock", "last_modified": get_ist_now_isoformat()},
+            "$unset": {"sold_at": "", "invoice_id": ""},
+        },
+    )
+
+
 @router.put("/invoices/{invoice_id}/finalize")
 async def finalize_invoice(
     invoice_id: str,
@@ -1608,6 +1704,7 @@ async def finalize_invoice(
 
     # All work after this point is wrapped in try/except so any failure resets
     # the invoice back to Draft — prevents invoices getting permanently stuck.
+    claimed_stock_barcodes: list[str] = []
     try:
         grand_total_val = existing.get("grand_total", 0) or 0
         advance_val = existing.get("advance_amount", 0) or 0
@@ -1618,6 +1715,13 @@ async def finalize_invoice(
                 status_code=400,
                 detail=f"Payments (₹{payments_total:.2f}) exceed payable amount (₹{max_payable:.2f}). Please correct the payment amounts."
             )
+
+        # Claim all tracked tags before consuming an invoice number or customer money.
+        # A single unavailable tag aborts the transaction, leaving every tag untouched.
+        claimed_stock_barcodes = await _claim_invoice_stock_items(
+            invoice_id,
+            existing.get("items", []),
+        )
 
         firm_id = lock_result.get("firm_id", "NJ") or "NJ"
         counter_key = f"invoice_number_{firm_id}"
@@ -1639,15 +1743,6 @@ async def finalize_invoice(
             "firm_id": firm_id,
             "updated_at": get_ist_now_isoformat(),
         }})
-
-        for item in existing.get("items", []):
-            if item.get("barcode") and not item.get("is_unstock", False):
-                result = await database.db.stock_items.update_one(
-                    {"id": str(item["barcode"]), "status": "in_stock"},
-                    {"$set": {"status": "sold", "sold_at": get_ist_now_isoformat(), "invoice_id": invoice_id}}
-                )
-                if result.modified_count == 0:
-                    logging.warning(f"Stock item {item['barcode']} already sold, skipped for invoice {invoice_id}")
 
         advance_amount = existing.get("advance_amount", 0) or 0
         advance_pm = existing.get("advance_payment_method")
@@ -1756,6 +1851,14 @@ async def finalize_invoice(
         return sanitize_doc(updated)
 
     except HTTPException:
+        try:
+            await _release_invoice_stock_claims(invoice_id, claimed_stock_barcodes)
+        except Exception as rollback_exc:
+            logging.critical(
+                "Stock rollback failed for invoice %s after finalization rejection: %s",
+                invoice_id,
+                rollback_exc,
+            )
         await database.db.invoices.update_one(
             {"id": invoice_id},
             {"$set": {"status": existing.get("status", InvoiceStatus.DRAFT.value)}}
@@ -1763,6 +1866,14 @@ async def finalize_invoice(
         raise
     except Exception as exc:
         logging.error(f"Finalize failed for invoice {invoice_id}, resetting to Draft: {exc}")
+        try:
+            await _release_invoice_stock_claims(invoice_id, claimed_stock_barcodes)
+        except Exception as rollback_exc:
+            logging.critical(
+                "Stock rollback failed for invoice %s after finalization error: %s",
+                invoice_id,
+                rollback_exc,
+            )
         await database.db.invoices.update_one(
             {"id": invoice_id},
             {"$set": {"status": existing.get("status", InvoiceStatus.DRAFT.value)}}

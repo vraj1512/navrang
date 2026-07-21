@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, History, MapPin, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -67,8 +67,9 @@ export default function StockEntry() {
 function SingleStockEntry({ tagNumber }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const isEdit = true;
-  const imagesRequired = user?.role !== 'admin';
+  const imagesRequired = !isAdmin;
 
   const [f, setF] = useState(BLANK);
   const [loading, setLoading] = useState(isEdit);
@@ -414,7 +415,7 @@ function SingleStockEntry({ tagNumber }) {
             </label>
             <Field label="Status">
               <select className={inputCls} value={f.status} onChange={set('status')}>
-                {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                {STATUS_OPTIONS.filter((s) => isAdmin || s !== 'melted').map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
             <Field label="Location">
@@ -427,6 +428,26 @@ function SingleStockEntry({ tagNumber }) {
           </div>
 
           <Field label="Notes"><textarea className={inputCls} rows={2} value={f.notes || ''} onChange={set('notes')} /></Field>
+
+          {isEdit && (
+            <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><MapPin size={16} /> Tray or box</div>
+              <div className="mt-1 text-sm text-emerald-800">{f.storage_location_name || 'Location not assigned'}</div>
+              {isAdmin && (f.storage_location_history || []).length > 0 && (
+                <div className="mt-3 border-t border-emerald-200 pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-emerald-900"><History size={14} /> Location history</div>
+                  <div className="space-y-2">
+                    {[...(f.storage_location_history || [])].reverse().map((entry, index) => (
+                      <div key={`${entry.changed_at || 'change'}-${index}`} className="text-xs text-emerald-900">
+                        <b>{entry.from || 'Unassigned'}</b> → <b>{entry.to || 'Unassigned'}</b>
+                        <span className="ml-2 text-emerald-700">{entry.changed_by || 'Unknown'}{entry.changed_at ? ` · ${new Date(entry.changed_at).toLocaleString('en-IN')}` : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="flex items-center gap-2 pt-2">
             <button

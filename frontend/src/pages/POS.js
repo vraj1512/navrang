@@ -419,14 +419,14 @@ export default function POS() {
   const scanBarcode = async e => {
     e.preventDefault(); if (!barcode.trim() || scanning) return;
     setScanning(true);
-    try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
+    try { const r = await get(`/stock/pos/${barcode.trim()}`); const s = r.data || r;
       const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
       setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]); toast.success(`Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) {
         toast.error('Stock tag number not found');
       } else {
-        toast.error('Could not find stock tag — try again');
+        toast.error(err?.response?.data?.detail || 'Could not use that stock tag');
       }
     } finally { setScanning(false); setBarcode(''); barcodeRef.current?.focus(); }
   };
