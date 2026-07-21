@@ -190,9 +190,11 @@ class SeuicUhfScanner private constructor(
         val window = timeoutMillis
             .coerceAtMost(configuredInventoryTimeoutMs.toLong())
             .coerceIn(MIN_SINGLE_WINDOW_MS, MAX_SINGLE_WINDOW_MS)
-        // Vendor source uses inventoryOnce(EPC, timeout) for isolated reads. It returns one tag;
-        // the server's exact EPC proof remains the final guard against a nearby wrong tag.
-        val tag = inventoryOnce(radio, window, requestedGeneration)
+        // A short inventory window proves that exactly one physical chip is nearby. The OEM
+        // inventoryOnce API returns an arbitrary tag and cannot reject an accidental second tag.
+        val tag = requireSingleInventoryResult(
+            inventoryWindow(radio, window, requestedGeneration),
+        )
         val read = readTag(radio, tag)
         requireActiveSession(requestedGeneration)
         read
@@ -309,7 +311,19 @@ class SeuicUhfScanner private constructor(
                 sessionGeneration.get() == expectedGeneration
             ) {
                 for (tag in radio.getTagIDs().orEmpty()) {
-                    val key = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
+                    val epcKey = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
+                    val embeddedTidKey = if (embeddedTidEnabled) {
+                        tag.getEmbeded()
+                            ?.filterNot(Char::isWhitespace)
+                            ?.uppercase()
+                            .orEmpty()
+                    } else {
+                        ""
+                    }
+                    // Some factory tags can share an EPC. Preserve separate SDK rows when
+                    // embedded TID distinguishes the chips; the repository rejects the
+                    // ambiguous EPC instead of silently verifying either chip.
+                    val key = if (embeddedTidKey.isBlank()) epcKey else "$epcKey:$embeddedTidKey"
                     if (key.isNotEmpty()) unique.putIfAbsent(key, tag)
                 }
                 val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L

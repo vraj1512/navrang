@@ -50,3 +50,9 @@ sealed class ScannerException(message: String, cause: Throwable? = null) : Excep
     class InvalidTag(message: String) : ScannerException(message)
     class TidReadFailed(message: String = "The RFID TID could not be read") : ScannerException(message)
 }
+
+internal fun <T> requireSingleInventoryResult(tags: List<T>): T = when (tags.size) {
+    0 -> throw ScannerException.NoTag()
+    1 -> tags.single()
+    else -> throw ScannerException.MultipleTags()
+}

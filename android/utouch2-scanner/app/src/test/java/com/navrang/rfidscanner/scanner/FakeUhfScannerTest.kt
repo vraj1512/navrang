@@ -47,6 +47,19 @@ class FakeUhfScannerTest {
     }
 
     @Test
+    fun physicalSingleInventoryGuardRejectsZeroAndMultipleTags() {
+        val second = read.copy(epc = "0000000000000000000036B2")
+
+        assertEquals(read, requireSingleInventoryResult(listOf(read)))
+        org.junit.Assert.assertThrows(ScannerException.NoTag::class.java) {
+            requireSingleInventoryResult<RfidTagRead>(emptyList())
+        }
+        org.junit.Assert.assertThrows(ScannerException.MultipleTags::class.java) {
+            requireSingleInventoryResult(listOf(read, second))
+        }
+    }
+
+    @Test
     fun unavailableScannerKeepsNormalPhonePreviewFailClosed() = runTest {
         val scanner = UnavailableUhfScanner("SEUIC UTouch2 required")
 

@@ -37,12 +37,14 @@ class SeuicDeviceDiagnosticsTest {
         val power = metadata.getInt(SeuicUhfScanner.META_VERIFY_POWER_DBM, -1)
         val tidLength = metadata.getInt(SeuicUhfScanner.META_TID_LENGTH_BYTES, -1)
         val timeout = metadata.getInt(SeuicUhfScanner.META_INVENTORY_TIMEOUT_MS, -1)
+        val batchEnabled = metadata.getBoolean(SeuicUhfScanner.META_BATCH_TALLY_ENABLED, false)
 
         assertTrue("Approved SEUIC region must be configured", approvedRegion.isNotEmpty())
         assertFalse("FCC must never be configured for this deployment", approvedRegion.equals("FCC", true))
         assertTrue("Verification power must be 0..30 dBm", power in 0..30)
         assertTrue("TID byte length must be positive", tidLength > 0)
         assertTrue("inventoryOnce timeout must be 1..500 ms", timeout in 1..500)
+        assertTrue("Bulk RFID inventory must be enabled for stock workflows", batchEnabled)
     }
 
     @Test

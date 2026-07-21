@@ -35,7 +35,7 @@
                 android:padding="16dp">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
                     <TextView android:id="@+id/assigned_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/signal_green" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ASSIGNED" android:textColor="@color/muted" android:textSize="11sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/assigned_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="READY TO SAVE" android:textColor="@color/muted" android:textSize="11sp" android:textStyle="bold" />
                 </LinearLayout>
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
                     <TextView android:id="@+id/rejected_count" style="@style/Text.Metric" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/signal_red" />
@@ -57,7 +57,13 @@
                 android:textColor="@color/charcoal"
                 android:textSize="15sp"
                 android:textStyle="bold" />
-            <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:layout_height="64dp" android:text="Scan and name all products" />
+            <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:layout_height="64dp" android:text="Scan and review products" />
+            <Button
+                android:id="@+id/rescan_button"
+                style="@style/Button.Secondary"
+                android:layout_height="56dp"
+                android:text="Cancel and scan again"
+                android:visibility="gone" />
             <TextView
                 android:id="@+id/details"
                 android:layout_width="match_parent"
@@ -67,7 +73,7 @@
                 android:lineSpacingExtra="4dp"
                 android:minHeight="80dp"
                 android:padding="16dp"
-                android:text="Assigned and rejected products will appear here."
+                android:text="Scanned products will appear here before anything is saved."
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
         </LinearLayout>
