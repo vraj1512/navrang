@@ -22,6 +22,9 @@ class TallyRepository(private val api: NavrangApi) {
         batchId: String,
     ): StockTallyDto {
         require(reads.isNotEmpty()) { "No RFID tags were read." }
+        require(reads.all { it.tid.isNotBlank() }) {
+            "Every RFID tally read must include a TID."
+        }
         val request = TallyScanRequest(
             batchId = batchId,
             epcs = reads.map { it.epc },
