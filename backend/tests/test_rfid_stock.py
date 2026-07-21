@@ -247,6 +247,134 @@ def test_staff_stock_create_reuses_database_supplier_name(monkeypatch):
     suppliers.find_one.assert_awaited_once_with({"id": "sup-1", "deleted_at": None})
 
 
+def test_staff_stock_create_requires_explicit_wastage_and_matching_touch(monkeypatch):
+    suppliers = SimpleNamespace(find_one=AsyncMock(return_value={
+        "id": "sup-1",
+        "name": "Rajkot Gold Works",
+        "deleted_at": None,
+    }))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(suppliers=suppliers))
+    base = {
+        "supplier_id": "sup-1",
+        "supplier_purity": 92,
+        "image_urls": ["https://img.example/ring.jpg"],
+        "supplier_tag_image_url": "https://img.example/tag.jpg",
+    }
+
+    with pytest.raises(stock.HTTPException) as missing_wastage:
+        asyncio.run(stock._prepare_stock_create_data(
+            stock_create(**base),
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+        ))
+    assert missing_wastage.value.status_code == 422
+    assert "wastage" in missing_wastage.value.detail
+
+    with pytest.raises(stock.HTTPException) as wrong_touch:
+        asyncio.run(stock._prepare_stock_create_data(
+            stock_create(**base, wastage_percent=4, touch="833"),
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+        ))
+    assert wrong_touch.value.status_code == 422
+    assert "touch 916" in wrong_touch.value.detail
+
+
+def test_pos_lookup_rejects_unavailable_or_unverified_stock(monkeypatch):
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=stock_item(
+        14001,
+        status="in_stock",
+        tag_workflow_required=True,
+        tag_workflow_state="tag_printed",
+    )))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as not_verified:
+        asyncio.run(stock.get_pos_ready_stock_item(14001, current_user={"username": "vivek"}))
+    assert not_verified.value.status_code == 409
+    assert "verify" in not_verified.value.detail.lower()
+
+    collection.find_one.return_value = {
+        **stock_item(
+            14001,
+            status="in_stock",
+            tag_workflow_required=True,
+            tag_workflow_state="attached_tallied",
+        ),
+        "deleted_at": "2026-07-21T12:00:00+05:30",
+    }
+    with pytest.raises(stock.HTTPException) as deleted:
+        asyncio.run(stock.get_pos_ready_stock_item(14001, current_user={"username": "vivek"}))
+    assert deleted.value.status_code == 409
+
+    collection.find_one.return_value = stock_item(
+        14001,
+        status="in_stock",
+        tag_workflow_required=True,
+        tag_workflow_state="attached_tallied",
+    )
+    ready = asyncio.run(stock.get_pos_ready_stock_item(14001, current_user={"username": "vivek"}))
+    assert ready.tag_number == 14001
+
+
+def test_pos_lookup_keeps_legacy_imported_stock_compatible(monkeypatch):
+    legacy = stock_item(
+        12999,
+        status="in_stock",
+        tag_workflow_required=False,
+        tag_workflow_state=None,
+        rfid_epc=None,
+        rfid_tid=None,
+    )
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=legacy))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    ready = asyncio.run(stock.get_pos_ready_stock_item(
+        12999,
+        current_user={"username": "vivek"},
+    ))
+
+    assert ready.tag_number == 12999
+    assert ready.tag_workflow_required is False
+
+
+def test_staff_cannot_mark_or_restore_melted_stock(monkeypatch):
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=stock_item(14001, status="in_stock")),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as mark_melted:
+        asyncio.run(stock.update_stock_status(
+            14001,
+            stock.StockStatus.MELTED,
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vivek", "role": "staff"},
+        ))
+    assert mark_melted.value.status_code == 403
+    collection.update_one.assert_not_awaited()
+
+    collection.find_one.return_value = stock_item(14001, status="melted")
+    with pytest.raises(stock.HTTPException) as restore_melted:
+        asyncio.run(stock.update_stock_status(
+            14001,
+            stock.StockStatus.IN_STOCK,
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vivek", "role": "staff"},
+        ))
+    assert restore_melted.value.status_code == 403
+
+    collection.find_one.return_value = stock_item(14001, status="in_stock")
+    with pytest.raises(stock.HTTPException) as generic_patch:
+        asyncio.run(stock.update_stock_item(
+            14001,
+            StockItemUpdate(status="melted"),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vivek", "role": "staff"},
+        ))
+    assert generic_patch.value.status_code == 403
+    collection.update_one.assert_not_awaited()
+
+
 def test_stock_list_filters_batch_location_supplier_and_search(monkeypatch):
     collection = SimpleNamespace(
         count_documents=AsyncMock(return_value=0),
@@ -755,3 +883,23 @@ def test_bulk_print_preserves_order_and_partial_results(monkeypatch):
         "detail": "Stock item not found",
     }]
     assert [call.args[0].tag_number for call in queue.await_args_list] == [14001, 14002]
+
+
+def test_bulk_print_assigns_one_stable_queue_group_in_sequence(monkeypatch):
+    metadata = []
+
+    async def capture_queue(payload, request, current_user):
+        metadata.append(dict(stock._PRINT_QUEUE_META.get()))
+        return {"job": {"tag_number": payload.tag_number}, "already_queued": False}
+
+    monkeypatch.setattr(stock, "queue_rfid_print_job", capture_queue)
+    result = asyncio.run(stock.queue_rfid_print_jobs_bulk(
+        BulkPrintQueueRequest(tag_numbers=[14001, 14002, 14003]),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vivek"},
+    ))
+
+    assert len(result["queued"]) == 3
+    assert len({entry["group_id"] for entry in metadata}) == 1
+    assert len({entry["created_at"] for entry in metadata}) == 1
+    assert [entry["sequence"] for entry in metadata] == [1, 2, 3]

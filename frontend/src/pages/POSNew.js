@@ -751,13 +751,16 @@ export default function POSNew() {
     if (!barcode.trim() || scanning) return;
     setScanning(true); setScanMsg(null);
     try {
-      const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
+      const r = await get(`/stock/pos/${barcode.trim()}`); const s = r.data || r;
       const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
       setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]);
       setScanMsg({ ok: true, text: `Stock tag #${barcode.trim()} added` }); toast.success(`Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) { setScanMsg({ ok: false, text: `Stock tag #${barcode.trim()} was not found` }); toast.error('Stock tag number not found'); }
-      else { setScanMsg({ ok: false, text: 'Could not find that stock tag — try again' }); toast.error('Could not find stock tag'); }
+      else {
+        const detail = err?.response?.data?.detail || 'Could not use that stock tag';
+        setScanMsg({ ok: false, text: detail }); toast.error(detail);
+      }
     } finally { setScanning(false); setBarcode(''); barcodeRef.current?.focus(); }
   };
 

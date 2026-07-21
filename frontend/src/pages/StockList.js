@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import { getBatchList } from '../features/stock/stockBatchUtils';
+import { useAuth } from '../contexts/AuthContext';
 
 // Status values mirror backend StockStatus enum (app/models/stock.py) exactly.
 const STATUS_LABELS = {
@@ -62,6 +63,8 @@ const TAG_WORKFLOW = {
 
 export default function StockList() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -308,12 +311,14 @@ export default function StockList() {
                         {it.supplier_name || 'No supplier'} · supplier wastage {Number(it.wastage_percent || 0)}%
                       </div>
                     )}
-                    {(it.batch_id || it.storage_location_name) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#7A685C]">
-                        {it.batch_id && <button type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(it.batch_id)}`)} className="inline-flex items-center gap-1 rounded-md bg-[#F7EEDB] px-2 py-1 font-mono text-[#7A5A24] hover:bg-[#EEDDB9]"><Boxes size={12} /> {it.batch_id}</button>}
-                        {it.storage_location_name && <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800"><MapPin size={12} /> {it.storage_location_name}</span>}
-                      </div>
-                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#7A685C]">
+                      {it.batch_id && <button type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(it.batch_id)}`)} className="inline-flex items-center gap-1 rounded-md bg-[#F7EEDB] px-2 py-1 font-mono text-[#7A5A24] hover:bg-[#EEDDB9]"><Boxes size={12} /> {it.batch_id}</button>}
+                      {it.storage_location_name ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800"><MapPin size={12} /> {it.storage_location_name}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 font-semibold text-gray-600"><MapPin size={12} /> Location not assigned</span>
+                      )}
+                    </div>
                     <div className={`text-xs mt-1.5 flex items-center gap-1.5 ${tagWorkflow.className}`}>
                       <TagIcon size={14} /> {tagWorkflow.label}
                     </div>
@@ -336,22 +341,24 @@ export default function StockList() {
                     <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
                       <Pencil size={15} />
                     </button>
-                    <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 text-red-600" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
-                      <Trash2 size={15} />
-                    </button>
+                    {isAdmin && (
+                      <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 text-red-600" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
                 {/* quick status change */}
-                <div className="mt-2 flex items-center gap-2">
+                {(isAdmin || it.status !== 'melted') && <div className="mt-2 flex items-center gap-2">
                   <span className="text-[11px] text-gray-400">Set status:</span>
                   <select
                     value={it.status}
                     onChange={(e) => changeStatus(it.tag_number, e.target.value)}
                     className="text-xs border rounded px-1 py-0.5 bg-gray-50"
                   >
-                    {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                    {STATUS_OPTIONS.filter((s) => isAdmin || s !== 'melted').map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                   </select>
-                </div>
+                </div>}
               </div>
               );
             })}

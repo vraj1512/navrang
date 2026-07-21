@@ -12,6 +12,7 @@ import secrets
 import uuid
 import hashlib
 import json
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
@@ -53,6 +54,14 @@ MAX_MONGO_TAG_NUMBER = 2**63 - 1
 #   14000+     : all new stock going forward
 # Counter key is global (not year-scoped) since tag numbers are globally unique.
 TAG_NUMBER_COUNTER_KEY = "tag_number_seq"
+_PRINT_QUEUE_META: ContextVar[Optional[dict]] = ContextVar("stock_print_queue_meta", default=None)
+
+STAFF_SUPPLIER_PURITY_RULES = {
+    92.0: ("22K", "916"),
+    84.0: ("20K", "833"),
+    75.0: ("18K", "750"),
+    58.5: ("14K", "585"),
+}
 
 
 async def get_next_tag_number_from_counter() -> int:
@@ -193,6 +202,49 @@ def _clean_required_text(value: object) -> str:
     return str(value or "").strip()
 
 
+def _validate_staff_supplier_terms(item_data: dict) -> None:
+    """Keep staff stock entry aligned with the supplier-accounting presets."""
+    supplier_purity = item_data.get("supplier_purity")
+    if supplier_purity is None:
+        return
+    try:
+        normalized_purity = float(supplier_purity)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Supplier purity is invalid") from exc
+
+    expected = STAFF_SUPPLIER_PURITY_RULES.get(normalized_purity)
+    if not expected:
+        raise HTTPException(
+            status_code=422,
+            detail="Staff must choose a supported supplier purity: 92, 84, 75 or 58.5",
+        )
+    expected_purity, expected_touch = expected
+    if _clean_required_text(item_data.get("purity")).upper() != expected_purity:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Supplier purity {normalized_purity:g} must use jewellery purity {expected_purity}",
+        )
+    if _clean_required_text(item_data.get("touch")) != expected_touch:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Supplier purity {normalized_purity:g} must use touch {expected_touch}",
+        )
+
+
+def _stock_item_pos_unavailable_reason(item: dict) -> Optional[str]:
+    if item.get("deleted_at"):
+        return "This stock tag was deleted and cannot be added to POS"
+    if item.get("invoice_id") or item.get("status") == StockStatus.SOLD.value:
+        return "This stock tag is already sold or invoiced"
+    if item.get("status") != StockStatus.IN_STOCK.value:
+        return "This stock tag is not marked In Stock"
+    # Imported/legacy stock predates the RFID workflow flag and remains POS-compatible.
+    # Every newly-created stock item sets the flag and must finish attachment verification.
+    if item.get("tag_workflow_required") and item.get("tag_workflow_state") != "attached_tallied":
+        return "Attach and verify this RFID tag before using it in POS"
+    return None
+
+
 async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) -> dict:
     """Apply role rules and freeze the selected supplier's current name."""
     item_data = item.model_dump()
@@ -213,6 +265,12 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
                 status_code=422,
                 detail=f"Staff stock entry requires: {', '.join(missing)}",
             )
+        if "wastage_percent" not in item.model_fields_set:
+            raise HTTPException(
+                status_code=422,
+                detail="Staff stock entry requires: supplier wastage",
+            )
+        _validate_staff_supplier_terms(item_data)
 
     supplier_id = _clean_required_text(item.supplier_id)
     if supplier_id:
@@ -1008,7 +1066,8 @@ async def queue_rfid_print_job(
         return {"job": _public_mongo_document(existing), "already_queued": True}
 
     tspl, epc = build_rfid_tspl(item)
-    now = get_ist_now_isoformat()
+    queue_meta = _PRINT_QUEUE_META.get() or {}
+    now = queue_meta.get("created_at") or get_ist_now_isoformat()
     job = {
         "id": str(uuid.uuid4()),
         "type": "stock_rfid_tag",
@@ -1031,6 +1090,8 @@ async def queue_rfid_print_job(
         "force_reprint": payload.force_reprint,
         "reprint_reason": reason or None,
         "resolves_unknown_job_id": uncertain_job["id"] if uncertain_job else None,
+        "queue_group_id": queue_meta.get("group_id") or f"single:{uuid.uuid4()}",
+        "queue_sequence": int(queue_meta.get("sequence") or 0),
     }
     try:
         await database.db.print_jobs.insert_one(dict(job))
@@ -1072,20 +1133,30 @@ async def queue_rfid_print_jobs_bulk(
     queued = []
     failed = []
     seen_tags = set()
-    for tag_number in payload.tag_numbers:
+    group_id = f"bulk:{uuid.uuid4()}"
+    group_created_at = get_ist_now_isoformat()
+    for sequence, tag_number in enumerate(payload.tag_numbers, start=1):
         if tag_number in seen_tags:
             failed.append({"tag_number": tag_number, "detail": "Tag number was repeated"})
             continue
         seen_tags.add(tag_number)
+        token = _PRINT_QUEUE_META.set({
+            "group_id": group_id,
+            "created_at": group_created_at,
+            "sequence": sequence,
+        })
         try:
-            result = await queue_rfid_print_job(
-                PrintQueueRequest(tag_number=tag_number),
-                request=request,
-                current_user=current_user,
-            )
-            queued.append(result)
-        except HTTPException as exc:
-            failed.append({"tag_number": tag_number, "detail": str(exc.detail)})
+            try:
+                result = await queue_rfid_print_job(
+                    PrintQueueRequest(tag_number=tag_number),
+                    request=request,
+                    current_user=current_user,
+                )
+                queued.append(result)
+            except HTTPException as exc:
+                failed.append({"tag_number": tag_number, "detail": str(exc.detail)})
+        finally:
+            _PRINT_QUEUE_META.reset(token)
     return {"queued": queued, "failed": failed}
 
 
@@ -1120,7 +1191,7 @@ async def claim_next_rfid_print_job(
                 },
                 "$inc": {"attempts": 1},
             },
-            sort=[("created_at", 1)],
+            sort=[("created_at", 1), ("queue_group_id", 1), ("queue_sequence", 1)],
             return_document=ReturnDocument.AFTER,
         )
         if not job:
@@ -1387,6 +1458,22 @@ async def verify_and_save_rfid(
     return StockItem(**updated_item)
 
 
+@router.get("/pos/{tag_number}", response_model=StockItem)
+async def get_pos_ready_stock_item(
+    tag_number: int,
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Return a tag only when it is currently eligible to be sold in POS."""
+    del current_user
+    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    unavailable_reason = _stock_item_pos_unavailable_reason(item)
+    if unavailable_reason:
+        raise HTTPException(status_code=409, detail=unavailable_reason)
+    return StockItem(**item)
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -1425,6 +1512,15 @@ async def update_stock_item(
             status_code=400,
             detail="Tray or box location can only be changed through an exact RFID scan",
         )
+
+    if current_user.get("role") != "admin" and "status" in update_fields:
+        next_status = update_fields["status"]
+        next_status_value = next_status.value if isinstance(next_status, StockStatus) else str(next_status)
+        if item.get("status") == StockStatus.MELTED.value or next_status_value == StockStatus.MELTED.value:
+            raise HTTPException(
+                status_code=403,
+                detail="Only an admin can mark or restore melted stock",
+            )
 
     protected_after_verification = {
         "item_name", "category", "subcategory", "metal", "piece_count",
@@ -1489,6 +1585,11 @@ async def update_stock_item(
                 status_code=422,
                 detail=f"Staff stock entry requires: {', '.join(missing)}",
             )
+
+    if current_user.get("role") != "admin" and {
+        "supplier_purity", "purity", "touch"
+    } & update_fields.keys():
+        _validate_staff_supplier_terms({**item, **update_fields})
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
@@ -1580,6 +1681,17 @@ async def update_stock_status(
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
 
     old_status = item["status"]
+    if (
+        current_user.get("role") != "admin"
+        and (
+            old_status == StockStatus.MELTED.value
+            or new_status == StockStatus.MELTED
+        )
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only an admin can mark or restore melted stock",
+        )
 
     await database.db.stock_items.update_one(
         {"tag_number": tag_number},
