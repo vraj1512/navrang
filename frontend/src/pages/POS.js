@@ -421,12 +421,12 @@ export default function POS() {
     setScanning(true);
     try { const r = await get(`/stock/${barcode.trim()}`); const s = r.data || r;
       const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]); toast.success('Added from stock');
+      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]); toast.success(`Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) {
-        toast.error('Barcode not found in stock');
+        toast.error('Stock tag number not found');
       } else {
-        toast.error('Error scanning barcode — try again');
+        toast.error('Could not find stock tag — try again');
       }
     } finally { setScanning(false); setBarcode(''); barcodeRef.current?.focus(); }
   };
@@ -982,7 +982,7 @@ export default function POS() {
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-3">
                 <form onSubmit={scanBarcode} className="flex gap-2">
                   <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan barcode..." className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
+                    <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} inputMode="numeric" placeholder="Scan or enter stock tag number · e.g. 14027" aria-label="Stock tag number" className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
                   </div>
                   <button type="submit" disabled={scanning} aria-label="Search barcode" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center disabled:opacity-50">{scanning ? <Loader2 size={16} className="text-white animate-spin" /> : <Search size={16} className="text-white" />}</button>
                 </form>

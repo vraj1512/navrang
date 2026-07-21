@@ -1,0 +1,165 @@
+export const PURITY_PRESETS = [
+  { supplierPurity: '92', purity: '22K', touch: '916', label: '92 → 916 (22K)' },
+  { supplierPurity: '84', purity: '20K', touch: '833', label: '84 → 833 (20K)' },
+  { supplierPurity: '75', purity: '18K', touch: '750', label: '75 → 750 (18K)' },
+  { supplierPurity: '58.5', purity: '14K', touch: '585', label: '58.5 → 585 (14K)' },
+];
+
+export function makeBatchId() {
+  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+  return `STK-${day}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+}
+
+export function makeBlankStockRow(defaults = {}) {
+  const preset = PURITY_PRESETS[0];
+  return {
+    client_id: crypto.randomUUID(),
+    idempotency_key: `stock:${crypto.randomUUID()}`,
+    create_status: 'draft',
+    created_tag_number: null,
+    create_error: '',
+    item_name: '',
+    category: '',
+    subcategory: '',
+    metal: 'Gold',
+    piece_count: 1,
+    purity: preset.purity,
+    touch: preset.touch,
+    supplier_purity: preset.supplierPurity,
+    wastage_percent: '',
+    gross_weight_grams: '',
+    less_weight_grams: '',
+    packaging_weight_grams: '',
+    melting_ghat_grams: '',
+    making_code: '',
+    making_charges: '',
+    making_charge_type: 'Fixed',
+    making_charge_rate: '',
+    diamond_charges: '',
+    rhodium_charges: '',
+    hallmark_charges: '',
+    other_charges: '',
+    huid: '',
+    has_bis_hallmark: false,
+    size: '',
+    status: 'pending_hallmark',
+    location: 'showroom',
+    shelf: '',
+    storage_location_name: '',
+    image_urls: [],
+    supplier_tag_image_url: '',
+    notes: '',
+    ...defaults,
+  };
+}
+
+export function duplicateStockRow(row) {
+  return makeBlankStockRow({
+    item_name: row.item_name,
+    category: row.category,
+    subcategory: row.subcategory,
+    metal: row.metal,
+    purity: row.purity,
+    touch: row.touch,
+    supplier_purity: row.supplier_purity,
+    wastage_percent: row.wastage_percent,
+    less_weight_grams: row.less_weight_grams,
+    packaging_weight_grams: row.packaging_weight_grams,
+    melting_ghat_grams: row.melting_ghat_grams,
+    making_code: row.making_code,
+    making_charges: row.making_charges,
+    making_charge_type: row.making_charge_type,
+    making_charge_rate: row.making_charge_rate,
+    diamond_charges: row.diamond_charges,
+    rhodium_charges: row.rhodium_charges,
+    hallmark_charges: row.hallmark_charges,
+    other_charges: row.other_charges,
+    status: row.status,
+    location: row.location,
+    shelf: row.shelf,
+    storage_location_name: row.storage_location_name,
+    notes: row.notes,
+  });
+}
+
+export function computeNetWeight(row) {
+  const n = (value) => Number(value) || 0;
+  return Math.max(0, Number((n(row.gross_weight_grams)
+    - n(row.less_weight_grams)
+    - n(row.packaging_weight_grams)
+    - n(row.melting_ghat_grams)).toFixed(3)));
+}
+
+function wastageKeys(purity) {
+  const value = String(purity ?? '').trim();
+  const parsed = Number(value);
+  if (!value || Number.isNaN(parsed)) return [value];
+  return [value, String(parsed), parsed.toFixed(1)];
+}
+
+export function supplierWastageFor(supplier, supplierPurity) {
+  const defaults = supplier?.default_wastage || {};
+  for (const key of wastageKeys(supplierPurity)) {
+    if (defaults[key] !== undefined && defaults[key] !== null) return String(defaults[key]);
+  }
+  return '';
+}
+
+export function applyPurityPreset(row, supplierPurity, supplier) {
+  const preset = PURITY_PRESETS.find((option) => option.supplierPurity === supplierPurity);
+  if (!preset) return { ...row, supplier_purity: supplierPurity };
+  return {
+    ...row,
+    supplier_purity: preset.supplierPurity,
+    purity: preset.purity,
+    touch: preset.touch,
+    wastage_percent: supplierWastageFor(supplier, preset.supplierPurity),
+  };
+}
+
+export function validateStockRow(row, { imagesRequired }) {
+  if (!row.item_name.trim()) return 'Enter the item name';
+  if (!row.category.trim()) return 'Enter the category';
+  if (!(Number(row.gross_weight_grams) > 0)) return 'Gross weight must be more than 0';
+  if (!row.making_code.trim()) return 'Enter the making code';
+  if (row.wastage_percent === '' || Number(row.wastage_percent) < 0) return 'Enter supplier wastage';
+  if (imagesRequired && !row.image_urls?.length) return 'Add a jewellery photo';
+  if (imagesRequired && !row.supplier_tag_image_url) return 'Add the supplier tag photo';
+  return '';
+}
+
+export function buildStockPayload(row, batch, supplier) {
+  const numberFields = [
+    'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams',
+    'melting_ghat_grams', 'making_charges', 'making_charge_rate',
+    'wastage_percent', 'diamond_charges', 'rhodium_charges',
+    'hallmark_charges', 'other_charges',
+  ];
+  const payload = {
+    ...row,
+    batch_id: batch.batch_id,
+    supplier_id: supplier.id,
+    supplier_name: supplier.name,
+    supplier_batch: batch.supplier_batch || null,
+    po_number: batch.po_number || null,
+    supplier_purity: Number(row.supplier_purity),
+    net_weight_grams: computeNetWeight(row),
+    thumbnail_url: row.image_urls?.[0] || null,
+  };
+  [
+    'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
+    'create_error',
+  ].forEach((key) => delete payload[key]);
+  numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
+  return payload;
+}
+
+export function getBatchItems(data) {
+  if (Array.isArray(data)) return data;
+  return data?.items || data?.stock_items || [];
+}
+
+export function getBatchList(data) {
+  if (Array.isArray(data)) return data;
+  return data?.batches || data?.items || [];
+}

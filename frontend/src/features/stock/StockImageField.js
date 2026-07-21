@@ -1,0 +1,76 @@
+import React, { useRef, useState } from 'react';
+import imageCompression from 'browser-image-compression';
+import { Camera, ImagePlus, Loader2, X } from 'lucide-react';
+import { postFormData } from '../../utils/api';
+import { convertToApiUrl } from '../../utils/imageUtils';
+import { toast } from 'sonner';
+
+export default function StockImageField({ label, value, onChange, multiple = false, required = false }) {
+  const inputRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const urls = multiple ? (value || []) : (value ? [value] : []);
+
+  async function upload(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const uploaded = [];
+      for (const file of files.slice(0, multiple ? 5 : 1)) {
+        const compressed = await imageCompression(file, {
+          maxSizeMB: 1,
+          maxWidthOrHeight: 1600,
+          useWebWorker: true,
+        });
+        const form = new FormData();
+        form.append('file', compressed, file.name);
+        const result = await postFormData('/upload', form);
+        uploaded.push(result.url);
+      }
+      onChange(multiple ? [...urls, ...uploaded].slice(0, 5) : uploaded[0]);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || error?.sanitizedMessage || 'Photo upload failed');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function remove(index) {
+    if (multiple) onChange(urls.filter((_, current) => current !== index));
+    else onChange('');
+  }
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#5C4A3F]">
+          {label} {required && <span className="text-[#9B2C3D]">*</span>}
+        </span>
+        {multiple && <span className="text-[10px] text-[#9A8674]">up to 5</span>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {urls.map((url, index) => (
+          <div key={`${url}-${index}`} className="group relative h-20 w-20 overflow-hidden rounded-xl border border-[#E7D9BE] bg-[#FBF8F1]">
+            <img src={convertToApiUrl(url)} alt={`${label} ${index + 1}`} className="h-full w-full object-cover" />
+            <button type="button" onClick={() => remove(index)} className="absolute right-1 top-1 rounded-md bg-white/90 p-1 text-[#5C0E1B] shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100" aria-label={`Remove ${label}`}>
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+        {(multiple || urls.length === 0) && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading || (multiple && urls.length >= 5)}
+            className="flex h-20 min-w-20 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#B58A3A] bg-[#FFFDF8] px-3 text-[#7A5A24] transition hover:bg-[#F7EEDB] active:scale-[.98] disabled:opacity-50"
+          >
+            {uploading ? <Loader2 size={19} className="animate-spin" /> : (urls.length ? <ImagePlus size={19} /> : <Camera size={19} />)}
+            <span className="text-[10px] font-semibold">{uploading ? 'Uploading' : 'Add photo'}</span>
+          </button>
+        )}
+      </div>
+      <input ref={inputRef} type="file" accept="image/*" multiple={multiple} onChange={upload} className="sr-only" />
+    </div>
+  );
+}

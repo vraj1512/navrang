@@ -4,6 +4,10 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, PackageCheck, Printer, ScanLi
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import StockBatchEntry from '../features/stock/StockBatchEntry';
+import StockImageField from '../features/stock/StockImageField';
+import { useAuth } from '../contexts/AuthContext';
+import { supplierWastageFor } from '../features/stock/stockBatchUtils';
 
 const STATUS_OPTIONS = [
   'pending_hallmark', 'sent_for_hallmarking', 'in_stock', 'reserved',
@@ -22,10 +26,12 @@ const BLANK = {
   item_name: '', category: '', subcategory: '', purity: '22K', touch: '916',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
+  making_charge_type: 'Fixed', making_charge_rate: '', wastage_percent: '',
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
   huid: '', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
-  supplier_id: '', supplier_batch: '', po_number: '', notes: '',
+  supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
+  image_urls: [], supplier_tag_image_url: '',
 };
 
 const Field = ({ label, children }) => (
@@ -53,9 +59,16 @@ function workflowState(item) {
 }
 
 export default function StockEntry() {
-  const navigate = useNavigate();
   const { tagNumber } = useParams();
-  const isEdit = !!tagNumber;
+  if (!tagNumber) return <StockBatchEntry />;
+  return <SingleStockEntry tagNumber={tagNumber} />;
+}
+
+function SingleStockEntry({ tagNumber }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isEdit = true;
+  const imagesRequired = user?.role !== 'admin';
 
   const [f, setF] = useState(BLANK);
   const [loading, setLoading] = useState(isEdit);
@@ -66,6 +79,7 @@ export default function StockEntry() {
   const [scannedTid, setScannedTid] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
+  const [suppliers, setSuppliers] = useState([]);
   const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
@@ -83,6 +97,15 @@ export default function StockEntry() {
       get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
     }
   }, [isEdit, tagNumber]);
+
+  useEffect(() => {
+    get('/suppliers?page=1&page_size=100')
+      .then((res) => {
+        const data = res.data || res;
+        setSuppliers(data.items || (Array.isArray(data) ? data : []));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!isEdit || !['print_queued', 'printing'].includes(f.tag_workflow_state)) return undefined;
@@ -112,12 +135,16 @@ export default function StockEntry() {
     const numKeys = [
       'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams', 'melting_ghat_grams',
       'net_weight_grams', 'making_charges', 'diamond_charges', 'rhodium_charges',
-      'hallmark_charges', 'other_charges',
+      'hallmark_charges', 'other_charges', 'making_charge_rate', 'wastage_percent',
     ];
     const p = { ...f, net_weight_grams: computeNet(f) };
     delete p.rfid_epc;
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
+    delete p.storage_location_name;
+    p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
+      ? null
+      : Number(p.supplier_purity);
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
     return p;
   }
@@ -128,7 +155,40 @@ export default function StockEntry() {
     if (!f.purity.trim()) return 'Purity is required';
     if (!f.touch.trim()) return 'Touch is required';
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
+    if (!f.making_code.trim()) return 'Making code is required';
+    if (f.wastage_percent === '' || Number(f.wastage_percent) < 0) return 'Supplier wastage is required';
+    if (imagesRequired && !f.supplier_id) return 'Supplier is required';
+    if (imagesRequired && !f.image_urls?.length) return 'Jewellery photo is required';
+    if (imagesRequired && !f.supplier_tag_image_url) return 'Supplier tag photo is required';
     return null;
+  }
+
+  function chooseSupplier(event) {
+    const supplierId = event.target.value;
+    const supplier = suppliers.find((entry) => String(entry.id) === String(supplierId));
+    setF((current) => ({
+      ...current,
+      supplier_id: supplierId,
+      supplier_name: supplier?.name || '',
+      wastage_percent: supplierWastageFor(supplier, current.supplier_purity) || current.wastage_percent,
+    }));
+  }
+
+  function chooseSupplierPurity(event) {
+    const supplierPurity = event.target.value;
+    const supplier = suppliers.find((entry) => String(entry.id) === String(f.supplier_id));
+    const preset = {
+      '92': { purity: '22K', touch: '916' },
+      '84': { purity: '20K', touch: '833' },
+      '75': { purity: '18K', touch: '750' },
+      '58.5': { purity: '14K', touch: '585' },
+    }[supplierPurity];
+    setF((current) => ({
+      ...current,
+      supplier_purity: supplierPurity,
+      ...(preset || {}),
+      wastage_percent: supplierWastageFor(supplier, supplierPurity) || current.wastage_percent,
+    }));
   }
 
   async function save() {
@@ -319,6 +379,30 @@ export default function StockEntry() {
             <Field label="Rhodium"><input type="number" step="0.01" className={inputCls} value={f.rhodium_charges} onChange={set('rhodium_charges')} /></Field>
             <Field label="Hallmark"><input type="number" step="0.01" className={inputCls} value={f.hallmark_charges} onChange={set('hallmark_charges')} /></Field>
             <Field label="Other"><input type="number" step="0.01" className={inputCls} value={f.other_charges} onChange={set('other_charges')} /></Field>
+            <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
+          </div>
+
+          <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER & PHOTOS</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label={`Supplier${imagesRequired ? ' *' : ''}`}>
+              <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplier}>
+                <option value="">Choose supplier</option>
+                {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Supplier purity">
+              <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
+                <option value="">Choose purity</option>
+                <option value="92">92 → 916 (22K)</option>
+                <option value="84">84 → 833 (20K)</option>
+                <option value="75">75 → 750 (18K)</option>
+                <option value="58.5">58.5 → 585 (14K)</option>
+              </select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))} />
+            <StockImageField label="Supplier tag photo" required={imagesRequired} value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
           </div>
 
           <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK & LOCATION</div>

@@ -83,6 +83,7 @@ const navConfig = [
       // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
       { label: 'Stock', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
+      { label: 'New Stock Batch', icon: PlusCircle, path: '/stock/new', module: 'inventory_write' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
       // /gold-rates and /gold-purchase are admin-only at the route level (App.js)
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
