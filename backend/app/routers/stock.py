@@ -493,6 +493,7 @@ async def scan_rfid_tags(
 
     expected_tags = set(scan.expected_tag_numbers)
     matched_expected_tags = set()
+    certified_expected_tags = set()
     present = []
     unexpected = []
     for epc in valid_epcs:
@@ -545,16 +546,20 @@ async def scan_rfid_tags(
         present.append(StockItem(**item))
         if tag_number in expected_tags:
             matched_expected_tags.add(tag_number)
+            # EPC encodes the ERP tag number, so it cannot certify which physical chip was
+            # scanned. Only a non-empty, validated TID may produce an attach verification proof.
+            if scanned_tid:
+                certified_expected_tags.add(tag_number)
 
     missing = [
         {"tag_number": tag_number, "expected_epc": tag_number_to_epc(tag_number)}
         for tag_number in sorted(expected_tags - matched_expected_tags)
     ]
     verification_tokens = {}
-    if matched_expected_tags:
+    if certified_expected_tags:
         now_utc = datetime.now(timezone.utc)
         proof_documents = []
-        for tag_number in matched_expected_tags:
+        for tag_number in certified_expected_tags:
             epc = tag_number_to_epc(tag_number)
             token = secrets.token_urlsafe(32)
             verification_tokens[str(tag_number)] = token
@@ -562,7 +567,7 @@ async def scan_rfid_tags(
                 "id": token,
                 "tag_number": tag_number,
                 "rfid_epc": epc,
-                "rfid_tid": normalized_tid_by_epc.get(epc) or None,
+                "rfid_tid": normalized_tid_by_epc[epc],
                 "username": current_user["username"],
                 "created_at": now_utc,
                 "expires_at": now_utc + timedelta(minutes=5),
@@ -896,10 +901,7 @@ async def verify_and_save_rfid(
         )
 
     try:
-        tid = normalize_tid(
-            payload.rfid_tid,
-            required=bool(item.get("tag_workflow_required")),
-        ) or ""
+        tid = normalize_tid(payload.rfid_tid, required=True)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if item.get("tag_workflow_required"):
@@ -908,12 +910,6 @@ async def verify_and_save_rfid(
                 status_code=409,
                 detail="Wait for the printer to confirm the tag, then attach it to the product before scanning",
             )
-        if not tid:
-            raise HTTPException(
-                status_code=400,
-                detail="TID is required to confirm the physical RFID chip attached to this product",
-            )
-
     try:
         stored_tid = normalize_tid(item.get("rfid_tid")) or ""
     except ValueError:
@@ -941,7 +937,7 @@ async def verify_and_save_rfid(
         "id": payload.verification_token,
         "tag_number": tag_number,
         "rfid_epc": expected_epc,
-        "rfid_tid": tid or None,
+        "rfid_tid": tid,
         "username": current_user["username"],
         "consumed_at": None,
         "expires_at": {"$gt": datetime.now(timezone.utc)},
@@ -967,8 +963,7 @@ async def verify_and_save_rfid(
         "last_modified": now,
         "modified_by": current_user["username"],
     }
-    if tid:
-        update_fields["rfid_tid"] = tid
+    update_fields["rfid_tid"] = tid
 
     try:
         updated_item = await database.db.stock_items.find_one_and_update(
