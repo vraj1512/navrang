@@ -52,6 +52,22 @@ class LocationCreate(BaseModel):
 router = APIRouter(tags=["Billing & POS"])
 
 
+def _validate_invoice_stock_lines(items: list[dict]) -> None:
+    """A tracked stock identity may never be disguised as an off-book line."""
+    for index, item in enumerate(items or [], start=1):
+        if not isinstance(item, dict):
+            continue
+        has_stock_identity = bool(
+            str(item.get("barcode") or "").strip()
+            or str(item.get("item_id") or "").strip()
+        )
+        if item.get("is_unstock") and has_stock_identity:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invoice item {index} has a stock tag and cannot be marked off-book",
+            )
+
+
 async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     """
     Create or update a customer record from invoice fields.
@@ -415,6 +431,7 @@ async def create_draft_invoice(
         updated_at=get_ist_now_isoformat(),
     )
     invoice_dict = invoice.model_dump()
+    _validate_invoice_stock_lines(invoice_dict.get("items", []))
     # Ensure firm_id is always stored; default to "NJ" if not provided
     invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
     # Remove invoice_number when null so the sparse unique index skips this document.
@@ -718,7 +735,7 @@ async def delete_invoice(
     Deleting a FINALIZED invoice (with sequential number, stock marked sold,
     advances deducted) is a significant financial action — admin-only.
     """
-    existing = await database.db.invoices.find_one({"id": invoice_id})
+    existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
     # Firm isolation: prevent cross-firm deletions
@@ -731,6 +748,12 @@ async def delete_invoice(
     else:
         if inv_firm == "IE1":
             raise HTTPException(status_code=404, detail="Invoice not found")
+
+    existing_status = existing.get("status")
+    if existing_status == "Finalizing":
+        raise HTTPException(status_code=409, detail="Invoice is being finalized and cannot be edited")
+    if existing_status == InvoiceStatus.FINALIZED.value and current_user.get("role") != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only an admin can edit a finalized invoice")
 
     # Restrict finalized invoice deletion to admins only
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
@@ -893,7 +916,7 @@ async def update_draft_invoice(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update any invoice — admin can edit finalized invoices too (including date)"""
-    existing = await database.db.invoices.find_one({"id": invoice_id})
+    existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
     # Firm isolation: prevent cross-firm edits
@@ -907,6 +930,12 @@ async def update_draft_invoice(
         if inv_firm == "IE1":
             raise HTTPException(status_code=404, detail="Invoice not found")
 
+    existing_status = existing.get("status")
+    if existing_status == "Finalizing":
+        raise HTTPException(status_code=409, detail="Invoice is being finalized and cannot be edited")
+    if existing_status == InvoiceStatus.FINALIZED.value and current_user.get("role") != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only an admin can edit a finalized invoice")
+
     # Allow updating specific fields + created_at for date editing
     allowed = {
         "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
@@ -916,7 +945,7 @@ async def update_draft_invoice(
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
         "advance_payment_method", "advance_reference", "payment_due_date",
         "customer_gstin", "customer_business_name", "is_b2b", "place_of_supply", "place_of_supply_code",
-        "created_at", "invoice_number", "status",
+        "created_at", "invoice_number",
     }
 
     # Staff cannot modify financial fields on finalized invoices
@@ -931,6 +960,8 @@ async def update_draft_invoice(
                 allowed.discard(f)
 
     clean = {k: v for k, v in updates.items() if k in allowed}
+    if "items" in clean:
+        _validate_invoice_stock_lines(clean.get("items") or [])
 
     # Only admin can change invoice_number directly (with duplicate check)
     if "invoice_number" in clean:
@@ -1043,41 +1074,43 @@ async def update_draft_invoice(
         except Exception as _guard_err:  # guard must never break a legitimate save
             logging.warning("[BUG-035] grand_total guard skipped (non-fatal): %s", _guard_err)
 
+    # Resolve customer linkage before the one guarded invoice write. Creating a
+    # customer is harmless if a concurrent finalization wins and this save is rejected.
+    has_customer_fields = any(k in clean for k in ("customer_name", "customer_whatsapp", "customer_phone"))
+    if has_customer_fields and not existing.get("customer_id"):
+        cust_id = await _upsert_customer_from_invoice({**existing, **clean})
+        if cust_id:
+            clean["customer_id"] = cust_id
+
+    if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
+        merged = {**existing, **clean}
+        grand_total = float(merged.get("grand_total", 0) or 0)
+        paid_total = sum(float(p.get("amount", 0) or 0) for p in (merged.get("payments") or []))
+        advance = float(merged.get("advance_amount", 0) or 0)
+        clean["balance_due"] = round(max(0, grand_total - paid_total - advance), 2)
+
     clean["updated_at"] = get_ist_now_isoformat()
 
     try:
-        await database.db.invoices.update_one({"id": invoice_id}, {"$set": clean})
+        updated = await database.db.invoices.find_one_and_update(
+            {
+                "id": invoice_id,
+                "deleted_at": None,
+                "status": existing_status,
+            },
+            {"$set": clean},
+            return_document=True,
+        )
     except Exception as e:
         from pymongo.errors import DuplicateKeyError as _DupKeyError
         if isinstance(e, _DupKeyError):
             raise HTTPException(status_code=400, detail="That invoice number is already used by another active invoice.")
         raise
-
-    # Upsert customer whenever customer fields are present and invoice has no customer_id yet.
-    # This fixes the case where POS resumed a draft (PUT path) — the POST path already saves
-    # the customer, but resumed-draft PUTs previously skipped this entirely.
-    has_customer_fields = any(k in clean for k in ("customer_name", "customer_whatsapp", "customer_phone"))
-    if has_customer_fields and not existing.get("customer_id"):
-        merged = {**existing, **clean}
-        cust_id = await _upsert_customer_from_invoice(merged)
-        if cust_id:
-            await database.db.invoices.update_one({"id": invoice_id}, {"$set": {"customer_id": cust_id}})
-
-    # Auto-recalculate balance_due whenever payments / advance_amount / grand_total / items change
-    # This fixes the historical bug where finalize stored balance_due ignoring the advance.
-    if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
-        final = await database.db.invoices.find_one({"id": invoice_id})
-        grand_total = float(final.get("grand_total", 0) or 0)
-        paid_total = sum(float(p.get("amount", 0) or 0) for p in (final.get("payments") or []))
-        advance = float(final.get("advance_amount", 0) or 0)
-        new_balance = round(max(0, grand_total - paid_total - advance), 2)
-        if abs(new_balance - float(final.get("balance_due", 0) or 0)) > 0.01:
-            await database.db.invoices.update_one(
-                {"id": invoice_id}, {"$set": {"balance_due": new_balance}}
-            )
-            logging.info(f"Recalculated balance_due for {invoice_id}: {final.get('balance_due')} → {new_balance}")
-
-    updated = await database.db.invoices.find_one({"id": invoice_id})
+    if not updated:
+        raise HTTPException(
+            status_code=409,
+            detail="Invoice changed while saving. Refresh before editing again.",
+        )
     # Audit log for financial mutations on existing invoices.
     # Critical because admins can edit FINALIZED invoices (date, amount, items, etc.)
     financial_keys = {
@@ -1569,6 +1602,7 @@ async def swap_invoice_numbers(
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
 
 def _invoice_stock_barcodes(items: list[dict]) -> list[str]:
+    _validate_invoice_stock_lines(items)
     barcodes = []
     seen = set()
     for item in items:
