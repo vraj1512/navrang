@@ -55,3 +55,22 @@ internal object SeuicTidReader {
         return if (detail == null) error.javaClass.simpleName else "${error.javaClass.simpleName}: $detail"
     }
 }
+
+/** Merges repeated inventory snapshots without hiding two chips that share one EPC. */
+internal class SeuicInventoryAccumulator<T> {
+    private val observations = linkedMapOf<String, LinkedHashMap<String, T>>()
+
+    fun add(epc: String, embeddedTid: String?, value: T) {
+        if (epc.isBlank()) return
+        val tid = embeddedTid.orEmpty()
+        val byTid = observations.getOrPut(epc) { linkedMapOf() }
+        if (tid.isBlank()) {
+            if (byTid.isEmpty()) byTid[""] = value
+            return
+        }
+        byTid.remove("")
+        byTid.putIfAbsent(tid, value)
+    }
+
+    fun values(): List<T> = observations.values.flatMap { it.values }
+}

@@ -212,15 +212,35 @@ class SeuicUhfScanner private constructor(
         }
         stopRequested = false
         val radio = requireOpenDevice()
-        val tags = inventoryWindow(
-            radio,
-            durationMillis.coerceIn(MIN_BATCH_WINDOW_MS, MAX_BATCH_WINDOW_MS),
-            requestedGeneration,
-        )
+        val duration = durationMillis.coerceIn(MIN_BATCH_WINDOW_MS, MAX_BATCH_WINDOW_MS)
+        val roundCount = ((duration + MAX_EMBEDDED_TID_ROUND_MS - 1) / MAX_EMBEDDED_TID_ROUND_MS)
+            .toInt()
+            .coerceAtLeast(1)
+        val roundDuration = duration / roundCount
+        val remainder = (duration % roundCount).toInt()
+        val accumulated = SeuicInventoryAccumulator<EPC>()
+        repeat(roundCount) { index ->
+            val tags = inventoryWindow(
+                radio,
+                roundDuration + if (index < remainder) 1L else 0L,
+                requestedGeneration,
+            )
+            tags.forEach { tag -> accumulated.addVendorTag(tag) }
+        }
+        val tags = accumulated.values()
         if (tags.isEmpty()) throw ScannerException.NoTag()
         if (tags.size > MAX_BATCH_TAGS) {
             throw ScannerException.Unavailable("More than $MAX_BATCH_TAGS tags were detected; scan a smaller area")
         }
+        val embeddedTidCount = tags.count {
+            SeuicTidReader.parseEmbedded(it.getEmbeded(), configuredTidLengthBytes) != null
+        }
+        Log.i(
+            TAG,
+            "Batch inventory completed rounds=$roundCount tags=${tags.size} " +
+                "embeddedTid=$embeddedTidCount",
+        )
+        if (embeddedTidCount < tags.size) Thread.sleep(DIRECT_READ_SETTLE_MS)
         buildList {
             for (tag in tags) {
                 requireActiveSession(requestedGeneration)
@@ -299,7 +319,7 @@ class SeuicUhfScanner private constructor(
     ): List<EPC> {
         state = State.SCANNING
         var stopped = false
-        val unique = linkedMapOf<String, EPC>()
+        val unique = SeuicInventoryAccumulator<EPC>()
         try {
             if (!radio.inventoryStart()) {
                 throw ScannerException.Unavailable("SEUIC inventory did not start")
@@ -311,20 +331,7 @@ class SeuicUhfScanner private constructor(
                 sessionGeneration.get() == expectedGeneration
             ) {
                 for (tag in radio.getTagIDs().orEmpty()) {
-                    val epcKey = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
-                    val embeddedTidKey = if (embeddedTidEnabled) {
-                        tag.getEmbeded()
-                            ?.filterNot(Char::isWhitespace)
-                            ?.uppercase()
-                            .orEmpty()
-                    } else {
-                        ""
-                    }
-                    // Some factory tags can share an EPC. Preserve separate SDK rows when
-                    // embedded TID distinguishes the chips; the repository rejects the
-                    // ambiguous EPC instead of silently verifying either chip.
-                    val key = if (embeddedTidKey.isBlank()) epcKey else "$epcKey:$embeddedTidKey"
-                    if (key.isNotEmpty()) unique.putIfAbsent(key, tag)
+                    unique.addVendorTag(tag)
                 }
                 val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
                 if (remainingMillis <= 0) break
@@ -341,7 +348,7 @@ class SeuicUhfScanner private constructor(
             ) {
                 throw ScannerException.Unavailable("SEUIC inventory was canceled")
             }
-            return unique.values.toList()
+            return unique.values()
         } finally {
             if (!stopped) runCatching { radio.inventoryStop() }
             if (state != State.CLOSED) state = State.OPEN
@@ -508,6 +515,16 @@ class SeuicUhfScanner private constructor(
         radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
     }.getOrNull()
 
+    private fun SeuicInventoryAccumulator<EPC>.addVendorTag(tag: EPC) {
+        val epc = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
+        val tid = if (embeddedTidEnabled) {
+            SeuicTidReader.parseEmbedded(tag.getEmbeded(), configuredTidLengthBytes)
+        } else {
+            null
+        }
+        add(epc, tid, tag)
+    }
+
     private fun readTag(radio: UHFService, vendorTag: EPC): RfidTagRead =
         readTagDetailed(radio, vendorTag).read
 
@@ -670,6 +687,8 @@ class SeuicUhfScanner private constructor(
         const val MAX_LOCATE_WINDOW_MS = 2_000L
         const val MAX_BATCH_TAGS = 500
         const val INVENTORY_POLL_INTERVAL_MS = 25L
+        const val MAX_EMBEDDED_TID_ROUND_MS = 1_000L
+        const val DIRECT_READ_SETTLE_MS = 100L
         const val DIAGNOSTIC_SETTLE_TIMEOUT_MS = 1_000L
         const val DIAGNOSTIC_POLL_INTERVAL_MS = 25L
         const val MIN_POWER_DBM = 0
