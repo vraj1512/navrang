@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Tag, Trash2 } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Tag, Trash2 } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { getBatchList } from '../features/stock/stockBatchUtils';
 
 // Status values mirror backend StockStatus enum (app/models/stock.py) exactly.
 const STATUS_LABELS = {
@@ -66,6 +67,7 @@ export default function StockList() {
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [printingTags, setPrintingTags] = useState(() => new Set());
+  const [recentBatches, setRecentBatches] = useState([]);
 
   // filters
   const [search, setSearch] = useState('');
@@ -107,6 +109,12 @@ export default function StockList() {
     get('/stock/stats/summary')
       .then((res) => setStats(res.data || res))
       .catch(() => { /* stats are optional; ignore */ });
+  }, []);
+
+  useEffect(() => {
+    get('/stock/batches/recent?limit=6')
+      .then((res) => setRecentBatches(getBatchList(res.data || res).slice(0, 6)))
+      .catch(() => { /* stock list remains usable if batch history is unavailable */ });
   }, []);
 
   async function changeStatus(tagNumber, newStatus) {
@@ -180,7 +188,7 @@ export default function StockList() {
               onClick={() => navigate('/stock/new')}
               className="flex items-center gap-1 bg-amber-600 text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"
             >
-              <Plus size={16} /> Add Item
+              <Plus size={16} /> New batch
             </button>
           </div>
         </div>
@@ -205,6 +213,28 @@ export default function StockList() {
               <div className="text-xl font-semibold">{total} matches</div>
             </div>
           </div>
+        )}
+
+        {recentBatches.length > 0 && (
+          <section className="mb-4 rounded-2xl border border-[#E7D9BE] bg-[#F7EEDB] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#4A2F1E]"><Boxes size={16} /> Recent stock batches</div>
+              <button type="button" onClick={() => navigate('/stock/new')} className="text-xs font-semibold text-[#7A1A2C] hover:underline">Add mixed items</button>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {recentBatches.map((batch) => {
+                const id = batch.batch_id || batch.id;
+                const count = batch.item_count ?? batch.total_items ?? batch.count ?? batch.items?.length ?? 0;
+                return (
+                  <button key={id} type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(id)}`)} className="min-w-[14rem] rounded-xl border border-[#E7D9BE] bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B58A3A]">
+                    <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-semibold text-[#5C0E1B]">{id}</span><ChevronRight size={14} className="text-[#9A8674]" /></div>
+                    <div className="mt-1 truncate text-xs text-[#5C4A3F]">{batch.supplier_name || batch.supplier_names?.join(', ') || 'Supplier'} · {count} items</div>
+                    <div className="mt-2 text-[10px] text-[#9A8674]">{Math.max(0, count - (batch.print_pending_count ?? count))} sent to print · {batch.tag_ready_count ?? batch.attached_count ?? batch.verified_count ?? 0} scanned</div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* Filters */}
@@ -273,6 +303,17 @@ export default function StockList() {
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}
                     </div>
+                    {(it.supplier_name || it.wastage_percent !== undefined) && (
+                      <div className="mt-1 text-[11px] text-[#7A685C]">
+                        {it.supplier_name || 'No supplier'} · supplier wastage {Number(it.wastage_percent || 0)}%
+                      </div>
+                    )}
+                    {(it.batch_id || it.storage_location_name) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#7A685C]">
+                        {it.batch_id && <button type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(it.batch_id)}`)} className="inline-flex items-center gap-1 rounded-md bg-[#F7EEDB] px-2 py-1 font-mono text-[#7A5A24] hover:bg-[#EEDDB9]"><Boxes size={12} /> {it.batch_id}</button>}
+                        {it.storage_location_name && <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800"><MapPin size={12} /> {it.storage_location_name}</span>}
+                      </div>
+                    )}
                     <div className={`text-xs mt-1.5 flex items-center gap-1.5 ${tagWorkflow.className}`}>
                       <TagIcon size={14} /> {tagWorkflow.label}
                     </div>
