@@ -5,7 +5,7 @@ Routes under /api/stock/ prefix.
 """
 
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
-from typing import Literal, Optional, List
+from typing import Dict, Literal, Optional, List
 import logging
 import re
 import secrets
@@ -32,11 +32,15 @@ from app.models.stock import (
     RfidScanResponse,
     RfidVerifyRequest,
     PrintQueueRequest,
+    BulkPrintQueueRequest,
+    BulkRfidVerifyRequest,
+    BulkLocationAssignRequest,
     PrintJobStatusUpdate,
 )
 from app.dependencies import (
     require_inventory_read,
     require_inventory_write,
+    require_admin,
 )
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
@@ -185,6 +189,57 @@ def _stock_create_payload_hash(item: StockItemCreate) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _clean_required_text(value: object) -> str:
+    return str(value or "").strip()
+
+
+async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) -> dict:
+    """Apply role rules and freeze the selected supplier's current name."""
+    item_data = item.model_dump()
+    is_admin = current_user.get("role") == "admin"
+
+    if not is_admin:
+        missing = []
+        if not _clean_required_text(item.supplier_id):
+            missing.append("supplier")
+        if item.supplier_purity is None:
+            missing.append("supplier purity")
+        if not any(_clean_required_text(url) for url in item.image_urls):
+            missing.append("jewellery image")
+        if not _clean_required_text(item.supplier_tag_image_url):
+            missing.append("supplier-tag image")
+        if missing:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Staff stock entry requires: {', '.join(missing)}",
+            )
+
+    supplier_id = _clean_required_text(item.supplier_id)
+    if supplier_id:
+        supplier = await database.db.suppliers.find_one({
+            "id": supplier_id,
+            "deleted_at": None,
+        })
+        if not supplier:
+            raise HTTPException(status_code=400, detail="Selected supplier was not found")
+        item_data["supplier_id"] = supplier_id
+        item_data["supplier_name"] = _clean_required_text(supplier.get("name")) or None
+    else:
+        item_data["supplier_id"] = None
+        item_data["supplier_name"] = None
+
+    item_data["batch_id"] = _clean_required_text(item.batch_id) or None
+    # Named trays/boxes may only be assigned later by an exact EPC+TID scan.
+    item_data["storage_location_name"] = None
+    item_data["image_urls"] = [
+        url for url in (_clean_required_text(value) for value in item.image_urls) if url
+    ]
+    item_data["supplier_tag_image_url"] = (
+        _clean_required_text(item.supplier_tag_image_url) or None
+    )
+    return item_data
+
+
 PRINT_WORKFLOW_STATES = {
     "queued": "print_queued",
     "printing": "printing",
@@ -277,6 +332,8 @@ async def create_stock_item(
             )
         return StockItem(**existing)
 
+    item_data = await _prepare_stock_create_data(item, current_user)
+
     # Assign tag number atomically — prevents duplicates under concurrent stock entry.
     # A retry can consume a counter value during a race, but the unique idempotency
     # index guarantees it cannot create a second stock record.
@@ -289,7 +346,7 @@ async def create_stock_item(
     now = get_ist_now_isoformat()
     stock_item = StockItem(
         **tag_data,
-        **item.model_dump(),
+        **item_data,
         tag_workflow_required=True,
         tag_workflow_state="product_added",
         entry_date=now,
@@ -362,6 +419,9 @@ async def list_stock_items(
     status: Optional[StockStatus] = Query(None, description="Filter by status"),
     category: Optional[str] = Query(None, description="Filter by category"),
     location: Optional[StockLocation] = Query(None, description="Filter by location"),
+    batch_id: Optional[str] = Query(None, max_length=80, description="Filter by stock-entry batch"),
+    storage_location_name: Optional[str] = Query(None, max_length=80, description="Filter by named tray or box"),
+    supplier_id: Optional[str] = Query(None, max_length=100, description="Filter by supplier"),
     tag_workflow: Optional[Literal["pending", "complete"]] = Query(
         None, description="Filter by physical tag workflow"
     ),
@@ -379,6 +439,12 @@ async def list_stock_items(
         query["category"] = category
     if location:
         query["location"] = location.value
+    if batch_id:
+        query["batch_id"] = _clean_required_text(batch_id)
+    if storage_location_name:
+        query["storage_location_name"] = _clean_required_text(storage_location_name)
+    if supplier_id:
+        query["supplier_id"] = _clean_required_text(supplier_id)
     if tag_workflow == "pending":
         query["tag_workflow_required"] = True
         query["tag_workflow_state"] = {"$ne": "attached_tallied"}
@@ -399,6 +465,9 @@ async def list_stock_items(
         search_conditions = [
             {"item_name": {"$regex": escaped_search, "$options": "i"}},
             {"huid": {"$regex": escaped_search, "$options": "i"}},
+            {"supplier_name": {"$regex": escaped_search, "$options": "i"}},
+            {"batch_id": {"$regex": escaped_search, "$options": "i"}},
+            {"storage_location_name": {"$regex": escaped_search, "$options": "i"}},
         ]
         # Also match tag_number if search looks like a number
         if str(sanitized_search).isdigit():
@@ -443,6 +512,86 @@ async def get_stock_summary(
     cursor = database.db.stock_items.find(query).sort("entry_date", -1).limit(limit)
     items = [StockItemSummary(**doc) async for doc in cursor]
     return items
+
+
+@router.get("/batches/recent")
+async def get_recent_stock_batches(
+    limit: int = Query(20, ge=1, le=100),
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Return recent mixed-entry batches with useful completion counts."""
+    del current_user
+    pipeline = [
+        {"$match": {
+            "deleted_at": None,
+            "batch_id": {"$type": "string", "$ne": ""},
+        }},
+        {"$group": {
+            "_id": "$batch_id",
+            "item_count": {"$sum": 1},
+            "gross_weight_grams": {"$sum": "$gross_weight_grams"},
+            "net_weight_grams": {"$sum": "$net_weight_grams"},
+            "supplier_names": {"$addToSet": "$supplier_name"},
+            "first_entry_at": {"$min": "$entry_date"},
+            "last_entry_at": {"$max": "$entry_date"},
+            "tag_ready_count": {"$sum": {
+                "$cond": [{"$eq": ["$tag_workflow_state", "attached_tallied"]}, 1, 0]
+            }},
+            "print_pending_count": {"$sum": {
+                "$cond": [{"$eq": ["$tag_workflow_state", "product_added"]}, 1, 0]
+            }},
+            "missing_photo_count": {"$sum": {
+                "$cond": [{"$or": [
+                    {"$eq": [{"$size": {"$ifNull": ["$image_urls", []]}}, 0]},
+                    {"$eq": [{"$ifNull": ["$supplier_tag_image_url", ""]}, ""]},
+                ]}, 1, 0]
+            }},
+        }},
+        {"$sort": {"last_entry_at": -1}},
+        {"$limit": limit},
+    ]
+    rows = await database.db.stock_items.aggregate(pipeline).to_list(limit)
+    return [
+        {
+            "batch_id": row.pop("_id"),
+            **row,
+            "supplier_names": [name for name in row.get("supplier_names", []) if name],
+        }
+        for row in rows
+    ]
+
+
+@router.get("/batches/{batch_id}", response_model=StockListResponse)
+async def get_stock_batch(
+    batch_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=500),
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Return one batch in its original tag-number order."""
+    del current_user
+    normalized_batch_id = _clean_required_text(batch_id)
+    if not normalized_batch_id or len(normalized_batch_id) > 80:
+        raise HTTPException(status_code=400, detail="Invalid batch id")
+    query = {"deleted_at": None, "batch_id": normalized_batch_id}
+    total = await database.db.stock_items.count_documents(query)
+    if not total:
+        raise HTTPException(status_code=404, detail="Stock batch not found")
+    skip = (page - 1) * page_size
+    cursor = (
+        database.db.stock_items.find(query)
+        .sort("tag_number", 1)
+        .skip(skip)
+        .limit(page_size)
+    )
+    items = [StockItem(**doc) async for doc in cursor]
+    return StockListResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=(total + page_size - 1) // page_size,
+    )
 
 
 @router.post("/rfid/scan", response_model=RfidScanResponse)
@@ -583,6 +732,196 @@ async def scan_rfid_tags(
     }
 
 
+@router.patch("/rfid/bulk")
+async def bulk_verify_and_save_rfid(
+    payload: BulkRfidVerifyRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Verify a mixed batch item-by-item, preserving successful partial work."""
+    verified = []
+    failed = []
+    seen_tags = set()
+    for scanned_item in payload.items:
+        if scanned_item.tag_number in seen_tags:
+            failed.append({
+                "tag_number": scanned_item.tag_number,
+                "detail": "Tag number was repeated in this request",
+            })
+            continue
+        seen_tags.add(scanned_item.tag_number)
+        try:
+            result = await verify_and_save_rfid(
+                scanned_item.tag_number,
+                RfidVerifyRequest(
+                    rfid_epc=scanned_item.rfid_epc,
+                    verification_token=scanned_item.verification_token,
+                    rfid_tid=scanned_item.rfid_tid,
+                    source=payload.source,
+                ),
+                request=request,
+                current_user=current_user,
+            )
+            verified.append(result)
+        except HTTPException as exc:
+            failed.append({
+                "tag_number": scanned_item.tag_number,
+                "detail": str(exc.detail),
+            })
+    return {"verified": verified, "failed": failed}
+
+
+@router.patch("/location/bulk")
+async def assign_stock_storage_location_bulk(
+    payload: BulkLocationAssignRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Name a tray/box only when each scanned EPC and TID matches stored RFID."""
+    location_name = _clean_required_text(payload.location_name)
+    if not location_name:
+        raise HTTPException(status_code=422, detail="Tray or box name is required")
+
+    supplied_tids: Dict[str, str] = {}
+    for raw_epc, raw_tid in payload.tid_by_epc.items():
+        try:
+            supplied_tids[normalize_epc(raw_epc)] = normalize_tid(raw_tid, required=True)
+        except ValueError:
+            continue
+
+    normalized_epcs = []
+    rejected = []
+    seen_epcs = set()
+    for raw_epc in payload.epcs:
+        try:
+            epc = normalize_epc(raw_epc)
+        except ValueError as exc:
+            rejected.append({"epc": str(raw_epc), "tag_number": None, "detail": str(exc)})
+            continue
+        if epc in seen_epcs:
+            rejected.append({
+                "epc": epc,
+                "tag_number": epc_to_tag_number(epc) if epc_to_tag_number(epc) <= MAX_MONGO_TAG_NUMBER else None,
+                "detail": "RFID tag was scanned more than once",
+            })
+            continue
+        seen_epcs.add(epc)
+        normalized_epcs.append(epc)
+
+    cursor = database.db.stock_items.find({"rfid_epc": {"$in": normalized_epcs}})
+    items_by_epc = {}
+    async for item in cursor:
+        try:
+            items_by_epc[normalize_epc(item.get("rfid_epc"))] = item
+        except ValueError:
+            continue
+
+    assigned = []
+    now = get_ist_now_isoformat()
+    for epc in normalized_epcs:
+        decoded_tag = epc_to_tag_number(epc)
+        public_tag = decoded_tag if decoded_tag <= MAX_MONGO_TAG_NUMBER else None
+        scanned_tid = supplied_tids.get(epc)
+        if not scanned_tid:
+            rejected.append({
+                "epc": epc,
+                "tag_number": public_tag,
+                "detail": "A valid TID scan is required",
+            })
+            continue
+        item = items_by_epc.get(epc)
+        if not item:
+            rejected.append({
+                "epc": epc,
+                "tag_number": public_tag,
+                "detail": "No verified stock item has this EPC",
+            })
+            continue
+        try:
+            stored_tid = normalize_tid(item.get("rfid_tid"), required=True)
+        except ValueError:
+            rejected.append({
+                "epc": epc,
+                "tag_number": item.get("tag_number"),
+                "detail": "This stock item has no valid stored TID",
+            })
+            continue
+        if scanned_tid != stored_tid:
+            rejected.append({
+                "epc": epc,
+                "tag_number": item.get("tag_number"),
+                "detail": "Scanned TID does not match this stock item",
+            })
+            continue
+        unavailable_reason = _stock_item_unavailable_reason(item)
+        if unavailable_reason:
+            rejected.append({
+                "epc": epc,
+                "tag_number": item.get("tag_number"),
+                "detail": unavailable_reason,
+            })
+            continue
+
+        old_location = _clean_required_text(item.get("storage_location_name")) or None
+        if old_location == location_name:
+            assigned.append(StockItem(**item))
+            continue
+
+        updated = await database.db.stock_items.find_one_and_update(
+            {
+                "tag_number": item["tag_number"],
+                "rfid_epc": epc,
+                "rfid_tid": stored_tid,
+                "deleted_at": None,
+                "invoice_id": None,
+                "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+            },
+            {
+                "$set": {
+                    "storage_location_name": location_name,
+                    "storage_location_updated_at": now,
+                    "storage_location_updated_by": current_user["username"],
+                    "last_modified": now,
+                    "modified_by": current_user["username"],
+                },
+                "$push": {"storage_location_history": {
+                    "from": old_location,
+                    "to": location_name,
+                    "changed_at": now,
+                    "changed_by": current_user["username"],
+                    "source": "utouch2_bulk_scan",
+                }},
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+        if not updated:
+            rejected.append({
+                "epc": epc,
+                "tag_number": item.get("tag_number"),
+                "detail": "Stock item changed before the location could be saved",
+            })
+            continue
+        assigned.append(StockItem(**updated))
+
+    if assigned:
+        await create_audit_log(
+            action="stock_storage_location_bulk_assign",
+            resource_type="stock_item",
+            user=current_user,
+            details={
+                "location_name": location_name,
+                "tag_numbers": [item.tag_number for item in assigned],
+                "rejected_count": len(rejected),
+            },
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    return {
+        "location_name": location_name,
+        "assigned": assigned,
+        "rejected": rejected,
+    }
+
+
 @router.post("/print-queue")
 async def queue_rfid_print_job(
     payload: PrintQueueRequest,
@@ -598,6 +937,8 @@ async def queue_rfid_print_job(
         raise HTTPException(status_code=400, detail=unavailable_reason)
 
     reason = str(payload.reason or "").strip()
+    if payload.force_reprint and current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only an admin can approve an RFID reprint")
     if item.get("rfid_epc") and (not payload.force_reprint or not reason):
         raise HTTPException(
             status_code=400,
@@ -719,6 +1060,33 @@ async def queue_rfid_print_job(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"job": job, "already_queued": False}
+
+
+@router.post("/print-queue/bulk")
+async def queue_rfid_print_jobs_bulk(
+    payload: BulkPrintQueueRequest,
+    request: Request,
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Queue labels in the exact order selected, without losing partial success."""
+    queued = []
+    failed = []
+    seen_tags = set()
+    for tag_number in payload.tag_numbers:
+        if tag_number in seen_tags:
+            failed.append({"tag_number": tag_number, "detail": "Tag number was repeated"})
+            continue
+        seen_tags.add(tag_number)
+        try:
+            result = await queue_rfid_print_job(
+                PrintQueueRequest(tag_number=tag_number),
+                request=request,
+                current_user=current_user,
+            )
+            queued.append(result)
+        except HTTPException as exc:
+            failed.append({"tag_number": tag_number, "detail": str(exc.detail)})
+    return {"queued": queued, "failed": failed}
 
 
 @router.post("/print-queue/next")
@@ -1052,6 +1420,75 @@ async def update_stock_item(
             status_code=400,
             detail="RFID fields can only be changed through scan verification",
         )
+    if "storage_location_name" in update_fields:
+        raise HTTPException(
+            status_code=400,
+            detail="Tray or box location can only be changed through an exact RFID scan",
+        )
+
+    protected_after_verification = {
+        "item_name", "category", "subcategory", "metal", "piece_count",
+        "purity", "touch", "gross_weight_grams", "less_weight_grams",
+        "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams",
+        "making_code", "making_charges", "making_charge_type",
+        "making_charge_rate", "wastage_percent", "diamond_charges",
+        "rhodium_charges", "hallmark_charges", "other_charges",
+        "other_charges_desc", "addons", "huid", "has_bis_hallmark", "size",
+        "image_urls", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
+        "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
+    }
+    if (
+        current_user.get("role") != "admin"
+        and item.get("tag_workflow_state") == "attached_tallied"
+        and protected_after_verification & update_fields.keys()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only an admin can correct product details after RFID verification",
+        )
+
+    if "supplier_name" in update_fields and "supplier_id" not in update_fields:
+        raise HTTPException(status_code=400, detail="Supplier name cannot be edited directly")
+    if "supplier_id" in update_fields:
+        supplier_id = _clean_required_text(update_fields.get("supplier_id"))
+        if supplier_id:
+            supplier = await database.db.suppliers.find_one({
+                "id": supplier_id,
+                "deleted_at": None,
+            })
+            if not supplier:
+                raise HTTPException(status_code=400, detail="Selected supplier was not found")
+            update_fields["supplier_id"] = supplier_id
+            update_fields["supplier_name"] = _clean_required_text(supplier.get("name")) or None
+        else:
+            update_fields["supplier_id"] = None
+            update_fields["supplier_name"] = None
+
+    required_staff_fields = {
+        "supplier_id", "supplier_purity", "image_urls", "supplier_tag_image_url"
+    }
+    if (
+        current_user.get("role") != "admin"
+        and required_staff_fields & update_fields.keys()
+    ):
+        merged_for_validation = {**item, **update_fields}
+        missing = []
+        if not _clean_required_text(merged_for_validation.get("supplier_id")):
+            missing.append("supplier")
+        if merged_for_validation.get("supplier_purity") is None:
+            missing.append("supplier purity")
+        if not any(
+            _clean_required_text(url)
+            for url in (merged_for_validation.get("image_urls") or [])
+        ):
+            missing.append("jewellery image")
+        if not _clean_required_text(merged_for_validation.get("supplier_tag_image_url")):
+            missing.append("supplier-tag image")
+        if missing:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Staff stock entry requires: {', '.join(missing)}",
+            )
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
@@ -1093,7 +1530,7 @@ async def update_stock_item(
 async def delete_stock_item(
     tag_number: int,
     request: Request,
-    current_user: dict = Depends(require_inventory_write)
+    current_user: dict = Depends(require_admin)
 ):
     """
     Soft-delete a stock item by tag number.

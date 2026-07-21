@@ -453,6 +453,18 @@ async def create_database_indexes():
         await safe_create_index(db.stock_items, "barcode", unique=True, sparse=True, name="idx_stock_items_barcode")
         await safe_create_index(db.stock_items, "status", name="idx_stock_items_status")
         await safe_create_index(db.stock_items, "supplier_id", name="idx_stock_items_supplier_id")
+        await safe_create_index(db.stock_items, "supplier_name", name="idx_stock_items_supplier_name")
+        await safe_create_index(db.stock_items, "batch_id", name="idx_stock_items_batch_id")
+        await safe_create_index(
+            db.stock_items,
+            [("batch_id", 1), ("tag_number", 1)],
+            name="idx_stock_items_batch_tag_number",
+        )
+        await safe_create_index(
+            db.stock_items,
+            [("storage_location_name", 1), ("status", 1), ("deleted_at", 1)],
+            name="idx_stock_items_storage_status",
+        )
         await safe_create_index(db.stock_items, "deleted_at", name="idx_stock_items_deleted_at")
         await safe_create_index(db.stock_items, "created_at", name="idx_stock_items_created_at")
         await safe_create_index(
