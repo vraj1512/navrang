@@ -12,6 +12,7 @@ import com.navrang.rfidscanner.ui.diagnostics.DiagnosticsActivity
 import com.navrang.rfidscanner.ui.find.FindTagActivity
 import com.navrang.rfidscanner.ui.tally.TallyActivity
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
+import com.navrang.rfidscanner.scanner.ScannerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,9 +49,16 @@ class HomeActivity : AppCompatActivity() {
             runCatching { container.authRepository.probe() }
                 .onSuccess { binding.erpStatus.text = "Connected" }
                 .onFailure { binding.erpStatus.text = "Offline" }
-            runCatching { withContext(Dispatchers.IO) { container.scanner.status() } }
-                .onSuccess { status -> binding.deviceStatus.text = if (status.ready) "Ready · ${status.region ?: "region?"}" else "Tap diagnostics" }
+            runCatching { withContext(Dispatchers.IO) { container.scanner.diagnostics(testTid = false) } }
+                .onSuccess { diagnostics -> binding.deviceStatus.text = diagnostics.homeStatusLabel() }
                 .onFailure { binding.deviceStatus.text = "Unavailable" }
         }
     }
+}
+
+internal fun ScannerDiagnostics.homeStatusLabel(): String = when {
+    ready -> "Ready · ${region ?: "region?"}"
+    available && sharedLibraryPresent && firmwareVersion != null && region != null ->
+        "Detected · $region"
+    else -> "Tap diagnostics"
 }
