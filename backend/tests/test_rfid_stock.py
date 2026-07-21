@@ -260,6 +260,7 @@ def test_scan_classifies_exact_duplicate_unexpected_and_invalid(monkeypatch):
             RfidScanRequest(
                 epcs=[expected_epc, expected_epc.lower(), unexpected_epc, "bad"],
                 expected_tag_numbers=[14001],
+                tid_by_epc={expected_epc: "E280A1"},
             ),
             request=SimpleNamespace(client=None),
             current_user={"username": "tester"},
@@ -273,6 +274,34 @@ def test_scan_classifies_exact_duplicate_unexpected_and_invalid(monkeypatch):
     assert result["invalid"][0]["epc"] == "bad"
     assert result["verification_tokens"]["14001"]
     proof_collection.insert_many.assert_awaited_once()
+    assert proof_collection.insert_many.await_args.args[0][0]["rfid_tid"] == "E280A1"
+
+
+def test_scan_without_tid_classifies_epc_but_does_not_mint_attachment_proof(monkeypatch):
+    expected = stock_item(14001)
+    collection = SimpleNamespace(find=lambda query: AsyncCursor([expected]))
+    proof_collection = SimpleNamespace(insert_many=AsyncMock())
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=proof_collection),
+    )
+    expected_epc = stock.tag_number_to_epc(14001)
+
+    result = asyncio.run(
+        stock.scan_rfid_tags(
+            RfidScanRequest(
+                epcs=[expected_epc],
+                expected_tag_numbers=[14001],
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        )
+    )
+
+    assert [item.tag_number for item in result["present"]] == [14001]
+    assert result["verification_tokens"] == {}
+    proof_collection.insert_many.assert_not_awaited()
 
 
 def test_scan_classifies_96_bit_epc_without_querying_out_of_range_mongo_int(monkeypatch):
@@ -323,6 +352,7 @@ def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
             RfidVerifyRequest(
                 rfid_epc=stock.tag_number_to_epc(14001),
                 verification_token="x" * 32,
+                rfid_tid="E280A1",
                 source="utouch2",
             ),
             request=SimpleNamespace(client=None),
@@ -342,13 +372,14 @@ def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
         "tag_verified_at",
         "last_modified",
         "modified_by",
+        "rfid_tid",
     }
     audit.assert_awaited_once()
     proof_filter = proofs.find_one_and_update.await_args.args[0]
     assert proof_filter["id"] == "x" * 32
     assert proof_filter["tag_number"] == 14001
     assert proof_filter["rfid_epc"] == stock.tag_number_to_epc(14001)
-    assert proof_filter["rfid_tid"] is None
+    assert proof_filter["rfid_tid"] == "E280A1"
     assert proof_filter["username"] == "tester"
     assert proof_filter["consumed_at"] is None
     assert "$gt" in proof_filter["expires_at"]
@@ -430,7 +461,7 @@ def test_print_status_retry_is_idempotent_and_keeps_stock_workflow_in_sync(monke
     assert workflow_update["$unset"] == {"tag_verified_at": ""}
 
 
-def test_required_workflow_cannot_verify_before_print_or_without_tid(monkeypatch):
+def test_verify_requires_tid_for_legacy_and_workflow_items(monkeypatch):
     collection = SimpleNamespace(
         find_one=AsyncMock(return_value=stock_item(
             14001,
@@ -440,6 +471,26 @@ def test_required_workflow_cannot_verify_before_print_or_without_tid(monkeypatch
         find_one_and_update=AsyncMock(),
     )
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    collection.find_one.return_value = stock_item(14001)
+    with pytest.raises(stock.HTTPException) as legacy_no_tid:
+        asyncio.run(stock.verify_and_save_rfid(
+            14001,
+            RfidVerifyRequest(
+                rfid_epc=stock.tag_number_to_epc(14001),
+                verification_token="x" * 32,
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        ))
+    assert legacy_no_tid.value.status_code == 400
+    collection.find_one_and_update.assert_not_awaited()
+
+    collection.find_one.return_value = stock_item(
+        14001,
+        tag_workflow_required=True,
+        tag_workflow_state="print_queued",
+    )
 
     with pytest.raises(stock.HTTPException) as not_printed:
         asyncio.run(stock.verify_and_save_rfid(
