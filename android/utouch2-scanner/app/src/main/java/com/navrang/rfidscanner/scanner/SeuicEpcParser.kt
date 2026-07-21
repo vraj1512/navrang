@@ -56,8 +56,9 @@ object SeuicEpcParser {
     }
 
     /**
-     * Parses an ID returned by a SEUIC inventory API. Firmware may expose either a raw 96-bit EPC
-     * or a PC+EPC value; readTagData receives EPC-only selector bytes as shown by the vendor tool.
+     * Parses an ID returned by a SEUIC inventory API. The reader is configured to expose PC+EPC
+     * because the vendor's readTagData contract requires that full selector. Raw EPC support is
+     * retained only for inventory and target matching compatibility.
      */
     @Throws(IllegalArgumentException::class)
     fun parseInventoryId(rawInventoryId: String): SeuicParsedEpc {
