@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.app.AlertDialog
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.core.widget.doAfterTextChanged
@@ -33,6 +34,7 @@ class VerifyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVerifyBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this) { returnHome() }
         binding.backButton.setOnClickListener { returnHome() }
         binding.tagNumber.doAfterTextChanged {
             selectedTag = null
@@ -142,9 +144,6 @@ class VerifyActivity : AppCompatActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
-
-    @Deprecated("Use onBackPressedDispatcher")
-    override fun onBackPressed() = returnHome()
 
     companion object { const val EXTRA_TAG_NUMBER = "tag_number" }
 }

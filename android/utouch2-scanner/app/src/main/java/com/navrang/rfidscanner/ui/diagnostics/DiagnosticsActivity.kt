@@ -2,6 +2,7 @@ package com.navrang.rfidscanner.ui.diagnostics
 
 import android.os.Bundle
 import android.view.KeyEvent
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -30,6 +31,7 @@ class DiagnosticsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDiagnosticsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this) { returnHome() }
         binding.backButton.setOnClickListener { returnHome() }
         binding.refreshButton.setOnClickListener { refresh() }
         binding.tidTestButton.setOnClickListener { runTidTest() }
@@ -129,6 +131,4 @@ class DiagnosticsActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    @Deprecated("Use onBackPressedDispatcher")
-    override fun onBackPressed() = returnHome()
 }

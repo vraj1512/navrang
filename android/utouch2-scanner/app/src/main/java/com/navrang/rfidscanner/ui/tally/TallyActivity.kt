@@ -3,6 +3,7 @@ package com.navrang.rfidscanner.ui.tally
 import android.app.AlertDialog
 import android.os.Bundle
 import android.view.KeyEvent
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.navrang.rfidscanner.databinding.ActivityTallyBinding
@@ -43,6 +44,7 @@ class TallyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityTallyBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this) { returnHome() }
         pendingTallyId = savedInstanceState?.getString(STATE_TALLY_ID)
             ?: recoveryPrefs.getString(STATE_TALLY_ID, null)
         pendingBatchId = savedInstanceState?.getString(STATE_BATCH_ID)
@@ -343,9 +345,6 @@ class TallyActivity : AppCompatActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
-
-    @Deprecated("Use onBackPressedDispatcher")
-    override fun onBackPressed() = returnHome()
 
     companion object {
         private const val STATE_TALLY_ID = "pending_tally_id"
